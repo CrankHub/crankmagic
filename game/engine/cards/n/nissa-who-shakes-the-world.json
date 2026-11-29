@@ -1,0 +1,166 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Nissa, Who Shakes the World",
+    "oracleId": "5aa3abf1-d56b-4f42-8c84-7e5a2c15ee0f",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Nissa"
+    ],
+    "manaCost": "{3}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 5
+  },
+  "oracleText": "Whenever you tap a Forest for mana, add an additional {G}.\n+1: Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.\n−8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you tap a Forest for mana, add an additional {G}.",
+      "trigger": {
+        "on": "tapped for mana",
+        "filter": {
+          "subtypes": [
+            "Forest"
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "G": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": {
+            "target": 0
+          },
+          "counter": "+1/+1",
+          "count": 3
+        },
+        {
+          "effect": "untap",
+          "targets": {
+            "target": 0
+          }
+        },
+        {
+          "effect": "animate",
+          "targets": {
+            "target": 0
+          },
+          "power": 0,
+          "toughness": 0,
+          "subtypes": [
+            "Elemental"
+          ],
+          "until": "ever"
+        },
+        {
+          "effect": "effectUntil",
+          "targets": {
+            "target": 0
+          },
+          "layer": 6,
+          "apply": {
+            "addKeywords": [
+              "Vigilance",
+              "Haste"
+            ]
+          },
+          "until": "ever"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Land"
+          ],
+          "nonTypes": [
+            "Creature"
+          ],
+          "controller": "you",
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -8
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "static",
+              "text": "Lands you control have indestructible.",
+              "layer": 6,
+              "affects": {
+                "what": "permanent",
+                "types": [
+                  "Land"
+                ],
+                "controller": "you"
+              },
+              "apply": {
+                "addKeywords": [
+                  "Indestructible"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "subtypes": [
+              "Forest"
+            ]
+          },
+          "count": 99,
+          "upTo": true,
+          "to": "battlefield",
+          "tapped": true,
+          "shuffle": true
+        }
+      ]
+    }
+  ]
+}
