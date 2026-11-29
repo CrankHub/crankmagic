@@ -464,8 +464,10 @@ export function copyOnto(state, id, fromId, {except = {}, keep = [], until = nul
 /* "Each nonland permanent you control becomes a copy of target non-Aura permanent" (Mirrorform): `selector`, what becomes
    the copy in the source's place -- each permanent it matches as the effect begins (CR 611.2c). The target among them
    becomes a copy of itself, which changes nothing, so the rest copy it as it was (CR 707.2). */
+/* "Until end of turn, IT becomes a copy of up to one other target creature" (Fleeting Reflection): `from`, the object that
+   becomes the copy, bound from another target (script/bind.mjs) -- none of them, and nothing does. */
 export function becomeCopy(state, params, context) {
-  const ids = params.selector ? selectMatching(state, params.selector, context) : [context.source];
+  const ids = params.selector ? selectMatching(state, params.selector, context) : Array.isArray(params.from) ? params.from : [context.source];
   for (const id of ids) copyOnto(state, id, (params.targets ?? [])[0], {except: params.except ?? {}, keep: params.keep ?? [], until: params.until ?? null});
   return [];
 }

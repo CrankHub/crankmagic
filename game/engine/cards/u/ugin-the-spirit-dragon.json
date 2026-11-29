@@ -1,0 +1,159 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ugin, the Spirit Dragon",
+    "oracleId": "eecb3047-a563-441a-9175-200421981ac3",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Ugin"
+    ],
+    "manaCost": "{8}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": null,
+    "toughness": null,
+    "loyalty": 7
+  },
+  "oracleText": "+2: Ugin deals 3 damage to any target.\n−X: Exile each permanent with mana value X or less that's one or more colors.\n−10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+2: Ugin deals 3 damage to any target.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "dealDamage",
+          "amount": 3,
+          "targets": {
+            "target": 0
+          },
+          "who": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Battle"
+              ]
+            },
+            {
+              "what": "player"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−X: Exile each permanent with mana value X or less that's one or more colors.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": "-X"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "permanent",
+            "manaValue": {
+              "max": "X"
+            },
+            "colorless": false
+          },
+          "to": "exile"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -10
+        }
+      ],
+      "effects": [
+        {
+          "effect": "gainLife",
+          "amount": 7
+        },
+        {
+          "effect": "draw",
+          "count": 7
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "selector": {
+            "anyOf": [
+              {
+                "types": [
+                  "Artifact"
+                ]
+              },
+              {
+                "types": [
+                  "Creature"
+                ]
+              },
+              {
+                "types": [
+                  "Enchantment"
+                ]
+              },
+              {
+                "types": [
+                  "Land"
+                ]
+              },
+              {
+                "types": [
+                  "Planeswalker"
+                ]
+              },
+              {
+                "types": [
+                  "Battle"
+                ]
+              }
+            ]
+          },
+          "count": 7,
+          "upTo": true,
+          "to": "battlefield"
+        }
+      ]
+    }
+  ]
+}
