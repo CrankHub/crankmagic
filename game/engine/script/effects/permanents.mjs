@@ -914,6 +914,10 @@ export function effectUntil(state, params, context) {
     ...(params.rule === "damage-doubled" ? {name: state.objects[context.source]?.card ?? context.lastKnown?.name ?? "An effect"} : {}),
     ...(params.rule === "enters-with-counters" ? {counters: {counter: params.counter, count: params.count ?? 1}} : {}),
     ...(params.rule === "protection" ? {from: params.from ?? "everything"} : {}),
+    /* "Until your next turn, instant and sorcery spells you cast cost {1} less to cast" (Ral, Leyline Prodigy's +1; CR 601.2f,
+       611.2a): a cost change of the player who controlled it (`players`), by `amount`, over the spells `affects` describes --
+       read where a cast's cost is totaled (rules/statics.mjs, costReduction), the planeswalker gone or not. */
+    ...(params.rule === "spells-cost-less" ? {players: [context.controller], amount: Number.isInteger(params.amount) ? params.amount : 1} : {}),
     /* "You may cast sorcery spells as though they had flash" until your next turn (Teferi, Time Raveler's +1): for its
        controller (`players`), and which spells, a card selector, or every spell (`true`) -- read where a cast's timing is
        (rules/statics.mjs, flashGranted). */

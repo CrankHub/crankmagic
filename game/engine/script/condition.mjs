@@ -288,13 +288,13 @@ function castHolds(rule, cast) {
 
 /** Whether a condition holds now, for an ability controlled by `controller` on object `source`. No condition holds. */
 export function conditionHolds(state, condition, {controller, source = null, about = undefined, remembered = undefined, targets = undefined, cast = undefined, x = undefined, spent = undefined, excessDamage = undefined, rememberedControllers = undefined,
-  movedWas = undefined, searched = undefined, lastKnown = undefined, paidFor = undefined, resolvedBefore = undefined, gift = undefined, offspring = undefined, squad = undefined, kicked = undefined, rolled = undefined} = {}) {
+  movedWas = undefined, searched = undefined, lastKnown = undefined, paidFor = undefined, resolvedBefore = undefined, gift = undefined, offspring = undefined, squad = undefined, kicked = undefined, rolled = undefined, flipsWon = undefined} = {}) {
   if (!condition) return true;
   /* "IF there are five colors among permanents you control, there are six or more card types among ..., AND your life total is
      greater than or equal to your starting life total" (Happily Ever After): every one of them, each a condition of its own --
      two counted comparisons cannot share one `compare`. Asked with what this one is asked with. */
   if (Array.isArray(condition.allOf) && !condition.allOf.every((one) => conditionHolds(state, one, {controller, source, about, remembered, targets, cast, x, spent,
-    excessDamage, rememberedControllers, movedWas, searched, lastKnown, paidFor, resolvedBefore, gift, offspring, squad, kicked, rolled}))) return false;
+    excessDamage, rememberedControllers, movedWas, searched, lastKnown, paidFor, resolvedBefore, gift, offspring, squad, kicked, rolled, flipsWon}))) return false;
   /* "WHEN JOSU VESS ENTERS, IF HE WAS KICKED" (CR 702.33d, 603.4): its own permanent was cast kicked -- or, asked again as its
      trigger resolves, its source as it triggered, which may be gone (rules/trigger.mjs keeps it, `kicked`). */
   if (condition.kicked !== undefined
@@ -465,6 +465,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
          (Burrog Barrage; script/amount.mjs, spellsCastThisTurn's `another`). */
       /* "1-9 | ..., 10-20 | ..." (Lae'zel's Acrobatics; CR 706.2): the result of the die this resolution rolled ({dieRolled}). */
       ...(rolled !== undefined ? {rolled} : {}),
+      /* "If you lose the flip, ... If you win the flip, ..." (Ral, Monsoon Mage; CR 705.2): the flips the flipCoin before it in
+         this resolution won ({flipsWon}). */
+      ...(flipsWon !== undefined ? {flipsWon} : {}),
       ...(cast !== undefined ? {cast} : {})};
     const than = (v) => amountOf(state, v, counted);
     /* "If a land entered the battlefield under your control this turn and you control a prime number of lands" (Zimone): a

@@ -1455,6 +1455,13 @@ export function costReduction(state, player, cardId, targets = null) {
       total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
     }
   }
+  /* A RESOLVED EFFECT'S (Ral, Leyline Prodigy's +1: "until your next turn, instant and sorcery spells you cast cost {1} less";
+     CR 601.2f, 611.2a): its player's spells the selector fits, for as long as it lasts (script/effects/permanents.mjs, effectUntil). */
+  for (const effect of state.effects ?? []) {
+    if (effect.rule !== "spells-cost-less" || !(effect.players ?? []).includes(player)) continue;
+    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: player, source: null})) continue;
+    total += effect.amount ?? 1;
+  }
   for (const ability of object.abilities ?? []) {
     if (ability.kind !== "static" || ability.rule !== "this-costs-less") continue;
     /* "This spell costs {3} less to cast if it targets a tapped creature" (Magnificent End): only for targets that fit. */
