@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 714 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 716 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1697,6 +1697,7 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 
 - `sharing` - `tests/sharing.mjs`: live deck/library permissions, public access, revocation, concurrent edits, privacy, notifications, owner-only invitations and verified email identity changes.
 - `sharing-ui` - `tests/sharing-ui.mjs`: keyboard user selection, sharing menus, email controls, profile saving and mobile layout with labeled screenshots.
+- `engine-load-1128-w1s03` - `tests/engine-load-1128-w1s03.mjs`: the card load of 2026-11-28, W1-S03 (lands and mana, combat and Equipment) -- splice onto Arcane (CR 702.47; Desperate Ritual), each set of splice cards its own cast, a copy carrying the spliced effects, a splice not offered refused; a permanent beheld as a land enters is chosen, not revealed (Theorist's Sanctum); addPhase afterSecondMain (World at War); and the lane's cards' scenarios.
 
 - `engine-decision-facts` — `tests/engine-decision-facts.mjs`
 
