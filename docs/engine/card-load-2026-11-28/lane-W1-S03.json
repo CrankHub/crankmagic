@@ -1,0 +1,303 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W1-S03",
+ "theme": "lands & mana + combat & equipment",
+ "label": "Card load 2026-11-28, W1-S03: lands & mana + combat & equipment",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T1",
+   "T2"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Desperate Ritual",
+   "tier": "T1",
+   "band": "C",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [
+    "splice"
+   ],
+   "gaps": [
+    "Splice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)"
+   ]
+  },
+  {
+   "name": "Ni'Var Science Academy",
+   "tier": "T1",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this land enters untapped",
+    "choose one —",
+    "• Target creature gains flying until end of turn.",
+    "• Surveil 1."
+   ]
+  },
+  {
+   "name": "Sokenzan, Crucible of Defiance",
+   "tier": "T1",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Channel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens.",
+    "They gain haste until end of turn.",
+    "This ability costs {1} less to activate for each legendary creature you control."
+   ]
+  },
+  {
+   "name": "Theorist's Sanctum",
+   "tier": "T1",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "As this land enters, you may behold a Jace.",
+    "If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)",
+    "{2}{U}, {T}: Empower Jace 2."
+   ]
+  },
+  {
+   "name": "Solve the Equation",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Search your library for an instant or sorcery card, reveal it, put it into your hand, then shuffle."
+   ]
+  },
+  {
+   "name": "Spellseeker",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may search your library for an instant or sorcery card with mana value 2 or less, reveal it, put it into your hand, then shuffle."
+   ]
+  },
+  {
+   "name": "Stonybrook Banneret",
+   "tier": "T1",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Merfolk spells and Wizard spells you cast cost {1} less to cast."
+   ]
+  },
+  {
+   "name": "Turnabout",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Choose artifact, creature, or land.",
+    "Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls."
+   ]
+  },
+  {
+   "name": "Vedalken Aethermage",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, return target Sliver to its owner's hand.",
+    "Wizardcycling {3} ({3}, Discard this card: Search your library for a Wizard card, reveal it, put it into your hand, then shuffle.)"
+   ]
+  },
+  {
+   "name": "Flamekin Village",
+   "tier": "T2",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "As this land enters, you may reveal an Elemental card from your hand.",
+    "If you don't, this land enters tapped.",
+    "{R}, {T}: Target creature gains haste until end of turn."
+   ]
+  },
+  {
+   "name": "Hexplate Wallbreaker",
+   "tier": "T2",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "For Mirrodin! (When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.)",
+    "Whenever equipped creature attacks, if it's the first combat phase of the turn, untap each attacking creature.",
+    "After this phase, there is an additional combat phase.",
+    "Equip {3}{R}"
+   ]
+  },
+  {
+   "name": "World at War",
+   "tier": "T2",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "After the second main phase this turn, there's an additional combat phase followed by an additional main phase.",
+    "At the beginning of that combat, untap all creatures that attacked this turn."
+   ]
+  },
+  {
+   "name": "Assault Strobe",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Target creature gains double strike until end of turn. (It deals both first-strike and regular combat damage.)"
+   ]
+  },
+  {
+   "name": "Combat Celebrant",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "If this creature hasn't been exerted this turn, you may exert it as it attacks.",
+    "When you do, untap all other creatures you control and after this phase, there is an additional combat phase. (An exerted creature won't untap during your next untap step.)"
+   ]
+  },
+  {
+   "name": "Dwynen, Gilt-Leaf Daen",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever Dwynen attacks, you gain 1 life for each attacking Elf you control."
+   ]
+  },
+  {
+   "name": "Juniper Order Ranger",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another creature you control enters, put a +1/+1 counter on that creature and a +1/+1 counter on this creature."
+   ]
+  },
+  {
+   "name": "Leaf-Crowned Visionary",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast an Elf spell, you may pay {G}.",
+    "If you do, draw a card."
+   ]
+  },
+  {
+   "name": "New Generation's Technique",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Sneak {2}{G} (You may cast this spell for {2}{G} if you also return an unblocked attacker you control to hand during the declare blockers step.)"
+   ]
+  },
+  {
+   "name": "Pet Avengers",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Power-up — {6}{G}: Put a +1/+1 counter on this creature and create a 3/2 white Hero creature token with vigilance. (Activate each power-up ability only once. Reduce the cost by its mana cost if it entered this turn.)"
+   ]
+  },
+  {
+   "name": "Rith, Liberated Primeval",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Other Dragons you control have ward {2}.",
+    "At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying."
+   ]
+  },
+  {
+   "name": "Savage Ventmaw",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever this creature attacks, add {R}{R}{R}{G}{G}{G}.",
+    "Until end of turn, you don't lose this mana as steps and phases end."
+   ]
+  },
+  {
+   "name": "Sword of Fire and Ice",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever equipped creature deals combat damage to a player, this Equipment deals 2 damage to any target and you draw a card."
+   ]
+  },
+  {
+   "name": "Sword of Truth and Justice",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever equipped creature deals combat damage to a player, put a +1/+1 counter on a creature you control, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
+   ]
+  },
+  {
+   "name": "Tenza, Godo's Maul",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "As long as it's legendary, it gets an additional +2/+2.",
+    "As long as it's red, it has trample."
+   ]
+  }
+ ],
+ "review": []
+}
