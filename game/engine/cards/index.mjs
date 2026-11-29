@@ -2170,8 +2170,12 @@ export function compileScript(script) {
         ...(ability.harnessed === true ? {harnessed: true} : {}),
         /* "At the beginning of your upkeep, you may return this card from your graveyard to your hand" (Squee, Goblin Nabob):
            an ability that works from its card's graveyard, and only there (CR 113.6m; rules/trigger.mjs). */
-        ...(ability.zone === "graveyard" ? {zone: "graveyard"} : {})});
+        ...(ability.zone === "graveyard" ? {zone: "graveyard"} : {}),
+        /* "Eminence -- whenever ..., if Inalla is in the command zone or on the battlefield" (Inalla, Archmage Ritualist): an
+           ability that works from its owner's command zone too (CR 113.6, 903.3; rules/trigger.mjs). */
+        ...(ability.eminence === true ? {eminence: true} : {})});
       if (ability.zone !== undefined && ability.zone !== "graveyard") problems.push(`${ability.text}: a triggered ability works from the battlefield, or from a graveyard (\`zone: "graveyard"\`)`);
+      if (ability.eminence !== undefined && (ability.eminence !== true || ability.zone !== undefined)) problems.push(`${ability.text}: eminence is \`eminence: true\`, an ability of the battlefield and the command zone`);
       return;
     }
     /* A condition on a static (Forge's IsPresentStatic) is read by the layers (rules/layers.mjs), and a static that works
@@ -2329,6 +2333,19 @@ export function compileScript(script) {
   if (!tiered && !spree && modeCosts.some((cost) => cost !== undefined)) problems.push("a mode's own cost is tiered's or spree's: the spell says which (CR 702.183a, 702.172a)");
   /* Multikicker's additional cost, on the spell -- a permanent's too, whose spell does nothing else (CR 608.3). */
   if (multikicker !== null) spell = {...(spell ?? {id: "multikicker", text: "Multikicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "multikicker", cost: multikicker}]};
+  /* STRIVE (Twinflame: "this spell costs {2}{R} more to cast for each target beyond the first"; CR 207.2c, 601.2c, 601.2f): its
+     static made an additional cost of the spell's, paid once for each target beyond the first (rules/actions.mjs,
+     additionalVariants) -- on a spell with one counted target whose count says so (`strive`, script/bind.mjs countOf). */
+  const strive = abilities.filter((a) => a.kind === "static" && a.rule === "strive");
+  if (strive.length) {
+    let parsed = null;
+    try { parsed = parseManaCost(strive[0].cost ?? ""); } catch { /* refused below */ }
+    if (strive.length > 1 || !parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${strive[0].text}: strive is one mana cost, for each target beyond the first`);
+    else if (!spell || spell.modal || (spell.targets ?? []).length !== 1 || spell.targets[0]?.count?.strive !== true)
+      problems.push(`${strive[0].text}: strive is on a spell of one counted target, its count \`strive\``);
+    else spell = {...spell, additionalCost: [...(spell.additionalCost ?? []), {atom: "strive", cost: String(strive[0].cost)}]};
+  }
+  if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
   if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");

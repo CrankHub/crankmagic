@@ -455,7 +455,10 @@ function checkSelector(selector, path, errors, {choice = false} = {}) {
 const countValid = (count, {x = false} = {}) => Boolean(count) && typeof count === "object" && !Array.isArray(count)
   /* `plusKicked` ("another target for each time this spell was kicked", Comet Storm; script/bind.mjs countOf): one more of the
      whole numbers it names for each kick, a spell's alone. */
-  && Object.keys(count).every((k) => k === "min" || k === "max" || (k === "plusKicked" && count[k] === true && Number.isInteger(count.min) && Number.isInteger(count.max)))
+  && Object.keys(count).every((k) => k === "min" || k === "max" || (k === "plusKicked" && count[k] === true && Number.isInteger(count.min) && Number.isInteger(count.max))
+    /* `strive` ("any number of target creatures", each beyond the first paid for: Twinflame; script/bind.mjs countOf): "any
+       number", no most, a spell's alone. */
+    || (k === "strive" && count[k] === true && (count.min ?? 0) === 0 && count.max === undefined))
   /* "Exile X target creatures" (Curse of the Swine; script/bind.mjs countOf): exactly X, `{min: "X", max: "X"}`. */
   && (count.min === undefined || (Number.isInteger(count.min) && count.min >= 0) || (count.min === "X" && count.max === "X"))
   && (count.max === undefined || (x && count.max === "X" && (count.min ?? 0) === 0) || (count.min === "X" && count.max === "X") || (Number.isInteger(count.max) && count.max >= 1 && count.max >= (count.min ?? 0)));
@@ -485,7 +488,7 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     if (count !== undefined && !countValid(count, {x: ability.kind === "spell" && manaX}))
       errors.push({path: `${path}.targets[${index}].count`, message: "A target's count is `{min, max}`: whole numbers, max at least 1 and at least min, or no max for \"any number\""});
     /* "Another target for each time this spell was kicked" (Comet Storm; script/bind.mjs countOf): a spell's alone. */
-    if (count?.plusKicked !== undefined && ability.kind !== "spell")
+    if ((count?.plusKicked !== undefined || count?.strive !== undefined) && ability.kind !== "spell")
       errors.push({path: `${path}.targets[${index}].count`, message: "\"Another target for each time it was kicked\" (`plusKicked`) is a spell's count"});
     /* "Target artifact a player controls and target artifact card in that player's graveyard" (Goblin Welder; script/bind.mjs,
        `ownedByControllerOf`): an earlier, single target of the same ability, a permanent -- this one a card, uncounted. */
@@ -775,6 +778,8 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     }
     /* What a chosen target must be for the spell to cost less (CR 601.2f): "if it targets an attacking creature" (Run Behind). */
     if (ability.rule === "this-costs-less" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
+    /* "Strive -- This spell costs {2}{R} more to cast for each target beyond the first" (Twinflame): that cost, said (`cost`). */
+    if (ability.rule === "strive" && !isText(ability.cost)) errors.push({path: `${path}.cost`, message: "Strive says what each target beyond the first costs (`cost`, mana)"});
     /* "As though it had flash if it targets a commander" (Timely Ward): what it must target, a permanent, said. */
     if (ability.rule === "flash-if-targets") {
       if (!ability.targeting || typeof ability.targeting !== "object") errors.push({path: `${path}.targeting`, message: "Flash if it targets something says what (`targeting`, a selector of a permanent)"});

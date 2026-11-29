@@ -767,6 +767,13 @@ function additionalVariants(costs) {
       variants = variants.flatMap((v) => Array.from({length: MULTIKICK_MOST + 1}, (_, k) => ({...v, mana: v.mana + (atom.cost ?? "").repeat(k), kicked: k})));
       continue;
     }
+    /* STRIVE (Twinflame; CR 601.2c, 601.2f; cards/index.mjs): its cost once for each target beyond the first -- each number of
+       them its own cast, from none up to `MULTIKICK_MOST` (one with more targets than there are is not offered: the counted
+       target then has too few to choose, script/bind.mjs targetChoices), that many times its mana added (`strive`). */
+    if (atom?.atom === "strive") {
+      variants = variants.flatMap((v) => Array.from({length: MULTIKICK_MOST + 1}, (_, k) => ({...v, mana: v.mana + (atom.cost ?? "").repeat(k), strive: k})));
+      continue;
+    }
     /* REPLICATE (CR 702.56a; Lose Focus, Train E): "you may pay [cost] any number of times" -- as multikicker's, each number of
        times its own cast, that many times its mana added (`replicated`, the copies its trigger makes). */
     if (atom?.atom === "replicate") {
@@ -2107,6 +2114,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   for (const variant of variants) {
   /* The times this variant kicks it, for what its targets count ("another target for each time this spell was kicked"; script/bind.mjs). */
   cast.kicked = variant.kicked ?? 0;
+  /* And the targets beyond the first it pays strive for (Twinflame; script/bind.mjs countOf). */
+  cast.strive = variant.strive ?? 0;
   /* Creatures tapped as an additional cost (tapAnyAtom): asked once the cast is taken, and paid from the pool -- never tapped
      for, which taps creatures too (a mana creature), the two questions about the same creatures. */
   const tapsAny = tapAnyAtom(variant.atoms);
@@ -2233,6 +2242,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
         ...(convoke === true ? {convoke: true} : {}), ...(convoke === "delve" ? {delve: true} : {}), ...(variant.mana ? {extraMana: variant.mana} : {}), ...(extraLife ? {extraLife} : {}), ...(variant.kicked ? {kicked: variant.kicked} : {}),
         ...(variant.replicated ? {replicated: variant.replicated} : {}), ...(gift !== undefined ? {gift} : {}), ...(variant.offspring ? {offspring: true} : {}),
         ...(variant.squad ? {squad: variant.squad} : {}),
+        /* Strive paid for that many targets beyond the first (Twinflame): its targets, picked once it is taken, exactly so many. */
+        ...(variant.strive ? {strive: variant.strive} : {}),
         /* The creature a harmonize cast taps (variants above), named on the offer. */
         ...(variant.harmonize !== undefined ? {harmonize: variant.harmonize, costNames: [state.objects[variant.harmonize].card]} : {}),
         ...(tapsAny ? {tapAny: true} : {}), ...(sacrificesAny ? {sacrificeAny: true} : {}), ...(beholds ? {behold: beholds.count ?? 1} : {}),
@@ -2861,6 +2872,8 @@ export function offerSpecs(state, player, action) {
   const context = {controller: player, source: action.objectId, chosenTargets: action.targets ?? [], ...(Number.isInteger(action.x) ? {x: action.x} : {})};
   /* And the times it was kicked (multikicker, CR 702.33c): "another target for each time this spell was kicked" (Comet Storm). */
   if (Number.isInteger(action.kicked)) context.kicked = action.kicked;
+  /* And the targets beyond the first strive was paid for (Twinflame; script/bind.mjs countOf): none, when the offer says none. */
+  if (action.kind === "cast") context.strive = Number.isInteger(action.strive) ? action.strive : 0;
   if (action.kind === "cast") {
     /* A gift promised changes what it targets (Consumed by Greed's second target; Dewdrop Cure's "up to three" for "up to two";
        CR 601.2c, 702.174a): the promised cast's own, as aimsFor takes them (castOffers) -- a counted one is asked here. */
