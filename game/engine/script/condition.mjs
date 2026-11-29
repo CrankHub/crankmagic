@@ -294,7 +294,7 @@ export function conditionHolds(state, condition, {controller, source = null, abo
      greater than or equal to your starting life total" (Happily Ever After): every one of them, each a condition of its own --
      two counted comparisons cannot share one `compare`. Asked with what this one is asked with. */
   if (Array.isArray(condition.allOf) && !condition.allOf.every((one) => conditionHolds(state, one, {controller, source, about, remembered, targets, cast, x, spent,
-    excessDamage, rememberedControllers, movedWas, searched, lastKnown, paidFor, resolvedBefore, gift, offspring, squad, kicked, rolled, flipsWon}))) return false;
+    excessDamage, rememberedControllers, movedWas, searched, lastKnown, paidFor, resolvedBefore, gift, offspring, squad, kicked, rolled}))) return false;
   /* "WHEN JOSU VESS ENTERS, IF HE WAS KICKED" (CR 702.33d, 603.4): its own permanent was cast kicked -- or, asked again as its
      trigger resolves, its source as it triggered, which may be gone (rules/trigger.mjs keeps it, `kicked`). */
   if (condition.kicked !== undefined

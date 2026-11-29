@@ -288,7 +288,11 @@ const lands = (s, seat = 0) => legalActions(s, seat).filter((a) => a.kind === "p
      Scion; card load ROB-540): named cards take a count and life too, held to the same values. */
   good(act([{effect: "mayPlay", targets: "remembered", count: 1, payLife: "manaValue"}]), "one of the named cards, for life");
   bad(act([{effect: "mayPlay", targets: "remembered", count: 0}]), /count is how many/, "a count of none on named cards: no");
-  bad(act([{effect: "mayPlay", targets: "remembered", spells: {types: ["Creature"]}}]), /from a zone/, "a selector on named cards: no");
+  /* "You may cast instant and sorcery spells from among them" (Ral, Leyline Prodigy; card load 2026-11-28, W1-S01): a card
+     selector narrows named cards, held to the selector's keys; anything else there is refused. */
+  good(act([{effect: "mayPlay", targets: "remembered", spells: {types: ["Creature"]}}]), "a selector on named cards");
+  bad(act([{effect: "mayPlay", targets: "remembered", spells: {hue: "R"}}]), /hue/, "an unknown selector key on named cards: no");
+  bad(act([{effect: "mayPlay", targets: "remembered", spells: true}]), /from a zone/, "spells: true on named cards: no");
   bad(act([{effect: "mayPlay", targets: "remembered", payLife: 3}]), /payLife is "manaValue"/, "life for named cards other than its mana value: no");
   good(play({lands: true, spells: true, perType: true, yourTurn: true}), "Muldrotha's");
   bad(play({spells: true, perType: "yes"}), /perType is true/, "perType: true or nothing");
