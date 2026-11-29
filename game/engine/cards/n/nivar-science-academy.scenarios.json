@@ -1,0 +1,279 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Ni'Var Science Academy",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Two other lands: it enters untapped, and Rob's Bear gains flying until end of turn",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ni'Var Science Academy"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Ni'Var Science Academy"
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Ni'Var Science Academy",
+              "is": false
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Target creature gains flying until end of turn. → Bear"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Bear",
+                "has": [
+                  "Flying"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Bear",
+            "lacks": [
+              "Flying"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two other lands, surveil 1: the Forest goes to the graveyard",
+      "library": [
+        "Forest",
+        "Bear"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ni'Var Science Academy"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Ni'Var Science Academy"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Surveil 1."
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Forest"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Forest"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Surveil 1 may leave the card on top",
+      "library": [
+        "Forest",
+        "Bear"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ni'Var Science Academy"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Ni'Var Science Academy"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Surveil 1."
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "With one other land it enters tapped, and nothing triggers",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ni'Var Science Academy"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Ni'Var Science Academy"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Ni'Var Science Academy",
+          "is": true
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "Untapped, its {T}: Add {U} is offered from it (the table's way) and adds {U}",
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ni'Var Science Academy"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Ni'Var Science Academy"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "tap": "Ni'Var Science Academy"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "U": 1
+          }
+        }
+      ]
+    }
+  ]
+}

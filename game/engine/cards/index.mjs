@@ -1101,6 +1101,21 @@ export function compileScript(script) {
       keywords.push("Rebound");
       return;
     }
+    /* SPLICE ONTO ARCANE (CR 702.47a; Desperate Ritual): kept on the card as a static ability that works from its owner's hand,
+       `onto` the subtype and `mana` its splice cost -- rules/actions.mjs offers each Arcane spell cast with it spliced or not, and
+       rules/stack.mjs adds its spell ability's effects to that spell. A card whose effects target, yet, is refused: its targets
+       would be chosen for the spell it is spliced onto (702.47c), which nothing asks yet. */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "splice") {
+      const own = script.abilities.find((a) => a?.kind === "spell");
+      let cost = null;
+      try { cost = typeof ability.mana === "string" ? parseManaCost(ability.mana) : null; } catch { /* refused below */ }
+      if (ability.onto !== "Arcane" || !cost || cost.variable > 0) problems.push(`${ability.text}: splice onto Arcane, with its splice cost (\`mana\`) and no X`);
+      if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery") || !own || (own.targets ?? []).length || (own.effects ?? []).some((e) => e?.targets !== undefined))
+        problems.push(`${ability.text}: splice on an instant or sorcery whose spell ability targets nothing, yet`);
+      abilities.push({id, kind: "static", rule: "splice", text: ability.text, onto: "Arcane", mana: String(ability.mana ?? ""), affects: {what: "card", self: true}});
+      keywords.push("Splice");
+      return;
+    }
     /* ECHO (CR 702.30a): "At the beginning of your upkeep, if this permanent came under your control since the beginning of
        your last upkeep, sacrifice it unless you pay [cost]" -- the keyword IS that triggered ability: an intervening "if"
        (`sinceYourLastUpkeep`, script/condition.mjs; asked again as it resolves, CR 603.4), and "unless you pay" asked of its

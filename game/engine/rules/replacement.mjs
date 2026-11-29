@@ -411,6 +411,9 @@ function applyOne(state, {holderId, ability, effect = null}, proposal, dry = fal
   if (ability.change?.unlessPay) next.asks = [...(next.asks ?? []), {...ability.change.unlessPay}];
   /* "As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, it enters tapped." */
   if (ability.change?.unlessReveal) next.asks = [...(next.asks ?? []), {reveal: structuredClone(ability.change.unlessReveal)}];
+  /* "As this land enters, you may behold a Jace. If you don't, this land enters tapped" (Theorist's Sanctum; CR 701.4a, 614.12):
+     the same question, and a permanent its controller controls may be chosen as well as a card revealed (rules/entering.mjs). */
+  if (ability.change?.unlessBehold) next.asks = [...(next.asks ?? []), {reveal: structuredClone(ability.change.unlessBehold), behold: true}];
   /* "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If
      you don't, put it into its owner's graveyard" (Mox Diamond; CR 614.1c, 614.12): a question for its controller, its arrival
      held until it is answered, as a copy's is (rules/entering.mjs). */

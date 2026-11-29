@@ -624,6 +624,11 @@ const beholdAtom = (atoms) => (atoms ?? []).find((a) => a?.atom === "behold");
 /* The behold of the cast an offer takes: its flashback cost's, or its additional cost's, a choice's looked into. */
 const beholdOf = (state, player, action) => (action.flashback ? beholdAtom(flashbackCost(state, player, action.objectId)?.extra)
   : additionalAtom(state.objects[action.objectId]?.spell?.additionalCost, "behold"));
+/* A card's splice ability onto a subtype (CR 702.47a; Desperate Ritual), compiled by cards/index.mjs as a static ability of the
+   card in its owner's hand: `{rule: "splice", onto, mana}`, or undefined. */
+function spliceOnto(object, onto) {
+  return (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "splice" && a.onto === onto);
+}
 function beholdChoices(state, player, spellId, atom) {
   const context = {controller: player, source: spellId};
   const chosen = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});
@@ -2104,6 +2109,14 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     const tappers = flashbackTappers(state, player, {}).filter((c) => (characteristicsOf(state, c).power ?? 0) > 0);
     variants = variants.flatMap((v) => [v, ...tappers.map((c) => ({...v, mana: v.mana + `{-${characteristicsOf(state, c).power}}`, harmonize: c}))]);
   }
+  /* SPLICE ONTO ARCANE (Desperate Ritual; CR 702.47a-b): as an Arcane spell is cast, its caster may reveal any of the other cards
+     in their hand with splice onto Arcane and pay each one's splice cost besides. Which ones is theirs to say, so each set of
+     them (none included) is a variant of its own -- its costs added to the total (CR 601.2f) and the cards named on the offer
+     (`spliced`), each at most once (702.47b). Never as a face-down spell, which has no subtypes (CR 708.2a). */
+  const splicers = way?.disguise || !(characteristicsOf(state, id).subtypes ?? []).includes("Arcane") ? []
+    : cardsIn(state, "hand", player).filter((c) => c !== id && spliceOnto(state.objects[c], "Arcane"));
+  for (const card of splicers)
+    variants = variants.flatMap((v) => [v, {...v, mana: v.mana + spliceOnto(state.objects[card], "Arcane").mana, spliced: [...(v.spliced ?? []), card]}]);
   for (const variant of variants) {
   /* The times this variant kicks it, for what its targets count ("another target for each time this spell was kicked"; script/bind.mjs). */
   cast.kicked = variant.kicked ?? 0;
@@ -2233,6 +2246,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
         ...(convoke === true ? {convoke: true} : {}), ...(convoke === "delve" ? {delve: true} : {}), ...(variant.mana ? {extraMana: variant.mana} : {}), ...(extraLife ? {extraLife} : {}), ...(variant.kicked ? {kicked: variant.kicked} : {}),
         ...(variant.replicated ? {replicated: variant.replicated} : {}), ...(gift !== undefined ? {gift} : {}), ...(variant.offspring ? {offspring: true} : {}),
         ...(variant.squad ? {squad: variant.squad} : {}),
+        /* The cards spliced onto it (CR 702.47a; variants above), named on the offer. */
+        ...(variant.spliced ? {spliced: variant.spliced, splicedNames: variant.spliced.map((c) => state.objects[c].card)} : {}),
         /* The creature a harmonize cast taps (variants above), named on the offer. */
         ...(variant.harmonize !== undefined ? {harmonize: variant.harmonize, costNames: [state.objects[variant.harmonize].card]} : {}),
         ...(tapsAny ? {tapAny: true} : {}), ...(sacrificesAny ? {sacrificeAny: true} : {}), ...(beholds ? {behold: beholds.count ?? 1} : {}),
@@ -2802,6 +2817,8 @@ const sameAction = (a, b) => a.kind === b.kind
   && (a.extraLife ?? 0) === (b.extraLife ?? 0)
   /* And replicated that many times (CR 702.56a): another cost, and that many copies. */
   && (a.replicated ?? 0) === (b.replicated ?? 0)
+  /* And with other cards spliced onto it (CR 702.47a): another cost, and other effects. */
+  && JSON.stringify(a.spliced ?? null) === JSON.stringify(b.spliced ?? null)
   /* And a gift promised, to that opponent (CR 702.174a): another cost, and another player given it. */
   && (a.gift ?? null) === (b.gift ?? null)
   /* And a harmonize cast that taps one creature another than one that taps another, though they take the same power off. */
@@ -3388,6 +3405,13 @@ function performOffered(state, player, action, during) {
       delete entry.cast.additionalPaid;
     /* Kicked that many times (multikicker, CR 702.33c): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.kicked) entry.kicked = action.kicked;
+    /* SPLICED (CR 702.47a-b; Desperate Ritual): each card spliced onto it revealed to every player (701.20a) and left in its
+       owner's hand, and the spell given that card's effects, after its own -- kept on the stack entry as they were now, so the
+       card leaving the hand later takes nothing away (rules/stack.mjs, scriptOf). */
+    if (Array.isArray(action.spliced) && action.spliced.length) {
+      entry.spliced = action.spliced.map((c) => ({card: state.objects[c].card, effects: structuredClone(state.objects[c].spell?.effects ?? [])}));
+      for (const c of action.spliced) events.push(event("GameEventCardRevealed", state, {card: cardRef(state, c), player: {playerId: player}}));
+    }
     /* Its gift promised (CR 702.174k), to the opponent chosen as it was cast: the spell's, a copy's (CR 707.10), and the
        permanent it becomes (rules/stack.mjs). */
     if (action.gift !== undefined) entry.gift = action.gift;
