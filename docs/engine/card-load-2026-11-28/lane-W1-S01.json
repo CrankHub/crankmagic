@@ -1,0 +1,267 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W1-S01",
+ "theme": "planeswalkers & multi-face + spells, draw, tutors",
+ "label": "Card load 2026-11-28, W1-S01: planeswalkers & multi-face + spells, draw, tutors",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T1",
+   "T2"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Nissa, Who Shakes the World",
+   "tier": "T1",
+   "band": "C",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you tap a Forest for mana, add an additional {G}.",
+    "+1: Put three +1/+1 counters on up to one target noncreature land you control.",
+    "Untap it.",
+    "It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.",
+    "−8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle."
+   ]
+  },
+  {
+   "name": "Garruk, Primal Hunter",
+   "tier": "T1",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Create a 3/3 green Beast creature token.",
+    "−3: Draw cards equal to the greatest power among creatures you control.",
+    "−6: Create a 6/6 green Wurm creature token for each land you control."
+   ]
+  },
+  {
+   "name": "Ral, Monsoon Mage // Ral, Leyline Prodigy",
+   "tier": "T1",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [
+    "flip a coin"
+   ],
+   "gaps": []
+  },
+  {
+   "name": "Azami, Lady of Scrolls",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Tap an untapped Wizard you control: Draw a card."
+   ]
+  },
+  {
+   "name": "Baral, Chief of Compliance",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever a spell or ability you control counters a spell, you may draw a card.",
+    "If you do, discard a card."
+   ]
+  },
+  {
+   "name": "Bonus Round",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets for the copy."
+   ]
+  },
+  {
+   "name": "Docent of Perfection",
+   "tier": "T1",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Expansion // Explosion",
+   "tier": "T1",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Galecaster Colossus",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Tap an untapped Wizard you control: Return target nonland permanent you don't control to its owner's hand."
+   ]
+  },
+  {
+   "name": "Mana Echoes",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever a creature enters, you may add an amount of {C} equal to the number of creatures you control that share a creature type with it."
+   ]
+  },
+  {
+   "name": "Merchant Scroll",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Search your library for a blue instant card, reveal that card, put it into your hand, then shuffle."
+   ]
+  },
+  {
+   "name": "Naban, Dean of Iteration",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "If a Wizard you control entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+   ]
+  },
+  {
+   "name": "Sea Gate Oracle",
+   "tier": "T1",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, look at the top two cards of your library.",
+    "Put one of them into your hand and the other on the bottom of your library."
+   ]
+  },
+  {
+   "name": "Jace, the Mind Sculptor",
+   "tier": "T2",
+   "band": "C",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+2: Look at the top card of target player's library.",
+    "You may put that card on the bottom of that player's library.",
+    "0: Draw three cards, then put two cards from your hand on top of your library in any order.",
+    "−1: Return target creature to its owner's hand.",
+    "−12: Exile all cards from target player's library, then that player shuffles their hand into their library."
+   ]
+  },
+  {
+   "name": "Fleeting Reflection",
+   "tier": "T2",
+   "band": "B",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Target creature you control gains hexproof until end of turn.",
+    "Untap that creature.",
+    "Until end of turn, it becomes a copy of up to one other target creature."
+   ]
+  },
+  {
+   "name": "Joraga Treespeaker",
+   "tier": "T2",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [
+    "level up"
+   ],
+   "gaps": []
+  },
+  {
+   "name": "Staff of Domination",
+   "tier": "T2",
+   "band": "B",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{2}, {T}: You gain 1 life.",
+    "{4}, {T}: Tap target creature.",
+    "{5}, {T}: Draw a card."
+   ]
+  },
+  {
+   "name": "Ugin, the Spirit Dragon",
+   "tier": "T2",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+2: Ugin deals 3 damage to any target.",
+    "−X: Exile each permanent with mana value X or less that's one or more colors.",
+    "−10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield."
+   ]
+  },
+  {
+   "name": "Leader's Talent",
+   "tier": "T2",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Two-Handed Axe",
+   "tier": "T2",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Unleash Fury",
+   "tier": "T2",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Double the power of target creature until end of turn."
+   ]
+  },
+  {
+   "name": "Wedding Announcement // Wedding Festivity",
+   "tier": "T2",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  }
+ ],
+ "review": []
+}
