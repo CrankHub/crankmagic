@@ -1730,6 +1730,8 @@ export function compileScript(script) {
         problems.push("chooseCard: `did` is true, beside `remember` -- who chose a card is reported with what was chosen");
       /* An added phase is a combat, a main or a beginning phase (effects/permanents.mjs). */
       if (effect.effect === "addPhase" && !(effect.phases ?? ["combat"]).every((kind) => ADDED_PHASES.includes(kind))) problems.push(`addPhase: a phase of ${ADDED_PHASES.join(", ")}`);
+      /* "After the second main phase this turn" (World at War): `afterSecondMain: true`, of a combat and a main phase added. */
+      if (effect.effect === "addPhase" && effect.afterSecondMain !== undefined && effect.afterSecondMain !== true) problems.push("addPhase: afterSecondMain is true, or left out");
       /* What follows a prevention shield's prevention is done at once, inside the damage event (CR 615.5): nothing in it may
          stop to ask -- and only a shield has it. */
       if (effect.effect === "effectUntil" && effect.then !== undefined) {
