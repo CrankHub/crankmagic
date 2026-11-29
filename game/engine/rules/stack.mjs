@@ -328,6 +328,9 @@ export function resolveTop(state, effect = null, rng = null) {
     ...(entry.sourceWas !== undefined ? {sourceWas: entry.sourceWas} : {}),
     /* What its cost sacrificed, as each last existed: "the sacrificed creature's toughness" (rules/actions.mjs). */
     ...(entry.sacrificed ? {sacrificed: entry.sacrificed} : {}),
+    /* Its source kicked, as the trigger recorded it (CR 702.33d): "if this creature was kicked, copy that spell twice instead"
+       (Sea Gate Stormcaller; card load 1128 W1-S02), an effect's own condition, read so even once its source is gone. */
+    ...(entry.sourceKicked ? {kicked: entry.sourceKicked} : {}),
     /* Its targets as they were chosen, before any is checked again: what a division among them was (CR 601.2d; script/amount.mjs,
        dividedAmong). */
     ...(entry.targets ? {targetsChosen: entry.targets} : {}),
@@ -456,7 +459,11 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
        graveyard -- one that did not resolve goes where any spell would. */
     const adventured = entry.adventure === true && !fizzled;
     /* "Exile this spell" (paradigm, CR 702.192a): it resolved, and is exiled as the last of it. */
-    const planned = entry.permanent && !fizzled ? "battlefield" : entry.flashback || entry.graveyardToExile || rebound || adventured || exiles ? "exile" : entry.graveyardToLibraryBottom ? "library" : "graveyard";
+    /* BUYBACK PAID (CR 702.27a; Reiterate, card load 1128 W1-S02; rules/actions.mjs): resolved, it is put into its owner's hand
+       instead of into the graveyard. Countered, or every target illegal, it did not resolve and goes where any spell would. Not
+       where another rule already exiles it (flashback, rebound): those win here, as no card yet has both. */
+    const boughtBack = entry.buyback === true && !fizzled;
+    const planned = entry.permanent && !fizzled ? "battlefield" : entry.flashback || entry.graveyardToExile || rebound || adventured || exiles ? "exile" : entry.graveyardToLibraryBottom ? "library" : boughtBack ? "hand" : "graveyard";
     /* Into its owner's graveyard, as the replacement effects have it (CR 608.2n, 614.1a): "if a card would be put into an
        opponent's graveyard from anywhere, instead exile it" (Dauthi Voidwalker). */
     const replaced = planned === "graveyard" ? graveyardBound(state, entry.objectId) : null;
@@ -596,6 +603,10 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     /* "If you cast a creature spell this way, it gains haste until end of turn" (rules/actions.mjs, castGains). */
     if (to === "battlefield" && (object.castGains ?? []).length)
       (state.effects ??= []).push({id: `cast-gains:${arrived}`, layer: 6, affects: {ids: [arrived]}, apply: {addKeywords: [...object.castGains]}, until: "end-of-turn", sourceController: entry.playerId});
+    /* "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; card load 1128 W1-S02; rules/actions.mjs,
+       castGainsLasting): no duration, so for as long as it is this permanent (CR 611.2a, 400.7), in layer 6 (CR 613.1f). */
+    if (to === "battlefield" && (object.castGainsLasting ?? []).length)
+      (state.effects ??= []).push({id: `cast-gains-lasting:${arrived}`, layer: 6, affects: {ids: [arrived]}, apply: {addKeywords: [...object.castGainsLasting]}, until: null, sourceController: entry.playerId});
     /* "It gains 'When this permanent is put into a graveyard from the battlefield, ...'" (Serra Paragon; rules/actions.mjs,
        castGrants): for as long as it is this permanent (CR 611.2a, 400.7), in layer 6 (CR 613.1f). */
     if (to === "battlefield" && (object.castGrants ?? []).length)

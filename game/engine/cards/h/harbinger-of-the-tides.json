@@ -1,0 +1,65 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Harbinger of the Tides",
+    "oracleId": "9f5277e8-1cbe-478c-a8bc-ac028f13305e",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Merfolk",
+      "Wizard"
+    ],
+    "manaCost": "{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "You may cast this spell as though it had flash if you pay {2} more to cast it. (You may cast it any time you could cast an instant.)\nWhen this creature enters, you may return target tapped creature an opponent controls to its owner's hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "You may cast this spell as though it had flash if you pay {2} more to cast it. (You may cast it any time you could cast an instant.)",
+      "rule": "flash-for-more",
+      "amount": "{2}",
+      "affects": {
+        "what": "card",
+        "self": true
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may return target tapped creature an opponent controls to its owner's hand.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "hand"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "opponent",
+          "tapped": true
+        }
+      ],
+      "optional": true
+    }
+  ]
+}

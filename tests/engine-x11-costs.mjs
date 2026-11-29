@@ -172,8 +172,12 @@ const manaCard = (cost) => compileScript({schema: "CrankCardScript@1",
      too, its source among what it may tap (rules/actions.mjs, manaTappers). */
   const alone = manaCard([{atom: "tapCreature", selector: {types: ["Creature"]}}]);
   eq([alone.problems, alone.definition.abilities[0].kind, alone.definition.abilities[0].tapSelf], [[], "mana", false], "another creature alone, no {T}: a mana ability");
-  for (const bad of [[{atom: "{T}"}, {atom: "tapCreature", count: 2, selector: {types: ["Creature"]}}], [{atom: "{T}"}, {atom: "tapCreature"}]])
-    ok(manaCard(bad).problems.length > 0, `refused: ${JSON.stringify(bad)} (two creatures, no selector)`);
+  for (const bad of [[{atom: "{T}"}, {atom: "tapCreature"}]])
+    ok(manaCard(bad).problems.length > 0, `refused: ${JSON.stringify(bad)} (no selector)`);
+  /* Two creatures, since the card load of 2026-11-28 (W1-S02; "Tap two untapped Elves you control: Add one mana of any color",
+     Birchlore Rangers): a mana ability too, its count kept -- one offer for each set of them (rules/actions.mjs, tapSets). */
+  const two = manaCard([{atom: "{T}"}, {atom: "tapCreature", count: 2, selector: {types: ["Creature"]}}]);
+  eq([two.problems, two.definition.abilities[0].kind, two.definition.abilities[0].tapCount], [[], "mana", 2], "{T} and two other creatures: a mana ability tapping two");
 }
 
 /* ---- Lorehold Excavation, Rubble Rouser: a card of the graveyard as a cost ---- */
