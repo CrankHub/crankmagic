@@ -704,17 +704,23 @@
       ]
     },
     {
-      "name": "Leyline Prodigy +1 lasts through Maya's turn, not into Rob's next: Divination for two then, not on turn 3",
+      "name": "Leyline Prodigy +1 is over when Rob's next turn begins: on turn 3 an untapped Island and Wastes (the table's way) do not cast Divination",
       "rolls": [
         1
       ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
       "setup": [
         {
           "seat": 0,
           "zone": "battlefield",
           "cards": [
             "Ral, Monsoon Mage // Ral, Leyline Prodigy",
-            "Island",
             "Island",
             "Wastes"
           ]
@@ -761,12 +767,6 @@
             "turn": 3,
             "phase": "MAIN1"
           }
-        },
-        {
-          "tap": "Island"
-        },
-        {
-          "tap": "Wastes"
         }
       ],
       "expect": [
