@@ -8,7 +8,8 @@
  *   catalog's ten thousand.
  * - The grammar's guards: a selector's `nonCounters` (a kind of counter) and `controlsAny` (a player's, with no controller of
  *   its own); a condition's `counterPutThisTurn` (true or false); "choose one at random" (one mode, nothing else about its
- *   modes); a counted target in a triggered ability's modes only where the mode is chosen at random.
+ *   modes); a counted target in a triggered ability's modes only where one mode is chosen (at random, or by its controller:
+ *   Oracle of Tragedy, card load 2026-11-28 W1-S04).
  * - "Move any number of counters" (Resourceful Defense): the question says what it moves, from what, onto what.
  */
 import assert from "node:assert/strict";
@@ -59,7 +60,8 @@ const upkeep = (modal) => problems(RANDOM, {kind: "triggered", trigger: {on: "up
 ok(!upkeep({choose: 1, random: true}).some((p) => /at random|counted target/.test(p)), "choose one at random, a counted target in a mode, is a definition");
 ok(upkeep({choose: 2, random: true}).some((p) => /at random/.test(p)), "choose two at random is refused");
 ok(upkeep({choose: 1, random: true, unchosen: "turn"}).some((p) => /at random/.test(p)), "at random beside \"hasn't been chosen\" is refused");
-ok(upkeep({choose: 1}).some((p) => /counted target in a triggered ability's mode is not built/.test(p)), "a counted target in modes a player chooses is still refused");
+ok(!upkeep({choose: 1}).some((p) => /counted target/.test(p)), "a counted target in one mode a player chooses is a definition (Oracle of Tragedy)");
+ok(upkeep({choose: 1, chooseUpTo: 2}).some((p) => /counted target in a triggered ability's mode is built for "choose one"/.test(p)), "a counted target in modes chosen one or more is still refused");
 
 /* ---- a shield counter and the state-based actions (CR 122.1c, 704.5g) ---- */
 /* Lethal damage marked destroys as a state-based action, not as the result of an effect: the shield counter is not spent on

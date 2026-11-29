@@ -2151,11 +2151,13 @@ export function compileScript(script) {
       if (modal?.random && (modal.choose !== 1 || modal.upTo || modal.unchosen || modal.mayChooseNone || modal.differentPlayers))
         problems.push(`${ability.text}: "choose one at random" chooses one, and nothing else about its modes`);
       if (modal && (ability.optional || (ability.targets ?? []).length)) problems.push(`${ability.text}: a modal triggered ability names its targets in its modes, and "you may" as mayChooseNone`);
-      /* A counted target in a mode is picked once the mode is chosen, as any trigger's is (rules/trigger.mjs, askCounted) -- built
-         for a mode chosen at random ("Fight! -- This creature fights up to one target creature an opponent controls", Summon:
-         Magus Sisters), the one mode there is to aim; not yet beside a choice of modes a player makes. */
-      if (modal && !modal.random && modal.modes.some((m) => m.targets.some((t) => t && typeof t === "object" && t.count !== undefined)))
-        problems.push(`${ability.text}: a counted target in a triggered ability's mode is not built`);
+      /* A counted target in a mode is picked once the mode is chosen, as any trigger's is (rules/trigger.mjs, askCounted): a mode
+         chosen at random ("Fight! -- This creature fights up to one target creature an opponent controls", Summon: Magus
+         Sisters), or one its controller chooses, its placeholder in the way offered ("Shuffle up to four target cards with mana
+         value 3 or greater from your graveyard into your library", Oracle of Tragedy; CR 603.3c, then 601.2c) -- one mode, so
+         one counted target to pick. */
+      if (modal && !modal.random && ((modal.choose ?? 1) !== 1 || modal.upTo) && modal.modes.some((m) => m.targets.some((t) => t && typeof t === "object" && t.count !== undefined)))
+        problems.push(`${ability.text}: a counted target in a triggered ability's mode is built for "choose one"`);
       abilities.push({id, kind: "triggered", text: ability.text, trigger: trigger ?? {on: null}, effects: modal ? [] : effects, ...(modal ? {modal} : {}),
         ...((ability.targets ?? []).length ? {targets: ability.targets} : {}),
         ...(ability.condition ? {condition: ability.condition} : {}), ...(ability.optional ? {optional: true} : {}),
