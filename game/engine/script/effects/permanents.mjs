@@ -464,8 +464,10 @@ export function copyOnto(state, id, fromId, {except = {}, keep = [], until = nul
 /* "Each nonland permanent you control becomes a copy of target non-Aura permanent" (Mirrorform): `selector`, what becomes
    the copy in the source's place -- each permanent it matches as the effect begins (CR 611.2c). The target among them
    becomes a copy of itself, which changes nothing, so the rest copy it as it was (CR 707.2). */
+/* "Until end of turn, IT becomes a copy of up to one other target creature" (Fleeting Reflection): `from`, the object that
+   becomes the copy, bound from another target (script/bind.mjs) -- none of them, and nothing does. */
 export function becomeCopy(state, params, context) {
-  const ids = params.selector ? selectMatching(state, params.selector, context) : [context.source];
+  const ids = params.selector ? selectMatching(state, params.selector, context) : Array.isArray(params.from) ? params.from : [context.source];
   for (const id of ids) copyOnto(state, id, (params.targets ?? [])[0], {except: params.except ?? {}, keep: params.keep ?? [], until: params.until ?? null});
   return [];
 }
@@ -914,6 +916,10 @@ export function effectUntil(state, params, context) {
     ...(params.rule === "damage-doubled" ? {name: state.objects[context.source]?.card ?? context.lastKnown?.name ?? "An effect"} : {}),
     ...(params.rule === "enters-with-counters" ? {counters: {counter: params.counter, count: params.count ?? 1}} : {}),
     ...(params.rule === "protection" ? {from: params.from ?? "everything"} : {}),
+    /* "Until your next turn, instant and sorcery spells you cast cost {1} less to cast" (Ral, Leyline Prodigy's +1; CR 601.2f,
+       611.2a): a cost change of the player who controlled it (`players`), by `amount`, over the spells `affects` describes --
+       read where a cast's cost is totaled (rules/statics.mjs, costReduction), the planeswalker gone or not. */
+    ...(params.rule === "spells-cost-less" ? {players: [context.controller], amount: Number.isInteger(params.amount) ? params.amount : 1} : {}),
     /* "You may cast sorcery spells as though they had flash" until your next turn (Teferi, Time Raveler's +1): for its
        controller (`players`), and which spells, a card selector, or every spell (`true`) -- read where a cast's timing is
        (rules/statics.mjs, flashGranted). */

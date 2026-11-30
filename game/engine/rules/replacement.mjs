@@ -622,7 +622,7 @@ export function graveyardBound(state, id) {
  *
  * @returns {{tapped: boolean, counters: object}}
  */
-export function enteringModifications(state, {objectId, player, types, abilities, x = 0, escaped = false, kicked = 0, phyrexianLife = 0}) {
+export function enteringModifications(state, {objectId, player, types, abilities, x = 0, escaped = false, kicked = 0, phyrexianLife = 0, loyalty: printed = undefined}) {
   const {proposal} = applyReplacements(state, {
     event: "enters", objectId, player, types: types ?? [], x, escaped, kicked,
     entering: {abilities: abilities ?? []},
@@ -630,7 +630,9 @@ export function enteringModifications(state, {objectId, player, types, abilities
   });
   /* A planeswalker enters with as many loyalty counters as its printed loyalty (CR 306.5b): a replacement every
      planeswalker has. */
-  const counters = {...(proposal.counters ?? {})}, loyalty = state.objects[objectId]?.loyalty;
+  /* Entering transformed, the loyalty its back face prints (`printed`; Ral, Monsoon Mage returning as Ral, Leyline Prodigy;
+     CR 712.14a, 712.8e): the face it enters with, not the one it had. */
+  const counters = {...(proposal.counters ?? {})}, loyalty = printed !== undefined ? printed : state.objects[objectId]?.loyalty;
   if ((types ?? []).includes("Planeswalker") && Number.isInteger(loyalty)) counters.loyalty = (counters.loyalty ?? 0) + loyalty;
   /* Compleated (CR 702.150a): two fewer for each Phyrexian symbol of its cost its caster paid with life (`phyrexianLife`,
      rules/actions.mjs), if it would enter with any. */

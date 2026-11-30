@@ -127,6 +127,8 @@ export function runResolution(state, rng = null) {
          (CR 608.2h; rules/stack.mjs). */
       const holds = conditionHolds(state, effect.if, {controller: resolving.context.controller, source: resolving.context.source, about: resolving.context.about, paidFor: resolving.context.paidFor,
         remembered: resolving.context.remembered, targets: resolving.context.targets, cast: resolving.context.cast, rolled: resolving.context.rolled,
+        /* The coin it flipped (Ral, Monsoon Mage; CR 705.2): whether the flip was won or lost, which way it goes. */
+        flipsWon: resolving.context.flipsWon,
         movedWas: resolving.context.movedWas, searched: resolving.context.searched, lastKnown: resolving.context.lastKnown, resolvedBefore: resolving.context.resolvedBefore,
         gift: resolving.context.gift});
       resolving.queue.shift();

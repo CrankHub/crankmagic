@@ -71,7 +71,8 @@ function inOrder(list, indices) {
    bottom. A card no longer in the library is left where it is. */
 function finishScry(state, awaiting, top, bottom) {
   const events = [];
-  const player = awaiting.player;
+  /* Another player's library looked at (`owner`, Jace, the Mind Sculptor's +2): theirs the cards go back into. */
+  const player = awaiting.owner ?? awaiting.player;
   const library = state.zones.library[player];
   const here = (id) => library.includes(id);
   const [onTop, under] = [top.filter(here), bottom.filter(here)];
@@ -83,7 +84,8 @@ function finishScry(state, awaiting, top, bottom) {
       player: {playerId: player, name: state.players[player].name}, scryedToBottom: under.length,
     }));
   }
-  events.push(scried(state, awaiting, "scry"));
+  /* Only a player's own library is scried (CR 701.22a): another's looked at this way is no scry to "whenever you scry". */
+  if (awaiting.owner === undefined) events.push(scried(state, awaiting, "scry"));
   return events;
 }
 /* That a player scried or surveilled, once it is done (CR 701.22a, 701.25a): "whenever you scry or surveil" (Proft,
@@ -97,9 +99,14 @@ function scried(state, awaiting, kind) {
 
 export const scry = {
   open(state, params, context) {
-    const looked = cardsIn(state, "library", context.controller).slice(0, params.count ?? 1);
+    /* "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
+       the Mind Sculptor's +2; CR 701.22a is scry of your own library, this the same choice of another's): `who` the player
+       whose library, bound from the target; its controller still the one who looks and chooses. */
+    const [owner] = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
+    if (owner === undefined) return false;
+    const looked = cardsIn(state, "library", owner).slice(0, params.count ?? 1);
     if (looked.length === 0) return false;
-    state.awaiting = {kind: "effect-choice", effect: "scry", player: context.controller, cards: looked, step: "bottom", count: looked.length};
+    state.awaiting = {kind: "effect-choice", effect: "scry", player: context.controller, ...(owner !== context.controller ? {owner} : {}), cards: looked, step: "bottom", count: looked.length};
     return true;
   },
 

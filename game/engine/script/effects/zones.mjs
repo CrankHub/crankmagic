@@ -116,7 +116,8 @@ export function moveOne(state, id, to, events, {owner = null, controller = null,
      counter is not put on the creature it becomes. */
   const face = backUp ? object.mdfc.back : object;
   const entering = destination === "battlefield"
-    ? enteringModifications(state, {objectId: id, player: enteringController, types: asDown ? ["Creature"] : face.types, abilities: asDown ? [] : face.abilities})
+    ? enteringModifications(state, {objectId: id, player: enteringController, types: asDown ? ["Creature"] : face.types, abilities: asDown ? [] : face.abilities,
+      ...(backUp ? {loyalty: face.loyalty ?? null} : {})})
     : null;
 
   /* An Aura put onto the battlefield by an effect, not resolving as a spell (CR 303.4f; Sun Titan returning one): it
@@ -596,7 +597,11 @@ export function mayPlay(state, params, context) {
      played as the card it is (CR 406.3a) -- and `count`, how many it lets be played before it is spent ("a card": one;
      rules/actions.mjs, spendPermission). */
   const named = params.linked === true ? linkedMoving(state, {}, context) : params.targets ?? [];
-  const ids = named.filter((id) => state.objects[id] && (params.zone === undefined || state.objects[id].zone === params.zone));
+  /* "You may cast INSTANT AND SORCERY SPELLS from among them this turn" (Ral, Leyline Prodigy's -8): `spells`, a card selector,
+     only the named cards it fits -- read as it resolves, a card's types in exile not changing. */
+  const fits = (id) => !(params.spells && typeof params.spells === "object")
+    || matchesSelector({...params.spells, what: "card", zone: state.objects[id].zone}, state, id, {controller: context.controller, source: context.source ?? null});
+  const ids = named.filter((id) => state.objects[id] && (params.zone === undefined || state.objects[id].zone === params.zone) && fits(id));
   /* AIRBEND (Avatar's Wrath: "Exile them. While each one is exiled, its owner may cast it for {2} rather than its mana cost";
      Aerial Extortionist: "For as long as that card remains exiled, its owner may cast it"): a permission of each card's OWNER
      (`owner: true`), one for each card -- and `manaInstead`, the mana it is cast for rather than its mana cost, an alternative

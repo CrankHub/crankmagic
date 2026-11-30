@@ -314,8 +314,10 @@ function checkEffect(effect, path, errors) {
     errors.push({path: `${path}.count`, message: "count is how many cards it lets be played, 1 or more"});
   if (name === "mayPlay" && effect.from === undefined && effect.payLife !== undefined && effect.payLife !== "manaValue")
     errors.push({path: `${path}.payLife`, message: "payLife is \"manaValue\""});
-  if (name === "mayPlay" && effect.from === undefined && effect.spells !== undefined)
-    errors.push({path, message: "spells is a mayPlay's from a zone (`from`)"});
+  /* Of named cards, a card selector: "you may cast instant and sorcery spells from among them" (Ral, Leyline Prodigy). */
+  if (name === "mayPlay" && effect.from === undefined && effect.spells !== undefined && !(effect.spells && typeof effect.spells === "object" && !Array.isArray(effect.spells)))
+    errors.push({path, message: "spells is a mayPlay's from a zone (`from`), or a card selector of the named cards"});
+  else if (name === "mayPlay" && effect.from === undefined && effect.spells !== undefined) checkSelector(effect.spells, `${path}.spells`, errors, {choice: true});
   /* Amass (CR 701.47a): the creature type its Army is, "Goblin" for "amass Goblins 2"; the Army chosen remembered or not. */
   if (name === "amass") {
     if (!isText(effect.subtype) || !isCreatureType(effect.subtype))

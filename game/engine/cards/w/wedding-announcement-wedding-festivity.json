@@ -1,0 +1,123 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Wedding Announcement // Wedding Festivity",
+    "oracleId": "259ac30c-cc05-4c04-9b23-71283f84b808",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "At the beginning of your end step, put an invitation counter on this enchantment. If you attacked with two or more creatures this turn, draw a card. Otherwise, create a 1/1 white Human creature token. Then if this enchantment has three or more invitation counters on it, transform it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "At the beginning of your end step, put an invitation counter on this enchantment. If you attacked with two or more creatures this turn, draw a card. Otherwise, create a 1/1 white Human creature token. Then if this enchantment has three or more invitation counters on it, transform it.",
+      "trigger": {
+        "on": "end step"
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "invitation",
+          "count": 1
+        },
+        {
+          "effect": "branch",
+          "if": {
+            "compare": {
+              "count": {
+                "creaturesAttackedWithThisTurn": "you"
+              },
+              "atLeast": 2
+            }
+          },
+          "then": [
+            {
+              "effect": "draw",
+              "count": 1
+            }
+          ],
+          "otherwise": [
+            {
+              "effect": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Human",
+                "types": [
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Human"
+                ],
+                "colors": [
+                  "W"
+                ],
+                "power": 1,
+                "toughness": 1
+              }
+            }
+          ]
+        },
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true,
+          "condition": {
+            "selfCounters": {
+              "counter": "invitation",
+              "atLeast": 3
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Wedding Festivity",
+      "types": [
+        "Enchantment"
+      ],
+      "subtypes": [],
+      "manaCost": null,
+      "colors": [
+        "W"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Creatures you control get +1/+1.",
+    "abilities": [
+      {
+        "kind": "static",
+        "text": "Creatures you control get +1/+1.",
+        "layer": 7,
+        "sublayer": "c",
+        "affects": {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        },
+        "apply": {
+          "power": 1,
+          "toughness": 1
+        }
+      }
+    ]
+  }
+}
