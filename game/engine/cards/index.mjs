@@ -516,7 +516,10 @@ function manaAbility(ability, id) {
        describes, beside the source's own {T} (rules/actions.mjs, manaTappers) -- or alone: "Tap an untapped artifact you
        control: Add {U}" (Urza, Lord High Artificer), "Tap an untapped legendary creature you control: Add one mana of any
        color" (Relic of Legends; wave 4c), the source among what it may tap if it is one. */
-    || (a?.atom === "tapCreature" && Number.isInteger(a.count ?? 1) && (a.count ?? 1) >= 1 && Boolean(a.selector) && typeof a.selector === "object")
+    || (a?.atom === "tapCreature" && (a.count ?? 1) === 1 && Boolean(a.selector) && typeof a.selector === "object")
+    /* Or two or more of them: "Tap two untapped Elves you control: Add one mana of any color" (Birchlore Rangers; card load 1128
+       W1-S02), one offer for each set (rules/actions.mjs, tapSets). */
+    || (a?.atom === "tapCreature" && Number.isInteger(a.count) && a.count >= 2 && Boolean(a.selector) && typeof a.selector === "object")
     /* "{T}, Exile a card from your graveyard: Add {R}" (Rubble Rouser): one card of its controller's graveyard the selector
        describes (rules/actions.mjs, graveyardChoices). */
     || (a?.atom === "exileFromGraveyard" && a.self !== true && (a.count ?? 1) === 1 && Boolean(a.selector) && typeof a.selector === "object")

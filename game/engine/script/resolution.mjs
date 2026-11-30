@@ -118,9 +118,9 @@ export function runResolution(state, rng = null) {
          last was (CR 113.7a): what this resolution remembers of what its effects did. */
       movedWas: resolving.context.movedWas, searched: resolving.context.searched, lastKnown: resolving.context.lastKnown,
       /* "If this is the first time this ability has resolved this turn" (rules/stack.mjs counts them). */
-      resolvedBefore: resolving.context.resolvedBefore, gift: resolving.context.gift,
       /* "If this creature was kicked, copy that spell twice instead" (Sea Gate Stormcaller; rules/stack.mjs). */
-      kicked: resolving.context.kicked})) {
+      kicked: resolving.context.kicked,
+      resolvedBefore: resolving.context.resolvedBefore, gift: resolving.context.gift})) {
       resolving.queue.shift();
       continue;
     }

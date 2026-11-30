@@ -2110,9 +2110,9 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   /* "You may pay 2 life ... those spells cost {W} less" (Defiler of Faith): each such permission the caster holds is a choice of
      theirs, the cast without it and the cast with it, its life added and its colored mana taken off (castCost, "{-W}"). */
   let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
-  if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
+  if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
   /* HARMONIZE (Roamer's Routine): the cast from the graveyard for its cost, and for each untapped creature its caster controls that
      has power, the cast that taps it to take that power off the cost's generic mana (`{-N}`, castCost; CR 601.2f). Which creature
      is the caster's choice, so each is an offer of its own, as a sacrifice's are -- never one taken for them. */

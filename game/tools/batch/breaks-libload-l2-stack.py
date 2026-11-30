@@ -82,7 +82,7 @@ BREAKS = [
     ('flash if it targets: offered', ACTIONS,
      '  const flashIf = timely ? null : flashIfTargets(object);\n', '  const flashIf = null;\n'),
     ('flash if it targets: not refused for the time', ACTIONS,
-     '  if (!timely && !sneaking && !flashIf) return actions;\n', '  if (!timely && !sneaking) return actions;\n'),
+     '  if (!timely && !sneaking && !flashIf && !flashMore) return actions;\n', '  if (!timely && !sneaking && !flashMore) return actions;\n'),
     ('flash if it targets: only those aims', ACTIONS,
      '  .filter((aim) => aim.flat().some((t) => t?.kind === "object" && matchesSelector({...targeting, what: "permanent"}, state, t.id, context)));\n',
      ';\n'),

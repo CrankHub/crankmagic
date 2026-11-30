@@ -330,7 +330,7 @@ export function resolveTop(state, effect = null, rng = null) {
     ...(entry.sacrificed ? {sacrificed: entry.sacrificed} : {}),
     /* Its source kicked, as the trigger recorded it (CR 702.33d): "if this creature was kicked, copy that spell twice instead"
        (Sea Gate Stormcaller; card load 1128 W1-S02), an effect's own condition, read so even once its source is gone. */
-    ...(entry.sourceKicked ? {kicked: entry.sourceKicked} : {}),
+    ...(entry.sourceKicked !== undefined ? {kicked: entry.sourceKicked} : {}),
     /* Its targets as they were chosen, before any is checked again: what a division among them was (CR 601.2d; script/amount.mjs,
        dividedAmong). */
     ...(entry.targets ? {targetsChosen: entry.targets} : {}),
@@ -463,7 +463,8 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
        instead of into the graveyard. Countered, or every target illegal, it did not resolve and goes where any spell would. Not
        where another rule already exiles it (flashback, rebound): those win here, as no card yet has both. */
     const boughtBack = entry.buyback === true && !fizzled;
-    const planned = entry.permanent && !fizzled ? "battlefield" : entry.flashback || entry.graveyardToExile || rebound || adventured || exiles ? "exile" : entry.graveyardToLibraryBottom ? "library" : boughtBack ? "hand" : "graveyard";
+    let planned = entry.permanent && !fizzled ? "battlefield" : entry.flashback || entry.graveyardToExile || rebound || adventured || exiles ? "exile" : entry.graveyardToLibraryBottom ? "library" : "graveyard";
+    if (planned === "graveyard" && boughtBack) planned = "hand";
     /* Into its owner's graveyard, as the replacement effects have it (CR 608.2n, 614.1a): "if a card would be put into an
        opponent's graveyard from anywhere, instead exile it" (Dauthi Voidwalker). */
     const replaced = planned === "graveyard" ? graveyardBound(state, entry.objectId) : null;
