@@ -114,6 +114,10 @@ export function countOf(spec, context = {}) {
   /* "Choose any target, then choose another target for each time this spell was kicked" (Comet Storm; multikicker, CR 702.33c,
      601.2c): `plusKicked`, one target more for each time it was kicked -- how the offer was cast (`context.kicked`, or `cast`'s). */
   const kicks = Math.max(0, context?.kicked ?? context?.cast?.kicked ?? 0);
+  /* STRIVE (Twinflame; CR 601.2c, 601.2f): "any number of target creatures", each beyond the first paid for as it is cast -- a cast
+     that pays for none has none or one; one that pays for N, exactly N more than one (rules/actions.mjs, additionalVariants). */
+  const strove = Math.max(0, context?.strive ?? context?.cast?.strive ?? 0);
+  if (bounds && count.strive === true) return strove > 0 ? {min: strove + 1, max: strove + 1} : {min: Math.min(bounds.min, 1), max: 1};
   return bounds && count.plusKicked === true ? {min: bounds.min + kicks, max: bounds.max === null ? null : bounds.max + kicks} : bounds;
 }
 /** The placeholder a counted target holds in an offer until its controller picks (rules/turn.mjs, "choose-targets"), and

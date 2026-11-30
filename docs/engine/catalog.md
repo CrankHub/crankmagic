@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,031 defined and playable today; 2,929 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,062 defined and playable today; 2,932 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -18,7 +18,7 @@ many most-played cards need it among other missing things; **Alone** how many it
 
 | Section | Entries | Built | Partial | Named | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Keyword abilities (CR 702) | 194 | 86 | 0 | 16 | 92 |
+| Keyword abilities (CR 702) | 194 | 87 | 0 | 17 | 90 |
 | Keyword actions (CR 701) | 70 | 22 | 5 | 1 | 42 |
 | Effects | 192 | 79 | 2 | 1 | 110 |
 | Triggers | 138 | 26 | 4 | 1 | 107 |
@@ -45,12 +45,12 @@ The things that alone hold back the most of the most-played cards.
 | count | How many things an effect remembered | — | missing | 4 | 6 |
 | static | RaiseCost | — | missing | 4 | 5 |
 | effect | Discover | discover | named | 4 | 4 |
-| keyword ability | Landwalk | — | named | 4 | 4 |
 | static | CantBeActivated | — | missing | 4 | 4 |
 | option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
 | option | Remembering what an effect moved | — | missing | 3 | 43 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 6 |
 | option | Imprint (a card exiled with this) | — | missing | 3 | 5 |
+| keyword ability | Persist | — | missing | 3 | 4 |
 
 ## Keyword abilities (CR 702)
 
@@ -93,7 +93,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.174 | Gift | Gift | built | 6 | 27 | 0 | 0 |
 | 702.172 | Spree | Spree | built | 6 | 21 | 0 | 0 |
 | 702.33 | Kicker | Kicker | built | 5 | 239 | 0 | 0 |
-| 702.14 | Landwalk | — | named | 5 | 131 | 4 | 4 |
+| 702.14 | Landwalk | — | named | 5 | 131 | 3 | 3 |
 | 702.11 | Hexproof | Hexproof | built | 5 | 94 | 0 | 0 |
 | 702.41 | Affinity | Affinity | built | 5 | 77 | 0 | 0 |
 | 702.85 | Cascade | Cascade | built | 5 | 37 | 0 | 0 |
@@ -139,10 +139,10 @@ The things that alone hold back the most of the most-played cards.
 | 702.105 | Dethrone | — | named | 2 | 9 | 1 | 1 |
 | 702.120 | Escalate | Escalate | built | 2 | 9 | 0 | 0 |
 | 702.24 | Cumulative Upkeep | — | named | 1 | 80 | 0 | 0 |
-| 702.27 | Buyback | — | missing | 1 | 40 | 1 | 0 |
+| 702.27 | Buyback | — | named | 1 | 40 | 1 | 0 |
 | 702.36 | Fear | Fear | built | 1 | 40 | 0 | 0 |
 | 702.170 | Plot | — | named | 1 | 33 | 1 | 1 |
-| 702.47 | Splice | — | missing | 1 | 30 | 1 | 1 |
+| 702.47 | Splice | Splice | built | 1 | 30 | 0 | 0 |
 | 702.127 | Aftermath | — | missing | 1 | 27 | 1 | 1 |
 | 702.80 | Wither | — | missing | 1 | 27 | 1 | 1 |
 | 702.141 | Encore | Encore | built | 1 | 26 | 0 | 0 |
@@ -1088,7 +1088,7 @@ The things that alone hold back the most of the most-played cards.
 | AlternateAdditionalCost | AlternateAdditionalCost | built | 3 | 44 | 0 | 0 |
 | Protection from black | Protection from black | built | 2 | 48 | 0 | 0 |
 | Protection from white | Protection from white | built | 2 | 32 | 0 | 0 |
-| Strive | — | missing | 2 | 20 | 2 | 2 |
+| Strive | — | missing | 2 | 20 | 1 | 1 |
 | Multikicker | — | named | 2 | 19 | 0 | 0 |
 | Partner with | Partner with | built | 1 | 52 | 0 | 0 |
 | MayFlashSac | — | missing | 1 | 10 | 1 | 0 |

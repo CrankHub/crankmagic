@@ -1,0 +1,327 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Retrofitter Foundry",
+  "fixtures": {
+    "Servo Pal": {
+      "types": [
+        "Artifact",
+        "Creature"
+      ],
+      "subtypes": [
+        "Servo"
+      ],
+      "manaCost": "{1}",
+      "colors": [],
+      "power": 1,
+      "toughness": 1
+    }
+  },
+  "scenarios": [
+    {
+      "name": "{2}, {T}: a 1/1 colorless Servo; {3}: untap it; {1}, {T}, sacrifice the Servo: a 1/1 flying Thopter",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Retrofitter Foundry",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Retrofitter Foundry",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Servo",
+                "power": 1,
+                "toughness": 1
+              }
+            },
+            {
+              "seat": 0,
+              "tapped": "Retrofitter Foundry"
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Retrofitter Foundry",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Retrofitter Foundry",
+              "is": false
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Retrofitter Foundry",
+          "ability": "a2",
+          "sacrifice": "Servo"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Retrofitter Foundry",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Thopter"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Thopter",
+            "has": [
+              "Flying"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Thopter",
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "\"Sacrifice a Servo\" takes any Servo; untapped, {T}, sacrifice the Thopter: a 4/4 colorless Construct",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Retrofitter Foundry",
+            "Servo Pal",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Retrofitter Foundry",
+          "ability": "a2",
+          "sacrifice": "Servo Pal"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Retrofitter Foundry",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Retrofitter Foundry",
+          "ability": "a3",
+          "sacrifice": "Thopter"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Retrofitter Foundry",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Construct"
+          ]
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Construct",
+            "power": 4,
+            "toughness": 4
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Retrofitter Foundry"
+        }
+      ]
+    },
+    {
+      "name": "No Servo, no Thopter: neither sacrifice ability is offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Retrofitter Foundry",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Retrofitter Foundry"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "From untapped lands: cast for {1}, then {2}, {T} offered and paid from the lands",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Retrofitter Foundry"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Retrofitter Foundry"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Retrofitter Foundry"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Retrofitter Foundry"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Retrofitter Foundry"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Retrofitter Foundry",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Servo"
+          ]
+        }
+      ],
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    }
+  ]
+}

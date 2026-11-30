@@ -517,6 +517,9 @@ function manaAbility(ability, id) {
        control: Add {U}" (Urza, Lord High Artificer), "Tap an untapped legendary creature you control: Add one mana of any
        color" (Relic of Legends; wave 4c), the source among what it may tap if it is one. */
     || (a?.atom === "tapCreature" && (a.count ?? 1) === 1 && Boolean(a.selector) && typeof a.selector === "object")
+    /* Or two or more of them: "Tap two untapped Elves you control: Add one mana of any color" (Birchlore Rangers; card load 1128
+       W1-S02), one offer for each set (rules/actions.mjs, tapSets). */
+    || (a?.atom === "tapCreature" && Number.isInteger(a.count) && a.count >= 2 && Boolean(a.selector) && typeof a.selector === "object")
     /* "{T}, Exile a card from your graveyard: Add {R}" (Rubble Rouser): one card of its controller's graveyard the selector
        describes (rules/actions.mjs, graveyardChoices). */
     || (a?.atom === "exileFromGraveyard" && a.self !== true && (a.count ?? 1) === 1 && Boolean(a.selector) && typeof a.selector === "object")
@@ -571,6 +574,9 @@ function manaAbility(ability, id) {
     ...(cost.some((a) => a.atom === "mill") ? {millCost: cost.filter((a) => a.atom === "mill").reduce((n, a) => n + (a.count ?? 1), 0)} : {}),
     /* "Tap an untapped creature you control" (Jaspera Sentinel): which creature is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "tapCreature") ? {tapCreature: cost.find((a) => a.atom === "tapCreature").selector} : {}),
+    /* "Tap two untapped Elves you control: Add one mana of any color" (Birchlore Rangers; card load 1128 W1-S02; CR 605.1a): that
+       many of them, which ones the player's choice -- one offer for each set (rules/actions.mjs, tapSets). */
+    ...((cost.find((a) => a.atom === "tapCreature")?.count ?? 1) > 1 ? {tapCount: cost.find((a) => a.atom === "tapCreature").count} : {}),
     /* "Exile a card from your graveyard" (Rubble Rouser): which card is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "exileFromGraveyard") ? {exileFromGraveyard: cost.find((a) => a.atom === "exileFromGraveyard").selector} : {}),
     /* "Sacrifice a creature: Add {C}{C}" (Ashnod's Altar): which creature is the player's choice, one offer each. */
@@ -596,6 +602,9 @@ function whenSpentProblems(effect) {
   if (!when || typeof when !== "object" || !when.spell || (!gains && (!Array.isArray(when.effects) || !when.effects.length)) || typeof when.text !== "string")
     return ["addMana: what its mana does when spent is {spell, effects, text}, or {spell, gains, text}"];
   const problems = [];
+  /* "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; card load 1128 W1-S02): no duration, so
+     for as long as it is that permanent (`lasting`, CR 611.2a, 400.7) -- what it gains only. */
+  if (when.lasting !== undefined && !(when.lasting === true && gains)) problems.push("addMana: `lasting` is true, on what a spell gains (`gains`) for as long as it is that permanent");
   try { compileSelector({...when.spell, what: "card"}); } catch (error) { problems.push(`addMana: the spells its mana triggers for: ${error.message}`); }
   for (const inner of effectsIn(when.effects ?? [])) if (!isBuilt(inner.effect)) problems.push(`${inner.effect}: declared, not built`);
   if (effect.spendOnly !== undefined) problems.push("addMana: mana that is restricted and does something when spent is not built");
@@ -767,6 +776,8 @@ export function compileScript(script) {
   const keywords = [];
   let spell = null;
   let multikicker = null, kicker = null;
+  /* Buyback's cost (CR 702.27a; Reiterate, card load 1128 W1-S02), put on the spell once it is known (below). */
+  let buyback = null;
   /* Offspring (CR 702.175a): its cost, and its trigger, put on the spell once it is known (below). */
   let offspring = null;
   /* Squad (CR 702.157a): its cost, and its trigger, put on the spell once it is known (below). */
@@ -1099,6 +1110,21 @@ export function compileScript(script) {
       if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: rebound on a card that is not an instant or sorcery`);
       abilities.push({id, kind: "static", rule: "rebound", text: ability.text, affects: {what: "card", self: true}});
       keywords.push("Rebound");
+      return;
+    }
+    /* SPLICE ONTO ARCANE (CR 702.47a; Desperate Ritual): kept on the card as a static ability that works from its owner's hand,
+       `onto` the subtype and `mana` its splice cost -- rules/actions.mjs offers each Arcane spell cast with it spliced or not, and
+       rules/stack.mjs adds its spell ability's effects to that spell. A card whose effects target, yet, is refused: its targets
+       would be chosen for the spell it is spliced onto (702.47c), which nothing asks yet. */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "splice") {
+      const own = script.abilities.find((a) => a?.kind === "spell");
+      let cost = null;
+      try { cost = typeof ability.mana === "string" ? parseManaCost(ability.mana) : null; } catch { /* refused below */ }
+      if (ability.onto !== "Arcane" || !cost || cost.variable > 0) problems.push(`${ability.text}: splice onto Arcane, with its splice cost (\`mana\`) and no X`);
+      if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery") || !own || (own.targets ?? []).length || (own.effects ?? []).some((e) => e?.targets !== undefined))
+        problems.push(`${ability.text}: splice on an instant or sorcery whose spell ability targets nothing, yet`);
+      abilities.push({id, kind: "static", rule: "splice", text: ability.text, onto: "Arcane", mana: String(ability.mana ?? ""), affects: {what: "card", self: true}});
+      keywords.push("Splice");
       return;
     }
     /* ECHO (CR 702.30a): "At the beginning of your upkeep, if this permanent came under your control since the beginning of
@@ -1585,6 +1611,18 @@ export function compileScript(script) {
       keywords.push("Kicker");
       return;
     }
+    /* BUYBACK (CR 702.27a; Reiterate, card load 1128 W1-S02): "you may pay an additional [cost] as you cast this spell" -- once
+       at most, so two casts, without it and with it (rules/actions.mjs, additionalVariants) -- and, paid, the card put into its
+       owner's hand as it resolves rather than into the graveyard (rules/stack.mjs). An instant's or a sorcery's (702.27a). */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "buyback") {
+      let parsed = null;
+      try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: buyback is a mana cost`);
+      if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: buyback on a card that is not an instant or sorcery`);
+      buyback = String(ability.cost ?? "");
+      keywords.push("Buyback");
+      return;
+    }
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "multikicker") {
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
@@ -1715,6 +1753,8 @@ export function compileScript(script) {
         problems.push("chooseCard: `did` is true, beside `remember` -- who chose a card is reported with what was chosen");
       /* An added phase is a combat, a main or a beginning phase (effects/permanents.mjs). */
       if (effect.effect === "addPhase" && !(effect.phases ?? ["combat"]).every((kind) => ADDED_PHASES.includes(kind))) problems.push(`addPhase: a phase of ${ADDED_PHASES.join(", ")}`);
+      /* "After the second main phase this turn" (World at War): `afterSecondMain: true`, of a combat and a main phase added. */
+      if (effect.effect === "addPhase" && effect.afterSecondMain !== undefined && effect.afterSecondMain !== true) problems.push("addPhase: afterSecondMain is true, or left out");
       /* What follows a prevention shield's prevention is done at once, inside the damage event (CR 615.5): nothing in it may
          stop to ask -- and only a shield has it. */
       if (effect.effect === "effectUntil" && effect.then !== undefined) {
@@ -2151,11 +2191,13 @@ export function compileScript(script) {
       if (modal?.random && (modal.choose !== 1 || modal.upTo || modal.unchosen || modal.mayChooseNone || modal.differentPlayers))
         problems.push(`${ability.text}: "choose one at random" chooses one, and nothing else about its modes`);
       if (modal && (ability.optional || (ability.targets ?? []).length)) problems.push(`${ability.text}: a modal triggered ability names its targets in its modes, and "you may" as mayChooseNone`);
-      /* A counted target in a mode is picked once the mode is chosen, as any trigger's is (rules/trigger.mjs, askCounted) -- built
-         for a mode chosen at random ("Fight! -- This creature fights up to one target creature an opponent controls", Summon:
-         Magus Sisters), the one mode there is to aim; not yet beside a choice of modes a player makes. */
-      if (modal && !modal.random && modal.modes.some((m) => m.targets.some((t) => t && typeof t === "object" && t.count !== undefined)))
-        problems.push(`${ability.text}: a counted target in a triggered ability's mode is not built`);
+      /* A counted target in a mode is picked once the mode is chosen, as any trigger's is (rules/trigger.mjs, askCounted): a mode
+         chosen at random ("Fight! -- This creature fights up to one target creature an opponent controls", Summon: Magus
+         Sisters), or one its controller chooses, its placeholder in the way offered ("Shuffle up to four target cards with mana
+         value 3 or greater from your graveyard into your library", Oracle of Tragedy; CR 603.3c, then 601.2c) -- one mode, so
+         one counted target to pick. */
+      if (modal && !modal.random && ((modal.choose ?? 1) !== 1 || modal.upTo) && modal.modes.some((m) => m.targets.some((t) => t && typeof t === "object" && t.count !== undefined)))
+        problems.push(`${ability.text}: a counted target in a triggered ability's mode is built for "choose one"`);
       abilities.push({id, kind: "triggered", text: ability.text, trigger: trigger ?? {on: null}, effects: modal ? [] : effects, ...(modal ? {modal} : {}),
         ...((ability.targets ?? []).length ? {targets: ability.targets} : {}),
         ...(ability.condition ? {condition: ability.condition} : {}), ...(ability.optional ? {optional: true} : {}),
@@ -2170,8 +2212,12 @@ export function compileScript(script) {
         ...(ability.harnessed === true ? {harnessed: true} : {}),
         /* "At the beginning of your upkeep, you may return this card from your graveyard to your hand" (Squee, Goblin Nabob):
            an ability that works from its card's graveyard, and only there (CR 113.6m; rules/trigger.mjs). */
-        ...(ability.zone === "graveyard" ? {zone: "graveyard"} : {})});
+        ...(ability.zone === "graveyard" ? {zone: "graveyard"} : {}),
+        /* "Eminence -- whenever ..., if Inalla is in the command zone or on the battlefield" (Inalla, Archmage Ritualist): an
+           ability that works from its owner's command zone too (CR 113.6, 903.3; rules/trigger.mjs). */
+        ...(ability.eminence === true ? {eminence: true} : {})});
       if (ability.zone !== undefined && ability.zone !== "graveyard") problems.push(`${ability.text}: a triggered ability works from the battlefield, or from a graveyard (\`zone: "graveyard"\`)`);
+      if (ability.eminence !== undefined && (ability.eminence !== true || ability.zone !== undefined)) problems.push(`${ability.text}: eminence is \`eminence: true\`, an ability of the battlefield and the command zone`);
       return;
     }
     /* A condition on a static (Forge's IsPresentStatic) is read by the layers (rules/layers.mjs), and a static that works
@@ -2329,8 +2375,23 @@ export function compileScript(script) {
   if (!tiered && !spree && modeCosts.some((cost) => cost !== undefined)) problems.push("a mode's own cost is tiered's or spree's: the spell says which (CR 702.183a, 702.172a)");
   /* Multikicker's additional cost, on the spell -- a permanent's too, whose spell does nothing else (CR 608.3). */
   if (multikicker !== null) spell = {...(spell ?? {id: "multikicker", text: "Multikicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "multikicker", cost: multikicker}]};
+  /* STRIVE (Twinflame: "this spell costs {2}{R} more to cast for each target beyond the first"; CR 207.2c, 601.2c, 601.2f): its
+     static made an additional cost of the spell's, paid once for each target beyond the first (rules/actions.mjs,
+     additionalVariants) -- on a spell with one counted target whose count says so (`strive`, script/bind.mjs countOf). */
+  const strive = abilities.filter((a) => a.kind === "static" && a.rule === "strive");
+  if (strive.length) {
+    let parsed = null;
+    try { parsed = parseManaCost(strive[0].cost ?? ""); } catch { /* refused below */ }
+    if (strive.length > 1 || !parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${strive[0].text}: strive is one mana cost, for each target beyond the first`);
+    else if (!spell || spell.modal || (spell.targets ?? []).length !== 1 || spell.targets[0]?.count?.strive !== true)
+      problems.push(`${strive[0].text}: strive is on a spell of one counted target, its count \`strive\``);
+    else spell = {...spell, additionalCost: [...(spell.additionalCost ?? []), {atom: "strive", cost: String(strive[0].cost)}]};
+  }
+  if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
   if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  /* Buyback's, the same way (CR 702.27a). */
+  if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");
   if (spell?.promised && gift === null) problems.push("a promised spell's script is a card with gift's");
   /* Offspring's additional cost, on the spell -- a creature's, whose spell does nothing else (CR 608.3) -- and its trigger as

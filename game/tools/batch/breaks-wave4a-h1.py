@@ -63,7 +63,7 @@ READS = '  "play-from", "cast-self-from",\n'
 WITH_COUNTERS = '["battlefield", "exile"].includes(effect.to) && effect.withCounters'
 MAY_PLAY_ZONES = 'if (!["graveyard", "library-top"].includes(effect.from)) errors.push'
 NAMES_NONE = '    if (effect.targets !== undefined || effect.zone !== undefined || effect.onlyIf !== undefined)\n'
-SPELLS_FROM_ONLY = '  if (name === "mayPlay" && effect.from === undefined && effect.spells !== undefined)'
+SPELLS_FROM_ONLY = '  if (name === "mayPlay" && effect.from === undefined && effect.spells !== undefined && !('
 NAMED_LIFE = '  if (name === "mayPlay" && effect.from === undefined && effect.payLife !== undefined && effect.payLife !== "manaValue")'
 NAMED_COUNT = '  if (name === "mayPlay" && effect.from === undefined && effect.count !== undefined'
 CANT_CAST_SCHEMA = '((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined\n    || (effect.allSpells !== undefined && effect.allSpells !== true)))'
@@ -202,7 +202,8 @@ BREAKS = [
     ('schema: mayPlay spells a selector', SCHEMA, '    if (effect.spells !== undefined && effect.spells !== true) checkSelector(effect.spells, `${path}.spells`, errors, {choice: true});\n', ''),
     ('schema: mayPlay life its mana value', SCHEMA, '    if (effect.payLife !== undefined && effect.payLife !== "manaValue") errors.push({path: `${path}.payLife`', '    if (false) errors.push({path: `${path}.payLife`'),
     ('schema: mayPlay count', SCHEMA, '    if (effect.count !== undefined && !(Number.isInteger(effect.count) && effect.count >= 1)) errors.push', '    if (false) errors.push'),
-    ('schema: spells only from a zone', SCHEMA, SPELLS_FROM_ONLY, '  if (false)'),
+    # Named cards take a card selector since Ral, Leyline Prodigy (card load 2026-11-28, W1-S01): anything else is refused.
+    ('schema: spells only from a zone', SCHEMA, SPELLS_FROM_ONLY, '  if (false && !('),
     # Named cards take life and a count since Nashi, Moon Sage's Scion (ROB-540): each held to its value.
     ('schema: life only from a zone', SCHEMA, NAMED_LIFE, '  if (false)'),
     ('schema: count only from a zone', SCHEMA, NAMED_COUNT, '  if (false && effect.count !== undefined'),

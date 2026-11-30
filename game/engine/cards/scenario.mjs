@@ -18,7 +18,7 @@
  *   {schema: "CrankCardScenarios@1", card, fixtures?: {name: object}, scenarios: [{
  *     name, seats?: 2..4, at?: {turn, phase}, library?: [names],
  *     setup: [{seat, zone, cards, sick?}]   (a card put in the command zone is that seat's commander),
- *     steps: [ {play|tap|cast|activate|turnFaceUp|suspend|plot: name, seat?, targets?: [{card, seat?} | {player} | {ability}] | "any", ability?, mana?, x?, optional?, gift?}
+ *     steps: [ {play|tap|cast|activate|turnFaceUp|suspend|plot: name, seat?, targets?: [{card, seat?} | {player} | {ability}] | "any", ability?, mana?, x?, optional?, gift?, splice?}
  *            | {resolve: true} | {settle: true} | {pass: n} | {to: {turn, phase}} | {answer: [indices], amounts?: [n]} | {expect: [...]}
  *            | {attack: [names], at?, offered?} | {block: [[blocker, attacker], ...]} | {choose: [labels]} ],
  *   (`targets: "any"` takes the first legal aim; `optional` skips a move the rules do not offer; `settle` answers every
@@ -215,6 +215,9 @@ export function runScenario(scenario, cards, fixtures = {}) {
     found = found.filter((a) => (a.waterbend ?? false) === (step.waterbend ?? false));
     /* A gift promised (CR 702.174a): `gift`, the seat of the opponent chosen; without it, the cast that promises none. */
     found = found.filter((a) => (a.gift ?? null) === (step.gift ?? null));
+    /* Spliced onto (CR 702.47a; Desperate Ritual): `splice: [names]`, the cast that reveals those cards and pays their splice
+       costs; without it, the cast that splices none. */
+    found = found.filter((a) => JSON.stringify(a.splicedNames ?? []) === JSON.stringify(step.splice ?? []));
     /* An optional behold (Dispelling Exhale; CR 701.4a, 601.2b): `behold: true` takes the cast that beholds -- what, a question
        once it is taken, answered by the next step's `choose` -- and `behold: false` the one that does not. */
     if (step.behold !== undefined) found = found.filter((a) => ((a.behold ?? 0) > 0) === step.behold);

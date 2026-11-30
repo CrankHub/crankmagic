@@ -142,6 +142,8 @@ reads the 9-30 Master; moving it to the 10-21 library is ROB-186 (Rob's call).
 | Silicate Surveyor | **An ignore.** The card it exiles is offered to be played only once its mana is floated (the "casts from exile" row above); its scenarios tap by hand before the offer is checked. | Star Trek load, 2026-11-22 (ROB-532) |
 | Every token that shares its name with another (107 of the 161 the definitions make: Spirit, Elemental, Dragon, Goblin, Zombie, Inkling, Treasure...) | **Fixed.** The board drew a token from Scryfall by its name alone: a 1/1 Inkling for Shadrix's 2/1, a colorless 4/4 Dragon for the red 5/5, the Dinosaur side of a Dinosaur // Treasure token, an Unfinity card for a Goblin. The view now names the printing that is the token (`tokenArt`, `docs/ui-lane/token-art-contract.md`), and Oko's look its own Elk; `tests/engine-token-art.mjs`, `tests/board-token-art.mjs`. Three tokens are still drawn by name: Royal Treatment's Role and Sarpadian Empires' Camarid (no Scryfall token), and Celebrate the Mountain-king's candidate Soldier (ROB-549). Where Scryfall has no exact token, the closest is drawn (a red 1/1 Goblin with haste as a plain red 1/1 Goblin). | ROB-542 |
 | Draconic Visitor beside a creature token (Shadrix's Inkling) | **Right, and silent.** It replaces artifact tokens only, so the Inkling stays an Inkling; nothing on the board says why, and it was reported as a bug. | ROB-542 |
+| Reiterate (buyback) | **An ignore.** Buyback paid on a spell another rule exiles as it resolves (flashback, rebound): the exile wins, and it does not return to its owner's hand. No card yet has both. | Handoff load, Wave 1, 2026-11-28 (ROB-557) |
+| Desperate Ritual (splice); Twinflame (strive) | **Untested edge, named.** Both add cast-offer fields side by side in `rules/actions.mjs` castOffers; no card has both, and they are not run together. | Handoff load, Wave 1, 2026-11-28 (ROB-557) |
 
 ## 5. Choices the engine makes for the player
 
@@ -220,7 +222,15 @@ creature is never blocked at all (`house-pilot.mjs`, `scored-pilot.mjs`; ROB-542
 | Counted or remembered amounts | Dina, Susur Secundi, Steel Hellkite, Twilight Diviner, Chandra's Incinerator, Dark Deal, Malcolm, Grab the Prize, Gishath, Riveteers Ascendancy |
 | Combat taxes and blocks | Odric, Archangel of Tithes, Norn's Annex, Summon: Yojimbo, Sting, Mjölnir |
 | Restricted mana; enter-as choices; myriad | Food Chain, Klauth, Elementalist's Palette, Inga, Esika, Glasspool Mimic, Auton Soldier, Master Biomancer, Brudiclad |
-| Enchant player; eminence; Rooms; "unless" sacrifice or discard; others | Curse of Opulence, Paradox Haze, The Ur-Dragon, Dollmaker's Shop, Blast Zone, The Goose Mother, Fandaniel, Painful Quandary, Brazen Borrower, Overmaster, Yuna, Eluge, Lignify, Kenrith's Transformation, Full Throttle, All-Out Assault, Wild Magic Surge, Songbirds' Blessing, Kastral, Flare of Fortitude, Invigorate, Fecund Greenshell, Breach the Multiverse, Cloud, Virtue of Knowledge, Ghyrson Starn |
+| A trigger on "a spell or ability you control counters a spell" (CR 701.5a, 603.2) | Baral, Chief of Compliance (T1; handoff load 2026-11-28) |
+| A spell copy controlled and retargeted by the triggering spell's caster (CR 707.10c) | Bonus Round (T1; handoff load 2026-11-28) |
+| Split cards (CR 709) | Expansion // Explosion (T1; handoff load 2026-11-28) |
+| A `tapAll` effect primitive over a chosen type (CR 701.26a) | Turnabout (T1; handoff load 2026-11-28) |
+| Exert as it attacks, with its "when you do" trigger (CR 701.43a) | Combat Celebrant, Glorybringer (T2; handoff load 2026-11-28) |
+| Excess damage dealt this turn to an opponent's creature or planeswalker (CR 120.4a) | Rith, Liberated Primeval (T2; handoff load 2026-11-28) |
+| A resolving spell adding mana in any combination of colors (CR 106.1) | Desolation of Smaug (T2; handoff load 2026-11-28); compiled today to a silent no-op |
+| A "becomes unattached" trigger that looks back, the Equipment leaving included (CR 603.10a) | Grafted Exoskeleton (T2; handoff load 2026-11-28) |
+| Enchant player; eminence (built 2026-11-28 for Inalla, W1-S04: the group's cards were not re-checked); Rooms; "unless" sacrifice or discard; others | Curse of Opulence, Paradox Haze, The Ur-Dragon, Dollmaker's Shop, Blast Zone, The Goose Mother, Fandaniel, Painful Quandary, Brazen Borrower, Overmaster, Yuna, Eluge, Lignify, Kenrith's Transformation, Full Throttle, All-Out Assault, Wild Magic Surge, Songbirds' Blessing, Kastral, Flare of Fortitude, Invigorate, Fecund Greenshell, Breach the Multiverse, Cloud, Virtue of Knowledge, Ghyrson Starn |
 
 The groups from the M4 batches (#499 to #555) are as those PRs recorded them; whether a later construct now covers a
 card was not re-checked, and none of those cards is defined on main.

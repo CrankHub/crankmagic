@@ -1,0 +1,281 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W1-S02",
+ "theme": "stack, copies, counters, control + lands & mana",
+ "label": "Card load 2026-11-28, W1-S02: stack, copies, counters, control + lands & mana",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T1",
+   "T2"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Reiterate",
+   "tier": "T1",
+   "band": "C",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [
+    "buyback"
+   ],
+   "gaps": [
+    "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)"
+   ]
+  },
+  {
+   "name": "Sea Gate Stormcaller",
+   "tier": "T1",
+   "band": "C",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [
+    "kicker"
+   ],
+   "gaps": [
+    "Kicker {4}{U}",
+    "When this creature enters, copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it.",
+    "If this creature was kicked, copy that spell twice instead.",
+    "You may choose new targets for the copies."
+   ]
+  },
+  {
+   "name": "Increasing Vengeance",
+   "tier": "T1",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Copy target instant or sorcery spell you control.",
+    "If this spell was cast from a graveyard, copy that spell twice instead.",
+    "You may choose new targets for the copies."
+   ]
+  },
+  {
+   "name": "Mind's Desire",
+   "tier": "T1",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Shuffle your library.",
+    "Then exile the top card of your library.",
+    "Until end of turn, you may play that card without paying its mana cost."
+   ]
+  },
+  {
+   "name": "Naru Meha, Master Wizard",
+   "tier": "T1",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Naru Meha enters, copy target instant or sorcery spell you control.",
+    "You may choose new targets for the copy.",
+    "Other Wizards you control get +1/+1."
+   ]
+  },
+  {
+   "name": "Voidmage Prodigy",
+   "tier": "T1",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [
+    "morph"
+   ],
+   "gaps": [
+    "{U}{U}, Sacrifice a Wizard: Counter target spell.",
+    "Morph {U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)"
+   ]
+  },
+  {
+   "name": "Harbinger of the Tides",
+   "tier": "T1",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You may cast this spell as though it had flash if you pay {2} more to cast it. (You may cast it any time you could cast an instant.)",
+    "When this creature enters, you may return target tapped creature an opponent controls to its owner's hand."
+   ]
+  },
+  {
+   "name": "Patron Wizard",
+   "tier": "T1",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Tap an untapped Wizard you control: Counter target spell unless its controller pays {1}."
+   ]
+  },
+  {
+   "name": "Riptide Laboratory",
+   "tier": "T1",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}{U}, {T}: Return target Wizard you control to its owner's hand."
+   ]
+  },
+  {
+   "name": "Runaway Steam-Kin",
+   "tier": "T1",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast a red spell, if this creature has fewer than three +1/+1 counters on it, put a +1/+1 counter on this creature.",
+    "Remove three +1/+1 counters from this creature: Add {R}{R}{R}."
+   ]
+  },
+  {
+   "name": "Birchlore Rangers",
+   "tier": "T2",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [
+    "morph"
+   ],
+   "gaps": [
+    "Tap two untapped Elves you control: Add one mana of any color.",
+    "Morph {G} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)"
+   ]
+  },
+  {
+   "name": "Basking Broodscale",
+   "tier": "T2",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\""
+   ]
+  },
+  {
+   "name": "Elvish Harbinger",
+   "tier": "T2",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may search your library for an Elf card, reveal it, then shuffle and put that card on top."
+   ]
+  },
+  {
+   "name": "Fling",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Fling deals damage equal to the sacrificed creature's power to any target."
+   ]
+  },
+  {
+   "name": "Gathering Place",
+   "tier": "T2",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Activate only if this land entered this turn or if you control a basic land."
+   ]
+  },
+  {
+   "name": "Good-Fortune Unicorn",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another creature you control enters, put a +1/+1 counter on that creature."
+   ]
+  },
+  {
+   "name": "Hall of the Bandit Lord",
+   "tier": "T2",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{T}, Pay 3 life: Add {C}.",
+    "If that mana is spent on a creature spell, it gains haste."
+   ]
+  },
+  {
+   "name": "Herd Baloth",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever one or more +1/+1 counters are put on this creature, you may create a 4/4 green Beast creature token."
+   ]
+  },
+  {
+   "name": "Heritage Druid",
+   "tier": "T2",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Tap three untapped Elves you control: Add {G}{G}{G}."
+   ]
+  },
+  {
+   "name": "Ivy Lane Denizen",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another green creature you control enters, put a +1/+1 counter on target creature."
+   ]
+  },
+  {
+   "name": "Wirewood Channeler",
+   "tier": "T2",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{T}: Add X mana of any one color, where X is the number of Elves on the battlefield."
+   ]
+  }
+ ],
+ "review": [
+  {
+   "name": "Canopy Tactician",
+   "tier": "T2",
+   "theme": "review"
+  },
+  {
+   "name": "Hard-Hitting Question",
+   "tier": "T2",
+   "theme": "review"
+  }
+ ]
+}
