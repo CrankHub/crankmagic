@@ -9,17 +9,17 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2031,
+  "defined": 2062,
   "provisional": 0,
-  "everyRule": 2929
+  "everyRule": 2932
  },
  "sections": {
   "Keyword abilities (CR 702)": {
    "tally": {
-    "built": 86,
+    "built": 87,
     "partial": 0,
-    "named": 16,
-    "missing": 92
+    "named": 17,
+    "missing": 90
    },
    "entries": [
     {
@@ -475,8 +475,8 @@
      "forge": "Landwalk",
      "top": 5,
      "all": 131,
-     "blocks": 4,
-     "alone": 4
+     "blocks": 3,
+     "alone": 3
     },
     {
      "kind": "keyword ability",
@@ -1023,7 +1023,7 @@
      "rule": "702.27",
      "name": "Buyback",
      "engine": null,
-     "status": "missing",
+     "status": "named",
      "forge": "Buyback",
      "top": 1,
      "all": 40,
@@ -1058,13 +1058,13 @@
      "kind": "keyword ability",
      "rule": "702.47",
      "name": "Splice",
-     "engine": null,
-     "status": "missing",
+     "engine": "Splice",
+     "status": "built",
      "forge": "Splice",
      "top": 1,
      "all": 30,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",
@@ -11919,8 +11919,8 @@
      "forge": "Strive",
      "top": 2,
      "all": 20,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 1,
+     "alone": 1
     },
     {
      "kind": "keyword construct",

@@ -63,6 +63,9 @@ export function beginResolution(state, effects, context = {}, rng = null) {
       ...(context.sourceWas !== undefined ? {sourceWas: context.sourceWas} : {}),
       /* What the cost sacrificed, as it last existed ("the sacrificed creature's power"; script/amount.mjs). */
       ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}),
+      /* Its source kicked, as its trigger recorded it (CR 702.33d; rules/stack.mjs): "if this creature was kicked, copy that spell
+         twice instead" (Sea Gate Stormcaller; card load 1128 W1-S02), an effect's own condition. */
+      ...(context.kicked ? {kicked: context.kicked} : {}),
       /* Its targets as they were chosen: what a total was divided among (CR 601.2d; script/amount.mjs, dividedAmong). */
       ...(context.targetsChosen ? {targetsChosen: context.targetsChosen} : {}),
       /* And the division its caster announced, target by target (CR 601.2d; effects/resources.mjs, damageHits' `divided`). */
@@ -115,6 +118,8 @@ export function runResolution(state, rng = null) {
          last was (CR 113.7a): what this resolution remembers of what its effects did. */
       movedWas: resolving.context.movedWas, searched: resolving.context.searched, lastKnown: resolving.context.lastKnown,
       /* "If this is the first time this ability has resolved this turn" (rules/stack.mjs counts them). */
+      /* "If this creature was kicked, copy that spell twice instead" (Sea Gate Stormcaller; rules/stack.mjs). */
+      kicked: resolving.context.kicked,
       resolvedBefore: resolving.context.resolvedBefore, gift: resolving.context.gift})) {
       resolving.queue.shift();
       continue;
@@ -127,6 +132,8 @@ export function runResolution(state, rng = null) {
          (CR 608.2h; rules/stack.mjs). */
       const holds = conditionHolds(state, effect.if, {controller: resolving.context.controller, source: resolving.context.source, about: resolving.context.about, paidFor: resolving.context.paidFor,
         remembered: resolving.context.remembered, targets: resolving.context.targets, cast: resolving.context.cast, rolled: resolving.context.rolled,
+        /* The coin it flipped (Ral, Monsoon Mage; CR 705.2): whether the flip was won or lost, which way it goes. */
+        flipsWon: resolving.context.flipsWon,
         movedWas: resolving.context.movedWas, searched: resolving.context.searched, lastKnown: resolving.context.lastKnown, resolvedBefore: resolving.context.resolvedBefore,
         gift: resolving.context.gift});
       resolving.queue.shift();

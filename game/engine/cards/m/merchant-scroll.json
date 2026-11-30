@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Merchant Scroll",
+    "oracleId": "86cebe2a-95e7-4f22-99cc-e805aeaf347e",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Search your library for a blue instant card, reveal that card, put it into your hand, then shuffle.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Search your library for a blue instant card, reveal that card, put it into your hand, then shuffle.",
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "types": [
+              "Instant"
+            ],
+            "colors": [
+              "U"
+            ]
+          },
+          "reveal": true,
+          "to": "hand",
+          "shuffle": true
+        }
+      ]
+    }
+  ]
+}

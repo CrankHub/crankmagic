@@ -862,6 +862,11 @@ export function collectTriggers(state, events) {
   /* And the emblems in the command zone, whose abilities function there (CR 114.4; "whenever you draw a card, exile target
      permanent an opponent controls", Teferi, Hero of Dominaria's): its controller the player who got it (114.2). */
   const emblems = (state.zones.command ?? []).flat().filter((id) => state.objects[id]?.emblem === true);
+  /* And a commander's eminence (Inalla, Archmage Ritualist: "Eminence -- whenever another nontoken Wizard you control enters, if
+     Inalla is in the command zone or on the battlefield, ..."): a triggered ability that functions from its owner's command zone
+     too (`eminence`, CR 113.6, 903.3), its controller there its owner. Its others do not (CR 113.6). */
+  const eminent = (state.zones.command ?? []).flat().filter((id) => state.objects[id]?.emblem !== true
+    && (state.objects[id]?.abilities ?? []).some((a) => a.kind === "triggered" && a.eminence === true));
   /* What each delayed trigger that names no recipient has fired for in this action, by source (below). */
   const dealtOnce = new Map();
   for (const event of events ?? []) {
@@ -878,9 +883,9 @@ export function collectTriggers(state, events) {
     /* And a spell just cast, on the stack: its own "when you cast this spell" alone (CR 603.2). */
     const castSpell = event.kind === "GameEventSpellAbilityCast" && event.data?.fields?.sa?.isSpell ? state.stack.find((e) => e.stackId === event.data.fields.sa.stackId)?.objectId : undefined;
     const justCast = castSpell !== undefined && state.objects[castSpell] ? [castSpell] : [];
-    for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "emblem"]) {
+    for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "emblem", "eminence"]) {
       for (const id of zone === "cycled" ? wentTo : zone === "discarded" ? discardedTo : zone === "cast" ? justCast : zone === "graveyard" ? inGraveyards()
-        : zone === "emblem" ? emblems : state.zones[zone]) {
+        : zone === "emblem" ? emblems : zone === "eminence" ? eminent : state.zones[zone]) {
         const object = state.objects[id];
         /* A permanent's abilities now, the ones given it included (layers.mjs); a card's elsewhere. */
         for (const own of abilitiesNow(id)) {
@@ -890,6 +895,8 @@ export function collectTriggers(state, events) {
           if (ability.kind !== "triggered" || !ability.trigger || ability.trigger.manaAbility) continue;
           /* One that works from a graveyard works from there alone; the rest never do (WATCHING_ZONES). */
           if ((zone === "graveyard") !== (ability.zone === "graveyard")) continue;
+          /* From the command zone, its eminence alone (above). */
+          if (zone === "eminence" && ability.eminence !== true) continue;
           /* An ability of a Class level its permanent has not reached, it does not have (CR 716.2a, 716.2d). */
           if (Number.isInteger(ability.level) && (object.level ?? 1) < ability.level) continue;
           /* An ∞ ability of a permanent not harnessed is not active (The Mind Stone: "Once harnessed, its ∞ ability is active";

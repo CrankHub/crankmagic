@@ -287,6 +287,9 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Wave 4d, L6: kicker (CR 702.33a; Tear Asunder), an optional additional cost paid once at most, and what the spell does then
      (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
   "kicker",
+  /* Card load 1128 W1-S02: buyback (CR 702.27a; Reiterate), an optional additional cost paid once at most, and the card put into
+     its owner's hand as it resolves (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
+  "buyback",
   /* And improvise (CR 702.126a; Organic Extinction), artifacts tapped to pay a spell's generic mana, as convoke's creatures
      are (rules/actions.mjs). */
   "improvise",
@@ -296,6 +299,9 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Rob's lists, P1: myriad (CR 702.116a; Battle Angels of Tyr), an attack trigger making token copies attacking the other
      opponents (cards/index.mjs). */
   "myriad",
+  /* Card load 2026-11-28, W1-S03: splice onto Arcane (CR 702.47; Desperate Ritual), revealed from the hand as an Arcane spell is
+     cast, its cost paid besides and its effects added to that spell's (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
+  "splice",
   /* And cascade (CR 702.85a; Apex Devastator), a cast trigger: cards exiled until a nonland one that costs less, cast free
      (cards/index.mjs). */
   "cascade",

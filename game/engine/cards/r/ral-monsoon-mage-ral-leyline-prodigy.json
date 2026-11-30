@@ -1,0 +1,324 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ral, Monsoon Mage // Ral, Leyline Prodigy",
+    "oracleId": "16d40f56-691b-42a7-a5ab-157568921e03",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": 1,
+    "toughness": 3
+  },
+  "oracleText": "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever you cast an instant or sorcery spell during your turn, flip a coin. If you lose the flip, Ral deals 1 damage to you. If you win the flip, you may exile Ral. If you do, return him to the battlefield transformed under his owner's control.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Instant and sorcery spells you cast cost {1} less to cast.",
+      "rule": "spells-cost-less",
+      "affects": {
+        "what": "spell",
+        "anyOf": [
+          {
+            "types": [
+              "Instant"
+            ]
+          },
+          {
+            "types": [
+              "Sorcery"
+            ]
+          }
+        ]
+      },
+      "amount": 1
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever you cast an instant or sorcery spell during your turn, flip a coin. If you lose the flip, Ral deals 1 damage to you. If you win the flip, you may exile Ral. If you do, return him to the battlefield transformed under his owner's control.",
+      "trigger": {
+        "on": "spell cast",
+        "caster": "you",
+        "filter": {
+          "anyOf": [
+            {
+              "types": [
+                "Instant"
+              ]
+            },
+            {
+              "types": [
+                "Sorcery"
+              ]
+            }
+          ]
+        },
+        "while": {
+          "yourTurn": true
+        }
+      },
+      "effects": [
+        {
+          "effect": "flipCoin"
+        },
+        {
+          "effect": "branch",
+          "if": {
+            "compare": {
+              "count": {
+                "flipsWon": true
+              },
+              "atMost": 0
+            }
+          },
+          "then": [
+            {
+              "effect": "dealDamage",
+              "amount": 1,
+              "who": "you"
+            }
+          ],
+          "otherwise": [
+            {
+              "effect": "modal",
+              "title": "You may exile Ral. If you do, return him to the battlefield transformed under his owner's control.",
+              "modes": [
+                {
+                  "text": "Yes",
+                  "effects": [
+                    {
+                      "effect": "moveZone",
+                      "targets": "self",
+                      "to": "exile",
+                      "andReturn": true,
+                      "transformed": true
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "effects": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Ral, Leyline Prodigy",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Ral"
+      ],
+      "manaCost": null,
+      "colors": [
+        "R",
+        "U"
+      ],
+      "power": null,
+      "toughness": null,
+      "loyalty": 2
+    },
+    "oracleText": "Ral enters with an additional loyalty counter on him for each instant and sorcery spell you've cast this turn.\n+1: Until your next turn, instant and sorcery spells you cast cost {1} less to cast.\n−2: Ral deals 2 damage divided as you choose among one or two targets. Draw a card if you control a blue permanent other than Ral.\n−8: Exile the top eight cards of your library. You may cast instant and sorcery spells from among them this turn without paying their mana costs.",
+    "abilities": [
+      {
+        "kind": "replacement",
+        "text": "Ral enters with an additional loyalty counter on him for each instant and sorcery spell you've cast this turn.",
+        "watches": {
+          "event": "enters",
+          "who": "self"
+        },
+        "change": {
+          "entersWithCounters": {
+            "counter": "loyalty",
+            "count": {
+              "spellsCastThisTurn": "you",
+              "filter": {
+                "anyOf": [
+                  {
+                    "types": [
+                      "Instant"
+                    ]
+                  },
+                  {
+                    "types": [
+                      "Sorcery"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "kind": "activated",
+        "text": "+1: Until your next turn, instant and sorcery spells you cast cost {1} less to cast.",
+        "cost": [
+          {
+            "atom": "loyalty",
+            "amount": 1
+          }
+        ],
+        "effects": [
+          {
+            "effect": "effectUntil",
+            "rule": "spells-cost-less",
+            "affects": {
+              "what": "spell",
+              "anyOf": [
+                {
+                  "types": [
+                    "Instant"
+                  ]
+                },
+                {
+                  "types": [
+                    "Sorcery"
+                  ]
+                }
+              ]
+            },
+            "amount": 1,
+            "until": "your-next-turn"
+          }
+        ]
+      },
+      {
+        "kind": "activated",
+        "text": "−2: Ral deals 2 damage divided as you choose among one or two targets. Draw a card if you control a blue permanent other than Ral.",
+        "cost": [
+          {
+            "atom": "loyalty",
+            "amount": -2
+          }
+        ],
+        "effects": [
+          {
+            "effect": "dealDamage",
+            "amount": {
+              "dividedAmong": {
+                "total": 2,
+                "target": 0
+              }
+            },
+            "targets": {
+              "target": 0
+            },
+            "who": {
+              "target": 0
+            }
+          },
+          {
+            "effect": "draw",
+            "count": 1,
+            "condition": {
+              "present": {
+                "what": "permanent",
+                "colors": [
+                  "U"
+                ],
+                "controller": "you",
+                "another": true
+              }
+            }
+          }
+        ],
+        "targets": [
+          {
+            "anyOf": [
+              {
+                "what": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              {
+                "what": "permanent",
+                "types": [
+                  "Planeswalker"
+                ]
+              },
+              {
+                "what": "permanent",
+                "types": [
+                  "Battle"
+                ]
+              },
+              {
+                "what": "player"
+              }
+            ],
+            "count": {
+              "min": 1,
+              "max": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "activated",
+        "text": "−8: Exile the top eight cards of your library. You may cast instant and sorcery spells from among them this turn without paying their mana costs.",
+        "cost": [
+          {
+            "atom": "loyalty",
+            "amount": -8
+          }
+        ],
+        "effects": [
+          {
+            "effect": "moveZone",
+            "fromTop": 8,
+            "to": "exile",
+            "remember": true
+          },
+          {
+            "effect": "mayPlay",
+            "targets": "remembered",
+            "free": true,
+            "spellsOnly": true,
+            "spells": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Instant"
+                  ]
+                },
+                {
+                  "types": [
+                    "Sorcery"
+                  ]
+                }
+              ]
+            },
+            "until": "end-of-turn"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Jace, the Mind Sculptor",
+    "oracleId": "7f77a84e-5a4b-4834-aefa-3cecc175ae8e",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Jace"
+    ],
+    "manaCost": "{2}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 3
+  },
+  "oracleText": "+2: Look at the top card of target player's library. You may put that card on the bottom of that player's library.\n0: Draw three cards, then put two cards from your hand on top of your library in any order.\n−1: Return target creature to its owner's hand.\n−12: Exile all cards from target player's library, then that player shuffles their hand into their library.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+2: Look at the top card of target player's library. You may put that card on the bottom of that player's library.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "scry",
+          "count": 1,
+          "who": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "player"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "0: Draw three cards, then put two cards from your hand on top of your library in any order.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 3
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "count": 2,
+          "to": "top"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−1: Return target creature to its owner's hand.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "hand"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−12: Exile all cards from target player's library, then that player shuffles their hand into their library.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -12
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "card",
+            "zone": "library",
+            "controller": {
+              "target": 0
+            }
+          },
+          "to": "exile"
+        },
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "card",
+            "zone": "hand",
+            "controller": {
+              "target": 0
+            }
+          },
+          "to": "library",
+          "shuffle": true
+        }
+      ],
+      "targets": [
+        {
+          "what": "player"
+        }
+      ]
+    }
+  ]
+}

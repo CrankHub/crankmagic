@@ -110,6 +110,17 @@ export const STATIC_RULES = Object.freeze({
       a tapped creature" (Magnificent End): `targeting`, a selector one of its chosen targets must fit -- its targets are
       chosen before its total cost is determined (CR 601.2c, 601.2f), so each way to choose them is costed on its own. */
   "this-costs-less": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "Strive -- This spell costs {2}{R} more to cast for each target
+      beyond the first" (Twinflame; strive is an ability word, CR 207.2c). `cost`, the mana added for each target beyond the first;
+      the card compiler makes it an additional cost of the spell's (`atom: "strive"`, cards/index.mjs), each number of targets
+      beyond the first a cast of its own (actions.mjs, additionalVariants), its counted target's count then exact (`strive`,
+      script/bind.mjs countOf). */
+  "strive": "rules/actions.mjs",
+  /** CR 702.47a-b, the card's own: "Splice onto Arcane {1}{R}" (Desperate Ritual; card load 1128 W1-S03). `onto`, the subtype
+      the spell spliced onto must have; `mana`, the splice cost. The compiler makes it from the keyword (cards/index.mjs); each set
+      of splice cards in hand is a cast variant of that spell, its costs added (rules/actions.mjs), and their effects ride on
+      the stack entry (rules/stack.mjs). */
+  "splice": "rules/actions.mjs",
   /** CR 602.2b, 601.2f: "Equip abilities you activate that target this creature cost {2} less to activate" (Dwarven
       Mauler): `affects`, what one of the ability's chosen targets must be ("this creature", `self`), `amount` generic mana,
       for its controller's equip abilities (CR 702.6a). actions.mjs, as each way to choose an equip ability's target is costed
@@ -149,6 +160,10 @@ export const STATIC_RULES = Object.freeze({
   /** "You may cast this spell as though it had flash if it targets a commander" (Timely Ward; library load L2): the card's own,
       `targeting` what one of its targets must be, its targets then chosen as it is offered. rules/actions.mjs, flashAims. */
   "flash-if-targets": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash if you pay {2} more to cast it" (Harbinger of the Tides; card load 1128
+      W1-S02; CR 601.3, 601.2f): the card's own, `amount` the mana added, paid only by a cast at a time only it allows.
+      rules/actions.mjs, flashForMore. */
+  "flash-for-more": "rules/actions.mjs",
   /** "This token crews Vehicles as though its power were 2 greater" (Shorikai's Pilot): `amount` added as it crews.
       rules/actions.mjs, crewChoices. */
   "crews-with-more": "rules/actions.mjs",
@@ -1454,6 +1469,13 @@ export function costReduction(state, player, cardId, targets = null) {
       if (!conditionHolds(state, ability.condition, {controller: holder.controller, source: holderId})) continue;
       total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
     }
+  }
+  /* A RESOLVED EFFECT'S (Ral, Leyline Prodigy's +1: "until your next turn, instant and sorcery spells you cast cost {1} less";
+     CR 601.2f, 611.2a): its player's spells the selector fits, for as long as it lasts (script/effects/permanents.mjs, effectUntil). */
+  for (const effect of state.effects ?? []) {
+    if (effect.rule !== "spells-cost-less" || !(effect.players ?? []).includes(player)) continue;
+    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: player, source: null})) continue;
+    total += effect.amount ?? 1;
   }
   for (const ability of object.abilities ?? []) {
     if (ability.kind !== "static" || ability.rule !== "this-costs-less") continue;

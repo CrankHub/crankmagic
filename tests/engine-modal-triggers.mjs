@@ -89,7 +89,13 @@ const DRAW = "Target player draws a card and loses 1 life.";
   const compiled = compileScript(script({effect: "modal", choose: 1, modes: MODES}));
   eq([compiled.problems, Boolean(compiled.definition.abilities[0].modal), compiled.definition.abilities[0].effects], [[], true, []], "a trigger whose one effect is a modal with a targeted mode carries its modes");
   ok(compileScript(script({effect: "modal", choose: 1, modes: MODES}, {optional: true})).problems.length > 0, "\"you may\" on it is mayChooseNone, refused as optional");
-  ok(compileScript(script({effect: "modal", choose: 1, modes: [{...MODES[0], targets: [{what: "player", count: {max: 2}}]}, MODES[1]]})).problems.length > 0, "a counted target in a mode is not built, and refused");
+  /* A counted target in a mode its controller chooses is built for "choose one" since the handoff load of 2026-11-28 (Oracle of
+     Tragedy; cards/index.mjs; CR 603.3c, 601.2c): one mode, so one counted target to pick once it is chosen. Beside more than one
+     mode chosen, or "up to", it is still refused. */
+  const COUNTED = [{...MODES[0], targets: [{what: "player", count: {max: 2}}]}, MODES[1]];
+  eq(compileScript(script({effect: "modal", choose: 1, modes: COUNTED})).problems, [], "a counted target in a mode chosen as \"choose one\" is built");
+  ok(compileScript(script({effect: "modal", choose: 2, modes: COUNTED})).problems.some((p) => /counted target/.test(p)), "beside two modes chosen, a counted target in a mode is refused");
+  ok(compileScript(script({effect: "modal", choose: 1, chooseUpTo: 2, modes: COUNTED})).problems.some((p) => /counted target/.test(p)), "and beside \"choose one or both\" (`chooseUpTo`), refused too");
 }
 ok(index.resolve(SH)?.playable === true, `${SH} is defined and playable`);
 

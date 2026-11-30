@@ -359,6 +359,8 @@ export function offerDetails(state, seat, actions) {
     /* An additional cost's mana, beside its other choice ("blight 1 or pay {3}"). A harmonize cast's reduction ("{-N}", Roamer's Routine)
        is no mana paid: the creature it taps is said instead. */
     if (a.harmonize !== undefined) parts.push(`tapping ${object(a.harmonize, plain)}`);
+    /* Cards spliced onto it (CR 702.47a; Desperate Ritual): revealed from the hand, their splice costs among the mana paid more. */
+    if ((a.spliced ?? []).length) parts.push(`splicing ${a.spliced.map((x) => object(x, plain)).join(" and ")}`);
     const paidMore = String(a.extraMana ?? "").replace(/\{-\d+\}/g, "");
     if (paidMore) parts.push(`paying ${paidMore} more`);
     /* A gift promised (CR 702.174a): to whom, the caster's choice of opponent. */

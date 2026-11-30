@@ -1,0 +1,62 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Cantankerous Keepers",
+    "oracleId": "77c97dad-17cc-4a28-a48b-907c044d9034",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Soldier"
+    ],
+    "manaCost": "{5}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 4,
+    "toughness": 3
+  },
+  "oracleText": "Affinity for Elves (This spell costs {1} less to cast for each Elf you control.)\nWhen this creature enters, mill four cards, then put all Elf cards from among them into your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "affinity",
+      "of": {
+        "subtypes": [
+          "Elf"
+        ]
+      },
+      "text": "Affinity for Elves (This spell costs {1} less to cast for each Elf you control.)"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, mill four cards, then put all Elf cards from among them into your hand.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 4,
+          "remember": true
+        },
+        {
+          "effect": "moveZone",
+          "targets": "remembered",
+          "only": {
+            "subtypes": [
+              "Elf"
+            ]
+          },
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}

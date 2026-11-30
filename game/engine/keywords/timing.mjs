@@ -53,6 +53,10 @@ export const KEYWORD_FAMILIES = Object.freeze({
       of times as it is cast, and a copy for each time -- an additional cost and a triggered ability of the spell (cards/
       index.mjs, rules/actions.mjs; Lose Focus, Train E). */
   cast: Object.freeze(["Storm", "Replicate"]),
+  /** What is added to a spell as it is cast: Splice onto Arcane (CR 702.47a; Desperate Ritual), from its owner's hand as an Arcane
+      spell is cast -- revealed, its splice cost paid besides, and its effects added to that spell's (cards/index.mjs,
+      rules/actions.mjs, rules/stack.mjs). */
+  spliced: Object.freeze(["Splice"]),
   /** How a spell may be paid for: Convoke (CR 702.51a), each creature its caster taps paying {1} or one mana of its color --
       offered beside the cast the pool pays, the creatures picked once it is taken (rules/actions.mjs, rules/mana.mjs).
       Evoke (CR 702.74a), its evoke cost rather than its mana cost -- an alternative cost (rules/actions.mjs) -- and, if it

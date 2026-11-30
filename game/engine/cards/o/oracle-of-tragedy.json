@@ -1,0 +1,146 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Oracle of Tragedy",
+    "oracleId": "f88e1616-a7c7-4122-b626-bfa799cccaa4",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 1,
+    "toughness": 3
+  },
+  "oracleText": "When this creature enters or dies, choose one —\n• Draw a card, then discard a card.\n• Shuffle up to four target cards with mana value 3 or greater from your graveyard into your library.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters or dies, choose one —\n• Draw a card, then discard a card.\n• Shuffle up to four target cards with mana value 3 or greater from your graveyard into your library.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Draw a card, then discard a card.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "draw",
+                  "count": 1
+                },
+                {
+                  "effect": "discard",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "text": "Shuffle up to four target cards with mana value 3 or greater from your graveyard into your library.",
+              "targets": [
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "manaValue": {
+                    "min": 3
+                  },
+                  "count": {
+                    "min": 0,
+                    "max": 4
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "moveZone",
+                  "targets": {
+                    "target": 0
+                  },
+                  "to": "library"
+                },
+                {
+                  "effect": "shuffle",
+                  "who": "you"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters or dies, choose one —\n• Draw a card, then discard a card.\n• Shuffle up to four target cards with mana value 3 or greater from your graveyard into your library.",
+      "trigger": {
+        "on": "dies"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Draw a card, then discard a card.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "draw",
+                  "count": 1
+                },
+                {
+                  "effect": "discard",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "text": "Shuffle up to four target cards with mana value 3 or greater from your graveyard into your library.",
+              "targets": [
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "manaValue": {
+                    "min": 3
+                  },
+                  "count": {
+                    "min": 0,
+                    "max": 4
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "moveZone",
+                  "targets": {
+                    "target": 0
+                  },
+                  "to": "library"
+                },
+                {
+                  "effect": "shuffle",
+                  "who": "you"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

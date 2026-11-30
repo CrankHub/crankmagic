@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Desperate Ritual",
+    "oracleId": "3620ab8f-b693-4225-bb96-5ca3cb3fa465",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [
+      "Arcane"
+    ],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Add {R}{R}{R}.\nSplice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Add {R}{R}{R}.",
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "R": 3
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Splice onto Arcane {1}{R}",
+      "keyword": "splice",
+      "onto": "Arcane",
+      "mana": "{1}{R}"
+    }
+  ]
+}

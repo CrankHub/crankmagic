@@ -624,6 +624,11 @@ const beholdAtom = (atoms) => (atoms ?? []).find((a) => a?.atom === "behold");
 /* The behold of the cast an offer takes: its flashback cost's, or its additional cost's, a choice's looked into. */
 const beholdOf = (state, player, action) => (action.flashback ? beholdAtom(flashbackCost(state, player, action.objectId)?.extra)
   : additionalAtom(state.objects[action.objectId]?.spell?.additionalCost, "behold"));
+/* A card's splice ability onto a subtype (CR 702.47a; Desperate Ritual), compiled by cards/index.mjs as a static ability of the
+   card in its owner's hand: `{rule: "splice", onto, mana}`, or undefined. */
+function spliceOnto(object, onto) {
+  return (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "splice" && a.onto === onto);
+}
 function beholdChoices(state, player, spellId, atom) {
   const context = {controller: player, source: spellId};
   const chosen = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});
@@ -767,6 +772,13 @@ function additionalVariants(costs) {
       variants = variants.flatMap((v) => Array.from({length: MULTIKICK_MOST + 1}, (_, k) => ({...v, mana: v.mana + (atom.cost ?? "").repeat(k), kicked: k})));
       continue;
     }
+    /* STRIVE (Twinflame; CR 601.2c, 601.2f; cards/index.mjs): its cost once for each target beyond the first -- each number of
+       them its own cast, from none up to `MULTIKICK_MOST` (one with more targets than there are is not offered: the counted
+       target then has too few to choose, script/bind.mjs targetChoices), that many times its mana added (`strive`). */
+    if (atom?.atom === "strive") {
+      variants = variants.flatMap((v) => Array.from({length: MULTIKICK_MOST + 1}, (_, k) => ({...v, mana: v.mana + (atom.cost ?? "").repeat(k), strive: k})));
+      continue;
+    }
     /* REPLICATE (CR 702.56a; Lose Focus, Train E): "you may pay [cost] any number of times" -- as multikicker's, each number of
        times its own cast, that many times its mana added (`replicated`, the copies its trigger makes). */
     if (atom?.atom === "replicate") {
@@ -798,6 +810,13 @@ function additionalVariants(costs) {
        permanent it becomes, for its trigger's "if its offspring cost was paid"). */
     if (atom?.atom === "offspring") {
       variants = variants.flatMap((v) => [v, {...v, mana: v.mana + (atom.cost ?? ""), offspring: true}]);
+      continue;
+    }
+    /* BUYBACK [cost] (CR 702.27a; Reiterate, card load 1128 W1-S02): "you may pay an additional [cost]" -- once at most, so two
+       variants: without it, and with its mana added (`buyback`, the spell then put into its owner's hand as it resolves,
+       rules/stack.mjs). */
+    if (atom?.atom === "buyback") {
+      variants = variants.flatMap((v) => [v, {...v, mana: v.mana + (atom.cost ?? ""), buyback: true}]);
       continue;
     }
     /* TIERED (CR 702.183a): one mode, and its cost -- each mode its own variant, that mode alone (withModes), its cost added. */
@@ -946,6 +965,10 @@ const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).som
    the card's own permission (`rule: "flash-if-targets"`), what it must target its `targeting` -- null when it has none. At a
    time only that permission allows, it is cast with targets chosen as it is offered, one of them what `targeting` describes
    (flashAims): aimed at nothing that fits, no cast then is legal, so none is offered. */
+/* "YOU MAY CAST THIS SPELL AS THOUGH IT HAD FLASH IF YOU PAY {2} MORE TO CAST IT" (Harbinger of the Tides; card load 1128 W1-S02;
+   CR 601.3, 601.2f): the card's own permission (`rule: "flash-for-more"`), the mana it adds its `amount` -- paid by each cast at a
+   time only that permission allows, never at a time the card could be cast anyway. Null when it has none. */
+const flashForMore = (object) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-for-more")?.amount ?? null;
 const flashIfTargets = (object) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-if-targets")?.targeting ?? null;
 const flashAims = (state, spell, context, targeting) => targetChoices(state, spell?.targets ?? [], context)
   .filter((aim) => aim.flat().some((t) => t?.kind === "object" && matchesSelector({...targeting, what: "permanent"}, state, t.id, context)));
@@ -1693,6 +1716,8 @@ function manaOffers(state, player) {
       const alternatives = manaAlternatives(state, player, ability, id);
       const fodder = ability.sacrifice ? sacrificeChoices(state, player, id, ability.sacrifice).map((x) => ({sacrifice: x}))
         /* "Tap an untapped creature you control" (Jaspera Sentinel): one offer per creature it may tap, none and none. */
+        /* "Tap two untapped Elves you control" (Birchlore Rangers; card load 1128 W1-S02): one offer per set of that many. */
+        : ability.tapCreature && ability.tapCount > 1 ? tapSets(state, player, id, ability.tapCreature, ability.tapCount, ability.tapSelf === true).map((set) => ({tapAll: set}))
         : ability.tapCreature ? manaTappers(state, player, id, ability.tapCreature, ability.tapSelf === true).map((x) => ({tap: x}))
         /* "Exile a card from your graveyard" (Rubble Rouser): one offer per card it may exile, as an activated ability's. */
         : ability.exileFromGraveyard ? graveyardChoices(state, player, id, ability.exileFromGraveyard).map((x) => ({exile: x})) : [null];
@@ -1704,7 +1729,7 @@ function manaOffers(state, player) {
           /* A fixed ability is one offer and looks as it always has; a choice says which it is. */
           ...(alternatives.length > 1 || Array.isArray(ability.produces) || ability.anyColor || ability.reflect || ability.among ? {produce} : {}),
           ...(extra ? {extra} : {}),
-          ...(costChoice ? {costChoice, costNames: [state.objects[costChoice.sacrifice ?? costChoice.tap ?? costChoice.exile].card]} : {}),
+          ...(costChoice ? {costChoice, costNames: costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card) : [state.objects[costChoice.sacrifice ?? costChoice.tap ?? costChoice.exile].card]} : {}),
         });
       });
     }
@@ -2066,7 +2091,9 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   const sneaking = !timely && (graveyardCost || (object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "alternative-cost" && a.sneak === true));
   /* Or as though it had flash only for what it targets (Timely Ward; flashIfTargets): its aims, below, those alone. */
   const flashIf = timely ? null : flashIfTargets(object);
-  if (!timely && !sneaking && !flashIf) return actions;
+  /* Or as though it had flash for more mana (Harbinger of the Tides; flashForMore): every cast then pays it, below. */
+  const flashMore = timely ? null : flashForMore(object);
+  if (!timely && !sneaking && !flashIf && !flashMore) return actions;
   const tax = from === "command" ? commanderTax(state, player, id) : 0;
   /* Derive free-cast grants only after timing rejects spells that cannot be cast now. */
   const free = flashback || escape || lifeCost !== null ? null : permit?.ability.free ? {source: permit.source, limited: false} : freeCast(state, player, id);
@@ -2097,6 +2124,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
+  if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
   /* HARMONIZE (Roamer's Routine): the cast from the graveyard for its cost, and for each untapped creature its caster controls that
      has power, the cast that taps it to take that power off the cost's generic mana (`{-N}`, castCost; CR 601.2f). Which creature
      is the caster's choice, so each is an offer of its own, as a sacrifice's are -- never one taken for them. */
@@ -2104,9 +2132,19 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     const tappers = flashbackTappers(state, player, {}).filter((c) => (characteristicsOf(state, c).power ?? 0) > 0);
     variants = variants.flatMap((v) => [v, ...tappers.map((c) => ({...v, mana: v.mana + `{-${characteristicsOf(state, c).power}}`, harmonize: c}))]);
   }
+  /* SPLICE ONTO ARCANE (Desperate Ritual; CR 702.47a-b): as an Arcane spell is cast, its caster may reveal any of the other cards
+     in their hand with splice onto Arcane and pay each one's splice cost besides. Which ones is theirs to say, so each set of
+     them (none included) is a variant of its own -- its costs added to the total (CR 601.2f) and the cards named on the offer
+     (`spliced`), each at most once (702.47b). Never as a face-down spell, which has no subtypes (CR 708.2a). */
+  const splicers = way?.disguise || !(characteristicsOf(state, id).subtypes ?? []).includes("Arcane") ? []
+    : cardsIn(state, "hand", player).filter((c) => c !== id && spliceOnto(state.objects[c], "Arcane"));
+  for (const card of splicers)
+    variants = variants.flatMap((v) => [v, {...v, mana: v.mana + spliceOnto(state.objects[card], "Arcane").mana, spliced: [...(v.spliced ?? []), card]}]);
   for (const variant of variants) {
   /* The times this variant kicks it, for what its targets count ("another target for each time this spell was kicked"; script/bind.mjs). */
   cast.kicked = variant.kicked ?? 0;
+  /* And the targets beyond the first it pays strive for (Twinflame; script/bind.mjs countOf). */
+  cast.strive = variant.strive ?? 0;
   /* Creatures tapped as an additional cost (tapAnyAtom): asked once the cast is taken, and paid from the pool -- never tapped
      for, which taps creatures too (a mana creature), the two questions about the same creatures. */
   const tapsAny = tapAnyAtom(variant.atoms);
@@ -2232,7 +2270,13 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
         ...(payWays && !convoke ? {payWays: true} : {}),
         ...(convoke === true ? {convoke: true} : {}), ...(convoke === "delve" ? {delve: true} : {}), ...(variant.mana ? {extraMana: variant.mana} : {}), ...(extraLife ? {extraLife} : {}), ...(variant.kicked ? {kicked: variant.kicked} : {}),
         ...(variant.replicated ? {replicated: variant.replicated} : {}), ...(gift !== undefined ? {gift} : {}), ...(variant.offspring ? {offspring: true} : {}),
+        /* Its buyback cost paid (CR 702.27a). */
+        ...(variant.buyback ? {buyback: true} : {}),
         ...(variant.squad ? {squad: variant.squad} : {}),
+        /* The cards spliced onto it (CR 702.47a; variants above), named on the offer. */
+        ...(variant.spliced ? {spliced: variant.spliced, splicedNames: variant.spliced.map((c) => state.objects[c].card)} : {}),
+        /* Strive paid for that many targets beyond the first (Twinflame): its targets, picked once it is taken, exactly so many. */
+        ...(variant.strive ? {strive: variant.strive} : {}),
         /* The creature a harmonize cast taps (variants above), named on the offer. */
         ...(variant.harmonize !== undefined ? {harmonize: variant.harmonize, costNames: [state.objects[variant.harmonize].card]} : {}),
         ...(tapsAny ? {tapAny: true} : {}), ...(sacrificesAny ? {sacrificeAny: true} : {}), ...(beholds ? {behold: beholds.count ?? 1} : {}),
@@ -2664,7 +2708,10 @@ function idle(state, player, actions, stack = false) {
     const timelyHere = !sorcerySpeed(object) || hasFlash(state, id) || flashGranted(state, player, id) || mainNow;
     if (alternativeCosts(state, player, id).some((way) => ((way.paidFor === "warp" && object.zone === "hand" && timelyHere) || way.sneak === true)
       && manaValue(parseManaCost(way.mana)) <= mana)) return true;
-    if (!object.manaCost || (sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow)) return false;
+    /* Or as though it had flash for more (Harbinger of the Tides; flashForMore): something to do when the mana pays that too. */
+    const slow = sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow;
+    const more = slow && flashForMore(object) ? manaValue(parseManaCost(flashForMore(object))) : 0;
+    if (!object.manaCost || (slow && !flashForMore(object))) return false;
     const tax = object.zone === "command" ? commanderTax(state, player, id) : 0;
     /* What it costs now, reductions included: a spell made castable by a Medallion is something to do. */
     /* manaValue reads the printed symbols; the reduction lowered the generic count, so take off what it took. */
@@ -2673,7 +2720,7 @@ function idle(state, player, actions, stack = false) {
     /* A cost that reads its targets (aimsFor): what the cheapest way to choose them leaves -- Magnificent End at a tapped
        creature is something to do with two mana. */
     return aimsFor(state, object, object.spell, {controller: player, source: id, cast: {from: object.zone, mainPhase: mainNow}})
-      .some((aim) => needs(castCost(state, player, id, tax, false, null, "", aim)) <= mana);
+      .some((aim) => needs(castCost(state, player, id, tax, false, null, "", aim)) + more <= mana);
   };
   /* And an adventurer card's Adventure, where it may be cast as one (CR 715.3): an instant there is mana for, in the
      opponent's turn, is something to do. */
@@ -2708,6 +2755,9 @@ export function whyNot(state, player, id, actions = legalActions(state, player))
     /* Held to sorcery time by an opponent's permanent (Teferi, Time Raveler; rules/statics.mjs, sorceryTimeOnly). */
     const holder = mainNow ? null : sorceryTimeOnly(state, player);
     if (holder !== null) return `${holder} lets you cast spells only in your own main phase, with nothing on the stack.`;
+    /* One that may be cast as though it had flash for more (Harbinger of the Tides) says so. */
+    if (sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow && flashForMore(object))
+      return `It isn't an instant: cast it in your main phase, or pay ${flashForMore(object)} more to cast it as though it had flash.`;
     if (sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow)
       return mine ? "It isn't an instant: cast it in your main phase, with nothing on the stack." : "It isn't an instant: cast it on your own turn.";
     if (!object.manaCost) return "It has no mana cost, so it can't be cast.";
@@ -2802,6 +2852,8 @@ const sameAction = (a, b) => a.kind === b.kind
   && (a.extraLife ?? 0) === (b.extraLife ?? 0)
   /* And replicated that many times (CR 702.56a): another cost, and that many copies. */
   && (a.replicated ?? 0) === (b.replicated ?? 0)
+  /* And with other cards spliced onto it (CR 702.47a): another cost, and other effects. */
+  && JSON.stringify(a.spliced ?? null) === JSON.stringify(b.spliced ?? null)
   /* And a gift promised, to that opponent (CR 702.174a): another cost, and another player given it. */
   && (a.gift ?? null) === (b.gift ?? null)
   /* And a harmonize cast that taps one creature another than one that taps another, though they take the same power off. */
@@ -2861,6 +2913,8 @@ export function offerSpecs(state, player, action) {
   const context = {controller: player, source: action.objectId, chosenTargets: action.targets ?? [], ...(Number.isInteger(action.x) ? {x: action.x} : {})};
   /* And the times it was kicked (multikicker, CR 702.33c): "another target for each time this spell was kicked" (Comet Storm). */
   if (Number.isInteger(action.kicked)) context.kicked = action.kicked;
+  /* And the targets beyond the first strive was paid for (Twinflame; script/bind.mjs countOf): none, when the offer says none. */
+  if (action.kind === "cast") context.strive = Number.isInteger(action.strive) ? action.strive : 0;
   if (action.kind === "cast") {
     /* A gift promised changes what it targets (Consumed by Greed's second target; Dewdrop Cure's "up to three" for "up to two";
        CR 601.2c, 702.174a): the promised cast's own, as aimsFor takes them (castOffers) -- a counted one is asked here. */
@@ -3201,6 +3255,11 @@ function performOffered(state, player, action, during) {
       state.objects[action.costChoice.tap].tapped = true;
       events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.costChoice.tap), tapped: true}));
     }
+    /* Or the set of them chosen with the offer (Birchlore Rangers, Heritage Druid; tapSets), each tapped. */
+    if (ability.tapCreature && Array.isArray(action.costChoice?.tapAll)) for (const id of action.costChoice.tapAll) {
+      state.objects[id].tapped = true;
+      events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
+    }
     /* And the card of the graveyard its cost exiles, the one chosen with the offer (graveyardChoices), before the mana is
        added -- a cost, paid as the ability is activated (CR 605.3a). Its "when you do" is in `then` (immediateTrigger). */
     if (ability.exileFromGraveyard && action.costChoice?.exile !== undefined) moveOne(state, action.costChoice.exile, "exile", events, {owner: state.objects[action.costChoice.exile].owner});
@@ -3333,6 +3392,8 @@ function performOffered(state, player, action, during) {
     /* "If you do, it gains 'When this permanent is put into a graveyard from the battlefield, ...'" (Serra Paragon): the
        permanent it becomes has the ability (rules/stack.mjs). */
     const grants = structuredClone(permission?.ability.grants ?? []);
+    /* And what mana spent on it gives it for good (Hall of the Bandit Lord; `lasting`, below). */
+    const lastingGains = [];
     /* Cast from suspend (CR 702.62a): a suspended card cast from exile, read before it moves. */
     const fromSuspend = object.suspended === true && object.zone === "exile";
     /* "Until this card is cast from exile" (Emrakul, the Exigent Doom; effects/permanents.mjs, effectUntil): over now. */
@@ -3388,6 +3449,13 @@ function performOffered(state, player, action, during) {
       delete entry.cast.additionalPaid;
     /* Kicked that many times (multikicker, CR 702.33c): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.kicked) entry.kicked = action.kicked;
+    /* SPLICED (CR 702.47a-b; Desperate Ritual): each card spliced onto it revealed to every player (701.20a) and left in its
+       owner's hand, and the spell given that card's effects, after its own -- kept on the stack entry as they were now, so the
+       card leaving the hand later takes nothing away (rules/stack.mjs, scriptOf). */
+    if (Array.isArray(action.spliced) && action.spliced.length) {
+      entry.spliced = action.spliced.map((c) => ({card: state.objects[c].card, effects: structuredClone(state.objects[c].spell?.effects ?? [])}));
+      for (const c of action.spliced) events.push(event("GameEventCardRevealed", state, {card: cardRef(state, c), player: {playerId: player}}));
+    }
     /* Its gift promised (CR 702.174k), to the opponent chosen as it was cast: the spell's, a copy's (CR 707.10), and the
        permanent it becomes (rules/stack.mjs). */
     if (action.gift !== undefined) entry.gift = action.gift;
@@ -3398,6 +3466,8 @@ function performOffered(state, player, action, during) {
       entry.division = {[dividing.target]: Object.fromEntries(dividedTargets(action, dividing).map((t, i) => [t.id, action.division[i]]))};
     /* Its offspring cost paid (CR 702.175a): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.offspring === true) entry.offspring = true;
+    /* Its buyback cost paid (CR 702.27a; Reiterate): put into its owner's hand as it resolves (rules/stack.mjs). */
+    if (action.buyback === true) entry.buyback = true;
     /* Its squad cost paid that many times (CR 702.157a): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.squad > 0) entry.squad = action.squad;
     /* Cast as an Adventure (CR 715.3): exiled as it resolves, and castable as itself from there (rules/stack.mjs, 715.3d). */
@@ -3424,6 +3494,9 @@ function performOffered(state, player, action, during) {
     for (const rider of paid.triggered ?? []) {
       /* "If any of that mana is spent on a creature spell, it gains haste until end of turn" (Arena of Glory; CR 106.6): no
          trigger, what the permanent it becomes gains (castGains, rules/stack.mjs) -- once, however much of that mana paid. */
+      /* "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; card load 1128 W1-S02): with no
+         duration, for as long as it is that permanent (`lasting`, CR 611.2a; castGainsLasting, rules/stack.mjs). */
+      if (rider.whenSpent.gains && rider.whenSpent.lasting === true) { for (const keyword of rider.whenSpent.gains) if (!lastingGains.includes(keyword)) lastingGains.push(keyword); continue; }
       if (rider.whenSpent.gains) { for (const keyword of rider.whenSpent.gains) if (!gains.includes(keyword)) gains.push(keyword); continue; }
       const spellObject = state.objects[entry.objectId];
       (state.pendingTriggers ??= []).push({abilityId: "mana-spent", text: rider.whenSpent.text, controller: player,
@@ -3440,6 +3513,7 @@ function performOffered(state, player, action, during) {
     if (permission?.ability.graveyardToLibraryBottom) entry.graveyardToLibraryBottom = true;
     /* On the spell as it now is: moving to the stack made a new object (CR 400.7). */
     if (gains.length && state.objects[entry.objectId]) state.objects[entry.objectId].castGains = gains;
+    if (lastingGains.length && state.objects[entry.objectId]) state.objects[entry.objectId].castGainsLasting = lastingGains;
     if (grants.length && state.objects[entry.objectId]) state.objects[entry.objectId].castGrants = grants;
     /* Cast from suspend (CR 702.62a): a creature so cast has haste as long as its caster controls it (rules/stack.mjs). */
     if (fromSuspend) entry.fromSuspend = true;
@@ -3468,6 +3542,9 @@ function performOffered(state, player, action, during) {
         events.push(...runEffects(state, [{effect: "putCounter", targets: [id], counter: "-1/-1", count}], {controller: player, source: entry.objectId}));
         continue;
       }
+      /* "Fling deals damage equal to the sacrificed creature's power" (Fling; card load 1128 W1-S02; CR 608.2h): what the spell's
+         additional cost sacrificed, as it last existed, kept on the spell for its effects (`sacrificed`; script/amount.mjs). */
+      if (kind === "sacrifice") { const was = lastKnown(state, id); if (was) (entry.sacrificed ??= []).push({...was}); }
       /* A card exiled from the hand (Force of Will) goes to exile; a discard or a sacrifice to its owner's graveyard. */
       const paid = kind === "sacrifice" ? sacrificeOne(state, id, events) : moveOne(state, id, kind === "exile" ? "exile" : "graveyard", events, {owner: state.objects[id].owner});
       if (kind === "discard" && paid !== null) { events[events.length - 1].data.fields.discarded = true; recordDiscard(state, player); }

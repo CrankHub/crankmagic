@@ -1,0 +1,51 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Heritage Druid",
+    "oracleId": "0b7f9c71-6f3c-4056-9bed-04b9f2296f3b",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Druid"
+    ],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Tap three untapped Elves you control: Add {G}{G}{G}.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "mana": true,
+      "text": "Tap three untapped Elves you control: Add {G}{G}{G}.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "count": 3,
+          "selector": {
+            "subtypes": [
+              "Elf"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "G": 3
+          }
+        }
+      ]
+    }
+  ]
+}

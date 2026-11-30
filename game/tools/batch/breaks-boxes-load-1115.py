@@ -104,8 +104,8 @@ BREAKS = [
      'if (Number.isInteger(action.kicked)) context.kicked = action.kicked;',
      ''),
     ('comet storm: an ability may count kicks too', SCHEMA,
-     'if (count?.plusKicked !== undefined && ability.kind !== "spell")',
-     'if (count?.plusKicked !== undefined && false)'),
+     'if ((count?.plusKicked !== undefined || count?.strive !== undefined) && ability.kind !== "spell")',
+     'if ((count?.plusKicked !== undefined || count?.strive !== undefined) && false)'),
     # Minds Aglow: join forces.
     ('join forces: its shape is not held', SCHEMA,
      'effect.amountX === true && effect.ifPaid === true && effect.who === undefined))',

@@ -411,6 +411,9 @@ function applyOne(state, {holderId, ability, effect = null}, proposal, dry = fal
   if (ability.change?.unlessPay) next.asks = [...(next.asks ?? []), {...ability.change.unlessPay}];
   /* "As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, it enters tapped." */
   if (ability.change?.unlessReveal) next.asks = [...(next.asks ?? []), {reveal: structuredClone(ability.change.unlessReveal)}];
+  /* "As this land enters, you may behold a Jace. If you don't, this land enters tapped" (Theorist's Sanctum; CR 701.4a, 614.12):
+     the same question, and a permanent its controller controls may be chosen as well as a card revealed (rules/entering.mjs). */
+  if (ability.change?.unlessBehold) next.asks = [...(next.asks ?? []), {reveal: structuredClone(ability.change.unlessBehold), behold: true}];
   /* "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If
      you don't, put it into its owner's graveyard" (Mox Diamond; CR 614.1c, 614.12): a question for its controller, its arrival
      held until it is answered, as a copy's is (rules/entering.mjs). */
@@ -622,7 +625,7 @@ export function graveyardBound(state, id) {
  *
  * @returns {{tapped: boolean, counters: object}}
  */
-export function enteringModifications(state, {objectId, player, types, abilities, x = 0, escaped = false, kicked = 0, phyrexianLife = 0}) {
+export function enteringModifications(state, {objectId, player, types, abilities, x = 0, escaped = false, kicked = 0, phyrexianLife = 0, loyalty: printed = undefined}) {
   const {proposal} = applyReplacements(state, {
     event: "enters", objectId, player, types: types ?? [], x, escaped, kicked,
     entering: {abilities: abilities ?? []},
@@ -630,7 +633,9 @@ export function enteringModifications(state, {objectId, player, types, abilities
   });
   /* A planeswalker enters with as many loyalty counters as its printed loyalty (CR 306.5b): a replacement every
      planeswalker has. */
-  const counters = {...(proposal.counters ?? {})}, loyalty = state.objects[objectId]?.loyalty;
+  /* Entering transformed, the loyalty its back face prints (`printed`; Ral, Monsoon Mage returning as Ral, Leyline Prodigy;
+     CR 712.14a, 712.8e): the face it enters with, not the one it had. */
+  const counters = {...(proposal.counters ?? {})}, loyalty = printed !== undefined ? printed : state.objects[objectId]?.loyalty;
   if ((types ?? []).includes("Planeswalker") && Number.isInteger(loyalty)) counters.loyalty = (counters.loyalty ?? 0) + loyalty;
   /* Compleated (CR 702.150a): two fewer for each Phyrexian symbol of its cost its caster paid with life (`phyrexianLife`,
      rules/actions.mjs), if it would enter with any. */

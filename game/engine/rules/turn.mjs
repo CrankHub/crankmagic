@@ -761,6 +761,8 @@ function arrive(state, events) {
      `open` returns false when there is nothing to decide, and the step just proceeds. */
   /* "If it's the first combat phase of the turn" (Genji Glove): each combat phase counted as it begins. */
   if (state.phase === "COMBAT_BEGIN") state.combatsThisTurn = (state.combatsThisTurn ?? 0) + 1;
+  /* "After the second main phase this turn" (World at War; CR 505.1, 500.8): each main phase counted as it begins. */
+  if (state.phase === "MAIN1" || state.phase === "MAIN2") state.mainsThisTurn = (state.mainsThisTurn ?? 0) + 1;
   if (state.phase === "COMBAT_DECLARE_ATTACKERS") attackers.open(state);
   if (state.phase === "COMBAT_DECLARE_BLOCKERS") blockers.open(state);
   /* CR 510.4: the first-strike step deals its own damage, and then the regular step deals the rest.
@@ -974,6 +976,7 @@ export function advance(state) {
     state.stepQueue = [];
     state.resumeAfter = null;
     state.combatsThisTurn = 0;
+    if (state.mainsThisTurn) state.mainsThisTurn = 0;
     if (state.endStepsThisTurn) state.endStepsThisTurn = 0;
     /* And the nonland permanents that left the battlefield (state/index.mjs, recordDeath; void). */
     if (state.nonlandLeftThisTurn) state.nonlandLeftThisTurn = 0;
