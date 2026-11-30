@@ -1,0 +1,321 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W1-S04",
+ "theme": "tokens, counters, sacrifice + graveyard & recursion",
+ "label": "Card load 2026-11-28, W1-S04: tokens, counters, sacrifice + graveyard & recursion",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T1",
+   "T2"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Inalla, Archmage Ritualist",
+   "tier": "T1",
+   "band": "C",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "eminence"
+   ],
+   "gaps": [
+    "Eminence — Whenever another nontoken Wizard you control enters, if Inalla is in the command zone or on the battlefield, you may pay {1}.",
+    "If you do, create a token that's a copy of that Wizard.",
+    "The token gains haste.",
+    "Exile it at the beginning of the next end step.",
+    "Tap five untapped Wizards you control: Target player loses 7 life."
+   ]
+  },
+  {
+   "name": "Twinflame",
+   "tier": "T1",
+   "band": "C",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "strive"
+   ],
+   "gaps": [
+    "Strive — This spell costs {2}{R} more to cast for each target beyond the first.",
+    "Choose any number of target creatures you control.",
+    "For each of them, create a token that's a copy of that creature, except it has haste.",
+    "Exile those tokens at the beginning of the next end step."
+   ]
+  },
+  {
+   "name": "Blood Fountain",
+   "tier": "T1",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [
+    "blood token"
+   ],
+   "gaps": [
+    "When this artifact enters, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")",
+    "{3}{B}, {T}, Sacrifice this artifact: Return up to two target creature cards from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Oracle of Tragedy",
+   "tier": "T1",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters or dies",
+    "choose one —",
+    "• Draw a card, then discard a card.",
+    "• Shuffle up to four target cards with mana value 3 or greater from your graveyard into your library."
+   ]
+  },
+  {
+   "name": "Retrofitter Foundry",
+   "tier": "T1",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{2}, {T}: Create a 1/1 colorless Servo artifact creature token.",
+    "{1}, {T}, Sacrifice a Servo: Create a 1/1 colorless Thopter artifact creature token with flying.",
+    "{T}, Sacrifice a Thopter: Create a 4/4 colorless Construct artifact creature token."
+   ]
+  },
+  {
+   "name": "Adeliz, the Cinder Wind",
+   "tier": "T1",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast an instant or sorcery spell, Wizards you control get +1/+1 until end of turn."
+   ]
+  },
+  {
+   "name": "Bloodline Necromancer",
+   "tier": "T1",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may return target Vampire or Wizard creature card from your graveyard to the battlefield."
+   ]
+  },
+  {
+   "name": "Blue Sun's Zenith",
+   "tier": "T1",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Target player draws X cards."
+   ]
+  },
+  {
+   "name": "Goblin Sharpshooter",
+   "tier": "T1",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever a creature dies, untap this creature."
+   ]
+  },
+  {
+   "name": "Sage of Fables",
+   "tier": "T1",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Each other Wizard creature you control enters with an additional +1/+1 counter on it.",
+    "{2}, Remove a +1/+1 counter from a creature you control: Draw a card."
+   ]
+  },
+  {
+   "name": "Snapcaster Mage",
+   "tier": "T1",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn.",
+    "The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)"
+   ]
+  },
+  {
+   "name": "Gluttonous Guest",
+   "tier": "T2",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "blood token"
+   ],
+   "gaps": [
+    "When this creature enters, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")",
+    "Whenever you sacrifice a Blood token, you gain 1 life."
+   ]
+  },
+  {
+   "name": "Cantankerous Keepers",
+   "tier": "T2",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Affinity for Elves (This spell costs {1} less to cast for each Elf you control.)",
+    "When this creature enters, mill four cards, then put all Elf cards from among them into your hand."
+   ]
+  },
+  {
+   "name": "D'Vana Tendi, Optimistic Ensign",
+   "tier": "T2",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{3}: Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+   ]
+  },
+  {
+   "name": "Deanna Troi, Psychic Counsel",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Other creatures you control enter with an additional +1/+1 counter on them."
+   ]
+  },
+  {
+   "name": "Desolation of Smaug",
+   "tier": "T2",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Add four mana in any combination of colors.",
+    "Spend this mana only to cast Dragon spells."
+   ]
+  },
+  {
+   "name": "Elvish Clancaller",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{4}{G}{G}, {T}: Search your library for a card named Elvish Clancaller, put it onto the battlefield, then shuffle."
+   ]
+  },
+  {
+   "name": "Embercleave",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "This spell costs {1} less to cast for each attacking creature you control.",
+    "When Embercleave enters, attach it to target creature you control."
+   ]
+  },
+  {
+   "name": "End-Raze Forerunners",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, other creatures you control get +2/+2 and gain vigilance and trample until end of turn."
+   ]
+  },
+  {
+   "name": "Glimpse of Nature",
+   "tier": "T2",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast a creature spell this turn, draw a card."
+   ]
+  },
+  {
+   "name": "Glorybringer",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You may exert this creature as it attacks.",
+    "When you do, it deals 4 damage to target non-Dragon creature an opponent controls. (An exerted creature won't untap during your next untap step.)"
+   ]
+  },
+  {
+   "name": "Grafted Exoskeleton",
+   "tier": "T2",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Equipped creature gets +2/+2 and has infect. (It deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+    "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent."
+   ]
+  },
+  {
+   "name": "Nettle Sentinel",
+   "tier": "T2",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast a green spell, you may untap this creature."
+   ]
+  },
+  {
+   "name": "Regal Force",
+   "tier": "T2",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, draw a card for each green creature you control."
+   ]
+  },
+  {
+   "name": "Scurry Oak",
+   "tier": "T2",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever one or more +1/+1 counters are put on this creature, you may create a 1/1 green Squirrel creature token."
+   ]
+  }
+ ],
+ "review": []
+}

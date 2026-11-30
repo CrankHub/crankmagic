@@ -1,0 +1,64 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Twinflame",
+    "oracleId": "83cf1169-5853-4332-b897-7b17d72d76ab",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Strive — This spell costs {2}{R} more to cast for each target beyond the first.\nChoose any number of target creatures you control. For each of them, create a token that's a copy of that creature, except it has haste. Exile those tokens at the beginning of the next end step.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Strive — This spell costs {2}{R} more to cast for each target beyond the first.",
+      "rule": "strive",
+      "affects": {
+        "self": true
+      },
+      "cost": "{2}{R}"
+    },
+    {
+      "kind": "spell",
+      "text": "Choose any number of target creatures you control. For each of them, create a token that's a copy of that creature, except it has haste. Exile those tokens at the beginning of the next end step.",
+      "effects": [
+        {
+          "effect": "copyPermanent",
+          "targets": {
+            "target": 0
+          },
+          "except": {
+            "addKeywords": [
+              "Haste"
+            ]
+          },
+          "atEndStep": "exile"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you",
+          "count": {
+            "min": 0,
+            "strive": true
+          }
+        }
+      ]
+    }
+  ]
+}

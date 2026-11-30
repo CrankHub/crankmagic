@@ -110,6 +110,12 @@ export const STATIC_RULES = Object.freeze({
       a tapped creature" (Magnificent End): `targeting`, a selector one of its chosen targets must fit -- its targets are
       chosen before its total cost is determined (CR 601.2c, 601.2f), so each way to choose them is costed on its own. */
   "this-costs-less": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "Strive -- This spell costs {2}{R} more to cast for each target
+      beyond the first" (Twinflame; strive is an ability word, CR 207.2c). `cost`, the mana added for each target beyond the first;
+      the card compiler makes it an additional cost of the spell's (`atom: "strive"`, cards/index.mjs), each number of targets
+      beyond the first a cast of its own (actions.mjs, additionalVariants), its counted target's count then exact (`strive`,
+      script/bind.mjs countOf). */
+  "strive": "rules/actions.mjs",
   /** CR 602.2b, 601.2f: "Equip abilities you activate that target this creature cost {2} less to activate" (Dwarven
       Mauler): `affects`, what one of the ability's chosen targets must be ("this creature", `self`), `amount` generic mana,
       for its controller's equip abilities (CR 702.6a). actions.mjs, as each way to choose an equip ability's target is costed

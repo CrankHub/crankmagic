@@ -2191,11 +2191,13 @@ export function compileScript(script) {
       if (modal?.random && (modal.choose !== 1 || modal.upTo || modal.unchosen || modal.mayChooseNone || modal.differentPlayers))
         problems.push(`${ability.text}: "choose one at random" chooses one, and nothing else about its modes`);
       if (modal && (ability.optional || (ability.targets ?? []).length)) problems.push(`${ability.text}: a modal triggered ability names its targets in its modes, and "you may" as mayChooseNone`);
-      /* A counted target in a mode is picked once the mode is chosen, as any trigger's is (rules/trigger.mjs, askCounted) -- built
-         for a mode chosen at random ("Fight! -- This creature fights up to one target creature an opponent controls", Summon:
-         Magus Sisters), the one mode there is to aim; not yet beside a choice of modes a player makes. */
-      if (modal && !modal.random && modal.modes.some((m) => m.targets.some((t) => t && typeof t === "object" && t.count !== undefined)))
-        problems.push(`${ability.text}: a counted target in a triggered ability's mode is not built`);
+      /* A counted target in a mode is picked once the mode is chosen, as any trigger's is (rules/trigger.mjs, askCounted): a mode
+         chosen at random ("Fight! -- This creature fights up to one target creature an opponent controls", Summon: Magus
+         Sisters), or one its controller chooses, its placeholder in the way offered ("Shuffle up to four target cards with mana
+         value 3 or greater from your graveyard into your library", Oracle of Tragedy; CR 603.3c, then 601.2c) -- one mode, so
+         one counted target to pick. */
+      if (modal && !modal.random && ((modal.choose ?? 1) !== 1 || modal.upTo) && modal.modes.some((m) => m.targets.some((t) => t && typeof t === "object" && t.count !== undefined)))
+        problems.push(`${ability.text}: a counted target in a triggered ability's mode is built for "choose one"`);
       abilities.push({id, kind: "triggered", text: ability.text, trigger: trigger ?? {on: null}, effects: modal ? [] : effects, ...(modal ? {modal} : {}),
         ...((ability.targets ?? []).length ? {targets: ability.targets} : {}),
         ...(ability.condition ? {condition: ability.condition} : {}), ...(ability.optional ? {optional: true} : {}),
@@ -2210,8 +2212,12 @@ export function compileScript(script) {
         ...(ability.harnessed === true ? {harnessed: true} : {}),
         /* "At the beginning of your upkeep, you may return this card from your graveyard to your hand" (Squee, Goblin Nabob):
            an ability that works from its card's graveyard, and only there (CR 113.6m; rules/trigger.mjs). */
-        ...(ability.zone === "graveyard" ? {zone: "graveyard"} : {})});
+        ...(ability.zone === "graveyard" ? {zone: "graveyard"} : {}),
+        /* "Eminence -- whenever ..., if Inalla is in the command zone or on the battlefield" (Inalla, Archmage Ritualist): an
+           ability that works from its owner's command zone too (CR 113.6, 903.3; rules/trigger.mjs). */
+        ...(ability.eminence === true ? {eminence: true} : {})});
       if (ability.zone !== undefined && ability.zone !== "graveyard") problems.push(`${ability.text}: a triggered ability works from the battlefield, or from a graveyard (\`zone: "graveyard"\`)`);
+      if (ability.eminence !== undefined && (ability.eminence !== true || ability.zone !== undefined)) problems.push(`${ability.text}: eminence is \`eminence: true\`, an ability of the battlefield and the command zone`);
       return;
     }
     /* A condition on a static (Forge's IsPresentStatic) is read by the layers (rules/layers.mjs), and a static that works
@@ -2369,6 +2375,19 @@ export function compileScript(script) {
   if (!tiered && !spree && modeCosts.some((cost) => cost !== undefined)) problems.push("a mode's own cost is tiered's or spree's: the spell says which (CR 702.183a, 702.172a)");
   /* Multikicker's additional cost, on the spell -- a permanent's too, whose spell does nothing else (CR 608.3). */
   if (multikicker !== null) spell = {...(spell ?? {id: "multikicker", text: "Multikicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "multikicker", cost: multikicker}]};
+  /* STRIVE (Twinflame: "this spell costs {2}{R} more to cast for each target beyond the first"; CR 207.2c, 601.2c, 601.2f): its
+     static made an additional cost of the spell's, paid once for each target beyond the first (rules/actions.mjs,
+     additionalVariants) -- on a spell with one counted target whose count says so (`strive`, script/bind.mjs countOf). */
+  const strive = abilities.filter((a) => a.kind === "static" && a.rule === "strive");
+  if (strive.length) {
+    let parsed = null;
+    try { parsed = parseManaCost(strive[0].cost ?? ""); } catch { /* refused below */ }
+    if (strive.length > 1 || !parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${strive[0].text}: strive is one mana cost, for each target beyond the first`);
+    else if (!spell || spell.modal || (spell.targets ?? []).length !== 1 || spell.targets[0]?.count?.strive !== true)
+      problems.push(`${strive[0].text}: strive is on a spell of one counted target, its count \`strive\``);
+    else spell = {...spell, additionalCost: [...(spell.additionalCost ?? []), {atom: "strive", cost: String(strive[0].cost)}]};
+  }
+  if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
   if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
   /* Buyback's, the same way (CR 702.27a). */
