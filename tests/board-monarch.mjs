@@ -72,7 +72,9 @@ const places = (page, seat) => page.evaluate((s) => {
   return out;
 }, seat);
 /* How far the page and the seat panes reach: the crown adds nothing to either (measured against the same view with no monarch). */
-const scrolls = (page) => page.evaluate(() => {const d = document.scrollingElement; return {page: [d.scrollWidth, d.scrollHeight], panes: [...document.querySelectorAll("#cm-board .cm-board-tile, #cm-board .cm-phone-seat, #cm-board .cm-stage-seat-label, #cm-board .cm-stage-self, #cm-board .cm-stage-life-list")].map((x) => Math.round(x.getBoundingClientRect().height))};});
+const scrolls = (page) => page.evaluate(() => {const d = document.scrollingElement; return {page: [d.scrollWidth, d.scrollHeight], panes: [...document.querySelectorAll("#cm-board .cm-board-tile, #cm-board .cm-phone-seat, #cm-board .cm-stage-seat-label, #cm-board .cm-stage-self, #cm-board .cm-stage-life-list")].map((x) => Math.round(x.getBoundingClientRect().height)),
+  /* Where each seat name's text starts in its box: a crown in the line would push it right (and, where names wrap, onto one more line). */
+  names: [...document.querySelectorAll("#cm-board .cm-mat-name")].map((n) => {const t = [...n.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (!t) return null; const r = document.createRange(); r.selectNodeContents(t); return Math.round(r.getClientRects()[0].left - n.getBoundingClientRect().left);})};});
 const shot = async (page, name) => {if (process.env.UAT_SHOTS) {mkdirSync(process.env.UAT_SHOTS, {recursive: true}); await page.mouse.move(3, 3); await page.screenshot({path: path.join(process.env.UAT_SHOTS, `${name}.png`)});}};
 
 const VIEWS = [["table", 1440, 900], ["focus", 1440, 900], ["full", 1440, 900], ["table", 1024, 700], ["focus", 1024, 700], ["full", 1024, 700], ["focus", 390, 844]];
@@ -95,7 +97,7 @@ try {
       const label = await page.locator(`.cm-stage-seat-label[data-seat="${FRIEND}"]`).getAttribute("aria-label");
       ok(/the monarch/.test(label || ""), `${where}: Friend's seat button says Friend is the monarch (${label})`);
     }
-    eq(await scrolls(page), crownless, `${where}: the crown makes nothing taller or wider, and nothing scroll that did not`);
+    eq(await scrolls(page), crownless, `${where}: the crown makes nothing taller or wider, moves no name's text, and makes nothing scroll that did not`);
     await shot(page, `monarch-${width < 500 ? "phone" : mode}-${width}x${height}-friend`);
     /* 5. Pressing the crown says its line. */
     if (mode === "table" && width === 1440) {

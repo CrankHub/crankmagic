@@ -47,7 +47,7 @@ BREAKS = [
     ('a press on the crown says nothing', T,
      '    callouts([{tone: "value", glyph: "crown", word: "MONARCH", line: MONARCH_LINE}]);\n',
      ''),
-    ('the crown on a row of its own in a seat name', S,
-     '#matrix-v2 .cm-board .cm-mat-name:has(>.cm-monarch){display:block}',
-     ''),
+    ('the crown in the line of a seat name', S,
+     '#matrix-v2 .cm-board .cm-mat-name>.cm-monarch{position:absolute;',
+     '#matrix-v2 .cm-board .cm-mat-name>.cm-monarch{'),
 ]

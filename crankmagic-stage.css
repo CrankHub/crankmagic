@@ -2101,5 +2101,7 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 /* THE MONARCH (ROB-289): a crown before the monarch's name wherever the board names a seat, in the callouts' gold; it takes no
    room on any other seat, and a long name's ellipsis never cuts it (it comes first and does not shrink). */
 #matrix-v2 .cm-board .cm-monarch{display:inline-block;flex:0 0 auto;margin-right:.25em;color:var(--callout-value);font-variant-emoji:text;line-height:1;cursor:help;text-shadow:0 1px 2px rgb(0 0 0 / .6)}
-/* A seat's name is a grid (crankmagic.css), which would give the crown a row of its own; with the crown, it is a line. */
-#matrix-v2 .cm-board .cm-mat-name:has(>.cm-monarch){display:block}
+/* A seat's name wraps in the Boards pane and on the phone, where a crown in the line could push it onto one more line: there the
+   crown hangs in the name's own left padding, out of the line, so the name keeps its lines and its height. */
+#matrix-v2 .cm-board .cm-mat-name:has(>.cm-monarch){position:relative}
+#matrix-v2 .cm-board .cm-mat-name>.cm-monarch{position:absolute;left:-3px;top:calc(8px + .15em);margin:0;font-size:.9em}
