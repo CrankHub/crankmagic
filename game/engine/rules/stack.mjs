@@ -218,6 +218,8 @@ export function pushCopy(state, original, {controller, nonLegendary = false} = {
   if (original.kicked) entry.kicked = original.kicked;
   /* And its modes (CR 707.10): a copy of a modal spell has the modes the original has. */
   if (Array.isArray(original.modes)) entry.modes = [...original.modes];
+  /* And what was spliced onto it (CR 707.10, 702.47a): a copy of a spliced spell does what the spliced cards do too. */
+  if (original.spliced) entry.spliced = structuredClone(original.spliced);
   /* And its gift, promised to the same opponent (CR 707.10, 702.174k; its ruling): the copy gives it too. */
   if (original.gift !== undefined) entry.gift = original.gift;
   /* And the division announced as it was cast (CR 707.10, 601.2d; rules/actions.mjs, dividedOf). */
@@ -242,6 +244,15 @@ export function pushAbilityCopy(state, original, {controller} = {}) {
 
 /* What an entry does: a spell's spell ability off its card, or the script its ability carried onto the stack. */
 function scriptOf(state, entry) {
+  /* SPLICED (CR 702.47a; Desperate Ritual): the effects of each card spliced onto the spell as it was cast, done after its own,
+     in the order spliced (rules/actions.mjs keeps them on the entry). A spliced card that targets is refused (cards/index.mjs). */
+  if (entry.kind === "spell" && (entry.spliced ?? []).length) {
+    const own = ownScriptOf(state, entry);
+    return {...(own ?? {}), targets: own?.targets ?? [], effects: [...(own?.effects ?? []), ...entry.spliced.flatMap((s) => s.effects)]};
+  }
+  return ownScriptOf(state, entry);
+}
+function ownScriptOf(state, entry) {
   if (entry.kind === "spell") {
     const spell = entry.objectId === null ? null : state.objects[entry.objectId]?.spell;
     /* Overloaded (CR 702.96b): what it does cast so. */

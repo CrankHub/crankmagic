@@ -1236,9 +1236,14 @@ export function addPhase(state, params, context) {
      delayed trigger of that added combat's beginning, and no other's -- `atBeginning`, tagged with it; rules/turn.mjs numbers
      the combat as the phase is put in the turn, and rules/trigger.mjs fires it there. */
   const tag = steps.includes("COMBAT_BEGIN") && params.atBeginning ? `combat:${state.turn}:${(state.extraPhases ?? []).length}:${(state.delayedTriggers ?? []).length}` : undefined;
+  /* "After the second main phase this turn" (World at War; CR 505.1, 500.8): `afterSecondMain`, after the turn's second main
+     phase -- always a postcombat one, MAIN2 (rules/turn.mjs counts them as they begin). Cast before it, the first MAIN2 to
+     end; during it, this one; once it is over, there is no such phase left this turn, and nothing is added. */
+  const mains = state.mainsThisTurn ?? 0;
+  if (params.afterSecondMain === true && (mains > 2 || (mains === 2 && state.phase !== "MAIN2"))) return [];
   /* An added step goes after this step, not after this phase (CR 500.10): an end step, after this end step. */
   const after = (params.phases ?? []).includes("end step") ? state.phase : endOfPhase(state.phase);
-  (state.extraPhases ??= []).push({turn: state.turn, after, steps, ...(tag ? {tag} : {})});
+  (state.extraPhases ??= []).push({turn: state.turn, after: params.afterSecondMain === true ? "MAIN2" : after, steps, ...(tag ? {tag} : {})});
   if (tag) delayedTrigger(state, {at: "that combat", tag, text: params.atBeginning.text, effects: params.atBeginning.effects}, context);
   return [];
 }

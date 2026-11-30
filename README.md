@@ -1699,6 +1699,7 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 
 - `sharing` - `tests/sharing.mjs`: live deck/library permissions, public access, revocation, concurrent edits, privacy, notifications, owner-only invitations and verified email identity changes.
 - `sharing-ui` - `tests/sharing-ui.mjs`: keyboard user selection, sharing menus, email controls, profile saving and mobile layout with labeled screenshots.
+- `engine-load-1128-w1s03` - `tests/engine-load-1128-w1s03.mjs`: the card load of 2026-11-28, W1-S03 (lands and mana, combat and Equipment) -- splice onto Arcane (CR 702.47; Desperate Ritual), each set of splice cards its own cast, a copy carrying the spliced effects, a splice not offered refused; a permanent beheld as a land enters is chosen, not revealed (Theorist's Sanctum); addPhase afterSecondMain (World at War); and the lane's cards' scenarios.
 
 - `engine-decision-facts` — `tests/engine-decision-facts.mjs`
 
