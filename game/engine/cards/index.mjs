@@ -517,6 +517,9 @@ function manaAbility(ability, id) {
        control: Add {U}" (Urza, Lord High Artificer), "Tap an untapped legendary creature you control: Add one mana of any
        color" (Relic of Legends; wave 4c), the source among what it may tap if it is one. */
     || (a?.atom === "tapCreature" && (a.count ?? 1) === 1 && Boolean(a.selector) && typeof a.selector === "object")
+    /* Or two or more of them: "Tap two untapped Elves you control: Add one mana of any color" (Birchlore Rangers; card load 1128
+       W1-S02), one offer for each set (rules/actions.mjs, tapSets). */
+    || (a?.atom === "tapCreature" && Number.isInteger(a.count) && a.count >= 2 && Boolean(a.selector) && typeof a.selector === "object")
     /* "{T}, Exile a card from your graveyard: Add {R}" (Rubble Rouser): one card of its controller's graveyard the selector
        describes (rules/actions.mjs, graveyardChoices). */
     || (a?.atom === "exileFromGraveyard" && a.self !== true && (a.count ?? 1) === 1 && Boolean(a.selector) && typeof a.selector === "object")
@@ -571,6 +574,9 @@ function manaAbility(ability, id) {
     ...(cost.some((a) => a.atom === "mill") ? {millCost: cost.filter((a) => a.atom === "mill").reduce((n, a) => n + (a.count ?? 1), 0)} : {}),
     /* "Tap an untapped creature you control" (Jaspera Sentinel): which creature is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "tapCreature") ? {tapCreature: cost.find((a) => a.atom === "tapCreature").selector} : {}),
+    /* "Tap two untapped Elves you control: Add one mana of any color" (Birchlore Rangers; card load 1128 W1-S02; CR 605.1a): that
+       many of them, which ones the player's choice -- one offer for each set (rules/actions.mjs, tapSets). */
+    ...((cost.find((a) => a.atom === "tapCreature")?.count ?? 1) > 1 ? {tapCount: cost.find((a) => a.atom === "tapCreature").count} : {}),
     /* "Exile a card from your graveyard" (Rubble Rouser): which card is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "exileFromGraveyard") ? {exileFromGraveyard: cost.find((a) => a.atom === "exileFromGraveyard").selector} : {}),
     /* "Sacrifice a creature: Add {C}{C}" (Ashnod's Altar): which creature is the player's choice, one offer each. */
@@ -596,6 +602,9 @@ function whenSpentProblems(effect) {
   if (!when || typeof when !== "object" || !when.spell || (!gains && (!Array.isArray(when.effects) || !when.effects.length)) || typeof when.text !== "string")
     return ["addMana: what its mana does when spent is {spell, effects, text}, or {spell, gains, text}"];
   const problems = [];
+  /* "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; card load 1128 W1-S02): no duration, so
+     for as long as it is that permanent (`lasting`, CR 611.2a, 400.7) -- what it gains only. */
+  if (when.lasting !== undefined && !(when.lasting === true && gains)) problems.push("addMana: `lasting` is true, on what a spell gains (`gains`) for as long as it is that permanent");
   try { compileSelector({...when.spell, what: "card"}); } catch (error) { problems.push(`addMana: the spells its mana triggers for: ${error.message}`); }
   for (const inner of effectsIn(when.effects ?? [])) if (!isBuilt(inner.effect)) problems.push(`${inner.effect}: declared, not built`);
   if (effect.spendOnly !== undefined) problems.push("addMana: mana that is restricted and does something when spent is not built");
@@ -767,6 +776,8 @@ export function compileScript(script) {
   const keywords = [];
   let spell = null;
   let multikicker = null, kicker = null;
+  /* Buyback's cost (CR 702.27a; Reiterate, card load 1128 W1-S02), put on the spell once it is known (below). */
+  let buyback = null;
   /* Offspring (CR 702.175a): its cost, and its trigger, put on the spell once it is known (below). */
   let offspring = null;
   /* Squad (CR 702.157a): its cost, and its trigger, put on the spell once it is known (below). */
@@ -1585,6 +1596,18 @@ export function compileScript(script) {
       keywords.push("Kicker");
       return;
     }
+    /* BUYBACK (CR 702.27a; Reiterate, card load 1128 W1-S02): "you may pay an additional [cost] as you cast this spell" -- once
+       at most, so two casts, without it and with it (rules/actions.mjs, additionalVariants) -- and, paid, the card put into its
+       owner's hand as it resolves rather than into the graveyard (rules/stack.mjs). An instant's or a sorcery's (702.27a). */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "buyback") {
+      let parsed = null;
+      try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: buyback is a mana cost`);
+      if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: buyback on a card that is not an instant or sorcery`);
+      buyback = String(ability.cost ?? "");
+      keywords.push("Buyback");
+      return;
+    }
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "multikicker") {
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
@@ -2331,6 +2354,8 @@ export function compileScript(script) {
   if (multikicker !== null) spell = {...(spell ?? {id: "multikicker", text: "Multikicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "multikicker", cost: multikicker}]};
   /* Kicker's, the same way. */
   if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  /* Buyback's, the same way (CR 702.27a). */
+  if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");
   if (spell?.promised && gift === null) problems.push("a promised spell's script is a card with gift's");
   /* Offspring's additional cost, on the spell -- a creature's, whose spell does nothing else (CR 608.3) -- and its trigger as

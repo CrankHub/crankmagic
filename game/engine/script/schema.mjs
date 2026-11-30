@@ -778,6 +778,9 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     /* What a chosen target must be for the spell to cost less (CR 601.2f): "if it targets an attacking creature" (Run Behind). */
     if (ability.rule === "this-costs-less" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
     /* "As though it had flash if it targets a commander" (Timely Ward): what it must target, a permanent, said. */
+    /* "As though it had flash if you pay {2} more" (Harbinger of the Tides): how much more, a mana cost (`amount`). */
+    if (ability.rule === "flash-for-more" && !(typeof ability.amount === "string" && /^(\{[^}]+\})+$/.test(ability.amount)))
+      errors.push({path: `${path}.amount`, message: "Flash for more says how much more: `amount`, a mana cost such as \"{2}\""});
     if (ability.rule === "flash-if-targets") {
       if (!ability.targeting || typeof ability.targeting !== "object") errors.push({path: `${path}.targeting`, message: "Flash if it targets something says what (`targeting`, a selector of a permanent)"});
       else checkSelector({...ability.targeting, what: "permanent"}, `${path}.targeting`, errors);
