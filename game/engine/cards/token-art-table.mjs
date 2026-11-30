@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 173 tokens. */
+ * the second face of a two-sided token). 178 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -39,6 +39,7 @@ export const TOKEN_ART = Object.freeze({
   "Clue|Artifact|Clue||||": {"scryfallId":"24c80ef6-747d-47b7-8e1f-148f5dfacc32","oracleId":"496e1083-c792-40a4-adf4-fec1d559cd5e"},
   "Construct|Artifact Creature|Construct||0|0|": {"scryfallId":"3877d2d1-61f2-4295-b0fc-827965eaaefc","oracleId":"ee740c48-59cd-4fcc-b4a5-fe3dde1361d5"},
   "Construct|Artifact Creature|Construct||1|1|": {"scryfallId":"3f695aef-e30a-4289-a9b8-24b5495c344e","oracleId":"180881c9-5ae7-4810-a17a-06b5994a48a1"},
+  "Construct|Artifact Creature|Construct||4|4|": {"scryfallId":"0f3954f9-776d-4a8d-a032-724c4eae0e13","oracleId":"63ff850d-df4a-4903-95cb-cc04dfacc3f1"},
   "Dinosaur Beast|Creature|Beast Dinosaur|G|X|X|trample": {"scryfallId":"ce81e7fe-66fc-4073-a920-bdfc0bf860b9","oracleId":"5db05258-9421-4a4f-8a2d-700c814efead"},
   "Dinosaur Soldier|Creature|Dinosaur Soldier|W|2|2|": {"scryfallId":"f8845523-62d5-451c-aa20-780c64bb44b3","oracleId":"84c0752e-4def-4a72-b6a4-54ee16ad18fa"},
   "Dinosaur|Creature|Dinosaur|G|X|X|trample": {"scryfallId":"20f22bef-e00f-461b-a75b-c5ad49865044","oracleId":"240300bd-5088-43c5-a873-290507515843"},
@@ -85,7 +86,9 @@ export const TOKEN_ART = Object.freeze({
   "Halfling|Creature|Halfling|W|1|1|": {"scryfallId":"bbd9ff58-4d38-4d34-9dfc-6f788830297e","oracleId":"731fee49-fafb-45ad-b50c-97af035b9fae"},
   "Heartwood|Artifact|Heartwood|GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Heartwood|Artifact||GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
+  "Hero|Creature|Hero|W|3|2|vigilance": {"scryfallId":"e4a64831-eec5-4fc9-8904-19523af3ca42","oracleId":"24141a1f-a678-4daf-b9c6-328504b530f6"},
   "Human Soldier|Creature|Human Soldier|W|1|1|": {"scryfallId":"6007af81-4541-4b55-90ea-03d365362ae5","oracleId":"a4095286-d51b-4527-b6ce-23aa539fc23a"},
+  "Human Wizard|Creature|Human Wizard|U|1|1|": {"scryfallId":"547ba2bc-2520-4d79-b9c9-a17f921df1bd","oracleId":"9a84c6f8-537c-430d-95b6-f19a86f74f45"},
   "Human|Creature|Human|R|1|1|": {"scryfallId":"5806617d-a621-434a-a2aa-756144efb67b","oracleId":"44a4a06e-762a-41ab-a38f-56ed0f0bc21e"},
   "Human|Creature|Human|W|1|1|": {"scryfallId":"5054bb15-ddd5-4e5e-a9fd-6bdf255f7fd3","oracleId":"30272edf-097c-4918-84d2-9fa6c42dbe0a"},
   "Illusion|Creature|Illusion|U|X|X|": {"scryfallId":"4f4c6c9f-2cb5-4450-b1be-aeb50cb7cbe0","oracleId":"ec406831-a1d0-4e41-bd09-f76d0ba206ae"},
@@ -130,6 +133,7 @@ export const TOKEN_ART = Object.freeze({
   "Plant|Creature|Plant|G|0|1|": {"scryfallId":"3db07715-d315-4361-8af5-ce68d20e6c08","oracleId":"bcd346a7-4d96-4a0c-9725-fb740e32b730"},
   "Primo, the Indivisible|Creature|Fractal|GU|0|0|": {"scryfallId":"c990db6b-e1f2-4802-b8b1-80a8b768be0e","oracleId":"19d20151-ecb4-4627-aa80-3086ad77b4a5"},
   "Rabbit|Creature|Rabbit|W|1|1|": {"scryfallId":"63ae4f9c-ad6e-4d6a-89f1-653916bf5373","oracleId":"fee35fc4-a5b5-4c2c-8c6a-62dad166ea72"},
+  "Rebel|Creature|Rebel|R|2|2|": {"scryfallId":"6afbbdad-aeed-428a-b840-c33f59a18d0b","oracleId":"a10bb51d-a921-4f22-bb2f-677aedd2a062"},
   "Replicated Ring|Artifact|||||": {"scryfallId":"092bc98e-cca1-4d8e-bcde-074621280fed","oracleId":"23ee9957-a9b7-4c2e-8bf6-95e89a0dac7d"},
   "Robot Villain|Artifact Creature|Robot Villain||2|2|": {"scryfallId":"957221ab-3614-446c-b436-f4f620d91a9c","oracleId":"38176df1-77f3-4cc9-b7b3-d576c71af14e"},
   "Rogue|Creature|Rogue|B|2|2|": {"scryfallId":"0526330e-40eb-4c5f-b0f5-5489839e5f44","oracleId":"9acbc363-827c-4146-a004-81be179a8c28"},
@@ -177,6 +181,7 @@ export const TOKEN_ART = Object.freeze({
   "Wolf|Creature|Wolf|B|1|1|deathtouch": {"scryfallId":"f5561f57-34e2-4c01-8094-0ecb101c7fa1","oracleId":"1aca703e-7083-4bab-a8ac-cb024a8404a1"},
   "Wolf|Creature|Wolf|G|2|2|": {"scryfallId":"e07312b9-f3c1-4e36-88fc-b29cde581eb6","oracleId":"b2224843-8274-4872-a7ca-2adf69cc066b"},
   "Wurm|Creature|Wurm|G|5|5|": {"scryfallId":"6476a5e8-938d-4ca8-bb45-725ab1bd4a38","oracleId":"1adf3c28-58c0-4239-ba4a-c53d345709b4"},
+  "Wurm|Creature|Wurm|G|6|6|": {"scryfallId":"afcaaab8-47be-43a7-a6cf-dea6dedece0e","oracleId":"46a55586-cc9a-443c-b458-e628afc3c587"},
   "Zombie Knight|Creature|Knight Zombie|B|2|2|menace": {"scryfallId":"af43624d-90ae-4350-9fce-ca1c5a4cf4ff","oracleId":"68a1cfb5-89d8-478c-b6e8-0706677f3217"},
   "Zombie|Creature|Zombie|B|2|2|": {"scryfallId":"5e16386a-d478-475b-8e9b-edef62cae02b","oracleId":"ddc8c973-c31e-463f-be45-f3fa7d632362"},
   "Zombie|Creature|Zombie|B|2|2|decayed": {"scryfallId":"b0d6fd21-48f0-4151-9671-762c25d95592","oracleId":"888fef82-b8be-434a-9be2-609e1ded9a5e"},

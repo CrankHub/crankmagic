@@ -116,6 +116,11 @@ export const STATIC_RULES = Object.freeze({
       beyond the first a cast of its own (actions.mjs, additionalVariants), its counted target's count then exact (`strive`,
       script/bind.mjs countOf). */
   "strive": "rules/actions.mjs",
+  /** CR 702.47a-b, the card's own: "Splice onto Arcane {1}{R}" (Desperate Ritual; card load 1128 W1-S03). `onto`, the subtype
+      the spell spliced onto must have; `mana`, the splice cost. The compiler makes it from the keyword (cards/index.mjs); each set
+      of splice cards in hand is a cast variant of that spell, its costs added (rules/actions.mjs), and their effects ride on
+      the stack entry (rules/stack.mjs). */
+  "splice": "rules/actions.mjs",
   /** CR 602.2b, 601.2f: "Equip abilities you activate that target this creature cost {2} less to activate" (Dwarven
       Mauler): `affects`, what one of the ability's chosen targets must be ("this creature", `self`), `amount` generic mana,
       for its controller's equip abilities (CR 702.6a). actions.mjs, as each way to choose an equip ability's target is costed
