@@ -36,7 +36,7 @@
     },
     {
       "kind": "keyword",
-      "text": "Ward {2}",
+      "text": "ward {2}",
       "keyword": "ward",
       "cost": [
         {
