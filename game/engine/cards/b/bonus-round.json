@@ -1,0 +1,62 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Bonus Round",
+    "oracleId": "40ab2b22-9cf6-4a73-a05f-6ce496d10bf7",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{R}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets for the copy.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets for the copy.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "delayedTrigger",
+          "when": {
+            "on": "spell cast",
+            "caster": "any",
+            "filter": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Instant"
+                  ]
+                },
+                {
+                  "types": [
+                    "Sorcery"
+                  ]
+                }
+              ]
+            }
+          },
+          "thisTurn": true,
+          "text": "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets for the copy.",
+          "effects": [
+            {
+              "effect": "copySpell",
+              "spells": "that card",
+              "controller": "that player",
+              "newTargets": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

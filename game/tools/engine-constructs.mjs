@@ -116,6 +116,9 @@ export const FORGE_TRIGGER = {
      engine's "spell cast" with `orCopy` -- a copy an effect of yours puts on the stack too, once for each (CR 707.10;
      rules/trigger.mjs). Every one of the pool's cards says it this way. */
   SpellCastOrCopy: "spell cast",
+  /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance, Lullmage Mentor; card load 1128,
+     ROB-561; CR 701.6a): the engine's "countered" (rules/trigger.mjs). */
+  Countered: "countered",
 };
 
 /* Forge static and replacement modes the engine can execute today. `Continuous` is an anthem or a

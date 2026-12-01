@@ -144,6 +144,9 @@ export const TRIGGER_EVENTS = Object.freeze([
   "becomes level",
   /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
   "becomes untapped",
+  /* "Whenever a spell or ability you control counters a spell" (CR 701.6a, 603.2; Baral, Chief of Compliance; card load
+     1128, ROB-561). */
+  "countered",
 ]);
 
 /** The cost atoms of §12.2. The two symbolic ones are named; the rest are structural. */
