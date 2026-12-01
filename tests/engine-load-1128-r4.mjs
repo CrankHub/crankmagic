@@ -145,6 +145,11 @@ const spell = (addMana) => [{kind: "spell", text: "Add two mana in any combinati
   const targeted = [{kind: "activated", text: "{T}: Target player gains 1 life. Add two mana of different colors.", cost: [{atom: "{T}"}], targets: [{what: "player"}],
     effects: [{effect: "gainLife", amount: 1, who: {target: 0}}, {effect: "addMana", anyCombination: true, distinct: true, count: 2}]}];
   ok(problems(targeted).length === 1, "a targeted ability's distinct: refused");
+  const oneColor = structuredClone(targeted);
+  oneColor[0].effects[1] = {effect: "addMana", anyCombination: ["R"], count: 2};
+  ok(problems(oneColor).length === 1, "a targeted ability's single listed color: refused");
+  oneColor[0].effects[1] = {effect: "addMana", anyCombination: ["U", "R"], count: 2};
+  eq(problems(oneColor), [], "a targeted ability's two listed colors: built");
   eq(problems(spell({anyCombination: true, spendOnly: {spell: {subtypes: ["Dragon"]}}})), [], "restricted (spendOnly): built");
   ok(index.resolve("Interplanar Beacon").playable && index.resolve("Great Hall of the Citadel").playable, "a mana ability's combination, distinct or restricted, still plays");
 }
