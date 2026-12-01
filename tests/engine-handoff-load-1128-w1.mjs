@@ -28,11 +28,8 @@ const STOPPED = Object.freeze({
   "Bonus Round": {tier: "T1", rule: "a spell copy controlled, and its targets chosen anew, by the triggering spell's caster (CR 707.10c)"},
   "Expansion // Explosion": {tier: "T1", rule: "split cards, either half or both cast (CR 709), with the copy of a spell Expansion makes"},
   "Turnabout": {tier: "T1", rule: "a tapAll effect primitive over a chosen type, tap or untap (CR 701.26a)"},
-  "Combat Celebrant": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},
-  "Glorybringer": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},
   "Rith, Liberated Primeval": {tier: "T2", rule: "a turn-long record of excess damage dealt to an opponent's creature or planeswalker (CR 120.4a)"},
   "Desolation of Smaug": {tier: "T2", rule: "a resolving spell adding mana in any combination of colors, its player choosing (CR 106.1)"},
-  "Grafted Exoskeleton": {tier: "T2", rule: "a \"becomes unattached\" trigger that looks back, the Equipment leaving included (CR 603.10a)"},
 });
 
 /* ---- the list: 94 names in four groups, every one in the oracle data ---- */

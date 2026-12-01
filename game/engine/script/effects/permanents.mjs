@@ -135,7 +135,9 @@ export function attach(state, params, context) {
   if (before) before.attachments = (before.attachments ?? []).filter((id) => id !== sourceId);
   source.attachedTo = hostId;
   host.attachments = [...(host.attachments ?? []), sourceId];
-  events.push(event("GameEventCardAttachment", state, {card: cardRef(state, sourceId), attachedTo: cardRef(state, hostId)}));
+  /* And what it was attached to before (CR 701.3d): "whenever this Equipment becomes unattached from a permanent" (Grafted
+     Exoskeleton; rules/trigger.mjs) sees it moved off that one. */
+  events.push(event("GameEventCardAttachment", state, {card: cardRef(state, sourceId), attachedTo: cardRef(state, hostId), ...(before ? {from: cardRef(state, before.id)} : {})}));
   return events;
 }
 

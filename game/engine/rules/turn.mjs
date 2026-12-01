@@ -187,7 +187,7 @@ function untap(state, events) {
   if ((state.phasedOut ?? []).length) phaseIn(state, state.activePlayer);
   for (const id of state.zones.battlefield) {
     const o = state.objects[id];
-    /* Exerted (Arena of Glory; CR 701.43a): it doesn't untap during its exerting player's next untap step -- this one, used up
+    /* Exerted (Arena of Glory; Glorybringer as it attacks, rules/combat.mjs; CR 701.43a): it doesn't untap during its exerting player's next untap step -- this one, used up
        whether or not it is tapped. */
     if (o.exerted === state.activePlayer) { delete o.exerted; continue; }
     /* "They don't untap during their controller's next untap step" (Tamiyo, Field Researcher; CR 502.3; effects/resources.mjs, tap's
@@ -375,6 +375,8 @@ function choiceFor(state) {
   if (awaiting.kind === "choose-cost") return castCostChoice(state, awaiting);
   if (awaiting.kind === "entering-choice") return enteringChoice(state, awaiting);
   if (awaiting.kind === "declare-attackers") return attackers.choice(state, awaiting);
+  /* Which attackers are exerted as they attack (CR 701.43d; Glorybringer, rules/combat.mjs). */
+  if (awaiting.kind === "exert-attackers") return attackers.exertChoice(state, awaiting);
   if (awaiting.kind === "attack-tax") return attackers.taxChoice(state, awaiting);
   if (awaiting.kind === "declare-blockers") return blockers.choice(state, awaiting);
   if (awaiting.kind === "block-tax") return blockers.taxChoice(state, awaiting);
@@ -614,6 +616,12 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
   }
   if (awaiting.kind === "declare-attackers") {
     const events = attackers.resolve(state, awaiting, indices);
+    grantStepPriority(state, events);
+    return events;
+  }
+  /* Which attackers are exerted, chosen by the attacking player (CR 701.43d); then the attack goes on to be paid for and declared. */
+  if (awaiting.kind === "exert-attackers") {
+    const events = attackers.exert(state, awaiting, indices);
     grantStepPriority(state, events);
     return events;
   }

@@ -397,6 +397,14 @@ const TRIGGERS = {
   blocks: (t) => (ARRIVALS.includes(t.who ?? "self") && [undefined, "attacker"].includes(t.each) && (t.blocked === undefined || t.each === "attacker")
     ? {on: "GameEventBlockersDeclared", who: t.who ?? "self", ...(t.filter ? {filter: t.filter} : {}), ...(t.each === "attacker" ? {eachBlocked: true} : {}),
       ...(t.blocked ? {blocked: t.blocked} : {})} : null),
+  /* "You may exert this creature as it attacks. When you do, ..." (Glorybringer, Combat Celebrant; CR 701.43a, 603.2): this
+     permanent exerted as it attacks (rules/combat.mjs, declareAttacks) -- its own alone. */
+  exerted: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardExerted", who: "self"} : null),
+  /* "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton; CR 701.3d,
+     603.10a): this permanent attached to something and then not -- moved onto another, unattached by a cost or a state-based
+     action (CR 704.5n), or itself gone from the battlefield, which looks back (rules/trigger.mjs) -- about what it was
+     attached to. Its own alone. */
+  "becomes unattached": (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardAttachment", unattached: true, who: "self"} : null),
   /* "When this creature becomes monstrous" (Protector of the Wastes; CR 701.37b): this permanent given the designation
      (effects/attributes.mjs) -- once, since it stays monstrous until it leaves the battlefield. */
   "becomes monstrous": (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardAttribute", attribute: "monstrous", who: "self"} : null),

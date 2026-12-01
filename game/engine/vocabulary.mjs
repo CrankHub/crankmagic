@@ -144,6 +144,10 @@ export const TRIGGER_EVENTS = Object.freeze([
   "becomes level",
   /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
   "becomes untapped",
+  /* "You may exert this creature as it attacks. When you do, ..." (CR 701.43a; Glorybringer, Combat Celebrant; ROB-559). */
+  "exerted",
+  /* "Whenever this Equipment becomes unattached from a permanent" (CR 701.3d, 603.10a; Grafted Exoskeleton; ROB-566). */
+  "becomes unattached",
 ]);
 
 /** The cost atoms of §12.2. The two symbolic ones are named; the rest are structural. */
