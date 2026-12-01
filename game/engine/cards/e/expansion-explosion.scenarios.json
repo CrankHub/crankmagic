@@ -214,6 +214,79 @@
           }
         ]
       }
+    },
+    "Peek": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{R}",
+      "colors": [
+        "R"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Exile the top card of your library face down. You may play it for as long as it remains exiled.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "moveZone",
+            "fromTop": 1,
+            "to": "exile",
+            "faceDown": true,
+            "look": true,
+            "remember": true
+          },
+          {
+            "effect": "mayPlay",
+            "targets": "remembered",
+            "zone": "exile",
+            "until": "ever"
+          }
+        ]
+      }
+    },
+    "Any Cast": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{U}",
+      "colors": [
+        "U"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "You may cast a spell with mana value 2 or less from your hand by paying mana equal to its mana value, and mana of any type can be spent to cast it.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "play",
+            "from": "hand",
+            "manaValueAtMost": 2,
+            "anyMana": true
+          }
+        ]
+      }
+    },
+    "Pay Cast": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{U}",
+      "colors": [
+        "U"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "You may cast an instant spell from your hand, paying its mana cost.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "play",
+            "from": "hand",
+            "payMana": true
+          }
+        ]
+      }
     }
   },
   "scenarios": [
@@ -1286,6 +1359,310 @@
           "cards": [
             "Bolt",
             "Free Cast",
+            "Expansion // Explosion"
+          ]
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "Exiled face down by Peek and played from there (CR 406.3a, 709.3a): each half is weighed as itself -- Explosion is offered for X = 0 (its X from the pool: an {X} spell cast from exile is not tapped for), Expansion with nothing to copy is not",
+      "library": [
+        "Expansion // Explosion"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Island",
+            "Island",
+            "Mountain",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Peek"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Mountain"
+        },
+        {
+          "cast": "Peek"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Mountain"
+        },
+        {
+          "tap": "Mountain"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Expansion"
+              },
+              "count": 0
+            },
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Explosion"
+              },
+              "count": 4
+            },
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Expansion // Explosion"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "cast": "Explosion",
+          "x": 0,
+          "targets": [
+            {
+              "player": 1
+            },
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "exile",
+          "cards": []
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Expansion // Explosion",
+            "Peek"
+          ]
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    },
+    {
+      "name": "Cast for its mana value in mana of any type (Any Cast, 2 or less): Expansion owes 2, paid with two Wastes, and copies Bolt",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bolt",
+            "Any Cast",
+            "Expansion // Explosion"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Mountain"
+        },
+        {
+          "cast": "Bolt",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Any Cast"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Expansion → Bolt",
+                  "Expansion → Any Cast",
+                  "Don't cast"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Expansion → Bolt"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Keep Maya"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 34
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Any Cast",
+            "Bolt",
+            "Expansion // Explosion"
+          ]
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "Cast paying its mana cost (Pay Cast): the half's {U/R}{U/R} from an Island and a Mountain, never the whole's",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Island",
+            "Island",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bolt",
+            "Pay Cast",
+            "Expansion // Explosion"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Mountain"
+        },
+        {
+          "cast": "Bolt",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Pay Cast"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Expansion → Bolt",
+                  "Expansion → Pay Cast",
+                  "Don't cast"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Expansion → Bolt"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Keep Maya"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 34
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bolt",
+            "Pay Cast",
             "Expansion // Explosion"
           ]
         },

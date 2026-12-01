@@ -506,7 +506,7 @@ export function addObject(state, object, zone, player = null) {
     ...(Array.isArray(object.colors) && object.colors.length ? {colors: [...object.colors]} : {}),
     ...(object.mdfc ? {mdfc: structuredClone(object.mdfc), ...(object.face === "back" ? {face: "back"} : {})} : {}),
     ...(object.adventurer ? {adventurer: structuredClone(object.adventurer), ...(adventuring ? {face: "adventure"} : {})} : {}),
-    ...(object.split ? {split: structuredClone(object.split), ...(half ? {half} : {})} : {}),
+    ...(object.split ? {split: structuredClone(object.split)} : {}),
     /* A preparation card's prepare spell (CR 722.2): alternative characteristics it has in every zone and never uses there
        (722.4) -- the characteristics of the copy it makes in exile as it becomes prepared (722.3c; effects/attributes.mjs). */
     ...(object.preparation ? {preparation: structuredClone(object.preparation)} : {}),
