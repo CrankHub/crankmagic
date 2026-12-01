@@ -441,16 +441,15 @@ export const attackers = {
   },
 };
 
-/* What a declared attack is, kept while a question about it waits: the creature, whom it attacks, and whether it is exerted. */
-const attackRecord = ({cardId, defenderId, planeswalkerId, battleId, exert}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {}),
-  ...(battleId !== undefined ? {battleId} : {}), ...(exert !== undefined ? {exert} : {})});
+/* What a declared attack is, kept while the exert question waits: the creature, and whom or what it attacks. */
+const attackRecord = ({cardId, defenderId, planeswalkerId, battleId}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {}),
+  ...(battleId !== undefined ? {battleId} : {})});
 
 /* WHETHER THIS CREATURE MAY BE EXERTED AS IT ATTACKS (Glorybringer, Combat Celebrant; CR 701.43d): a static `exert-as-attacks`
    of its own, as it now is (rules/layers.mjs: one that has lost its abilities can't). "If this creature hasn't been exerted
    this turn" (Combat Celebrant; `notExertedThisTurn`): not once it has been, in an earlier combat this turn (declareAttacks
    counts it). An object can be exerted only on the battlefield (CR 701.43c); an attacker is. */
 export function mayExert(state, id) {
-  if (!state.objects[id]) return false;
   return abilitiesOf(state, id).some((a) => a.kind === "static" && a.rule === "exert-as-attacks"
     && !(a.notExertedThisTurn === true && usesThisTurn(state, id, "exerted") > 0));
 }
