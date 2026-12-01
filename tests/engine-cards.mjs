@@ -91,6 +91,18 @@ const files = loadCardScenarios();
       if (second.oracleText !== adventure.text) drift.push(`${path}: its Adventure's oracle text is not the oracle's`);
       for (const ability of second.abilities) if (!adventure.text.includes(ability.text)) drift.push(`${path}: "${ability.text}" is not a sentence of its Adventure`);
     }
+    /* A split card (CR 709.1): its identity is the whole card's, as the oracle prints it, and its halves the oracle's two faces,
+       each half's colors its mana cost's (CR 105.2, 202.2). */
+    const split = card.layout === "split";
+    if (split !== (script.split !== undefined)) drift.push(`${path}: ${split ? "a split card without its halves" : "halves on a card that is not split"}`);
+    if (split && script.split) card.faces.forEach((face, i) => {
+      const half = script.split[["left", "right"][i]];
+      const want = {name: face.name, types: face.type.split(" "), manaCost: face.mana, colors: colorsOf(face)};
+      const got = {name: half?.identity?.name, types: half?.identity?.types, manaCost: half?.identity?.manaCost, colors: half?.identity?.colors};
+      if (JSON.stringify(got) !== JSON.stringify(want)) drift.push(`${path}: half ${JSON.stringify(got)} is not the oracle's ${JSON.stringify(want)}`);
+      if (half?.oracleText !== face.text) drift.push(`${path}: its half ${face.name}'s oracle text is not the oracle's`);
+      for (const ability of half?.abilities ?? []) if (!face.text.includes(ability.text)) drift.push(`${path}: "${ability.text}" is not a sentence of its half ${face.name}`);
+    });
     if (!path.startsWith(`${foldName(script.identity.name).charAt(0)}/`)) drift.push(`${path}: filed under the wrong letter`);
   }
   eq(drift, [], "each definition's identity and text are the committed oracle data's, and every ability is a sentence of the card (§3.2.5)");

@@ -220,7 +220,8 @@ const walk = (value, visit) => {
 /** What the definition kept of those ways. */
 export function definitionFacets(def) {
   const out = {modes: 0, keywordNames: new Set(), activated: [], loyalty: 0, additionalCost: false, unions: new Set(), targetSpecs: 0, tokens: [], modals: []};
-  const faces = [def, ...["back", "adventure", "prepare"].map((k) => def[k]).filter((x) => x && typeof x === "object")];
+  /* And a split card's two halves (CR 709.1). */
+  const faces = [def, ...["back", "adventure", "prepare"].map((k) => def[k]).filter((x) => x && typeof x === "object"), ...(def.split ? [def.split.left, def.split.right] : [])];
   /* A choice made inside one of the modes as it resolves ("you may tap or untap target permanent", Gandalf's first
      mode) is no mode the text bullets: only a modal no other modal's modes hold is counted. */
   const nested = new WeakSet();
@@ -252,11 +253,11 @@ export function definitionFacets(def) {
     if (atomsOf(ability).some((c) => c.atom === "loyalty")) out.loyalty += 1;
     for (const t of ability.targets ?? []) out.targetSpecs += 1;
   }
-  for (const k of ["back", "adventure", "prepare", "layout"]) if (def[k]) out.keywordNames.add(k);
+  for (const k of ["back", "adventure", "prepare", "layout", "split"]) if (def[k]) out.keywordNames.add(k);
   return out;
 }
 
-const isMultiFaced = (def) => ["back", "adventure", "prepare", "layout"].some((k) => def[k]);
+const isMultiFaced = (def) => ["back", "adventure", "prepare", "layout", "split"].some((k) => def[k]);
 
 /** Layer A: the findings for one definition. Each is `{code, detail}`. */
 export function extractionFindings(def, tally = {}) {
@@ -405,7 +406,9 @@ function subjectsOf(def) {
   const out = [];
   const types = def.identity?.types ?? [];
   const cost = def.identity?.manaCost ?? "";
-  if (!types.includes("Land") && cost) out.push({kind: "cast", zone: "hand", cost, label: def.identity.name});
+  /* A split card is cast as each half, by its own cost and name (CR 709.3), never as its whole. */
+  if (def.split) for (const half of [def.split.left, def.split.right]) out.push({kind: "cast", zone: "hand", cost: half.identity.manaCost, label: half.identity.name});
+  else if (!types.includes("Land") && cost) out.push({kind: "cast", zone: "hand", cost, label: def.identity.name});
   (def.abilities ?? []).forEach((ability, i) => {
     if (ability.kind !== "activated" || ability.mana === true || atomsOf(ability).some((c) => c.atom === "loyalty")) return;
     const mana = atomsOf(ability).find((c) => c.atom === "mana");

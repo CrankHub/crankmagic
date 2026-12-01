@@ -921,6 +921,24 @@ export function validateScript(script) {
     if (script.back !== undefined || script.adventure !== undefined) errors.push({path: "prepare", message: "A card is a preparation card, an adventurer card or a double-faced card: one of them"});
   }
 
+  /* A SPLIT CARD'S HALVES (CR 709.1; Expansion // Explosion): `left` and `right`, each its own identity, oracle text and
+     abilities, the card's oracle id. One layout per card. */
+  if (script.split !== undefined) {
+    const split = script.split;
+    if (!split || typeof split !== "object") errors.push({path: "split", message: "A split card's halves are `left` and `right`"});
+    else for (const side of ["left", "right"]) {
+      const half = split[side];
+      if (!half || typeof half !== "object" || !Array.isArray(half.abilities)) { errors.push({path: `split.${side}`, message: "A split card's half is an identity and a list of abilities"}); continue; }
+      const before = errors.length;
+      checkIdentity({...half.identity, oracleId: half.identity?.oracleId ?? script.identity?.oracleId}, errors);
+      for (const e of errors.slice(before)) e.path = `split.${side}.${e.path}`;
+      const manaX = /\{X\}/.test(String(half.identity?.manaCost ?? ""));
+      half.abilities.forEach((ability, index) => checkAbility(ability, `split.${side}.abilities[${index}]`, errors, {permanent: false, manaX}));
+    }
+    if (script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined)
+      errors.push({path: "split", message: "A card is a split card, a preparation card, an adventurer card or a double-faced card: one of them"});
+  }
+
   return {valid: errors.length === 0, errors};
 }
 

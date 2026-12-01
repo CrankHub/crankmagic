@@ -127,6 +127,9 @@ export function checkFidelity(script) {
   /* An adventurer card's Adventure (CR 715.2) is held to its own text the same way, beside the card's. */
   const own = faceFidelity(script);
   /* And a preparation card's prepare spell (CR 722.2), to its own text. */
+  /* And each half of a split card (CR 709.1), to its own text. */
+  if (script.split !== undefined) return [script.split.left, script.split.right].map(faceFidelity)
+    .reduce((a, b) => ({ok: a.ok && b.ok, invented: [...a.invented, ...b.invented], unclaimed: [...a.unclaimed, ...b.unclaimed]}), own);
   const other = script.adventure ?? script.prepare;
   if (other === undefined) return own;
   const adventure = faceFidelity(other);
@@ -236,12 +239,16 @@ const SMOKE_FIXTURES = Object.freeze({
  * resolved -- one cast at instant speed in the opponent's turn, in answer to a sorcery, so a counterspell has a spell
  * to counter -- and on its controller's next turn each of its abilities is used once if it can be.
  */
-export function smokeScenario(script) {
+export function smokeScenario(script, castAs = null) {
+  /* A split card is cast as its left half, by that half's name, for that half's cost and with its spell (CR 709.3; Expansion //
+     Explosion): its whole is never cast. */
+  if (script.split !== undefined) return smokeScenario({...script, identity: {...script.identity, manaCost: script.split.left.identity.manaCost},
+    abilities: script.split.left.abilities, split: undefined}, script.split.left.identity.name);
   const name = script.identity.name;
   /* A modal double-faced card is cast as its front face, by that face's name (CR 712.11b); an adventurer card as itself,
      by its own name (CR 715.4). */
   /* A preparation card, by its own name (CR 722.4). */
-  const front = script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined ? String(name).split(" // ")[0] : name;
+  const front = castAs ?? (script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined ? String(name).split(" // ")[0] : name);
   const isLand = (script.identity.types ?? []).includes("Land");
   const lands = isLand ? ["Wastes", "Wastes"] : landsFor(script.identity.manaCost);
   /* What an ability aims at: its own targets, and its modes' (Warg Tactics: "destroy target creature with flying" or "put
@@ -357,7 +364,8 @@ export function smokeTest(script, cards) {
        fixture's limit and not the script's fault -- so it is reported, not refused. */
     /* A double-faced card's events name the face that was cast or played -- and a preparation card's its own name, the
        only one it has in every zone (CR 722.4): "Goblin Glasswright", never the pair. */
-    const names = script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined ? String(script.identity.name).split(" // ") : [script.identity.name];
+    /* And a split card's, the half that was cast (CR 709.3b). */
+    const names = script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined || script.split !== undefined ? String(script.identity.name).split(" // ") : [script.identity.name];
     const played = (!(script.identity.types ?? []).includes("Land") && !script.identity.manaCost)
       || events.some((e) => (e.kind === "GameEventLandPlayed" && names.includes(e.data.fields.land?.name))
         || (e.kind === "GameEventSpellAbilityCast" && e.data.fields.sa?.isSpell && names.includes(e.data.fields.card?.name)));

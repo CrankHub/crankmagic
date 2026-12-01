@@ -52,7 +52,7 @@
  * `sacrifice` of the source itself; a card with any other is refused at prepare (cards/index.mjs).
  */
 
-import {cardsIn, moveObject, usesThisTurn, recordUse, showFace, showAdventure, shownFaceDown, shownFaceUp, turnFaceUp, eventCard, commanderKeyOf, recordDiscard, activationsForbidden, valueCostOf} from "../state/index.mjs";
+import {cardsIn, moveObject, usesThisTurn, recordUse, showFace, showAdventure, showHalf, shownFaceDown, shownFaceUp, turnFaceUp, eventCard, commanderKeyOf, recordDiscard, activationsForbidden, valueCostOf} from "../state/index.mjs";
 import {mayLookAt} from "../projection.mjs";
 import {pushSpell, pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
 import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOptions, paymentKey, paymentWords, PAY_CHOICES, manaValue, poolSize, tapPlans, sourceTapPlans, quickTapPlan, phyrexianVariants, monohybridVariants, convokeCanPay, convokePayments, lessGeneric} from "./mana.mjs";
@@ -254,7 +254,9 @@ function convokeCost(state, player, action) {
 /* And face up, a card exiled face down that is being played (CR 406.3a; withFaceUp) -- as an Adventure too, then. */
 /* And as its back face, a modal double-faced card cast so (CR 712.11a). */
 /* And transformed, a transforming double-faced card an effect casts so (CR 712.11a; withTransformed). */
+/* And as the half of a split card it is cast as (CR 709.3a; withHalf). */
 const asCast = (state, action, fn) => withFaceUp(state, action?.objectId, () => (action?.adventure === true ? withAdventure(state, action.objectId, fn)
+  : action?.kind === "cast" && SPLIT_HALVES.includes(action?.half) ? withHalf(state, action.objectId, action.half, fn)
   : action?.kind === "cast" && action?.transformed === true ? withTransformed(state, action.objectId, fn)
   : action?.kind === "cast" && action?.face === "back" ? withBackFace(state, action.objectId, fn)
   : action?.disguise === true ? withFaceDown(state, action.objectId, fn) : fn()));
@@ -1987,6 +1989,19 @@ function withAdventure(state, id, fn) {
   finally { if (state.objects[id]?.face === "adventure") showAdventure(state, id, false); }
 }
 
+/* A SPLIT CARD WEIGHED AS ONE HALF (CR 709.3a; Expansion // Explosion, ROB-560): shown as that half for the length of `fn` --
+   its cost, its timing, its targets, and every rule that reads a spell, that half's alone -- with its derivations made
+   afresh, and as its whole again after, unless `fn` cast it: it is then a new object on the stack, that half's there
+   (709.3b; state/index.mjs, moveCard). Its caster chooses which half (709.3): each half is an offer of its own. */
+const SPLIT_HALVES = ["left", "right"];
+function withHalf(state, id, half, fn) {
+  const object = state.objects[id];
+  if (!object?.split || object.half !== undefined) return fn();
+  showHalf(state, id, half);
+  try { return derivingAfresh(state, fn); }
+  finally { if (state.objects[id]?.half !== undefined && state.objects[id].zone !== "stack") showHalf(state, id, null); }
+}
+
 /* A MODAL DOUBLE-FACED CARD WEIGHED AS ITS BACK FACE (CR 712.11a; Birgi, God of Storytelling's Harnfel, Horn of Bounty; card
    load w4d L1): a nonland back face may be cast -- shown face up for the length of `fn`, its cost, its timing, its targets
    the back face's, with its derivations made afresh, and its front again after unless `fn` cast it: it is then a new
@@ -2063,11 +2078,14 @@ function adventureFrom(state, player, id, from) {
    never its mana cost, which nothing lets it be cast for from there. */
 /* `disguise`: cast face down for {3} (CR 702.168a), the card shown face down by the caller (withFaceDown) -- that cost
    alone, never with another alternative cost (CR 118.9a): a free cast, or the Citadel's life. */
-function castOffers(state, player, {id, from, flashback, escape, via = null, asType = null, adventure = false, graveyardCost = false, disguise = false, face = null}, tappable) {
+/* `half`: a split card cast as that half (CR 709.3), the card shown as it by the caller (withHalf). */
+function castOffers(state, player, {id, from, flashback, escape, via = null, asType = null, adventure = false, graveyardCost = false, disguise = false, face = null, half = null}, tappable) {
   const actions = [];
   const object = state.objects[id];
   /* A free alternative cost can make a costless spell castable, never a land (CR 305.9). */
   if (isLand(object)) return actions;
+  /* A split card is cast as one of its halves, never as its whole (CR 709.3; withHalf). */
+  if (object.split && object.half === undefined) return actions;
   /* "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Bolas's Citadel): the
      permission it is cast through, and what it costs (lifeInstead). A card with no mana cost may be cast only for an
      alternative cost (CR 118.6a), and this is one: its mana value, 0, in life. */
@@ -2289,7 +2307,9 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
         /* Cast as its Adventure (CR 715.3): another action than the card cast as itself. */
         ...(adventure ? {adventure: true} : {}),
         /* Cast as its back face (CR 712.11a; withBackFace). */
-        ...(face === "back" ? {face: "back"} : {})};
+        ...(face === "back" ? {face: "back"} : {}),
+        /* Cast as one half of a split card (CR 709.3; withHalf), that half named on the offer by its label. */
+        ...(half ? {half} : {})};
       /* A way to aim it that costs more life than there is -- a mode's target, chosen here, at Terror of the Peaks -- is no way
          to cast it (CR 119.4). */
       const affordable = (offer) => lifeIncrease(state, player, id, offer.targets) <= lifeLeft + aimLife;
@@ -2442,6 +2462,17 @@ function offers(state, player) {
   }
   /* Suspend, from the hand (CR 702.62a): a special action, where its card could be cast. */
   actions.push(...suspendOffers(state, player), ...plotOffers(state, player));
+  /* A split card, each half its own offer (CR 709.3), from where the card could be cast -- its owner's hand, the command
+     zone, or a zone a permission opens to it, the permission weighed with the half shown (709.3a). */
+  const splits = new Set([...castable.filter((e) => !e.flashback && !e.escape && !e.graveyardCost).map((e) => e.id),
+    ...allPlayPermissions(state, player).flatMap(({ability}) => permittedFrom(state, player, ability))]);
+  for (const id of splits) actions.push(...withFaceUp(state, id, () => {
+    if (!state.objects[id]?.split) return [];
+    const from = state.objects[id].zone;
+    return SPLIT_HALVES.flatMap((half) => withHalf(state, id, half, () => (["hand", "command"].includes(from) ? [null]
+      : playPermission(state, player, id, "spell") !== null ? permissionWays(state, player, id, "spell") : [])
+      .flatMap((via) => castOffers(state, player, {id, from, via, half}, tappable))));
+  }));
   /* CR 715.3a: a permission weighs the Adventure's own characteristics. Its main face may
      exceed Maralen's limit even when the Adventure is eligible, or the converse. */
   const adventurers = new Set([...castable.filter(e => !e.flashback && !e.escape).map(e => e.id),
@@ -2623,6 +2654,8 @@ export function castChoicesNow(state, player, id, {transformed = false} = {}) {
      (715.3d), each its own choice, the Adventure's weighed with the card shown as one (715.3a). */
   const object = state.objects[id];
   const own = choicesNow(state, player, id);
+  /* A split card: as either half, each its own choice (CR 709.3), weighed with that half shown (709.3a); never as its whole. */
+  if (object?.split && object.half === undefined) return SPLIT_HALVES.flatMap((half) => withHalf(state, id, half, () => choicesNow(state, player, id).map((offer) => ({...offer, half}))));
   if (!object?.adventurer || object.face === "adventure") return own;
   return [...own, ...withAdventure(state, id, () => choicesNow(state, player, id).map((offer) => ({...offer, adventure: true})))];
 }
@@ -2702,6 +2735,8 @@ function idle(state, player, actions, stack = false) {
   if (fromGraveyard) return false;
   const castableNow = (id) => {
     const object = state.objects[id];
+    /* A split card's whole is never cast (CR 709.3): its halves are asked below. */
+    if (object.split && object.half === undefined) return false;
     /* Or for its warp cost from the hand, at its speed (CR 702.185a), or its sneak cost in its caster's declare blockers step
        (CR 702.190a; the way's condition says when): a cost the mana could pay is something to do -- a creature that could
        be cast only by sneaking, then, is never passed for. */
@@ -2726,7 +2761,9 @@ function idle(state, player, actions, stack = false) {
      opponent's turn, is something to do. */
   /* And a card exiled face down that they may play, as the card it is (withFaceUp, CR 406.3a). */
   return !spells.some((id) => withFaceUp(state, id, () => castableNow(id)
-    || (Boolean(state.objects[id]?.adventurer) && withAdventure(state, id, () => adventureFrom(state, player, id, state.objects[id].zone) && castableNow(id)))));
+    || (Boolean(state.objects[id]?.adventurer) && withAdventure(state, id, () => adventureFrom(state, player, id, state.objects[id].zone) && castableNow(id)))
+    /* And a split card's halves, each by its own cost and timing (CR 709.3a): never its whole, which is not cast. */
+    || (Boolean(state.objects[id]?.split) && state.objects[id].half === undefined && SPLIT_HALVES.some((half) => withHalf(state, id, half, () => castableNow(id))))));
 }
 
 /**
@@ -2742,6 +2779,9 @@ export function whyNot(state, player, id, actions = legalActions(state, player))
   const object = state.objects[id];
   if (!object || !["hand", "command"].includes(object.zone) || (object.zone === "hand" ? object.owner : object.controller ?? object.owner) !== player) return null;
   if (actions.some((a) => a.objectId === id && a.kind !== "activate-mana")) return null;
+  /* A split card: why neither half can be cast, each half's reason under its name (CR 709.3a) -- never its whole's cost. */
+  if (object.split && object.half === undefined)
+    return SPLIT_HALVES.map((half) => withHalf(state, id, half, () => `${state.objects[id].card}: ${whyNot(state, player, id, actions)}`)).join(" ");
   return deriving(state, () => {
     const mine = player === state.activePlayer, mainNow = mine && MAIN_PHASES.includes(state.phase) && !state.stack.length;
     if ((object.types ?? []).includes("Land")) {
@@ -2841,6 +2881,8 @@ const sameAction = (a, b) => a.kind === b.kind
   && (a.face ?? null) === (b.face ?? null)
   /* And an adventurer card cast as its Adventure another than cast as itself (CR 715.3). */
   && (a.adventure === true) === (b.adventure === true)
+  /* And a split card cast as one half another than cast as the other (CR 709.3). */
+  && (a.half ?? null) === (b.half ?? null)
   /* And with escape, its own or one given (CR 702.138a): another cost, and what it cast escaped. The cards it exiles are
      picked after the offer is taken, so they are not part of it. */
   && (a.escape ?? null) === (b.escape ?? null)
