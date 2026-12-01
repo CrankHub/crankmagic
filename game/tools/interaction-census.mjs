@@ -220,8 +220,7 @@ const walk = (value, visit) => {
 /** What the definition kept of those ways. */
 export function definitionFacets(def) {
   const out = {modes: 0, keywordNames: new Set(), activated: [], loyalty: 0, additionalCost: false, unions: new Set(), targetSpecs: 0, tokens: [], modals: []};
-  /* And a split card's two halves (CR 709.1). */
-  const faces = [def, ...["back", "adventure", "prepare"].map((k) => def[k]).filter((x) => x && typeof x === "object"), ...(def.split ? [def.split.left, def.split.right] : [])];
+  const faces = [def, ...["back", "adventure", "prepare"].map((k) => def[k]).filter((x) => x && typeof x === "object")];
   /* A choice made inside one of the modes as it resolves ("you may tap or untap target permanent", Gandalf's first
      mode) is no mode the text bullets: only a modal no other modal's modes hold is counted. */
   const nested = new WeakSet();
@@ -253,14 +252,16 @@ export function definitionFacets(def) {
     if (atomsOf(ability).some((c) => c.atom === "loyalty")) out.loyalty += 1;
     for (const t of ability.targets ?? []) out.targetSpecs += 1;
   }
-  for (const k of ["back", "adventure", "prepare", "layout", "split"]) if (def[k]) out.keywordNames.add(k);
+  for (const k of ["back", "adventure", "prepare", "layout"]) if (def[k]) out.keywordNames.add(k);
   return out;
 }
 
-const isMultiFaced = (def) => ["back", "adventure", "prepare", "layout", "split"].some((k) => def[k]);
+const isMultiFaced = (def) => ["back", "adventure", "prepare", "layout"].some((k) => def[k]);
 
 /** Layer A: the findings for one definition. Each is `{code, detail}`. */
 export function extractionFindings(def, tally = {}) {
+  /* A split card (CR 709.1): its whole has no text of its own, so each half is read against its own text and definition. */
+  if (def.split) return [def.split.left, def.split.right].flatMap((half) => extractionFindings(half, tally));
   const found = [];
   const oracle = oracleFacets(def.oracleText, def.identity?.manaCost ?? "");
   const kept = definitionFacets(def);

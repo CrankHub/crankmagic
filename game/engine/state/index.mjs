@@ -307,7 +307,7 @@ export const COPY_KEYS = Object.freeze(["card", "manaCost", "types", "subtypes",
    card exiled face down and played from there may still be cast as its Adventure (715.3), and one manifested leaves the
    battlefield as the card it is (708.9). */
 /* And a split card's halves and its whole (`split`, CR 709): the card's wherever it goes. */
-const CARD_KEYS = ["card", "types", "subtypes", "supertypes", "manaCost", "colors", "power", "toughness", "loyalty", "keywords", "abilities", "spell", "enchant", "mdfc", "preparation", "adventurer", "split"];
+const CARD_KEYS = ["split", "card", "types", "subtypes", "supertypes", "manaCost", "colors", "power", "toughness", "loyalty", "keywords", "abilities", "spell", "enchant", "mdfc", "preparation", "adventurer"];
 
 /**
  * TO TURN A FACE-DOWN PERMANENT FACE UP (CR 708.8): its copiable values go back to the card's own -- a double-faced card's
@@ -709,9 +709,10 @@ function moveCard(state, from, zone, player, {faceDown, transformed, disguised})
     /* An adventurer card goes to the stack as its Adventure when it was shown as one to be cast (CR 715.3b), and leaves it --
        countered, resolved, wherever it goes -- as itself (715.4). */
     ...(from.adventurer ? {adventurer: from.adventurer, face: zone === "stack" && from.face === "adventure" ? "adventure" : undefined} : {}),
-    /* A split card goes to the stack as the half it was shown as to be cast (CR 709.3b), and leaves it -- countered,
-       resolved, wherever it goes -- as its whole (709.4). */
-    ...(from.split ? {split: from.split, half: zone === "stack" ? from.half : undefined} : {}),
+    /* A split card goes to the stack as the half it was shown as to be cast (CR 709.3b; only a card so shown has one, and
+       it is going there), and leaves it -- countered, resolved, wherever it goes -- as its whole (709.4): a spell on the
+       stack keeps no half (addObject). */
+    ...(from.split ? {split: from.split, half: from.half} : {}),
     /* A prepare spell is part of the card wherever it goes (CR 722.2a); being prepared is not -- a designation of the
        permanent, gone with it (CR 400.7). */
     ...(from.preparation ? {preparation: from.preparation} : {}),

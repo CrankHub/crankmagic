@@ -2306,10 +2306,10 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
         ...viaOf(state, via), ...(asType ? {asType} : {}), ...(paidLife !== null ? {lifeInstead: paidLife} : {}), ...ridersOffer(state, riders),
         /* Cast as its Adventure (CR 715.3): another action than the card cast as itself. */
         ...(adventure ? {adventure: true} : {}),
-        /* Cast as its back face (CR 712.11a; withBackFace). */
-        ...(face === "back" ? {face: "back"} : {}),
         /* Cast as one half of a split card (CR 709.3; withHalf), that half named on the offer by its label. */
-        ...(half ? {half} : {})};
+        ...(half ? {half} : {}),
+        /* Cast as its back face (CR 712.11a; withBackFace). */
+        ...(face === "back" ? {face: "back"} : {})};
       /* A way to aim it that costs more life than there is -- a mode's target, chosen here, at Terror of the Peaks -- is no way
          to cast it (CR 119.4). */
       const affordable = (offer) => lifeIncrease(state, player, id, offer.targets) <= lifeLeft + aimLife;
@@ -2735,8 +2735,6 @@ function idle(state, player, actions, stack = false) {
   if (fromGraveyard) return false;
   const castableNow = (id) => {
     const object = state.objects[id];
-    /* A split card's whole is never cast (CR 709.3): its halves are asked below. */
-    if (object.split && object.half === undefined) return false;
     /* Or for its warp cost from the hand, at its speed (CR 702.185a), or its sneak cost in its caster's declare blockers step
        (CR 702.190a; the way's condition says when): a cost the mana could pay is something to do -- a creature that could
        be cast only by sneaking, then, is never passed for. */
@@ -2779,10 +2777,10 @@ export function whyNot(state, player, id, actions = legalActions(state, player))
   const object = state.objects[id];
   if (!object || !["hand", "command"].includes(object.zone) || (object.zone === "hand" ? object.owner : object.controller ?? object.owner) !== player) return null;
   if (actions.some((a) => a.objectId === id && a.kind !== "activate-mana")) return null;
-  /* A split card: why neither half can be cast, each half's reason under its name (CR 709.3a) -- never its whole's cost. */
-  if (object.split && object.half === undefined)
-    return SPLIT_HALVES.map((half) => withHalf(state, id, half, () => `${state.objects[id].card}: ${whyNot(state, player, id, actions)}`)).join(" ");
   return deriving(state, () => {
+    /* A split card: why neither half can be cast, each half's reason under its name (CR 709.3a) -- never its whole's cost. */
+    if (object.split && object.half === undefined)
+      return SPLIT_HALVES.map((half) => withHalf(state, id, half, () => `${state.objects[id].card}: ${whyNot(state, player, id, actions)}`)).join(" ");
     const mine = player === state.activePlayer, mainNow = mine && MAIN_PHASES.includes(state.phase) && !state.stack.length;
     if ((object.types ?? []).includes("Land")) {
       if (object.zone !== "hand") return "It can't be played from there.";

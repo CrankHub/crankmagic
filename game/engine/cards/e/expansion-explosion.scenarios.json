@@ -215,7 +215,7 @@
         ]
       }
     },
-    "Peek": {
+    "Hidden Glance": {
       "types": [
         "Sorcery"
       ],
@@ -1368,7 +1368,7 @@
       ]
     },
     {
-      "name": "Exiled face down by Peek and played from there (CR 406.3a, 709.3a): each half is weighed as itself -- Explosion is offered for X = 0 (its X from the pool: an {X} spell cast from exile is not tapped for), Expansion with nothing to copy is not",
+      "name": "Exiled face down by Hidden Glance and played from there (CR 406.3a, 709.3a): each half is weighed as itself -- Explosion is offered for X = 0 (its X from the pool: an {X} spell cast from exile is not tapped for), Expansion with nothing to copy is not",
       "library": [
         "Expansion // Explosion"
       ],
@@ -1388,7 +1388,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Peek"
+            "Hidden Glance"
           ]
         }
       ],
@@ -1397,7 +1397,7 @@
           "tap": "Mountain"
         },
         {
-          "cast": "Peek"
+          "cast": "Hidden Glance"
         },
         {
           "resolve": true
@@ -1466,7 +1466,7 @@
           "zone": "graveyard",
           "cards": [
             "Expansion // Explosion",
-            "Peek"
+            "Hidden Glance"
           ]
         }
       ],

@@ -932,8 +932,7 @@ export function validateScript(script) {
       const before = errors.length;
       checkIdentity({...half.identity, oracleId: half.identity?.oracleId ?? script.identity?.oracleId}, errors);
       for (const e of errors.slice(before)) e.path = `split.${side}.${e.path}`;
-      const manaX = /\{X\}/.test(String(half.identity?.manaCost ?? ""));
-      half.abilities.forEach((ability, index) => checkAbility(ability, `split.${side}.abilities[${index}]`, errors, {permanent: false, manaX}));
+      half.abilities.forEach((ability, index) => checkAbility(ability, `split.${side}.abilities[${index}]`, errors));
     }
     if (script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined)
       errors.push({path: "split", message: "A card is a split card, a preparation card, an adventurer card or a double-faced card: one of them"});

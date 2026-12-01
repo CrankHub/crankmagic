@@ -17,13 +17,14 @@ import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
 import {runScenario} from "../game/engine/cards/scenario.mjs";
 import {loadCardIndex, loadCardScenarios, loadCardScripts} from "../game/tools/engine-cards.mjs";
-import {legalActions, nothingToDo, whyNot} from "../game/engine/rules/actions.mjs";
+import {legalActions, applyAction, nothingToDo, whyNot} from "../game/engine/rules/actions.mjs";
 import {compileScript} from "../game/engine/cards/index.mjs";
+import {checkFidelity, smokeTest} from "../game/engine/cards/compile.mjs";
 import {validateScript} from "../game/engine/script/schema.mjs";
 import {hashState} from "../game/engine/journal.mjs";
 import {manaValue, parseManaCost} from "../game/engine/rules/mana.mjs";
 import {decisionPath} from "../game/room/decision-path.mjs";
-import {fundingFindings, TABLE_FLAGS} from "../game/tools/interaction-census.mjs";
+import {fundingFindings, extractionFindings, TABLE_FLAGS} from "../game/tools/interaction-census.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
@@ -61,6 +62,12 @@ const play = (setup, steps = [], extra = {}) => runScenario({name: "split", setu
   ok(!validateScript(bad).valid, "a half with no abilities list is refused by the schema");
   const both = {...structuredClone(script), adventure: structuredClone(script.split.right)};
   ok(validateScript(both).errors.some((e) => e.path === "split"), "a split card is one layout, not an adventurer card too");
+  const typeless = structuredClone(script);
+  typeless.split.left.identity.types = [];
+  ok(validateScript(typeless).errors.some((e) => e.path === "split.left.identity.types"), "a half's identity is checked, and said to be the left half's");
+  const broken = structuredClone(script);
+  broken.split.right.abilities = [];
+  ok(compileScript(broken).problems.some((p) => p.startsWith("right half: ")), "a half's own problem refuses the card, under that half");
   const named = structuredClone(script);
   named.split.right.identity.name = "Implosion";
   ok(compileScript(named).problems.some((p) => /named "Left \/\/ Right"/.test(p)), "its halves are the card's two names, in order");
@@ -72,11 +79,20 @@ const play = (setup, steps = [], extra = {}) => runScenario({name: "split", setu
   own.abilities = [{kind: "spell", text: "Draw a card.", targets: [], effects: [{effect: "draw", count: 1}]}];
   ok(compileScript(own).problems.some((p) => /whole has no spell or ability/.test(p)), "nor a whole with a spell of its own");
   eq(compileScript(script).problems, [], "and the card as written compiles");
+  /* Each half held to its own text (compile.mjs checkFidelity): a sentence no half prints is refused. */
+  ok(checkFidelity(script).ok, "each half's abilities are sentences of that half");
+  const invented = structuredClone(script);
+  invented.split.right.abilities[0].text = "Explosion deals X damage to each opponent.";
+  ok(!checkFidelity(invented).ok, "an ability no half prints is refused");
+  /* And its smoke game casts a half, by its name -- the left, Expansion, at the opponent's spell. */
+  const smoke = smokeTest(script, index.definition);
+  ok(smoke.ok && smoke.played, `the smoke game casts Expansion (${JSON.stringify(smoke)})`);
 }
 
 /* ---- 4. a look changes nothing: the card in hand stays its whole while its halves are offered (CR 709.4) ---- */
 {
-  const state = play([at(0, "battlefield", "Island", "Island", "Mountain", "Mountain"), at(0, "hand", NAME)]);
+  /* Six blue and red sources: enough for the whole's {U/R}{U/R}{X}{U}{U}{R}{R}, which is still never cast (CR 709.3). */
+  const state = play([at(0, "battlefield", "Island", "Island", "Island", "Mountain", "Mountain", "Mountain"), at(0, "hand", NAME)]);
   const before = hashState(state);
   const offers = legalActions(state, 0).filter((a) => a.kind === "cast");
   eq(hashState(state), before, "asking what may be done leaves the card as it was");
@@ -86,11 +102,17 @@ const play = (setup, steps = [], extra = {}) => runScenario({name: "split", setu
   /* And the decision path names the half chosen (CR 709.3), as it names an Adventure. */
   const path = decisionPath(state, {}, {label: offers[0].label}, offers[0], null);
   eq(path.filter((p) => p.key === "cast:half").map((p) => [p.value, p.label]), [["right", "Explosion"]], "the decision path says which half is cast");
+  /* An offer of one half is not an offer of the other (CR 709.3): Explosion's, sent as Expansion with nothing to copy, is refused. */
+  const explosion = offers.find((a) => a.x === 0);
+  throws(() => applyAction(structuredClone(state), 0, {...explosion, half: "left"}), /not a legal action/, "a half not offered is refused, though the other half is");
 }
 
-/* ---- 5. nothing to do: four mana is something to do for Explosion, though the whole costs six ---- */
+/* ---- 5. nothing to do: four mana is something to do for Explosion, though the whole costs six -- asked of an engine that
+   offers casts from the pool alone (no taps flags), so the question is not answered by an offer already made ---- */
 {
-  const state = play([at(0, "battlefield", "Island", "Island", "Mountain", "Mountain"), at(0, "hand", NAME)], [{to: {turn: 2, phase: "MAIN1"}}, {pass: 1}]);
+  const state = runScenario({name: "split", setup: [at(0, "battlefield", "Island", "Island", "Mountain", "Mountain"), at(0, "hand", NAME)],
+    steps: [{to: {turn: 2, phase: "MAIN1"}}, {pass: 1}], expect: []}, index.definition, {}).state;
+  eq(legalActions(state, 0).filter((a) => a.kind === "cast"), [], "nothing floated, so no cast is offered");
   ok(state.priorityPlayer === 0, "Rob holds priority in Maya's turn");
   ok(!nothingToDo(state, 0), "with UURR untapped Explosion could be cast: there is something to do");
   const poor = play([at(0, "battlefield", "Island"), at(0, "hand", NAME)], [{to: {turn: 2, phase: "MAIN1"}}, {pass: 1}]);
@@ -102,6 +124,11 @@ const play = (setup, steps = [], extra = {}) => runScenario({name: "split", setu
 
 /* ---- 6. the census asks for each half, by its own cost and name ---- */
 {
+  eq(extractionFindings(script), [], "each half's text is read against its own definition, and both are whole");
+  /* A fused split card (CR 702.102) prints "Fuse" on its halves: read on the half, the way the engine does not build is found. */
+  const fused = structuredClone(script);
+  fused.split.right.oracleText += "\nFuse (You may cast one or both halves of this card from your hand.)";
+  ok(extractionFindings(fused).some((f) => f.code === "WAY_KEYWORD_DROPPED" && /fuse/.test(f.detail)), "a half's \"Fuse\" with no fuse in the definition is a finding");
   const {tally, found} = fundingFindings(script, index);
   eq(tally.subjects, 2, "the census probes two casts, one for each half");
   ok(tally.exercised >= 1, "and Explosion is offered at its probe");
