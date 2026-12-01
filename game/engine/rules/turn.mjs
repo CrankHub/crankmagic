@@ -1011,6 +1011,9 @@ export function advance(state) {
          damage (effects/resources.mjs), and the times each scried or surveilled (effects/asking.mjs): script/amount.mjs. */
       if (player.diedThisTurn) player.diedThisTurn = 0;
       if (player.noncombatDamagedThisTurn) player.noncombatDamagedThisTurn = false;
+      /* And whether a creature or planeswalker each controlled was dealt excess damage (effects/resources.mjs, recordExcess;
+         Rith, Liberated Primeval, CR 120.4a). */
+      if (player.excessDamagedThisTurn) player.excessDamagedThisTurn = false;
       if (player.scriedThisTurn) player.scriedThisTurn = 0;
       /* And the nontoken permanents each sacrificed (script/effects/zones.mjs, sacrificeOne; Evendo Brushrazer). */
       if (player.sacrificedNontokenThisTurn) player.sacrificedNontokenThisTurn = 0;

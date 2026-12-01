@@ -105,6 +105,8 @@
  *                                      keyword's own trigger's (cards/index.mjs), not a card script's
  *   {ringBearer: true}                 its own permanent is its controller's Ring-bearer (CR 701.54; Frodo, Adventurous Hobbit)
  *   {ringTemptedAtLeast: n}            the Ring has tempted its controller n or more times this game (CR 701.54d)
+ *   {opponentExcessDamaged: true}      a creature or planeswalker an opponent of its controller controlled was dealt excess damage
+ *                                      this turn, from any source, combat's too (CR 120.4a, 120.10; Rith, Liberated Primeval)
  *   {descended: true}                  its controller descended this turn: a permanent card was put into their graveyard from
  *                                      anywhere (CR 700.11; Canonized in Blood)
  *   {combatDamagedBy: {named}}         the player the effect is about was dealt combat damage this game by a creature of that
@@ -195,7 +197,10 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
      combat" (Minion of the Mighty). */
   "attackingMostLife", "attackedWithPowerAtLeast",
   /* ROB-531: Captain America, Living Legend's "if it's the first time that creature has become tapped this turn" (CR 701.26a). */
-  "firstTappedThisTurn"];
+  "firstTappedThisTurn",
+  /* Card load 1128 R4 (ROB-564): Rith, Liberated Primeval's "if a creature or planeswalker an opponent controlled was dealt
+     excess damage this turn" (CR 120.4a, 120.10). */
+  "opponentExcessDamaged"];
 /** Whether these effects, nested ones included, ask `firstResolution` -- so their ability's resolutions are counted
     (rules/stack.mjs). */
 export const asksFirstResolution = (effects) => JSON.stringify(effects ?? []).includes('"firstResolution"');
@@ -378,6 +383,10 @@ export function conditionHolds(state, condition, {controller, source = null, abo
      player's turn is none of them. */
   if (Number.isInteger(condition.pastYourFirstTurns) && state.activePlayer === controller
     && (state.players[controller]?.turnsTaken ?? 0) <= condition.pastYourFirstTurns) return false;
+  /* "If a creature or planeswalker an opponent controlled was dealt excess damage this turn" (Rith, Liberated Primeval; CR
+     120.4a, 120.10): a player other than its controller had one of theirs dealt excess damage this turn, from any source, as
+     effects/resources.mjs and rules/combat.mjs keep it (recordExcess) -- its controller's own never counts. */
+  if (condition.opponentExcessDamaged === true && !state.players.some((p, seat) => seat !== controller && p.excessDamagedThisTurn === true)) return false;
   /* "As long as you've sacrificed a nontoken permanent this turn" (Evendo Brushrazer; CR 701.21a): counted as each was. */
   if (condition.sacrificedNontokenThisTurn === true && !((state.players[controller]?.sacrificedNontokenThisTurn ?? 0) > 0)) return false;
   /* "If you didn't cast it from your hand" (Chainer, Nightmare Adept; CR 601.2a): the permanent the trigger is about, cast by
@@ -703,6 +712,7 @@ export function conditionProblems(condition) {
   if ("offspringPaid" in condition && typeof condition.offspringPaid !== "boolean") problems.push("offspringPaid is true or false: whether its offspring cost was paid");
   if ("kicked" in condition && typeof condition.kicked !== "boolean") problems.push("kicked is true or false: whether its permanent was kicked");
   if ("sacrificedNontokenThisTurn" in condition && condition.sacrificedNontokenThisTurn !== true) problems.push("sacrificedNontokenThisTurn is true");
+  if ("opponentExcessDamaged" in condition && condition.opponentExcessDamaged !== true) problems.push("opponentExcessDamaged is true: an opponent's creature or planeswalker was dealt excess damage this turn");
   if ("uniqueCreatureName" in condition && condition.uniqueCreatureName !== true) problems.push("uniqueCreatureName is true");
   if ("searched" in condition && condition.searched !== true) problems.push("searched is true: a library was searched earlier in this resolution");
   if ("spent" in condition) {

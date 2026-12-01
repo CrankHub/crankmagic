@@ -1887,6 +1887,18 @@ export function compileScript(script) {
          more than one of it, one color for all. */
       if (effect.effect === "addMana" && effect.oneColor !== undefined && !(effect.oneColor === true && effect.anyColor === true && effect.mana === undefined && effect.count >= 2))
         problems.push("addMana: oneColor is true, beside anyColor and a count of 2 or more -- that many mana, all of one color");
+      /* "Add four mana in any combination of colors" as a spell or an ability on the stack resolves (Desolation of Smaug; card
+         load 1128 R4, ROB-565; CR 106.1; script/resolution.mjs): that many mana -- a whole number or counted -- of the five
+         colors, or of two or more it lists, each mana its controller's choice, and restricted (`spendOnly`) or not; nothing
+         else said of it. A mana ability's combination is chosen as it is activated (manaAbility, rules/actions.mjs), "of
+         different colors" (`distinct`) there alone: anywhere else that shape adds nothing yet, so it is refused, never a no-op. */
+      if (effect.effect === "addMana" && effect.anyCombination !== undefined && !(ability.kind === "activated" && (ability.effects ?? [])[0] === effect
+        && manaAbility(ability, id) && manaAbility(ability, id) !== "unbuilt")
+        && !((effect.anyCombination === true || (Array.isArray(effect.anyCombination) && effect.anyCombination.length >= 2
+          && new Set(effect.anyCombination).size === effect.anyCombination.length && effect.anyCombination.every((c) => ["W", "U", "B", "R", "G"].includes(c))))
+          && (effect.count === undefined || (Number.isInteger(effect.count) && effect.count >= 1) || isCounted(effect.count))
+          && ["mana", "anyColor", "oneColor", "colors", "distinct", "cantSpend", "whenSpent", "untilEndOfCombat", "untilEndOfTurn", "choice", "chosenColor", "reflect", "among", "instead"].every((k) => effect[k] === undefined)))
+        problems.push("addMana: any combination of colors, as it resolves, is anyCombination true or two or more of W, U, B, R and G, a count, and spendOnly at most -- \"of different colors\" (distinct) is a mana ability's alone");
       /* "Add {B} or {G} for each permanent destroyed this way" as a spell resolves (Culling Ritual; script/resolution.mjs): two
          or more of the five colors, each mana one of them as its controller chooses -- plain mana, nothing else said of it. */
       if (effect.effect === "addMana" && effect.colors !== undefined && !(Array.isArray(effect.colors) && effect.colors.length >= 2
