@@ -50,7 +50,11 @@ export function identityOf(card) {
   /* And a preparation card's (CR 722.4: its own characteristics in every zone). */
   const twoFaced = ["modal_dfc", "adventure", "transform", "prepare"].includes(card.layout) && Array.isArray(card.faces) && card.faces.length;
   const face = twoFaced ? {...card.faces[0], colors: card.faces[0].colors ?? colorsOfCost(card.faces[0].mana)} : card;
-  const [left, right = ""] = String(face.type ?? "").split(" — ");
+  /* A split card's are its whole's (CR 709.4): both halves' types and subtypes, from "Instant // Instant"; its cost and colors
+     the oracle's, both halves' (Expansion // Explosion). */
+  const halves = card.layout === "split" ? String(face.type ?? "").split(" // ").map((t) => t.split(" — ")) : null;
+  const [left, right = ""] = halves ? [0, 1].map((i) => [...new Set(halves.flatMap((h) => String(h[i] ?? "").split(/\s+/).filter(Boolean)))].join(" "))
+    : String(face.type ?? "").split(" — ");
   const words = left.split(/\s+/).filter(Boolean);
   const supertypes = words.filter((w) => SUPERTYPES.includes(w));
   return {

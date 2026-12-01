@@ -53,6 +53,11 @@ BREAKS = [
      '  if (script.split !== undefined) return smokeScenario({...script, identity:',
      '  if (false) return smokeScenario({...script, identity:'),
 
+    # The whole's printed facts off the oracle data: both halves' types (CR 709.4).
+    ('split identity types', COMPILE,
+     '  const halves = card.layout === "split" ?',
+     '  const halves = false ?'),
+
     # script/schema.mjs: a half is an identity and a list of abilities.
     ('split schema half shape', SCHEMA,
      'if (!half || typeof half !== "object" || !Array.isArray(half.abilities)) { errors.push({path: `split.${side}`, message: "A split card\'s half is an identity and a list of abilities"}); continue; }',

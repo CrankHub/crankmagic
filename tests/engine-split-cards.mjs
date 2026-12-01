@@ -19,7 +19,7 @@ import {runScenario} from "../game/engine/cards/scenario.mjs";
 import {loadCardIndex, loadCardScenarios, loadCardScripts} from "../game/tools/engine-cards.mjs";
 import {legalActions, applyAction, nothingToDo, whyNot} from "../game/engine/rules/actions.mjs";
 import {compileScript} from "../game/engine/cards/index.mjs";
-import {checkFidelity, smokeTest} from "../game/engine/cards/compile.mjs";
+import {checkFidelity, smokeTest, identityOf} from "../game/engine/cards/compile.mjs";
 import {validateScript} from "../game/engine/script/schema.mjs";
 import {hashState} from "../game/engine/journal.mjs";
 import {manaValue, parseManaCost} from "../game/engine/rules/mana.mjs";
@@ -144,6 +144,11 @@ const play = (setup, steps = [], extra = {}) => runScenario({name: "split", setu
     ["Hypnotic Sprite // Mesmeric Glare", "Hypnotic Sprite // Mesmeric Glare"], ["Mesmeric Glare", "Hypnotic Sprite // Mesmeric Glare"]])
     eq(resolver.resolve(line).resolved, name, `"${line}" resolves to ${name}`);
   for (const name of [NAME, "Hypnotic Sprite // Mesmeric Glare"]) ok(index.resolve(name)?.playable, `${name}: a definition the engine plays`);
+  /* The printed facts the loader reads off the oracle data are the whole card's (compile.mjs identityOf; CR 709.4): "Instant //
+     Instant" is one type, Instant. */
+  const sorted = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  const oracle = Object.values(read("../data/engine/oracle.json").cards).find((c) => c.name === NAME);
+  eq(sorted(identityOf(oracle)), sorted(script.identity), "the whole's printed facts, as the oracle data gives them");
 }
 
 console.log(`engine-split-cards: ${checks} checks passed`);
