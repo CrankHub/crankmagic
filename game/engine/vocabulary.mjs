@@ -142,11 +142,11 @@ export const TRIGGER_EVENTS = Object.freeze([
   "transformed",
   /* "When this Class becomes level 2" (CR 716.2a; Caretaker's Talent, Wizard Class; wave 4c). */
   "becomes level",
-  /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
-  "becomes untapped",
   /* "Whenever a spell or ability you control counters a spell" (CR 701.6a, 603.2; Baral, Chief of Compliance; card load
      1128, ROB-561). */
   "countered",
+  /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
+  "becomes untapped",
 ]);
 
 /** The cost atoms of §12.2. The two symbolic ones are named; the rest are structural. */

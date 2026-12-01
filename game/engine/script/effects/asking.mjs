@@ -1696,27 +1696,27 @@ function retargetOptions(state, question, {withOthers = false} = {}) {
 }
 export const copySpell = {
   open(state, params, context) {
+    /* "That player copies it and may choose new targets for the copy" (Bonus Round; CR 707.10, 707.10c): `controller`, the
+       player the trigger is about (script/bind.mjs), controls the copies and chooses their targets -- not this ability's
+       controller. Done as that player's. */
+    if (params.controller !== undefined) return copySpell.open(state, {...params, controller: undefined}, {...context, controller: params.controller});
     /* Or a spell or ability by its stack entry (`stack`: "copy target triggered ability you control", Strionic Resonator;
        "target instant spell, sorcery spell, activated ability, or triggered ability", Return the Favor): an ability's copy is
        an ability (rules/stack.mjs, pushAbilityCopy), a spell's a spell. */
     const originals = [...(params.spells ?? []).map((id) => state.stack.find((e) => e.objectId === id)),
       ...(Array.isArray(params.stack) ? params.stack.map((id) => state.stack.find((e) => e.stackId === id)) : [])].filter(Boolean);
     const count = Math.max(0, params.count ?? 1);
-    /* "That player copies it and may choose new targets for the copy" (Bonus Round; CR 707.10, 707.10c): `controller`, the
-       player the trigger is about (script/bind.mjs), controls the copies and chooses their targets -- not this ability's
-       controller. */
-    const copier = params.controller === undefined ? context.controller : params.controller;
     const events = [], questions = [];
     for (const original of originals) for (let n = 0; n < count; n += 1) {
       if (original.kind !== "spell") {
-        const copy = pushAbilityCopy(state, original, {controller: copier});
-        events.push(event("GameEventAbilityCopied", state, {name: original.name, playerId: copier, stackId: copy.stackId, original: original.stackId}));
+        const copy = pushAbilityCopy(state, original, {controller: context.controller});
+        events.push(event("GameEventAbilityCopied", state, {name: original.name, playerId: context.controller, stackId: copy.stackId, original: original.stackId}));
         if (params.newTargets === true) copy.targets.forEach((t, index) => { if (!Array.isArray(t)) questions.push({stackId: copy.stackId, index}); });
         continue;
       }
-      const copy = pushCopy(state, original, {controller: copier, nonLegendary: params.except?.nonLegendary === true});
+      const copy = pushCopy(state, original, {controller: context.controller, nonLegendary: params.except?.nonLegendary === true});
       events.push(event("GameEventSpellCopied", state, {card: cardRef(state, copy.objectId), original: cardRef(state, original.objectId),
-        playerId: copier, stackId: copy.stackId}));
+        playerId: context.controller, stackId: copy.stackId}));
       /* NAMED: a counted target ("up to two target creatures") keeps the original's list on the copy; choosing a new list
          for it is not asked yet. */
       if (params.newTargets === true) copy.targets.forEach((t, index) => { if (!Array.isArray(t)) questions.push({stackId: copy.stackId, index}); });
@@ -1724,7 +1724,7 @@ export const copySpell = {
     state.resolving?.events.push(...events);
     const asked = questions.filter((q) => (retargetOptions(state, q)?.others ?? []).length > 0);
     if (asked.length === 0) return false;
-    state.awaiting = {kind: "effect-choice", effect: "copySpell", player: copier, questions: asked};
+    state.awaiting = {kind: "effect-choice", effect: "copySpell", player: context.controller, questions: asked};
     return true;
   },
   choice(state, awaiting) {
