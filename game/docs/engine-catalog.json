@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2064,
+  "defined": 2068,
   "provisional": 0,
-  "everyRule": 2936
+  "everyRule": 2938
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -8197,7 +8197,7 @@
      "forge": "Draw",
      "top": 7,
      "all": 37,
-     "blocks": 4,
+     "blocks": 3,
      "alone": 3
     },
     {
@@ -9201,8 +9201,8 @@
      "forge": "Imprint",
      "top": 10,
      "all": 97,
-     "blocks": 5,
-     "alone": 3
+     "blocks": 4,
+     "alone": 2
     },
     {
      "kind": "option",
@@ -9237,7 +9237,7 @@
      "forge": "PresentZone",
      "top": 9,
      "all": 160,
-     "blocks": 6,
+     "blocks": 5,
      "alone": 3
     },
     {

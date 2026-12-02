@@ -1,0 +1,212 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Wrenn and Seven",
+    "oracleId": "63a509ea-cedc-40e9-b4e8-0ff4fc356485",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Wrenn"
+    ],
+    "manaCost": "{3}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 5
+  },
+  "oracleText": "+1: Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard.\n0: Put any number of land cards from your hand onto the battlefield tapped.\n−3: Create a green Treefolk creature token with reach and \"This token's power and toughness are each equal to the number of lands you control.\"\n−8: Return all permanent cards from your graveyard to your hand. You get an emblem with \"You have no maximum hand size.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 4,
+          "take": 4,
+          "selector": {
+            "types": [
+              "Land"
+            ]
+          },
+          "to": "hand",
+          "reveal": true,
+          "rest": "graveyard"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "0: Put any number of land cards from your hand onto the battlefield tapped.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "selector": {
+            "types": [
+              "Land"
+            ]
+          },
+          "count": 99,
+          "upTo": true,
+          "to": "battlefield",
+          "tapped": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Create a green Treefolk creature token with reach and \"This token's power and toughness are each equal to the number of lands you control.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Treefolk",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Treefolk"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 0,
+            "toughness": 0,
+            "keywords": [
+              "Reach"
+            ],
+            "abilities": [
+              {
+                "id": "treefolk-pt",
+                "kind": "static",
+                "text": "This token's power and toughness are each equal to the number of lands you control.",
+                "layer": 7,
+                "sublayer": "a",
+                "affects": {
+                  "self": true
+                },
+                "apply": {
+                  "setPower": {
+                    "count": {
+                      "what": "permanent",
+                      "types": [
+                        "Land"
+                      ],
+                      "controller": "you"
+                    }
+                  },
+                  "setToughness": {
+                    "count": {
+                      "what": "permanent",
+                      "types": [
+                        "Land"
+                      ],
+                      "controller": "you"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: Return all permanent cards from your graveyard to your hand. You get an emblem with \"You have no maximum hand size.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -8
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "card",
+            "zone": "graveyard",
+            "owner": "you",
+            "anyOf": [
+              {
+                "types": [
+                  "Artifact"
+                ]
+              },
+              {
+                "types": [
+                  "Creature"
+                ]
+              },
+              {
+                "types": [
+                  "Enchantment"
+                ]
+              },
+              {
+                "types": [
+                  "Land"
+                ]
+              },
+              {
+                "types": [
+                  "Planeswalker"
+                ]
+              },
+              {
+                "types": [
+                  "Battle"
+                ]
+              }
+            ]
+          },
+          "to": "hand"
+        },
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "static",
+              "text": "You have no maximum hand size.",
+              "rule": "no-maximum-hand-size",
+              "affects": {
+                "what": "player",
+                "who": "you"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

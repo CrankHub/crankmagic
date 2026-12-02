@@ -1,0 +1,103 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Jace, Wielder of Mysteries",
+    "oracleId": "5277a68e-1ceb-4b40-8e10-3d0564f5d7be",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Jace"
+    ],
+    "manaCost": "{1}{U}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "If you would draw a card while your library has no cards in it, you win the game instead.\n+1: Target player mills two cards. Draw a card.\n−8: Draw seven cards. Then if your library has no cards in it, you win the game.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "If you would draw a card while your library has no cards in it, you win the game instead.",
+      "rule": "empty-draw-wins",
+      "affects": {
+        "what": "player",
+        "who": "you"
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Target player mills two cards. Draw a card.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "mill",
+          "who": {
+            "target": 0
+          },
+          "count": 2
+        },
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ],
+      "targets": [
+        {
+          "what": "player"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: Draw seven cards. Then if your library has no cards in it, you win the game.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -8
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 7
+        },
+        {
+          "effect": "branch",
+          "if": {
+            "compare": {
+              "count": {
+                "count": {
+                  "what": "card",
+                  "zone": "library",
+                  "controller": "you"
+                }
+              },
+              "atMost": 0
+            }
+          },
+          "then": [
+            {
+              "effect": "winGame"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
