@@ -16,8 +16,8 @@ AMOUNT = 'game/engine/script/amount.mjs'
 BREAKS = [
     # ---- the untap symbol in a mana ability (Pili-Pala; CR 107.6) ----
     ('{Q}: a mana ability may cost it', INDEX,
-     '    || a?.atom === "{Q}")) return "unbuilt";\n',
-     '    )) return "unbuilt";\n'),
+     '    || a?.atom === "{Q}"\n',
+     ''),
     ('{Q}: the ability untaps its source', INDEX,
      '    ...(cost.some((a) => a.atom === "{Q}") ? {untapSelf: true} : {}),\n',
      ''),

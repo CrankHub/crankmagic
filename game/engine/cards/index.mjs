@@ -540,10 +540,10 @@ function manaAbility(ability, id) {
     || (a?.atom === "exert" && a.self === true)
     /* "Exile this card from your hand: Add {R}" (Simian Spirit Guide; CR 605.1a, 602.2): the card itself, from its owner's hand,
        the ability's own zone. */
-    || (a?.atom === "exile" && a.self === true && ability.zone === "hand")
     /* "{2}, {Q}: Add one mana of any color" (Pili-Pala; card load 1128 W2-S05): the untap symbol, its source untapped as the
        cost is paid (CR 107.6, 605.3a) -- only while it is tapped, and not while a creature is summoning sick (CR 302.6). */
-    || a?.atom === "{Q}")) return "unbuilt";
+    || a?.atom === "{Q}"
+    || (a?.atom === "exile" && a.self === true && ability.zone === "hand"))) return "unbuilt";
   /* "Put a -0/-1 counter on this creature: Add {G}" (Wall of Roots), "Remove five +1/+1 counters from Ramos: Add ...". */
   const counterCost = cost.filter((a) => ["addCounters", "removeCounters"].includes(a.atom)).map((a) => ({counter: a.counter, count: a.count ?? 1, put: a.atom === "addCounters"}));
   if (then.some((e) => !isBuilt(e?.effect) || NEEDS_A_DECISION.includes(e?.effect))) return "unbuilt";
