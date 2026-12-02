@@ -477,6 +477,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
       /* "If you lose the flip, ... If you win the flip, ..." (Ral, Monsoon Mage; CR 705.2): the flips the flipCoin before it in
          this resolution won ({flipsWon}). */
       ...(flipsWon !== undefined ? {flipsWon} : {}),
+      /* "If that card's mana value is less than or equal to the number of experience counters you have" (Meren of Clan Nel Toth;
+         card load 1128 W2-S01): a target of the resolving ability, counted as it now is (script/amount.mjs, objectOf). */
+      ...(targets !== undefined ? {targets} : {}),
       ...(cast !== undefined ? {cast} : {})};
     const than = (v) => amountOf(state, v, counted);
     /* "If a land entered the battlefield under your control this turn and you control a prime number of lands" (Zimone): a

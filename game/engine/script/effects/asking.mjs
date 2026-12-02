@@ -418,7 +418,9 @@ export const dig = {
     if (params.remember) context.remembered = [];
     if (looked.length === 0) return false;
     const fits = params.selector ? compileSelector({...params.selector, what: "card", zone: "library"}) : null;
-    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null})) : looked;
+    /* And the X its spell was cast with: "permanent cards with mana value X or less from among them" (Genesis Wave; card load 1128
+       W2-S01; script/filter.mjs). */
+    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null, ...(context.x !== undefined ? {x: context.x} : {})})) : looked;
     const budget = params.totalManaValueAtMost;
     const offered = budget === undefined ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Reveal the top four": each card, revealed before anything is taken (CR 701.20a). */
@@ -445,7 +447,9 @@ export const dig = {
       return {events};
     }
     if (revealed.length) { state.resolving?.events.push(...revealed); showRevealed(state, context.controller, looked); }
-    const take = Math.min(params.take ?? 1, offered.length);
+    /* "YOU MAY PUT ANY NUMBER OF PERMANENT CARDS WITH MANA VALUE X OR LESS FROM AMONG THEM ONTO THE BATTLEFIELD" (Genesis Wave; card
+       load 1128 W2-S01): `take: "any"` beside `upTo` -- as many of those offered as the player chooses, none of them too. */
+    const take = params.take === "any" ? offered.length : Math.min(params.take ?? 1, offered.length);
     state.awaiting = {
       kind: "effect-choice", effect: "dig", player: context.controller, cards: looked, offered,
       ...(budget !== undefined ? {budget, picked: []} : {}),
@@ -2435,7 +2439,10 @@ export const play = {
       : from === "selector" ? selectMatching(state, {what: "card", ...(params.selector ?? {})}, context).filter((id) => !["battlefield", "stack"].includes(state.objects[id]?.zone))
       : (params.targets ?? []).filter((id) => state.objects[id] && !["battlefield", "stack"].includes(state.objects[id].zone)
         /* "For each player, you may cast a card that player milled this way" (The Ur-Sphinx): `ownedBy` "that player". */
-        && (params.ownedBy !== "that player" || state.objects[id].owner === context.about?.player));
+        && (params.ownedBy !== "that player" || state.objects[id].owner === context.about?.player)
+        /* "You may cast INSTANT AND SORCERY spells ... from among them" (Epic Experiment; card load 1128 W2-S01): `selector`, what
+           among them may be cast, each card as it is where it is. */
+        && (params.selector === undefined || compileSelector({...params.selector, what: "card", zone: state.objects[id].zone})(state, id, context)));
     const terms = {most, free: params.free === true, anyMana: params.anyMana === true, payMana: params.payMana === true, lands: params.lands === true, transformed: params.transformed === true};
     /* "If that spell would be put into a graveyard, exile it instead" (Halo Forager): the spell cast, so marked (rules/actions.mjs). */
     const exileInstead = params.exileInstead === true ? {exileInstead: true} : {};

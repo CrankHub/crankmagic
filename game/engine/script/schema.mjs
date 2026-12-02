@@ -369,6 +369,9 @@ function checkEffect(effect, path, errors) {
      itself, its Enchant from then on that creature alone. */
   if (effect.enchants !== undefined && !(name === "attach" && effect.enchants === true && effect.source === undefined))
     errors.push({path: `${path}.enchants`, message: "An Aura that enchants only what it attaches itself to is attach's `enchants: true`, with no other `source`"});
+  /* "Any number of them" (Genesis Wave; effects/asking.mjs): `take: "any"`, always with `upTo` -- none may be chosen. */
+  if (name === "dig" && typeof effect.take === "string" && !(effect.take === "any" && effect.upTo === true))
+    errors.push({path: `${path}.take`, message: "A dig takes a number of cards, or `take: \"any\"` with `upTo: true` for any number of them"});
   if (name === "dig" && effect.all !== undefined && !(effect.all === true && effect.selector !== undefined && effect.upTo === undefined && effect.take === undefined))
     errors.push({path: `${path}.all`, message: "Every card a selector fits, taken with nobody asked, is `all: true` beside a `selector`, with no `take` or `upTo`"});
   /* "Put up to one of them on top of your library" (Thassa's Oracle, wave 4c k2; effects/asking.mjs, digToTop): one card, kept

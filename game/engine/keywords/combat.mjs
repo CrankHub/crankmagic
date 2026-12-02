@@ -39,14 +39,14 @@ import {protectedFrom} from "../rules/protection.mjs";
 export const KEYWORD_FAMILIES = Object.freeze({
   /** Who may block, and whom. */
   evasion: Object.freeze(["Flying", "Reach", "Menace", "Fear", "Forestwalk", "Islandwalk",
+    /* Intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle; card load 1128 W2-S01): canBlockAttacker, below. */
+    "Intimidate",
     /* Nonbasic landwalk (CR 702.14a, c; Trailblazer's Boots, wave 4d L3): canBlockAttacker, below. */
     "Nonbasic Landwalk",
     /* Shadow (CR 702.28; Minas Morgul, Dark Fortress's shadow counter, CR 122.1b): canBlockAttacker, below. */
     "Shadow",
     /* Skulk (CR 702.118; Gollum, Obsessed Stalker, Rob's lists P2): canBlockAttacker, below. */
-    "Skulk",
-    /* Intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle; card load 1128 W2-S01): canBlockAttacker, below. */
-    "Intimidate"]),
+    "Skulk"]),
   /** What happens when damage is dealt. */
   combat: Object.freeze(["Deathtouch", "Trample", "Lifelink", "First Strike", "Double Strike", "Vigilance", "Defender",
     /* Infect (CR 702.90, batch 78): its damage is poison counters to a player and -1/-1 counters to a creature (rules/combat.mjs,
