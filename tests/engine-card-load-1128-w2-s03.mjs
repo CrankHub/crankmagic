@@ -8,7 +8,8 @@
  *   a definition every table plays (`tableDefinition`), with its scenarios run here on its own. STOPPED names each card the
  *   path stopped on with the rule it needs, so loading one without moving it fails here.
  * - The engine words the path added are held directly: a "return two lands you control" cost (`returnToHand` `count`,
- *   Multani, Yavimaya's Avatar).
+ *   Multani, Yavimaya's Avatar); "gain control of those permanents" (`targets: "those targets"`, Dack Fayden's emblem), the
+ *   permanents a cast spell targets.
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -23,12 +24,8 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* What the path stopped on, each with the rule it needs. */
 const STOPPED = {
-  "Sarkhan, Fireblood": "not yet written",
-  "Dack Fayden": "not yet written",
   "Karn Liberated": "not yet written",
   "Nicol Bolas, Dragon-God": "not yet written",
-  "Sorin, Lord of Innistrad": "not yet written",
-  "Teferi, Master of Time": "not yet written",
   "Halvar, God of Battle // Sword of the Realms": "not yet written",
   "Neoform": "not yet written",
   "Ajani, Mentor of Heroes": "not yet written",

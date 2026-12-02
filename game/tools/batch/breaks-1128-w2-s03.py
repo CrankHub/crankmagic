@@ -4,6 +4,8 @@
 SUITES = ['tests/engine-card-load-1128-w2-s03.mjs']
 
 ACTIONS = 'game/engine/rules/actions.mjs'
+TRIGGER = 'game/engine/rules/trigger.mjs'
+BIND = 'game/engine/script/bind.mjs'
 SCENARIO = 'game/engine/cards/scenario.mjs'
 
 BREAKS = [
@@ -27,4 +29,12 @@ BREAKS = [
     ('scenario returnToHand key', SCENARIO,
      'for (const key of ["sacrifice", "discard", "untap", "blight", "returnToHand"]) if',
      'for (const key of ["sacrifice", "discard", "untap", "blight"]) if'),
+    # Dack Fayden's emblem: the permanents the cast spell targets, kept on what the trigger is about.
+    ('spell cast aimed', TRIGGER,
+     '...(condition.targets ? {aimed: aimedObjects()} : {})}];',
+     '}];'),
+    # "Those targets" names them.
+    ('those targets bound', BIND,
+     '  if (value === "those targets") return (context.about?.aimed ?? []).slice();\n',
+     ''),
 ]
