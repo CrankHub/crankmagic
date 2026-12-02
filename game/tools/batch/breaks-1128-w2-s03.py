@@ -7,6 +7,10 @@ ACTIONS = 'game/engine/rules/actions.mjs'
 TRIGGER = 'game/engine/rules/trigger.mjs'
 BIND = 'game/engine/script/bind.mjs'
 SCENARIO = 'game/engine/cards/scenario.mjs'
+LAYERS = 'game/engine/rules/layers.mjs'
+INDEX = 'game/engine/cards/index.mjs'
+ASKING = 'game/engine/script/effects/asking.mjs'
+CONDITION = 'game/engine/script/condition.mjs'
 
 BREAKS = [
     # Multani: "return two lands" -- each set of `count` of them its own offer, not one land each.
@@ -37,4 +41,43 @@ BREAKS = [
     ('those targets bound', BIND,
      '  if (value === "those targets") return (context.about?.aimed ?? []).slice();\n',
      ''),
+    # Nicol Bolas, Dragon-God: the static gathered as a grant of other planeswalkers' loyalty abilities.
+    ('bolas grant gathered', LAYERS,
+     "        : ability.apply?.loyaltyAbilitiesOf !== undefined ? loyaltyGrant(state, id, ability)\n",
+     ''),
+    # A permanent's abilities are derived while such a static is in play.
+    ('bolas abilities change', LAYERS,
+     'apply.graveyardAbilities || apply.loyaltyAbilitiesOf\n',
+     'apply.graveyardAbilities\n'),
+    # Other planeswalkers only, not Bolas's own again.
+    ('bolas others only', LAYERS,
+     'state.zones.battlefield.filter((id) => id !== holderId && (state.objects[id]?.types ?? []).includes("Planeswalker"))',
+     'state.zones.battlefield.filter((id) => (state.objects[id]?.types ?? []).includes("Planeswalker"))'),
+    # Loyalty abilities only.
+    ('bolas loyalty only', LAYERS,
+     '.filter((a) => a.kind === "activated" && a.loyalty !== undefined)',
+     '.filter((a) => a.kind === "activated")'),
+    # Each named by its planeswalker: two alike are two.
+    ('bolas named per walker', LAYERS,
+     '.map((a) => ({...a, id: `${id}:${a.id}`})))}};\n}\n\n/* "AS LONG AS A CARD EXILED',
+     '.map((a) => ({...a})))}};\n}\n\n/* "AS LONG AS A CARD EXILED'),
+    # The compiler holds it to layer 6, and to its source.
+    ('bolas compile layer', INDEX,
+     "    if (ability.kind === \"static\" && ability.apply?.loyaltyAbilitiesOf !== undefined) {\n      if (ability.layer !== 6) problems.push(`${ability.text}: abilities are given in layer 6 (CR 613.1f)`);\n",
+     "    if (ability.kind === \"static\" && ability.apply?.loyaltyAbilitiesOf !== undefined) {\n"),
+    ('bolas compile self', INDEX,
+     'if (ability.apply.loyaltyAbilitiesOf !== true || ability.affects?.self !== true)',
+     'if (ability.apply.loyaltyAbilitiesOf !== true)'),
+    # His +1: a hand and the battlefield, no search -- a card must be chosen, and with none nobody is asked.
+    ('choice of hand and battlefield', ASKING,
+     ' || (zones !== null && !zones.includes("library"));',
+     ';'),
+    # A permanent among them is said to be on the battlefield.
+    ('on the battlefield label', ASKING,
+     'label: object?.zone === "battlefield" ? `${option.label}, on the battlefield` : `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};',
+     'label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};'),
+    # His -8: "that player" in what a condition looks for is the opponent the repetition is about.
+    ('present that player', CONDITION,
+     '{controller, source, ...(about ? {about} : {})})) continue;',
+     '{controller, source})) continue;'),
 ]

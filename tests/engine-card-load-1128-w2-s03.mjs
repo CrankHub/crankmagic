@@ -9,7 +9,9 @@
  *   path stopped on with the rule it needs, so loading one without moving it fails here.
  * - The engine words the path added are held directly: a "return two lands you control" cost (`returnToHand` `count`,
  *   Multani, Yavimaya's Avatar); "gain control of those permanents" (`targets: "those targets"`, Dack Fayden's emblem), the
- *   permanents a cast spell targets.
+ *   permanents a cast spell targets; "has all loyalty abilities of all other planeswalkers on the battlefield"
+ *   (`apply.loyaltyAbilitiesOf`, Nicol Bolas, Dragon-God; CR 613.1f), and a choice from a hand and the battlefield at once
+ *   (`zones: ["hand", "battlefield"]`, his +1), no search, so one is chosen if there is one.
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -24,8 +26,10 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* What the path stopped on, each with the rule it needs. */
 const STOPPED = {
-  "Karn Liberated": "not yet written",
-  "Nicol Bolas, Dragon-God": "not yet written",
+  /* Its -14 restarts the game (CR 726): every player's cards return to their libraries, a new game begins with the same
+     players and starting player rules, and the cards Karn exiled are put onto the battlefield under its controller's control.
+     The engine has no game restart, and a Karn without its ultimate is not the card. */
+  "Karn Liberated": "restarting the game (CR 726.1-726.3), keeping the non-Aura permanent cards exiled with Karn",
   "Halvar, God of Battle // Sword of the Realms": "not yet written",
   "Neoform": "not yet written",
   "Ajani, Mentor of Heroes": "not yet written",
@@ -75,6 +79,37 @@ const scriptOf = (name) => structuredClone(loadCardScripts().find((f) => f.scrip
     {activate: multani, returnToHand: ["Forest", "Mountain"]}, {resolve: true}]}, cards.definition);
   const where = (name) => Object.values(state.objects).filter((o) => o.card === name).map((o) => o.zone);
   eq([where("Forest"), where("Island"), where("Mountain"), where(multani)], [["hand"], ["battlefield"], ["hand"], ["hand"]], "the two of the set chosen return, and Multani with them");
+}
+
+/* ---- Nicol Bolas, Dragon-God (CR 613.1f, 606.3): other planeswalkers' own loyalty abilities, each its own ---- */
+{
+  const bolas = "Nicol Bolas, Dragon-God";
+  eq(compileScript(scriptOf(bolas)).problems, [], "Bolas compiles");
+  const loose = scriptOf(bolas);
+  loose.abilities[0].affects = {what: "permanent", types: ["Creature"], controller: "you"};
+  ok(compileScript(loose).problems.some((p) => /loyaltyAbilitiesOf/.test(p)), "loyaltyAbilitiesOf on anything but its source is refused");
+  const layer = scriptOf(bolas);
+  layer.abilities[0].layer = 7;
+  ok(compileScript(layer).problems.some((p) => /layer 6/.test(p)), "loyaltyAbilitiesOf outside layer 6 is refused");
+  /* Two alike planeswalkers, each with a -2 at a player and a non-loyalty ability: Bolas has both -2s, as two abilities, and
+     neither tap ability. */
+  const walker = {types: ["Planeswalker"], subtypes: ["Smoke"], manaCost: "{3}", colors: [], loyalty: 3, abilities: [
+    {id: "a0", kind: "activated", text: "\u22122: Target player loses 3 life.", cost: [{atom: "removeCounters", self: true, counter: "loyalty", count: 2}],
+      targets: [{what: "player"}], effects: [{effect: "loseLife", who: {target: 0}, amount: 3}], loyalty: -2, timing: "sorcery"},
+    {id: "a1", kind: "activated", text: "{T}: You gain 1 life.", cost: [{atom: "{T}"}], targets: [], effects: [{effect: "gainLife", amount: 1}]}]};
+  const {state} = runScenario({name: "bolas twice", setup: [{seat: 0, zone: "battlefield", cards: [bolas]}, {seat: 1, zone: "battlefield", cards: ["Walker", "Walker"]}],
+    steps: [{expect: [{offers: {kind: "activate", card: bolas}, count: 8}]}]}, cards.definition, {Walker: walker});
+  /* -3 at Bolas or either walker (3), the +1, and each walker's -2 at either player (4): two -2s, not one, and no tap ability
+     (10). Each given ability is named by its walker. */
+  const {legalActions} = await import("../game/engine/rules/actions.mjs");
+  const given = legalActions(state, 0).filter((a) => a.kind === "activate" && a.label === bolas && (a.targets ?? []).some((t) => t?.kind === "player"));
+  eq(new Set(given.map((a) => a.abilityId)).size, 2, "the two walkers' alike -2s are two abilities of Bolas's");
+  const boost = {types: ["Instant"], manaCost: "{0}", colors: [], spell: {id: "s", text: "Put seven loyalty counters on target planeswalker.",
+    targets: [{what: "permanent", types: ["Planeswalker"]}], effects: [{effect: "putCounter", targets: {target: 0}, counter: "loyalty", count: 7}]}};
+  const lost = runScenario({name: "bolas -8", seats: 3, setup: [{seat: 0, zone: "battlefield", cards: [bolas]}, {seat: 0, zone: "hand", cards: ["Boost"]},
+    {seat: 2, zone: "battlefield", cards: ["Walker"]}],
+    steps: [{cast: "Boost", targets: [{card: bolas}]}, {resolve: true}, {activate: bolas, ability: "a3"}, {resolve: true}]}, cards.definition, {Walker: walker, Boost: boost});
+  eq([lost.state.players[1].lost === true, lost.state.players[2].lost === true], [true, false], "-8: Maya, with no legendary creature or planeswalker, loses; Trey, with a planeswalker, does not");
 }
 
 console.log(`engine-card-load-1128-w2-s03: ${checks} checks passed (${loaded.length} of 25 loaded, ${Object.keys(STOPPED).length} stopped on)`);
