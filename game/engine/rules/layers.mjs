@@ -111,6 +111,9 @@ export const LAYER_AFFECTS_KEYS = Object.freeze(["anyOf", "what", "ids", "types"
   "owner",
   /* SOULBOND (CR 702.95; Mirage Phalanx): "each of those creatures" -- the source and the creature it is paired with. */
   "pairedWithSource"]);
+/* An attachment of that printed subtype on it (Halvar): read as printed, as isModified reads them -- what the layers derive is
+   the permanent, not them. */
+const attachedOfSubtype = (state, id, subtype) => (state.objects[id]?.attachments ?? []).some((a) => (state.objects[a]?.subtypes ?? []).includes(subtype));
 /* MODIFIED (CR 700.15; Kodama of the West Tree, wave 4d L3): a permanent with a counter on it, one that is equipped, or one
    enchanted by an Aura its controller controls. Its attachments read as printed (an Equipment or an Aura subtype, its
    controller) -- what the layers are deriving is the permanent, not them -- so the layer matcher and the selector grammar
@@ -191,6 +194,9 @@ function affects(state, effect, current, sourceController) {
     : ((current.counters ?? {})[rule.counters] ?? 0) > 0)) return false;
   /* "Other tapped legendary creatures you control have indestructible" (The Seriema): tapped as it is, which no layer changes. */
   if (rule.tapped !== undefined && (state.objects[current.id]?.tapped === true) !== rule.tapped) return false;
+  /* "Enchanted or equipped" (Halvar, God of Battle; CR 303.4, 301.5): an Aura, or an Equipment, attached to it. */
+  if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;
+  if (rule.enchanted === true && !attachedOfSubtype(state, current.id, "Aura")) return false;
   /* "Modified creatures you control have trample" (Kodama of the West Tree; CR 700.15). */
   if (rule.modified !== undefined && isModified(state, current.id, current.counters, current.controller) !== rule.modified) return false;
   /* "Ruric Thar has hexproof as long as they haven't dealt combat damage yet": whether this object has dealt damage, or

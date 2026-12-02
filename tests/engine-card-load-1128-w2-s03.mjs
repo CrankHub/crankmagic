@@ -11,7 +11,9 @@
  *   Multani, Yavimaya's Avatar); "gain control of those permanents" (`targets: "those targets"`, Dack Fayden's emblem), the
  *   permanents a cast spell targets; "has all loyalty abilities of all other planeswalkers on the battlefield"
  *   (`apply.loyaltyAbilitiesOf`, Nicol Bolas, Dragon-God; CR 613.1f), and a choice from a hand and the battlefield at once
- *   (`zones: ["hand", "battlefield"]`, his +1), no search, so one is chosen if there is one.
+ *   (`zones: ["hand", "battlefield"]`, his +1), no search, so one is chosen if there is one; "creatures you control that are
+ *   enchanted or equipped" and "Aura or Equipment attached to a creature you control" (Halvar, God of Battle: the selector's and
+ *   the layers' `enchanted` and `equipped`, `attachedTo` a selector), and an Aura never attached to what it can't enchant (CR 701.3b).
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -30,12 +32,14 @@ const STOPPED = {
      players and starting player rules, and the cards Karn exiled are put onto the battlefield under its controller's control.
      The engine has no game restart, and a Karn without its ultimate is not the card. */
   "Karn Liberated": "restarting the game (CR 726.1-726.3), keeping the non-Aura permanent cards exiled with Karn",
-  "Halvar, God of Battle // Sword of the Realms": "not yet written",
-  "Neoform": "not yet written",
-  "Ajani, Mentor of Heroes": "not yet written",
-  "Gideon Blackblade": "not yet written",
-  "Vivien, Monsters' Advocate": "not yet written",
-  "Nissa, Resurgent Animist": "not yet written",
+  /* Not a rule this path owns (tokens, counters, searches): stopped on rather than built twice. */
+  "Neoform": "a search whose mana value is exactly an amount (1 plus the sacrificed creature's, manaValueOf \"sacrificed\" plus 1: script/filter.mjs `exactly` takes a number or X only), and a card found by a search put onto the battlefield with an additional +1/+1 counter (chooseCard has no `withCounters`; CR 122.6)",
+  /* Its first +1: three counters divided among one, two or three targets is a division its controller chooses as it is activated
+     (CR 601.2d, 602.2b) -- built for a spell (\`divided\`, rules/actions.mjs) and for an ability only where the division is no
+     choice (\`dividedAmong\`, The Earth Crystal); the compiler refuses it. */
+  "Ajani, Mentor of Heroes": "an activated ability's total divided among its targets as it is activated, its controller's choice (CR 601.2d, 602.2b)",
+  /* Mana, not this path's rules: */
+  "Nissa, Resurgent Animist": "\"if this is the SECOND time this ability has resolved this turn\" (script/condition.mjs has firstResolution only), and digUntil's rest put on the bottom in a random order beside a card put into the hand",
 };
 
 /* ---- the list: 25 cards, every one either loaded and played or stopped on with its rule ---- */
@@ -110,6 +114,25 @@ const scriptOf = (name) => structuredClone(loadCardScripts().find((f) => f.scrip
     {seat: 2, zone: "battlefield", cards: ["Walker"]}],
     steps: [{cast: "Boost", targets: [{card: bolas}]}, {resolve: true}, {activate: bolas, ability: "a3"}, {resolve: true}]}, cards.definition, {Walker: walker, Boost: boost});
   eq([lost.state.players[1].lost === true, lost.state.players[2].lost === true], [true, false], "-8: Maya, with no legendary creature or planeswalker, loses; Trey, with a planeswalker, does not");
+}
+
+/* ---- Halvar's selectors: `enchanted` is true, `attachedTo` "it" or a selector, nothing else ---- */
+{
+  const {compileSelector} = await import("../game/engine/script/filter.mjs");
+  for (const bad of [{enchanted: false}, {attachedTo: true}, {attachedTo: ["Creature"]}, {attachedTo: {kinds: ["Creature"]}}]) {
+    let refused = false;
+    try { compileSelector({what: "permanent", ...bad}); } catch { refused = true; }
+    ok(refused, `the selector ${JSON.stringify(bad)} is refused`);
+  }
+  /* Read on a board: the Brace on the Bear, the Gift on the Ogre. */
+  const halvar = "Halvar, God of Battle // Sword of the Realms";
+  eq(compileScript(scriptOf(halvar)).problems, [], "Halvar compiles: the layers read enchanted and equipped");
+  const file = loadCardScenarios().map((f) => f.scenarios).find((f) => f.card === halvar);
+  const {state} = runScenario({...file.scenarios[1], expect: []}, cards.definition, file.fixtures);
+  const idOf = (name) => Object.values(state.objects).find((o) => o.card === name && o.zone === "battlefield").id;
+  const fits = (selector, name) => compileSelector({what: "permanent", ...selector})(state, idOf(name), {controller: 0});
+  eq(["Bear", "Ogre", "Halvar, God of Battle"].map((n) => fits({enchanted: true}, n)), [false, true, false], "enchanted: the Ogre alone");
+  eq(["Brace", "Smoke Gift"].map((n) => fits({attachedTo: {types: ["Creature"], subtypes: ["Ogre"]}}, n)), [false, true], "attachedTo an Ogre: the Gift, not the Brace");
 }
 
 console.log(`engine-card-load-1128-w2-s03: ${checks} checks passed (${loaded.length} of 25 loaded, ${Object.keys(STOPPED).length} stopped on)`);

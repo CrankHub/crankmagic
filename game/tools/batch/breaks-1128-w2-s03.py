@@ -11,6 +11,8 @@ LAYERS = 'game/engine/rules/layers.mjs'
 INDEX = 'game/engine/cards/index.mjs'
 ASKING = 'game/engine/script/effects/asking.mjs'
 CONDITION = 'game/engine/script/condition.mjs'
+FILTER = 'game/engine/script/filter.mjs'
+PERMANENTS = 'game/engine/script/effects/permanents.mjs'
 
 BREAKS = [
     # Multani: "return two lands" -- each set of `count` of them its own offer, not one land each.
@@ -80,4 +82,25 @@ BREAKS = [
     ('present that player', CONDITION,
      '{controller, source, ...(about ? {about} : {})})) continue;',
      '{controller, source})) continue;'),
+    # Halvar, God of Battle: the layers read "equipped" and "enchanted" ...
+    ('layer equipped', LAYERS,
+     '  if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;\n', ''),
+    ('layer enchanted', LAYERS,
+     '  if (rule.enchanted === true && !attachedOfSubtype(state, current.id, "Aura")) return false;\n', ''),
+    # ... and so does the selector grammar.
+    ('selector enchanted', FILTER,
+     '    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;\n', ''),
+    ('selector enchanted checked', FILTER,
+     '  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error', '  if (false) throw new Error'),
+    ('selector attachedTo a selector', FILTER,
+     '        || !compileSelector({...selector.attachedTo, what: "permanent"})(state, host, context)) return false;',
+     '        || false) return false;'),
+    ('selector attachedTo checked', FILTER,
+     '    if (!selector.attachedTo || typeof selector.attachedTo !== "object" || Array.isArray(selector.attachedTo))\n',
+     '    if (false)\n'),
+    ('selector attachedTo compiled', FILTER,
+     '    compileSelector({...selector.attachedTo, what: "permanent"});\n  }', '  }'),
+    # An Aura is never attached to what it can't enchant (CR 701.3b).
+    ('aura attach legality', PERMANENTS,
+     '  if (source.enchant && params.enchants !== true && !(', '  if (false && !('),
 ]

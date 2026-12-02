@@ -129,6 +129,11 @@ export function attach(state, params, context) {
   if (!source || !host || source.zone !== "battlefield" || host.zone !== "battlefield" || sourceId === hostId) return events;
   /* CR 701.3b: attaching it to what it is already attached to does nothing. */
   if (source.attachedTo === hostId) return events;
+  /* Nor an Aura to an object it couldn't enchant (CR 701.3b, 303.4): "attach target Aura ... to target creature you control"
+     (Halvar, God of Battle; card load 1128 W2-S03) leaves an "enchant Bear" Aura where it is when the creature is no Bear -- its
+     Enchant, or the one creature an Animate Dead may still enchant (`enchantOnly`), as rules/sba.mjs reads them. */
+  if (source.enchant && params.enchants !== true && !(source.enchantOnly !== undefined ? source.enchantOnly === hostId
+    : compileSelector({...source.enchant, what: "permanent"})(state, hostId, {controller: controllerOf(state, sourceId), source: sourceId}))) return events;
   /* Protection (CR 702.16c-d): not equipped or enchanted by a permanent with the quality -- it does not move. */
   if (protectedFrom(state, {card: hostId}, sourceId)) return events;
   const before = source.attachedTo !== null && source.attachedTo !== undefined ? state.objects[source.attachedTo] : null;
