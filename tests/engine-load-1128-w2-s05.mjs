@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import {runScenario} from "../game/engine/cards/scenario.mjs";
 import {loadCardIndex, loadCardScenarios} from "../game/tools/engine-cards.mjs";
 import {compileScript} from "../game/engine/cards/index.mjs";
+import {compileSelector} from "../game/engine/script/filter.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
@@ -23,7 +24,7 @@ const index = loadCardIndex();
 export const PATH = ["Mugato", "Topiary Panther", "Muddle the Mixture", "Confusticate and Bebother", "Kinnan, Bonder Prodigy", "Staff of Compleation",
   "Blighted Woodland", "Pili-Pala", "Ragamuffin Raptor", "Roar of Reclamation", "Saurian Explorer", "Spine of Ish Sah", "Temporal Conqueror",
   "Summer Bloom", "Swarm Intelligence", "Expropriate", "Grand Architect", "Hydraulic Helper", "Ranger-Captain of Eos", "Roil Elemental",
-  "Pyromancer's Goggles"];
+  "Pyromancer's Goggles", "Blast Zone"];
 
 /* ---- every card of the path playable, and each of its scenarios passing ---- */
 {
@@ -83,6 +84,14 @@ const script = (abilities, more = {}) => ({schema: "CrankCardScript@1", identity
   const helper = (cantSpend) => compileScript(script([{kind: "activated", mana: true, text: "Odd.", cost: [{atom: "{T}"}], effects: [{effect: "addMana", mana: {U: 1}, cantSpend}]}]));
   eq(helper({spell: {nonTypes: ["Artifact"]}}).problems, [], "mana that can't be spent on a nonartifact spell compiles");
   ok(helper({spell: {nonTypes: ["Artifact"]}, castFrom: "hand"}).problems.some((p) => /cantSpend/.test(p)), "a spell selector beside castFrom is refused");
+}
+
+{
+  /* "Each nonland permanent with mana value equal to the number of charge counters on this land" (Blast Zone): an amount. */
+  const blast = (exactly) => compileScript(script([{kind: "activated", text: "Odd.", cost: [{atom: "{T}"}], effects: [{effect: "destroyAll", selector: {nonTypes: ["Land"], manaValue: {exactly}}}]}]));
+  eq(blast({countersOn: "self", counter: "charge"}).problems, [], "mana value equal to its charge counters compiles");
+  assert.throws(() => compileSelector({what: "permanent", manaValue: {exactly: {noSuchAmount: true}}}), /manaValue\.exactly/, "an exactly that is no amount is refused");
+  checks += 1;
 }
 
 console.log(`engine-load-1128-w2-s05: ${checks} checks passed`);

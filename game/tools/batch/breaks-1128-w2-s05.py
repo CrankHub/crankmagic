@@ -19,6 +19,7 @@ RESTRICTED = 'game/engine/rules/restricted-mana.mjs'
 SCHEMA = 'game/engine/script/schema.mjs'
 PERMANENTS = 'game/engine/script/effects/permanents.mjs'
 SBA = 'game/engine/rules/sba.mjs'
+FILTER = 'game/engine/script/filter.mjs'
 
 BREAKS = [
     # ---- the untap symbol in a mana ability (Pili-Pala; CR 107.6) ----
@@ -108,4 +109,11 @@ BREAKS = [
     ('control: asked as the game is checked', SBA,
      '  controlWhileControlled(state, events);\n',
      ''),
+    # ---- a mana value equal to an amount (Blast Zone; CR 608.2h) ----
+    ('mana value: exactly an amount', FILTER,
+     '  if (rule.exactly !== null && typeof rule.exactly === "object") return value === amountOf(state, rule.exactly, context);\n',
+     ''),
+    ('mana value: exactly an amount, checked', FILTER,
+     '  if (exactly !== null && typeof exactly === "object" && amountProblems(exactly).length) throw',
+     '  if (false) throw'),
 ]
