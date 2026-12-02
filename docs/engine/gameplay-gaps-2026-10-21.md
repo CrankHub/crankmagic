@@ -222,20 +222,18 @@ creature is never blocked at all (`house-pilot.mjs`, `scored-pilot.mjs`; ROB-542
 | Counted or remembered amounts | Dina, Susur Secundi, Steel Hellkite, Twilight Diviner, Chandra's Incinerator, Dark Deal, Malcolm, Grab the Prize, Gishath, Riveteers Ascendancy |
 | Combat taxes and blocks | Odric, Archangel of Tithes, Norn's Annex, Summon: Yojimbo, Sting, Mjölnir |
 | Restricted mana; enter-as choices; myriad | Food Chain, Klauth, Elementalist's Palette, Inga, Esika, Glasspool Mimic, Auton Soldier, Master Biomancer, Brudiclad |
-| A trigger on "a spell or ability you control counters a spell" (CR 701.5a, 603.2) | Baral, Chief of Compliance (T1; handoff load 2026-11-28) |
-| A spell copy controlled and retargeted by the triggering spell's caster (CR 707.10c) | Bonus Round (T1; handoff load 2026-11-28) |
-| Split cards (CR 709) | Expansion // Explosion (T1; handoff load 2026-11-28) |
-| A `tapAll` effect primitive over a chosen type (CR 701.26a) | Turnabout (T1; handoff load 2026-11-28) |
-| Exert as it attacks, with its "when you do" trigger (CR 701.43a) | Combat Celebrant, Glorybringer (T2; handoff load 2026-11-28) |
-| Excess damage dealt this turn to an opponent's creature or planeswalker (CR 120.4a) | Rith, Liberated Primeval (T2; handoff load 2026-11-28) |
-| A resolving spell adding mana in any combination of colors (CR 106.1) | Desolation of Smaug (T2; handoff load 2026-11-28); compiled today to a silent no-op |
-| A "becomes unattached" trigger that looks back, the Equipment leaving included (CR 603.10a) | Grafted Exoskeleton (T2; handoff load 2026-11-28) |
 | Enchant player; eminence (built 2026-11-28 for Inalla, W1-S04: the group's cards were not re-checked); Rooms; "unless" sacrifice or discard; others | Curse of Opulence, Paradox Haze, The Ur-Dragon, Dollmaker's Shop, Blast Zone, The Goose Mother, Fandaniel, Painful Quandary, Brazen Borrower, Overmaster, Yuna, Eluge, Lignify, Kenrith's Transformation, Full Throttle, All-Out Assault, Wild Magic Surge, Songbirds' Blessing, Kastral, Flare of Fortitude, Invigorate, Fecund Greenshell, Breach the Multiverse, Cloud, Virtue of Knowledge, Ghyrson Starn |
 
 The groups from the M4 batches (#499 to #555) are as those PRs recorded them; whether a later construct now covers a
 card was not re-checked, and none of those cards is defined on main.
 
 ## 9. Recorded in play, and fixed since (for the record)
+
+The eight rules the 2026-11-28 handoff load stopped on (ROB-559 to ROB-566: exert as it attacks; split cards, without fuse;
+a "counters a spell" trigger; a copy its caster controls; `tapAll`; excess damage this turn; mana in any combination of
+colors; a look-back "becomes unattached"), built after Wave 1 and loading Baral, Bonus Round, Expansion // Explosion,
+Turnabout, Combat Celebrant, Glorybringer, Rith, Desolation of Smaug and Grafted Exoskeleton
+(`docs/engine/card-load-2026-11-28/README.md`).
 
 Rampant Growth and the land searches finding nothing (Rob's playtest note 6); Freyalise's token's mana ability on the
 stack (#703); Foggy Swamp Vinebender with Path of Ancestry (#710); amass with Braids (#711); control gained for good

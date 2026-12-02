@@ -1,0 +1,184 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Turnabout",
+    "oracleId": "715d0777-4d36-463b-9102-6bb6bb00b7e9",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.",
+      "targets": [
+        {
+          "what": "player"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "modal",
+          "chooser": "you",
+          "choose": 1,
+          "title": "Choose artifact, creature, or land",
+          "modes": [
+            {
+              "text": "Artifact",
+              "effects": [
+                {
+                  "effect": "modal",
+                  "chooser": "you",
+                  "choose": 1,
+                  "title": "Tap all untapped artifacts target player controls, or untap all tapped artifacts that player controls",
+                  "modes": [
+                    {
+                      "text": "Tap all untapped artifacts that player controls",
+                      "effects": [
+                        {
+                          "effect": "tapAll",
+                          "selector": {
+                            "what": "permanent",
+                            "types": [
+                              "Artifact"
+                            ],
+                            "controller": {
+                              "target": 0
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Untap all tapped artifacts that player controls",
+                      "effects": [
+                        {
+                          "effect": "untapAll",
+                          "selector": {
+                            "what": "permanent",
+                            "types": [
+                              "Artifact"
+                            ],
+                            "controller": {
+                              "target": 0
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Creature",
+              "effects": [
+                {
+                  "effect": "modal",
+                  "chooser": "you",
+                  "choose": 1,
+                  "title": "Tap all untapped creatures target player controls, or untap all tapped creatures that player controls",
+                  "modes": [
+                    {
+                      "text": "Tap all untapped creatures that player controls",
+                      "effects": [
+                        {
+                          "effect": "tapAll",
+                          "selector": {
+                            "what": "permanent",
+                            "types": [
+                              "Creature"
+                            ],
+                            "controller": {
+                              "target": 0
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Untap all tapped creatures that player controls",
+                      "effects": [
+                        {
+                          "effect": "untapAll",
+                          "selector": {
+                            "what": "permanent",
+                            "types": [
+                              "Creature"
+                            ],
+                            "controller": {
+                              "target": 0
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Land",
+              "effects": [
+                {
+                  "effect": "modal",
+                  "chooser": "you",
+                  "choose": 1,
+                  "title": "Tap all untapped lands target player controls, or untap all tapped lands that player controls",
+                  "modes": [
+                    {
+                      "text": "Tap all untapped lands that player controls",
+                      "effects": [
+                        {
+                          "effect": "tapAll",
+                          "selector": {
+                            "what": "permanent",
+                            "types": [
+                              "Land"
+                            ],
+                            "controller": {
+                              "target": 0
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Untap all tapped lands that player controls",
+                      "effects": [
+                        {
+                          "effect": "untapAll",
+                          "selector": {
+                            "what": "permanent",
+                            "types": [
+                              "Land"
+                            ],
+                            "controller": {
+                              "target": 0
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

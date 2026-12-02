@@ -68,6 +68,8 @@ export const PRIMITIVES = Object.freeze({
   ]),
   mana: Object.freeze([
     "addMana", "addManaReflected", "tap", "untap", "untapAll", "costReduction", "alternativeCost",
+    /* Card load 1128 R4 (ROB-563): "tap all untapped permanents of the chosen type target player controls" (Turnabout; CR 701.26a). */
+    "tapAll",
   ]),
   life: Object.freeze([
     "gainLife", "loseLife", "dealDamage", "damageEach", "damageAll", "exchangeLife", "fight",
@@ -142,6 +144,13 @@ export const TRIGGER_EVENTS = Object.freeze([
   "transformed",
   /* "When this Class becomes level 2" (CR 716.2a; Caretaker's Talent, Wizard Class; wave 4c). */
   "becomes level",
+  /* "Whenever a spell or ability you control counters a spell" (CR 701.6a, 603.2; Baral, Chief of Compliance; card load
+     1128, ROB-561). */
+  "countered",
+  /* "You may exert this creature as it attacks. When you do, ..." (CR 701.43a; Glorybringer, Combat Celebrant; ROB-559). */
+  "exerted",
+  /* "Whenever this Equipment becomes unattached from a permanent" (CR 701.3d, 603.10a; Grafted Exoskeleton; ROB-566). */
+  "becomes unattached",
   /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
   "becomes untapped",
 ]);

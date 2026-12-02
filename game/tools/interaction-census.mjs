@@ -260,6 +260,8 @@ const isMultiFaced = (def) => ["back", "adventure", "prepare", "layout"].some((k
 
 /** Layer A: the findings for one definition. Each is `{code, detail}`. */
 export function extractionFindings(def, tally = {}) {
+  /* A split card (CR 709.1): its whole has no text of its own, so each half is read against its own text and definition. */
+  if (def.split) return [def.split.left, def.split.right].flatMap((half) => extractionFindings(half, tally));
   const found = [];
   const oracle = oracleFacets(def.oracleText, def.identity?.manaCost ?? "");
   const kept = definitionFacets(def);
@@ -405,7 +407,9 @@ function subjectsOf(def) {
   const out = [];
   const types = def.identity?.types ?? [];
   const cost = def.identity?.manaCost ?? "";
-  if (!types.includes("Land") && cost) out.push({kind: "cast", zone: "hand", cost, label: def.identity.name});
+  /* A split card is cast as each half, by its own cost and name (CR 709.3), never as its whole. */
+  if (def.split) for (const half of [def.split.left, def.split.right]) out.push({kind: "cast", zone: "hand", cost: half.identity.manaCost, label: half.identity.name});
+  else if (!types.includes("Land") && cost) out.push({kind: "cast", zone: "hand", cost, label: def.identity.name});
   (def.abilities ?? []).forEach((ability, i) => {
     if (ability.kind !== "activated" || ability.mana === true || atomsOf(ability).some((c) => c.atom === "loyalty")) return;
     const mana = atomsOf(ability).find((c) => c.atom === "mana");

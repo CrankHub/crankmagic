@@ -3,8 +3,8 @@
 /* THE CARD LOAD OF 2026-11-28, PATH W1-S01 (planeswalkers and multi-face cards; spells, draw, tutors; coin flips, level up):
  * every card the path loaded playable, each through its scenarios, and what the scenarios cannot reach.
  *
- * - The cards are the lane file `docs/engine/card-load-2026-11-28/lane-W1-S01.json`, less the three the path stopped on (each
- *   needs a rule another path owns: STOPPED, below). Each loaded one is a definition every table plays (`tableDefinition`),
+ * - The cards are the lane file `docs/engine/card-load-2026-11-28/lane-W1-S01.json`. The path stopped on three, each for a
+ *   rule it lacked (Baral, Bonus Round, Expansion // Explosion); ROB-560, 561 and 562 built them, so STOPPED, below, is empty. Each loaded one is a definition every table plays (`tableDefinition`),
  *   and each has its scenarios run here on its own, so a change to one shows at once, under the name of the card.
  * - The words the load added are held directly: scry of another player's library (`who`, Jace, the Mind Sculptor's +2: no
  *   scry of the looker's own), a branch on the coin just flipped (`flipsWon`, Ral, Monsoon Mage), a back face's printed
@@ -22,16 +22,17 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
-/* What the path stopped on, each with the rule it needs (the path's report says the same). */
-const STOPPED = ["Baral, Chief of Compliance", "Bonus Round", "Expansion // Explosion"];
+/* What the path stopped on, each with the rule it needs: none since ROB-560, 561 and 562 (split cards; a "counters a spell"
+   trigger; a copy its caster controls). Kept, so a card stopped on again is named here. */
+const STOPPED = [];
 
-/* ---- the list: 22 cards, 19 loaded, every one a definition the table plays ---- */
+/* ---- the list: 22 cards, all 22 loaded, every one a definition the table plays ---- */
 const lane = JSON.parse(readFileSync(new URL("../docs/engine/card-load-2026-11-28/lane-W1-S01.json", import.meta.url), "utf8"));
 const names = lane.cards.map((c) => c.name);
 eq(names.length, 22, "the lane has 22 cards");
 eq(new Set(names).size, 22, "each once");
 const loaded = names.filter((n) => !STOPPED.includes(n));
-eq(loaded.length, 19, "19 loaded, three stopped on");
+eq(loaded.length, 22, "all 22 loaded");
 eq(loaded.filter((n) => !tableDefinition(n)).sort(), [], "every loaded card is a definition the table plays");
 eq(STOPPED.filter((n) => tableDefinition(n)), [], "none of the stopped cards is defined");
 

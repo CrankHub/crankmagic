@@ -201,6 +201,17 @@ export function runResolution(state, rng = null) {
         ...(effect.spendOnly ? {spendOnly: effect.spendOnly} : {})};
       continue;
     }
+    /* "ADD FOUR MANA IN ANY COMBINATION OF COLORS. SPEND THIS MANA ONLY TO CAST DRAGON SPELLS" as a spell resolves (Desolation
+       of Smaug; card load 1128 R4, ROB-565; CR 106.1, 106.4): `anyCombination`, that many mana, the color of each its
+       controller's to say mana by mana (effects/asking.mjs, manaColors) -- of the five, or of the colors it lists ("any
+       combination of {U} and/or {R}") -- and what it may pay for (`spendOnly`) carried to the question, so it is restricted
+       mana as a mana ability's is (rules/restricted-mana.mjs). A mana ability's combination is chosen as it is activated
+       (rules/actions.mjs), never here; one of different colors (`distinct`) is refused by the compiler outside a mana ability. */
+    if (effect?.effect === "addMana" && effect.anyCombination !== undefined && effect.mana === undefined && effect.distinct === undefined) {
+      resolving.queue[0] = {effect: "manaColors", count: Number.isInteger(effect.count) ? effect.count : 1,
+        ...(Array.isArray(effect.anyCombination) ? {colors: [...effect.anyCombination]} : {}), ...(effect.spendOnly ? {spendOnly: effect.spendOnly} : {})};
+      continue;
+    }
     /* "LOOK AT TARGET PLAYER'S HAND" (Gitaxian Probe; CR 701.20e): a look at a hand is shown to its looker while they look,
        and asked of them so they may (effects/asking.mjs, handLook). */
     if (effect?.effect === "peekAndReveal" && effect.zone === "hand") {

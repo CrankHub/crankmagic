@@ -440,6 +440,19 @@ function checkEffect(effect, path, errors) {
   nested.forEach((child, index) => checkEffect(child, `${path}.effects[${index}]`, errors));
 }
 
+/* Every effect of a list as it would resolve, nested ones included -- what composers hold, a branch's ways and a declined
+   sacrifice's -- each with its path. */
+function resolvingEffects(effects, path, out = []) {
+  (Array.isArray(effects) ? effects : []).forEach((effect, index) => {
+    if (!effect || typeof effect !== "object") return;
+    const at = `${path}[${index}]`;
+    out.push([effect, at]);
+    if (COMPOSERS[effect.effect]) resolvingEffects(COMPOSERS[effect.effect](effect), `${at}.effects`, out);
+    for (const key of ["then", "otherwise", "ifNot"]) if (effect.effect !== "branch" || key === "ifNot") resolvingEffects(effect[key], `${at}.${key}`, out);
+  });
+  return out;
+}
+
 function checkSelector(selector, path, errors, {choice = false} = {}) {
   try {
     /* A choice of alternatives ("instant and sorcery spells") where the reader takes one (statics.mjs costReduction):
@@ -606,6 +619,15 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     if (effects.length === 0 && !additionalOnly)
       errors.push({path: `${path}.effects`, message: `A ${ability.kind} ability with no effects is a definition somebody did not finish`});
     effects.forEach((effect, index) => checkEffect(effect, `${path}.effects[${index}]`, errors));
+    /* "Add four mana in any combination of colors" as a spell or a triggered ability resolves (Desolation of Smaug; card load
+       1128 R4, ROB-565; CR 106.1; script/resolution.mjs): its controller choosing each mana's color, of the five or of two or
+       more it lists. "Of different colors" (`distinct`) is a mana ability's alone (rules/actions.mjs): resolving, it would add
+       nothing, so it is refused here, never a no-op. */
+    if (ability.kind === "spell" || ability.kind === "triggered")
+      for (const [effect, at] of resolvingEffects(effects, `${path}.effects`))
+        if (effect.effect === "addMana" && effect.anyCombination !== undefined && (effect.distinct !== undefined || !(effect.anyCombination === true
+          || (Array.isArray(effect.anyCombination) && effect.anyCombination.length >= 2 && effect.anyCombination.every((c) => ["W", "U", "B", "R", "G"].includes(c))))))
+          errors.push({path: `${at}.anyCombination`, message: "Mana in any combination of colors added as it resolves is anyCombination true, or two or more of W, U, B, R and G -- never of different colors (distinct), a mana ability's alone"});
   }
 
   if (ability.kind === "activated" && (ability.cost ?? []).length === 0)
@@ -919,6 +941,23 @@ export function validateScript(script) {
       prepare.abilities.forEach((ability, index) => checkAbility(ability, `prepare.abilities[${index}]`, errors));
     }
     if (script.back !== undefined || script.adventure !== undefined) errors.push({path: "prepare", message: "A card is a preparation card, an adventurer card or a double-faced card: one of them"});
+  }
+
+  /* A SPLIT CARD'S HALVES (CR 709.1; Expansion // Explosion): `left` and `right`, each its own identity, oracle text and
+     abilities, the card's oracle id. One layout per card. */
+  if (script.split !== undefined) {
+    const split = script.split;
+    if (!split || typeof split !== "object") errors.push({path: "split", message: "A split card's halves are `left` and `right`"});
+    else for (const side of ["left", "right"]) {
+      const half = split[side];
+      if (!half || typeof half !== "object" || !Array.isArray(half.abilities)) { errors.push({path: `split.${side}`, message: "A split card's half is an identity and a list of abilities"}); continue; }
+      const before = errors.length;
+      checkIdentity({...half.identity, oracleId: half.identity?.oracleId ?? script.identity?.oracleId}, errors);
+      for (const e of errors.slice(before)) e.path = `split.${side}.${e.path}`;
+      half.abilities.forEach((ability, index) => checkAbility(ability, `split.${side}.abilities[${index}]`, errors));
+    }
+    if (script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined)
+      errors.push({path: "split", message: "A card is a split card, a preparation card, an adventurer card or a double-faced card: one of them"});
   }
 
   return {valid: errors.length === 0, errors};

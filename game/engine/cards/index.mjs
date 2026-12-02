@@ -338,6 +338,10 @@ const TRIGGERS = {
   /* "Whenever you commit a crime" (Bandit's Haul; CR 700.13): a spell, an activated ability or a triggered ability of
      `criminal`'s -- you, opponent or any -- aimed at an opponent of theirs or what is that opponent's (rules/stack.mjs). */
   "crime committed": (t) => ({on: "GameEventCrimeCommitted", criminal: t.criminal ?? "you"}),
+  /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance, Lullmage Mentor; CR 701.6a,
+     603.2): a spell -- a copy too (CR 707.10) -- countered by the effect of a spell or ability `by` you control (rules/
+     trigger.mjs). An opponent's counter is not yours; only "you" is built. */
+  countered: (t) => ((t.by ?? "you") === "you" ? {on: "GameEventSpellResolved", countered: true, by: "you"} : null),
   /* A STATE TRIGGER (CR 603.8): "when this artifact has twenty or more charge counters on it" (Darksteel Reactor) -- `state`, a
      condition of script/condition.mjs's grammar (script/schema.mjs holds it to it), triggering while it holds (rules/trigger.mjs). */
   state: (t) => ({on: "state", state: t.state}),
@@ -397,6 +401,14 @@ const TRIGGERS = {
   blocks: (t) => (ARRIVALS.includes(t.who ?? "self") && [undefined, "attacker"].includes(t.each) && (t.blocked === undefined || t.each === "attacker")
     ? {on: "GameEventBlockersDeclared", who: t.who ?? "self", ...(t.filter ? {filter: t.filter} : {}), ...(t.each === "attacker" ? {eachBlocked: true} : {}),
       ...(t.blocked ? {blocked: t.blocked} : {})} : null),
+  /* "You may exert this creature as it attacks. When you do, ..." (Glorybringer, Combat Celebrant; CR 701.43a, 603.2): this
+     permanent exerted as it attacks (rules/combat.mjs, declareAttacks) -- its own alone. */
+  exerted: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardExerted", who: "self"} : null),
+  /* "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton; CR 701.3d,
+     603.10a): this permanent attached to something and then not -- moved onto another, unattached by a cost or a state-based
+     action (CR 704.5n), or itself gone from the battlefield, which looks back (rules/trigger.mjs) -- about what it was
+     attached to. Its own alone. */
+  "becomes unattached": (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardAttachment", unattached: true, who: "self"} : null),
   /* "When this creature becomes monstrous" (Protector of the Wastes; CR 701.37b): this permanent given the designation
      (effects/attributes.mjs) -- once, since it stays monstrous until it leaves the battlefield. */
   "becomes monstrous": (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardAttribute", attribute: "monstrous", who: "self"} : null),
@@ -1887,6 +1899,18 @@ export function compileScript(script) {
          more than one of it, one color for all. */
       if (effect.effect === "addMana" && effect.oneColor !== undefined && !(effect.oneColor === true && effect.anyColor === true && effect.mana === undefined && effect.count >= 2))
         problems.push("addMana: oneColor is true, beside anyColor and a count of 2 or more -- that many mana, all of one color");
+      /* "Add four mana in any combination of colors" as a spell or an ability on the stack resolves (Desolation of Smaug; card
+         load 1128 R4, ROB-565; CR 106.1; script/resolution.mjs): that many mana -- a whole number or counted -- of the five
+         colors, or of two or more it lists, each mana its controller's choice, and restricted (`spendOnly`) or not; nothing
+         else said of it. A mana ability's combination is chosen as it is activated (manaAbility, rules/actions.mjs), "of
+         different colors" (`distinct`) there alone: anywhere else that shape adds nothing yet, so it is refused, never a no-op. */
+      if (effect.effect === "addMana" && effect.anyCombination !== undefined && !(ability.kind === "activated" && (ability.effects ?? [])[0] === effect
+        && manaAbility(ability, id) && manaAbility(ability, id) !== "unbuilt")
+        && !((effect.anyCombination === true || (Array.isArray(effect.anyCombination) && effect.anyCombination.length >= 2
+          && new Set(effect.anyCombination).size === effect.anyCombination.length && effect.anyCombination.every((c) => ["W", "U", "B", "R", "G"].includes(c))))
+          && (effect.count === undefined || (Number.isInteger(effect.count) && effect.count >= 1) || isCounted(effect.count))
+          && ["mana", "anyColor", "oneColor", "colors", "distinct", "cantSpend", "whenSpent", "untilEndOfCombat", "untilEndOfTurn", "choice", "chosenColor", "reflect", "among", "instead"].every((k) => effect[k] === undefined)))
+        problems.push("addMana: any combination of colors, as it resolves, is anyCombination true or two or more of W, U, B, R and G, a count, and spendOnly at most -- \"of different colors\" (distinct) is a mana ability's alone");
       /* "Add {B} or {G} for each permanent destroyed this way" as a spell resolves (Culling Ritual; script/resolution.mjs): two
          or more of the five colors, each mana one of them as its controller chooses -- plain mana, nothing else said of it. */
       if (effect.effect === "addMana" && effect.colors !== undefined && !(Array.isArray(effect.colors) && effect.colors.length >= 2
@@ -2334,7 +2358,8 @@ export function compileScript(script) {
   if (spell) compileGivenIn(spell.effects, spell.text, problems);
 
   const types = identity.types;
-  if (!spell && types.some((t) => t === "Instant" || t === "Sorcery")) problems.push("an instant or sorcery with no spell ability does nothing");
+  /* A split card's whole is never cast (CR 709.3): its spells are its halves' (below). */
+  if (!spell && script.split === undefined && types.some((t) => t === "Instant" || t === "Sorcery")) problems.push("an instant or sorcery with no spell ability does nothing");
   if (enchant && !(identity.subtypes ?? []).includes("Aura")) problems.push("Enchant on a card that is not an Aura");
   if (enchant && spell) problems.push("an Aura's spell is its Enchant target, and it has no other");
   /* The Aura as a spell: its one target, nothing done as it resolves -- it enters attached (stack.mjs). */
@@ -2508,6 +2533,30 @@ export function compileScript(script) {
     if (types.some((t) => t === "Instant" || t === "Sorcery")) problems.push("a preparation card is a permanent card: only a permanent becomes prepared (CR 722.3a)");
     /* `of`: the card's own name, the only one it has in every zone (CR 722.4) -- what its object is called (state/index.mjs). */
     if (prepared.definition) definition.preparation = {...faceOfDefinition(prepared.definition, names[1]), of: names[0]};
+  }
+  /* A SPLIT CARD (CR 709; Expansion // Explosion, ROB-560): "Left // Right", two halves on one card, each compiled as a card of
+     its own with its own cost, spell and targets, the card's oracle id and color identity both halves' (CR 903.4). Kept with
+     the card (`split`), its whole beside them: which it has is the object's (state/index.mjs) -- the half cast while it is
+     on the stack (709.3), and both halves' combined everywhere else (709.4): the two names, the mana costs added together
+     ({X} as 0, 709.4b), the colors and types of both. The whole is never cast (709.3: a half is chosen), so it has no spell.
+     Fuse (CR 702.102), both halves cast together, is not built. */
+  if (script.split !== undefined) {
+    const names = String(identity.name).split(" // ");
+    const halves = ["left", "right"].map((side) => compileScript({schema: script.schema, identity: {...script.split[side].identity, oracleId: identity.oracleId,
+      colorIdentity: identity.colorIdentity ?? []}, oracleText: script.split[side].oracleText, source: script.source, abilities: script.split[side].abilities}));
+    if (names.length !== 2 || script.split.left.identity?.name !== names[0] || script.split.right.identity?.name !== names[1])
+      problems.push("a split card is named \"Left // Right\", its halves the two names");
+    halves.forEach((half, i) => { for (const problem of half.problems) problems.push(`${["left", "right"][i]} half: ${problem}`); });
+    /* A half is an instant or a sorcery whose spell is all it does: a half's other abilities (a permanent half, aftermath's
+       cast from the graveyard, CR 702.127) are not built. */
+    for (const half of halves) if (half.definition && (!half.definition.spell || half.definition.abilities.length || !half.definition.types.every((t) => t === "Instant" || t === "Sorcery")))
+      problems.push("a split card's half is an instant or a sorcery whose spell is all it has; any other half is not built");
+    if (spell || abilities.length) problems.push("a split card's whole has no spell or ability of its own: each is a half's");
+    if (halves.every((half) => half.definition)) {
+      const [left, right] = halves.map((half, i) => faceOfDefinition(half.definition, names[i]));
+      definition.manaCost = `${left.manaCost ?? ""}${right.manaCost ?? ""}`;
+      definition.split = {whole: faceOfDefinition(definition, identity.name), left, right};
+    }
   }
   return {definition: problems.length ? null : definition, problems: [...new Set(problems)]};
 }

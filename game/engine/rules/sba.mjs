@@ -343,6 +343,10 @@ export function checkStateBasedActions(state) {
            its owner's graveyard by the check above, as an Aura attached to nothing (CR 704.5m). */
         && !protectedFrom(state, {card: object.attachedTo}, id)) continue;
       if (host) host.attachments = (host.attachments ?? []).filter((a) => a !== id);
+      /* Said, off what (CR 701.3d): "whenever this Equipment becomes unattached from a permanent, sacrifice that permanent"
+         (Grafted Exoskeleton; rules/trigger.mjs) -- one still here that is no longer a creature, or one gone (CR 400.7: nothing
+         then to sacrifice). */
+      events.push(event("GameEventCardAttachment", state, {card: cardRef(state, id), attachedTo: null, from: host ? cardRef(state, object.attachedTo) : {cardId: object.attachedTo}}));
       object.attachedTo = null;
       acted = true;
     }

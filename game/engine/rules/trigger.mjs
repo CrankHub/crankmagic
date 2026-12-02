@@ -202,6 +202,14 @@ function subjects(state, event, condition, sourceId, controller) {
     const criminal = fields.player?.playerId;
     return whoseIs(condition.criminal ?? "you", criminal, controller) ? [{player: criminal}] : [];
   }
+  /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance; CR 701.6a, 603.2): a spell --
+     not an ability (CR 701.6b) -- countered by an effect of one `by` controls: only a counter names who countered it
+     (effects/zones.mjs, counterSpell). A spell that resolves, one that can't be countered, and one that fails to resolve for
+     want of a legal target (CR 608.2b) were not countered. */
+  if (condition.on === "GameEventSpellResolved") {
+    if (fields.kind !== "spell") return [];
+    return whoseIs(condition.by ?? "you", fields.counteredBy, controller) ? [{}] : [];
+  }
   /* "Whenever you proliferate" (CR 701.34a): who did. */
   if (condition.on === "GameEventProliferate") {
     const proliferator = fields.player?.playerId;
@@ -367,6 +375,12 @@ function subjects(state, event, condition, sourceId, controller) {
     return [...new Set(blocks.map((b) => b.card.cardId))].map((card) => ({card, player: attacking}));
   }
   /* "When this creature becomes monstrous" (CR 701.37b): this permanent given that designation (effects/attributes.mjs). */
+  /* "When you exert it" (Glorybringer; CR 701.43a): this permanent, exerted -- about it and the player who exerted it. */
+  if (condition.on === "GameEventCardExerted") return fields.card?.cardId === sourceId ? [{card: sourceId, player: fields.player?.playerId}] : [];
+  /* "Whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; CR 701.3d): this one moved off what it
+     was attached to (`from`), about that permanent -- "sacrifice that permanent". Its own departure is read below, looking back. */
+  if (condition.on === "GameEventCardAttachment" && condition.unattached)
+    return fields.card?.cardId === sourceId && fields.from?.cardId !== undefined ? [{card: fields.from.cardId}] : [];
   if (condition.on === "GameEventCardAttribute") {
     if (fields.attribute !== condition.attribute || fields.value !== true) return [];
     if (condition.who === "self" && fields.card?.cardId !== sourceId) return [];
@@ -1089,11 +1103,17 @@ export function collectTriggers(state, events) {
         if (ability.kind !== "triggered" || !ability.trigger) continue;
         /* At its Class level as it last was (CR 716.2a, 603.10a). */
         if (Number.isInteger(ability.level) && (gone.level ?? 1) < ability.level) continue;
-        if (!matches(state, event, ability.trigger, gone.cardId, gone.controller)) continue;
+        /* "Whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; CR 603.10a, 701.3d): an Equipment
+           leaving the battlefield attached to something becomes unattached from it, and its own departure, looked back on, is
+           that -- about what it was attached to, as it last existed. */
+        const unattachedByLeaving = ability.trigger.unattached === true && event.data.fields.leftBehind?.cardId === gone.cardId
+          && gone.attachedTo !== null && gone.attachedTo !== undefined;
+        if (!unattachedByLeaving && !matches(state, event, ability.trigger, gone.cardId, gone.controller)) continue;
         /* Its condition as it last was, too (CR 603.10a; script/condition.mjs): the mode a Siege chose; "when this creature
            dies, if it had a -1/-1 counter on it" (Retched Wretch), its intervening "if" asked as it triggers (CR 603.4) -- the
            object is gone, and only the snapshot knows -- and about what left, as that last existed too (leftAs). */
-        const about = {...(event.data?.fields?.becomes !== undefined ? {card: event.data.fields.becomes} : {}), ...leftAs(event.data?.fields ?? {})};
+        const about = unattachedByLeaving ? {card: gone.attachedTo}
+          : {...(event.data?.fields?.becomes !== undefined ? {card: event.data.fields.becomes} : {}), ...leftAs(event.data?.fields ?? {})};
         if (!conditionHolds(state, ability.condition, {controller: gone.controller, source: gone.cardId, about, lastKnown: gone})) continue;
         /* Dying with the rest, it sees them all (CR 603.10a) -- once, for "one or more". */
         if (ability.trigger.batch && joined(`${gone.cardId}:${ability.id}`, about)) continue;

@@ -641,7 +641,8 @@ Tier 0 (the seven decks), grouped, with the Forge ruler in parentheses only to s
   revealed: a land to its hand, else a +1/+1 counter and the card may go to the graveyard, CR 701.44; a Map token's;
   Train E, 2026-10-12), `rearrangeTop` (the top N cards of a library looked at and put back in any order, the looker's
   choice; Ponder, Sensei's Divining Top; wave 4b, 2026-10-12).
-- Mana and cost: `addMana`, `addManaReflected`, `tap`, `untap`, `untapAll`, `costReduction`, `alternativeCost`.
+- Mana and cost: `addMana`, `addManaReflected`, `tap`, `untap`, `untapAll`, `tapAll` (every untapped permanent a selector
+  matches tapped, CR 701.26a; Turnabout, card load 1128 R4, 2026-12-01), `costReduction`, `alternativeCost`.
 - Life and damage: `gainLife`, `loseLife`, `dealDamage`, `damageEach`, `damageAll`, `exchangeLife`, `fight`.
 - Counters: `putCounter`, `putCounterAll`, `removeCounter`, `proliferate`, `multiplyCounters`, `moveCounters`,
   `replaceCounters`, `amass`, `poison` (a player's poison counters; added in M4 phase 3, batch 64), `winGame` ("you win

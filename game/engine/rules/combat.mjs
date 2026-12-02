@@ -51,12 +51,12 @@
  * file marks damage and destroys nothing.
  */
 
-import {cardsIn, recordUse, shownName, eventCard} from "../state/index.mjs";
+import {cardsIn, recordUse, usesThisTurn, shownName, eventCard} from "../state/index.mjs";
 import {applyReplacements, hitKey, damageChoicesPossible} from "./replacement.mjs";
 import {runFollowUps} from "../script/effects/index.mjs";
 import {powerOf, toughnessOf, typesOf, keywordsOf, controllerOf, abilitiesOf, deriving, subtypesOf, everyCreatureTypeOf, characteristicsOf} from "./layers.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
-import {givePoison, changeLife, infects, addCounters, damagePermanent} from "../script/effects/resources.mjs";
+import {givePoison, changeLife, infects, addCounters, damagePermanent, recordExcess, excessOf} from "../script/effects/resources.mjs";
 import {summoningSick} from "../keywords/timing.mjs";
 import {combatDamageOf, ruleChanged, attackTax, blockTax, goadersOf, mustAttackOf, mustAttackPlaneswalkers, cantAttack as restricted, cantGainLife, lifeGained, attackerCaps, defenderLifted, attacksEachCombat, blocksAllowed} from "./statics.mjs";
 import {paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits} from "./mana.mjs";
@@ -387,8 +387,15 @@ export const attackers = {
     return picked;
   },
 
-  /* The attack made: what it costs paid, then the attackers declared. */
+  /* The attack made: which attackers are exerted, what it costs paid, then the attackers declared. */
   payAndAttack(state, awaiting, picked, events) {
+    /* "YOU MAY EXERT THIS CREATURE AS IT ATTACKS" (Glorybringer, Combat Celebrant; CR 701.43a, 701.43d, 508.1): chosen by the
+       attacking player as the attack is declared -- each attacker that may be exerted, exerted or not, their choice and never
+       the engine's (AGENTS.md, "Decisions inside the game belong to the players"). Asked once; the answer rides on `picked`. */
+    if (picked.some((o) => o.exert === undefined && mayExert(state, o.cardId))) {
+      state.awaiting = {kind: "exert-attackers", player: awaiting.player, picked: picked.map(attackRecord)};
+      return events;
+    }
     /* CR 508.1h-j: what attacking costs (Propaganda), paid now -- from the pool and the player's plain mana sources, as an
        "unless" cost is -- or this is not an attack that can be declared. The attackers are tapped first (508.1f), so none
        of them pays unless it has vigilance. Which mana pays is the player's when the ways to pay differ (CR 508.1i). */
@@ -397,12 +404,30 @@ export const attackers = {
       const units = taxUnits(state, awaiting.player, picked);
       if (units.length < tax) throw new Error(`Those attackers cost {${tax}} to attack with, more than can be paid`);
       if (paymentIsAChoice(units, tax)) {
-        state.awaiting = {kind: "attack-tax", player: awaiting.player, tax, picked: picked.map(({cardId, defenderId, planeswalkerId}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {})}))};
+        state.awaiting = {kind: "attack-tax", player: awaiting.player, tax, picked: picked.map(({cardId, defenderId, planeswalkerId, exert}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {}),
+          /* And whether it is exerted (above), answered before the tax is asked. */
+          ...(exert === true ? {exert: true} : {})}))};
         return events;
       }
       events.push(...payWithUnits(state, awaiting.player, units, units.slice(0, tax).map((_, i) => i), tax));
     }
     return declareAttacks(state, awaiting.player, picked, events);
+  },
+
+  /* The exert question (payAndAttack): which of the attackers that may be exerted are -- none, some or all of them. */
+  exertChoice(state, awaiting) {
+    const options = awaiting.picked.filter((o) => o.exert === undefined && mayExert(state, o.cardId))
+      .map((o, index) => ({index, label: `Exert ${shownName(state.objects[o.cardId])}`, cardId: o.cardId}));
+    return {id: `exert-attackers:${state.turn}:${awaiting.player}`, title: "Exert as it attacks? An exerted creature won't untap during your next untap step",
+      mode: "many", min: 0, max: options.length, options};
+  },
+  /* Answered: those chosen are exerted, the rest are not, and the attack goes on. */
+  exert(state, awaiting, indices) {
+    const choice = attackers.exertChoice(state, awaiting);
+    if (indices.some((i) => !choice.options[i]) || new Set(indices).size !== indices.length) throw new Error("Invalid selection");
+    const chosen = new Set(indices.map((i) => choice.options[i].cardId));
+    const picked = awaiting.picked.map((o) => ({...o, exert: chosen.has(o.cardId)}));
+    return attackers.payAndAttack(state, awaiting, picked, []);
   },
 
   /* The attack tax's question, when the ways to pay it differ: which mana pays. */
@@ -415,6 +440,19 @@ export const attackers = {
     return declareAttacks(state, awaiting.player, awaiting.picked, events);
   },
 };
+
+/* What a declared attack is, kept while the exert question waits: the creature, and whom or what it attacks. */
+const attackRecord = ({cardId, defenderId, planeswalkerId, battleId}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {}),
+  ...(battleId !== undefined ? {battleId} : {})});
+
+/* WHETHER THIS CREATURE MAY BE EXERTED AS IT ATTACKS (Glorybringer, Combat Celebrant; CR 701.43d): a static `exert-as-attacks`
+   of its own, as it now is (rules/layers.mjs: one that has lost its abilities can't). "If this creature hasn't been exerted
+   this turn" (Combat Celebrant; `notExertedThisTurn`): not once it has been, in an earlier combat this turn (declareAttacks
+   counts it). An object can be exerted only on the battlefield (CR 701.43c); an attacker is. */
+export function mayExert(state, id) {
+  return abilitiesOf(state, id).some((a) => a.kind === "static" && a.rule === "exert-as-attacks"
+    && !(a.notExertedThisTurn === true && usesThisTurn(state, id, "exerted") > 0));
+}
 
 /* What can pay an attack tax: the player's pool and plain sources, less the attackers, which are tapped by attacking --
    all but one with vigilance (CR 508.1f, 702.20b). */
@@ -475,6 +513,16 @@ function declareAttacks(state, player, picked, events) {
     if (hasNow(state, attack.attacker, "Vigilance")) continue;
     object.tapped = true;
     events.push(event("GameEventCardTapped", state, {card: cardRef(state, attack.attacker), tapped: true}));
+  }
+
+  /* EXERTED AS IT ATTACKS (CR 701.43a; payAndAttack): it won't untap during its controller's next untap step -- the land's
+     exert's term (`exerted`, Arena of Glory; rules/turn.mjs) -- counted for "if this creature hasn't been exerted this turn"
+     (mayExert), and said, for "when you do" (GameEventCardExerted; cards/index.mjs `exerted`, rules/trigger.mjs). */
+  for (const o of picked) {
+    if (o.exert !== true) continue;
+    state.objects[o.cardId].exerted = player;
+    recordUse(state, o.cardId, "exerted");
+    events.push(event("GameEventCardExerted", state, {card: cardRef(state, o.cardId), player: {playerId: player}}));
   }
 
   events.push(event("GameEventAttackersDeclared", state, {
@@ -993,6 +1041,10 @@ export const combatDamage = {
         const toxic = abilitiesOf(state, hit.source).filter((a) => a.kind === "static" && a.rule === "toxic").reduce((n, a) => n + (a.amount ?? 0), 0);
         if (toxic > 0) events.push(...givePoison(state, hit.toPlayer, toxic, putter));
       } else {
+        /* Excess damage to a creature or planeswalker, kept for the turn on its controller (Rith, Liberated Primeval; CR 120.4a,
+           120.10; effects/resources.mjs, recordExcess): read before it is dealt, as a spell's is -- all of this step's combat
+           damage is dealt at once (CR 510.2), so what one hit marked counts toward lethal for the next to the same creature. */
+        recordExcess(state, hit.toCard, excessOf(state, hit.toCard, hit.amount, state.objects[hit.source] ? hit.source : null));
         damagePermanent(state, hit.toCard, hit.amount, events, {infect, by: state.objects[hit.source] ? controllerOf(state, hit.source) : null});
         /* CR 704.5h: the mark that makes state-based actions destroy it whatever its toughness. */
         markDeathtouch(state, hit.source, hit.toCard);

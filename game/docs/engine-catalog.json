@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2062,
+  "defined": 2064,
   "provisional": 0,
-  "everyRule": 2932
+  "everyRule": 2936
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -3208,10 +3208,10 @@
   },
   "Effects": {
    "tally": {
-    "built": 79,
+    "built": 80,
     "partial": 2,
     "named": 1,
-    "missing": 110
+    "missing": 109
    },
    "entries": [
     {
@@ -4298,13 +4298,13 @@
      "kind": "effect",
      "rule": null,
      "name": "TapAll",
-     "engine": null,
-     "status": "missing",
+     "engine": "tapAll",
+     "status": "built",
      "forge": "TapAll",
      "top": 2,
      "all": 73,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "effect",
@@ -5522,10 +5522,10 @@
   },
   "Triggers": {
    "tally": {
-    "built": 26,
+    "built": 27,
     "partial": 4,
     "named": 1,
-    "missing": 107
+    "missing": 106
    },
    "entries": [
     {
@@ -6048,13 +6048,13 @@
      "kind": "trigger",
      "rule": null,
      "name": "Countered",
-     "engine": null,
-     "status": "missing",
+     "engine": "countered",
+     "status": "built",
      "forge": "Countered",
      "top": 1,
      "all": 4,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "trigger",
@@ -7515,8 +7515,8 @@
      "forge": "OptionalAttackCost",
      "top": 1,
      "all": 28,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "static",
