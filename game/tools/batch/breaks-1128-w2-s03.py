@@ -70,12 +70,12 @@ BREAKS = [
      'if (ability.apply.loyaltyAbilitiesOf !== true)'),
     # His +1: a hand and the battlefield, no search -- a card must be chosen, and with none nobody is asked.
     ('choice of hand and battlefield', ASKING,
-     ' || (zones !== null && !zones.includes("library"));',
-     ';'),
+     'const faceUp = ownZones || among',
+     'const faceUp = among'),
     # A permanent among them is said to be on the battlefield.
     ('on the battlefield label', ASKING,
-     'label: object?.zone === "battlefield" ? `${option.label}, on the battlefield` : `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};',
-     'label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};'),
+     '        if (awaiting.zones && object?.zone === "battlefield") return {...option, label: `${option.label}, on the battlefield`};\n',
+     ''),
     # His -8: "that player" in what a condition looks for is the opponent the repetition is about.
     ('present that player', CONDITION,
      '{controller, source, ...(about ? {about} : {})})) continue;',
