@@ -1,0 +1,308 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S01",
+ "theme": "graveyard & recursion + tokens, counters, sacrifice",
+ "label": "Card load 2026-11-28, W2-S01: graveyard & recursion + tokens, counters, sacrifice",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Mikaeus, the Unhallowed",
+   "tier": "T3",
+   "band": "C",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [
+    "intimidate"
+   ],
+   "gaps": [
+    "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)",
+    "Whenever a Human deals damage to you, destroy it.",
+    "Other non-Human creatures you control get +1/+1 and have undying. (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)"
+   ]
+  },
+  {
+   "name": "Nim Deathmantle",
+   "tier": "T3",
+   "band": "C",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [
+    "intimidate"
+   ],
+   "gaps": [
+    "Equipped creature gets +2/+2, has intimidate, and is a black Zombie. (A creature with intimidate can't be blocked except by artifact creatures and/or creatures that share a color with it.)",
+    "Whenever a nontoken creature is put into your graveyard from the battlefield, you may pay {4}.",
+    "If you do, return that card to the battlefield and attach this Equipment to it."
+   ]
+  },
+  {
+   "name": "Damage Control Crew",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters",
+    "choose one —",
+    "• Repair — Return target card with mana value 4 or greater from your graveyard to your hand.",
+    "• Impound — Exile target artifact or enchantment."
+   ]
+  },
+  {
+   "name": "Epic Experiment",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Exile the top X cards of your library.",
+    "You may cast instant and sorcery spells with mana value X or less from among them without paying their mana costs.",
+    "Then put all cards exiled this way that weren't cast into your graveyard."
+   ]
+  },
+  {
+   "name": "Genesis Wave",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Reveal the top X cards of your library.",
+    "You may put any number of permanent cards with mana value X or less from among them onto the battlefield.",
+    "Then put all cards revealed this way that weren't put onto the battlefield into your graveyard."
+   ]
+  },
+  {
+   "name": "Meren of Clan Nel Toth",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another creature you control dies, you get an experience counter.",
+    "At the beginning of your end step, choose target creature card in your graveyard.",
+    "If that card's mana value is less than or equal to the number of experience counters you have, return it to the battlefield.",
+    "Otherwise, put it into your hand."
+   ]
+  },
+  {
+   "name": "Silvan Reveler",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "If you discard a land card this way, put it from your graveyard onto the battlefield tapped.",
+    "Landfall — Whenever a land you control enters, you may pay {1}{G}{U}.",
+    "If you do, return this card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Worm Harvest",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [
+    "retrace"
+   ],
+   "gaps": [
+    "Create a 1/1 black and green Worm creature token for each land card in your graveyard.",
+    "Retrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)"
+   ]
+  },
+  {
+   "name": "Basri's Lieutenant",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever this creature or another creature you control dies, if it had a +1/+1 counter on it, create a 2/2 white Knight creature token with vigilance."
+   ]
+  },
+  {
+   "name": "Chromatic Star",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}, {T}, Sacrifice this artifact: Add one mana of any color.",
+    "When this artifact is put into a graveyard from the battlefield, draw a card."
+   ]
+  },
+  {
+   "name": "Crested Sunmare",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Other Horses you control have indestructible.",
+    "At the beginning of each end step, if you gained life this turn, create a 5/5 white Horse creature token."
+   ]
+  },
+  {
+   "name": "Cruel Truths",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Surveil 2, then draw two cards."
+   ]
+  },
+  {
+   "name": "Deeproot Wayfinder",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever this creature deals combat damage to a player or battle, surveil 1, then you may return a land card from your graveyard to the battlefield tapped. (To surveil 1, look at the top card of your library. You may put that card into your graveyard.)"
+   ]
+  },
+  {
+   "name": "Deploy to the Front",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Create X 1/1 white Soldier creature tokens, where X is the number of creatures on the battlefield."
+   ]
+  },
+  {
+   "name": "Emmara, Soul of the Accord",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever Emmara becomes tapped, create a 1/1 white Soldier creature token with lifelink."
+   ]
+  },
+  {
+   "name": "Finale of Glory",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "If X is 10 or more, also create X 4/4 white Angel creature tokens with flying and vigilance."
+   ]
+  },
+  {
+   "name": "Feather, the Redeemed",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast an instant or sorcery spell that targets a creature you control, exile that card instead of putting it into your graveyard as it resolves.",
+    "If you do, return it to your hand at the beginning of the next end step."
+   ]
+  },
+  {
+   "name": "Fiend Hunter",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may exile another target creature."
+   ]
+  },
+  {
+   "name": "Jarad's Orders",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Search your library for up to two creature cards and reveal them.",
+    "Put one into your hand and the other into your graveyard."
+   ]
+  },
+  {
+   "name": "Leonin Relic-Warder",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may exile target artifact or enchantment."
+   ]
+  },
+  {
+   "name": "Nissa, Ascended Animist",
+   "tier": "T4",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Create an X/X green Phyrexian Horror creature token, where X is Nissa's loyalty.",
+    "−7: Until end of turn, creatures you control get +1/+1 for each Forest you control and gain trample."
+   ]
+  },
+  {
+   "name": "Oath of Ajani",
+   "tier": "T4",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Oath of Ajani enters, put a +1/+1 counter on each creature you control."
+   ]
+  },
+  {
+   "name": "Oath of Gideon",
+   "tier": "T4",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Oath of Gideon enters, create two 1/1 white Kor Ally creature tokens.",
+    "Each planeswalker you control enters with an additional loyalty counter on it."
+   ]
+  },
+  {
+   "name": "Primal Amulet // Primal Wellspring",
+   "tier": "T4",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  }
+ ],
+ "review": []
+}
