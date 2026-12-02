@@ -68,6 +68,8 @@ export const PRIMITIVES = Object.freeze({
   ]),
   mana: Object.freeze([
     "addMana", "addManaReflected", "tap", "untap", "untapAll", "costReduction", "alternativeCost",
+    /* Card load 1128 R4 (ROB-563): "tap all untapped permanents of the chosen type target player controls" (Turnabout; CR 701.26a). */
+    "tapAll",
   ]),
   life: Object.freeze([
     "gainLife", "loseLife", "dealDamage", "damageEach", "damageAll", "exchangeLife", "fight",

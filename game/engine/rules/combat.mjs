@@ -56,7 +56,7 @@ import {applyReplacements, hitKey, damageChoicesPossible} from "./replacement.mj
 import {runFollowUps} from "../script/effects/index.mjs";
 import {powerOf, toughnessOf, typesOf, keywordsOf, controllerOf, abilitiesOf, deriving, subtypesOf, everyCreatureTypeOf, characteristicsOf} from "./layers.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
-import {givePoison, changeLife, infects, addCounters, damagePermanent} from "../script/effects/resources.mjs";
+import {givePoison, changeLife, infects, addCounters, damagePermanent, recordExcess, excessOf} from "../script/effects/resources.mjs";
 import {summoningSick} from "../keywords/timing.mjs";
 import {combatDamageOf, ruleChanged, attackTax, blockTax, goadersOf, mustAttackOf, mustAttackPlaneswalkers, cantAttack as restricted, cantGainLife, lifeGained, attackerCaps, defenderLifted, attacksEachCombat, blocksAllowed} from "./statics.mjs";
 import {paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits} from "./mana.mjs";
@@ -1041,6 +1041,10 @@ export const combatDamage = {
         const toxic = abilitiesOf(state, hit.source).filter((a) => a.kind === "static" && a.rule === "toxic").reduce((n, a) => n + (a.amount ?? 0), 0);
         if (toxic > 0) events.push(...givePoison(state, hit.toPlayer, toxic, putter));
       } else {
+        /* Excess damage to a creature or planeswalker, kept for the turn on its controller (Rith, Liberated Primeval; CR 120.4a,
+           120.10; effects/resources.mjs, recordExcess): read before it is dealt, as a spell's is -- all of this step's combat
+           damage is dealt at once (CR 510.2), so what one hit marked counts toward lethal for the next to the same creature. */
+        recordExcess(state, hit.toCard, excessOf(state, hit.toCard, hit.amount, state.objects[hit.source] ? hit.source : null));
         damagePermanent(state, hit.toCard, hit.amount, events, {infect, by: state.objects[hit.source] ? controllerOf(state, hit.source) : null});
         /* CR 704.5h: the mark that makes state-based actions destroy it whatever its toughness. */
         markDeathtouch(state, hit.source, hit.toCard);

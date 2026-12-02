@@ -440,6 +440,19 @@ function checkEffect(effect, path, errors) {
   nested.forEach((child, index) => checkEffect(child, `${path}.effects[${index}]`, errors));
 }
 
+/* Every effect of a list as it would resolve, nested ones included -- what composers hold, a branch's ways and a declined
+   sacrifice's -- each with its path. */
+function resolvingEffects(effects, path, out = []) {
+  (Array.isArray(effects) ? effects : []).forEach((effect, index) => {
+    if (!effect || typeof effect !== "object") return;
+    const at = `${path}[${index}]`;
+    out.push([effect, at]);
+    if (COMPOSERS[effect.effect]) resolvingEffects(COMPOSERS[effect.effect](effect), `${at}.effects`, out);
+    for (const key of ["then", "otherwise", "ifNot"]) if (effect.effect !== "branch" || key === "ifNot") resolvingEffects(effect[key], `${at}.${key}`, out);
+  });
+  return out;
+}
+
 function checkSelector(selector, path, errors, {choice = false} = {}) {
   try {
     /* A choice of alternatives ("instant and sorcery spells") where the reader takes one (statics.mjs costReduction):
@@ -606,6 +619,15 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     if (effects.length === 0 && !additionalOnly)
       errors.push({path: `${path}.effects`, message: `A ${ability.kind} ability with no effects is a definition somebody did not finish`});
     effects.forEach((effect, index) => checkEffect(effect, `${path}.effects[${index}]`, errors));
+    /* "Add four mana in any combination of colors" as a spell or a triggered ability resolves (Desolation of Smaug; card load
+       1128 R4, ROB-565; CR 106.1; script/resolution.mjs): its controller choosing each mana's color, of the five or of two or
+       more it lists. "Of different colors" (`distinct`) is a mana ability's alone (rules/actions.mjs): resolving, it would add
+       nothing, so it is refused here, never a no-op. */
+    if (ability.kind === "spell" || ability.kind === "triggered")
+      for (const [effect, at] of resolvingEffects(effects, `${path}.effects`))
+        if (effect.effect === "addMana" && effect.anyCombination !== undefined && (effect.distinct !== undefined || !(effect.anyCombination === true
+          || (Array.isArray(effect.anyCombination) && effect.anyCombination.length >= 2 && effect.anyCombination.every((c) => ["W", "U", "B", "R", "G"].includes(c))))))
+          errors.push({path: `${at}.anyCombination`, message: "Mana in any combination of colors added as it resolves is anyCombination true, or two or more of W, U, B, R and G -- never of different colors (distinct), a mana ability's alone"});
   }
 
   if (ability.kind === "activated" && (ability.cost ?? []).length === 0)

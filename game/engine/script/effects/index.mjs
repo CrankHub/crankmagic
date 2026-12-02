@@ -31,7 +31,7 @@ import {conditionHolds} from "../condition.mjs";
 import {controllerOf, typesOf} from "../../rules/layers.mjs";
 import {moveZone, moveZoneAll, draw, destroy, destroyAll, mill, counterSpell, sacrificeAll, digUntil, peekAndReveal, shuffle, exileUntil, mayPlay, manifest} from "./zones.mjs";
 import {
-  addMana, tap, untap, untapAll, gainLife, loseLife, dealDamage,
+  addMana, tap, untap, untapAll, tapAll, gainLife, loseLife, dealDamage,
   putCounter, putCounterAll, removeCounter, proliferate, damageAll, fight, poison, winGame, loseGame, multiplyCounters,
   exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin,
 } from "./resources.mjs";
@@ -167,6 +167,8 @@ export const EFFECTS = Object.freeze({
   /* Past the twenty-five, by what blocks the seven decks next (docs/engine/coverage.md): a board wipe, and mill. */
   destroyAll, mill,
   addMana, tap, untap, untapAll, gainLife, loseLife, dealDamage,
+  /* Card load 1128 R4 (ROB-563): "tap all untapped permanents of the chosen type target player controls" (Turnabout; CR 701.26a). */
+  tapAll,
   putCounter, putCounterAll, removeCounter, proliferate,
   /* The live-game plan of 2026-10-04: "double the number of each kind of counter" (Deepglow Skate). */
   multiplyCounters,
