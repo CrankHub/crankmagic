@@ -1,7 +1,90 @@
 {
   "schema": "CrankCardScenarios@1",
   "card": "Hornet Queen",
+  "fixtures": {
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    }
+  },
   "scenarios": [
+    {
+      "name": "Maya's 5/5 Giant attacks Rob and Hornet Queen blocks it: deathtouch kills the Giant, and the Queen dies too",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Hornet Queen"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Giant"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "attack": [
+            "Giant"
+          ],
+          "at": "Rob"
+        },
+        {
+          "block": [
+            [
+              "Hornet Queen",
+              "Giant"
+            ]
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Giant"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Hornet Queen"
+          ]
+        },
+        {
+          "seat": 0,
+          "life": 40
+        }
+      ]
+    },
     {
       "name": "Cast from untapped lands (the table's way): Hornet Queen is offered and resolves",
       "pooledTaps": true,

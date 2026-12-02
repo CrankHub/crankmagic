@@ -15,7 +15,9 @@
       "Shapeshifter"
     ],
     "manaCost": "{4}{G}",
-    "colors": null,
+    "colors": [
+      "G"
+    ],
     "colorIdentity": [
       "G"
     ],
@@ -41,7 +43,9 @@
         "Adventure"
       ],
       "manaCost": "{1}{G}",
-      "colors": null,
+      "colors": [
+        "G"
+      ],
       "power": null,
       "toughness": null
     },

@@ -24,12 +24,12 @@
   "abilities": [
     {
       "kind": "keyword",
-      "text": "Flying",
+      "text": "Flying, deathtouch",
       "keyword": "flying"
     },
     {
       "kind": "keyword",
-      "text": "Deathtouch",
+      "text": "Flying, deathtouch",
       "keyword": "deathtouch"
     },
     {
