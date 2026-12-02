@@ -1118,6 +1118,9 @@ export function counterSpell(state, params, context) {
     events.push(event("GameEventSpellResolved", state, {
       stackId: entry.stackId, abilityId: entry.abilityId, playerId: entry.playerId,
       kind: entry.kind, countered: true, hasFizzled: false,
+      /* Who countered it: the controller of the spell or ability whose effect this is (CR 701.6a) -- "whenever a spell or
+         ability you control counters a spell" (Baral, Chief of Compliance, Lullmage Mentor; rules/trigger.mjs). */
+      counteredBy: context?.controller,
     }));
   }
   if (params.remember) context.remembered = moved;

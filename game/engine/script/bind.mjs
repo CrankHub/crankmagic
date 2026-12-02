@@ -631,7 +631,8 @@ export function rememberNow(effects, context, {keepThat = false, state = null} =
   let own = false;
   return walkEffects(effects, (effect) => {
     const kept = {};
-    if (keepThat) for (const key of ["targets", "spells", "who", "toPlayer", "chooser"])
+    /* `controller`: "that player copies it" (Bonus Round; CR 707.10c), the caster the event is about. */
+    if (keepThat) for (const key of ["targets", "spells", "who", "toPlayer", "chooser", "controller"])
       if (["that card", "that player", "that card's controller"].includes(effect[key])) kept[key] = effect[key];
     if (own && effect.targets === "remembered") kept.targets = "remembered";
     if (effect.remember === true) own = true;

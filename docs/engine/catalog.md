@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,062 defined and playable today; 2,932 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,063 defined and playable today; 2,933 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -21,7 +21,7 @@ many most-played cards need it among other missing things; **Alone** how many it
 | Keyword abilities (CR 702) | 194 | 87 | 0 | 17 | 90 |
 | Keyword actions (CR 701) | 70 | 22 | 5 | 1 | 42 |
 | Effects | 192 | 79 | 2 | 1 | 110 |
-| Triggers | 138 | 26 | 4 | 1 | 107 |
+| Triggers | 138 | 27 | 4 | 1 | 106 |
 | Static abilities | 77 | 14 | 2 | 0 | 61 |
 | Replacement effects | 34 | 0 | 6 | 0 | 28 |
 | Costs | 26 | 5 | 2 | 10 | 9 |
@@ -570,7 +570,7 @@ The things that alone hold back the most of the most-played cards.
 | Proliferate | proliferated | built | 1 | 6 | 0 | 0 |
 | SpellAbilityCast | — | missing | 1 | 6 | 1 | 0 |
 | AbilityTriggered | — | missing | 1 | 4 | 1 | 1 |
-| Countered | — | missing | 1 | 4 | 1 | 1 |
+| Countered | countered | built | 1 | 4 | 0 | 0 |
 | Exiled | exiled | built | 1 | 3 | 0 | 0 |
 | LifeLostAll | — | missing | 1 | 2 | 1 | 1 |
 | MilledOnce | — | missing | 1 | 2 | 1 | 1 |

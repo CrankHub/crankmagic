@@ -24,8 +24,6 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* ---- the nine stopped on, each with the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
-  "Baral, Chief of Compliance": {tier: "T1", rule: "a trigger on \"a spell or ability you control counters a spell\" (CR 701.5a, 603.2)"},
-  "Bonus Round": {tier: "T1", rule: "a spell copy controlled, and its targets chosen anew, by the triggering spell's caster (CR 707.10c)"},
   "Expansion // Explosion": {tier: "T1", rule: "split cards, either half or both cast (CR 709), with the copy of a spell Expansion makes"},
   "Turnabout": {tier: "T1", rule: "a tapAll effect primitive over a chosen type, tap or untap (CR 701.26a)"},
   "Combat Celebrant": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},

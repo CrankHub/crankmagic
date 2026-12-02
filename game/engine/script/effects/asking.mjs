@@ -1696,6 +1696,10 @@ function retargetOptions(state, question, {withOthers = false} = {}) {
 }
 export const copySpell = {
   open(state, params, context) {
+    /* "That player copies it and may choose new targets for the copy" (Bonus Round; CR 707.10, 707.10c): `controller`, the
+       player the trigger is about (script/bind.mjs), controls the copies and chooses their targets -- not this ability's
+       controller. Done as that player's. */
+    if (params.controller !== undefined) return copySpell.open(state, {...params, controller: undefined}, {...context, controller: params.controller});
     /* Or a spell or ability by its stack entry (`stack`: "copy target triggered ability you control", Strionic Resonator;
        "target instant spell, sorcery spell, activated ability, or triggered ability", Return the Favor): an ability's copy is
        an ability (rules/stack.mjs, pushAbilityCopy), a spell's a spell. */

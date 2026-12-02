@@ -202,6 +202,14 @@ function subjects(state, event, condition, sourceId, controller) {
     const criminal = fields.player?.playerId;
     return whoseIs(condition.criminal ?? "you", criminal, controller) ? [{player: criminal}] : [];
   }
+  /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance; CR 701.6a, 603.2): a spell --
+     not an ability (CR 701.6b) -- countered by an effect of one `by` controls: only a counter names who countered it
+     (effects/zones.mjs, counterSpell). A spell that resolves, one that can't be countered, and one that fails to resolve for
+     want of a legal target (CR 608.2b) were not countered. */
+  if (condition.on === "GameEventSpellResolved") {
+    if (fields.kind !== "spell") return [];
+    return whoseIs(condition.by ?? "you", fields.counteredBy, controller) ? [{}] : [];
+  }
   /* "Whenever you proliferate" (CR 701.34a): who did. */
   if (condition.on === "GameEventProliferate") {
     const proliferator = fields.player?.playerId;
