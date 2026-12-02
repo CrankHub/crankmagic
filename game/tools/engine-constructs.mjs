@@ -45,6 +45,9 @@ export const FORGE_API = {
   Manifest: "manifest",
   /* ManaReflected ("any color that a land an opponent controls could produce", batch 50): addMana's reflect and among. */
   Mana: "addMana", ManaReflected: "addMana", Tap: "tap", Untap: "untap", UntapAll: "untapAll",
+  /* TapAll ("tap all untapped permanents of the chosen type target player controls", Turnabout; ROB-563): tapAll, every
+     permanent a selector fits tapped, as untapAll untaps them (script/effects/resources.mjs). */
+  TapAll: "tapAll",
   ReduceCost: "costReduction", AlternativeCost: "alternativeCost",
   GainLife: "gainLife", LoseLife: "loseLife", DealDamage: "dealDamage", EachDamage: "damageEach",
   DamageAll: "damageAll", ExchangeLifeVariant: "exchangeLife", Fight: "fight",

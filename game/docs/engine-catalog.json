@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2063,
+  "defined": 2064,
   "provisional": 0,
-  "everyRule": 2933
+  "everyRule": 2936
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -3208,10 +3208,10 @@
   },
   "Effects": {
    "tally": {
-    "built": 79,
+    "built": 80,
     "partial": 2,
     "named": 1,
-    "missing": 110
+    "missing": 109
    },
    "entries": [
     {
@@ -4298,13 +4298,13 @@
      "kind": "effect",
      "rule": null,
      "name": "TapAll",
-     "engine": null,
-     "status": "missing",
+     "engine": "tapAll",
+     "status": "built",
      "forge": "TapAll",
      "top": 2,
      "all": 73,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "effect",

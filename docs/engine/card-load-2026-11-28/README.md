@@ -30,13 +30,14 @@ listed with the rule it needs, so the suite fails the day one is loaded without 
 | In the oracle data | 43 | 51 | 94 |
 | Compiler candidates, promoted after review | 0 | 2 | 2 |
 | Written by hand | 39 | 44 | 83 |
-| **Loaded here** | **39** | **46** | **85** |
-| Stopped on | 4 | 5 | 9 |
+| Loaded at first (main `4d1a5605`) | 39 | 46 | 85 |
+| Stopped on, then built (ROB-559 to ROB-566) | 4 | 5 | 9 |
+| **Loaded** | **43** | **51** | **94** |
 
-Measured on the merged tree with `node --stack-size=4000 tools/library-engine-index.mjs --check-lane` for each lane: S01
-19 of 22 final, S02 23 of 23, S03 21 of 24, S04 22 of 25.
+Measured with `node --stack-size=4000 tools/library-engine-index.mjs --check-lane` for each lane: at the first merge S01
+19 of 22 final, S02 23 of 23, S03 21 of 24, S04 22 of 25; with the stopped rules built, 22/22, 23/23, 24/24, 25/25.
 
-| Group | Theme | Cards | Loaded | Stopped on | Branch |
+| Group | Theme | Cards | Loaded at first | Stopped on, then built | Branch |
 | --- | --- | ---: | ---: | --- | --- |
 | W1-S01 | planeswalkers & multi-face; spells, draw, tutors | 22 | 19 | Baral, Chief of Compliance; Bonus Round; Expansion // Explosion | `claude/engine-load-1128-w1-s01` |
 | W1-S02 | stack, copies, counters, control; lands & mana | 23 (2 promoted) | 23 | — | `claude/engine-load-1128-w1-s02` |
@@ -94,20 +95,25 @@ No new effect primitive, so the count in `tests/engine-vocabulary.mjs` and `docs
 `vocabulary.mjs` gains the keywords `buyback` and `splice`; §12.2's keyword list is tier 0's and is not extended by
 loads (as retrace, spree and boast before them).
 
-## Wave 1: stopped on, and the rule each needs
+## Wave 1: stopped on, then built
 
-Each is listed in `docs/engine/gameplay-gaps-2026-10-21.md` §8 and filed in Linear as one issue per missing rule.
+Nine cards were stopped on at the first merge (CrankHub/crankmagic#1041, main `4d1a5605`), each for a rule the engine
+lacked. One issue per rule was filed and built on its own branch, and the four were integrated as one:
 
-| Card | Tier | The rule it needs |
-| --- | --- | --- |
-| Baral, Chief of Compliance | T1 | A trigger on "a spell or ability you control counters a spell" (CR 701.5a, 603.2) |
-| Bonus Round | T1 | A spell copy controlled, and retargeted, by the triggering spell's caster (CR 707.10c) |
-| Expansion // Explosion | T1 | Split cards (CR 709), with Expansion's spell copy |
-| Turnabout | T1 | A `tapAll` effect primitive over a chosen type, tap or untap (CR 701.26a) |
-| Combat Celebrant; Glorybringer | T2 | Exert as it attacks, with its "when you do" trigger (CR 701.43a) |
-| Rith, Liberated Primeval | T2 | A turn-long record of excess damage dealt to an opponent's creature or planeswalker (CR 120.4a) |
-| Desolation of Smaug | T2 | A resolving spell adding mana in any combination of colors, its player choosing (CR 106.1); today a spell compiles it to a silent no-op |
-| Grafted Exoskeleton | T2 | A "becomes unattached" trigger that looks back, the Equipment leaving included (CR 603.10a) |
+| Card | Tier | The rule | Issue | Where |
+| --- | --- | --- | --- | --- |
+| Baral, Chief of Compliance | T1 | Trigger `countered`: "a spell or ability you control counters a spell" (CR 701.6a, 603.2); Forge's `Countered` now maps | ROB-561 | `rules/trigger.mjs`, `vocabulary.mjs`, `game/tools/engine-constructs.mjs` |
+| Bonus Round | T1 | `copySpell` with a `controller`: the copy is the triggering spell's caster's, its targets theirs to choose (CR 707.10c) | ROB-562 | `script/effects/zones.mjs`, `script/bind.mjs` |
+| Expansion // Explosion | T1 | Split cards: each half its own cast and offer, the whole card's facts off the stack (CR 709.3, 709.4). Fuse is not built | ROB-560 | `cards/compile.mjs`, `cards/index.mjs`, `rules/actions.mjs`, `state/index.mjs` |
+| Turnabout | T1 | Effect primitive `tapAll`, every permanent a selector fits (CR 701.26a); the vocabulary's count 100 to 101 | ROB-563 | `script/effects/resources.mjs`, `vocabulary.mjs`, PLAN.md §12.2 |
+| Combat Celebrant; Glorybringer | T2 | Exert as it attacks: the `exert-attackers` question at declare attackers, trigger `exerted`, its untap skipped (CR 701.43a) | ROB-559 | `rules/combat.mjs`, `rules/trigger.mjs`, `rules/turn.mjs` |
+| Rith, Liberated Primeval | T2 | Excess damage dealt this turn to an opponent's creature or planeswalker, recorded (CR 120.4a) | ROB-564 | `rules/combat.mjs`, `rules/turn.mjs`, `script/condition.mjs` |
+| Desolation of Smaug | T2 | A resolving spell's `addMana` `anyCombination`, each mana's color asked; the shapes not built are refused, not compiled to nothing (CR 106.1) | ROB-565 | `script/resolution.mjs`, `script/schema.mjs` |
+| Grafted Exoskeleton | T2 | Trigger `becomes unattached`, looking back, the state-based unattach included (CR 701.3d, 603.10a) | ROB-566 | `rules/trigger.mjs`, `rules/sba.mjs` |
+
+Each rule has its suite (`tests/engine-load-1128-r1.mjs`, `engine-split-cards.mjs`, `engine-load-1128-r3.mjs`,
+`engine-load-1128-r4.mjs`) and its breaks file (`game/tools/batch/breaks-rules-1128-r1.py` … `-r4.py`).
+`tests/engine-handoff-load-1128-w1.mjs` keeps its STOPPED list, now empty.
 
 ## Wave 1: ignores, named
 

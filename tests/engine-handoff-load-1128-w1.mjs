@@ -4,12 +4,14 @@
  * fa7091a2 did not play (T1, the six S0x decks: 43 of 428; T2, D1-D8, C0, S0, G0, G0x, G9: 51 of 481).
  *
  * - The four lane files `docs/engine/card-load-2026-11-28/lane-W1-S0N.json` hold the list, each card with its tier, band and
- *   group. 85 are definitions every table plays (`tableDefinition`), each with its scenarios run here, under its own name.
- * - Nine were stopped on: each needs a rule the engine does not have yet, named below with its CR. They are held here as
- *   known-not-final, so the test passes while they are missing and fails the day one is loaded without being moved to the
- *   loaded list (or the day a loaded card stops playing).
- * - Each group's own suite (tests/engine-card-load-1128-w1-s01, engine-load-1128-w1-s02, -w1s03, -w1s04) holds its rules'
- *   guards; this one holds the wave whole, on the merged tree.
+ *   group. All 94 are definitions every table plays (`tableDefinition`), each with its scenarios run here, under its own name.
+ * - Nine were stopped on at first (main 4d1a5605, 85 of 94), each for a rule the engine lacked: ROB-559 to ROB-566 built
+ *   them (exert as it attacks; split cards; a "counters a spell" trigger; a copy its caster controls; tapAll; excess damage
+ *   this turn; mana in any combination of colors; a look-back "becomes unattached"). STOPPED is kept, empty, so a card
+ *   stopped on again is listed here with its rule rather than dropped from the count.
+ * - Each group's own suite (tests/engine-card-load-1128-w1-s01, engine-load-1128-w1-s02, -w1s03, -w1s04) and each rule's
+ *   (engine-load-1128-r1, engine-split-cards, engine-load-1128-r3, engine-load-1128-r4) holds its rules' guards; this one
+ *   holds the wave whole, on the merged tree.
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -22,7 +24,7 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
-/* ---- the nine stopped on, each with the rule it needs (known-not-final) ---- */
+/* ---- the cards stopped on, each with the rule it needs (known-not-final): none since ROB-559 to ROB-566 ---- */
 const STOPPED = Object.freeze({
 });
 
@@ -54,10 +56,10 @@ for (const [name, {tier}] of Object.entries(STOPPED)) {
   ok(!tableDefinition(resolved[name]), `${name}: still not played -- if it is loaded now, move it from STOPPED to the loaded cards`);
 }
 
-/* ---- the 85 loaded: each a definition every table plays ---- */
+/* ---- the 94 loaded: each a definition every table plays ---- */
 const loaded = cards.filter((c) => !STOPPED[c.name]);
-eq(loaded.length, 85, "85 of 94 loaded");
-eq(["T1", "T2"].map((t) => loaded.filter((c) => c.tier === t).length), [39, 46], "39 of Tier 1, 46 of Tier 2 (2 promoted)");
+eq(loaded.length, 94, "94 of 94 loaded");
+eq(["T1", "T2"].map((t) => loaded.filter((c) => c.tier === t).length), [43, 51], "all 43 of Tier 1, all 51 of Tier 2 (2 promoted)");
 eq(loaded.filter((c) => !tableDefinition(resolved[c.name])).map((c) => c.name), [], "every loaded card is a definition the table plays");
 
 /* ---- each loaded card's scenarios, run ---- */
@@ -72,4 +74,4 @@ for (const file of files) {
   for (const scenario of file.scenarios) { runScenario(scenario, index.definition, file.fixtures ?? {}); checks += 1; }
 }
 
-console.log(`engine-handoff-load-1128-w1: ${checks} checks passed (85 of 94 loaded, 9 known-not-final)`);
+console.log(`engine-handoff-load-1128-w1: ${checks} checks passed (94 of 94 loaded, ${Object.keys(STOPPED).length} known-not-final)`);
