@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 179 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -117,6 +117,7 @@ export const TOKEN_ART = Object.freeze({
   "Mowu|Creature|Dog|G|3|3|": {"scryfallId":"5868190d-18f6-43b6-af83-9e0ef585687d","oracleId":"78ef9d88-f629-4db4-95dd-f8ab7985dade"},
   "Mutagen|Artifact|Mutagen||||": {"scryfallId":"6559c423-449c-4e8e-8384-3ce78183e317","oracleId":"4c1e395a-94c0-4e83-a621-b3387bfebbdf"},
   "Myr|Artifact Creature|Myr||1|1|": {"scryfallId":"e41f83c6-c20f-455a-b630-5fad99fa54ad","oracleId":"bf690282-125f-431c-a363-39f6772324c8"},
+  "New Planet|Land|Planet||||": {"scryfallId":"21d855f7-fd5c-4eb4-b997-a905849806b9","oracleId":"d01f45d8-36ae-49c4-9f1c-ba9bce6da2bc"},
   "Ninja Turtle Spirit|Creature|Ninja Spirit Turtle|W|1|1|": {"scryfallId":"98c32288-8676-44d0-b480-7eddcac1a0e4","oracleId":"a0578589-0c68-4024-943d-42066dad4ff3"},
   "Ninja|Creature|Ninja|B|1|1|": {"scryfallId":"a7b76498-d696-40d1-b7c7-91657525b44f","oracleId":"640ee47b-ed18-424b-9e04-e03ec031ba66"},
   "Ninja|Creature|Ninja|U|2|1|": {"scryfallId":"aeec04b1-475c-4e55-b72f-327ea5258146","oracleId":"2589ab29-8c24-4e8e-80a6-b697df27d350"},
