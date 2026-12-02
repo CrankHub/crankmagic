@@ -538,7 +538,7 @@ export function emblem(state, params, context) {
   const players = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
   return players.map((player) => {
     const id = addObject(state, {card: named ? `${named} emblem` : "Emblem", emblem: true, owner: player, controller: player,
-      abilities: structuredClone(params.abilities ?? [])}, "command", player);
+      abilities: params.abilities ?? []}, "command", player);
     return event("GameEventEmblemCreated", state, {player: {playerId: player, name: state.players[player].name}, card: cardRef(state, id)});
   });
 }
