@@ -150,7 +150,10 @@ const LAST_KNOWN_KEYS = ["what", "types", "subtypes", "supertypes", "nonTypes", 
   /* `manaValue` (Vindictive Triumph: "if that permanent's mana value was 3 or less"): its mana value as it last existed, at most
      `max` (rules/layers.mjs, lastKnown). */
   "manaValue",
-  "keywords", "counters", "colors"];
+  "keywords", "counters", "colors",
+  /* `owner` (Nether Traitor: "whenever another creature is put into YOUR graveyard from the battlefield"): whose card it is --
+     a permanent leaving the battlefield goes to its owner's graveyard (CR 404.2, 400.3), read as it last existed (CR 603.10a). */
+  "owner"];
 export function matchesLastKnown(selector, lki, context = {}) {
   if (!lki) return false;
   const s = selector ?? {};
@@ -167,6 +170,8 @@ export function matchesLastKnown(selector, lki, context = {}) {
   if (s.supertypes && !s.supertypes.every((t) => (lki.supertypes ?? []).includes(t))) return false;
   if (s.controller === "you" && lki.controller !== context.controller) return false;
   if (s.controller === "opponent" && lki.controller === context.controller) return false;
+  if (s.owner === "you" && lki.owner !== context.controller) return false;
+  if (s.owner === "opponent" && lki.owner === context.controller) return false;
   if (s.token !== undefined && (lki.token === true) !== s.token) return false;
   if (s.attacking !== undefined) {
     if (s.attacking !== true) throw new Error("A filter on something that has left the battlefield can say attacking: true -- it was attacking as it left");

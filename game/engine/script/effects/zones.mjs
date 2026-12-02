@@ -656,7 +656,9 @@ export function moveZoneAll(state, params, context, rng = null) {
     const controller = state.objects[id]?.zone === "battlefield" ? controllerOf(state, id) : null;
     /* "... can't cause you to ... exile creature tokens you control" (The Master, Multiplied): a trigger's exile of one does nothing. */
     if (params.to === "exile" && controller !== null && triggerRemovalBlocked(state, id, "exile")) continue;
-    const moved = moveOne(state, id, params.to ?? "graveyard", events, {tapped: params.tapped === true, controller: under});
+    /* "Return all artifact and enchantment cards from all graveyards to the battlefield" (Open the Vaults; CR 303.4f): entering
+       together, an Aura among them enchants none of the others -- `notOnto`, what this move has put there so far. */
+    const moved = moveOne(state, id, params.to ?? "graveyard", events, {tapped: params.tapped === true, controller: under, notOnto: arrivedAll});
     if (moved !== null) { arrivedAll.push(moved); if (controller !== null) was[moved] = controller; }
   }
   for (const id of exchanged) moveOne(state, id, params.selector.zone, events);
