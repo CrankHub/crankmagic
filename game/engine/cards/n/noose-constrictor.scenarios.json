@@ -1,0 +1,192 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Noose Constrictor",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Discard a card twice: a 4/4 until end of turn, both cards in the graveyard; a 2/2 again next turn",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Noose Constrictor"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Noose Constrictor"
+              },
+              "count": 2
+            }
+          ]
+        },
+        {
+          "activate": "Noose Constrictor",
+          "discard": "Bear"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Noose Constrictor",
+          "discard": "Wastes"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Noose Constrictor",
+                "power": 4,
+                "toughness": 4
+              }
+            },
+            {
+              "seat": 0,
+              "zone": "graveyard",
+              "cards": [
+                "Bear",
+                "Wastes"
+              ]
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Noose Constrictor",
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "An empty hand: nothing to discard, so it is not offered (CR 118.3)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Noose Constrictor"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Noose Constrictor"
+          },
+          "count": 0
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Noose Constrictor",
+            "has": [
+              "Reach"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered once, a 2/2 with reach",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Noose Constrictor"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Noose Constrictor"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Noose Constrictor"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Noose Constrictor",
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ],
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    }
+  ]
+}
