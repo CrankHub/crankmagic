@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 184 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -87,6 +87,7 @@ export const TOKEN_ART = Object.freeze({
   "Heartwood|Artifact|Heartwood|GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Heartwood|Artifact||GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Hero|Creature|Hero|W|3|2|vigilance": {"scryfallId":"e4a64831-eec5-4fc9-8904-19523af3ca42","oracleId":"24141a1f-a678-4daf-b9c6-328504b530f6"},
+  "Horse|Creature|Horse|W|5|5|": {"scryfallId":"f3dd4d92-6471-4f4b-9c70-cbd2196e8c7b","oracleId":"e8ca1b87-27c4-41a7-ba45-ee1873712019"},
   "Human Soldier|Creature|Human Soldier|W|1|1|": {"scryfallId":"6007af81-4541-4b55-90ea-03d365362ae5","oracleId":"a4095286-d51b-4527-b6ce-23aa539fc23a"},
   "Human Wizard|Creature|Human Wizard|U|1|1|": {"scryfallId":"547ba2bc-2520-4d79-b9c9-a17f921df1bd","oracleId":"9a84c6f8-537c-430d-95b6-f19a86f74f45"},
   "Human|Creature|Human|R|1|1|": {"scryfallId":"5806617d-a621-434a-a2aa-756144efb67b","oracleId":"44a4a06e-762a-41ab-a38f-56ed0f0bc21e"},
@@ -103,8 +104,10 @@ export const TOKEN_ART = Object.freeze({
   "Jace|Planeswalker|Jace|U|||": {"scryfallId":"8d1e424f-6407-4f8c-bed2-eaf148237c81","oracleId":"a6a09b69-dd86-4fda-8971-b77a2a4abddb"},
   "Kithkin|Creature|Kithkin|GW|1|1|": {"scryfallId":"2ed11e1b-2289-48d2-8d96-ee7e590ecfd4","oracleId":"199a2ccc-f3e3-405e-a0eb-a97b964918d2"},
   "Knight|Creature|Knight|W|2|2|": {"scryfallId":"a7758a0b-9e85-4b4a-bf1c-ffcc6761dbad","oracleId":"750266b3-412e-443c-892d-ce60ad919d74"},
+  "Knight|Creature|Knight|W|2|2|vigilance": {"scryfallId":"f4035134-a162-4651-86c5-ae006b6e0e20","oracleId":"340aaeb6-cd18-4908-9729-8c53ab02c6f8"},
   "Kobolds of Kher Keep|Creature|Kobold|R|0|1|": {"scryfallId":"d0d630b2-1e42-4cf7-bfa1-36d5c135877b","oracleId":"6790eb4e-f6ed-44f5-85f1-bd7e167b828c"},
   "Koma's Coil|Creature|Serpent|U|3|3|": {"scryfallId":"cef25434-cd23-4dcf-b77e-36e648a8de23","oracleId":"3e8443aa-7c50-4776-8e8c-eea82c7da0f1"},
+  "Kor Ally|Creature|Ally Kor|W|1|1|": {"scryfallId":"2e820517-9895-47ba-a9d7-11ed807dcc6d","oracleId":"df5630cc-9b85-4761-af90-4f5c9d902127"},
   "Lander|Artifact|Lander||||": {"scryfallId":"85ef1950-219f-401b-8ff5-914f9aaec122","oracleId":"d7b177cf-59fd-44dc-9c56-1c4bcacb8468"},
   "Leviathan|Creature|Leviathan|U|8|8|hexproof": {"scryfallId":"a4339d5a-7c07-4326-b0e6-d2519332803d","oracleId":"7aca8155-f42b-44f5-b27d-ca083f28faba"},
   "Lizard|Creature|Lizard|R|8|8|": {"scryfallId":"70345006-5cde-44f8-ab66-9d8163d4c4f6","oracleId":"49db8af8-de3b-4503-acc6-04cac2f87a2e"},
@@ -126,6 +129,7 @@ export const TOKEN_ART = Object.freeze({
   "Phyrexian Goblin|Creature|Goblin Phyrexian|R|1|1|": {"scryfallId":"01e437a1-6d74-4006-8598-06284444c837","oracleId":"b43340e3-bb76-4501-8db2-040b7cae33b7"},
   "Phyrexian Goblin|Creature|Goblin Phyrexian|R|1|1|haste": {"scryfallId":"01e437a1-6d74-4006-8598-06284444c837","oracleId":"b43340e3-bb76-4501-8db2-040b7cae33b7"},
   "Phyrexian Golem|Artifact Creature|Golem Phyrexian||3|3|": {"scryfallId":"46161339-7173-4265-9691-106be5536b2d","oracleId":"2dc8033c-8ad9-4888-8705-efeda938ebf0"},
+  "Phyrexian Horror|Creature|Horror Phyrexian|G|X|X|": {"scryfallId":"1f5fc2cb-a172-418a-a0f3-1a63a5f1aa2c","oracleId":"ccaaaaf6-2e86-41d6-b9d4-4e32fa16ff5b"},
   "Phyrexian Horror|Creature|Horror Phyrexian|R|X|1|haste,trample": {"scryfallId":"da13c90f-9ed2-4262-88e2-17daa294537b","oracleId":"2f73890d-7832-4e02-95a7-f66b9ead7203"},
   "Phyrexian Mite|Artifact Creature|Mite Phyrexian||1|1|toxic": {"scryfallId":"e9c68c64-f3b9-45b7-83d1-bd1439a49942","oracleId":"2667d723-01c8-4ea3-ac17-cedb3b842c3b"},
   "Pilot|Creature|Pilot||1|1|": {"scryfallId":"8672d795-04f9-4089-9c92-6d6ff628da12","oracleId":"36a21469-6134-497d-9796-95454415a068"},
@@ -152,6 +156,7 @@ export const TOKEN_ART = Object.freeze({
   "Soldier|Artifact Creature|Soldier||1|1|": {"scryfallId":"a35d32fd-8dd5-41eb-a75f-3c9bc45b23bb","oracleId":"0410f6f6-88f6-48e2-b301-7660c86317a1"},
   "Soldier|Creature|Soldier|W|1|1|": {"scryfallId":"a58c2fc3-c07f-4f06-a9d5-1d0fe3dbde1f","oracleId":"eac25f12-6459-438c-a09e-93e23d2cf80d"},
   "Soldier|Creature|Soldier|W|1|1|lifelink": {"scryfallId":"20a9bda0-5673-4071-9201-83670a317f8a","oracleId":"a5ab7f2d-a434-4342-a178-754bdd0181b6"},
+  "Soldier|Creature|Soldier|W|2|2|vigilance": {"scryfallId":"f1684175-6e03-4934-92e3-e2a32725f7f9","oracleId":"01e023e5-38bc-4203-aecb-6b2de54b03ea"},
   "Spider|Creature|Spider|G|1|2|reach": {"scryfallId":"5547973c-b0df-4103-a657-ac20611bd600","oracleId":"bd386399-69f0-4653-96a1-fd05b8fd148c"},
   "Spider|Creature|Spider|G|2|2|reach": {"scryfallId":"4f8852eb-1318-40c2-aa2a-8c0e830cca71","oracleId":"0c60a894-a724-4653-8f94-ff150466b1de"},
   "Spirit Cleric|Creature|Cleric Spirit|W|0|0|": {"scryfallId":"5212bae5-d768-45ab-aba8-94c4f9fabc79","oracleId":"506f77ae-ad5c-42c1-aacb-8db5630aedd7"},
@@ -180,6 +185,7 @@ export const TOKEN_ART = Object.freeze({
   "Warrior|Creature|Warrior|W|1|1|vigilance": {"scryfallId":"7728b4ea-4288-4699-b45f-21beb327d4ce","oracleId":"4bd91cb2-be86-4950-8b84-7b330a8a61b9"},
   "Wolf|Creature|Wolf|B|1|1|deathtouch": {"scryfallId":"f5561f57-34e2-4c01-8094-0ecb101c7fa1","oracleId":"1aca703e-7083-4bab-a8ac-cb024a8404a1"},
   "Wolf|Creature|Wolf|G|2|2|": {"scryfallId":"e07312b9-f3c1-4e36-88fc-b29cde581eb6","oracleId":"b2224843-8274-4872-a7ca-2adf69cc066b"},
+  "Worm|Creature|Worm|BG|1|1|": {"scryfallId":"9f5ddcda-dcf0-468d-a5db-011e1b6ccab1","oracleId":"318d6000-b6e0-4ef0-ad58-d470f4a271e6"},
   "Wurm|Creature|Wurm|G|5|5|": {"scryfallId":"6476a5e8-938d-4ca8-bb45-725ab1bd4a38","oracleId":"1adf3c28-58c0-4239-ba4a-c53d345709b4"},
   "Wurm|Creature|Wurm|G|6|6|": {"scryfallId":"afcaaab8-47be-43a7-a6cf-dea6dedece0e","oracleId":"46a55586-cc9a-443c-b458-e628afc3c587"},
   "Zombie Knight|Creature|Knight Zombie|B|2|2|menace": {"scryfallId":"af43624d-90ae-4350-9fce-ca1c5a4cf4ff","oracleId":"68a1cfb5-89d8-478c-b6e8-0706677f3217"},
