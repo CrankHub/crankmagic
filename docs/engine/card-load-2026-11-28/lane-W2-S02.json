@@ -1,0 +1,307 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S02",
+ "theme": "planeswalkers & multi-face + graveyard & recursion",
+ "label": "Card load 2026-11-28, W2-S02: planeswalkers & multi-face + graveyard & recursion",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Chandra, Torch of Defiance",
+   "tier": "T3",
+   "band": "C",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Exile the top card of your library.",
+    "You may cast that card.",
+    "If you don't, Chandra deals 2 damage to each opponent.",
+    "+1: Add {R}{R}.",
+    "−3: Chandra deals 4 damage to target creature.",
+    "−7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\""
+   ]
+  },
+  {
+   "name": "Wrenn and Seven",
+   "tier": "T3",
+   "band": "C",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Reveal the top four cards of your library.",
+    "Put all land cards revealed this way into your hand and the rest into your graveyard.",
+    "0: Put any number of land cards from your hand onto the battlefield tapped.",
+    "−3: Create a green Treefolk creature token with reach and \"This token's power and toughness are each equal to the number of lands you control.\"",
+    "−8: Return all permanent cards from your graveyard to your hand.",
+    "You get an emblem with \"You have no maximum hand size.\""
+   ]
+  },
+  {
+   "name": "Garruk, Cursed Huntsman",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "0: Create two 2/2 black and green Wolf creature tokens with \"When this token dies, put a loyalty counter on each Garruk you control.\"",
+    "−3: Destroy target creature.",
+    "Draw a card."
+   ]
+  },
+  {
+   "name": "Jace, Wielder of Mysteries",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Target player mills two cards.",
+    "Draw a card.",
+    "−8: Draw seven cards.",
+    "Then if your library has no cards in it, you win the game."
+   ]
+  },
+  {
+   "name": "Liliana of the Veil",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Each player discards a card.",
+    "−2: Target player sacrifices a creature.",
+    "−6: Separate all permanents target player controls into two piles.",
+    "That player sacrifices all permanents in the pile of their choice."
+   ]
+  },
+  {
+   "name": "Saheeli, Sublime Artificer",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast a noncreature spell, create a 1/1 colorless Servo artifact creature token.",
+    "−2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it's an artifact in addition to its other types."
+   ]
+  },
+  {
+   "name": "Tamiyo, Collector of Tales",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents.",
+    "+1: Choose a nonland card name, then reveal the top four cards of your library.",
+    "Put all cards with the chosen name from among them into your hand and the rest into your graveyard.",
+    "−3: Return target card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Venser, the Sojourner",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+2: Exile target permanent you own.",
+    "Return it to the battlefield under your control at the beginning of the next end step.",
+    "−1: Creatures can't be blocked this turn.",
+    "−8: You get an emblem with \"Whenever you cast a spell, exile target permanent.\""
+   ]
+  },
+  {
+   "name": "Beorn, Reluctant Host // Till and Tend",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Duskwatch Recruiter",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Elspeth, Knight-Errant",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Target creature gets +3/+3 and gains flying until end of turn.",
+    "−8: You get an emblem with \"Artifacts, creatures, enchantments, and lands you control have indestructible.\""
+   ]
+  },
+  {
+   "name": "Fighter Class",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Futurist Forge",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{3}{U}, Sacrifice this artifact: Draw two cards."
+   ]
+  },
+  {
+   "name": "Henchbots",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, exile target tapped creature an opponent controls until this creature leaves the battlefield."
+   ]
+  },
+  {
+   "name": "Hoarding Dragon",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may search your library for an artifact card, exile it, then shuffle.",
+    "When this creature dies, you may put the exiled card into its owner's hand."
+   ]
+  },
+  {
+   "name": "Hornet Queen",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, create four 1/1 green Insect creature tokens with flying and deathtouch."
+   ]
+  },
+  {
+   "name": "Kitsune's Technique",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Sneak {1}{U} (You may cast this spell for {1}{U} if you also return an unblocked attacker you control to hand during the declare blockers step.)",
+    "Target opponent mills half their library, rounded up."
+   ]
+  },
+  {
+   "name": "Lady Octopus, Inspired Inventor",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you draw your first or second card each turn, put an ingenuity counter on Lady Octopus.",
+    "{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady Octopus without paying its mana cost."
+   ]
+  },
+  {
+   "name": "Lord of Extinction",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Lord of Extinction's power and toughness are each equal to the number of cards in all graveyards."
+   ]
+  },
+  {
+   "name": "Mikey & Leo, Chaos & Order",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you put a counter on a creature you control, draw a card.",
+    "This ability triggers only once each turn."
+   ]
+  },
+  {
+   "name": "Metalwork Colossus",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "This spell costs {X} less to cast, where X is the total mana value of noncreature artifacts you control.",
+    "Sacrifice two artifacts: Return this card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Myr Moonvessel",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature dies, add {C}."
+   ]
+  },
+  {
+   "name": "Protean Hulk",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature dies, search your library for any number of creature cards with total mana value 6 or less, put them onto the battlefield, then shuffle."
+   ]
+  },
+  {
+   "name": "Salvager of Ruin",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Sacrifice this creature: Choose target permanent card in your graveyard that was put there from the battlefield this turn.",
+    "Return it to your hand."
+   ]
+  }
+ ],
+ "review": []
+}
