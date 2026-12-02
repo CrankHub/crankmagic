@@ -1896,7 +1896,9 @@ export function compileScript(script) {
       /* "This mana can't be spent to cast spells from your hand" (Heartwood Crafter; rules/restricted-mana.mjs): in the pool,
          the one thing it can't pay for said -- spells cast from its controller's hand -- and with no restriction or rider
          besides, nor kept until end of combat, nor of one color chosen as it resolves (neither carries it yet). */
-      if (effect.effect === "addMana" && effect.cantSpend !== undefined && !(JSON.stringify(effect.cantSpend) === '{"castFrom":"hand"}' && effect.spendOnly === undefined && effect.whenSpent === undefined
+      /* Or "can't be spent to cast a nonartifact spell" (Hydraulic Helper; card load 1128 W2-S05): spells a selector fits. */
+      const cantSpendSpell = effect.cantSpend && typeof effect.cantSpend === "object" && Object.keys(effect.cantSpend).length === 1 && effect.cantSpend.spell && typeof effect.cantSpend.spell === "object";
+      if (effect.effect === "addMana" && effect.cantSpend !== undefined && !((JSON.stringify(effect.cantSpend) === '{"castFrom":"hand"}' || cantSpendSpell) && effect.spendOnly === undefined && effect.whenSpent === undefined
         && effect.untilEndOfCombat === undefined && effect.oneColor === undefined))
         problems.push('addMana: mana that can\'t be spent on some things says cantSpend {castFrom: "hand"}, spells cast from its controller\'s hand, with no spending restriction, rider, untilEndOfCombat or oneColor besides');
       /* Mana kept until end of combat (firebending): plain mana; restricted mana kept so is not built. */

@@ -217,7 +217,14 @@ function checkEffect(effect, path, errors) {
   /* "Can't cast spells with the same name as that creature" (Reflector Mage): which name, and whose -- both, or it forbids
      nothing it could say. */
   /* Or every spell (`allSpells`, Conduit of Worlds's "you can't cast additional spells this turn"), never beside a name. */
-  if (name === "effectUntil" && effect.rule === "cant-cast" && effect.fromAnywhereButHand === undefined && ((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined
+  /* Or the spells a selector fits: "your opponents can't cast noncreature spells this turn" (Ranger-Captain of Eos; card load 1128
+     W2-S05), never beside a name, allSpells or fromAnywhereButHand. */
+  if (name === "effectUntil" && effect.rule === "cant-cast" && effect.spells !== undefined) {
+    if (effect.named !== undefined || effect.allSpells !== undefined || effect.fromAnywhereButHand !== undefined || effect.who === undefined)
+      errors.push({path, message: "A cast forbidden for a while of the spells a selector fits (`spells`) names no name, allSpells or fromAnywhereButHand beside it, and the players (`who`)"});
+    checkSelector(effect.spells, `${path}.spells`, errors);
+  }
+  if (name === "effectUntil" && effect.spells === undefined && effect.rule === "cant-cast" && effect.fromAnywhereButHand === undefined && ((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined
     || (effect.allSpells !== undefined && effect.allSpells !== true)))
     errors.push({path, message: "A cast forbidden for a while names the spells (`named`) or forbids every one (`allSpells: true`), and the players (`who`)"});
   /* Or every spell from anywhere but a hand (`fromAnywhereButHand: true`, Avatar's Wrath), never beside a name or allSpells. */

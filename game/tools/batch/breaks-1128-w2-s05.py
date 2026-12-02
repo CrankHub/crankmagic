@@ -15,6 +15,10 @@ AMOUNT = 'game/engine/script/amount.mjs'
 RESOLUTION = 'game/engine/script/resolution.mjs'
 EACH = 'game/engine/script/effects/index.mjs'
 BIND = 'game/engine/script/bind.mjs'
+RESTRICTED = 'game/engine/rules/restricted-mana.mjs'
+SCHEMA = 'game/engine/script/schema.mjs'
+PERMANENTS = 'game/engine/script/effects/permanents.mjs'
+SBA = 'game/engine/rules/sba.mjs'
 
 BREAKS = [
     # ---- the untap symbol in a mana ability (Pili-Pala; CR 107.6) ----
@@ -65,4 +69,43 @@ BREAKS = [
     ('vote: a repetition may range over the voters', EACH,
      'export const REPEAT_EACH = Object.freeze([...RANGES, "voter"]);',
      'export const REPEAT_EACH = Object.freeze([...RANGES]);'),
+    # ---- mana that can't be spent to cast a nonartifact spell (Hydraulic Helper; CR 106.6) ----
+    ('cantSpend: a spell its selector fits', RESTRICTED,
+     'const withholds = (state, entry, use) => (entry.cantSpend.spell !== undefined\n',
+     'const withholds = (state, entry, use) => (false\n'),
+    ('cantSpend: the spell selector compiles', INDEX,
+     "(JSON.stringify(effect.cantSpend) === '{\"castFrom\":\"hand\"}' || cantSpendSpell)",
+     "(JSON.stringify(effect.cantSpend) === '{\"castFrom\":\"hand\"}')"),
+    ('cantSpend: only the spell selector', INDEX,
+     'Object.keys(effect.cantSpend).length === 1 && effect.cantSpend.spell',
+     'effect.cantSpend.spell'),
+    # ---- opponents can't cast noncreature spells this turn (Ranger-Captain of Eos; CR 601.3) ----
+    ('cant-cast: the spells a selector fits', PERMANENTS,
+     '  if (params.rule === "cant-cast" && params.spells !== undefined) {\n',
+     '  if (false) {\n'),
+    ('cant-cast: a selector alone', SCHEMA,
+     '    if (effect.named !== undefined || effect.allSpells !== undefined || effect.fromAnywhereButHand !== undefined || effect.who === undefined)\n',
+     '    if (false)\n'),
+    ('cant-cast: the older shapes not asked of it', SCHEMA,
+     'if (name === "effectUntil" && effect.spells === undefined && effect.rule === "cant-cast"',
+     'if (name === "effectUntil" && effect.rule === "cant-cast"'),
+    # ---- control for as long as you control this (Roil Elemental; CR 611.2b) ----
+    ('control: a duration you control this', PERMANENTS,
+     'export const CONTROL_DURATIONS = Object.freeze(["end-of-turn", "this leaves", "you control this"]);',
+     'export const CONTROL_DURATIONS = Object.freeze(["end-of-turn", "this leaves"]);'),
+    ('control: never starts without its source', PERMANENTS,
+     '  if (params.until === "you control this" && (source === null ||',
+     '  if (false && (source === null ||'),
+    ('control: the record knows its source', PERMANENTS,
+     '...(params.until === "this leaves" || params.until === "you control this" ? {source} : {})',
+     '...(params.until === "this leaves" ? {source} : {})'),
+    ('control: ends as its source leaves', PERMANENTS,
+     '  for (let record; (record = nextRecord(state, (e) => e.until === "you control this" && e.source === departed));) endControlChange(state, record, events);\n',
+     ''),
+    ('control: ends as its source changes hands', PERMANENTS,
+     '    && controllerOf(state, e.source) !== e.sourceController));) endControlChange(state, record, events);',
+     '    && false));) endControlChange(state, record, events);'),
+    ('control: asked as the game is checked', SBA,
+     '  controlWhileControlled(state, events);\n',
+     ''),
 ]

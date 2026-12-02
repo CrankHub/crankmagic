@@ -4,7 +4,9 @@
  * SCENARIOS CANNOT REACH.
  *
  * The path's rules are each held by a card's scenarios: a mana ability paid with the untap symbol (Pili-Pala; CR 107.6); transmute's "the same mana value as
- * this card" (Muddle the Mixture; CR 702.53a); a council's dilemma's voters, each one's permanent chosen (Expropriate; CR 701.38). This
+ * this card" (Muddle the Mixture; CR 702.53a); a council's dilemma's voters, each one's permanent chosen (Expropriate; CR 701.38);
+ * mana that can't be spent on a nonartifact spell (Hydraulic Helper; CR 106.6); opponents who can't cast noncreature spells
+ * (Ranger-Captain of Eos; CR 601.3); control for as long as you control the source (Roil Elemental; CR 611.2b). This
  * suite runs the path's cards' scenarios -- fast, so the path's breaks are caught without the whole card suite -- and holds what
  * a scenario cannot say: what a script may not say.
  */
@@ -20,7 +22,8 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 const index = loadCardIndex();
 export const PATH = ["Mugato", "Topiary Panther", "Muddle the Mixture", "Confusticate and Bebother", "Kinnan, Bonder Prodigy", "Staff of Compleation",
   "Blighted Woodland", "Pili-Pala", "Ragamuffin Raptor", "Roar of Reclamation", "Saurian Explorer", "Spine of Ish Sah", "Temporal Conqueror",
-  "Summer Bloom", "Swarm Intelligence", "Expropriate"];
+  "Summer Bloom", "Swarm Intelligence", "Expropriate", "Grand Architect", "Hydraulic Helper", "Ranger-Captain of Eos", "Roil Elemental",
+  "Pyromancer's Goggles"];
 
 /* ---- every card of the path playable, and each of its scenarios passing ---- */
 {
@@ -67,6 +70,19 @@ const script = (abilities, more = {}) => ({schema: "CrankCardScript@1", identity
   const {state} = runScenario({name: "poll", seats: 3, setup: [{seat: 0, zone: "hand", cards: ["Poll"]}],
     steps: [{cast: "Poll"}, {resolve: true}, {choose: ["money"]}, {choose: ["time"]}, {choose: ["money"]}]}, index.definition, {Poll: poll});
   eq(state.players.map((p) => state.zones.hand[p.id].length), [2, 0, 1], "the two money voters draw (Rob drew his first card too: three players, CR 103.8a), the time voter does not");
+}
+
+{
+  /* "Your opponents can't cast noncreature spells this turn" (Ranger-Captain of Eos; CR 601.3): the spells a selector fits, and
+     nothing else beside it. */
+  const forbid = (more) => compileScript(script([{kind: "spell", text: "Odd.", targets: [], effects: [{effect: "effectUntil", rule: "cant-cast", who: "opponent", until: "end-of-turn", ...more}]}],
+    {types: ["Sorcery"]}));
+  eq(forbid({spells: {nonTypes: ["Creature"]}}).problems, [], "noncreature spells forbidden compiles");
+  ok(forbid({spells: {nonTypes: ["Creature"]}, allSpells: true}).problems.some((p) => /a selector fits/.test(p)), "spells beside allSpells is refused");
+  /* "This mana can't be spent to cast a nonartifact spell" (Hydraulic Helper; CR 106.6): spells a selector fits. */
+  const helper = (cantSpend) => compileScript(script([{kind: "activated", mana: true, text: "Odd.", cost: [{atom: "{T}"}], effects: [{effect: "addMana", mana: {U: 1}, cantSpend}]}]));
+  eq(helper({spell: {nonTypes: ["Artifact"]}}).problems, [], "mana that can't be spent on a nonartifact spell compiles");
+  ok(helper({spell: {nonTypes: ["Artifact"]}, castFrom: "hand"}).problems.some((p) => /cantSpend/.test(p)), "a spell selector beside castFrom is refused");
 }
 
 console.log(`engine-load-1128-w2-s05: ${checks} checks passed`);
