@@ -653,7 +653,10 @@ function withDelayedTriggers(abilities, problems) {
         const {when, ...rest} = out;
         const named = when.who !== undefined && !ARRIVALS.includes(when.who);
         const compile = TRIGGERS[when.on];
-        const on = compile ? compile({...when, who: named ? "any" : when.who}) : null;
+        const compiled = compile ? compile({...when, who: named ? "any" : when.who}) : null;
+        /* "Whenever ONE OR MORE nontoken creatures attack this turn, create that many ..." (Basri Ket's -2; CR 603.2c): `batch`,
+           once for everything one action did, as a printed trigger's is (rules/trigger.mjs). */
+        const on = compiled && when.batch === true ? {...compiled, batch: true} : compiled;
         if (!on) problems.push(`${when.on}: a delayed trigger the engine does not watch for yet`);
         /* A DELAYED TRIGGERED MANA ABILITY (CR 605.1b): one that waits on a mana ability and adds a fixed mana, with no target
            -- "until end of turn, whenever you tap a Mountain for mana, add an additional {R}" (Molten Tide). Not put on the
