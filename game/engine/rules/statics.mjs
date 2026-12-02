@@ -367,6 +367,12 @@ export const STATIC_RULES = Object.freeze({
   /** "If that creature would die this turn, exile it instead" (Essence Burn, Combustion Technique): an effect with a
       duration only (effectUntil), about its `targets`; rules/replacement.mjs, applicable. */
   "exile-if-dies": "rules/replacement.mjs",
+  /** "Exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
+      beginning of the next end step" (Feather, the Redeemed; CR 608.2n, 614.1a, 603.7; card load 1128 W2-S01): an effect with
+      a duration only (effectUntil), about the spell it names (`targets`); rules/stack.mjs, finishTop -- a spell that resolves
+      is exiled instead of put into its owner's graveyard, and returned at the next end step; one countered, or with every
+      target illegal, goes where any spell would. */
+  "exile-as-it-resolves": "rules/stack.mjs",
   /** CR 509.1b: "Slivers can't be blocked except by Slivers", "can't be blocked by creatures with power 2 or less" (`by`, the
       blockers it can't be blocked by), "creatures with power less than this creature's power can't block creatures you
       control" (`byPowerBelowSource`), "this creature can't be blocked by creatures with greater power" (`byPowerAboveSource`,

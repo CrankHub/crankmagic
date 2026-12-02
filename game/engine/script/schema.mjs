@@ -228,6 +228,10 @@ function checkEffect(effect, path, errors) {
      resolves -- `targets`, and for this turn. */
   if (name === "effectUntil" && effect.rule === "exile-if-dies" && (effect.targets === undefined || (effect.until ?? "end-of-turn") !== "end-of-turn"))
     errors.push({path, message: "\"If it would die this turn, exile it instead\" names what it is about (`targets`), for this turn"});
+  /* "Exile that card instead of putting it into your graveyard as it resolves" (Feather, the Redeemed; rules/stack.mjs): about
+     the spell it names (`targets`), for as long as that spell is on the stack ("ever": it is used up as the spell leaves it). */
+  if (name === "effectUntil" && effect.rule === "exile-as-it-resolves" && (effect.targets === undefined || effect.until !== "ever"))
+    errors.push({path, message: "\"Exile that card instead of putting it into your graveyard as it resolves\" names the spell (`targets`), until \"ever\""});
   /* "Unless you pay {3}{W}{W}" (echo): a mana cost with its colors, `mana`, in place of a generic `amount`, never beside one. */
   if (name === "unlessPays" && effect.mana !== undefined) {
     let parsed = null;

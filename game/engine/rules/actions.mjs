@@ -1831,7 +1831,15 @@ export function tapUnits(state, player, offered = manaOffers(state, player), bun
    nothing in the pool -- so the mana tapped is exactly the cost, and paying it is no further choice. */
 /* X paid in life (`payLifeX`, Toxic Deluge) is no X its sources' mana pays: it is tapped for as any other. */
 const tapZone = (state, player, from, id, via = null) => ["hand", "command"].includes(from) || (state.preparedTaps === true && from === "exile"
-  && preparedCopyStays(state, id) && controllerOf(state, state.objects[id].prepareOf) === player) || permittedTap(state, player, from, id, via);
+  && preparedCopyStays(state, id) && controllerOf(state, state.objects[id].prepareOf) === player) || permittedTap(state, player, from, id, via)
+  || retraceTap(state, player, from, id, via);
+/* RETRACE, TAPPED FOR TOO (`permittedTaps`; Worm Harvest, card load 1128 W2-S01; CR 702.81a): a card cast from its owner's graveyard
+   by its own retrace, not through another permission, is tapped for as a card from the hand is -- its land card discarded is a
+   card in the hand, never a source the cast taps. */
+function retraceTap(state, player, from, id, via) {
+  if (!permittedTaps(state) || from !== "graveyard" || playPermission(state, player, id, "spell", via) !== null) return false;
+  return (state.objects[id]?.abilities ?? []).some((a) => a.kind === "static" && a.rule === "cast-self-from" && (a.zones ?? []).includes("graveyard") && Array.isArray(a.additionalCost));
+}
 /* A CARD CAST THROUGH A PERMISSION, TAPPED FOR TOO (`permittedTaps`; ROB-226, Rob's playtest 2026-10-29: "cannot play the card
    exiled by Valakut Exploration", Purphoros with four Mountains untapped). A card an effect lets its player cast from exile, a
    graveyard or the top of a library (Valakut Exploration, Conspicuous Snoop, Muldrotha) was offered only when floating mana
@@ -2139,7 +2147,12 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
      (Exploration Broodship; CR 601.2b, 601.2f). */
   /* "You may pay 2 life ... those spells cost {W} less" (Defiler of Faith): each such permission the caster holds is a choice of
      theirs, the cast without it and the cast with it, its life added and its colored mana taken off (castCost, "{-W}"). */
-  let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
+  /* RETRACE (CR 702.81a; Worm Harvest, card load 1128 W2-S01): the card's own "you may cast this card from your graveyard by
+     discarding a land card in addition to paying its other costs" (cards/index.mjs, a cast-self-from with that cost) -- asked
+     of a cast from the graveyard through it, not through another permission, flashback or escape. */
+  const selfFrom = from === "graveyard" && !permit && !flashback && !escape && !graveyardCost
+    ? (object.abilities ?? []).find((a) => a.kind === "static" && a.rule === "cast-self-from" && (a.zones ?? []).includes(from) && Array.isArray(a.additionalCost)) : undefined;
+  let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? []), ...(selfFrom?.additionalCost ?? [])]);
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
   if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));

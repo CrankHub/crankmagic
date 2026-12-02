@@ -652,6 +652,8 @@ export const blockers = {
         ...(hasNow(state, attacker, "Flying") ? ["Flying: needs flying or reach"] : []),
         ...(hasNow(state, attacker, "Shadow") ? ["Shadow: needs shadow"] : []),
         ...(hasNow(state, attacker, "Fear") ? ["Fear: needs a black or artifact creature"] : []),
+        /* Intimidate (CR 702.13b; Mikaeus, the Unhallowed, card load 1128 W2-S01). */
+        ...(hasNow(state, attacker, "Intimidate") ? ["Intimidate: needs an artifact creature or one that shares a color"] : []),
         ...(hasNow(state, attacker, "Skulk") ? ["Skulk: can't be blocked by a creature with greater power"] : []),
         ...(ruleChanged(state, "cant-be-blocked", attacker) ? ["Can't be blocked"] : []),
         ...(ruleChanged(state, "blocked-by-one-at-most", attacker) ? ["At most one blocker"] : []),

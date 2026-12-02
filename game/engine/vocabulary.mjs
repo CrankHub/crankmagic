@@ -316,7 +316,11 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "cascade",
   /* Rob's lists P2: devour (CR 702.82; Feasting Hobbit's "Devour Food 3"), permanents sacrificed as it enters for +1/+1
      counters (cards/index.mjs, rules/entering.mjs); skulk (CR 702.118; Gollum, Obsessed Stalker), evasion (keywords/combat.mjs). */
-  "devour", "skulk"];
+  "devour", "skulk",
+  /* Card load 1128 W2-S01: retrace (CR 702.81a; Worm Harvest), the card's own cast from its owner's graveyard, a land card
+     discarded besides (cards/index.mjs, rules/actions.mjs); intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle),
+     evasion (keywords/combat.mjs). */
+  "retrace", "intimidate"];
 
 /** Every keyword the engine will accept in a card script. */
 export const KEYWORDS = Object.freeze([...TIER0_KEYWORDS, ...BEYOND_TIER0]);

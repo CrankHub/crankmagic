@@ -476,6 +476,15 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     const boughtBack = entry.buyback === true && !fizzled;
     let planned = entry.permanent && !fizzled ? "battlefield" : entry.flashback || entry.graveyardToExile || rebound || adventured || exiles ? "exile" : entry.graveyardToLibraryBottom ? "library" : "graveyard";
     if (planned === "graveyard" && boughtBack) planned = "hand";
+    /* "EXILE THAT CARD INSTEAD OF PUTTING IT INTO YOUR GRAVEYARD AS IT RESOLVES. IF YOU DO, RETURN IT TO YOUR HAND AT THE
+       BEGINNING OF THE NEXT END STEP" (Feather, the Redeemed; CR 608.2n, 614.1a; card load 1128 W2-S01): an effect a resolved
+       trigger made about this spell (effectUntil's `rule: "exile-as-it-resolves"`). It resolved and would go to the graveyard,
+       and it is exiled instead -- the return made below, once it is in exile; countered, or every target illegal, it did not
+       resolve and goes where any spell would (the card's ruling). Used up either way, as the spell leaves the stack. */
+    const feathers = (state.effects ?? []).filter((e) => e.rule === "exile-as-it-resolves" && e.affects?.ids?.includes(entry.objectId));
+    if (feathers.length) state.effects = state.effects.filter((e) => !feathers.includes(e));
+    const feathered = feathers.length > 0 && !fizzled && planned === "graveyard";
+    if (feathered) planned = "exile";
     /* Into its owner's graveyard, as the replacement effects have it (CR 608.2n, 614.1a): "if a card would be put into an
        opponent's graveyard from anywhere, instead exile it" (Dauthi Voidwalker). */
     const replaced = planned === "graveyard" ? graveyardBound(state, entry.objectId) : null;
@@ -530,6 +539,12 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     if (rebound && state.objects[arrived]?.zone === "exile")
       delayedTrigger(state, {at: "upkeep", yours: true, text: `Rebound: you may cast ${card.name} from exile without paying its mana cost.`,
         effects: [{effect: "play", from: "targets", targets: [arrived], free: true}]}, {controller: entry.playerId, source: arrived});
+    /* Feather's return (CR 603.7, 603.7c): a delayed trigger of the effect's controller's, at the beginning of the next end
+       step, the card in exile -- the object it now is, so one that leaves exile meanwhile is not returned (CR 400.7) -- put into
+       its owner's hand. */
+    if (feathered && state.objects[arrived]?.zone === "exile")
+      delayedTrigger(state, {at: "end step", text: `Return ${card.name} to its owner's hand.`, effects: [{effect: "moveZone", targets: [arrived], to: "hand"}]},
+        {controller: feathers[0].sourceController ?? entry.playerId, source: arrived});
     /* "Or was cast from your library" (Fblthp, the Lost; script/condition.mjs, `cameFrom`): a permanent spell cast from a library. */
     if (to === "battlefield" && entry.cast?.from === "library") state.objects[arrived].cameFrom = {zone: "library", owner, cast: true};
     /* And where it was cast from, and by whom (CR 601.2a): "if you didn't cast it from your hand" (Chainer, Nightmare Adept;
