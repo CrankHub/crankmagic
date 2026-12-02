@@ -2373,7 +2373,9 @@ export const chooseCard = {
    plain mana sources (rules/mana.mjs, unlessPlans), one not offered when there is no way to pay it; which way, the
    caster's when there are more (CR 605.3a). NAMED: a card with {X} in its cost is not offered this way -- X would be its
    caster's to choose, and unlessPlans has no ways to pay one -- nor one with an additional cost to choose (castChoicesNow). */
-const manaCostOf = (state, id, adventure) => (adventure ? state.objects[id].adventurer?.adventure?.manaCost : state.objects[id].manaCost) ?? "";
+/* And a split card cast as one half, that half's (CR 709.3a; Expansion // Explosion): `half`, "left" or "right". */
+const manaCostOf = (state, id, adventure, half = null) => (adventure ? state.objects[id].adventurer?.adventure?.manaCost
+  : half ? state.objects[id].split?.[half]?.manaCost : state.objects[id].manaCost) ?? "";
 const payableCost = (state, player, cost) => !cost || unlessPlans(state, player, cost, 1).plans.length > 0;
 /* "YOU MAY PLAY THE EXILED CARD WITHOUT PAYING ITS MANA COST" (Windbrisk Heights; `lands`, CR 305.2a): played, not only cast --
    a land card among them is played as a land (rules/actions.mjs, landChoicesNow: its player's turn, a land play left, CR
@@ -2383,20 +2385,22 @@ const payableCost = (state, player, cost) => !cost || unlessPlans(state, player,
 /* `transformed`: a transforming double-faced card cast with its back face up (a Siege's, CR 310.12b, 712.11a). */
 const playable = (state, player, pool, {most, free, anyMana, payMana = false, lands = false, transformed = false}) => {
   /* Its mana value as it would be cast: an adventurer card cast as its Adventure has the Adventure's (CR 715.3a). */
-  const valueOf = (id, adventure = false) => {
-    const cost = adventure ? state.objects[id].adventurer?.adventure?.manaCost : state.objects[id].manaCost;
+  /* And a split card cast as one half, only that half's (CR 709.3a): never its whole's, which is not cast. */
+  const valueOf = (id, adventure = false, half = null) => {
+    const cost = manaCostOf(state, id, adventure, half);
     return cost ? manaValue(parseManaCost(cost)) : 0;
   };
-  const owed = (id, adventure) => (free ? (state.objects[id].zone === "command" ? commanderTax(state, player, id) : 0) : anyMana ? valueOf(id, adventure) : null);
+  const owed = (id, adventure, half) => (free ? (state.objects[id].zone === "command" ? commanderTax(state, player, id) : 0) : anyMana ? valueOf(id, adventure, half) : null);
   /* A card cast a moment ago is on the stack as a new object (CR 400.7): its id here no longer names anything. */
   return pool.filter((id) => state.objects[id]).flatMap((id) => withFaceUp(state, id, () => [...(lands ? landChoicesNow(state, player, id) : []),
-    ...(valueOf(id) <= most || (Boolean(state.objects[id].adventurer) && valueOf(id, true) <= most) ? castChoicesNow(state, player, id, {transformed}) : [])
-      .filter((action) => valueOf(id, action.adventure === true) <= most).flatMap((action) => {
+    ...(valueOf(id) <= most || (Boolean(state.objects[id].adventurer) && valueOf(id, true) <= most)
+      || (Boolean(state.objects[id].split) && ["left", "right"].some((half) => valueOf(id, false, half) <= most)) ? castChoicesNow(state, player, id, {transformed}) : [])
+      .filter((action) => valueOf(id, action.adventure === true, action.half ?? null) <= most).flatMap((action) => {
         if (payMana) {
-          const cost = manaCostOf(state, id, action.adventure === true);
+          const cost = manaCostOf(state, id, action.adventure === true, action.half ?? null);
           return payableCost(state, player, cost) ? [{...action, cost}] : [];
         }
-        const pay = owed(id, action.adventure === true);
+        const pay = owed(id, action.adventure === true, action.half ?? null);
         return pay === null || !canPayGeneric(state, player, pay) ? [] : [{...action, owed: pay}];
       })]));
 };

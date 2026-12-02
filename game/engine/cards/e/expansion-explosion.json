@@ -1,0 +1,155 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Expansion // Explosion",
+    "oracleId": "af6f771f-5154-4fb3-8ed4-768d71eea568",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{U/R}{U/R} // {X}{U}{U}{R}{R}",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "",
+  "source": "hand",
+  "abilities": [],
+  "split": {
+    "left": {
+      "identity": {
+        "name": "Expansion",
+        "types": [
+          "Instant"
+        ],
+        "subtypes": [],
+        "manaCost": "{U/R}{U/R}",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "power": null,
+        "toughness": null
+      },
+      "oracleText": "Copy target instant or sorcery spell with mana value 4 or less. You may choose new targets for the copy.",
+      "abilities": [
+        {
+          "kind": "spell",
+          "text": "Copy target instant or sorcery spell with mana value 4 or less. You may choose new targets for the copy.",
+          "targets": [
+            {
+              "anyOf": [
+                {
+                  "what": "spell",
+                  "types": [
+                    "Instant"
+                  ],
+                  "manaValue": {
+                    "max": 4
+                  }
+                },
+                {
+                  "what": "spell",
+                  "types": [
+                    "Sorcery"
+                  ],
+                  "manaValue": {
+                    "max": 4
+                  }
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "effect": "copySpell",
+              "spells": {
+                "target": 0
+              },
+              "newTargets": true
+            }
+          ]
+        }
+      ]
+    },
+    "right": {
+      "identity": {
+        "name": "Explosion",
+        "types": [
+          "Instant"
+        ],
+        "subtypes": [],
+        "manaCost": "{X}{U}{U}{R}{R}",
+        "colors": [
+          "U",
+          "R"
+        ],
+        "power": null,
+        "toughness": null
+      },
+      "oracleText": "Explosion deals X damage to any target. Target player draws X cards.",
+      "abilities": [
+        {
+          "kind": "spell",
+          "text": "Explosion deals X damage to any target. Target player draws X cards.",
+          "targets": [
+            {
+              "anyOf": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Planeswalker"
+                  ]
+                },
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Battle"
+                  ]
+                },
+                {
+                  "what": "player"
+                }
+              ]
+            },
+            {
+              "what": "player"
+            }
+          ],
+          "effects": [
+            {
+              "effect": "dealDamage",
+              "targets": {
+                "target": 0
+              },
+              "who": {
+                "target": 0
+              },
+              "amount": "X"
+            },
+            {
+              "effect": "draw",
+              "count": "X",
+              "who": {
+                "target": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

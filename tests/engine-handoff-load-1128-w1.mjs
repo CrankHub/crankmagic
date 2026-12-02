@@ -24,7 +24,6 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* ---- the nine stopped on, each with the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
-  "Expansion // Explosion": {tier: "T1", rule: "split cards, either half or both cast (CR 709), with the copy of a spell Expansion makes"},
   "Turnabout": {tier: "T1", rule: "a tapAll effect primitive over a chosen type, tap or untap (CR 701.26a)"},
   "Combat Celebrant": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},
   "Glorybringer": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},

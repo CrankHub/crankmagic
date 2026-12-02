@@ -19,9 +19,10 @@ export function decisionPath(state, choice, option, action, script) {
       add('payment-method',methods,methods.length ? methods.map(key=>({convoke:'Convoke',delve:'Delve'})[key]).join(' / ') : 'Mana cost','casting');
     }
     // These facts choose a spell's face or its alternative casting method before its modes.
-    for(const field of ['adventure','face','disguise','alternative','free','flashback','escape']) if(action[field]!==undefined && action[field]!==false) {
+    // A split card's half (CR 709.3; Expansion // Explosion) is chosen the same way, named by the offer's label.
+    for(const field of ['adventure','face','half','disguise','alternative','free','flashback','escape']) if(action[field]!==undefined && action[field]!==false) {
       const ability=field==='alternative' ? state.objects[action.objectId]?.abilities?.[action[field]] : null;
-      add(`cast:${field}`,action[field],ability?.text || ({adventure:option.label,face:option.label,disguise:'Face down',free:'Without paying its mana cost',flashback:'Flashback',escape:'Escape'})[field] || field,'casting');
+      add(`cast:${field}`,action[field],ability?.text || ({adventure:option.label,face:option.label,half:option.label,disguise:'Face down',free:'Without paying its mana cost',flashback:'Flashback',escape:'Escape'})[field] || field,'casting');
     }
   }
   const modes=action?.modes ?? option.modes;
