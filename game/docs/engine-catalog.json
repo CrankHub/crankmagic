@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2064,
+  "defined": 2069,
   "provisional": 0,
-  "everyRule": 2936
+  "everyRule": 2937
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -1267,8 +1267,8 @@
      "forge": "Transmute",
      "top": 1,
      "all": 14,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",

@@ -709,7 +709,9 @@ export function amountOf(state, value, context = {}) {
   else if ("manaValueOf" in value) {
     const id = objectOf(value.manaValueOf, context);
     /* A transformed permanent's is its front face's (CR 202.3b); a spell's on the stack, with X its chosen value (CR 202.3e). */
-    n = id !== null && valueCostOf(state.objects[id]) ? manaValue(parseManaCost(valueCostOf(state.objects[id])), {x: xOnStack(state, id)}) : 0;
+    n = id !== null && valueCostOf(state.objects[id]) ? manaValue(parseManaCost(valueCostOf(state.objects[id])), {x: xOnStack(state, id)})
+      /* Its own source gone since -- a card its cost discarded (transmute, Muddle the Mixture; CR 608.2h): as it last was. */
+      : id === null && value.manaValueOf === "self" ? context.lastKnown?.manaValue ?? 0 : 0;
   }
   /* "Scry X, where X is the number of times it's been cast from the command zone this game" (Study Hall; CR 903.8): the
      commander a trigger is about, by the key its casts are kept under (rules/commander.mjs) -- taken as it triggered, so

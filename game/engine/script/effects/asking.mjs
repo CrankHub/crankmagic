@@ -2105,6 +2105,10 @@ export const chooseCard = {
     const zone = zones ? (zones.includes("library") ? "library" : zones[0]) : params.zone ?? "library";
     const [player] = playersFor(state, params.who, context.controller);
     if (player === undefined) return false;
+    /* "A card with the same mana value as this card" (transmute; Muddle the Mixture, card load 1128 W2-S05; CR 702.53a): the
+       amount counted once, as the search begins -- its source as it last was, discarded as the cost (CR 608.2h). */
+    const exactly = params.selector?.manaValue?.exactly;
+    if (exactly !== null && typeof exactly === "object") params = {...params, selector: {...params.selector, manaValue: {...params.selector.manaValue, exactly: amountOf(state, exactly, context)}}};
     /* A description, or a choice of them (`anyOf`): "a Plains, Island, Swamp, or Mountain card". */
     const alternatives = Array.isArray(params.selector?.anyOf) ? params.selector.anyOf : [params.selector ?? {}];
     /* "You may return another creature you control to its owner's hand" (Temur Sabertooth, batch 79): a permanent chosen

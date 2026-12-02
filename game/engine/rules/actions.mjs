@@ -1708,6 +1708,8 @@ function manaOffers(state, player) {
       /* CR 302.6: a creature's {T} ability waits until it has been yours since your turn began, unless it has haste.
          A land is never sick; a land animated this turn is a creature, and is. */
       if (ability.tapSelf && sickForAbilities(state, id)) continue;
+      /* {Q}, the untap symbol (Pili-Pala; CR 107.6, 302.6): a cost only a tapped permanent pays, and not a summoning-sick creature. */
+      if (ability.untapSelf && (!object.tapped || sickForAbilities(state, id))) continue;
       /* "Activate only if you control a Swamp" (CR 602.5b): asked as it would be offered. */
       if (!conditionHolds(state, ability.condition, {controller: player, source: id})) continue;
       if (!manaAbilityPayment(state, player, ability)) continue;
@@ -3290,6 +3292,11 @@ function performOffered(state, player, action, during) {
       object.tapped = true;
       events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.objectId), tapped: true}));
     }
+    /* {Q} (Pili-Pala; CR 107.6, 605.3a): its source untapped as the cost is paid. */
+    if (ability.untapSelf) {
+      object.tapped = false;
+      events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.objectId), tapped: false}));
+    }
     /* And the creature its cost taps, the one chosen with the offer (manaTappers): tapped, not "tapped for mana" (CR 106.12). */
     if (ability.tapCreature && action.costChoice?.tap !== undefined) {
       state.objects[action.costChoice.tap].tapped = true;
@@ -3711,7 +3718,10 @@ function performOffered(state, player, action, during) {
       ...(attacked !== undefined ? {about: {player: attacked, ...(was.planeswalker !== undefined ? {planeswalker: was.planeswalker} : {})}} : {}),
       /* Station: "charge counters equal to the tapped creature's power" -- the creature it tapped is what it is about. */
       ...(action.costChoice?.tap !== undefined ? {about: {card: action.costChoice.tap}} : {}),
-      ...(action.x !== undefined ? {x: action.x} : {}), ...(leavesSelf && object.zone === "battlefield" ? {lastKnown: lastKnown(state, action.objectId)} : {})});
+      ...(action.x !== undefined ? {x: action.x} : {}), ...(leavesSelf && object.zone === "battlefield" ? {lastKnown: lastKnown(state, action.objectId)} : {}),
+      /* A card its cost discards from the hand, read as it last was there too: transmute's "a card with the same mana value as
+         this card" (Muddle the Mixture; card load 1128 W2-S05; CR 702.53a, 608.2h). */
+      ...(object.zone === "hand" && (ability.cost ?? []).some((a) => a.atom === "discard" && a.self === true) ? {lastKnown: lastKnown(state, action.objectId)} : {})});
     events.push(event("GameEventSpellAbilityCast", state, {
       card,
       sa: {isSpell: false, abilityId: entry.abilityId, stackId: entry.stackId, description: ability.text,
