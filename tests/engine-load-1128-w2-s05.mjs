@@ -6,7 +6,8 @@
  * The path's rules are each held by a card's scenarios: a mana ability paid with the untap symbol (Pili-Pala; CR 107.6); transmute's "the same mana value as
  * this card" (Muddle the Mixture; CR 702.53a); a council's dilemma's voters, each one's permanent chosen (Expropriate; CR 701.38);
  * mana that can't be spent on a nonartifact spell (Hydraulic Helper; CR 106.6); opponents who can't cast noncreature spells
- * (Ranger-Captain of Eos; CR 601.3); control for as long as you control the source (Roil Elemental; CR 611.2b). This
+ * (Ranger-Captain of Eos; CR 601.3); control for as long as you control the source (Roil Elemental; CR 611.2b); a mana value equal to an amount (Blast
+ * Zone); a spell that targets only its source copied for each other creature it could target (Zada, Hedron Grinder; CR 707.10). This
  * suite runs the path's cards' scenarios -- fast, so the path's breaks are caught without the whole card suite -- and holds what
  * a scenario cannot say: what a script may not say.
  */
@@ -24,7 +25,7 @@ const index = loadCardIndex();
 export const PATH = ["Mugato", "Topiary Panther", "Muddle the Mixture", "Confusticate and Bebother", "Kinnan, Bonder Prodigy", "Staff of Compleation",
   "Blighted Woodland", "Pili-Pala", "Ragamuffin Raptor", "Roar of Reclamation", "Saurian Explorer", "Spine of Ish Sah", "Temporal Conqueror",
   "Summer Bloom", "Swarm Intelligence", "Expropriate", "Grand Architect", "Hydraulic Helper", "Ranger-Captain of Eos", "Roil Elemental",
-  "Pyromancer's Goggles", "Blast Zone"];
+  "Pyromancer's Goggles", "Blast Zone", "Wanderwine Prophets", "Zada, Hedron Grinder"];
 
 /* ---- every card of the path playable, and each of its scenarios passing ---- */
 {

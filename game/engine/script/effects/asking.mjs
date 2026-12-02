@@ -1705,6 +1705,28 @@ export const copySpell = {
        an ability (rules/stack.mjs, pushAbilityCopy), a spell's a spell. */
     const originals = [...(params.spells ?? []).map((id) => state.stack.find((e) => e.objectId === id)),
       ...(Array.isArray(params.stack) ? params.stack.map((id) => state.stack.find((e) => e.stackId === id)) : [])].filter(Boolean);
+    /* "Copy that spell for each other creature you control that the spell could target. Each copy targets a different one of
+       those creatures" (Zada, Hedron Grinder; card load 1128 W2-S05; CR 707.10, 115.7): each creature the selector (`eachCould`)
+       fits that is a legal target for every one of the spell's targets, other than what it targets now -- a copy for each, its
+       targets that creature. Nothing is chosen: the copies' targets are what the card says (CR 707.10c). */
+    if (params.eachCould && typeof params.eachCould === "object") {
+      const events = [], fits = compileSelector({...params.eachCould, what: "permanent"});
+      for (const original of originals.filter((o) => o.kind === "spell")) {
+        const aimed = original.targets.map((t, index) => ({t, index})).filter(({t}) => !Array.isArray(t) && t?.kind === "object");
+        if (!aimed.length) continue;
+        /* Not what it targets now: never among the others it could target instead (retargetOptions). */
+        const could = state.zones.battlefield.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null})
+          && aimed.every(({index}) => (retargetOptions(state, {stackId: original.stackId, index})?.others ?? []).some((c) => c.kind === "object" && c.id === id)));
+        for (const id of could) {
+          const copy = pushCopy(state, original, {controller: context.controller});
+          events.push(event("GameEventSpellCopied", state, {card: cardRef(state, copy.objectId), original: cardRef(state, original.objectId), playerId: context.controller, stackId: copy.stackId}));
+          for (const {index} of aimed) copy.targets[index] = {kind: "object", id};
+          events.push(...becameTarget(state, copy, id));
+        }
+      }
+      state.resolving?.events.push(...events);
+      return false;
+    }
     const count = Math.max(0, params.count ?? 1);
     const events = [], questions = [];
     for (const original of originals) for (let n = 0; n < count; n += 1) {

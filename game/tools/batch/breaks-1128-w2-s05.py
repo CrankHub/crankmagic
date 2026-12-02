@@ -20,6 +20,7 @@ SCHEMA = 'game/engine/script/schema.mjs'
 PERMANENTS = 'game/engine/script/effects/permanents.mjs'
 SBA = 'game/engine/rules/sba.mjs'
 FILTER = 'game/engine/script/filter.mjs'
+TRIGGER = 'game/engine/rules/trigger.mjs'
 
 BREAKS = [
     # ---- the untap symbol in a mana ability (Pili-Pala; CR 107.6) ----
@@ -116,4 +117,20 @@ BREAKS = [
     ('mana value: exactly an amount, checked', FILTER,
      '  if (exactly !== null && typeof exactly === "object" && amountProblems(exactly).length) throw',
      '  if (false) throw'),
+    # ---- a spell that targets only Zada, copied for each other creature it could target (Zada, Hedron Grinder; CR 707.10) ----
+    ('Zada: the trigger keeps targetsOnly', INDEX,
+     '    ...(t.targetsOnly ? {targetsOnly: t.targetsOnly} : {}),\n',
+     ''),
+    ('Zada: every target is its source', TRIGGER,
+     '      && (!one.targetsOnly || (aimed().length > 0 && aimed().every((t) => aimedAt(t, one.targetsOnly))));',
+     '      && true;'),
+    ('Zada: a copy for each it could target', ASKING,
+     '    if (params.eachCould && typeof params.eachCould === "object") {\n',
+     '    if (false) {\n'),
+    ('Zada: only those the spell could target', ASKING,
+     '          && aimed.every(({index}) => (retargetOptions(state, {stackId: original.stackId, index})?.others ?? []).some((c) => c.kind === "object" && c.id === id)));',
+     '          );'),
+    ('Zada: each copy aimed at its creature', ASKING,
+     '          for (const {index} of aimed) copy.targets[index] = {kind: "object", id};\n',
+     ''),
 ]

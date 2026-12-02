@@ -312,6 +312,8 @@ const TRIGGERS = {
     ...(t.orCopy === true ? {orCopy: true} : {}),
     /* "An instant or sorcery spell that targets a creature" (Rehearsed Debater): what one of its targets is (rules/trigger.mjs). */
     ...(t.targets ? {targets: t.targets} : {}),
+    /* "An instant or sorcery spell that targets only Zada" (Zada, Hedron Grinder; card load 1128 W2-S05): every one of its targets. */
+    ...(t.targetsOnly ? {targetsOnly: t.targetsOnly} : {}),
     /* "An Equipment spell or a spell that targets a creature you control" (Danitha, Sword of Hope): either, each its own
        `filter` and `targets`. */
     ...(Array.isArray(t.anyOf) ? {anyOf: t.anyOf.map((one) => ({...(one.filter ? {filter: one.filter} : {}), ...(one.targets ? {targets: one.targets} : {})}))} : {})}),
