@@ -531,11 +531,16 @@ export function incubate(state, params, context) {
  * playerRuleChanged). Nothing removes it.
  */
 export function emblem(state, params, context) {
-  const player = context.controller;
   const named = state.objects[context.source]?.card ?? context.lastKnown?.name ?? null;
-  const id = addObject(state, {card: named ? `${named} emblem` : "Emblem", emblem: true, owner: player, controller: player,
-    abilities: params.abilities ?? []}, "command", player);
-  return [event("GameEventEmblemCreated", state, {player: {playerId: player, name: state.players[player].name}, card: cardRef(state, id)})];
+  /* "EACH OPPONENT GETS AN EMBLEM WITH ..." (Chandra, Awakened Inferno's +2; CR 114.2): `who`, the players who get one -- each
+     its own object in that player's command zone, owned and controlled by them, so its "you" is that player (CR 114.4). Left
+     out, the effect's controller alone. A player who has left the game gets none (CR 800.4a; zones.mjs, playersFor). */
+  const players = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
+  return players.map((player) => {
+    const id = addObject(state, {card: named ? `${named} emblem` : "Emblem", emblem: true, owner: player, controller: player,
+      abilities: structuredClone(params.abilities ?? [])}, "command", player);
+    return event("GameEventEmblemCreated", state, {player: {playerId: player, name: state.players[player].name}, card: cardRef(state, id)});
+  });
 }
 
 /* A face of a double-faced token (an Incubator, CR 111.10i), as a double-faced card's face is kept (cards/index.mjs,

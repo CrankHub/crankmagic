@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2068,
+  "defined": 2071,
   "provisional": 0,
-  "everyRule": 2936
+  "everyRule": 2937
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -8949,8 +8949,8 @@
      "forge": "RememberObjects",
      "top": 123,
      "all": 1460,
-     "blocks": 42,
-     "alone": 8
+     "blocks": 41,
+     "alone": 7
     },
     {
      "kind": "option",
