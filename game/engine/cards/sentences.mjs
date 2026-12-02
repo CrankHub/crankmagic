@@ -39,8 +39,8 @@
 
 export const LIBRARY_SCHEMA = "CrankSentenceLibrary@1";
 
-/* A script with anything beside its abilities (an Adventure, a back face, a prepare spell, a layout) is not templated:
-   its other half has no sentence pairs of its own here. */
+/* A script with anything beside its abilities (an Adventure, a back face, a prepare spell, a layout, a split card's
+   halves) is not templated: its other half has no sentence pairs of its own here. */
 const SIMPLE = new Set(["schema", "identity", "oracleText", "source", "abilities"]);
 export const isSimple = (script) => Object.keys(script ?? {}).every((k) => SIMPLE.has(k));
 
