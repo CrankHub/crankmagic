@@ -1,0 +1,95 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Hornet Queen",
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands (the table's way): Hornet Queen is offered and resolves",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Hornet Queen"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Hornet Queen"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Hornet Queen"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "count": 12
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Insect",
+            "has": [
+              "Flying",
+              "Deathtouch"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Insect",
+            "power": 1,
+            "toughness": 1
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Hornet Queen",
+            "has": [
+              "Flying",
+              "Deathtouch"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

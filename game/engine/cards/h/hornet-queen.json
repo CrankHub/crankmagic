@@ -1,0 +1,68 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Hornet Queen",
+    "oracleId": "3b1f8108-6911-49e9-8f78-f950bb58cb6c",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Insect"
+    ],
+    "manaCost": "{4}{G}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Flying, deathtouch\nWhen this creature enters, create four 1/1 green Insect creature tokens with flying and deathtouch.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "keyword",
+      "text": "Deathtouch",
+      "keyword": "deathtouch"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, create four 1/1 green Insect creature tokens with flying and deathtouch.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 4,
+          "token": {
+            "name": "Insect",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Insect"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 1,
+            "toughness": 1,
+            "keywords": [
+              "Flying",
+              "Deathtouch"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

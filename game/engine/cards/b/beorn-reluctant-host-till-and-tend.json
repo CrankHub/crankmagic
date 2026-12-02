@@ -1,0 +1,67 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Beorn, Reluctant Host // Till and Tend",
+    "oracleId": "288da486-393c-4995-ad02-c5093a71970d",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Bear",
+      "Shapeshifter"
+    ],
+    "manaCost": "{4}{G}",
+    "colors": null,
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 5,
+    "toughness": 5
+  },
+  "oracleText": "Trample",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Trample",
+      "keyword": "trample"
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Till and Tend",
+      "types": [
+        "Sorcery"
+      ],
+      "subtypes": [
+        "Adventure"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": null,
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "You may play an additional land this turn. (Then exile this card. You may cast the creature later from exile.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "You may play an additional land this turn.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "effectUntil",
+            "rule": "extra-land-drop",
+            "affects": {
+              "what": "player",
+              "who": "you"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
