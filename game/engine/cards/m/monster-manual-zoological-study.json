@@ -10,7 +10,9 @@
       "Book"
     ],
     "manaCost": "{3}{G}",
-    "colors": null,
+    "colors": [
+      "G"
+    ],
     "colorIdentity": [
       "G"
     ],
@@ -57,7 +59,9 @@
         "Adventure"
       ],
       "manaCost": "{2}{G}",
-      "colors": null,
+      "colors": [
+        "G"
+      ],
       "power": null,
       "toughness": null
     },

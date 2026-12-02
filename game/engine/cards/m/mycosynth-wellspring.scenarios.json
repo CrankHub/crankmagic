@@ -2,7 +2,7 @@
   "schema": "CrankCardScenarios@1",
   "card": "Mycosynth Wellspring",
   "fixtures": {
-    "Smash": {
+    "Smoke Smash": {
       "types": [
         "Instant"
       ],
@@ -110,7 +110,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Smash"
+            "Smoke Smash"
           ]
         }
       ],
@@ -119,7 +119,7 @@
           "tap": "Mountain"
         },
         {
-          "cast": "Smash",
+          "cast": "Smoke Smash",
           "targets": [
             {
               "card": "Mycosynth Wellspring"
@@ -150,7 +150,7 @@
           "seat": 0,
           "zone": "graveyard",
           "cards": [
-            "Smash",
+            "Smoke Smash",
             "Mycosynth Wellspring"
           ]
         },
