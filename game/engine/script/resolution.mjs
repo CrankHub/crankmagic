@@ -164,7 +164,7 @@ export function runResolution(state, rng = null) {
     if (effect?.effect === "repeatFor" && (effect.effects ?? []).some((inner) => ASKING[inner?.effect] || inner?.effect === "connive")) {
       resolving.queue.shift();
       const before = resolving.context.about;
-      const round = eachOf(state, effect.each, resolving.context).flatMap((about) => [{effect: "__about", about: {...(before ?? {}), ...about}}, ...structuredClone(effect.effects ?? [])]);
+      const round = eachOf(state, effect.each, resolving.context, effect).flatMap((about) => [{effect: "__about", about: {...(before ?? {}), ...about}}, ...structuredClone(effect.effects ?? [])]);
       /* "REPEAT THE FOLLOWING PROCESS X TIMES. EACH OPPONENT LOSES 3 LIFE UNLESS ..." (Torment of Hailfire; CR 608.2c, its
          instructions in order): `times`, counted as it reaches the head (CR 608.2h) -- the whole round, each of what it ranges
          over in turn, that many times over; none, and nothing is done. */
@@ -458,6 +458,8 @@ function carryOn(state, outcome, rng) {
   if (!Array.isArray(outcome) && Number.isInteger(outcome.did)) state.resolving.context.whoDid = [...(state.resolving.context.whoDid ?? []), outcome.did];
   /* A vote's count, by choice (effects/asking.mjs, vote; CR 701.38), for "for each past vote". */
   if (!Array.isArray(outcome) && outcome.votes && typeof outcome.votes === "object") state.resolving.context.votes = {...outcome.votes};
+  /* And its voters, by choice: "for each money vote, choose a permanent owned by the voter" (Expropriate; CR 701.38). */
+  if (!Array.isArray(outcome) && outcome.voters && typeof outcome.voters === "object") state.resolving.context.voters = structuredClone(outcome.voters);
 
   /* The effect that asked is finished. A modal hands back the chosen modes' effects, which go in
      front of whatever was already queued. */

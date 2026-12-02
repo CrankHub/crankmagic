@@ -12,6 +12,9 @@ INDEX = 'game/engine/cards/index.mjs'
 ACTIONS = 'game/engine/rules/actions.mjs'
 ASKING = 'game/engine/script/effects/asking.mjs'
 AMOUNT = 'game/engine/script/amount.mjs'
+RESOLUTION = 'game/engine/script/resolution.mjs'
+EACH = 'game/engine/script/effects/index.mjs'
+BIND = 'game/engine/script/bind.mjs'
 
 BREAKS = [
     # ---- the untap symbol in a mana ability (Pili-Pala; CR 107.6) ----
@@ -37,4 +40,29 @@ BREAKS = [
     ('transmute: the amount counted as the search begins', ASKING,
      '    if (exactly !== null && typeof exactly === "object") params =',
      '    if (false) params ='),
+    # ---- a council's dilemma's voters (Expropriate; CR 701.38) ----
+    ('vote: its voters kept by choice', ASKING,
+     '      voters: Object.fromEntries(awaiting.choices.map((c) => [c, awaiting.votes.filter((v) => v.choice === c).map((v) => v.player)]))};',
+     '      voters: {}};'),
+    ('vote: the voters given the resolution', RESOLUTION,
+     '  if (!Array.isArray(outcome) && outcome.voters && typeof outcome.voters === "object") state.resolving.context.voters = structuredClone(outcome.voters);',
+     ''),
+    ('vote: the repetition told which choice', RESOLUTION,
+     'const round = eachOf(state, effect.each, resolving.context, effect).flatMap(',
+     'const round = eachOf(state, effect.each, resolving.context).flatMap('),
+    ('vote: each voter of the choice', EACH,
+     '  if (each === "voter") return players.filter((player) => (context.voters?.[params.voted] ?? []).includes(player)).map((player) => ({player}));',
+     '  if (each === "voter") return players.map((player) => ({player}));'),
+    ('vote: a selector owned by that player', BIND,
+     '    bound.selector = {...bound.selector, owner: player ?? -1};',
+     '    bound.selector = {...bound.selector, owner: undefined};'),
+    ('vote: each voter names its choice', INDEX,
+     '        if (effect.each === "voter" && !(typeof effect.voted === "string" && effect.voted.length)) problems.push(',
+     '        if (false) problems.push('),
+    ('vote: a direct repetition told which choice', EACH,
+     '  for (const about of eachOf(state, params.each, context, params)) {',
+     '  for (const about of eachOf(state, params.each, context)) {'),
+    ('vote: a repetition may range over the voters', EACH,
+     'export const REPEAT_EACH = Object.freeze([...RANGES, "voter"]);',
+     'export const REPEAT_EACH = Object.freeze([...RANGES]);'),
 ]

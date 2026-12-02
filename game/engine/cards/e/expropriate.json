@@ -1,0 +1,66 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Expropriate",
+    "oracleId": "a69265b2-0e37-4d86-866e-e4a923233b4d",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{7}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Council's dilemma — Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Council's dilemma — Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate.",
+      "targets": [],
+      "exileAsResolves": true,
+      "effects": [
+        {
+          "effect": "vote",
+          "choices": [
+            "time",
+            "money"
+          ],
+          "title": "Council's dilemma: vote for time or money"
+        },
+        {
+          "effect": "addTurn",
+          "count": {
+            "votes": "time"
+          }
+        },
+        {
+          "effect": "repeatFor",
+          "each": "voter",
+          "voted": "money",
+          "effects": [
+            {
+              "effect": "chooseCard",
+              "zone": "battlefield",
+              "selector": {
+                "owner": "that player"
+              },
+              "to": "stay",
+              "remember": true
+            },
+            {
+              "effect": "gainControl",
+              "targets": "remembered"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

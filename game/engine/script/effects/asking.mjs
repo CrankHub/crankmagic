@@ -1931,7 +1931,10 @@ export const vote = {
       state.awaiting = {...awaiting, player: rest[0], voters: rest.slice(1)};
       return {events: [], again: true};
     }
-    return {events: [], votes: tallied(awaiting.votes, awaiting.choices)};
+    /* And who voted for each (Expropriate's "choose a permanent owned by the voter", card load 1128 W2-S05): the voters of each
+       choice, for a repetition over them (effects/index.mjs, eachOf's "voter"). */
+    return {events: [], votes: tallied(awaiting.votes, awaiting.choices),
+      voters: Object.fromEntries(awaiting.choices.map((c) => [c, awaiting.votes.filter((v) => v.choice === c).map((v) => v.player)]))};
   },
   left(state, awaiting) {
     return vote.next(state, awaiting);

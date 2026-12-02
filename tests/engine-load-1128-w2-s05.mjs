@@ -3,7 +3,8 @@
 /* THE CARD LOAD OF 2026-11-28, PATH W2-S05 (STACK, COPIES, COUNTERS, CONTROL; LANDS AND MANA): THE PATH'S CARDS, AND WHAT THEIR
  * SCENARIOS CANNOT REACH.
  *
- * The path's rules are each held by a card's scenarios: a mana ability paid with the untap symbol (Pili-Pala; CR 107.6). This
+ * The path's rules are each held by a card's scenarios: a mana ability paid with the untap symbol (Pili-Pala; CR 107.6); transmute's "the same mana value as
+ * this card" (Muddle the Mixture; CR 702.53a); a council's dilemma's voters, each one's permanent chosen (Expropriate; CR 701.38). This
  * suite runs the path's cards' scenarios -- fast, so the path's breaks are caught without the whole card suite -- and holds what
  * a scenario cannot say: what a script may not say.
  */
@@ -19,7 +20,7 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 const index = loadCardIndex();
 export const PATH = ["Mugato", "Topiary Panther", "Muddle the Mixture", "Confusticate and Bebother", "Kinnan, Bonder Prodigy", "Staff of Compleation",
   "Blighted Woodland", "Pili-Pala", "Ragamuffin Raptor", "Roar of Reclamation", "Saurian Explorer", "Spine of Ish Sah", "Temporal Conqueror",
-  "Summer Bloom", "Swarm Intelligence"];
+  "Summer Bloom", "Swarm Intelligence", "Expropriate"];
 
 /* ---- every card of the path playable, and each of its scenarios passing ---- */
 {
@@ -50,6 +51,22 @@ const script = (abilities, more = {}) => ({schema: "CrankCardScript@1", identity
   const transmute = (exactly) => compileScript(script([{kind: "activated", zone: "hand", timing: "sorcery", text: "Odd.", cost: [{atom: "mana", cost: "{1}{U}{U}"}, {atom: "discard", self: true}],
     effects: [{effect: "chooseCard", zone: "library", selector: {manaValue: {exactly}}, to: "hand", reveal: true, shuffle: true}]}]));
   eq(transmute({manaValueOf: "self"}).problems, [], "the same mana value as this card compiles");
+}
+
+{
+  /* "For each money vote ... the voter" (Expropriate; CR 701.38): a repetition over the voters names the choice they voted for. */
+  const voters = (more) => compileScript(script([{kind: "spell", text: "Odd.", targets: [], effects: [{effect: "vote", choices: ["time", "money"]},
+    {effect: "repeatFor", each: "voter", ...more, effects: [{effect: "draw", count: 1}]}]}], {types: ["Sorcery"]}));
+  eq(voters({voted: "money"}).problems, [], "each voter for money compiles");
+  ok(voters({}).problems.some((p) => /each voter names the choice/.test(p)), "each voter with no choice named is refused");
+}
+{
+  /* A repetition over the voters that asks nothing (done directly, effects/index.mjs repeatFor): each money voter draws. */
+  const poll = {types: ["Sorcery"], manaCost: "{0}", spell: {id: "s", text: "Odd.", targets: [], effects: [{effect: "vote", choices: ["time", "money"]},
+    {effect: "repeatFor", each: "voter", voted: "money", effects: [{effect: "draw", who: "that player", count: 1}]}]}};
+  const {state} = runScenario({name: "poll", seats: 3, setup: [{seat: 0, zone: "hand", cards: ["Poll"]}],
+    steps: [{cast: "Poll"}, {resolve: true}, {choose: ["money"]}, {choose: ["time"]}, {choose: ["money"]}]}, index.definition, {Poll: poll});
+  eq(state.players.map((p) => state.zones.hand[p.id].length), [2, 0, 1], "the two money voters draw (Rob drew his first card too: three players, CR 103.8a), the time voter does not");
 }
 
 console.log(`engine-load-1128-w2-s05: ${checks} checks passed`);

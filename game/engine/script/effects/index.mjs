@@ -97,7 +97,7 @@ export const NEEDS_A_DECISION = Object.freeze(["mergePermanent", "ringTempts", "
 
 /* What "each" ranges over (`repeatFor`), each with what it binds: a player -- in turn order from the active player
    (CR 101.4) -- as "that player"; a creature as "that card", and its controller as "that player". */
-export function eachOf(state, each, context) {
+export function eachOf(state, each, context, params = {}) {
   const seats = state.players.map((p) => p.id), from = seats.indexOf(state.activePlayer ?? 0);
   const players = [...seats.slice(from), ...seats.slice(0, from)].filter((id) => !state.players[id].lost);
   if (each === "player") return players.map((player) => ({player}));
@@ -113,12 +113,16 @@ export function eachOf(state, each, context) {
      modal mode's `did`, effects/asking.mjs), in turn order, once each -- not an opponent who declined, nor one who has left the
      game (CR 800.4a). */
   if (each === "who did") return players.filter((player) => (context.whoDid ?? []).includes(player)).map((player) => ({player}));
+  /* "For each money vote, choose a permanent owned by the voter and gain control of it" (Expropriate; CR 701.38): each player who
+     voted for `voted` in this resolution's vote (effects/asking.mjs) -- one vote each -- in turn order, still in the game. */
+  if (each === "voter") return players.filter((player) => (context.voters?.[params.voted] ?? []).includes(player)).map((player) => ({player}));
   return [];
 }
 /* The most passes a process repeated "again" makes: more than any library holds, so only a library run out ends it. */
 const REPEAT_LIMIT = 1000;
-/** What `repeatFor` may range over. */
-export const REPEAT_EACH = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did"]);
+const RANGES = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did"]);
+/** What `repeatFor` may range over: and the voters for a choice (Expropriate; card load 1128 W2-S05). */
+export const REPEAT_EACH = Object.freeze([...RANGES, "voter"]);
 
 /**
  * `repeatFor` — Forge's RepeatEach: "deals damage to each player equal to twice the number of nonbasic lands that
@@ -138,7 +142,7 @@ function repeatFor(state, params, context, rng = null) {
     }
     return events;
   }
-  for (const about of eachOf(state, params.each, context)) {
+  for (const about of eachOf(state, params.each, context, params)) {
     const each = {...context, about: {...(context.about ?? {}), ...about}};
     for (const effect of params.effects ?? []) events.push(...runEffect(state, countEffect(state, bindEffect(effect, each), each), each, rng));
     /* What the pass remembered (a token made for each opponent, `rememberMore`: Shredder, Shadow Master's "sacrifice those tokens at

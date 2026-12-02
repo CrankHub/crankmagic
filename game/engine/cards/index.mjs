@@ -1752,6 +1752,8 @@ export function compileScript(script) {
         /* Or "repeat this process" (Grist, the Hunger Tide): `again`, a condition asked after each pass, in place of `each`. */
         if (effect.again !== undefined ? effect.each !== undefined || !effect.again || typeof effect.again !== "object" : !REPEAT_EACH.includes(effect.each))
           problems.push(`repeatFor: each of ${REPEAT_EACH.join(", ")}, or a process repeated while a condition holds (\`again\`)`);
+        /* "For each money vote ... the voter" (Expropriate): the players who voted for one choice, named (`voted`). */
+        if (effect.each === "voter" && !(typeof effect.voted === "string" && effect.voted.length)) problems.push("repeatFor: each voter names the choice they voted for (`voted`)");
         /* What repeats may ask (a search for each player, Winds of Abandon): in a resolution it is spliced in for each
            (script/resolution.mjs). */
         for (const inner of effect.effects ?? []) if (!EFFECTS[inner?.effect] && !NEEDS_A_DECISION.includes(inner?.effect)) problems.push(`repeatFor: ${inner?.effect} is not something that repeats`);
