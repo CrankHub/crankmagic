@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2062,
+  "defined": 2063,
   "provisional": 0,
-  "everyRule": 2932
+  "everyRule": 2933
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -7515,8 +7515,8 @@
      "forge": "OptionalAttackCost",
      "top": 1,
      "all": 28,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "static",

@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,062 defined and playable today; 2,932 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,063 defined and playable today; 2,933 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -696,7 +696,7 @@ The things that alone hold back the most of the most-played cards.
 | CantSacrifice | — | missing | 2 | 10 | 0 | 0 |
 | ActivateAbilityAsIfHaste | keywords/timing | built | 2 | 4 | 0 | 0 |
 | OptionalCost | — | missing | 1 | 40 | 1 | 1 |
-| OptionalAttackCost | — | missing | 1 | 28 | 1 | 1 |
+| OptionalAttackCost | — | missing | 1 | 28 | 0 | 0 |
 | AssignCombatDamageAsUnblocked | — | missing | 1 | 14 | 1 | 1 |
 | CantBlockUnless | — | missing | 1 | 9 | 0 | 0 |
 | DisableTriggers | — | missing | 1 | 8 | 0 | 0 |
