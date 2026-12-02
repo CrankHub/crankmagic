@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 180 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -171,6 +171,7 @@ export const TOKEN_ART = Object.freeze({
   "Thopter|Artifact Creature|Thopter||1|1|flying": {"scryfallId":"bfd6132f-c96b-4ce0-ac4d-c46356afc767","oracleId":"7c0b6b53-4ddb-4bb5-8a26-0041b2006d3f"},
   "Thrull|Creature|Thrull|B|1|1|": {"scryfallId":"dc5604c5-4fff-4bb6-bf6d-69027e4eeb21","oracleId":"d31b98f6-dfc6-42d9-9cbc-4fad16f1879f"},
   "Treasure|Artifact|Treasure||||": {"scryfallId":"c860c832-ab9d-4618-9d7b-6e9e2807c885","oracleId":"3c549374-6c37-42e0-8d88-a8555d46732d"},
+  "Treefolk|Creature|Treefolk|G|0|0|reach": {"scryfallId":"26981595-edf3-4f22-b2f0-fe0052408f8c","oracleId":"46e30c03-15cd-46ed-a122-c47cbca87368"},
   "Treefolk|Creature|Treefolk|G|3|4|reach": {"scryfallId":"82e01706-ab45-4e52-9ee1-7070567234fd","oracleId":"5d403f89-6862-4ed9-ba39-890c90ff487c"},
   "Treefolk|Creature|Treefolk|G|X|X|": {"scryfallId":"bf661b43-53eb-4e51-8152-420f6d8c925f","oracleId":"79af2f72-e60a-4722-a794-92da85b994ee"},
   "Vampire Demon|Creature|Demon Vampire|BW|4|3|flying": {"scryfallId":"3005eb0a-5c96-4a07-a6b9-a907d1095cdf","oracleId":"2bcf9e7c-e869-42e9-9e00-8e8cec94cb2f"},
@@ -178,6 +179,7 @@ export const TOKEN_ART = Object.freeze({
   "Wall|Creature|Wall|W|1|3|defender": {"scryfallId":"9b154f90-cc26-4e45-b751-854e2017cd40","oracleId":"8b1d2b81-dc1f-402a-879f-529f4969a859"},
   "Warrior|Creature|Warrior|W|1|1|": {"scryfallId":"2dde64e7-dff3-4495-9649-d4b1e91f1cf3","oracleId":"6a880a0f-0a98-4505-9c27-9821be3e4818"},
   "Warrior|Creature|Warrior|W|1|1|vigilance": {"scryfallId":"7728b4ea-4288-4699-b45f-21beb327d4ce","oracleId":"4bd91cb2-be86-4950-8b84-7b330a8a61b9"},
+  "Wolf|Creature|Wolf|BG|2|2|": {"scryfallId":"61ea0e0e-13cf-4de3-80bf-89e66fa9b200","oracleId":"21c3b763-b6a2-4e9e-8621-d2ab62e448f2"},
   "Wolf|Creature|Wolf|B|1|1|deathtouch": {"scryfallId":"f5561f57-34e2-4c01-8094-0ecb101c7fa1","oracleId":"1aca703e-7083-4bab-a8ac-cb024a8404a1"},
   "Wolf|Creature|Wolf|G|2|2|": {"scryfallId":"e07312b9-f3c1-4e36-88fc-b29cde581eb6","oracleId":"b2224843-8274-4872-a7ca-2adf69cc066b"},
   "Wurm|Creature|Wurm|G|5|5|": {"scryfallId":"6476a5e8-938d-4ca8-bb45-725ab1bd4a38","oracleId":"1adf3c28-58c0-4239-ba4a-c53d345709b4"},
