@@ -2,7 +2,7 @@
   "schema": "CrankCardScenarios@1",
   "card": "Chromatic Star",
   "fixtures": {
-    "Shatter": {
+    "Smash Relic": {
       "types": [
         "Instant"
       ],
@@ -31,7 +31,7 @@
         ]
       }
     },
-    "Unsummon": {
+    "Recall Relic": {
       "types": [
         "Instant"
       ],
@@ -143,7 +143,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Shatter"
+            "Smash Relic"
           ]
         }
       ],
@@ -159,7 +159,7 @@
           "seat": 1
         },
         {
-          "cast": "Shatter",
+          "cast": "Smash Relic",
           "seat": 1,
           "targets": [
             {
@@ -209,7 +209,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Unsummon"
+            "Recall Relic"
           ]
         }
       ],
@@ -218,7 +218,7 @@
           "tap": "Island"
         },
         {
-          "cast": "Unsummon",
+          "cast": "Recall Relic",
           "targets": [
             {
               "card": "Chromatic Star"

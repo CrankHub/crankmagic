@@ -58,7 +58,7 @@
       "power": 3,
       "toughness": 3
     },
-    "Murder": {
+    "Slay": {
       "types": [
         "Instant"
       ],
@@ -216,8 +216,8 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder",
-            "Murder"
+            "Slay",
+            "Slay"
           ]
         }
       ],
@@ -226,7 +226,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Zombie"
@@ -270,7 +270,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Zombie"
@@ -290,8 +290,8 @@
           "zone": "graveyard",
           "cards": [
             "Zombie",
-            "Murder",
-            "Murder"
+            "Slay",
+            "Slay"
           ]
         }
       ]
@@ -312,7 +312,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -321,7 +321,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Human"
@@ -341,7 +341,7 @@
           "zone": "graveyard",
           "cards": [
             "Human",
-            "Murder"
+            "Slay"
           ]
         }
       ]
@@ -361,7 +361,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -370,7 +370,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Mikaeus, the Unhallowed"
@@ -390,7 +390,7 @@
           "zone": "graveyard",
           "cards": [
             "Mikaeus, the Unhallowed",
-            "Murder"
+            "Slay"
           ]
         }
       ]

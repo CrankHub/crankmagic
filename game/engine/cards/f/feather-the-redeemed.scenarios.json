@@ -87,7 +87,7 @@
       "power": 2,
       "toughness": 2
     },
-    "Cancel": {
+    "Rebuff": {
       "types": [
         "Instant"
       ],
@@ -133,7 +133,7 @@
         ]
       }
     },
-    "Murder": {
+    "Slay": {
       "types": [
         "Instant"
       ],
@@ -405,7 +405,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Cancel"
+            "Rebuff"
           ]
         }
       ],
@@ -432,7 +432,7 @@
           "seat": 1
         },
         {
-          "cast": "Cancel",
+          "cast": "Rebuff",
           "seat": 1,
           "targets": "any"
         },
@@ -494,7 +494,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -521,7 +521,7 @@
           "seat": 1
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "seat": 1,
           "targets": [
             {
@@ -588,7 +588,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -615,7 +615,7 @@
           "seat": 1
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "seat": 1,
           "targets": [
             {

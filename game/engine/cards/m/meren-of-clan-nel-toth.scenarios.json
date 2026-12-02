@@ -30,7 +30,7 @@
       "power": 3,
       "toughness": 3
     },
-    "Murder": {
+    "Slay": {
       "types": [
         "Instant"
       ],
@@ -105,8 +105,8 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder",
-            "Murder"
+            "Slay",
+            "Slay"
           ]
         }
       ],
@@ -115,7 +115,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -132,7 +132,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Giant"
@@ -189,8 +189,8 @@
           "zone": "graveyard",
           "cards": [
             "Giant",
-            "Murder",
-            "Murder"
+            "Slay",
+            "Slay"
           ]
         }
       ]
@@ -211,7 +211,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         },
         {
@@ -227,7 +227,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -268,7 +268,7 @@
           "zone": "graveyard",
           "cards": [
             "Bear",
-            "Murder"
+            "Slay"
           ]
         }
       ]
@@ -333,8 +333,8 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder",
-            "Murder"
+            "Slay",
+            "Slay"
           ]
         },
         {
@@ -357,7 +357,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -378,7 +378,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Meren of Clan Nel Toth"
@@ -399,8 +399,8 @@
           "cards": [
             "Meren of Clan Nel Toth",
             "Giant",
-            "Murder",
-            "Murder"
+            "Slay",
+            "Slay"
           ]
         }
       ]

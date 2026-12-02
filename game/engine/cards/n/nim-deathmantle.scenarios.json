@@ -57,7 +57,7 @@
       "power": 3,
       "toughness": 3
     },
-    "Murder": {
+    "Slay": {
       "types": [
         "Instant"
       ],
@@ -246,7 +246,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -255,7 +255,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -340,7 +340,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -349,7 +349,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -374,7 +374,7 @@
           "zone": "graveyard",
           "cards": [
             "Bear",
-            "Murder"
+            "Slay"
           ]
         }
       ]
@@ -398,7 +398,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         },
         {
@@ -414,7 +414,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -454,7 +454,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
@@ -463,7 +463,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"
@@ -483,7 +483,7 @@
           "zone": "graveyard",
           "cards": [
             "Bear",
-            "Murder"
+            "Slay"
           ]
         }
       ]
@@ -508,13 +508,13 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Slay"
           ]
         }
       ],
       "steps": [
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Bear"

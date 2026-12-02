@@ -34,7 +34,7 @@
       "power": 2,
       "toughness": 2
     },
-    "Murder": {
+    "Slay": {
       "types": [
         "Instant"
       ],
@@ -82,7 +82,7 @@
           "zone": "hand",
           "cards": [
             "Leonin Relic-Warder",
-            "Murder"
+            "Slay"
           ]
         },
         {
@@ -148,7 +148,7 @@
           "tap": "Swamp"
         },
         {
-          "cast": "Murder",
+          "cast": "Slay",
           "targets": [
             {
               "card": "Leonin Relic-Warder"
