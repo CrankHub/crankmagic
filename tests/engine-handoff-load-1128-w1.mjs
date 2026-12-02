@@ -25,11 +25,8 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 /* ---- the nine stopped on, each with the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
   "Turnabout": {tier: "T1", rule: "a tapAll effect primitive over a chosen type, tap or untap (CR 701.26a)"},
-  "Combat Celebrant": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},
-  "Glorybringer": {tier: "T2", rule: "exert as it attacks, with its \"when you do\" trigger (CR 701.43a)"},
   "Rith, Liberated Primeval": {tier: "T2", rule: "a turn-long record of excess damage dealt to an opponent's creature or planeswalker (CR 120.4a)"},
   "Desolation of Smaug": {tier: "T2", rule: "a resolving spell adding mana in any combination of colors, its player choosing (CR 106.1)"},
-  "Grafted Exoskeleton": {tier: "T2", rule: "a \"becomes unattached\" trigger that looks back, the Equipment leaving included (CR 603.10a)"},
 });
 
 /* ---- the list: 94 names in four groups, every one in the oracle data ---- */

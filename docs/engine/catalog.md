@@ -696,7 +696,7 @@ The things that alone hold back the most of the most-played cards.
 | CantSacrifice | — | missing | 2 | 10 | 0 | 0 |
 | ActivateAbilityAsIfHaste | keywords/timing | built | 2 | 4 | 0 | 0 |
 | OptionalCost | — | missing | 1 | 40 | 1 | 1 |
-| OptionalAttackCost | — | missing | 1 | 28 | 1 | 1 |
+| OptionalAttackCost | — | missing | 1 | 28 | 0 | 0 |
 | AssignCombatDamageAsUnblocked | — | missing | 1 | 14 | 1 | 1 |
 | CantBlockUnless | — | missing | 1 | 9 | 0 | 0 |
 | DisableTriggers | — | missing | 1 | 8 | 0 | 0 |

@@ -434,6 +434,9 @@ export function moveZone(state, params, context, rng = null) {
     const to = (params.commanderHome ?? []).includes(id) ? "command" : params.to ?? "graveyard";
     /* "... can't cause you to ... exile creature tokens you control" (The Master, Multiplied): a trigger's exile of one does nothing. */
     if (to === "exile" && state.objects[id]?.zone === "battlefield" && triggerRemovalBlocked(state, id, "exile")) continue;
+    /* "Sacrifice that permanent" (Grafted Exoskeleton; `by: "you"`): this effect's controller sacrifices it, and a player can
+       sacrifice only a permanent they control (CR 701.21a) -- one another player now controls stays. */
+    if (params.sacrifice === true && params.by === "you" && state.objects[id]?.zone === "battlefield" && controllerOf(state, id) !== context.controller) continue;
     if (state.objects[id]?.zone === "battlefield") leftBy.set(id, controllerOf(state, id));
     const before = params.remember && state.objects[id]?.zone === "battlefield" ? lastKnown(state, id) : null;
     /* "Look at the top two cards of your library and exile them face down" (Flameshape; `faceDown`, into exile only): cards

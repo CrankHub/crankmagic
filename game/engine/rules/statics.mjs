@@ -291,6 +291,10 @@ export const STATIC_RULES = Object.freeze({
   /** A restriction on blocking (CR 509.1b): "This token can't block" (White Sun's Twilight's Mites), "target creature
       can't block this turn" given until end of turn: `affects` what can't. rules/combat.mjs, canBlock. */
   "cant-block": "rules/combat.mjs",
+  /** "You may exert this creature as it attacks" (Glorybringer; CR 701.43d): the permanent's own (`affects` itself), and "if this
+      creature hasn't been exerted this turn" (Combat Celebrant; `notExertedThisTurn`). mayExert, read as attackers are
+      declared, where the attacking player is asked which to exert. rules/combat.mjs. */
+  "exert-as-attacks": "rules/combat.mjs",
   /** "Each creature you control can block an additional creature each combat" (Brave the Sands; CR 509.1a): `affects` the
       creatures that may each block one more attacker, every instance one more (blocksAllowed, below). rules/combat.mjs, as
       blockers are declared. */

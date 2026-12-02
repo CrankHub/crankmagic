@@ -3816,6 +3816,8 @@ function performOffered(state, player, action, during) {
         if (host) host.attachments = (host.attachments ?? []).filter((a) => a !== action.objectId);
         object.attachedTo = null;
         events.push(event("GameEventCardAttachment", state, {card: cardRef(state, action.objectId), attachedTo: null}));
+        /* Off what (`from`): "whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; rules/trigger.mjs). */
+        if (host) events[events.length - 1].data.fields.from = cardRef(state, host.id);
       }
       /* Three counters from among them, each removed from the permanent it was picked on. */
       if (atom.atom === "removeCountersAmong") for (const {id, counter} of action.counterSet ?? [])
