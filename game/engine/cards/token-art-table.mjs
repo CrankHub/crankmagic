@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 181 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -66,6 +66,7 @@ export const TOKEN_ART = Object.freeze({
   "Elf Warrior|Creature|Elf Warrior|GW|1|1|": {"scryfallId":"cee23d72-2cd6-4133-98d1-c7b8da839408","oracleId":"86f88b6a-762c-4cbd-8ea2-d30ee16c7f99"},
   "Elf Warrior|Creature|Elf Warrior|G|1|1|": {"scryfallId":"72ac66e9-4b4b-4540-b310-e7b3dc04c305","oracleId":"dac8a765-6845-4b57-bb79-4ec463436f92"},
   "Elf|Creature|Elf|BG|2|2|": {"scryfallId":"39b36f22-21f9-44fe-8a49-bdc859503342","oracleId":"c52d1bba-36d5-4ecc-bea2-847285e0cb71"},
+  "Elf|Creature|Elf|G|1|1|": {"scryfallId":"761c7c31-c6c5-44e2-a845-f590542b6eda","oracleId":"998df8c1-ef16-4ae2-b34b-125f1c16223b"},
   "Elk|Creature|Elk|G|3|3|": {"scryfallId":"cf36b5f2-e699-41c0-ae89-23cd9c414b54","oracleId":"7bdd50bf-55fb-4fe7-9510-b0d8adf2bae9"},
   "Faerie Rogue|Creature|Faerie Rogue|B|1|1|flying": {"scryfallId":"096cbccf-cd00-49d6-9885-54ba68667c27","oracleId":"741b9f0d-8c0d-4865-b177-fb64b687ad11"},
   "Faerie|Creature|Faerie|U|1|1|flying": {"scryfallId":"d1c0556e-ba3c-4a8e-b704-8eaa7c4dba1c","oracleId":"03fc0cae-a6d3-4fae-995d-038eb32c48ac"},
@@ -102,6 +103,7 @@ export const TOKEN_ART = Object.freeze({
   "Insect|Creature|Insect|W|2|1|flying": {"scryfallId":"f5d782a4-6726-4d64-9977-82ea2ab77e0f","oracleId":"9e8fc105-68f6-4fd6-b760-a77a61793d06"},
   "Jace|Planeswalker|Jace|U|||": {"scryfallId":"8d1e424f-6407-4f8c-bed2-eaf148237c81","oracleId":"a6a09b69-dd86-4fda-8971-b77a2a4abddb"},
   "Kithkin|Creature|Kithkin|GW|1|1|": {"scryfallId":"2ed11e1b-2289-48d2-8d96-ee7e590ecfd4","oracleId":"199a2ccc-f3e3-405e-a0eb-a97b964918d2"},
+  "Knight Ally|Creature|Ally Knight|W|2|2|": {"scryfallId":"0419a202-6e32-4f0a-a032-72f6c00cae5e","oracleId":"289f88eb-87a2-4927-b6d1-0ff1fc4b2b2f"},
   "Knight|Creature|Knight|W|2|2|": {"scryfallId":"a7758a0b-9e85-4b4a-bf1c-ffcc6761dbad","oracleId":"750266b3-412e-443c-892d-ce60ad919d74"},
   "Kobolds of Kher Keep|Creature|Kobold|R|0|1|": {"scryfallId":"d0d630b2-1e42-4cf7-bfa1-36d5c135877b","oracleId":"6790eb4e-f6ed-44f5-85f1-bd7e167b828c"},
   "Koma's Coil|Creature|Serpent|U|3|3|": {"scryfallId":"cef25434-cd23-4dcf-b77e-36e648a8de23","oracleId":"3e8443aa-7c50-4776-8e8c-eea82c7da0f1"},
@@ -175,6 +177,7 @@ export const TOKEN_ART = Object.freeze({
   "Treefolk|Creature|Treefolk|G|X|X|": {"scryfallId":"bf661b43-53eb-4e51-8152-420f6d8c925f","oracleId":"79af2f72-e60a-4722-a794-92da85b994ee"},
   "Vampire Demon|Creature|Demon Vampire|BW|4|3|flying": {"scryfallId":"3005eb0a-5c96-4a07-a6b9-a907d1095cdf","oracleId":"2bcf9e7c-e869-42e9-9e00-8e8cec94cb2f"},
   "Vampire|Creature|Vampire|W|1|1|lifelink": {"scryfallId":"1c9ace77-f1e7-4abf-beb3-369febda9394","oracleId":"97af46cb-6209-4ae7-81cc-792894999937"},
+  "Wall|Artifact Creature|Wall||0|4|defender": {"scryfallId":"dbdd5d53-65e7-42c3-a325-791f11335e62","oracleId":"a6108a42-15fd-4e24-80d0-eadd19bc9afc"},
   "Wall|Creature|Wall|W|1|3|defender": {"scryfallId":"9b154f90-cc26-4e45-b751-854e2017cd40","oracleId":"8b1d2b81-dc1f-402a-879f-529f4969a859"},
   "Warrior|Creature|Warrior|W|1|1|": {"scryfallId":"2dde64e7-dff3-4495-9649-d4b1e91f1cf3","oracleId":"6a880a0f-0a98-4505-9c27-9821be3e4818"},
   "Warrior|Creature|Warrior|W|1|1|vigilance": {"scryfallId":"7728b4ea-4288-4699-b45f-21beb327d4ce","oracleId":"4bd91cb2-be86-4950-8b84-7b330a8a61b9"},
