@@ -58,6 +58,73 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Ward {3}: Maya's Unsummon at Gandalf, unpaid -- countered, and Gandalf stays",
+      "at": {
+        "turn": 2,
+        "phase": "MAIN1"
+      },
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Gandalf, Wandering Wizard"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Unsummon"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Island"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island",
+          "seat": 1
+        },
+        {
+          "cast": "Unsummon",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Gandalf, Wandering Wizard",
+              "seat": 0
+            }
+          ]
+        },
+        {
+          "settle": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Gandalf, Wandering Wizard"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Unsummon"
+          ]
+        },
+        {
+          "stack": 0
+        }
+      ]
     }
   ]
 }
