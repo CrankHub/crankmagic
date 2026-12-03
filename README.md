@@ -1222,6 +1222,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `game-room` — `tests/game-room.mjs`
 - `room-refusals` — `tests/room-refusals.mjs`
 - `room-slices` — `tests/room-slices.mjs`
+- `table-slice-failures` — `tests/table-slice-failures.mjs` (ROB-575, Rob's report of 2026-12-03: an AI slice that throws does not drop the table; it is caught, the room reopened from its save, retried in a smaller slice after a wait that doubles, the seats told at the second failure in a row and the AI seats stopped at the sixth with End game open; a platform retry plays smaller at once; a table's failure says "game table", not "cloud library")
 - `room-seat-pilots` — `tests/room-seat-pilots.mjs` (an AI seat's Easy or Normal, from New table to the pilot; L1 games replay)
 - `room-agent-seat` — `tests/room-agent-seat.mjs` (the LLM seat in the room: only its close calls offered to it, its answers on the tape)
 - `room-refused-answer` — `tests/room-refused-answer.mjs`

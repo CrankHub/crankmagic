@@ -636,6 +636,15 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
     /** Who made the table: whose AI features an LLM seat's calls are, and whose caps hold them. */
     async host() {await load(); return record.host;},
 
+    /** Let go of the room held in memory, so the next ask reopens it from what storage holds (ROB-575): after an AI slice that
+        failed part-way (cloud/game-room.mjs, alarm), what it changed before it threw was never saved, and the room in memory
+        is no longer the game. `steps`: the slice the reopened room plays from now on -- smaller while a slice keeps failing,
+        so the AI seats get as far as they can before the step that fails, and each try costs less; given again to go back. */
+    forgetRoom({steps} = {}) {
+      room = null;
+      if (Number.isInteger(steps) && steps > 0) slice = steps;
+    },
+
     /** The room of the game being played, whoever asks (the object's own sockets), or null. */
     async currentRoom() {
       await load();

@@ -540,7 +540,11 @@ export async function serve(request, env, options = {}, log = console) {
   try {response = await handle(request, env, options);}
   catch (error) {
     failure = error;
-    response = reply(500, {error: "The cloud library had a problem, and nothing was changed. Try again in a moment."});
+    /* Whose problem it was, in the words of what the person was using (ROB-575): a table's call that threw -- its object reset
+       or out of CPU, or the rules engine -- is the table's, never "the cloud library". */
+    const table = new URL(request.url).pathname.startsWith("/api/tables");
+    response = reply(500, {error: table ? "The game table had a problem, and nothing was changed. Try again in a moment."
+      : "The cloud library had a problem, and nothing was changed. Try again in a moment."});
   }
   const line = opsLine(request, response.status, failure);
   if (line) log[line.status >= 500 ? "error" : "log"](line);

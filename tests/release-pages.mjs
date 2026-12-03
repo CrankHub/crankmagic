@@ -181,6 +181,8 @@ ok(["crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js",
 ok(![...built.keys()].some(f => f === "vendor/babylon.js" || f === "vendor/BABYLON-LICENSE.txt" || f === "crankmagic-stage-tables.js" || f === "crankmagic-stage-paint.js"), "the non-Play profile does not include the tabletop renderer");
 
 eq([sw2.durable_objects, sw2.migrations], [{bindings: [{name: "TABLES", class_name: "GameTable"}]}, [{tag: "tables-v1", new_sqlite_classes: ["GameTable"]}]], "staging binds TABLES to the table's Durable Object, made once by a SQLite-class migration");
+/* ROB-575: past 30 s of CPU in one request, message or alarm the object is reset and every player at the table dropped. */
+eq(sw2.limits, {cpu_ms: 300000}, "staging gives the table 5 minutes of CPU a request, the most the platform allows");
 ok(PAGES.every((p) => sb.get(p).toString("utf8").includes('<meta name="crankmagic-play" content="cloud">')), "both staging pages are marked Play in the cloud");
 ok(["crankmagic-table.js", "crankmagic-board.js"].every((f) => sb.has(f)), "the table's lobby and its board are in it");
 /* Rob's artwork mats (2026-09-29): Play only, every one with its picture and thumbnail; none in production. */
@@ -200,11 +202,12 @@ ok(engine.files.every((f) => /\.mjs$/.test(f) || ['collection-model.js','collect
 ok(engine.files.includes("game/engine/cards/definitions.mjs") && sb.has("game/engine/cards/definitions.mjs"),
   "and the cards the table plays are one of them (M5): every definition in the directory, generated as a module and bundled with the engine");
 ok(sb.get(".assetsignore").toString("utf8").split("\n").includes("game/"), "and none of it is published as a file");
-eq([pw.durable_objects, pw.migrations, pw.vars.PLAYTEST_TABLES, built.has("crankmagic-table.js"), [...built.keys()].some((f) => f.startsWith("game/"))], [undefined, undefined, undefined, false, false], "production binds no table, has no playtest tables, and carries neither the lobby nor the engine: Play there waits on Rob's go");
+eq([pw.durable_objects, pw.migrations, pw.limits, pw.vars.PLAYTEST_TABLES, built.has("crankmagic-table.js"), [...built.keys()].some((f) => f.startsWith("game/"))], [undefined, undefined, undefined, undefined, false, false], "production binds no table, has no playtest tables, and carries neither the lobby nor the engine: Play there waits on Rob's go");
 const without = (map, name) => new Map([...map].filter(([f]) => f !== name));
 const playConfig = (map, change) => new Map([...map, ["wrangler.jsonc", Buffer.from(JSON.stringify(change(JSON.parse(map.get("wrangler.jsonc").toString("utf8")))))]]);
 ok(verify(playConfig(sb, (c) => ({...c, durable_objects: undefined})), stagingProfile).some((p) => p.includes("does not bind TABLES")), "a Play release that binds no table is named");
 ok(verify(playConfig(sb, (c) => ({...c, migrations: []})), stagingProfile).some((p) => p.includes("no migration")), "and one with no migration to make the class");
+ok(verify(playConfig(sb, (c) => ({...c, limits: undefined})), stagingProfile).some((p) => p.includes("minutes of CPU")), "and one that leaves the table the platform's 30 s");
 ok(verify(playConfig(sb, (c) => ({...c, main: "cloud/worker.mjs"})), stagingProfile).some((p) => p.includes(`does not run ${PLAY_WORKER}`)), "and one that runs the Worker without the table");
 ok(verify(playConfig(sb, (c) => ({...c, vars: {...c.vars, PLAYTEST_TABLES: "off"}})), stagingProfile).some((p) => p.includes("playtest tables are not switched on")), "and staging's playtest tables switched off");
 ok(verify(playConfig(built, (c) => ({...c, vars: {...c.vars, PLAYTEST_TABLES: "on"}})), profile).some((p) => p.includes("full record would be downloadable")), "production with playtest tables on is refused: every finished game's full record would be downloadable");
