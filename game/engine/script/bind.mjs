@@ -151,6 +151,9 @@ const sameTarget = (a, b) => a.kind === b.kind && a.id === b.id;
 function relatedLegal(state, spec, chosen, candidate) {
   if (!Number.isInteger(spec?.ownedByControllerOf)) return true;
   const first = (chosen ?? [])[spec.ownedByControllerOf];
+  /* "Target player shuffles up to three target cards from their graveyard" (Gaea's Blessing, card load 1128 W2-S07): that
+     player's own graveyard's cards (CR 400.3, 404.1). */
+  if (first && !Array.isArray(first) && first.kind === "player") return candidate?.kind === "object" && state.objects[candidate.id]?.owner === first.id;
   return Boolean(first) && !Array.isArray(first) && first.kind === "object" && state.objects[first.id]?.zone === "battlefield"
     && candidate?.kind === "object" && state.objects[candidate.id]?.owner === controllerOf(state, first.id);
 }
@@ -361,7 +364,8 @@ export function recheckTargets(state, specs, chosen, context) {
   /* "In that player's graveyard" (`ownedByControllerOf`, CR 608.2b): the permanent it is about gone or illegal, or another
      player's now, and this card is no longer a legal target either. */
   for (const [index, spec] of (specs ?? []).entries())
-    if (Number.isInteger(spec?.ownedByControllerOf) && targets[index] && !relatedLegal(state, spec, targets, targets[index])) { targets[index] = null; legal -= 1; }
+    /* Counted, after a target player (Gaea's Blessing): each card held to its graveyard above, and a card's owner never changes. */
+    if (Number.isInteger(spec?.ownedByControllerOf) && targets[index] && !Array.isArray(targets[index]) && !relatedLegal(state, spec, targets, targets[index])) { targets[index] = null; legal -= 1; }
   return {targets, fizzles: had > 0 && legal === 0};
 }
 
