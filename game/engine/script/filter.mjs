@@ -156,6 +156,9 @@ const LAST_KNOWN_KEYS = ["what", "types", "subtypes", "supertypes", "nonTypes", 
      W2-S01): whose card it was -- a card goes to its owner's graveyard (CR 400.3), and its owner never changes (CR 108.3). */
   "owner",
   "keywords", "counters", "colors"];
+/* `owner` (Nether Traitor: "whenever another creature is put into YOUR graveyard from the battlefield"): whose card it is --
+   a permanent leaving the battlefield goes to its owner's graveyard (CR 404.2, 400.3), read as it last existed (CR 603.10a). */
+LAST_KNOWN_KEYS.push("owner");
 export function matchesLastKnown(selector, lki, context = {}) {
   if (!lki) return false;
   const s = selector ?? {};
@@ -278,6 +281,9 @@ function assertGrammar(selector) {
   /* A mana value's most may be an amount counted (Betor): one of the amount grammar's (script/amount.mjs). */
   const most = selector.manaValue?.max;
   if (most !== null && typeof most === "object" && amountProblems(most).length) throw new Error(`A selector's manaValue.max: ${amountProblems(most).join("; ")}`);
+  /* And its least (Mizzix of the Izmagnus). */
+  const least = selector.manaValue?.min;
+  if (least !== null && typeof least === "object" && amountProblems(least).length) throw new Error(`A selector's manaValue.min: ${amountProblems(least).join("; ")}`);
   /* Odd or even: named, or the quality its permanent chose ("$chosen"; none chosen yet, NONE_CHOSEN). */
   if (selector.manaValue?.parity !== undefined && !["Odd", "Even", "$chosen", NONE_CHOSEN].includes(selector.manaValue.parity))
     throw new Error("A selector's manaValue.parity is \"Odd\", \"Even\" or \"$chosen\", the quality its permanent chose");
@@ -384,7 +390,10 @@ function matchesManaValue(state, id, rule, context = {}) {
   /* "A spell with mana value of the chosen quality" (Gollum, Riddle Master): "Odd" or "Even" as its permanent chose as it
      entered (`parity: "$chosen"`, script/chosen.mjs) -- zero is even; before anything is chosen, none. */
   if (rule.parity !== undefined && rule.parity !== (value % 2 === 0 ? "Even" : "Odd")) return false;
-  if (rule.min !== undefined && value < rule.min) return false;
+  /* "With mana value greater than the number of experience counters you have" (Mizzix of the Izmagnus): a least counted as the
+     selector is asked (script/amount.mjs), as the most may be. */
+  const least = rule.min !== null && typeof rule.min === "object" ? amountOf(state, rule.min, context) : rule.min;
+  if (rule.min !== undefined && value < least) return false;
   /* "With mana value X or less" (Rally the Ancestors): the X paid, as `exactly` reads it. "Less than or equal to the amount
      of life you lost this turn" (Betor, Ancestor's Voice): an amount counted as the selector is asked (script/amount.mjs) --
      as the target is chosen, and again as it resolves (CR 608.2b). */
@@ -802,9 +811,12 @@ export function selectMatching(state, selector, context = {}) {
   /* Abilities on the stack, by their entries' stack ids, from the bottom of the stack up. */
   if (what === "ability") return state.stack.map((e) => e.stackId).filter((id) => match(state, id, context));
 
-  const zone = selector.zone ?? DEFAULT_ZONE[what];
-  const candidates = zone === "battlefield" || zone === "stack" || zone === "exile"
+  /* "From your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable's emblem; CR 400.1): a
+     choice whose alternatives each name a zone is looked for in each of those zones, every alternative held to its own. */
+  const zones = selector.zone === undefined && Array.isArray(selector.anyOf) && selector.anyOf.some((one) => one?.zone !== undefined)
+    ? [...new Set(selector.anyOf.map((one) => one?.zone ?? DEFAULT_ZONE[what]))] : [selector.zone ?? DEFAULT_ZONE[what]];
+  const candidates = zones.flatMap((zone) => (zone === "battlefield" || zone === "stack" || zone === "exile"
     ? state.zones[zone]
-    : state.zones[zone].flat();
+    : state.zones[zone].flat()));
   return candidates.filter((id) => match(state, id, context));
 }

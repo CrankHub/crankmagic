@@ -1,0 +1,151 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Daretti, Scrap Savant",
+    "oracleId": "ea9f4de3-fc35-435a-8dff-a5657d14a9bd",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Daretti"
+    ],
+    "manaCost": "{3}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 3
+  },
+  "oracleText": "+2: Discard up to two cards, then draw that many cards.\n−2: Sacrifice an artifact. If you do, return target artifact card from your graveyard to the battlefield.\n−10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"\nDaretti, Scrap Savant can be your commander.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+2: Discard up to two cards, then draw that many cards.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "discard",
+          "count": 2,
+          "upTo": true,
+          "remember": true
+        },
+        {
+          "effect": "draw",
+          "count": {
+            "rememberedCount": true
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−2: Sacrifice an artifact. If you do, return target artifact card from your graveyard to the battlefield.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "sacrifice",
+          "count": 1,
+          "selector": {
+            "types": [
+              "Artifact"
+            ]
+          },
+          "remember": true
+        },
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "battlefield",
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "controller": "you",
+          "types": [
+            "Artifact"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -10
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.",
+              "trigger": {
+                "on": "leaves",
+                "who": "any",
+                "to": "graveyard",
+                "filter": {
+                  "types": [
+                    "Artifact"
+                  ],
+                  "owner": "you"
+                }
+              },
+              "effects": [
+                {
+                  "effect": "delayedTrigger",
+                  "at": "end step",
+                  "text": "Return that card to the battlefield at the beginning of the next end step.",
+                  "effects": [
+                    {
+                      "effect": "moveZone",
+                      "targets": "that card",
+                      "to": "battlefield"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Daretti, Scrap Savant can be your commander.",
+      "rule": "can-be-commander",
+      "affects": {
+        "self": true
+      }
+    }
+  ]
+}

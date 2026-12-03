@@ -1087,6 +1087,9 @@ export function collectTriggers(state, events) {
           if (done.has(about.card)) continue;
           done.add(about.card);
         }
+        /* "Whenever one or more nontoken creatures attack this turn" (Basri Ket's -2; `batch`, CR 603.2c): once for all this
+           action did, about all of them -- "that many" counts them (script/amount.mjs, thoseCards). */
+        if (d.on.batch === true && joined(d, about)) continue;
         state.pendingTriggers.push({
           abilityId: "delayed", text: d.text ?? "A delayed trigger", controller: d.controller,
           source: {cardId: d.source, name: d.source !== null ? state.objects[d.source]?.card ?? null : null}, cause: null, optional: false,
@@ -1094,6 +1097,7 @@ export function collectTriggers(state, events) {
           ...(about.card !== undefined || about.player !== undefined ? {about} : {}),
           script: {targets: [], effects: d.effects},
         });
+        if (d.on.batch === true) opened(d, about);
         /* Once, unless it is "whenever ... this turn"; "your next ... this turn" (`once`) is once, and gone at the turn's end. */
         if ((!d.thisTurn && !d.untilYourNextTurn) || d.once) { state.delayedTriggers = state.delayedTriggers.filter((other) => other !== d); break; }
       }

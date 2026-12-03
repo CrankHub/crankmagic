@@ -1,0 +1,52 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Wakening Sun's Avatar",
+    "oracleId": "3c2aec69-ffd9-4a34-888c-58adbbb99bb5",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur",
+      "Avatar"
+    ],
+    "manaCost": "{5}{W}{W}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 7,
+    "toughness": 7
+  },
+  "oracleText": "When this creature enters, if you cast it from your hand, destroy all non-Dinosaur creatures.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, if you cast it from your hand, destroy all non-Dinosaur creatures.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "destroyAll",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "nonSubtypes": [
+              "Dinosaur"
+            ]
+          }
+        }
+      ],
+      "condition": {
+        "castFromYourHand": true
+      }
+    }
+  ]
+}

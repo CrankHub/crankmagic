@@ -1,0 +1,503 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Sorin, Vengeful Bloodlord",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 4,
+      "toughness": 4
+    },
+    "Elf": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Elf"
+      ],
+      "manaCost": "{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 1,
+      "toughness": 1
+    },
+    "Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Jace"
+      ],
+      "supertypes": [
+        "Legendary"
+      ],
+      "manaCost": "{2}{U}",
+      "colors": [
+        "U"
+      ],
+      "loyalty": 5,
+      "abilities": []
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands (the table's way): Sorin enters with 4 loyalty; offered +2 at Rob, Maya or himself, and -X=2 at the Bear in Rob's graveyard",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Swamp",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Sorin, Vengeful Bloodlord"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Sorin, Vengeful Bloodlord"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Sorin, Vengeful Bloodlord"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Vengeful Bloodlord",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Sorin, Vengeful Bloodlord"
+          },
+          "count": 4
+        }
+      ]
+    },
+    {
+      "name": "During Rob's turn his Bear and Sorin have lifelink; Maya's Bear does not; on her turn his do not",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Bear",
+                "has": [
+                  "Lifelink"
+                ]
+              }
+            },
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Sorin, Vengeful Bloodlord",
+                "has": [
+                  "Lifelink"
+                ]
+              }
+            },
+            {
+              "seat": 1,
+              "keywords": {
+                "card": "Bear",
+                "lacks": [
+                  "Lifelink"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Bear",
+            "lacks": [
+              "Lifelink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rob's Bear attacks on his turn: lifelink, he gains 2",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Bear"
+          ],
+          "at": "Maya"
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 42
+        },
+        {
+          "seat": 1,
+          "life": 38
+        }
+      ]
+    },
+    {
+      "name": "+2 at Maya: 1 damage, and Sorin's lifelink gains Rob 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Sorin, Vengeful Bloodlord",
+          "ability": "a1",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 39
+        },
+        {
+          "seat": 0,
+          "life": 41
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Vengeful Bloodlord",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "+2 at Maya's planeswalker",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Walker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Sorin, Vengeful Bloodlord",
+          "ability": "a1",
+          "targets": [
+            {
+              "card": "Walker"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "counters": {
+            "card": "Walker",
+            "counter": "loyalty",
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "-X, X=2: the Bear (mana value 2) returns, a Vampire too; the Elf (1) and the Giant (5) are no targets at X=2",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Elf",
+            "Giant"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Sorin, Vengeful Bloodlord"
+              },
+              "count": 5,
+              "targets": [
+                [
+                  "Bear"
+                ],
+                [
+                  "Elf"
+                ],
+                [
+                  "Maya"
+                ],
+                [
+                  "Rob"
+                ],
+                [
+                  "Sorin, Vengeful Bloodlord"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Sorin, Vengeful Bloodlord",
+          "ability": "a2",
+          "x": 2,
+          "targets": [
+            {
+              "card": "Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Sorin, Vengeful Bloodlord",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Vengeful Bloodlord",
+            "counter": "loyalty",
+            "count": 2
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Elf",
+            "Giant"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-X, X=1: the Elf",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Elf"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Sorin, Vengeful Bloodlord",
+          "ability": "a2",
+          "x": 1,
+          "targets": [
+            {
+              "card": "Elf"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Sorin, Vengeful Bloodlord",
+            "Elf"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Vengeful Bloodlord",
+            "counter": "loyalty",
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "-X: Maya's graveyard is not Rob's; nothing to return at X=2",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Vengeful Bloodlord"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Sorin, Vengeful Bloodlord"
+          },
+          "count": 3
+        }
+      ]
+    }
+  ]
+}

@@ -63,12 +63,14 @@ const handOf = (name) => scripts.find((s) => s.identity.name === name);
      graveyard to return (Refurbish); each has scenarios of its own that cast it. The precon load of 2026-10-25 added one
      that can't be cast during its player's first three turns of the game, where a smoke game casts it (Serra Avenger; its
      scenarios cast it on the fourth). The handoff load of 2026-11-28 added one whose only target is an instant or sorcery
-     spell its own player controls (Increasing Vengeance; its scenarios cast it at one). Named, so a card that stops being played in its smoke game is found, not
+     spell its own player controls (Increasing Vengeance; its scenarios cast it at one). Wave 2's W2-S04 added a legendary
+     sorcery, which can't be cast without a legendary creature or planeswalker of its caster's (Jaya's Immolating Inferno, CR
+     205.4e; its scenarios cast it with one). Named, so a card that stops being played in its smoke game is found, not
      counted. */
   const unplayed = smoked.filter((r) => !r.played).map((r) => r.name).sort();
   eq(unplayed, ["Argivian Restoration", "Artifact Blast", "Assassinate", "Blue Elemental Blast", "Bright Reprisal",
     "Cloud's Limit Break", "Condemn", "Death Stroke", "Devout Decree", "Eriette's Lullaby", "Explosive Derailment",
-    "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Immolating Glare", "Increasing Vengeance", "Keep Safe", "Kill Shot",
+    "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Immolating Glare", "Increasing Vengeance", "Jaya's Immolating Inferno", "Keep Safe", "Kill Shot",
     "Mental Misstep", "Mirrodin Avenged", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
     "Rebuke", "Reconstruction", "Refurbish", "Return the Favor", "Ritual of Restoration", "Serra Avenger", "Silverstrike",
     "Spell Snare", "Swift Response", "Take Vengeance", "Turn Aside", "Vengeance", "You Are Already Dead"], `and the other ${scripts.length - unplayed.length} of ${scripts.length} were actually played or cast in it`);
