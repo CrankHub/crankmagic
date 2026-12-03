@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2064,
+  "defined": 2069,
   "provisional": 0,
-  "everyRule": 2936
+  "everyRule": 2937
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -5777,8 +5777,8 @@
      "forge": "LandPlayed",
      "top": 4,
      "all": 40,
-     "blocks": 4,
-     "alone": 3
+     "blocks": 3,
+     "alone": 2
     },
     {
      "kind": "trigger",
