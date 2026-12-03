@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2069,
+  "defined": 2073,
   "provisional": 0,
-  "everyRule": 2937
+  "everyRule": 2941
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -847,7 +847,7 @@
      "forge": "Soulbond",
      "top": 2,
      "all": 25,
-     "blocks": 2,
+     "blocks": 1,
      "alone": 1
     },
     {
@@ -2634,8 +2634,8 @@
      "forge": "Discover",
      "top": 6,
      "all": 35,
-     "blocks": 4,
-     "alone": 4
+     "blocks": 2,
+     "alone": 2
     },
     {
      "kind": "keyword action",
@@ -4111,8 +4111,8 @@
      "forge": "Discover",
      "top": 6,
      "all": 35,
-     "blocks": 4,
-     "alone": 4
+     "blocks": 2,
+     "alone": 2
     },
     {
      "kind": "effect",
@@ -4231,8 +4231,8 @@
      "forge": "TapOrUntap",
      "top": 3,
      "all": 48,
-     "blocks": 3,
-     "alone": 3
+     "blocks": 2,
+     "alone": 2
     },
     {
      "kind": "effect",
@@ -8925,7 +8925,7 @@
      "forge": "RememberChanged",
      "top": 124,
      "all": 1168,
-     "blocks": 43,
+     "blocks": 42,
      "alone": 3
     },
     {
