@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,070 defined and playable today; 2,937 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,071 defined and playable today; 2,942 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -18,7 +18,7 @@ many most-played cards need it among other missing things; **Alone** how many it
 
 | Section | Entries | Built | Partial | Named | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Keyword abilities (CR 702) | 194 | 87 | 0 | 17 | 90 |
+| Keyword abilities (CR 702) | 194 | 90 | 0 | 16 | 88 |
 | Keyword actions (CR 701) | 70 | 22 | 5 | 1 | 42 |
 | Effects | 192 | 80 | 2 | 1 | 109 |
 | Triggers | 138 | 27 | 4 | 1 | 106 |
@@ -113,7 +113,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.126 | Improvise | Improvise | built | 3 | 24 | 0 | 0 |
 | 702.151 | Reconfigure | — | missing | 3 | 21 | 3 | 1 |
 | 702.92 | Living Weapon | Living Weapon | built | 3 | 19 | 0 | 0 |
-| 702.94 | Miracle | — | missing | 3 | 17 | 3 | 3 |
+| 702.94 | Miracle | Miracle | built | 3 | 17 | 0 | 0 |
 | 702.181 | Mobilize | — | named | 3 | 15 | 2 | 2 |
 | 702.89 | Umbra Armor | Umbra Armor | built | 3 | 15 | 0 | 0 |
 | 702.52 | Dredge | Dredge | built | 3 | 14 | 0 | 0 |
@@ -133,7 +133,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.118 | Skulk | Skulk | built | 2 | 15 | 0 | 0 |
 | 702.129 | Eternalize | Eternalize | built | 2 | 12 | 0 | 0 |
 | 702.121 | Melee | — | missing | 2 | 12 | 2 | 2 |
-| 702.107 | Outlast | — | missing | 2 | 12 | 2 | 2 |
+| 702.107 | Outlast | Outlast | built | 2 | 12 | 0 | 0 |
 | 702.130 | Afflict | — | missing | 2 | 10 | 2 | 2 |
 | 702.139 | Companion | — | missing | 2 | 10 | 2 | 1 |
 | 702.105 | Dethrone | — | named | 2 | 9 | 1 | 1 |
@@ -147,7 +147,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.80 | Wither | — | missing | 1 | 27 | 1 | 1 |
 | 702.141 | Encore | Encore | built | 1 | 26 | 0 | 0 |
 | 702.110 | Exploit | — | missing | 1 | 25 | 1 | 0 |
-| 702.82 | Devour | — | named | 1 | 24 | 0 | 0 |
+| 702.82 | Devour | Devour | built | 1 | 24 | 0 | 0 |
 | 702.43 | Modular | — | missing | 1 | 24 | 1 | 1 |
 | 702.166 | Bargain | — | missing | 1 | 22 | 1 | 0 |
 | 702.109 | Dash | — | named | 1 | 22 | 0 | 0 |

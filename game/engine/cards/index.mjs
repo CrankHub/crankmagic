@@ -1470,6 +1470,38 @@ export function compileScript(script) {
       keywords.push("Unearth");
       return;
     }
+    /* OUTLAST [COST] (CR 702.107a; Abzan Falconer, card load 1128 W2-S09): "[Cost], {T}: Put a +1/+1 counter on this creature.
+       Activate only as a sorcery" -- the keyword IS that activated ability, its cost mana; the keyword is kept, so "each
+       creature you control with outlast" finds it (CR 702.107b). Only on a creature, the one thing it can tap for. */
+    if (word === "outlast") {
+      const cost = Array.isArray(ability.cost) ? ability.cost : [];
+      let parsed = null;
+      try { parsed = cost.length === 1 && cost[0]?.atom === "mana" ? parseManaCost(cost[0].cost ?? "") : null; } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: an outlast cost of mana, without X`);
+      if (!(identity.types ?? []).includes("Creature")) problems.push(`${ability.text}: outlast on a card that is not a creature`);
+      abilities.push({id, kind: "activated", timing: "sorcery", text: ability.text, cost: [...structuredClone(cost), {atom: "{T}"}], targets: [],
+        effects: [{effect: "putCounter", targets: "self", counter: "+1/+1", count: 1}]});
+      keywords.push("Outlast");
+      return;
+    }
+    /* MIRACLE [COST] (CR 702.94a; Entreat the Angels, card load 1128 W2-S09): "You may reveal this card from your hand as you
+       draw it if it's the first card you've drawn this turn. When you reveal this card this way, you may cast it by paying
+       [cost] rather than its mana cost." A triggered ability that works from the hand (CR 113.6), on this card's own draw and
+       only the first of the turn; the reveal its owner's choice as it triggers (rules/trigger.mjs, askReveal), the cast theirs
+       as it resolves (effects/asking.mjs, `play` with `instead`; CR 702.94b: cast then, whatever the card's type would allow).
+       A land is never cast, so has no miracle. */
+    if (word === "miracle") {
+      const cost = Array.isArray(ability.cost) ? ability.cost : [];
+      let parsed = null;
+      try { parsed = cost.length === 1 && cost[0]?.atom === "mana" ? parseManaCost(cost[0].cost ?? "") : null; } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length) problems.push(`${ability.text}: a miracle cost of mana`);
+      if ((identity.types ?? []).includes("Land")) problems.push(`${ability.text}: miracle on a land, which is never cast`);
+      abilities.push({id, kind: "triggered", zone: "hand", miracle: true, text: ability.text,
+        trigger: {on: "GameEventCardChangeZone", from: "Library", to: "Hand", drawn: true, drawer: "you", nthThisTurn: 1, who: "self"},
+        effects: [{effect: "play", from: "targets", targets: "self", instead: parsed ? cost[0].cost : ""}]});
+      keywords.push("Miracle");
+      return;
+    }
     /* ASCEND (CR 702.131): on a permanent a static ability, on an instant or sorcery a spell ability -- each read from the
        keyword (keywords/designations.mjs; rules/stack.mjs as such a spell resolves). */
     if (word === "ascend") {

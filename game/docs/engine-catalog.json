@@ -9,17 +9,17 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2070,
+  "defined": 2071,
   "provisional": 0,
-  "everyRule": 2937
+  "everyRule": 2942
  },
  "sections": {
   "Keyword abilities (CR 702)": {
    "tally": {
-    "built": 87,
+    "built": 90,
     "partial": 0,
-    "named": 17,
-    "missing": 90
+    "named": 16,
+    "missing": 88
    },
    "entries": [
     {
@@ -710,13 +710,13 @@
      "kind": "keyword ability",
      "rule": "702.94",
      "name": "Miracle",
-     "engine": null,
-     "status": "missing",
+     "engine": "Miracle",
+     "status": "built",
      "forge": "Miracle",
      "top": 3,
      "all": 17,
-     "blocks": 3,
-     "alone": 3
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",
@@ -950,13 +950,13 @@
      "kind": "keyword ability",
      "rule": "702.107",
      "name": "Outlast",
-     "engine": null,
-     "status": "missing",
+     "engine": "Outlast",
+     "status": "built",
      "forge": "Outlast",
      "top": 2,
      "all": 12,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",
@@ -1118,8 +1118,8 @@
      "kind": "keyword ability",
      "rule": "702.82",
      "name": "Devour",
-     "engine": null,
-     "status": "named",
+     "engine": "Devour",
+     "status": "built",
      "forge": "Devour",
      "top": 1,
      "all": 24,

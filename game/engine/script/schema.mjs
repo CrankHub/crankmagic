@@ -264,6 +264,11 @@ function checkEffect(effect, path, errors) {
     errors.push({path: `${path}.joinForces`, message: "\"Join forces\" is `joinForces: true` with `amountX: true` and `ifPaid: true`, and no `who`"});
   if (name === "play" && effect.exileInstead !== undefined && effect.exileInstead !== true)
     errors.push({path: `${path}.exileInstead`, message: "\"If that spell would be put into a graveyard, exile it instead\" is `exileInstead: true`"});
+  /* Miracle's cost, paid rather than the mana cost (Entreat the Angels, card load 1128 W2-S09; effects/asking.mjs): a mana cost,
+     and nothing else that sets what is paid beside it. */
+  if (name === "play" && effect.instead !== undefined && !(typeof effect.instead === "string" && /^(\{[^{}]+\})+$/.test(effect.instead)
+    && effect.free === undefined && effect.anyMana === undefined && effect.payMana === undefined))
+    errors.push({path: `${path}.instead`, message: "A cost paid rather than the mana cost is `instead`, a mana cost, with no `free`, `anyMana` or `payMana` beside it"});
   /* Discover's two ways (Hit the Mother Lode; effects/asking.mjs): what follows no cast, a list, and the spell cast remembered. */
   if (name === "play" && effect.otherwise !== undefined && !(Array.isArray(effect.otherwise) && effect.otherwise.length))
     errors.push({path: `${path}.otherwise`, message: "What is done when nothing is cast is a list of effects"});
@@ -358,8 +363,9 @@ function checkEffect(effect, path, errors) {
   if (name === "moveZoneAll" && effect.exchange !== undefined && !(effect.exchange === true && effect.selector?.controller === "you"
     && ["hand", "library", "graveyard"].includes(effect.selector?.zone) && ["hand", "library", "graveyard"].includes(effect.to) && effect.selector.zone !== effect.to))
     errors.push({path: `${path}.exchange`, message: "An exchange of two zones is `exchange: true`, your cards of one of hand, library or graveyard (`selector`) with your cards of another (`to`)"});
+  /* Or the effect's own source, "attach this Aura to a creature you control" (Breath of Fury, card load 1128 W2-S09): `attach: "self"`. */
   if (name === "chooseCard" && effect.attach !== undefined && !(effect.attach === "remembered" && effect.to === "stay" && effect.zone === "battlefield"))
-    errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield to a permanent chosen is `attach: \"remembered\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
+    if (!(effect.attach === "self" && effect.to === "stay" && effect.zone === "battlefield")) errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield, or this permanent itself, to a permanent chosen is `attach: \"remembered\"` or `attach: \"self\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
   /* "It loses 'enchant creature card in a graveyard' and gains 'enchant creature put onto the battlefield with this Aura.' ...
      attach this Aura to it" (Animate Dead, wave 4b j1; effects/permanents.mjs attach): `enchants: true`, an Aura attaching
      itself, its Enchant from then on that creature alone. */

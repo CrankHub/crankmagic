@@ -311,6 +311,10 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Card load 2026-11-28, W1-S03: splice onto Arcane (CR 702.47; Desperate Ritual), revealed from the hand as an Arcane spell is
      cast, its cost paid besides and its effects added to that spell's (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
   "splice",
+  /* Card load 2026-11-28, W2-S09: outlast (CR 702.107a; Abzan Falconer), a sorcery-speed "[cost], {T}: put a +1/+1 counter on
+     this creature" (cards/index.mjs); and miracle (CR 702.94a; Entreat the Angels), the first card drawn in a turn revealed
+     as it is drawn and cast for its miracle cost as its trigger resolves (rules/trigger.mjs, script/effects/asking.mjs). */
+  "outlast", "miracle",
   /* And cascade (CR 702.85a; Apex Devastator), a cast trigger: cards exiled until a nonland one that costs less, cast free
      (cards/index.mjs). */
   "cascade",

@@ -53,7 +53,7 @@ import {endCopies, phaseIn, endControlChange, nextRecord} from "../script/effect
 import {untapOne, winGame} from "../script/effects/resources.mjs";
 import {runEffect} from "../script/effects/index.mjs";
 import {askEntering, enteringChoice, resolveEnteringChoice} from "./entering.mjs";
-import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted} from "./trigger.mjs";
+import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted, revealChoice, resolveReveal} from "./trigger.mjs";
 import {chooseTargetsChoice, resolveChooseTargets, castCostChoice, resolveCastCost} from "./actions.mjs";
 import {deriving} from "./layers.mjs";
 
@@ -367,6 +367,8 @@ function choiceFor(state) {
   /* CR 616.1: which effect replaces a creature's destruction by lethal damage, when several would (rules/sba.mjs). */
   if (awaiting.kind === "destruction-replacement") return destructionChoice(state, awaiting);
   if (awaiting.kind === "order-triggers") return triggerChoice(state, awaiting);
+  /* Miracle's reveal, as the card is drawn (CR 702.94a; rules/trigger.mjs). */
+  if (awaiting.kind === "reveal-miracle") return revealChoice(state, awaiting);
   if (awaiting.kind === "trigger-targets") return triggerTargetsChoice(state, awaiting);
   /* A counted target ("up to two target creatures"), a trigger's or an offer's (CR 601.2c; script/bind.mjs). */
   if (awaiting.kind === "choose-targets") return awaiting.stackId !== undefined ? triggerCountedChoice(state, awaiting) : chooseTargetsChoice(state, awaiting);
@@ -471,6 +473,7 @@ const NO_CANCEL = {
   "mulligan-bottom": "Your mulligan can't be canceled: choose the cards to put on the bottom of your library.",
   "discard-to-hand-size": "Discarding to your maximum hand size can't be canceled (CR 514.1): choose the cards to discard.",
   "order-triggers": "Your triggers need an order to go on the stack (CR 603.3b): put them in order.",
+  "reveal-miracle": "The card is drawn either way: reveal it for its miracle, or don't reveal it, to go on (CR 702.94a).",
   "draw-card": "Your draw can't be canceled: draw a card to go on.",
   "dredge-draw": "Your draw can't be canceled: draw a card, or dredge instead.",
   "assign-combat-damage": "Combat damage can't be canceled: assign it to go on.",
@@ -583,6 +586,11 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
   }
   if (awaiting.kind === "order-triggers") {
     const events = resolveTriggerOrder(state, awaiting, indices);
+    grantStepPriority(state, events);
+    return events;
+  }
+  if (awaiting.kind === "reveal-miracle") {
+    const events = resolveReveal(state, awaiting, indices);
     grantStepPriority(state, events);
     return events;
   }
