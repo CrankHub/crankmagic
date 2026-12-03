@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 183 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -41,8 +41,11 @@ export const TOKEN_ART = Object.freeze({
   "Construct|Artifact Creature|Construct||1|1|": {"scryfallId":"3f695aef-e30a-4289-a9b8-24b5495c344e","oracleId":"180881c9-5ae7-4810-a17a-06b5994a48a1"},
   "Construct|Artifact Creature|Construct||4|4|": {"scryfallId":"0f3954f9-776d-4a8d-a032-724c4eae0e13","oracleId":"63ff850d-df4a-4903-95cb-cc04dfacc3f1"},
   "Dinosaur Beast|Creature|Beast Dinosaur|G|X|X|trample": {"scryfallId":"ce81e7fe-66fc-4073-a920-bdfc0bf860b9","oracleId":"5db05258-9421-4a4f-8a2d-700c814efead"},
+  "Dinosaur Egg|Creature|Dinosaur Egg|G|0|1|": {"scryfallId":"a7e24a8f-3663-47c6-94b1-4525ae9da3b5","oracleId":"1ca2335f-832e-4c33-af29-6ef948d2684c"},
   "Dinosaur Soldier|Creature|Dinosaur Soldier|W|2|2|": {"scryfallId":"f8845523-62d5-451c-aa20-780c64bb44b3","oracleId":"84c0752e-4def-4a72-b6a4-54ee16ad18fa"},
+  "Dinosaur|Creature|Dinosaur|G|3|3|": {"scryfallId":"2bbb7151-cf71-49bc-8d99-b0230d5465e5","oracleId":"0af93df2-3306-4a69-b101-ea5414bc2455"},
   "Dinosaur|Creature|Dinosaur|G|X|X|trample": {"scryfallId":"20f22bef-e00f-461b-a75b-c5ad49865044","oracleId":"240300bd-5088-43c5-a873-290507515843"},
+  "Dinosaur|Creature|Dinosaur|R|3|1|": {"scryfallId":"c75c01ea-427d-4401-b5b0-166e87c4585e","oracleId":"d6111fe3-07aa-4042-8936-60fc4b2210a3"},
   "Dog Illusion|Creature|Dog Illusion|U|0|0|": {"scryfallId":"ce3c0bd9-8a37-4164-9937-f35d1c210fe8","oracleId":"64a7afcd-6df7-45ee-8b4f-7d1690acf5c6"},
   "Dragon|Creature|Dragon|R|4|4|flying": {"scryfallId":"7fc0760c-495a-4737-8d9e-4110344af99e","oracleId":"c8790543-9399-4312-9b15-aa8a45c8fec7"},
   "Dragon|Creature|Dragon|R|5|5|flying": {"scryfallId":"991a5840-adc7-45b5-8d5f-b24dae384bab","oracleId":"60fe4897-6760-4c5a-8074-c92bd64df52b"},
@@ -87,6 +90,7 @@ export const TOKEN_ART = Object.freeze({
   "Heartwood|Artifact|Heartwood|GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Heartwood|Artifact||GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Hero|Creature|Hero|W|3|2|vigilance": {"scryfallId":"e4a64831-eec5-4fc9-8904-19523af3ca42","oracleId":"24141a1f-a678-4daf-b9c6-328504b530f6"},
+  "Human Knight|Creature|Human Knight|R|2|2|haste,trample": {"scryfallId":"491fc1c3-a46e-4cfd-a749-57f4c96f6aea","oracleId":"1ee82580-9d1d-4908-8d58-99f7781b08f4"},
   "Human Soldier|Creature|Human Soldier|W|1|1|": {"scryfallId":"6007af81-4541-4b55-90ea-03d365362ae5","oracleId":"a4095286-d51b-4527-b6ce-23aa539fc23a"},
   "Human Wizard|Creature|Human Wizard|U|1|1|": {"scryfallId":"547ba2bc-2520-4d79-b9c9-a17f921df1bd","oracleId":"9a84c6f8-537c-430d-95b6-f19a86f74f45"},
   "Human|Creature|Human|R|1|1|": {"scryfallId":"5806617d-a621-434a-a2aa-756144efb67b","oracleId":"44a4a06e-762a-41ab-a38f-56ed0f0bc21e"},
@@ -135,6 +139,7 @@ export const TOKEN_ART = Object.freeze({
   "Rabbit|Creature|Rabbit|W|1|1|": {"scryfallId":"63ae4f9c-ad6e-4d6a-89f1-653916bf5373","oracleId":"fee35fc4-a5b5-4c2c-8c6a-62dad166ea72"},
   "Rebel|Creature|Rebel|R|2|2|": {"scryfallId":"6afbbdad-aeed-428a-b840-c33f59a18d0b","oracleId":"a10bb51d-a921-4f22-bb2f-677aedd2a062"},
   "Replicated Ring|Artifact|||||": {"scryfallId":"092bc98e-cca1-4d8e-bcde-074621280fed","oracleId":"23ee9957-a9b7-4c2e-8bf6-95e89a0dac7d"},
+  "Rhino Warrior|Creature|Rhino Warrior|G|4|4|": {"scryfallId":"8f4188d4-a371-49be-ad33-ad87801ba99d","oracleId":"b21d35b6-1250-4716-bc65-817f875caf64"},
   "Robot Villain|Artifact Creature|Robot Villain||2|2|": {"scryfallId":"957221ab-3614-446c-b436-f4f620d91a9c","oracleId":"38176df1-77f3-4cc9-b7b3-d576c71af14e"},
   "Rogue|Creature|Rogue|B|2|2|": {"scryfallId":"0526330e-40eb-4c5f-b0f5-5489839e5f44","oracleId":"9acbc363-827c-4146-a004-81be179a8c28"},
   "Salamander Warrior|Creature|Salamander Warrior|U|4|3|": {"scryfallId":"e83a33d7-b5ff-4a9e-8be4-10a46771f44b","oracleId":"0e23b3a3-e210-439b-a4f1-3bc880b4b39e"},
