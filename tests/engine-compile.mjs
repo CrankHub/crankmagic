@@ -334,9 +334,15 @@ const trust = trustOf(library, calibrate({scripts, library, scenarios, definitio
   const run = await heldOutSample({scripts, scenarios, definition: index.definition, oracle: ORACLE, library, trust, call: writer, examples: [], n: 3});
   eq([run.tried, run.passed], [3, 3], `three defined cards held out, finished from their own missing sentences, pass their own scenarios (${run.results.map((r) => r.name).join(", ")})`);
   ok(run.results.every((r) => r.written >= 1) && Math.abs(run.cost - 3 * costOf(WRITER_MODEL, {input_tokens: 1000, output_tokens: 100})) < 1e-9, "each asked for at least one sentence, the cost counted at list prices");
+  /* The sentence left out is one the library did not write: `right` answers by exact text, so a sentence the library wrote with
+     its reminder text (Gandalf, Wandering Wizard's "Ward {3} (Whenever ...)") comes back in its answer too, and leaving that one
+     out leaves nothing out (card load 1128 W2-S07 moved the sample onto Gandalf). */
+  const bare = (text) => String(text ?? "").replace(/\s*\([^)]*\)/g, "").trim();
   const wrong = async (body) => {
     const a = right(body), list = JSON.parse(a.abilitiesJson);
-    return {answer: {...a, abilitiesJson: JSON.stringify(list.slice(1))}, usage: {}};
+    const written = new Set(JSON.parse(body.messages[0].content).alreadyWritten.map((k) => bare(k.text)));
+    const drop = Math.max(0, list.findIndex((x) => !written.has(bare(x.text))));
+    return {answer: {...a, abilitiesJson: JSON.stringify(list.filter((_, i) => i !== drop))}, usage: {}};
   };
   const bad = await heldOutSample({scripts, scenarios, definition: index.definition, oracle: ORACLE, library, trust, call: wrong, examples: [], n: 3});
   /* The sample is every n-th card of the simple ones by name, so it moves as cards are defined (the Master Table load of 2026-11-04 moved it

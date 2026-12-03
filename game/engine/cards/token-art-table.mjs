@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 182 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -42,6 +42,7 @@ export const TOKEN_ART = Object.freeze({
   "Construct|Artifact Creature|Construct||4|4|": {"scryfallId":"0f3954f9-776d-4a8d-a032-724c4eae0e13","oracleId":"63ff850d-df4a-4903-95cb-cc04dfacc3f1"},
   "Dinosaur Beast|Creature|Beast Dinosaur|G|X|X|trample": {"scryfallId":"ce81e7fe-66fc-4073-a920-bdfc0bf860b9","oracleId":"5db05258-9421-4a4f-8a2d-700c814efead"},
   "Dinosaur Soldier|Creature|Dinosaur Soldier|W|2|2|": {"scryfallId":"f8845523-62d5-451c-aa20-780c64bb44b3","oracleId":"84c0752e-4def-4a72-b6a4-54ee16ad18fa"},
+  "Dinosaur|Creature|Dinosaur|G|3|3|trample": {"scryfallId":"20f22bef-e00f-461b-a75b-c5ad49865044","oracleId":"240300bd-5088-43c5-a873-290507515843"},
   "Dinosaur|Creature|Dinosaur|G|X|X|trample": {"scryfallId":"20f22bef-e00f-461b-a75b-c5ad49865044","oracleId":"240300bd-5088-43c5-a873-290507515843"},
   "Dog Illusion|Creature|Dog Illusion|U|0|0|": {"scryfallId":"ce3c0bd9-8a37-4164-9937-f35d1c210fe8","oracleId":"64a7afcd-6df7-45ee-8b4f-7d1690acf5c6"},
   "Dragon|Creature|Dragon|R|4|4|flying": {"scryfallId":"7fc0760c-495a-4737-8d9e-4110344af99e","oracleId":"c8790543-9399-4312-9b15-aa8a45c8fec7"},
@@ -83,6 +84,9 @@ export const TOKEN_ART = Object.freeze({
   "Goblin|Creature|Goblin|R|1|1|": {"scryfallId":"0c7f299e-4774-4e8b-bb0e-db27d57d2621","oracleId":"4465eff4-5851-4721-a248-866c686c2ab8"},
   "Goblin|Creature|Goblin|R|1|1|haste": {"scryfallId":"0c7f299e-4774-4e8b-bb0e-db27d57d2621","oracleId":"4465eff4-5851-4721-a248-866c686c2ab8"},
   "Golem|Artifact Creature Enchantment|Golem||3|3|": {"scryfallId":"51cfd1dc-b7f8-418b-9a7a-76d887f83929","oracleId":"d1683ad9-cad0-4e22-8313-701276e7dbaf"},
+  "Golem|Artifact Creature|Golem||3|3|flying": {"scryfallId":"ddd97e96-5757-4226-b3d0-b460406cd58f","oracleId":"2644c303-7e1e-460d-a16e-d01504ed17b6"},
+  "Golem|Artifact Creature|Golem||3|3|trample": {"scryfallId":"a73d4a82-b93f-49df-b1a7-cf4cc71d168a","oracleId":"2f6cd89f-2500-4e77-bd93-d880234edcd5"},
+  "Golem|Artifact Creature|Golem||3|3|vigilance": {"scryfallId":"f3cf61ad-c9fb-405e-a0a9-0ab147a984b4","oracleId":"09abac92-2bc9-4fac-84db-96f53d706a69"},
   "Halfling|Creature|Halfling|W|1|1|": {"scryfallId":"bbd9ff58-4d38-4d34-9dfc-6f788830297e","oracleId":"731fee49-fafb-45ad-b50c-97af035b9fae"},
   "Heartwood|Artifact|Heartwood|GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Heartwood|Artifact||GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
@@ -191,5 +195,7 @@ export const TOKEN_ART = Object.freeze({
 export const UNMATCHED = Object.freeze([
  "Camarid|Creature|Camarid|U|1|1|",
  "Human Soldier|Enchantment|Human Soldier|W|1|1|",
+ "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|deathtouch",
+ "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|lifelink",
  "Royal|Enchantment|Aura Role||||"
 ]);
