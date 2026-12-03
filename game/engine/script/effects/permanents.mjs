@@ -869,6 +869,15 @@ export function effectUntil(state, params, context) {
       affects: {what: "player"}, apply: {}, until: params.until ?? "end-of-turn", sourceController: context.controller});
     return [];
   }
+  /* "Your opponents can't cast noncreature spells this turn" (Ranger-Captain of Eos; card load 1128 W2-S05; CR 601.3): the spells a
+     selector fits (`spells`), each opponent still in the game named now. */
+  if (params.rule === "cant-cast" && params.spells !== undefined) {
+    const forbidden = Array.isArray(params.who) ? params.who : playersFor(state, params.who, context.controller);
+    if (!forbidden.length) return [];
+    pushEffect(state, {id: params.id ?? `effect:${context.source ?? "effect"}`, rule: "cant-cast", players: [...forbidden], spells: {...params.spells},
+      affects: {what: "player"}, apply: {}, until: params.until ?? "end-of-turn", sourceController: context.controller});
+    return [];
+  }
   if (params.rule === "cant-cast") {
     const who = typeof params.who === "string" ? playersFor(state, params.who, context.controller) : params.who;
     if (!(typeof params.named === "string" || params.allSpells === true) || !Array.isArray(who) || !who.length) return [];
@@ -1004,6 +1013,9 @@ export function gainControl(state, params, context) {
      battlefield before this resolves (rules/stack.mjs leaves it null then) -- and the effect does nothing (CR 611.2b). */
   const source = context.source ?? null;
   if (params.until === "this leaves" && (source === null || state.objects[source]?.zone !== "battlefield")) return [];
+  /* "For as long as you control this creature" (Roil Elemental; card load 1128 W2-S05; CR 611.2b): a duration that never starts
+     unless its source is on the battlefield under this effect's controller's control as it resolves. */
+  if (params.until === "you control this" && (source === null || state.objects[source]?.zone !== "battlefield" || controllerOf(state, source) !== context.controller)) return [];
   const ids = (params.selector ? selectMatching(state, params.selector, context) : params.targets ?? []).filter((id) => state.objects[id]?.zone === "battlefield");
   /* "Gain control of all creatures with power 4 or greater until end of turn. Untap those creatures" (Mob Rule; library load
      L2): what it named as it resolved, for the effects after it to name as "remembered" -- not the selector read again, which
@@ -1014,7 +1026,7 @@ export function gainControl(state, params, context) {
     /* Kept even for good, and even when it changes nothing: a later change outlasts the earlier ones in layer 2 (CR 613.7),
        but its player may leave the game and the earlier ones decide again (CR 800.4a). */
     (state.effects ??= []).push({id: `control-returns:${id}:${state.effects.length}`, rule: "control-returns", affects: {ids: [id]},
-      apply: {controller: object.controller}, to, ...(params.until ? {until: params.until} : {}), ...(params.until === "this leaves" ? {source} : {}), sourceController: context.controller});
+      apply: {controller: object.controller}, to, ...(params.until ? {until: params.until} : {}), ...(params.until === "this leaves" || params.until === "you control this" ? {source} : {}), sourceController: context.controller});
     rememberExileLooker(state, id, controllerOf(state, id));
     if (object.controller !== to) {
       clearRingBearer(state, id);
@@ -1045,7 +1057,7 @@ export function exchangeControl(state, params, context) {
 }
 
 /** How long a control change may last other than for good: the turn, or while its source stays (schema.mjs reads it). */
-export const CONTROL_DURATIONS = Object.freeze(["end-of-turn", "this leaves"]);
+export const CONTROL_DURATIONS = Object.freeze(["end-of-turn", "this leaves", "you control this"]);
 
 /**
  * A CONTROL CHANGE ENDS (CR 613.1b, 613.7): `record`, the `control-returns` record gainControl left. Control effects apply in
@@ -1090,6 +1102,18 @@ export function controlSourceLeft(state, departed, events = []) {
   if (state.effects?.some((e) => e.rule === "control-returns" && e.affects.ids[0] === departed))
     state.effects = state.effects.filter((e) => !(e.rule === "control-returns" && e.affects.ids[0] === departed));
   for (let record; (record = nextRecord(state, (e) => e.until === "this leaves" && e.source === departed));) endControlChange(state, record, events);
+  /* And for as long as its controller controlled it (Roil Elemental): it has left, so they control it no longer. */
+  for (let record; (record = nextRecord(state, (e) => e.until === "you control this" && e.source === departed));) endControlChange(state, record, events);
+}
+
+/**
+ * "FOR AS LONG AS YOU CONTROL THIS CREATURE" (Roil Elemental; card load 1128 W2-S05; CR 611.2b): a control change that lasts while
+ * the player who made it controls its source -- ended as soon as the game sees another player control it (asked as the game is
+ * checked, rules/sba.mjs, as controlByAuras is). Its source leaving the battlefield ends it there (controlSourceLeft).
+ */
+export function controlWhileControlled(state, events = []) {
+  for (let record; (record = nextRecord(state, (e) => e.until === "you control this" && state.objects[e.source]?.zone === "battlefield"
+    && controllerOf(state, e.source) !== e.sourceController));) endControlChange(state, record, events);
 }
 
 /**

@@ -1709,6 +1709,28 @@ export const copySpell = {
        an ability (rules/stack.mjs, pushAbilityCopy), a spell's a spell. */
     const originals = [...(params.spells ?? []).map((id) => state.stack.find((e) => e.objectId === id)),
       ...(Array.isArray(params.stack) ? params.stack.map((id) => state.stack.find((e) => e.stackId === id)) : [])].filter(Boolean);
+    /* "Copy that spell for each other creature you control that the spell could target. Each copy targets a different one of
+       those creatures" (Zada, Hedron Grinder; card load 1128 W2-S05; CR 707.10, 115.7): each creature the selector (`eachCould`)
+       fits that is a legal target for every one of the spell's targets, other than what it targets now -- a copy for each, its
+       targets that creature. Nothing is chosen: the copies' targets are what the card says (CR 707.10c). */
+    if (params.eachCould && typeof params.eachCould === "object") {
+      const events = [], fits = compileSelector({...params.eachCould, what: "permanent"});
+      for (const original of originals.filter((o) => o.kind === "spell")) {
+        const aimed = original.targets.map((t, index) => ({t, index})).filter(({t}) => !Array.isArray(t) && t?.kind === "object");
+        if (!aimed.length) continue;
+        /* Not what it targets now: never among the others it could target instead (retargetOptions). */
+        const could = state.zones.battlefield.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null})
+          && aimed.every(({index}) => (retargetOptions(state, {stackId: original.stackId, index})?.others ?? []).some((c) => c.kind === "object" && c.id === id)));
+        for (const id of could) {
+          const copy = pushCopy(state, original, {controller: context.controller});
+          events.push(event("GameEventSpellCopied", state, {card: cardRef(state, copy.objectId), original: cardRef(state, original.objectId), playerId: context.controller, stackId: copy.stackId}));
+          for (const {index} of aimed) copy.targets[index] = {kind: "object", id};
+          events.push(...becameTarget(state, copy, id));
+        }
+      }
+      state.resolving?.events.push(...events);
+      return false;
+    }
     const count = Math.max(0, params.count ?? 1);
     const events = [], questions = [];
     for (const original of originals) for (let n = 0; n < count; n += 1) {
@@ -1935,7 +1957,10 @@ export const vote = {
       state.awaiting = {...awaiting, player: rest[0], voters: rest.slice(1)};
       return {events: [], again: true};
     }
-    return {events: [], votes: tallied(awaiting.votes, awaiting.choices)};
+    /* And who voted for each (Expropriate's "choose a permanent owned by the voter", card load 1128 W2-S05): the voters of each
+       choice, for a repetition over them (effects/index.mjs, eachOf's "voter"). */
+    return {events: [], votes: tallied(awaiting.votes, awaiting.choices),
+      voters: Object.fromEntries(awaiting.choices.map((c) => [c, awaiting.votes.filter((v) => v.choice === c).map((v) => v.player)]))};
   },
   left(state, awaiting) {
     return vote.next(state, awaiting);
@@ -2109,6 +2134,10 @@ export const chooseCard = {
     const zone = zones ? (zones.includes("library") ? "library" : zones[0]) : params.zone ?? "library";
     const [player] = playersFor(state, params.who, context.controller);
     if (player === undefined) return false;
+    /* "A card with the same mana value as this card" (transmute; Muddle the Mixture, card load 1128 W2-S05; CR 702.53a): the
+       amount counted once, as the search begins -- its source as it last was, discarded as the cost (CR 608.2h). */
+    const exactly = params.selector?.manaValue?.exactly;
+    if (exactly !== null && typeof exactly === "object") params = {...params, selector: {...params.selector, manaValue: {...params.selector.manaValue, exactly: amountOf(state, exactly, context)}}};
     /* A description, or a choice of them (`anyOf`): "a Plains, Island, Swamp, or Mountain card". */
     const alternatives = Array.isArray(params.selector?.anyOf) ? params.selector.anyOf : [params.selector ?? {}];
     /* "You may return another creature you control to its owner's hand" (Temur Sabertooth, batch 79): a permanent chosen

@@ -312,6 +312,8 @@ const TRIGGERS = {
     ...(t.orCopy === true ? {orCopy: true} : {}),
     /* "An instant or sorcery spell that targets a creature" (Rehearsed Debater): what one of its targets is (rules/trigger.mjs). */
     ...(t.targets ? {targets: t.targets} : {}),
+    /* "An instant or sorcery spell that targets only Zada" (Zada, Hedron Grinder; card load 1128 W2-S05): every one of its targets. */
+    ...(t.targetsOnly ? {targetsOnly: t.targetsOnly} : {}),
     /* "An Equipment spell or a spell that targets a creature you control" (Danitha, Sword of Hope): either, each its own
        `filter` and `targets`. */
     ...(Array.isArray(t.anyOf) ? {anyOf: t.anyOf.map((one) => ({...(one.filter ? {filter: one.filter} : {}), ...(one.targets ? {targets: one.targets} : {})}))} : {})}),
@@ -540,6 +542,9 @@ function manaAbility(ability, id) {
     || (a?.atom === "exert" && a.self === true)
     /* "Exile this card from your hand: Add {R}" (Simian Spirit Guide; CR 605.1a, 602.2): the card itself, from its owner's hand,
        the ability's own zone. */
+    /* "{2}, {Q}: Add one mana of any color" (Pili-Pala; card load 1128 W2-S05): the untap symbol, its source untapped as the
+       cost is paid (CR 107.6, 605.3a) -- only while it is tapped, and not while a creature is summoning sick (CR 302.6). */
+    || a?.atom === "{Q}"
     || (a?.atom === "exile" && a.self === true && ability.zone === "hand"))) return "unbuilt";
   /* "Put a -0/-1 counter on this creature: Add {G}" (Wall of Roots), "Remove five +1/+1 counters from Ramos: Add ...". */
   const counterCost = cost.filter((a) => ["addCounters", "removeCounters"].includes(a.atom)).map((a) => ({counter: a.counter, count: a.count ?? 1, put: a.atom === "addCounters"}));
@@ -582,6 +587,8 @@ function manaAbility(ability, id) {
     /* Exert this permanent (Arena of Glory; CR 701.43a), exile this card from the hand (Simian Spirit Guide). */
     ...(cost.some((a) => a.atom === "exert" && a.self === true) ? {exertSelf: true} : {}),
     ...(cost.some((a) => a.atom === "exile" && a.self === true) ? {zone: "hand", exileSelf: true} : {}),
+    /* {Q} (Pili-Pala; CR 107.6): rules/actions.mjs, manaOffers and perform. */
+    ...(cost.some((a) => a.atom === "{Q}") ? {untapSelf: true} : {}),
     /* "Mill a card" as part of the cost (Millikin): how many. */
     ...(cost.some((a) => a.atom === "mill") ? {millCost: cost.filter((a) => a.atom === "mill").reduce((n, a) => n + (a.count ?? 1), 0)} : {}),
     /* "Tap an untapped creature you control" (Jaspera Sentinel): which creature is the player's choice, one offer each. */
@@ -1761,6 +1768,8 @@ export function compileScript(script) {
         /* Or "repeat this process" (Grist, the Hunger Tide): `again`, a condition asked after each pass, in place of `each`. */
         if (effect.again !== undefined ? effect.each !== undefined || !effect.again || typeof effect.again !== "object" : !REPEAT_EACH.includes(effect.each))
           problems.push(`repeatFor: each of ${REPEAT_EACH.join(", ")}, or a process repeated while a condition holds (\`again\`)`);
+        /* "For each money vote ... the voter" (Expropriate): the players who voted for one choice, named (`voted`). */
+        if (effect.each === "voter" && !(typeof effect.voted === "string" && effect.voted.length)) problems.push("repeatFor: each voter names the choice they voted for (`voted`)");
         /* What repeats may ask (a search for each player, Winds of Abandon): in a resolution it is spliced in for each
            (script/resolution.mjs). */
         for (const inner of effect.effects ?? []) if (!EFFECTS[inner?.effect] && !NEEDS_A_DECISION.includes(inner?.effect)) problems.push(`repeatFor: ${inner?.effect} is not something that repeats`);
@@ -1903,7 +1912,9 @@ export function compileScript(script) {
       /* "This mana can't be spent to cast spells from your hand" (Heartwood Crafter; rules/restricted-mana.mjs): in the pool,
          the one thing it can't pay for said -- spells cast from its controller's hand -- and with no restriction or rider
          besides, nor kept until end of combat, nor of one color chosen as it resolves (neither carries it yet). */
-      if (effect.effect === "addMana" && effect.cantSpend !== undefined && !(JSON.stringify(effect.cantSpend) === '{"castFrom":"hand"}' && effect.spendOnly === undefined && effect.whenSpent === undefined
+      /* Or "can't be spent to cast a nonartifact spell" (Hydraulic Helper; card load 1128 W2-S05): spells a selector fits. */
+      const cantSpendSpell = effect.cantSpend && typeof effect.cantSpend === "object" && Object.keys(effect.cantSpend).length === 1 && effect.cantSpend.spell && typeof effect.cantSpend.spell === "object";
+      if (effect.effect === "addMana" && effect.cantSpend !== undefined && !((JSON.stringify(effect.cantSpend) === '{"castFrom":"hand"}' || cantSpendSpell) && effect.spendOnly === undefined && effect.whenSpent === undefined
         && effect.untilEndOfCombat === undefined && effect.oneColor === undefined))
         problems.push('addMana: mana that can\'t be spent on some things says cantSpend {castFrom: "hand"}, spells cast from its controller\'s hand, with no spending restriction, rider, untilEndOfCombat or oneColor besides');
       /* Mana kept until end of combat (firebending): plain mana; restricted mana kept so is not built. */

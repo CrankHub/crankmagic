@@ -284,6 +284,9 @@ function assertGrammar(selector) {
   /* And its least (Mizzix of the Izmagnus). */
   const least = selector.manaValue?.min;
   if (least !== null && typeof least === "object" && amountProblems(least).length) throw new Error(`A selector's manaValue.min: ${amountProblems(least).join("; ")}`);
+  /* And exactly that (Blast Zone): an amount too. */
+  const exactly = selector.manaValue?.exactly;
+  if (exactly !== null && typeof exactly === "object" && amountProblems(exactly).length) throw new Error(`A selector's manaValue.exactly: ${amountProblems(exactly).join("; ")}`);
   /* Odd or even: named, or the quality its permanent chose ("$chosen"; none chosen yet, NONE_CHOSEN). */
   if (selector.manaValue?.parity !== undefined && !["Odd", "Even", "$chosen", NONE_CHOSEN].includes(selector.manaValue.parity))
     throw new Error("A selector's manaValue.parity is \"Odd\", \"Even\" or \"$chosen\", the quality its permanent chose");
@@ -384,6 +387,9 @@ function matchesManaValue(state, id, rule, context = {}) {
   const x = state.objects[id]?.zone === "stack" ? state.stack.find(e => e.objectId === id)?.x ?? 0 : 0;
   const value = cost ? manaValue(parseManaCost(cost), {x}) : 0;
   /* "With mana value X" (Likeness Looter): the X paid, as it is targeted and as it resolves. */
+  /* "Equal to the number of charge counters on this land" (Blast Zone; card load 1128 W2-S05): an amount counted as the selector is
+     asked (script/amount.mjs) -- its source as it last was, sacrificed as the cost (CR 608.2h). */
+  if (rule.exactly !== null && typeof rule.exactly === "object") return value === amountOf(state, rule.exactly, context);
   if (rule.exactly !== undefined) return value === (rule.exactly === "X" ? context.x ?? 0 : rule.exactly);
   /* "With even mana values" (Void Winnower): zero is even. */
   if (rule.even !== undefined && (value % 2 === 0) !== rule.even) return false;

@@ -566,6 +566,11 @@ export function bindEffect(effect, context, state = null) {
      creature's controller creates a 1/1 Myr" (Genesis Chamber): the controller of what the trigger is about. "Each opponent
      creates a 1/1 white Human creature token" (Slaughter Specialist; CR 111.2), "each opponent may create X ... tokens"
      (Tempt with Vengeance): "that player", the one a repetition is about (effects/index.mjs, repeatFor). */
+  /* "Choose a permanent owned by the voter" (Expropriate): a selector's owner, the player a repetition is about. */
+  if (bound.selector && typeof bound.selector === "object" && bound.selector.owner === "that player") {
+    const [player] = playersOf("that player", context, state);
+    bound.selector = {...bound.selector, owner: player ?? -1};
+  }
   if (isRef(bound.controller) || ["that card's controller", "that player", "the chosen player"].includes(bound.controller)) { const [player] = playersOf(bound.controller, context, state); bound.controller = player ?? -1; }
   /* "That attacking player creates a ... token" (Combat Calligrapher): the player whose attack the trigger is about. */
   if (bound.controller === "attacking player") bound.controller = Number.isInteger(context.about?.attacker) ? context.about.attacker : -1;

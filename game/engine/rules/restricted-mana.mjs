@@ -178,7 +178,11 @@ export function riderChoices(state, player, use, mana) {
 
 /* Whether this withheld mana can't pay for `use`: casting a spell from the zone it names, the card read where it is now (an
    ability's use names no spell). */
-const withholds = (state, entry, use) => state.objects[use.spell]?.zone === entry.cantSpend.castFrom;
+/* Or casting a spell its selector fits: "This mana can't be spent to cast a nonartifact spell" (Hydraulic Helper; card load 1128
+   W2-S05; `cantSpend: {spell: {nonTypes: ["Artifact"]}}`), the card read as it is cast. */
+const withholds = (state, entry, use) => (entry.cantSpend.spell !== undefined
+  ? state.objects[use.spell] !== undefined && compileSelector({...entry.cantSpend.spell, what: "card", zone: state.objects[use.spell].zone})(state, use.spell, {controller: state.objects[use.spell].controller})
+  : state.objects[use.spell]?.zone === entry.cantSpend.castFrom);
 
 /** The withheld mana still in the pool: its entries, less what was spent since they were last written without spendFor
  *  saying so -- taken from them first. It only reads: spendFor and addPoolMana write the list. */
