@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 179 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -174,6 +174,7 @@ export const TOKEN_ART = Object.freeze({
   "Treefolk|Creature|Treefolk|G|3|4|reach": {"scryfallId":"82e01706-ab45-4e52-9ee1-7070567234fd","oracleId":"5d403f89-6862-4ed9-ba39-890c90ff487c"},
   "Treefolk|Creature|Treefolk|G|X|X|": {"scryfallId":"bf661b43-53eb-4e51-8152-420f6d8c925f","oracleId":"79af2f72-e60a-4722-a794-92da85b994ee"},
   "Vampire Demon|Creature|Demon Vampire|BW|4|3|flying": {"scryfallId":"3005eb0a-5c96-4a07-a6b9-a907d1095cdf","oracleId":"2bcf9e7c-e869-42e9-9e00-8e8cec94cb2f"},
+  "Vampire|Creature|Vampire|B|1|1|lifelink": {"scryfallId":"8d2ea7d8-a807-472e-a35f-976fe44de054","oracleId":"2496fe9a-9fd4-4c52-b5ca-39d6333eb333"},
   "Vampire|Creature|Vampire|W|1|1|lifelink": {"scryfallId":"1c9ace77-f1e7-4abf-beb3-369febda9394","oracleId":"97af46cb-6209-4ae7-81cc-792894999937"},
   "Wall|Creature|Wall|W|1|3|defender": {"scryfallId":"9b154f90-cc26-4e45-b751-854e2017cd40","oracleId":"8b1d2b81-dc1f-402a-879f-529f4969a859"},
   "Warrior|Creature|Warrior|W|1|1|": {"scryfallId":"2dde64e7-dff3-4495-9649-d4b1e91f1cf3","oracleId":"6a880a0f-0a98-4505-9c27-9821be3e4818"},
