@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2069,
+  "defined": 2098,
   "provisional": 0,
-  "everyRule": 2939
+  "everyRule": 2943
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -1267,8 +1267,8 @@
      "forge": "Transmute",
      "top": 1,
      "all": 14,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",
@@ -8197,7 +8197,7 @@
      "forge": "Draw",
      "top": 7,
      "all": 37,
-     "blocks": 4,
+     "blocks": 3,
      "alone": 3
     },
     {
@@ -8949,8 +8949,8 @@
      "forge": "RememberObjects",
      "top": 123,
      "all": 1460,
-     "blocks": 42,
-     "alone": 8
+     "blocks": 41,
+     "alone": 7
     },
     {
      "kind": "option",
@@ -9201,8 +9201,8 @@
      "forge": "Imprint",
      "top": 10,
      "all": 97,
-     "blocks": 5,
-     "alone": 3
+     "blocks": 4,
+     "alone": 2
     },
     {
      "kind": "option",
@@ -9237,7 +9237,7 @@
      "forge": "PresentZone",
      "top": 9,
      "all": 160,
-     "blocks": 6,
+     "blocks": 5,
      "alone": 3
     },
     {
