@@ -152,13 +152,12 @@ const LAST_KNOWN_KEYS = ["what", "types", "subtypes", "supertypes", "nonTypes", 
   /* `manaValue` (Vindictive Triumph: "if that permanent's mana value was 3 or less"): its mana value as it last existed, at most
      `max` (rules/layers.mjs, lastKnown). */
   "manaValue",
-  /* `owner` (Nim Deathmantle: "whenever a nontoken creature is put into YOUR graveyard from the battlefield"; card load 1128
-     W2-S01): whose card it was -- a card goes to its owner's graveyard (CR 400.3), and its owner never changes (CR 108.3). */
+  /* `owner` (Nim Deathmantle: "whenever a nontoken creature is put into YOUR graveyard from the battlefield", W2-S01; Nether
+     Traitor: "whenever another creature is put into your graveyard from the battlefield", W2-S04; card load 1128): whose card
+     it was -- a card goes to its owner's graveyard (CR 404.2, 400.3), its owner never changes (CR 108.3), read as it last
+     existed (CR 603.10a). */
   "owner",
   "keywords", "counters", "colors"];
-/* `owner` (Nether Traitor: "whenever another creature is put into YOUR graveyard from the battlefield"): whose card it is --
-   a permanent leaving the battlefield goes to its owner's graveyard (CR 404.2, 400.3), read as it last existed (CR 603.10a). */
-LAST_KNOWN_KEYS.push("owner");
 export function matchesLastKnown(selector, lki, context = {}) {
   if (!lki) return false;
   const s = selector ?? {};

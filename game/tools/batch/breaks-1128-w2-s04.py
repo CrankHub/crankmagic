@@ -12,8 +12,8 @@ TRIGGER = 'game/engine/rules/trigger.mjs'
 BREAKS = [
     # Nether Traitor: a departure's filter may name its owner.
     ('lki owner key', FILTER,
-     'LAST_KNOWN_KEYS.push("owner");\n',
-     ''),
+     '  "owner",\n  "keywords", "counters", "colors"];',
+     '  "keywords", "counters", "colors"];'),
     # ... and "your graveyard" is the owner's: Maya's creature dying is not put into Rob's.
     ('lki owner you', FILTER,
      '  if (s.owner === "you" && lki.owner !== context.controller) return false;\n',
