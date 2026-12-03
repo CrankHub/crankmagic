@@ -2301,8 +2301,10 @@ export function compileScript(script) {
       problems.push(`${ability.text}: protection from the colors outside your commander's identity is from: {outsideCommanderIdentity: true}, and nothing beside it`);
     /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): the subtypes of the types it no longer has go
        with them (CR 205.3d; rules/layers.mjs), read after its types are set -- `correspondingSubtypes: true`, in layer 4,
-       beside `setTypes`. */
+       beside `setTypes` (or `removeTypes` with Creature). */
     if (ability.kind === "static" && ability.apply?.correspondingSubtypes !== undefined
+      /* Or beside removing Creature: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b). */
+      && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && ability.apply.setTypes === undefined && (ability.apply.removeTypes ?? []).includes("Creature"))
       && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && Array.isArray(ability.apply.setTypes)))
       problems.push(`${ability.text}: correspondingSubtypes is true, in layer 4, beside setTypes (CR 205.3d)`);
     /* "This creature has the power, toughness, and creature types of the last creature card exiled with it" (Duplicant;

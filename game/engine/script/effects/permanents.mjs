@@ -141,6 +141,22 @@ export function attach(state, params, context) {
   return events;
 }
 
+/**
+ * `unattach` — CR 701.3d: the source taken off what it is attached to, and left on the battlefield. Reconfigure's second
+ * ability (CR 702.151a, Lion Sash): "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a
+ * creature and only as a sorcery." Attached to nothing as it resolves, it does nothing.
+ */
+export function unattach(state, params, context) {
+  const sourceId = params.source ?? context.source;
+  const source = sourceId === null || sourceId === undefined ? null : state.objects[sourceId];
+  if (!source || source.zone !== "battlefield" || source.attachedTo === null || source.attachedTo === undefined) return [];
+  const host = state.objects[source.attachedTo];
+  if (host) host.attachments = (host.attachments ?? []).filter((id) => id !== sourceId);
+  source.attachedTo = null;
+  /* Off what (`from`): "whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; rules/trigger.mjs). */
+  return [event("GameEventCardAttachment", state, {card: cardRef(state, sourceId), attachedTo: null, ...(host ? {from: cardRef(state, host.id)} : {})})];
+}
+
 /* AN AURA THAT ENTERS WITHOUT BEING CAST (CR 303.4f, batch 70): a token copy of an Aura (Yenna, Redtooth Regent), an Aura
    card returned from a graveyard (Sun Titan, Sevinne's Reclamation). Its controller chooses what it will enchant as it
    enters -- anything its Enchant could enchant, which is not targeting, so hexproof does not stop it; asked before it is
