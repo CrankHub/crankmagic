@@ -138,11 +138,13 @@ function targetUnions(text) {
 /* THE TOKENS THE TEXT MAKES (Rob, 2026-11-24: "the artwork is correct for the type of token created ... certain card mechanics
    related to tokens"; ROB-542). "A 2/1 white and black Inkling creature token with flying" is read as its power and toughness, its
    colors, its subtypes, whether it is also an artifact or an enchantment, and the keywords of its "with" clause up to where the
-   sentence turns to something else. A token whose size is a letter ("X/X") is read for everything but its size. */
+   sentence turns to something else. A token whose size is a letter ("X/X") is read for everything but its size. A list of tokens
+   ("a 3/3 ... token with flying, a 3/3 ... token with vigilance, and a 3/3 ... token with trample", Triplicate Titan; card load 1128
+   W2-S07) is read a token at a time: a "with" clause ends where the next one begins. */
 const COLOR_WORDS = {white: "W", blue: "U", black: "B", red: "R", green: "G"};
 const TOKEN_KEYWORDS = ["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample",
   "vigilance", "defender", "flash", "prowess", "changeling", "infect", "toxic", "decayed", "shadow", "fear", "ward"];
-const TOKEN_PHRASE = /(\d+|X|\*)\/(\d+|X|\*) ((?:(?:white|blue|black|red|green|colorless)(?:,? and |, | )?)+)((?:[A-Z][a-z'’-]+ )+)?((?:legendary |snow |artifact |enchantment )*)creature tokens?(?: with ((?:(?! and (?:a|an|two|three|four|five|X|that many) )[^.;\n])*))?/g;
+const TOKEN_PHRASE = /(\d+|X|\*)\/(\d+|X|\*) ((?:(?:white|blue|black|red|green|colorless)(?:,? and |, | )?)+)((?:[A-Z][a-z'’-]+ )+)?((?:legendary |snow |artifact |enchantment )*)creature tokens?(?: with ((?:(?! and (?:a|an|two|three|four|five|X|that many) |, (?:a|an) (?:\d+|X|\*)\/)[^.;\n])*))?/g;
 const WITH_ENDS = /, then\b| named\b| that\b| attached\b| for each\b| where\b| if\b| unless\b| and (?:put|you|it|they|sacrifice|exile|return|draw)\b/;
 export function tokenPhrases(oracleText) {
   const out = [];
