@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,073 defined and playable today; 2,941 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,075 defined and playable today; 2,942 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -48,9 +48,9 @@ The things that alone hold back the most of the most-played cards.
 | option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
 | option | Remembering what an effect moved | — | missing | 3 | 42 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 6 |
-| option | Imprint (a card exiled with this) | — | missing | 3 | 5 |
 | keyword ability | Persist | — | missing | 3 | 4 |
 | replacement | Draw | — | missing | 3 | 4 |
+| keyword ability | Landwalk | — | named | 3 | 3 |
 
 ## Keyword abilities (CR 702)
 
@@ -849,7 +849,7 @@ The things that alone hold back the most of the most-played cards.
 | Unless a player pays mana ("unless that player pays {1}") | unlessPays (generic mana) | built | 16 | 287 | 0 | 0 |
 | A token that enters tapped and attacking | `attacking` on createToken and copyPermanent: that player, or the one its controller chooses (batch 67) | built | 16 | 88 | 0 | 0 |
 | It gains a keyword until end of turn (a token made this way) | gainsUntilEndOfTurn | built | 16 | 67 | 0 | 0 |
-| Imprint (a card exiled with this) | — | missing | 10 | 97 | 5 | 3 |
+| Imprint (a card exiled with this) | — | missing | 10 | 97 | 4 | 2 |
 | Except it isn't legendary (a copy) | except.nonLegendary | built | 10 | 43 | 0 | 0 |
 | Unless a player reveals a card ("reveal an Island or Swamp card") | unlessReveal, as it enters | built | 10 | 22 | 0 | 0 |
 | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 9 | 160 | 6 | 3 |

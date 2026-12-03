@@ -305,8 +305,9 @@ function assertGrammar(selector) {
   if (selector.attacking !== undefined && ![true, "you", "you directly"].includes(selector.attacking))
     throw new Error("A selector says attacking: true, or attacking: \"you\" -- attacking you or a planeswalker you control -- or \"you directly\", you alone");
   const shared = selector.sharesCardTypeWith;
-  if (shared !== undefined && shared !== "moved" && !(Array.isArray(shared) && shared.every((type) => CARD_TYPES.includes(type))))
-    throw new Error("A selector's sharesCardTypeWith is \"moved\": a card type of what the effect before it moved, as it last existed");
+  /* Or "exiled": a card type of a card this source's linked ability exiled (Semblance Anvil's imprint; card load 1128 W2-S08). */
+  if (shared !== undefined && shared !== "moved" && shared !== "exiled" && !(Array.isArray(shared) && shared.every((type) => CARD_TYPES.includes(type))))
+    throw new Error("A selector's sharesCardTypeWith is \"moved\": a card type of what the effect before it moved, as it last existed; or \"exiled\": of a card this source's linked ability exiled");
   for (const key of ["otherThan", "sharesCreatureTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
@@ -674,7 +675,11 @@ export function compileSelector(selector) {
     /* "That shares a card type with it" (Braids, Arisen Nightmare; CR 205.2a): one of the card types of what the effect before
        it moved, as each last existed there (CR 608.2h) -- bound to that list as the effect reaches the head of its resolution
        (script/bind.mjs) -- through the layers now. Unbound ("moved", no card type), it matches nothing. */
-    if (selector.sharesCardTypeWith !== undefined && !typesOf(state, id).some((type) => [].concat(selector.sharesCardTypeWith).includes(type))) return false;
+    /* "Spells you cast that share a card type with the exiled card cost {2} less to cast" (Semblance Anvil; card load 1128 W2-S08;
+       CR 607.2a, 205.2a): "exiled", the card types of the cards this source's imprint exiled, each still that card in exile (CR
+       400.7) -- none there, and it shares nothing. */
+    const sharedWith = selector.sharesCardTypeWith === "exiled" ? exiledWithSource(state, linkSource(context)).flatMap((card) => typesOf(state, card)) : selector.sharesCardTypeWith;
+    if (sharedWith !== undefined && !typesOf(state, id).some((type) => [].concat(sharedWith).includes(type))) return false;
     /* "Untap all creatures that attacked this turn" (Relentless Assault): declared as an attacker in a combat this turn. */
     if (selector.attackedThisTurn === true && usesThisTurn(state, id, "attacked") === 0) return false;
     /* "Four or more +1/+1 counters on it": a number of counters of a kind. */

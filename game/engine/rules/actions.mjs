@@ -471,7 +471,9 @@ function costChoice(state, awaiting) {
   /* Behold (CR 701.4a): which permanents of theirs to choose and cards in their hand to reveal, exactly that many. */
   if (action.behold > 0 && !Array.isArray(action.beheld)) {
     const atom = beholdOf(state, player, action), n = atom?.count ?? 1, kind = (atom?.selector?.subtypes ?? [])[0] ?? "card";
-    return {id: `choose-cost:${action.objectId}`, title: `${name}: behold ${inWords(n)} ${kind}${n === 1 ? "" : "s"}`, mode: "many", min: n, max: n, cost: "behold",
+    /* A reveal from the hand alone (`fromHand`, Thunderherd Migration): said as one. */
+    const asked = atom?.fromHand === true ? `reveal ${inWords(n)} ${kind} card${n === 1 ? "" : "s"} from your hand` : `behold ${inWords(n)} ${kind}${n === 1 ? "" : "s"}`;
+    return {id: `choose-cost:${action.objectId}`, title: `${name}: ${asked}`, mode: "many", min: n, max: n, cost: "behold",
       options: numbered(beholdChoices(state, player, action.objectId, atom).map((c, index) => ({index, label: c.fromHand ? `${state.objects[c.id].card} (reveal it from your hand)` : state.objects[c.id].card,
         cardId: c.id, ...(c.fromHand ? {fromHand: true} : {})})))};
   }
@@ -635,7 +637,10 @@ function beholdChoices(state, player, spellId, atom) {
   const context = {controller: player, source: spellId};
   const chosen = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});
   const revealed = compileSelector({...(atom?.selector ?? {}), what: "card", zone: "hand", controller: "you"});
-  return [...state.zones.battlefield.filter((id) => chosen(state, id, context)).map((id) => ({id, fromHand: false})),
+  /* "As an additional cost to cast this spell, reveal a Dinosaur card from your hand or pay {1}" (Thunderherd Migration; card load
+     1128 W2-S08; CR 601.2b, 701.20a): `fromHand`, behold's reveal alone -- no permanent of theirs is chosen. */
+  const permanents = atom?.fromHand === true ? [] : state.zones.battlefield;
+  return [...permanents.filter((id) => chosen(state, id, context)).map((id) => ({id, fromHand: false})),
     ...cardsIn(state, "hand", player).filter((id) => id !== spellId && revealed(state, id, context)).map((id) => ({id, fromHand: true}))];
 }
 /* What its caster picked to behold: exactly that many, none twice, each still one it may behold. Refused before anything is

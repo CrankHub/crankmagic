@@ -123,9 +123,11 @@ function beholdProblems(atom, {exiles = false} = {}) {
   /* `exiles` says it is a spell's own additional cost, the one place a behold may exile or be optional. */
   let fits = Boolean(atom.selector) && typeof atom.selector === "object" && (atom.count === undefined || (Number.isInteger(atom.count) && atom.count >= 1))
     && (atom.optional === undefined || (exiles && atom.optional === true));
+  /* "Reveal a Dinosaur card from your hand" (Thunderherd Migration; card load 1128 W2-S08): `fromHand: true`, the hand alone. */
+  if (atom.fromHand !== undefined && atom.fromHand !== true) fits = false;
   try { if (fits) compileSelector({...atom.selector, what: "card"}); } catch { fits = false; }
   const exile = atom.exile === undefined || (exiles && atom.exile === true);
-  return [...(fits ? [] : ["behold: what may be beheld (a selector) and how many, 1 or more; optional only in a spell's own additional cost (`optional: true`)"]),
+  return [...(fits ? [] : ["behold: what may be beheld (a selector) and how many, 1 or more; optional only in a spell's own additional cost (`optional: true`); `fromHand: true`, revealed from the hand alone"]),
     ...(exile ? [] : ["behold: exile is true (behold and exile it), in a spell's own additional cost and nowhere else"])];
 }
 /* Life paid as a number (CR 119.4): only an activated ability's cost counts it as it is paid (rules/actions.mjs, costPayment;

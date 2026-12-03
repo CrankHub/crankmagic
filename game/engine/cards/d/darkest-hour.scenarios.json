@@ -16,7 +16,7 @@
       "power": 2,
       "toughness": 2
     },
-    "White Knight": {
+    "Pale Knight": {
       "types": [
         "Creature"
       ],
@@ -110,7 +110,7 @@
           "seat": 1,
           "zone": "battlefield",
           "cards": [
-            "White Knight",
+            "Pale Knight",
             "Bear"
           ]
         }
@@ -138,7 +138,7 @@
         {
           "seat": 1,
           "controls": [
-            "White Knight",
+            "Pale Knight",
             "Bear"
           ]
         }
@@ -166,7 +166,7 @@
           "seat": 1,
           "zone": "battlefield",
           "cards": [
-            "White Knight"
+            "Pale Knight"
           ]
         }
       ],
@@ -181,7 +181,7 @@
           "cast": "Doom Blade",
           "targets": [
             {
-              "card": "White Knight"
+              "card": "Pale Knight"
             }
           ]
         },
@@ -194,7 +194,7 @@
           "seat": 1,
           "zone": "graveyard",
           "cards": [
-            "White Knight"
+            "Pale Knight"
           ]
         }
       ]
