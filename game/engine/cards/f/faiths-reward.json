@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Faith's Reward",
+    "oracleId": "2fbb6703-3517-4117-9ca4-45e90a6216ce",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Return to the battlefield all permanent cards in your graveyard that were put there from the battlefield this turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Return to the battlefield all permanent cards in your graveyard that were put there from the battlefield this turn.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "card",
+            "zone": "graveyard",
+            "controller": "you",
+            "nonTypes": [
+              "Instant",
+              "Sorcery"
+            ],
+            "fromBattlefieldThisTurn": true
+          },
+          "to": "battlefield"
+        }
+      ]
+    }
+  ]
+}
