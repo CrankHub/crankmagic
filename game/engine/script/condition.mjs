@@ -445,7 +445,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
        it of every derivation); "at most" stops one past. */
     let n = 0;
     for (const id of state.zones.battlefield) {
-      if (!matchesSelector(condition.present, state, id, {controller, source})) continue;
+      /* With the player the trigger is about: "at the beginning of the upkeep of enchanted creature's controller" (Dance of the
+         Dead) is every upkeep's trigger, while the enchanted creature is the active player's (`controller: "that player"`). */
+      if (!matchesSelector(condition.present, state, id, {controller, source, about})) continue;
       n += 1;
       if (condition.atMost === undefined ? n >= least : n > condition.atMost) break;
     }
