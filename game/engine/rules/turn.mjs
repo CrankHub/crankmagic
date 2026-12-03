@@ -975,6 +975,10 @@ export function advance(state) {
        effect lets somebody play a land on another player's turn: resetting only the active
        player's would carry that use forward and deny them their own land drop. */
     for (const player of state.players) player.landsPlayed = 0;
+    /* What each player cast in the turn that ended, kept as the turn changes: "if no spells were cast last turn" and "if a
+       player cast two or more spells last turn" (Duskwatch Recruiter // Krallenhorde Howler, the werewolves' transform; card
+       load 1128 W2-S02; script/condition.mjs, spellsCastLastTurn). "Last turn" is the turn before this one, whoever's it was. */
+    state.spellsLastTurn = state.players.map((player) => (player.castThisTurn ?? []).length);
     /* And what each has cast this turn (rules/actions.mjs), counted afresh. */
     for (const player of state.players) if (player.castThisTurn) player.castThisTurn = [];
     /* Phases added to the turn that ended went with it; the combats of this one are counted from none. */
