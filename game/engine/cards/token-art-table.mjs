@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 178 tokens. */
+ * the second face of a two-sided token). 180 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -29,6 +29,7 @@ export const TOKEN_ART = Object.freeze({
   "Bird|Creature|Bird|W|1|1|flying": {"scryfallId":"456832f6-60b5-46d7-b37e-4fb44e60e792","oracleId":"b1a2b096-a440-4ef9-ab2a-059c79999297"},
   "Blood|Artifact|Blood||||": {"scryfallId":"6b563165-b97f-42c6-82a8-65d8ee69e381","oracleId":"03f45075-9423-454f-a256-94dcafb2a779"},
   "Boar|Creature|Boar|G|2|2|": {"scryfallId":"32ffd1ae-8ce6-4e84-a496-ffcfdd0460bc","oracleId":"11734409-b03b-4905-af83-261f29a96bc2"},
+  "Borg|Artifact Creature|Borg||1|1|": {"scryfallId":"662d060a-719c-42bf-8bee-cf602a045ff0","oracleId":"3e5f8b8d-b8e6-48a2-a596-ee45e7e56038"},
   "Cadet|Creature|Soldier Wizard||2|2|": {"scryfallId":"8f4534d8-2783-484f-8ebf-a47b1cc4c6df","oracleId":"2d321161-65cd-43ed-8285-551e3d4989e4"},
   "Cat Beast|Creature|Beast Cat|W|2|2|": {"scryfallId":"322ef76e-e0f0-48d7-a6ad-5d4c1c9ccb2e","oracleId":"8050907b-4007-4478-8ebd-25b8b2bf85c3"},
   "Cat Bird|Creature|Bird Cat|W|1|1|flying": {"scryfallId":"b9bc5217-318b-4da8-a6f2-03f250871752","oracleId":"c68581ce-fe52-4aff-af37-168ebfd8a908"},
@@ -57,6 +58,7 @@ export const TOKEN_ART = Object.freeze({
   "Elemental|Creature|Elemental|GR|5|5|": {"scryfallId":"1ab6cab4-a3a5-4b48-832a-1d486e8094a5","oracleId":"a9ea980e-4734-45e5-b5b7-4ec092db3299"},
   "Elemental|Creature|Elemental|G|2|2|": {"scryfallId":"008695e6-6d6f-4c16-bf05-377e8cc5f5ff","oracleId":"761b9ff0-1ba3-418c-a99f-2cf855bde9f8"},
   "Elemental|Creature|Elemental|G|5|3|": {"scryfallId":"0b0229d7-8635-4509-b141-12787af32855","oracleId":"12b8b246-e66a-42cd-9439-582b39fd5f2c"},
+  "Elemental|Creature|Elemental|RU|1|1|": {"scryfallId":"222b8394-20e7-4808-8eec-cb048f548055","oracleId":"e1cab9f5-a094-4df4-9094-71bebf91956f"},
   "Elemental|Creature|Elemental|RU|3|3|flying": {"scryfallId":"b5b2df9c-228f-4441-a962-46b335bb356e","oracleId":"ed8ed87e-7c33-4201-81a6-1331b21a93bf"},
   "Elemental|Creature|Elemental|R|1|1|": {"scryfallId":"40116092-622d-4dbb-9f32-6ccebbd9559b","oracleId":"1a6c2152-71ca-46be-ab83-c84633442257"},
   "Elemental|Creature|Elemental|R|1|1|haste": {"scryfallId":"686d9c3d-41dc-476d-93b7-75857b48b1b6","oracleId":"c1210422-355f-4923-ab04-817d57f9d13d"},
