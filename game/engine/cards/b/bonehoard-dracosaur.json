@@ -1,0 +1,108 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Bonehoard Dracosaur",
+    "oracleId": "7ba550a5-81fc-42c2-8df8-ad455d938605",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur",
+      "Dragon"
+    ],
+    "manaCost": "{3}{R}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 5,
+    "toughness": 5
+  },
+  "oracleText": "Flying, first strike\nAt the beginning of your upkeep, exile the top two cards of your library. You may play them this turn. If you exiled a land card this way, create a 3/1 red Dinosaur creature token. If you exiled a nonland card this way, create a Treasure token.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "keyword",
+      "text": "First strike",
+      "keyword": "first strike"
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of your upkeep, exile the top two cards of your library. You may play them this turn. If you exiled a land card this way, create a 3/1 red Dinosaur creature token. If you exiled a nonland card this way, create a Treasure token.",
+      "trigger": {
+        "on": "upkeep"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "fromTop": 2,
+          "to": "exile",
+          "remember": true
+        },
+        {
+          "effect": "mayPlay",
+          "targets": "remembered",
+          "until": "end-of-turn"
+        },
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Dinosaur",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Dinosaur"
+            ],
+            "colors": [
+              "R"
+            ],
+            "power": 3,
+            "toughness": 1
+          },
+          "condition": {
+            "compare": {
+              "count": {
+                "rememberedCount": true,
+                "filter": {
+                  "types": [
+                    "Land"
+                  ]
+                }
+              },
+              "atLeast": 1
+            }
+          }
+        },
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "predefined": "Treasure"
+          },
+          "condition": {
+            "compare": {
+              "count": {
+                "rememberedCount": true,
+                "filter": {
+                  "nonTypes": [
+                    "Land"
+                  ]
+                }
+              },
+              "atLeast": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
