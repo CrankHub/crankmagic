@@ -2353,6 +2353,13 @@ export function compileScript(script) {
       if (!wanted || typeof wanted !== "object" || Object.keys(wanted).some((k) => k !== "subtypes") || !Array.isArray(wanted.subtypes) || !wanted.subtypes.length)
         problems.push(`${ability.text}: what the graveyard's cards must be is {subtypes: [...]}`);
     }
+    /* "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield" (Nicol Bolas, Dragon-God; card load
+       1128 W2-S03): theirs (rules/layers.mjs, loyaltyGrant), in layer 6, on the source alone. */
+    if (ability.kind === "static" && ability.apply?.loyaltyAbilitiesOf !== undefined) {
+      if (ability.layer !== 6) problems.push(`${ability.text}: abilities are given in layer 6 (CR 613.1f)`);
+      if (ability.apply.loyaltyAbilitiesOf !== true || ability.affects?.self !== true)
+        problems.push(`${ability.text}: loyaltyAbilitiesOf is true, on a static affecting its source alone`);
+    }
     if (ability.kind === "static" && ability.apply?.addAbilities !== undefined) {
       if (ability.layer !== 6) problems.push(`${ability.text}: abilities are given in layer 6 (CR 613.1f)`);
       const given = compileGrant(ability.apply.addAbilities, ability.text, problems);

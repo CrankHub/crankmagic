@@ -2161,7 +2161,11 @@ export const chooseCard = {
        takes the one there, and with none there nobody is asked. */
     /* And a graveyard (CR 404.2): public, so "choose a creature or planeswalker card in that player's graveyard" (Breach the
        Multiverse) takes one that fits -- only a hidden zone's search may fail to find (CR 701.23b). */
-    const faceUp = among || onField || zone === "exile" || zone === "command" || (zone === "graveyard" && !zones);
+    /* And a choice among zones none of which is a library: "each opponent exiles a card from their hand or a permanent they
+       control" (Nicol Bolas, Dragon-God; card load 1128 W2-S03) -- the chooser's own hand and permanents, no search, so one must
+       be chosen if there is one (CR 701.23b is a search's), and with none nobody is asked. */
+    const ownZones = zones !== null && !zones.includes("library");
+    const faceUp = ownZones || among || onField || zone === "exile" || zone === "command" || (zone === "graveyard" && !zones);
     if (faceUp && cards.length === 0) return false;
     /* "IF AN EQUIPMENT IS PUT ONTO THE BATTLEFIELD THIS WAY, YOU MAY ATTACH IT TO A CREATURE YOU CONTROL" (Armored Skyhunter;
        `attach: "remembered"`, beside `to: "stay"`): "it" is what the effect before it put there (CR 701.3a) -- the permanent
@@ -2246,6 +2250,8 @@ export const chooseCard = {
       options: cardOptions(state, awaiting.cards).map((option) => {
         const object = state.objects[option.cardId];
         /* Searched in two zones at once: where each card is, said beside it ("Bear, in your graveyard"). */
+        /* A permanent among them (Nicol Bolas, Dragon-God's "a card from their hand or a permanent they control"): "on the battlefield". */
+        if (awaiting.zones && object?.zone === "battlefield") return {...option, label: `${option.label}, on the battlefield`};
         if (awaiting.zones) return {...option, label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};
         /* Beheld from the hand: said so, as a behold cost's is (rules/actions.mjs). */
         if (awaiting.behold && object?.zone === "hand") return {...option, label: `${option.label} (reveal it from your hand)`};

@@ -453,7 +453,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
        it of every derivation); "at most" stops one past. */
     let n = 0;
     for (const id of state.zones.battlefield) {
-      if (!matchesSelector(condition.present, state, id, {controller, source})) continue;
+      /* "Each opponent who doesn't control a legendary creature or planeswalker" (Nicol Bolas, Dragon-God; card load 1128 W2-S03):
+         a selector's "that player" is the one a repetition or trigger is about. */
+      if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {})})) continue;
       n += 1;
       if (condition.atMost === undefined ? n >= least : n > condition.atMost) break;
     }

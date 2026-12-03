@@ -433,6 +433,9 @@ function objectsOf(value, context) {
   if (value === "convoked") return [...(context.cast?.convoked ?? [])];
   /* "For each of them": everything a "one or more" trigger is about (trigger.mjs, `batch`). */
   if (value === "those cards") return (context.about?.cards ?? []).slice();
+  /* "Gain control of those permanents" (Dack Fayden's emblem): the permanents the spell a cast trigger is about targeted
+     (rules/trigger.mjs, `aimed`). */
+  if (value === "those targets") return (context.about?.aimed ?? []).slice();
   /* "Exile up to one target artifact you control and up to one target creature you control. Then return them" (Don & Leo,
      Problem Solvers; CR 608.2c): two targets moved by one instruction, a list of refs, every one exiled and then every one
      returned together (effects/zones.mjs, moveZone). One object chosen for both (CR 115.3) is moved once: moved, it is a new

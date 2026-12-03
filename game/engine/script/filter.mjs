@@ -74,6 +74,8 @@ export const SELECTOR_KEYS = Object.freeze([
   "otherThan", "sharesCreatureTypeWith",
   /* "Each equipped creature" (Hemlock Vial). */
   "equipped",
+  /* "Creatures you control that are enchanted or equipped" (Halvar, God of Battle; card load 1128 W2-S03): an Aura attached to it. */
+  "enchanted",
   /* "Each with power greater than its base power" (Kutzil, Malamet Exemplar; CR 208.4b). */
   "powerAboveBase",
   /* "Cards in your hand drawn this turn" (Sylvan Library; CR 121.1). */
@@ -315,6 +317,14 @@ function assertGrammar(selector) {
   for (const key of ["otherThan", "sharesCreatureTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
+  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error("A selector's enchanted is true: an Aura is attached to it");
+  /* "Target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): "it" (a layer-7 amount's object), or
+     a selector of the permanent it is attached to. */
+  if (selector.attachedTo !== undefined && selector.attachedTo !== "it") {
+    if (!selector.attachedTo || typeof selector.attachedTo !== "object" || Array.isArray(selector.attachedTo))
+      throw new Error("A selector's attachedTo is \"it\", or a selector of the permanent it is attached to");
+    compileSelector({...selector.attachedTo, what: "permanent"});
+  }
   if (selector.powerAboveBase !== undefined && selector.powerAboveBase !== true) throw new Error("A selector's powerAboveBase is true: its power greater than its base power");
   if (selector.prepared !== undefined && typeof selector.prepared !== "boolean") throw new Error("A selector's prepared is true or false: whether the permanent is prepared (CR 722.3)");
   /* "With power less than this creature's power" (mentor, CR 702.134a): `power.lessThan` "self". */
@@ -532,6 +542,12 @@ export function compileSelector(selector) {
     /* "Equipped creature gets +X/+0, where X is that artifact's mana value" (Bludgeon Brawl): attached to "it", the creature
        the amount is counted for -- none, and nothing is. */
     if (selector.attachedTo === "it" && (context.affected === undefined || context.affected === null || state.objects[id]?.attachedTo !== context.affected)) return false;
+    /* "Attached to a creature you control" (Halvar, God of Battle; CR 301.5, 303.4): the permanent it is attached to, as it now is. */
+    if (selector.attachedTo && typeof selector.attachedTo === "object") {
+      const host = state.objects[id]?.attachedTo;
+      if (host === null || host === undefined || state.objects[host]?.zone !== "battlefield"
+        || !compileSelector({...selector.attachedTo, what: "permanent"})(state, host, context)) return false;
+    }
     /* An ability of the source's applies to it now (CR 613.6): "each noncreature, non-Equipment artifact is an Equipment"
        (Bludgeon Brawl) -- the artifacts it made so, not those printed Equipment. */
     if (selector.affectedBy === "self" && !partsApplied(state, id).some((part) => part.startsWith(`${context.source}|`))) return false;
@@ -649,6 +665,8 @@ export function compileSelector(selector) {
     /* "Each equipped creature" (Hemlock Vial; CR 301.5a): an Equipment attached to it -- an Aura is not one -- and still there:
        one that has left the battlefield is a new object, the old one gone (CR 400.7). */
     if (selector.equipped === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Equipment"))) return false;
+    /* "Enchanted" (Halvar, God of Battle; CR 303.4): an Aura attached to it, whoever controls the Aura. */
+    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
     /* "Permanents you don't own" (Agent of Treachery): whose it is, not who controls it (CR 108.3). */
     if (Number.isInteger(selector.owner) && object.owner !== selector.owner) return false;
     if (selector.owner === "you" && object.owner !== chooser) return false;

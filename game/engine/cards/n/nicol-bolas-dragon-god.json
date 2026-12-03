@@ -1,0 +1,167 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Nicol Bolas, Dragon-God",
+    "oracleId": "581eedc4-efe4-4ae4-baf2-88071e7e6f6d",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Bolas"
+    ],
+    "manaCost": "{U}{B}{B}{B}{R}",
+    "colors": [
+      "B",
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "B",
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.\n+1: You draw a card. Each opponent exiles a card from their hand or a permanent they control.\n−3: Destroy target creature or planeswalker.\n−8: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "loyaltyAbilitiesOf": true
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "+1: You draw a card. Each opponent exiles a card from their hand or a permanent they control.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 1
+        },
+        {
+          "effect": "repeatFor",
+          "each": "opponent",
+          "effects": [
+            {
+              "effect": "chooseCard",
+              "who": "that player",
+              "zones": [
+                "hand",
+                "battlefield"
+              ],
+              "selector": {
+                "controller": "you"
+              },
+              "count": 1,
+              "to": "exile"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Destroy target creature or planeswalker.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -8
+        }
+      ],
+      "effects": [
+        {
+          "effect": "repeatFor",
+          "each": "opponent",
+          "effects": [
+            {
+              "effect": "branch",
+              "if": {
+                "present": {
+                  "anyOf": [
+                    {
+                      "what": "permanent",
+                      "types": [
+                        "Creature"
+                      ],
+                      "supertypes": [
+                        "Legendary"
+                      ]
+                    },
+                    {
+                      "what": "permanent",
+                      "types": [
+                        "Planeswalker"
+                      ]
+                    }
+                  ],
+                  "controller": "that player"
+                },
+                "atMost": 0
+              },
+              "then": [
+                {
+                  "effect": "loseGame",
+                  "who": "that player"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

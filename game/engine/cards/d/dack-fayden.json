@@ -1,0 +1,123 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Dack Fayden",
+    "oracleId": "9d4b1e44-3c66-4b1b-8a1d-308aa4f841f8",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Dack"
+    ],
+    "manaCost": "{1}{U}{R}",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 3
+  },
+  "oracleText": "+1: Target player draws two cards, then discards two cards.\n−2: Gain control of target artifact.\n−6: You get an emblem with \"Whenever you cast a spell that targets one or more permanents, gain control of those permanents.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: Target player draws two cards, then discards two cards.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "who": {
+            "target": 0
+          },
+          "count": 2
+        },
+        {
+          "effect": "discard",
+          "who": {
+            "target": 0
+          },
+          "count": 2
+        }
+      ],
+      "targets": [
+        {
+          "what": "player"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−2: Gain control of target artifact.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "gainControl",
+          "targets": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Artifact"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−6: You get an emblem with \"Whenever you cast a spell that targets one or more permanents, gain control of those permanents.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -6
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "Whenever you cast a spell that targets one or more permanents, gain control of those permanents.",
+              "trigger": {
+                "on": "spell cast",
+                "caster": "you",
+                "targets": {
+                  "what": "permanent"
+                }
+              },
+              "effects": [
+                {
+                  "effect": "gainControl",
+                  "targets": "those targets"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

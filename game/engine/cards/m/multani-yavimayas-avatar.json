@@ -1,0 +1,121 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Multani, Yavimaya's Avatar",
+    "oracleId": "4b8bf64b-4800-45ff-81c6-2857f34999b5",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elemental",
+      "Avatar"
+    ],
+    "manaCost": "{4}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 0,
+    "toughness": 0
+  },
+  "oracleText": "Reach, trample\nMultani gets +1/+1 for each land you control and each land card in your graveyard.\n{1}{G}, Return two lands you control to their owner's hand: Return this card from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Reach",
+      "keyword": "reach"
+    },
+    {
+      "kind": "keyword",
+      "text": "trample",
+      "keyword": "trample"
+    },
+    {
+      "kind": "static",
+      "text": "Multani gets +1/+1 for each land you control and each land card in your graveyard.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "power": {
+          "count": {
+            "anyOf": [
+              {
+                "what": "permanent",
+                "types": [
+                  "Land"
+                ],
+                "controller": "you"
+              },
+              {
+                "what": "card",
+                "zone": "graveyard",
+                "types": [
+                  "Land"
+                ],
+                "owner": "you"
+              }
+            ]
+          }
+        },
+        "toughness": {
+          "count": {
+            "anyOf": [
+              {
+                "what": "permanent",
+                "types": [
+                  "Land"
+                ],
+                "controller": "you"
+              },
+              {
+                "what": "card",
+                "zone": "graveyard",
+                "types": [
+                  "Land"
+                ],
+                "owner": "you"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "{1}{G}, Return two lands you control to their owner's hand: Return this card from your graveyard to your hand.",
+      "zone": "graveyard",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{G}"
+        },
+        {
+          "atom": "returnToHand",
+          "count": 2,
+          "selector": {
+            "types": [
+              "Land"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": "self",
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}
