@@ -1,9 +1,12 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 # Card load 2026-11-28, Wave 2 path W2-S02 (ROB-558): one break per engine change -- the werewolves' "last turn"
 # (Duskwatch Recruiter // Krallenhorde Howler; CR 603.4, 701.27a): each player's spells of the turn that ended, kept by
-# rules/turn.mjs, and the condition script/condition.mjs reads them with.
+# rules/turn.mjs, and the condition script/condition.mjs reads them with -- and Garruk, Cursed Huntsman's -6 learned
+# by the sentence library from Elspeth, Sun's Champion's -7 (CR 606.4, 613.4c): a loyalty cost the slot negated, a layer
+# never a slot (cards/sentences.mjs).
 SUITES = ['tests/engine-load-1128-w2-s02.mjs']
 COND = 'game/engine/script/condition.mjs'
+SENT = 'game/engine/cards/sentences.mjs'
 BREAKS = [
     ('the turn that ended is kept', 'game/engine/rules/turn.mjs',
      '    state.spellsLastTurn = state.players.map((player) => (player.castThisTurn ?? []).length);\n',
@@ -32,4 +35,16 @@ BREAKS = [
     ('its values checked', COND,
      '  if ("spellsCastLastTurn" in condition && !["none", "two by a player"].includes(condition.spellsCastLastTurn)) problems.push(',
      '  if (false) problems.push('),
+    ('a loyalty cost "-N" is its slot, negated', SENT,
+     '    if (typeof v === "number" && v < 0 && key === "loyalty" && numbers.has(String(-v))) return {$slot: pop(numbers, String(-v)), negate: true};\n',
+     ''),
+    ('the negated slot filled negative', SENT,
+     ': v.negate ? -s.v : s.v;',
+     ': s.v;'),
+    ('only a loyalty atom\'s amount is a loyalty cost', SENT,
+     'k === "amount" && v.atom === "loyalty" ? "loyalty" : k);',
+     'k);'),
+    ('a layer is never a number of the sentence\'s', SENT,
+     '    if (typeof v === "number" && key === "layer") return v;\n',
+     ''),
 ]

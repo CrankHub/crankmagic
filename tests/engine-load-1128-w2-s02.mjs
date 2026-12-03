@@ -17,6 +17,8 @@ import {loadCardIndex, loadCardScenarios} from "../game/tools/engine-cards.mjs";
 import {tableDefinition} from "../game/engine/cards/definitions.mjs";
 import {runScenario} from "../game/engine/cards/scenario.mjs";
 import {conditionHolds, conditionProblems} from "../game/engine/script/condition.mjs";
+import {loadCardScripts} from "../game/tools/engine-cards.mjs";
+import {createLibrary, partialTranslate} from "../game/engine/cards/sentences.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
@@ -73,5 +75,15 @@ eq([[1, 1], [2, 0], [0, 3]].map((c) => holds({spellsCastLastTurn: "two by a play
 ok(conditionHolds({players: [{}, {}], objects: {}, zones: {battlefield: []}}, {spellsCastLastTurn: "none"}, {controller: 0}), "the first turn has no turn before it: none were cast");
 ok(conditionProblems({spellsCastLastTurn: "some"}).some((p) => p.includes("spellsCastLastTurn")), "any other value is refused");
 eq(conditionProblems({spellsCastLastTurn: "none"}), [], "\"none\" is a condition the schema knows");
+
+/* ---- a loyalty cost learned from another walker (Garruk, Cursed Huntsman's -6 from Elspeth, Sun's Champion's -7) ----
+   The sentence library writes Garruk's emblem from Elspeth's, its numbers his own: the cost six (CR 606.4, a loyalty
+   cost "-N" is the slot negated), the +3/+3 still in layer 7c (CR 613.4c; a layer is never a number of the sentence's). */
+{
+  const hand = loadCardScripts().map((e) => e.script), byName = (n) => hand.find((s) => s.identity.name === n);
+  const garruk = byName("Garruk, Cursed Huntsman"), emblemOf = (s) => s.abilities.find((a) => /emblem/.test(a.text));
+  const {known} = partialTranslate(garruk, createLibrary([byName("Elspeth, Sun's Champion")]), {except: garruk.identity.name});
+  eq(known, [emblemOf(garruk)], "Garruk's -6 learned from Elspeth's -7 is his own: costs six, +3/+3 in layer 7c, trample");
+}
 
 console.log(`engine-load-1128-w2-s02: ${checks} checks passed (${loaded.length} of 24 loaded, ${Object.keys(STOPPED).length} known-not-final)`);
