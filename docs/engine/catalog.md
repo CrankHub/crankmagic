@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,064 defined and playable today; 2,936 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,074 defined and playable today; 2,940 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -47,7 +47,7 @@ The things that alone hold back the most of the most-played cards.
 | effect | Discover | discover | named | 4 | 4 |
 | static | CantBeActivated | — | missing | 4 | 4 |
 | option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
-| option | Remembering what an effect moved | — | missing | 3 | 43 |
+| option | Remembering what an effect moved | — | missing | 3 | 42 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 6 |
 | option | Imprint (a card exiled with this) | — | missing | 3 | 5 |
 | keyword ability | Persist | — | missing | 3 | 4 |
@@ -93,7 +93,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.174 | Gift | Gift | built | 6 | 27 | 0 | 0 |
 | 702.172 | Spree | Spree | built | 6 | 21 | 0 | 0 |
 | 702.33 | Kicker | Kicker | built | 5 | 239 | 0 | 0 |
-| 702.14 | Landwalk | — | named | 5 | 131 | 3 | 3 |
+| 702.14 | Landwalk | — | named | 5 | 131 | 2 | 2 |
 | 702.11 | Hexproof | Hexproof | built | 5 | 94 | 0 | 0 |
 | 702.41 | Affinity | Affinity | built | 5 | 77 | 0 | 0 |
 | 702.85 | Cascade | Cascade | built | 5 | 37 | 0 | 0 |
@@ -111,7 +111,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.88 | Rebound | Rebound | built | 3 | 35 | 0 | 0 |
 | 702.189 | Firebending | Firebending | built | 3 | 26 | 0 | 0 |
 | 702.126 | Improvise | Improvise | built | 3 | 24 | 0 | 0 |
-| 702.151 | Reconfigure | — | missing | 3 | 21 | 3 | 1 |
+| 702.151 | Reconfigure | — | missing | 3 | 21 | 2 | 1 |
 | 702.92 | Living Weapon | Living Weapon | built | 3 | 19 | 0 | 0 |
 | 702.94 | Miracle | — | missing | 3 | 17 | 3 | 3 |
 | 702.181 | Mobilize | — | named | 3 | 15 | 2 | 2 |
@@ -409,7 +409,7 @@ The things that alone hold back the most of the most-played cards.
 | ChooseNumber | — | missing | 5 | 57 | 2 | 1 |
 | Protection | effectUntil | built | 5 | 53 | 0 | 0 |
 | MoveCounter | moveCounters | built | 5 | 32 | 0 | 0 |
-| Fog | — | missing | 4 | 34 | 2 | 1 |
+| Fog | — | missing | 4 | 34 | 1 | 0 |
 | Radiation | — | missing | 4 | 22 | 4 | 2 |
 | Airbend | — | missing | 4 | 13 | 1 | 1 |
 | Investigate | investigate | built | 3 | 142 | 0 | 0 |
@@ -422,7 +422,7 @@ The things that alone hold back the most of the most-played cards.
 | RevealHand | peekAndReveal | built | 2 | 80 | 0 | 0 |
 | TapAll | tapAll | built | 2 | 73 | 0 | 0 |
 | SetLife | — | missing | 2 | 45 | 2 | 1 |
-| ReplaceDamage | — | missing | 2 | 38 | 1 | 1 |
+| ReplaceDamage | — | missing | 2 | 38 | 0 | 0 |
 | TwoPiles | twoPiles | built | 2 | 32 | 0 | 0 |
 | DigMultiple | — | missing | 2 | 12 | 2 | 2 |
 | ExchangeLifeVariant | exchangeLife | built | 2 | 3 | 0 | 0 |
@@ -826,7 +826,7 @@ The things that alone hold back the most of the most-played cards.
 | You may, decided by a named player | modal (Yes / No) | partial | 176 | 1499 | 0 | 0 |
 | An effect's condition: if a permanent is present | an effect's condition {present ...} | built | 142 | 1292 | 0 | 0 |
 | Fewer targets than the most ("up to", "any number of") | a target's count {min, max} (script/bind.mjs), picked as a pick-several | built | 126 | 1672 | 0 | 0 |
-| Remembering what an effect moved | — | missing | 124 | 1168 | 43 | 3 |
+| Remembering what an effect moved | — | missing | 124 | 1168 | 42 | 3 |
 | More than one target of a kind ("up to N") | a target's count {min, max} (script/bind.mjs); a count that is X is not built | partial | 123 | 1664 | 0 | 0 |
 | Remembering an object ("the exiled card", "that creature" later) | — | missing | 123 | 1460 | 42 | 8 |
 | An intervening "if" or "activate only if": a permanent present | condition {present: selector} | built | 114 | 1200 | 0 | 0 |

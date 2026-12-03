@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 725 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 726 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1706,6 +1706,7 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 - `sharing-ui` - `tests/sharing-ui.mjs`: keyboard user selection, sharing menus, email controls, profile saving and mobile layout with labeled screenshots.
 - `engine-load-1128-w1s03` - `tests/engine-load-1128-w1s03.mjs`: the card load of 2026-11-28, W1-S03 (lands and mana, combat and Equipment) -- splice onto Arcane (CR 702.47; Desperate Ritual), each set of splice cards its own cast, a copy carrying the spliced effects, a splice not offered refused; a permanent beheld as a land enters is chosen, not revealed (Theorist's Sanctum); addPhase afterSecondMain (World at War); and the lane's cards' scenarios.
 - `engine-load-1128-r4` - `tests/engine-load-1128-r4.mjs`: the card load of 2026-11-28, path R4 (ROB-563, ROB-564, ROB-565) -- tapAll (CR 701.26a; Turnabout), an already tapped permanent neither tapped again nor reported; excess damage kept for the turn on the player who controlled the creature or planeswalker (CR 120.4a, 120.10; Rith, Liberated Primeval), two blockers at once, deathtouch, three players, cleared as a turn begins; mana in any combination of colors as a spell resolves (CR 106.1; Desolation of Smaug), its unbuilt shapes refused by the schema and the compiler; and the three cards' scenarios.
+- `engine-load-1128-w2s07` - `tests/engine-load-1128-w2s07.mjs`: the card load of 2026-11-28, path W2-S07 (graveyard & recursion; combat & equipment) -- every scenario of the path's defined cards, and the three stopped on with the rule each needs; reconfigure (CR 702.151; Lion Sash), no creature and no creature subtype while attached and both again once `unattach` (CR 701.3d) takes it off, which attached to nothing does nothing, and the compiler's guard on `correspondingSubtypes`; swampwalk and mountainwalk (CR 702.14); Gaea's Blessing's counted targets from the targeted player's graveyard alone; beam me up countered into exile (Federation Resupply); Dance of the Dead's "upkeep of enchanted creature's controller"; the interaction census reading a list of tokens one at a time (Triplicate Titan)
 
 - `engine-decision-facts` — `tests/engine-decision-facts.mjs`
 
