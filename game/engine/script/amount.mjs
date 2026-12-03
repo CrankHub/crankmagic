@@ -284,6 +284,12 @@ function toTarget(selector, targets) {
 /* What a counted selector matches: one selector, or a choice of them, each thing once -- its target players those of the
    spell or ability counting it (`who.targets`). */
 function matching(state, selector, who) {
+  /* "Choose any number of target opponents ... the number of creatures those opponents control" (Call the Coppercoats, strive;
+     card load 1128 W2-S10; CR 601.2c, 608.2h): a counted target of players, counted for each one chosen and still legal --
+     distinct players (CR 115.3), so nothing is counted twice; none chosen, and nothing is counted. */
+  const chosen = Number.isInteger(selector?.controller?.target) ? (who.targets ?? [])[selector.controller.target] : undefined;
+  if (Array.isArray(chosen))
+    return chosen.filter((t) => t?.kind === "player").flatMap((t) => matching(state, {...selector, controller: t.id}, who));
   const {anyOf, ...shared} = toTarget(selector ?? {}, who.targets);
   if (!Array.isArray(anyOf)) return selectMatching(state, shared, who);
   return [...new Set(anyOf.flatMap((one) => selectMatching(state, toTarget({...shared, ...one}, who.targets), who)))];

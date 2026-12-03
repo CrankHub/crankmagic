@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,064 defined and playable today; 2,936 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,073 defined and playable today; 2,938 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -890,7 +890,7 @@ The things that alone hold back the most of the most-played cards.
 | — | Cards in exile | — | missing | 5 | 42 | 3 | 3 |
 | — | Your starting life total | — | missing | 5 | 23 | 3 | 0 |
 | — | LifeGained | — | missing | 5 | 20 | 1 | 0 |
-| — | Whether it was kicked | — | missing | 3 | 92 | 2 | 2 |
+| — | Whether it was kicked | — | missing | 3 | 92 | 1 | 1 |
 | — | Times kicked | — | missing | 3 | 30 | 1 | 1 |
 | — | Life your opponents lost this turn | amount {lifeLostThisTurn: "opponents"} (effects/resources.mjs keeps each player's, rules/turn.mjs clears it) | built | 3 | 26 | 0 | 0 |
 | — | An amount the trigger carries | — | missing | 3 | 21 | 2 | 1 |
@@ -1088,7 +1088,7 @@ The things that alone hold back the most of the most-played cards.
 | AlternateAdditionalCost | AlternateAdditionalCost | built | 3 | 44 | 0 | 0 |
 | Protection from black | Protection from black | built | 2 | 48 | 0 | 0 |
 | Protection from white | Protection from white | built | 2 | 32 | 0 | 0 |
-| Strive | — | missing | 2 | 20 | 1 | 1 |
+| Strive | — | missing | 2 | 20 | 0 | 0 |
 | Multikicker | — | named | 2 | 19 | 0 | 0 |
 | Partner with | Partner with | built | 1 | 52 | 0 | 0 |
 | MayFlashSac | — | missing | 1 | 10 | 1 | 0 |
