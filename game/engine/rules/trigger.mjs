@@ -52,7 +52,7 @@
 
 import {conditionHolds, hasMostLife} from "../script/condition.mjs";
 import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
-import {objectsAfterMove, cardsIn, usesThisTurn, recordUse} from "../state/index.mjs";
+import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack} from "../state/index.mjs";
 import {playerStatics, ruleChanged} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf} from "./layers.mjs";
@@ -279,7 +279,10 @@ function subjects(state, event, condition, sourceId, controller) {
       if (condition.nthThisTurn && fitted.length !== condition.nthThisTurn) return [];
       if (condition.countBefore) return [{card: spell, player: caster, castBefore: Math.max(0, fitted.length - 1), ...spellWas(state, spell)}];
     }
-    return [{card: spell, player: caster, ...spellWas(state, spell)}];
+    /* "When you cast this spell, you gain half X life and draw half X cards" (Hydroid Krasis; card load 1128 W2-S06; CR 107.3,
+       603.2): its own cast, X the value chosen for it as it was cast (CR 601.2b), carried to the trigger -- a spell cast in
+       response, or this one countered first, does not change it. */
+    return [{card: spell, player: caster, ...spellWas(state, spell), ...(condition.who === "self" ? {x: xOnStack(state, spell)} : {})}];
   }
   /* "WHENEVER THIS CREATURE BECOMES BLOCKED BY A CREATURE" (CR 509.3d): once for each creature that blocks it, about the
      blocker -- flanking's "by a creature without flanking" (CR 702.25a), the blocker as it is as blockers

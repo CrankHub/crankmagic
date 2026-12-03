@@ -1,0 +1,148 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Titan of Industry",
+    "oracleId": "5d8acafe-c13e-43ca-a89e-0cfd12d95662",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elemental"
+    ],
+    "manaCost": "{4}{G}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 7,
+    "toughness": 7
+  },
+  "oracleText": "Reach, trample\nWhen this creature enters, choose two —\n• Destroy target artifact or enchantment.\n• Target player gains 5 life.\n• Create a 4/4 green Rhino Warrior creature token.\n• Put a shield counter on a creature you control.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Reach",
+      "keyword": "reach"
+    },
+    {
+      "kind": "keyword",
+      "text": "Trample",
+      "keyword": "trample"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, choose two —\n• Destroy target artifact or enchantment.\n• Target player gains 5 life.\n• Create a 4/4 green Rhino Warrior creature token.\n• Put a shield counter on a creature you control.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 2,
+          "modes": [
+            {
+              "text": "Destroy target artifact or enchantment.",
+              "targets": [
+                {
+                  "anyOf": [
+                    {
+                      "what": "permanent",
+                      "types": [
+                        "Artifact"
+                      ]
+                    },
+                    {
+                      "what": "permanent",
+                      "types": [
+                        "Enchantment"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "destroy",
+                  "targets": {
+                    "target": 0
+                  }
+                }
+              ]
+            },
+            {
+              "text": "Target player gains 5 life.",
+              "targets": [
+                {
+                  "what": "player"
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "gainLife",
+                  "who": {
+                    "target": 0
+                  },
+                  "amount": 5
+                }
+              ]
+            },
+            {
+              "text": "Create a 4/4 green Rhino Warrior creature token.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "createToken",
+                  "count": 1,
+                  "token": {
+                    "name": "Rhino Warrior",
+                    "types": [
+                      "Creature"
+                    ],
+                    "subtypes": [
+                      "Rhino",
+                      "Warrior"
+                    ],
+                    "colors": [
+                      "G"
+                    ],
+                    "power": 4,
+                    "toughness": 4
+                  }
+                }
+              ]
+            },
+            {
+              "text": "Put a shield counter on a creature you control.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "chooseCard",
+                  "zone": "battlefield",
+                  "selector": {
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "you"
+                  },
+                  "count": 1,
+                  "to": "stay",
+                  "remember": true
+                },
+                {
+                  "effect": "putCounter",
+                  "targets": "remembered",
+                  "counter": "shield",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
