@@ -311,6 +311,10 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Card load 2026-11-28, W1-S03: splice onto Arcane (CR 702.47; Desperate Ritual), revealed from the hand as an Arcane spell is
      cast, its cost paid besides and its effects added to that spell's (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
   "splice",
+  /* Card load 1128 W2-S01: retrace (CR 702.81a; Worm Harvest), the card's own cast from its owner's graveyard, a land card
+     discarded besides (cards/index.mjs, rules/actions.mjs); intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle),
+     evasion (keywords/combat.mjs). */
+  "retrace", "intimidate",
   /* And cascade (CR 702.85a; Apex Devastator), a cast trigger: cards exiled until a nonland one that costs less, cast free
      (cards/index.mjs). */
   "cascade",

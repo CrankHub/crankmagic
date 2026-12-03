@@ -9,17 +9,17 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2064,
+  "defined": 2069,
   "provisional": 0,
-  "everyRule": 2936
+  "everyRule": 2939
  },
  "sections": {
   "Keyword abilities (CR 702)": {
    "tally": {
-    "built": 87,
+    "built": 88,
     "partial": 0,
-    "named": 17,
-    "missing": 90
+    "named": 18,
+    "missing": 88
    },
    "entries": [
     {
@@ -854,13 +854,13 @@
      "kind": "keyword ability",
      "rule": "702.13",
      "name": "Intimidate",
-     "engine": null,
-     "status": "missing",
+     "engine": "Intimidate",
+     "status": "built",
      "forge": "Intimidate",
      "top": 2,
      "all": 23,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",
@@ -1659,7 +1659,7 @@
      "rule": "702.81",
      "name": "Retrace",
      "engine": null,
-     "status": "missing",
+     "status": "named",
      "forge": "Retrace",
      "top": 0,
      "all": 17,
@@ -9535,8 +9535,8 @@
      "forge": "RememberedSize",
      "top": 8,
      "all": 71,
-     "blocks": 6,
-     "alone": 4
+     "blocks": 5,
+     "alone": 3
     },
     {
      "kind": "count",

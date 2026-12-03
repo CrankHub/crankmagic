@@ -1361,6 +1361,17 @@ export function compileScript(script) {
       keywords.push(word === "surge" ? "Surge" : "Freerunning");
       return;
     }
+    /* RETRACE (CR 702.81a; Worm Harvest, card load 1128 W2-S01): "You may cast this card from your graveyard by discarding a land
+       card in addition to paying its other costs" -- the card's own permission to be cast from its owner's graveyard
+       (`cast-self-from`), and that discard an additional cost of a cast through it (rules/actions.mjs, castOffers). No cost
+       of its own to write: the keyword alone. */
+    if (word === "retrace") {
+      if (ability.cost !== undefined) problems.push(`${ability.text}: retrace has no cost of its own; its cost is a land card discarded`);
+      abilities.push({id, kind: "static", rule: "cast-self-from", text: ability.text, affects: {self: true}, zones: ["graveyard"],
+        additionalCost: [{atom: "discard", selector: {types: ["Land"]}}]});
+      keywords.push("Retrace");
+      return;
+    }
     /* DASH [COST] (CR 702.109a; Ragavan, Nimble Pilferer, wave 4d L3): "You may cast this card by paying [cost] rather than its
        mana cost" -- an alternative cost (CR 118.9) from wherever the card may be cast, marked as cast for it (`paidFor`) --
        and, if it was, the permanent it becomes has haste and returns to its owner's hand at the beginning of the next end step

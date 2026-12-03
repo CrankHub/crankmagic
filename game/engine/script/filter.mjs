@@ -150,6 +150,9 @@ const LAST_KNOWN_KEYS = ["what", "types", "subtypes", "supertypes", "nonTypes", 
   /* `manaValue` (Vindictive Triumph: "if that permanent's mana value was 3 or less"): its mana value as it last existed, at most
      `max` (rules/layers.mjs, lastKnown). */
   "manaValue",
+  /* `owner` (Nim Deathmantle: "whenever a nontoken creature is put into YOUR graveyard from the battlefield"; card load 1128
+     W2-S01): whose card it was -- a card goes to its owner's graveyard (CR 400.3), and its owner never changes (CR 108.3). */
+  "owner",
   "keywords", "counters", "colors"];
 export function matchesLastKnown(selector, lki, context = {}) {
   if (!lki) return false;
@@ -167,6 +170,8 @@ export function matchesLastKnown(selector, lki, context = {}) {
   if (s.supertypes && !s.supertypes.every((t) => (lki.supertypes ?? []).includes(t))) return false;
   if (s.controller === "you" && lki.controller !== context.controller) return false;
   if (s.controller === "opponent" && lki.controller === context.controller) return false;
+  if (s.owner === "you" && lki.owner !== context.controller) return false;
+  if (s.owner === "opponent" && lki.owner === context.controller) return false;
   if (s.token !== undefined && (lki.token === true) !== s.token) return false;
   if (s.attacking !== undefined) {
     if (s.attacking !== true) throw new Error("A filter on something that has left the battlefield can say attacking: true -- it was attacking as it left");

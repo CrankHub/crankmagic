@@ -39,6 +39,8 @@ import {protectedFrom} from "../rules/protection.mjs";
 export const KEYWORD_FAMILIES = Object.freeze({
   /** Who may block, and whom. */
   evasion: Object.freeze(["Flying", "Reach", "Menace", "Fear", "Forestwalk", "Islandwalk",
+    /* Intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle; card load 1128 W2-S01): canBlockAttacker, below. */
+    "Intimidate",
     /* Nonbasic landwalk (CR 702.14a, c; Trailblazer's Boots, wave 4d L3): canBlockAttacker, below. */
     "Nonbasic Landwalk",
     /* Shadow (CR 702.28; Minas Morgul, Dark Fortress's shadow counter, CR 122.1b): canBlockAttacker, below. */
@@ -117,6 +119,12 @@ export function canBlockAttacker(state, blockerId, attackerId) {
   if (has(state, attackerId, "Shadow") !== has(state, blockerId, "Shadow")) return false;
   /* CR 702.118b: skulk -- not blocked by a creature with greater power, each power as it is now (Gollum, Obsessed Stalker). */
   if (has(state, attackerId, "Skulk") && powerOf(state, blockerId) > powerOf(state, attackerId)) return false;
+  /* CR 702.13b: intimidate -- blocked only by an artifact creature or a creature that shares a color with it, each color as it
+     is now (Mikaeus, the Unhallowed; Nim Deathmantle's "is a black Zombie"). A colorless attacker shares a color with none. */
+  if (has(state, attackerId, "Intimidate")) {
+    const blocker = characteristicsOf(state, blockerId), colors = characteristicsOf(state, attackerId).colors ?? [];
+    if (!(blocker.types ?? []).includes("Artifact") && !(blocker.colors ?? []).some((c) => colors.includes(c))) return false;
+  }
   /* CR 702.36b: fear -- blocked only by an artifact creature or a black creature. */
   if (has(state, attackerId, "Fear")) {
     const blocker = characteristicsOf(state, blockerId);

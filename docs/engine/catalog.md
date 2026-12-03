@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,064 defined and playable today; 2,936 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,069 defined and playable today; 2,939 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -18,7 +18,7 @@ many most-played cards need it among other missing things; **Alone** how many it
 
 | Section | Entries | Built | Partial | Named | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Keyword abilities (CR 702) | 194 | 87 | 0 | 17 | 90 |
+| Keyword abilities (CR 702) | 194 | 88 | 0 | 18 | 88 |
 | Keyword actions (CR 701) | 70 | 22 | 5 | 1 | 42 |
 | Effects | 192 | 80 | 2 | 1 | 109 |
 | Triggers | 138 | 27 | 4 | 1 | 106 |
@@ -42,7 +42,6 @@ The things that alone hold back the most of the most-played cards.
 | count | Times this resolved this turn | — | missing | 5 | 7 |
 | count | Your life total | — | missing | 4 | 7 |
 | count | Amount | — | missing | 4 | 7 |
-| count | How many things an effect remembered | — | missing | 4 | 6 |
 | static | RaiseCost | — | missing | 4 | 5 |
 | effect | Discover | discover | named | 4 | 4 |
 | static | CantBeActivated | — | missing | 4 | 4 |
@@ -50,6 +49,7 @@ The things that alone hold back the most of the most-played cards.
 | option | Remembering what an effect moved | — | missing | 3 | 43 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 6 |
 | option | Imprint (a card exiled with this) | — | missing | 3 | 5 |
+| count | How many things an effect remembered | — | missing | 3 | 5 |
 | keyword ability | Persist | — | missing | 3 | 4 |
 
 ## Keyword abilities (CR 702)
@@ -125,7 +125,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.138 | Escape | Escape | built | 2 | 33 | 0 | 0 |
 | 702.66 | Delve | Delve | built | 2 | 29 | 0 | 0 |
 | 702.95 | Soulbond | — | named | 2 | 25 | 2 | 1 |
-| 702.13 | Intimidate | — | missing | 2 | 23 | 2 | 2 |
+| 702.13 | Intimidate | Intimidate | built | 2 | 23 | 0 | 0 |
 | 702.63 | Vanishing | — | missing | 2 | 21 | 2 | 2 |
 | 702.134 | Mentor | Mentor | built | 2 | 19 | 0 | 0 |
 | 702.101 | Extort | Extort | built | 2 | 18 | 0 | 0 |
@@ -192,7 +192,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.159 | Visit | — | missing | 0 | 21 | 0 | 0 |
 | 702.112 | Renown | — | missing | 0 | 20 | 0 | 0 |
 | 702.32 | Fading | — | missing | 0 | 18 | 0 | 0 |
-| 702.81 | Retrace | — | missing | 0 | 17 | 0 | 0 |
+| 702.81 | Retrace | — | named | 0 | 17 | 0 | 0 |
 | 702.194 | Teamwork | — | missing | 0 | 17 | 0 | 0 |
 | 702.132 | Assist | — | missing | 0 | 16 | 0 | 0 |
 | 702.113 | Awaken | — | missing | 0 | 15 | 0 | 0 |
@@ -881,7 +881,7 @@ The things that alone hold back the most of the most-played cards.
 | — | That much life ("loses that much life", the life gained) | {lifeGained: true}: the life the trigger is about (batch 68) | built | 11 | 38 | 0 | 0 |
 | — | Your life total | — | missing | 10 | 92 | 7 | 4 |
 | — | Amount | — | missing | 10 | 43 | 7 | 4 |
-| — | How many things an effect remembered | — | missing | 8 | 71 | 6 | 4 |
+| — | How many things an effect remembered | — | missing | 8 | 71 | 5 | 3 |
 | — | Times this resolved this turn | — | missing | 7 | 31 | 7 | 5 |
 | — | The monarch | condition {monarch: "you"} (script/condition.mjs); "while you're the monarch", a damage trigger's monarch: "you" | built | 7 | 15 | 0 | 0 |
 | 700.5 | Devotion to two colors (CR 700.5) | {devotion: [color, color]} | built | 6 | 13 | 0 | 0 |

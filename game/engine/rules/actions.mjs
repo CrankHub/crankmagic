@@ -1839,10 +1839,16 @@ const tapZone = (state, player, from, id, via = null) => ["hand", "command"].inc
    is tapped for as a card from the hand is -- unless the permission changes how it is paid: life instead (Bolas's Citadel),
    free, another cost in its place, mana of any type (Tinybones), or a cost besides (Exploration Broodship); those are paid as
    before. Only a match whose pod asks carries the key, so every game launched before offers, and replays, what it did. */
+/* A CARD'S OWN PERMISSION, TAPPED FOR TOO (`permittedTaps`; card load 1128 W2-S01): "you may cast this card from your graveyard"
+   (Gravecrawler, Squee, the Immortal) and retrace's "by discarding a land card in addition to paying its other costs" (Worm
+   Harvest; CR 702.81a) -- the card's own cast-self-from, when no other permission is what it is cast through, tapped for as a
+   card from the hand is (permittedTap, below). A land card retrace discards is a card in the hand, never a source the cast taps. */
+const selfCastFrom = (object, from) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "cast-self-from" && (a.zones ?? []).includes(from));
 const permittedTaps = (state) => state.permittedTaps === true && pooledTaps(state);
 function permittedTap(state, player, from, id, via) {
   if (!permittedTaps(state) || !["exile", "graveyard", "library"].includes(from)) return false;
   const ability = playPermission(state, player, id, "spell", via)?.ability;
+  if (!ability) return selfCastFrom(state.objects[id], from) !== undefined;
   return !!ability && ability.payLife === undefined && ability.free !== true && ability.manaInstead === undefined
     && ability.anyMana !== true && ability.additionalCost === undefined;
 }
@@ -2139,7 +2145,11 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
      (Exploration Broodship; CR 601.2b, 601.2f). */
   /* "You may pay 2 life ... those spells cost {W} less" (Defiler of Faith): each such permission the caster holds is a choice of
      theirs, the cast without it and the cast with it, its life added and its colored mana taken off (castCost, "{-W}"). */
-  let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
+  /* RETRACE (CR 702.81a; Worm Harvest, card load 1128 W2-S01): the card's own "you may cast this card from your graveyard by
+     discarding a land card in addition to paying its other costs" (cards/index.mjs, a cast-self-from with that cost) -- asked of
+     a cast through the card's own permission, not through another's. */
+  const selfFrom = permit ? undefined : selfCastFrom(object, from);
+  let variants = additionalVariants([...(selfFrom?.additionalCost ?? []), ...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
   if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
