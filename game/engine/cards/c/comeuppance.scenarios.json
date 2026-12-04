@@ -706,6 +706,103 @@
       ]
     },
     {
+      "name": "Only planeswalkers Rob controls: Maya's Sparker pings her own Test Walker, which loses the loyalty, and nothing is dealt back",
+      "at": {
+        "turn": 2,
+        "phase": "MAIN1"
+      },
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Comeuppance"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Sparker",
+            "Mountain",
+            "Test Walker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "tap": "Plains",
+          "seat": 0
+        },
+        {
+          "tap": "Wastes",
+          "seat": 0
+        },
+        {
+          "tap": "Wastes",
+          "seat": 0
+        },
+        {
+          "tap": "Wastes",
+          "seat": 0
+        },
+        {
+          "cast": "Comeuppance",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "tap": "Mountain",
+          "seat": 1
+        },
+        {
+          "activate": "Sparker",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Test Walker"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "counters": {
+            "card": "Test Walker",
+            "counter": "loyalty",
+            "count": 3
+          }
+        },
+        {
+          "seat": 1,
+          "controls": [
+            "Sparker",
+            "Mountain",
+            "Test Walker"
+          ]
+        }
+      ]
+    },
+    {
       "name": "Sources Rob controls are not prevented: his own Sparker's ping at himself is dealt, and nothing is dealt back",
       "at": {
         "turn": 2,

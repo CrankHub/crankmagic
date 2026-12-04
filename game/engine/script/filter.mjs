@@ -583,7 +583,7 @@ export function compileSelector(selector) {
        changeling having every one (CR 702.73a). None counted for, and nothing shares a type with it. */
     if (selector.sharesCreatureTypeWithIt === true) {
       const it = context.affected;
-      if (it === undefined || it === null || id === it || !state.objects[it]) return false;
+      if (it === undefined || it === null || it === id || !state.objects[it]) return false;
       if (!shareCreatureType(state, [id, it])) return false;
     }
     /* SOULBOND (CR 702.95a-b): paired with another creature (state.objects[id].pairedWith, effects/permanents.mjs, pair; ended by

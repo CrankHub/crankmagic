@@ -533,6 +533,108 @@
       ]
     },
     {
+      "name": "As a spell resolves, the same choice for each draw: Peek Two's first, the Lich's way over the dredge and then its question; its second, the dredge",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich",
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Peek Two"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Life from the Loam"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Peek Two"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Underrealm Lich: look at the top three cards, put one into your hand and the rest into your graveyard"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Card A",
+                  "Card B",
+                  "Card C"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Card B"
+          ]
+        },
+        {
+          "choose": [
+            "Dredge 3: mill three cards and return Life from the Loam to your hand"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Card B",
+            "Life from the Loam"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Card A",
+            "Card C",
+            "Card D",
+            "Card E",
+            "Card F",
+            "Peek Two"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 14
+        }
+      ]
+    },
+    {
       "name": "Fewer than three cards: the two left are looked at, one into the hand; then none -- the draw is still replaced, nothing is asked, and no draw from an empty library loses (CR 614.6, 704.5b)",
       "setup": [
         {

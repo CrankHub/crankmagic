@@ -31,6 +31,7 @@ import {awaitingChoice, cancelWay, resolveAwaiting} from "../game/engine/rules/t
 import {cardsIn} from "../game/engine/state/index.mjs";
 import {characteristicsOf} from "../game/engine/rules/layers.mjs";
 import {cardNamesFrom, moduleText} from "../game/tools/engine-card-names.mjs";
+import {compileScript} from "../game/engine/cards/index.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
@@ -93,6 +94,23 @@ const play = (scenario, fixtures = {}) => runScenario({name: "rw-4", ...scenario
   resolveAwaiting(s, [letters.options.find((o) => o.label === "L").index]);
   const names = awaitingChoice(s);
   ok(names.options.some((o) => o.label === "Lightning Bolt") && names.options.some((o) => o.label === "Another letter"), "then a name under it, or another letter");
+  resolveAwaiting(s, [names.options.find((o) => o.label === "Another letter").index]);
+  ok(awaitingChoice(s).options.some((o) => o.label === "L") && s.awaiting.letter === null, "another letter: back to the letters");
+  resolveAwaiting(s, [awaitingChoice(s).options.find((o) => o.label === "L").index]);
+  resolveAwaiting(s, [awaitingChoice(s).options.find((o) => o.label === "Lightning Bolt").index]);
+  ok(s.awaiting === null || s.awaiting.effect !== "chooseCardName", "a name chosen, and the rest of the ability goes on");
+  /* No name the selector allows: nothing to ask. */
+  const empty = play({setup: [at(0, "battlefield", "Tamiyo, Collector of Tales")]});
+  eq(ASKING.chooseCardName.open(empty, {selector: {types: ["Land"], nonTypes: ["Land"]}}, {controller: 0, source: null}), false, "no name to choose, no question");
+  /* The selector's grammar: card types only (script/schema.mjs). */
+  const tamiyo = JSON.parse(readFileSync(new URL("../game/engine/cards/t/tamiyo-collector-of-tales.json", import.meta.url), "utf8"));
+  ok(compileScript(tamiyo).definition !== null, "Tamiyo compiles, naming a nonland card");
+  const bad = structuredClone(tamiyo);
+  bad.abilities.find((x) => (x.effects ?? []).some((e) => e.effect === "chooseCardName")).effects[0].selector = {nonTypes: ["Land"], subtypes: ["Creature"]};
+  ok(compileScript(bad).definition === null, "a name chosen by anything but card types is refused");
+  const worse = structuredClone(tamiyo);
+  worse.abilities.find((x) => (x.effects ?? []).some((e) => e.effect === "chooseCardName")).effects[0].selector = {nonTypes: ["Swamp"]};
+  ok(compileScript(worse).definition === null, "and by a word no card type is");
 }
 
 /* ---- ROB-587: opponents' spells and abilities can't cause you to discard or sacrifice ---- */
@@ -121,12 +139,37 @@ const play = (scenario, fixtures = {}) => runScenario({name: "rw-4", ...scenario
   const t = play({setup: [at(0, "battlefield", "Underrealm Lich")], steps: [{to: {turn: 3, phase: "DRAW"}}]});
   eq(t.awaiting?.kind, "replaced-draw", "the draw step's draw is held for Rob's answer");
   eq(cancelWay(t).way, null, "and can't be canceled");
+  ok(/replaced/.test(cancelWay(t).why), "and says why");
   const library = cardsIn(t, "library", 0).length;
   resolveAwaiting(t, [0]);
   eq([t.awaiting, cardsIn(t, "hand", 0).length, cardsIn(t, "library", 0).length, cardsIn(t, "graveyard", 0).length], [null, 1, library - 3, 2], "one into the hand, two into the graveyard");
   ok(t.priorityPlayer === 0, "and Rob has priority in his draw step");
   assert.throws(() => { const u = play({setup: [at(0, "battlefield", "Underrealm Lich")], steps: [{to: {turn: 3, phase: "DRAW"}}]}); resolveAwaiting(u, [0, 1]); }, /Choose 1/);
   checks += 1;
+  /* No draw-replaced static: a dredge alone is dredge's own question (effects/asking.mjs, dredgeDraw), not this one. */
+  const loam = play({setup: [at(0, "graveyard", "Life from the Loam")]});
+  eq(drawReplacedWays(loam, 0), [], "a dredge alone is no replaced draw's way");
+  /* A "you may instead" (`optional`): the plain draw is among the choices; the way taken, its rest where it says. */
+  const maybe = {"Maybe Lich": {types: ["Creature"], subtypes: ["Zombie"], manaCost: "{2}", colors: ["B"], power: 1, toughness: 1,
+    abilities: [{id: "m", kind: "static", text: "If you would draw a card, you may instead look at the top two cards of your library, then put one into your hand and the other into exile.",
+      rule: "draw-replaced", optional: true, affects: {what: "player", who: "you"}, instead: {look: 2, put: 1, rest: "exile"}}]}};
+  const m = play({setup: [at(0, "battlefield", "Maybe Lich")], steps: [{to: {turn: 3, phase: "DRAW"}}]}, maybe);
+  eq(awaitingChoice(m).options.map((o) => o.label), ["Draw a card", "Maybe Lich: look at the top two cards, put one into your hand and the rest into exile"], "may: the draw, or the way");
+  const before = cardsIn(m, "library", 0).length;
+  resolveAwaiting(m, [0]);
+  eq([m.awaiting, cardsIn(m, "hand", 0).length, cardsIn(m, "library", 0).length], [null, 1, before - 1], "declined: a card drawn");
+  const n = play({setup: [at(0, "battlefield", "Maybe Lich")], steps: [{to: {turn: 3, phase: "DRAW"}}]}, maybe);
+  resolveAwaiting(n, [1]);
+  eq(awaitingChoice(n).options.length, 2, "taken: two cards looked at");
+  resolveAwaiting(n, [1]);
+  eq([cardsIn(n, "hand", 0).length, cardsIn(n, "exile", 0).length, cardsIn(n, "graveyard", 0).length], [1, 1, 0], "one into the hand, the other into exile");
+  /* Two that must apply: the player chooses which (CR 616.1), and there is no plain draw to choose. */
+  const two = play({setup: [at(0, "battlefield", "Underrealm Lich", "Underrealm Lich")], steps: [{to: {turn: 3, phase: "DRAW"}}]});
+  eq(awaitingChoice(two).options.map((o) => o.index), [1, 2], "which of the two, and no plain draw");
+  assert.throws(() => resolveAwaiting(two, [0]), /Invalid selection/);
+  checks += 1;
+  resolveAwaiting(two, [2]);
+  eq(two.awaiting?.step, "instead", "then the one chosen asks");
 }
 
 console.log(`engine-rules-rw-4: ${checks} checks passed -- Coat of Arms counted for each creature (ROB-605); Neoform's additional counter as it enters `

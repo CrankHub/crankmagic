@@ -834,11 +834,12 @@ export function drawReplacedWays(state, player) {
 /* The cards a way's `instead` looks at: the top `look` of the player's library, as many as there are. */
 const insteadCards = (state, player, way) => cardsIn(state, "library", player).slice(0, Math.max(0, way.instead?.look ?? 0));
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven"];
+const restWords = (rest = "graveyard") => (rest === "exile" ? "exile" : `your ${rest}`);
 /** A way in words, for the drawing player's question. */
 export function replacedDrawWords(state, way) {
   if (way.kind === "dredge") return dredgeWords(state, way);
   const {look = 0, put = 1, rest = "graveyard"} = way.instead ?? {};
-  return `${state.objects[way.source]?.card ?? "An effect"}: look at the top ${NUMBER_WORDS[look] ?? look} cards, put ${NUMBER_WORDS[put] ?? put} into your hand and the rest into your ${rest}`;
+  return `${state.objects[way.source]?.card ?? "An effect"}: look at the top ${NUMBER_WORDS[look] ?? look} cards, put ${NUMBER_WORDS[put] ?? put} into your hand and the rest into ${restWords(rest)}`;
 }
 /** The question a replaced draw begins with, or null when it was done at once (`events` what it did): one way that must
     apply goes straight to what it asks; no card to look at, and nothing is asked or done -- the draw is still replaced. */
@@ -861,7 +862,7 @@ export function replacedDrawQuestion(state, awaiting) {
   }
   const put = Math.min(awaiting.way.instead?.put ?? 1, awaiting.cards.length);
   return {id: `replaced-draw:${awaiting.player}:${state.turn}:instead:${awaiting.cards.join(",")}`,
-    title: `${state.objects[awaiting.way.source]?.card ?? "An effect"}: put ${NUMBER_WORDS[put] ?? put} into your hand, the rest into your ${awaiting.way.instead?.rest ?? "graveyard"}`,
+    title: `${state.objects[awaiting.way.source]?.card ?? "An effect"}: put ${NUMBER_WORDS[put] ?? put} into your hand, the rest into ${restWords(awaiting.way.instead?.rest)}`,
     mode: put === 1 ? "one" : "many", min: put, max: put,
     options: awaiting.cards.map((id, index) => ({index, cardId: id, label: state.objects[id]?.card ?? "a card"}))};
 }

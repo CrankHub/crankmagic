@@ -678,14 +678,6 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     grantStepPriority(state, events);
     return events;
   }
-  /* A draw replaced (ROB-602; Underrealm Lich): which way, then what it asks; done, and the step's priority given. */
-  if (awaiting.kind === "replaced-draw") {
-    const events = [];
-    const next = answerReplacedDraw(state, awaiting, indices, events);
-    state.awaiting = next ? {kind: "replaced-draw", ...next} : null;
-    if (!next) grantStepPriority(state, events);
-    return events;
-  }
   /* Drawn, or dredged: the card's N milled and the card returned to its owner's hand, and no card drawn (CR 702.52a). */
   if (awaiting.kind === "dredge-draw") {
     const could = dredgers(state, awaiting.player);
@@ -696,6 +688,14 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     if (index === 0) draw(state, awaiting.player, events);
     else dredgeInstead(state, awaiting.player, could[index - 1].id, events);
     grantStepPriority(state, events);
+    return events;
+  }
+  /* A draw replaced (ROB-602; Underrealm Lich): which way, then what it asks; done, and the step's priority given. */
+  if (awaiting.kind === "replaced-draw") {
+    const events = [];
+    const next = answerReplacedDraw(state, awaiting, indices, events);
+    state.awaiting = next ? {kind: "replaced-draw", ...next} : null;
+    if (!next) grantStepPriority(state, events);
     return events;
   }
   if (awaiting.kind === "assign-combat-damage") {
