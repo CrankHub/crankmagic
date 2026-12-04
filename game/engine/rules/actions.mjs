@@ -3082,10 +3082,14 @@ function countedProblem(state, player, action) {
  * performed and waiting triggers go on the stack (CR 117.5): a land that gains a life as it enters triggers on the
  * land drop, and a pain land at one life loses its controller the game then, not at the next step.
  *
+ * `offered`: the offers `legalActions(state, player)` just gave for this same game, nothing changed since -- an AI seat's,
+ * which the room worked out to choose from (game/room/room.mjs, drive). The action is checked against them, not against
+ * the offers worked out again: on a crowded board that second working-out was a tenth of a game's CPU (ROB-574).
+ *
  * @returns {Array} events for the caller to journal
  */
-export function applyAction(state, player, action) {
-  const events = perform(state, player, action);
+export function applyAction(state, player, action, {offered = null} = {}) {
+  const events = perform(state, player, action, null, offered);
   state.passes = 0;
   /* What the action did triggers now (CR 603.2), whatever is asked next; the triggers wait to go on the stack. */
   collectTriggers(state, events);
@@ -3106,12 +3110,12 @@ export function applyAction(state, player, action) {
   return events;
 }
 
-function perform(state, player, action, during = null) {
+function perform(state, player, action, during = null, given = null) {
   /* Cast as an effect resolves (castNow): no priority, and not one of the offers -- the effect has chosen it, and paid. */
   if (!during) {
     if (state.priorityPlayer !== player)
       throw new Error("That player does not hold priority");
-    const offered = legalActions(state, player);
+    const offered = given ?? legalActions(state, player);
     if (!action || !offered.some((candidate) => sameAction(candidate, action)))
       throw new Error(`That is not a legal action here: ${JSON.stringify(action?.kind ?? action)}`);
   }
