@@ -317,6 +317,10 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
      discarded besides (cards/index.mjs, rules/actions.mjs); intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle),
      evasion (keywords/combat.mjs). */
   "retrace", "intimidate",
+  /* Card load 2026-11-28, W2-S09: outlast (CR 702.107a; Abzan Falconer), a sorcery-speed "[cost], {T}: put a +1/+1 counter on
+     this creature" (cards/index.mjs); and miracle (CR 702.94a; Entreat the Angels), the first card drawn in a turn revealed
+     as it is drawn and cast for its miracle cost as its trigger resolves (rules/trigger.mjs, script/effects/asking.mjs). */
+  "outlast", "miracle",
   /* And cascade (CR 702.85a; Apex Devastator), a cast trigger: cards exiled until a nonland one that costs less, cast free
      (cards/index.mjs). */
   "cascade",

@@ -1,0 +1,56 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Abzan Falconer",
+    "oracleId": "8b972819-507a-40a9-ab1f-1a674ea56083",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Soldier"
+    ],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "Outlast {W} ({W}, {T}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)\nEach creature you control with a +1/+1 counter on it has flying.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Outlast {W}",
+      "keyword": "outlast",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{W}"
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Each creature you control with a +1/+1 counter on it has flying.",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "controller": "you",
+        "counters": "+1/+1"
+      },
+      "apply": {
+        "addKeywords": [
+          "Flying"
+        ]
+      }
+    }
+  ]
+}

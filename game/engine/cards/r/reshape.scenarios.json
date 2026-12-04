@@ -1,0 +1,185 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Reshape",
+  "scenarios": [
+    {
+      "name": "X=2, Sol Ring sacrificed: Mind Stone or Sol Ring offered, Darksteel Ingot not -- Mind Stone onto the battlefield",
+      "library": [
+        "Darksteel Ingot",
+        "Mind Stone",
+        "Sol Ring"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Reshape"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes",
+            "Ornithopter"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Reshape",
+          "x": 2,
+          "sacrifice": "Ornithopter"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Mind Stone"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Mind Stone",
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Reshape",
+            "Ornithopter"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "From untapped lands: X=0 with Ornithopter sacrificed, offered, and finds Darksteel Relic",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "library": [
+        "Mind Stone",
+        "Darksteel Relic"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Reshape"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Ornithopter"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Reshape",
+          "x": 0,
+          "sacrifice": "Ornithopter"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Darksteel Relic"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Darksteel Relic",
+            "Island",
+            "Island"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "No artifact to sacrifice: not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Reshape"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Llanowar Elves"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "cast",
+            "card": "Reshape"
+          },
+          "count": 0
+        }
+      ]
+    }
+  ]
+}
