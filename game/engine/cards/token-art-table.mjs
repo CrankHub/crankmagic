@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 192 tokens. */
+ * the second face of a two-sided token). 203 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -29,6 +29,7 @@ export const TOKEN_ART = Object.freeze({
   "Bird|Creature|Bird|W|1|1|flying": {"scryfallId":"456832f6-60b5-46d7-b37e-4fb44e60e792","oracleId":"b1a2b096-a440-4ef9-ab2a-059c79999297"},
   "Blood|Artifact|Blood||||": {"scryfallId":"6b563165-b97f-42c6-82a8-65d8ee69e381","oracleId":"03f45075-9423-454f-a256-94dcafb2a779"},
   "Boar|Creature|Boar|G|2|2|": {"scryfallId":"32ffd1ae-8ce6-4e84-a496-ffcfdd0460bc","oracleId":"11734409-b03b-4905-af83-261f29a96bc2"},
+  "Borg|Artifact Creature|Borg||1|1|": {"scryfallId":"662d060a-719c-42bf-8bee-cf602a045ff0","oracleId":"3e5f8b8d-b8e6-48a2-a596-ee45e7e56038"},
   "Cadet|Creature|Soldier Wizard||2|2|": {"scryfallId":"8f4534d8-2783-484f-8ebf-a47b1cc4c6df","oracleId":"2d321161-65cd-43ed-8285-551e3d4989e4"},
   "Cat Beast|Creature|Beast Cat|W|2|2|": {"scryfallId":"322ef76e-e0f0-48d7-a6ad-5d4c1c9ccb2e","oracleId":"8050907b-4007-4478-8ebd-25b8b2bf85c3"},
   "Cat Bird|Creature|Bird Cat|W|1|1|flying": {"scryfallId":"b9bc5217-318b-4da8-a6f2-03f250871752","oracleId":"c68581ce-fe52-4aff-af37-168ebfd8a908"},
@@ -41,8 +42,12 @@ export const TOKEN_ART = Object.freeze({
   "Construct|Artifact Creature|Construct||1|1|": {"scryfallId":"3f695aef-e30a-4289-a9b8-24b5495c344e","oracleId":"180881c9-5ae7-4810-a17a-06b5994a48a1"},
   "Construct|Artifact Creature|Construct||4|4|": {"scryfallId":"0f3954f9-776d-4a8d-a032-724c4eae0e13","oracleId":"63ff850d-df4a-4903-95cb-cc04dfacc3f1"},
   "Dinosaur Beast|Creature|Beast Dinosaur|G|X|X|trample": {"scryfallId":"ce81e7fe-66fc-4073-a920-bdfc0bf860b9","oracleId":"5db05258-9421-4a4f-8a2d-700c814efead"},
+  "Dinosaur Egg|Creature|Dinosaur Egg|G|0|1|": {"scryfallId":"a7e24a8f-3663-47c6-94b1-4525ae9da3b5","oracleId":"1ca2335f-832e-4c33-af29-6ef948d2684c"},
   "Dinosaur Soldier|Creature|Dinosaur Soldier|W|2|2|": {"scryfallId":"f8845523-62d5-451c-aa20-780c64bb44b3","oracleId":"84c0752e-4def-4a72-b6a4-54ee16ad18fa"},
+  "Dinosaur|Creature|Dinosaur|G|3|3|": {"scryfallId":"2bbb7151-cf71-49bc-8d99-b0230d5465e5","oracleId":"0af93df2-3306-4a69-b101-ea5414bc2455"},
+  "Dinosaur|Creature|Dinosaur|G|3|3|trample": {"scryfallId":"20f22bef-e00f-461b-a75b-c5ad49865044","oracleId":"240300bd-5088-43c5-a873-290507515843"},
   "Dinosaur|Creature|Dinosaur|G|X|X|trample": {"scryfallId":"20f22bef-e00f-461b-a75b-c5ad49865044","oracleId":"240300bd-5088-43c5-a873-290507515843"},
+  "Dinosaur|Creature|Dinosaur|R|3|1|": {"scryfallId":"c75c01ea-427d-4401-b5b0-166e87c4585e","oracleId":"d6111fe3-07aa-4042-8936-60fc4b2210a3"},
   "Dog Illusion|Creature|Dog Illusion|U|0|0|": {"scryfallId":"ce3c0bd9-8a37-4164-9937-f35d1c210fe8","oracleId":"64a7afcd-6df7-45ee-8b4f-7d1690acf5c6"},
   "Dragon|Creature|Dragon|R|4|4|flying": {"scryfallId":"7fc0760c-495a-4737-8d9e-4110344af99e","oracleId":"c8790543-9399-4312-9b15-aa8a45c8fec7"},
   "Dragon|Creature|Dragon|R|5|5|flying": {"scryfallId":"991a5840-adc7-45b5-8d5f-b24dae384bab","oracleId":"60fe4897-6760-4c5a-8074-c92bd64df52b"},
@@ -57,6 +62,7 @@ export const TOKEN_ART = Object.freeze({
   "Elemental|Creature|Elemental|GR|5|5|": {"scryfallId":"1ab6cab4-a3a5-4b48-832a-1d486e8094a5","oracleId":"a9ea980e-4734-45e5-b5b7-4ec092db3299"},
   "Elemental|Creature|Elemental|G|2|2|": {"scryfallId":"008695e6-6d6f-4c16-bf05-377e8cc5f5ff","oracleId":"761b9ff0-1ba3-418c-a99f-2cf855bde9f8"},
   "Elemental|Creature|Elemental|G|5|3|": {"scryfallId":"0b0229d7-8635-4509-b141-12787af32855","oracleId":"12b8b246-e66a-42cd-9439-582b39fd5f2c"},
+  "Elemental|Creature|Elemental|RU|1|1|": {"scryfallId":"222b8394-20e7-4808-8eec-cb048f548055","oracleId":"e1cab9f5-a094-4df4-9094-71bebf91956f"},
   "Elemental|Creature|Elemental|RU|3|3|flying": {"scryfallId":"b5b2df9c-228f-4441-a962-46b335bb356e","oracleId":"ed8ed87e-7c33-4201-81a6-1331b21a93bf"},
   "Elemental|Creature|Elemental|RU|5|5|flying": {"scryfallId":"160579e7-4563-4576-84d7-56643217096e","oracleId":"66b91a2c-d5ac-421e-b210-039a20c71b16"},
   "Elemental|Creature|Elemental|R|1|1|": {"scryfallId":"40116092-622d-4dbb-9f32-6ccebbd9559b","oracleId":"1a6c2152-71ca-46be-ab83-c84633442257"},
@@ -85,11 +91,15 @@ export const TOKEN_ART = Object.freeze({
   "Goblin|Creature|Goblin|R|1|1|": {"scryfallId":"0c7f299e-4774-4e8b-bb0e-db27d57d2621","oracleId":"4465eff4-5851-4721-a248-866c686c2ab8"},
   "Goblin|Creature|Goblin|R|1|1|haste": {"scryfallId":"0c7f299e-4774-4e8b-bb0e-db27d57d2621","oracleId":"4465eff4-5851-4721-a248-866c686c2ab8"},
   "Golem|Artifact Creature Enchantment|Golem||3|3|": {"scryfallId":"51cfd1dc-b7f8-418b-9a7a-76d887f83929","oracleId":"d1683ad9-cad0-4e22-8313-701276e7dbaf"},
+  "Golem|Artifact Creature|Golem||3|3|flying": {"scryfallId":"ddd97e96-5757-4226-b3d0-b460406cd58f","oracleId":"2644c303-7e1e-460d-a16e-d01504ed17b6"},
+  "Golem|Artifact Creature|Golem||3|3|trample": {"scryfallId":"a73d4a82-b93f-49df-b1a7-cf4cc71d168a","oracleId":"2f6cd89f-2500-4e77-bd93-d880234edcd5"},
+  "Golem|Artifact Creature|Golem||3|3|vigilance": {"scryfallId":"f3cf61ad-c9fb-405e-a0a9-0ab147a984b4","oracleId":"09abac92-2bc9-4fac-84db-96f53d706a69"},
   "Halfling|Creature|Halfling|W|1|1|": {"scryfallId":"bbd9ff58-4d38-4d34-9dfc-6f788830297e","oracleId":"731fee49-fafb-45ad-b50c-97af035b9fae"},
   "Heartwood|Artifact|Heartwood|GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Heartwood|Artifact||GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Hero|Creature|Hero|W|3|2|vigilance": {"scryfallId":"e4a64831-eec5-4fc9-8904-19523af3ca42","oracleId":"24141a1f-a678-4daf-b9c6-328504b530f6"},
   "Horse|Creature|Horse|W|5|5|": {"scryfallId":"f3dd4d92-6471-4f4b-9c70-cbd2196e8c7b","oracleId":"e8ca1b87-27c4-41a7-ba45-ee1873712019"},
+  "Human Knight|Creature|Human Knight|R|2|2|haste,trample": {"scryfallId":"491fc1c3-a46e-4cfd-a749-57f4c96f6aea","oracleId":"1ee82580-9d1d-4908-8d58-99f7781b08f4"},
   "Human Soldier|Creature|Human Soldier|W|1|1|": {"scryfallId":"6007af81-4541-4b55-90ea-03d365362ae5","oracleId":"a4095286-d51b-4527-b6ce-23aa539fc23a"},
   "Human Wizard|Creature|Human Wizard|U|1|1|": {"scryfallId":"547ba2bc-2520-4d79-b9c9-a17f921df1bd","oracleId":"9a84c6f8-537c-430d-95b6-f19a86f74f45"},
   "Human|Creature|Human|R|1|1|": {"scryfallId":"5806617d-a621-434a-a2aa-756144efb67b","oracleId":"44a4a06e-762a-41ab-a38f-56ed0f0bc21e"},
@@ -143,6 +153,7 @@ export const TOKEN_ART = Object.freeze({
   "Rabbit|Creature|Rabbit|W|1|1|": {"scryfallId":"63ae4f9c-ad6e-4d6a-89f1-653916bf5373","oracleId":"fee35fc4-a5b5-4c2c-8c6a-62dad166ea72"},
   "Rebel|Creature|Rebel|R|2|2|": {"scryfallId":"6afbbdad-aeed-428a-b840-c33f59a18d0b","oracleId":"a10bb51d-a921-4f22-bb2f-677aedd2a062"},
   "Replicated Ring|Artifact|||||": {"scryfallId":"092bc98e-cca1-4d8e-bcde-074621280fed","oracleId":"23ee9957-a9b7-4c2e-8bf6-95e89a0dac7d"},
+  "Rhino Warrior|Creature|Rhino Warrior|G|4|4|": {"scryfallId":"8f4188d4-a371-49be-ad33-ad87801ba99d","oracleId":"b21d35b6-1250-4716-bc65-817f875caf64"},
   "Robot Villain|Artifact Creature|Robot Villain||2|2|": {"scryfallId":"957221ab-3614-446c-b436-f4f620d91a9c","oracleId":"38176df1-77f3-4cc9-b7b3-d576c71af14e"},
   "Rogue|Creature|Rogue|B|2|2|": {"scryfallId":"0526330e-40eb-4c5f-b0f5-5489839e5f44","oracleId":"9acbc363-827c-4146-a004-81be179a8c28"},
   "Salamander Warrior|Creature|Salamander Warrior|U|4|3|": {"scryfallId":"e83a33d7-b5ff-4a9e-8be4-10a46771f44b","oracleId":"0e23b3a3-e210-439b-a4f1-3bc880b4b39e"},
@@ -205,5 +216,7 @@ export const TOKEN_ART = Object.freeze({
 export const UNMATCHED = Object.freeze([
  "Camarid|Creature|Camarid|U|1|1|",
  "Human Soldier|Enchantment|Human Soldier|W|1|1|",
+ "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|deathtouch",
+ "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|lifelink",
  "Royal|Enchantment|Aura Role||||"
 ]);
