@@ -521,9 +521,13 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
       errors.push({path: `${path}.targets[${index}].count`, message: "\"Another target for each time it was kicked\" (`plusKicked`) is a spell's count"});
     /* "Target artifact a player controls and target artifact card in that player's graveyard" (Goblin Welder; script/bind.mjs,
        `ownedByControllerOf`): an earlier, single target of the same ability, a permanent -- this one a card, uncounted. */
-    if (ownedByControllerOf !== undefined && !(Number.isInteger(ownedByControllerOf) && ownedByControllerOf >= 0 && ownedByControllerOf < index && count === undefined
-      && (selector.what ?? "permanent") === "card" && ((ability.targets ?? [])[ownedByControllerOf]?.what ?? "permanent") === "permanent" && (ability.targets ?? [])[ownedByControllerOf]?.count === undefined))
-      errors.push({path: `${path}.targets[${index}].ownedByControllerOf`, message: "ownedByControllerOf names an earlier, single permanent target of the same ability, by number, on a single card target: \"in that player's graveyard\""});
+    /* "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing, card load 1128
+       W2-S07; CR 115.1, 601.2c): the earlier target a player -- whose graveyard it is -- and this card target counted. */
+    const related = (ability.targets ?? [])[ownedByControllerOf];
+    const ofPlayer = related?.what === "player";
+    if (ownedByControllerOf !== undefined && !(Number.isInteger(ownedByControllerOf) && ownedByControllerOf >= 0 && ownedByControllerOf < index && (count === undefined || ofPlayer)
+      && (selector.what ?? "permanent") === "card" && (ofPlayer || (related?.what ?? "permanent") === "permanent") && related?.count === undefined))
+      errors.push({path: `${path}.targets[${index}].ownedByControllerOf`, message: "ownedByControllerOf names an earlier, single permanent or player target of the same ability, by number, on a card target (counted only after a player): \"in that player's graveyard\""});
     /* "For each opponent, put X -1/-1 counters on up to one target creature that player controls" (Hapatra, the Desert Fang,
        Train E; script/bind.mjs, `forEach`): a triggered ability's, as a reflexive trigger's is (above) -- the one form built. */
     if (forEach !== undefined && !(ability.kind === "triggered" && forEach === "opponent" && (count?.min ?? 0) === 0 && count?.max === 1

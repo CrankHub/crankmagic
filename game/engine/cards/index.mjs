@@ -2312,6 +2312,9 @@ export function compileScript(script) {
         /* Untapped creatures of the caster's to tap, that many ("tap four untapped creatures you control with flying", Sephara,
            Sky's Blade): which, asked once the cast is taken (rules/actions.mjs, alternativeCosts). */
         if (!(atom?.atom === "tapCreature" && Number.isInteger(atom.count) && atom.count >= 1 && atom.selector && typeof atom.selector === "object"))
+        /* A creature of the caster's returned to its owner's hand (beam me up, Federation Resupply; card load 1128 W2-S07): which,
+           picked with the cast, as sneak's is (rules/actions.mjs, alternativeCosts). */
+        if (!(atom?.atom === "returnToHand" && atom.selector && typeof atom.selector === "object"))
           problems.push(`${ability.text}: an alternative cost of ${atom?.atom ?? "something"} nothing pays yet`);
       if (ability.zone !== undefined && ability.zone !== "graveyard") problems.push(`${ability.text}: an alternative cost is cast from where it is, or from the graveyard (\`zone: "graveyard"\`)`);
     }
@@ -2323,8 +2326,10 @@ export function compileScript(script) {
       problems.push(`${ability.text}: protection from the colors outside your commander's identity is from: {outsideCommanderIdentity: true}, and nothing beside it`);
     /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): the subtypes of the types it no longer has go
        with them (CR 205.3d; rules/layers.mjs), read after its types are set -- `correspondingSubtypes: true`, in layer 4,
-       beside `setTypes`. */
+       beside `setTypes` (or `removeTypes` with Creature). */
     if (ability.kind === "static" && ability.apply?.correspondingSubtypes !== undefined
+      /* Or beside removing Creature: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b). */
+      && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && ability.apply.setTypes === undefined && (ability.apply.removeTypes ?? []).includes("Creature"))
       && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && Array.isArray(ability.apply.setTypes)))
       problems.push(`${ability.text}: correspondingSubtypes is true, in layer 4, beside setTypes (CR 205.3d)`);
     /* "This creature has the power, toughness, and creature types of the last creature card exiled with it" (Duplicant;

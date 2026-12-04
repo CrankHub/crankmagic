@@ -83,7 +83,7 @@ export const PRIMITIVES = Object.freeze({
     "flipCoin",
   ]),
   permanents: Object.freeze([
-    "createToken", "copyPermanent", "becomeCopy", "earthbend", "populate", "unlessPays", "animate", "animateAll", "attach", "gainControl", "setState",
+    "createToken", "copyPermanent", "becomeCopy", "earthbend", "populate", "unlessPays", "animate", "animateAll", "attach", "unattach", "gainControl", "setState",
     "phaseOut", "exchangeControl", "incubate",
     /* The library load's L1: "you get an emblem with ..." (CR 114), an object in the command zone, not a permanent (114.5). */
     "emblem", "mergePermanent", "ringTempts",
@@ -197,6 +197,8 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "islandwalk",
   /* Wave 4d L3: nonbasic landwalk (CR 702.14; Trailblazer's Boots), a land without the supertype basic. */
   "nonbasic landwalk",
+  /* Card load 1128 W2-S07: swampwalk (Sheoldred, Whispering One) and mountainwalk (Goblin King), the rule's other land types. */
+  "swampwalk", "mountainwalk",
   /* M4 phase 3, batch 54: an ability of the card in hand (cards/index.mjs). Batch 58: station (CR 702.184). */
   "ninjutsu", "station",
   /* Batch 60: a Saga's reminder line, the lore counter it enters with (CR 714.3a). */

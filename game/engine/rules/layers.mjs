@@ -224,6 +224,9 @@ function applyEffect(current, effect) {
   /* And subtypes "in addition to its other types" (CR 205.1b; effects/permanents.mjs, animate's `subtypes`). */
   if (change.addSubtypes) for (const subtype of change.addSubtypes) if (!current.subtypes.includes(subtype)) current.subtypes.push(subtype);
   if (change.setTypes) current.types = [...change.setTypes];
+  /* "It's not a creature" (impending, CR 702.176a): that type taken away, the rest kept -- before the subtypes that go with
+     it: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b, 205.3d), `correspondingSubtypes`. */
+  if (change.removeTypes) current.types = current.types.filter((type) => !change.removeTypes.includes(type));
   /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): an object has only the subtypes of the card types it
      has (CR 205.3d) -- a land's, a planeswalker's or an enchantment's subtypes go with that type (a Dryad Arbor's Forest, an
      animated Gideon's Gideon), a creature's go once it is no creature (and no kindred); any other kept, an Equipment's among
@@ -245,8 +248,6 @@ function applyEffect(current, effect) {
   }
   /* "It loses all land types" (Ultima, Origin of Oblivion; CR 205.3i): every land type taken away, the other subtypes kept. */
   if (change.removeLandTypes === true) current.subtypes = current.subtypes.filter((subtype) => !isLandType(subtype));
-  /* "It's not a creature" (impending, CR 702.176a): that type taken away, the rest kept. */
-  if (change.removeTypes) current.types = current.types.filter((type) => !change.removeTypes.includes(type));
   if (change.setColors) current.colors = [...change.setColors];
   /* "Gain all creature types" (Mirror Entity, batch 74): a type change, layer 4 (CR 613.1d). */
   if (change.allCreatureTypes === true) current.everyCreatureType = true;

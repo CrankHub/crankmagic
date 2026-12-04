@@ -33,8 +33,8 @@ BREAKS = [
      ')'),
     # A scenario names the lands it returns.
     ('scenario returnToHand key', SCENARIO,
-     'for (const key of ["sacrifice", "discard", "untap", "blight", "returnToHand"]) if',
-     'for (const key of ["sacrifice", "discard", "untap", "blight"]) if'),
+     '"blight", "returnToHand", "return"]) if',
+     '"blight", "return"]) if'),
     # Dack Fayden's emblem: the permanents the cast spell targets, kept on what the trigger is about.
     ('spell cast aimed', TRIGGER,
      '...(condition.targets ? {aimed: aimedObjects()} : {})}];',

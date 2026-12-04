@@ -455,6 +455,8 @@ export function conditionHolds(state, condition, {controller, source = null, abo
     for (const id of state.zones.battlefield) {
       /* "Each opponent who doesn't control a legendary creature or planeswalker" (Nicol Bolas, Dragon-God; card load 1128 W2-S03):
          a selector's "that player" is the one a repetition or trigger is about. */
+      /* With the player the trigger is about: "at the beginning of the upkeep of enchanted creature's controller" (Dance of the
+         Dead) is every upkeep's trigger, while the enchanted creature is the active player's (`controller: "that player"`). */
       if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {})})) continue;
       n += 1;
       if (condition.atMost === undefined ? n >= least : n > condition.atMost) break;

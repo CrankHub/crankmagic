@@ -60,8 +60,10 @@ const SCRYFALL = {inkling: "fbdbff76-c1ea-47ea-bfcc-7c64c23dad70", dragon: "60fe
   ok(specs.size >= 170, `the specs were collected: ${specs.size}`);
   /* Changed on purpose only by a match found: the tokens no Scryfall token is. Royal Treatment's Role and Sarpadian Empires'
      Camarid have none on Scryfall; Celebrate the Mountain-king's candidate makes its recruit Soldier an enchantment (a
-     compiler template's TYPE slot, filed on ROB-542). */
-  eq([...UNMATCHED].sort(), ["Camarid|Creature|Camarid|U|1|1|", "Human Soldier|Enchantment|Human Soldier|W|1|1|", "Royal|Enchantment|Aura Role||||"], "the tokens drawn by name");
+     compiler template's TYPE slot, filed on ROB-542). Wurmcoil Engine's two 3/3 colorless Phyrexian Wurms (card load 1128
+     W2-S07) have none either: Scryfall's records of them are named Wurm, the name its Oracle text no longer gives them. */
+  eq([...UNMATCHED].sort(), ["Camarid|Creature|Camarid|U|1|1|", "Human Soldier|Enchantment|Human Soldier|W|1|1|",
+    "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|deathtouch", "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|lifelink", "Royal|Enchantment|Aura Role||||"], "the tokens drawn by name");
   const records = new Map(JSON.parse(readFileSync(new URL("../data/engine/tokens.json", import.meta.url), "utf8")).tokens.map((t) => [t.id, t]));
   let agreed = 0;
   for (const [key, art] of Object.entries(TOKEN_ART)) {
