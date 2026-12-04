@@ -31,9 +31,7 @@ export const PATH = ["Gearbane Orangutan", "Call the Coppercoats", "Eldritch Evo
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
   "Magma Opus": "a spell's damage divided among any number of targets, players among them (CR 601.2d): rules/actions.mjs dividedTargets keeps the objects chosen only, so a player chosen is dealt nothing and the division is not asked -- a damage rule",
-  "Bruenor Battlehammer": "\"you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn\": an alternative cost for an activated ability (CR 118.9, 602.2b, 702.6a), the first equip of each turn counted whether or not it is taken -- an equip rule (its anthem, +2/+0 for each Equipment attached, is `attachedTo: \"it\"` on main)",
   "Kaldra Compleat": "a granted \"whenever this creature deals combat damage to a creature, exile that creature\": the trigger `damage dealt` `to: \"creature\"` has no source of its own (cards/index.mjs damageDealt, rules/trigger.mjs GameEventCardDamaged), so any creature dealt damage would trigger it (CR 510.2, 603.2) -- a combat trigger rule",
-  "Skirge Familiar": "a mana ability whose cost discards a card (CR 605.1a, 605.3a): cards/index.mjs manaAbility refuses a mana ability with a discard in its cost -- a mana rule",
   "Kodama of the East Tree": "\"if it wasn't put onto the battlefield with this ability\": a permanent's entering remembered with the ability that put it there (CR 603.4, 603.6a), which no zone change records -- a trigger rule",
   "Runic Armasaur": "\"whenever an opponent activates an ability of a creature or land that isn't a mana ability\": the trigger `ability activated` has no selector of the ability's source (cards/index.mjs, rules/trigger.mjs; only `of: \"equipped\"`) -- a trigger rule",
 };
