@@ -2178,7 +2178,10 @@ export const chooseCard = {
        for a selector's "that player" (script/resolution.mjs, repeatFor). */
     const fits = (id) => (anywhere || zones ? alternatives.map((one) => compileSelector({...one, what: "card", zone: state.objects[id].zone})) : beholding ? [beheldFits] : matchers)
       /* And the X its spell was cast with: "a creature card with mana value X or less" (Finale of Devastation; script/filter.mjs). */
-      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
+      /* And what its cost sacrificed, as it last existed (CR 608.2h): "a creature card with mana value X or less, where X is 2 plus
+         the sacrificed creature's mana value" (Eldritch Evolution; card load 1128 W2-S10; script/amount.mjs). */
+      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}),
+        ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
     const fitting = greatestOf(state, params.greatest, pool.filter(fits));
     /* "Up to four cards with different names" (Gifts Ungiven): one of each name offered -- which of two identical cards in a
        library is found changes nothing, and no answer can then name two of a name. */
