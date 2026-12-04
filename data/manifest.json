@@ -1,6 +1,6 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-04T01:12:03.100Z",
+ "generatedAt": "2026-12-04T07:42:31.634Z",
  "generator": "tools/data-manifest.mjs",
  "count": 27,
  "files": [
@@ -31,8 +31,8 @@
    "schema": "engine-support@1",
    "stamp": "2026-11-22T17:20:23.273Z",
    "generator": "tools/build-engine-cards.mjs",
-   "bytes": 3461006,
-   "sha256": "fab2d5dcf1de6ff15f1f9101069454fc8e759a855690b73fbc9601fa5fda7b51",
+   "bytes": 3460991,
+   "sha256": "470186ebddd9886aa10aa56238abc6adb400b061a802bace1ffcaf73a1a800e7",
    "version": null,
    "served": false,
    "cache": "not served"
