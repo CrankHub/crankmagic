@@ -1,0 +1,25 @@
+# gitleaks configuration (ROB-573, 2026-12-04): gitleaks' own rules, and the false positives this repository is known
+# to carry, each named with why it is not a secret. .github/workflows/security.yml reads it; tests/security-scans.mjs
+# holds it to this narrow shape.
+#
+# An entry here allows a MATCH, never a file or a line: a real key written beside one of these, or anywhere else in
+# these files, is still a finding. Add an entry only with the reason it is not a credential, and the narrowest
+# pattern that fits it.
+
+title = "CrankMagic gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known public identifiers that gitleaks' generic-api-key rule reads as keys"
+regexTarget = "match"
+regexes = [
+  # Cloudflare Access application audience tags (tests/release-pages.mjs, the Worker's vars): public by design. Each is
+  # in the `aud` claim of every Access token and in the application's sign-in redirect, where the release tests read
+  # it from. 64 hexadecimal characters, as Cloudflare issues them.
+  '''^(AI_)?ACCESS_AUD: "[0-9a-f]{64}"$''',
+  # The browser storage keys the app names in user-state.js ({key: "mtg-…", owner, what}): localStorage key names,
+  # not values.
+  '''^key: "mtg-[a-z0-9.-]+"$''',
+]
