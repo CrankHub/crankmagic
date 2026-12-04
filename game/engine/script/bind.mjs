@@ -51,7 +51,7 @@
 
 import {compileSelector, selectMatching, creatureTypesOf, shareCreatureType} from "./filter.mjs";
 import {powerOf, toughnessOf, controllerOf} from "../rules/layers.mjs";
-import {namesChosen, withChosen, namesChosenColor, withChosenColor} from "./chosen.mjs";
+import {namesChosen, withChosen, namesChosenColor, withChosenColor, namesChosenName, withChosenName} from "./chosen.mjs";
 import {valueCostOf, shownName, xOnStack} from "../state/index.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {amountOf, AMOUNT_PARAMS} from "./amount.mjs";
@@ -503,7 +503,9 @@ export function bindEffect(effect, context, state = null) {
   if (!effect || typeof effect !== "object") return effect;
   const chosen = namesChosen(effect) ? withChosen(effect, context.chosen) : {...effect};
   /* And "that color", chosen earlier in this resolution (script/chosen.mjs, "$chosenColor"). */
-  const bound = namesChosenColor(effect) ? withChosenColor(chosen, context.chosenColor) : chosen;
+  const colored = namesChosenColor(effect) ? withChosenColor(chosen, context.chosenColor) : chosen;
+  /* And "the chosen name", chosen earlier in this resolution (ROB-586; script/chosen.mjs, "$chosenName"). */
+  const bound = namesChosenName(effect) ? withChosenName(colored, context.chosenName) : colored;
   /* Facts first: a number for an amount, a player where a player goes. */
   for (const [key, value] of Object.entries(bound)) {
     /* Who chooses by `ownerOf` is the owner as the object now is (below), not a fact read as the resolution began. */

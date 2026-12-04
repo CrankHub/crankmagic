@@ -230,6 +230,11 @@ export const STATIC_RULES = Object.freeze({
       says nothing). triggerRemovalBlocked, read where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) or
       exiled (moveZone, moveZoneAll) while a triggered ability of its controller's is resolving -- one of an opponent's still can. */
   "triggers-cant-remove": "script/effects/zones.mjs",
+  /** "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents" (Tamiyo, Collector of
+      Tales; ROB-587, CR 101.2, 701.9, 701.21): `how` the ways ("discard", "sacrifice"), from its controller's side.
+      opponentCantCause, read where a player would discard or sacrifice as an effect resolves (script/effects/asking.mjs, the
+      discard and sacrifice effects and an "unless" payment; script/effects/zones.mjs, sacrificeOne). */
+  "opponents-cant-cause": "script/effects/asking.mjs",
   /** "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
       flying are created instead" (Draconic Visitor): `affects` the tokens it replaces, `token` what is made instead.
       tokensCreated (script/effects/permanents.mjs). */
@@ -820,6 +825,19 @@ export function triggerRemovalBlocked(state, id, how, context = state.resolving?
         && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})) return true;
   }
   return false;
+}
+
+/**
+ * "SPELLS AND ABILITIES YOUR OPPONENTS CONTROL CAN'T CAUSE YOU TO DISCARD CARDS OR SACRIFICE PERMANENTS" (Tamiyo, Collector of Tales;
+ * ROB-587, CR 101.2): whether `player` is kept from `how` ("discard" or "sacrifice") by the spell or ability now resolving
+ * (`context`, rules/stack.mjs) -- an `opponents-cant-cause` static of theirs says so, and that spell or ability is another
+ * player's (in a game without teams every other player is an opponent, CR 102.3). Their own spell or ability still can, and so
+ * can a cost they pay as they cast or activate (nothing is resolving then) and a state-based action (none is a spell or ability).
+ */
+export function opponentCantCause(state, player, how, context = state.resolving?.context) {
+  const by = context?.controller;
+  if (by === undefined || by === null || by === player || !state.players[player]) return false;
+  return playerStatics(state, "opponents-cant-cause", player).some(({ability}) => [].concat(ability.how ?? ["discard", "sacrifice"]).includes(how));
 }
 
 /**

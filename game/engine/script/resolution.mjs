@@ -448,6 +448,8 @@ function carryOn(state, outcome, rng) {
      its controller chose" (Selective Obliteration) -- each player's own, for a selector's `onlyChosenColor` (script/filter.mjs). */
   if (!Array.isArray(outcome) && typeof outcome.chosenColor === "string" && Number.isInteger(outcome.colorChooser))
     state.resolving.context.chosenColors = {...(state.resolving.context.chosenColors ?? {}), [outcome.colorChooser]: outcome.chosenColor};
+  /* "Choose a nonland card name" (ROB-586, CR 201.3): the name, for the effects after it ("$chosenName", script/chosen.mjs). */
+  if (!Array.isArray(outcome) && typeof outcome.chosenName === "string") state.resolving.context.chosenName = outcome.chosenName;
   /* "Choose an opponent": the player, for the effects after it ("the chosen player", script/bind.mjs; a delayed trigger's
      `player`, effects/permanents.mjs). */
   if (!Array.isArray(outcome) && Number.isInteger(outcome.chosenPlayer)) state.resolving.context.chosenPlayer = outcome.chosenPlayer;

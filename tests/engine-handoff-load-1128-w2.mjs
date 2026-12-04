@@ -30,7 +30,6 @@ const LANES = Object.freeze({"W2-S01": 24, "W2-S02": 24, "W2-S03": 25, "W2-S04":
 const STOPPED = Object.freeze({
   "Deeproot Wayfinder": {tier: "T3", rule: "a combat damage trigger on dealing damage \"to a player or battle\" (CR 510.1c)"},
   "Liliana of the Veil": {tier: "T3", rule: "a player's permanents separated into two piles (CR 700.3)"},
-  "Tamiyo, Collector of Tales": {tier: "T3", rule: "naming a card (CR 201.3), and a static stopping opponents making you discard or sacrifice"},
   "Fighter Class": {tier: "T3", rule: "a target creature that must block this turn (CR 509.1c)"},
   "Lady Octopus, Inspired Inventor": {tier: "T3", rule: "nthThisTurn over a set (\"your first or second card\")"},
   "Karn Liberated": {tier: "T3", rule: "restarting the game (CR 726)"},

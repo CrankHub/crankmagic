@@ -91,6 +91,8 @@ export const NEEDS_A_DECISION = Object.freeze(["mergePermanent", "ringTempts", "
   "explore",
   /* "Look at the top three cards of your library, then put them back in any order" (Ponder; wave 4b): their order. */
   "rearrangeTop",
+  /* "Choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales): which name. */
+  "chooseCardName",
   /* "You may reselect which player or permanent target attacking creature is attacking" (Misleading Signpost; precons B,
      CR 508.7): which, or none. */
   "reselectAttack"]);

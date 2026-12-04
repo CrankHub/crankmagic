@@ -27,6 +27,8 @@ import {keywordsOf, controllerOf, abilitiesOf} from "../../rules/layers.mjs";
 import {selectMatching, compileSelector, matchesSelector, shareCreatureType} from "../filter.mjs";
 import {applyReplacements, enteringModifications, placeReplacedCounters, regenerated} from "../../rules/replacement.mjs";
 import {cantBeCountered, entersUntapped, enteringCountersPlaced, drawsInstead, cantBeSacrificed, drawForbidden, emptyDrawWins, drawsMore, triggerRemovalBlocked} from "../../rules/statics.mjs";
+/* Tamiyo, Collector of Tales (ROB-587): an opponent's spell or ability can't make a player sacrifice. */
+import {opponentCantCause} from "../../rules/statics.mjs";
 import {winGame} from "./resources.mjs";
 import {runFollowUps} from "./index.mjs";
 import {amountOf} from "../amount.mjs";
@@ -325,6 +327,10 @@ export function sacrificeOne(state, id, events) {
   /* "Triggered abilities you control can't cause you to sacrifice ... creature tokens you control" (The Master, Multiplied;
      rules/statics.mjs, triggerRemovalBlocked): a trigger's sacrifice of one does nothing to it. */
   if (triggerRemovalBlocked(state, id, "sacrifice")) return null;
+  /* "Spells and abilities your opponents control can't cause you to ... sacrifice permanents" (Tamiyo, Collector of Tales; ROB-587,
+     rules/statics.mjs): told to by one, its controller sacrifices nothing -- "each player sacrifices all", "its controller
+     sacrifices it". */
+  if (opponentCantCause(state, object.controller, "sacrifice")) return null;
   const sacrificer = object.controller;
   const before = events.length;
   const moved = moveOne(state, id, "graveyard", events, {owner: object.owner});

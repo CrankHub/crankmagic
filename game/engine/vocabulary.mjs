@@ -101,6 +101,8 @@ export const PRIMITIVES = Object.freeze({
     "modal", "sequence", "repeatFor", "branch", "delayedTrigger", "immediateTrigger", "counterSpell",
     "copySpell", "addTurn", "chooseCard", "chooseType", "chooseColor", "genericChoice", "twoPiles", "connive",
     "investigate", "cleanup", "addPhase", "changeTargets", "chooseSource", "vote",
+    /* Rules wave RW-4: "choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales), any card's name, asked as it resolves. */
+    "chooseCardName",
     /* Master Table column AL load: "choose an opponent" (Faramir, Prince of Ithilien), a player chosen as it resolves, not targeted. */
     "choosePlayer",
   ]),
