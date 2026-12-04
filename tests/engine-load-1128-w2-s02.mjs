@@ -3,12 +3,12 @@
 /* THE CARD LOAD OF TREY'S MASTER TABLE HANDOFF, WAVE 2, PATH W2-S02 (ROB-558, 2026-11-28): planeswalkers and multi-face,
  * graveyard and recursion -- 24 cards of Tiers 3 and 4 (`docs/engine/card-load-2026-11-28/lane-W2-S02.json`).
  *
- * - Nineteen are loaded, each a definition every table plays (`tableDefinition`) with its scenarios run here. Seven
+ * - Nineteen were loaded by the path (two more since, by rules wave RW-1: Fighter Class, Lady Octopus), each a definition every table plays (`tableDefinition`) with its scenarios run here. Seven
  *   planeswalkers use the loyalty and emblem framework as it is (no new walker or emblem construct); one transforming card,
  *   Duskwatch Recruiter // Krallenhorde Howler, needed the werewolves' "if no spells were cast last turn" and "if a player
  *   cast two or more spells last turn" (CR 603.4, 701.27a): rules/turn.mjs keeps each player's spells of the turn that
  *   ended, script/condition.mjs reads them (`spellsCastLastTurn`).
- * - Five are stopped on, each for a rule this path does not own (STOPPED, with the rule): the suite fails the day one is
+ * - Three are stopped on (five at the path), each for a rule this path does not own (STOPPED, with the rule): the suite fails the day one is
  *   loaded without being moved.
  */
 import assert from "node:assert/strict";
@@ -28,8 +28,6 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 const STOPPED = Object.freeze({
   "Liliana of the Veil": {tier: "T3", rule: "-6: piles of a player's permanents (CR 700.3) -- twoPiles separates only the top of its controller's library; here Liliana's controller separates target player's permanents and that player chooses the pile they sacrifice (CR 701.21)"},
   "Tamiyo, Collector of Tales": {tier: "T3", rule: "naming a card (CR 201.3; +1's \"choose a nonland card name\"), and a static that keeps opponents' spells and abilities from making you discard or sacrifice (CR 701.9, 701.21; triggers-cant-remove covers only your own triggers)"},
-  "Fighter Class": {tier: "T3", rule: "level 3's \"up to one target creature blocks it this combat if able\": a blocking requirement on a chosen creature (CR 509.1c); the Class levels and the level-2 equip discount exist"},
-  "Lady Octopus, Inspired Inventor": {tier: "T3", rule: "\"whenever you draw your first or second card each turn\": the drawn trigger's nthThisTurn takes one number, not a set of them (rules/trigger.mjs, cards/index.mjs)"},
   "Protean Hulk": {tier: "T4", rule: "a library search for any number of cards with total mana value 6 or less (CR 701.23): chooseCard has no total-mana-value budget (dig has one, for a look at the top)"},
 });
 
@@ -53,7 +51,7 @@ for (const [name, {tier}] of Object.entries(STOPPED)) {
 }
 
 const loaded = cards.filter((c) => !STOPPED[c.name]);
-eq(loaded.length, 19, "19 of 24 loaded");
+eq(loaded.length, 21, "21 of 24 loaded (19 by the path, Fighter Class and Lady Octopus since by rules wave RW-1)");
 eq(loaded.filter((c) => !tableDefinition(nameOf(c.name))).map((c) => c.name), [], "every loaded card is a definition the table plays");
 
 /* ---- each loaded card's scenarios, run ---- */

@@ -38,8 +38,6 @@ const STOPPED = {
      (CR 601.2d, 602.2b) -- built for a spell (\`divided\`, rules/actions.mjs) and for an ability only where the division is no
      choice (\`dividedAmong\`, The Earth Crystal); the compiler refuses it. */
   "Ajani, Mentor of Heroes": "an activated ability's total divided among its targets as it is activated, its controller's choice (CR 601.2d, 602.2b)",
-  /* Mana, not this path's rules: */
-  "Nissa, Resurgent Animist": "\"if this is the SECOND time this ability has resolved this turn\" (script/condition.mjs has firstResolution only), and digUntil's rest put on the bottom in a random order beside a card put into the hand",
 };
 
 /* ---- the list: 25 cards, every one either loaded and played or stopped on with its rule ---- */

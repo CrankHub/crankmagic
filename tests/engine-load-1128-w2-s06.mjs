@@ -25,7 +25,6 @@ export const PATH = ["Titan of Industry", "Kogla, the Titan Ape", "Hydra Omnivor
 
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
-  "Akiri, Fearless Voyager": "a selector of the permanent an Equipment is attached to (\"an Equipment ... from a creature you control\"; `attachedTo`, built on claude/engine-load-1128-w2-s03 for Halvar, God of Battle), then an effect that unattaches the Equipment chosen (CR 701.3d) and names \"that creature\"; and \"whenever you attack a player with one or more equipped creatures\" once for each player attacked by an equipped creature (CR 508.3e)",
   "Klauth, Unrivaled Ancient": "mana in any combination of colors added as a triggered ability resolves, restricted to spells and kept until end of turn (`anyCombination` beside `untilEndOfTurn`, CR 106.4, 500.4): a mana rule",
   "Dragonlord Atarka": "damage divided as its controller chooses among any number of targets of a triggered ability, announced as the trigger is put on the stack (CR 603.3d, 601.2d)",
   "Coat of Arms": "a layer-7 amount counted for each creature it affects: the other creatures that share a creature type with it (a selector `sharesCreatureTypeWith` of the affected object, as `sharesNameWithIt` is for Mirror Box): an anthem",

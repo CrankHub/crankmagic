@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2149,
+  "defined": 2154,
   "provisional": 0,
-  "everyRule": 2963
+  "everyRule": 2967
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -4447,8 +4447,8 @@
      "forge": "MustBlock",
      "top": 1,
      "all": 26,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "effect",
@@ -4531,8 +4531,8 @@
      "forge": "Unattach",
      "top": 1,
      "all": 8,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "effect",
@@ -5753,8 +5753,8 @@
      "forge": "AbilityCast",
      "top": 5,
      "all": 42,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 1,
+     "alone": 1
     },
     {
      "kind": "trigger",
@@ -9547,8 +9547,8 @@
      "forge": "ResolvedThisTurn",
      "top": 7,
      "all": 31,
-     "blocks": 7,
-     "alone": 5
+     "blocks": 6,
+     "alone": 4
     },
     {
      "kind": "count",

@@ -1,0 +1,144 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Fighter Class",
+    "oracleId": "8a280ba8-6b7b-46dd-9c2b-6d0027cfff30",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Class"
+    ],
+    "manaCost": "{R}{W}",
+    "colors": [
+      "R",
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "(Gain the next level as a sorcery to add its ability.)\nWhen this Class enters, search your library for an Equipment card, reveal it, put it into your hand, then shuffle.\n{1}{R}{W}: Level 2\nEquip abilities you activate cost {2} less to activate.\n{3}{R}{W}: Level 3\nWhenever a creature you control attacks, up to one target creature blocks it this combat if able.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this Class enters, search your library for an Equipment card, reveal it, put it into your hand, then shuffle.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "subtypes": [
+              "Equipment"
+            ]
+          },
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{1}{R}{W}: Level 2",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{R}{W}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "level": 2
+        }
+      ],
+      "timing": "sorcery",
+      "condition": {
+        "level": {
+          "exactly": 1
+        }
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Equip abilities you activate cost {2} less to activate.",
+      "rule": "equip-costs-less",
+      "affects": {
+        "what": "permanent"
+      },
+      "amount": 2,
+      "level": 2
+    },
+    {
+      "kind": "activated",
+      "text": "{3}{R}{W}: Level 3",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}{R}{W}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "level": 3
+        }
+      ],
+      "timing": "sorcery",
+      "condition": {
+        "level": {
+          "exactly": 2
+        }
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever a creature you control attacks, up to one target creature blocks it this combat if able.",
+      "trigger": {
+        "on": "attacks",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        }
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "effectUntil",
+          "rule": "must-block",
+          "targets": {
+            "target": 0
+          },
+          "blocking": "that card",
+          "thisCombat": true
+        }
+      ],
+      "level": 3
+    }
+  ]
+}
