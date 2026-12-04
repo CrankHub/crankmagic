@@ -91,8 +91,8 @@ function activatedFrom(state, fields, selector, sourceId, controller) {
   return state.objects[id] !== undefined && matchesSelector({...selector, what: "card", zone: state.objects[id].zone}, state, id, {controller, source: sourceId});
 }
 
-/* A battle's protector (CR 310.9d): the player who blocks for it -- its controller when none is named. */
-const battleProtector = (state, id) => (Number.isInteger(state.objects[id]?.protector) ? state.objects[id].protector : state.objects[id]?.controller);
+/* A battle's protector (CR 310.9d): the player who blocks for it. */
+const battleProtector = (state, id) => state.objects[id]?.protector;
 
 /* "If that spell is a Lesson" (Toph), "if it's a permanent spell" (Nalfeshnee): the spell as it is now, kept with the
    trigger, so a condition about it can still be answered once it has left the stack -- countered in response -- as it
@@ -428,7 +428,7 @@ function subjects(state, event, condition, sourceId, controller) {
     if (condition.sourceYours && fields.source?.controller !== controller) return [];
     /* A planeswalker dealt it, still there as triggers are collected (before state-based actions): about its controller. */
     const damaged = toPermanent || toBattle ? fields.card?.cardId : undefined;
-    if (toPermanent && !toAnything && !toBattle && !(state.objects[damaged] && characteristicsOf(state, damaged).types.includes("Planeswalker"))) return [];
+    if (toPermanent && !toAnything && !(state.objects[damaged] && characteristicsOf(state, damaged).types.includes("Planeswalker"))) return [];
     const to = toBattle ? battleProtector(state, damaged) : toPermanent ? state.objects[damaged]?.controller : fields.target?.playerId, source = fields.source?.cardId;
     if (condition.to === "opponent" && to === controller) return [];
     /* "Whenever a creature deals combat damage to you" (Strixhaven Stadium): this ability's controller, and no one else. */

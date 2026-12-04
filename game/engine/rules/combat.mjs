@@ -595,10 +595,8 @@ function blockRequirements(state, options) {
 const PAIRS_MOST = 12;
 function blockerRequirements(state, options) {
   const owed = (state.effects ?? []).filter((e) => e.rule === "must-block" && (e.combat === undefined || e.combat === (state.combatsThisTurn ?? 0)));
-  if (!owed.length) return [];
   const pairs = options.filter((o) => owed.some((e) => (e.affects?.ids ?? []).includes(o.cardId) && (e.blocking ?? []).includes(o.attackerId))
     && blockTax(state, [o]) === 0).slice(0, PAIRS_MOST);
-  if (!pairs.length) return [];
   const obeyable = (chosen) => {
     const uses = new Map(), on = new Map();
     for (const o of chosen) { uses.set(o.cardId, (uses.get(o.cardId) ?? 0) + 1); on.set(o.attackerId, [...(on.get(o.attackerId) ?? []), o.cardId]); }

@@ -239,6 +239,11 @@ function checkEffect(effect, path, errors) {
      the spell it names (`targets`), for as long as that spell is on the stack ("ever": it is used up as the spell leaves it). */
   if (name === "effectUntil" && effect.rule === "exile-as-it-resolves" && (effect.targets === undefined || effect.until !== "ever"))
     errors.push({path, message: "\"Exile that card instead of putting it into your graveyard as it resolves\" names the spell (`targets`), until \"ever\""});
+  /* "Up to one target creature blocks it this combat if able" (Fighter Class; rules wave RW-1, ROB-590; rules/combat.mjs,
+     blockerRequirements): the creatures (`targets`) and the attackers each must block (`blocking`) -- a block of any attacker
+     is not built. */
+  if (name === "effectUntil" && effect.rule === "must-block" && (effect.targets === undefined || effect.blocking === undefined))
+    errors.push({path, message: "\"Blocks it if able\" names the creatures (`targets`) and the attackers they must block (`blocking`)"});
   /* "Unless you pay {3}{W}{W}" (echo): a mana cost with its colors, `mana`, in place of a generic `amount`, never beside one. */
   if (name === "unlessPays" && effect.mana !== undefined) {
     let parsed = null;

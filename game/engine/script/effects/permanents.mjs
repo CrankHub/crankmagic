@@ -168,9 +168,9 @@ export function unattach(state, params, context) {
    and `remember: "from"`, what each was attached to, for "that creature" (CR 608.2h). One attached to nothing is not
    unattached, and remembers nothing. */
 function unattachEach(state, params, context) {
-  const from = params.targets.map((id) => (state.objects[id]?.zone === "battlefield" ? state.objects[id].attachedTo ?? null : null)).filter((id) => id !== null);
+  const from = params.targets.map((id) => state.objects[id]?.attachedTo ?? null).filter((id) => id !== null);
   const events = params.targets.flatMap((id) => unattach(state, {source: id}, context));
-  if (params.remember === "from") context.remembered = from.filter((id) => state.objects[id]?.zone === "battlefield");
+  if (params.remember === "from") context.remembered = from;
   return events;
 }
 
