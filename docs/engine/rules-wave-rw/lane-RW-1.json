@@ -1,0 +1,131 @@
+{
+  "schema": "library-load-lane@1",
+  "lane": "RW-1",
+  "theme": "triggers & combat",
+  "label": "Rules wave RW (2026-12-04), RW-1: triggers & combat",
+  "source": {
+    "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+    "engine": "CrankHub/crankmagic main ade3379c",
+    "tiers": [
+      "T3",
+      "T4"
+    ],
+    "parent": "Rules wave RW (Linear)"
+  },
+  "owns": [
+    "rules/trigger.mjs",
+    "script/condition.mjs",
+    "blocker requirements (rules/combat)"
+  ],
+  "cards": [
+    {
+      "name": "Akiri, Fearless Voyager",
+      "tier": "T3",
+      "band": "B",
+      "theme": "combat",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Whenever you attack a player with one or more equipped creatures, draw a card.",
+        "{W}: You may unattach an Equipment from a creature you control.",
+        "If you do, tap that creature and it gains indestructible until end of turn."
+      ],
+      "rules": [
+        "ROB-603"
+      ],
+      "stoppedIn": "W2-S06"
+    },
+    {
+      "name": "Deeproot Wayfinder",
+      "tier": "T3",
+      "band": "A",
+      "theme": "graveyard",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Whenever this creature deals combat damage to a player or battle, surveil 1, then you may return a land card from your graveyard to the battlefield tapped. (To surveil 1, look at the top card of your library. You may put that card into your graveyard.)"
+      ],
+      "rules": [
+        "ROB-583"
+      ],
+      "stoppedIn": "W2-S01"
+    },
+    {
+      "name": "Fighter Class",
+      "tier": "T3",
+      "band": "A",
+      "theme": "walkers",
+      "compiler": "structure",
+      "mechanics": [],
+      "gaps": [],
+      "rules": [
+        "ROB-590"
+      ],
+      "stoppedIn": "W2-S02"
+    },
+    {
+      "name": "Kaldra Compleat",
+      "tier": "T3",
+      "band": "A",
+      "theme": "combat",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and \"Whenever this creature deals combat damage to a creature, exile that creature.\""
+      ],
+      "rules": [
+        "ROB-610"
+      ],
+      "stoppedIn": "W2-S10"
+    },
+    {
+      "name": "Lady Octopus, Inspired Inventor",
+      "tier": "T3",
+      "band": "A",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Whenever you draw your first or second card each turn, put an ingenuity counter on Lady Octopus.",
+        "{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady Octopus without paying its mana cost."
+      ],
+      "rules": [
+        "ROB-591"
+      ],
+      "stoppedIn": "W2-S02"
+    },
+    {
+      "name": "Nissa, Resurgent Animist",
+      "tier": "T4",
+      "band": "A",
+      "theme": "mana",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Then if this is the second time this ability has resolved this turn, reveal cards from the top of your library until you reveal an Elf or Elemental card.",
+        "Put that card into your hand and the rest on the bottom of your library in a random order."
+      ],
+      "rules": [
+        "ROB-595",
+        "ROB-596"
+      ],
+      "stoppedIn": "W2-S03"
+    },
+    {
+      "name": "Runic Armasaur",
+      "tier": "T4",
+      "band": "A",
+      "theme": "spells",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Whenever an opponent activates an ability of a creature or land that isn't a mana ability, you may draw a card."
+      ],
+      "rules": [
+        "ROB-613"
+      ],
+      "stoppedIn": "W2-S10"
+    }
+  ],
+  "review": []
+}

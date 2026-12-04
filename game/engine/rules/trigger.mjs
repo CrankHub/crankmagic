@@ -82,6 +82,18 @@ function fits(state, id, condition, sourceId, controller) {
   return true;
 }
 
+/* The source of an activated ability (ROB-613), fitting a card selector: as it last existed when the activation's cost
+   moved it (rules/actions.mjs keeps it on the stack entry), or as it is where it is. */
+function activatedFrom(state, fields, selector, sourceId, controller) {
+  const kept = state.stack.find((e) => e.stackId === fields.sa?.stackId)?.lastKnown;
+  if (kept) return matchesLastKnown({what: "card", ...selector}, kept, {controller, source: sourceId});
+  const id = fields.card?.cardId;
+  return state.objects[id] !== undefined && matchesSelector({...selector, what: "card", zone: state.objects[id].zone}, state, id, {controller, source: sourceId});
+}
+
+/* A battle's protector (CR 310.9d): the player who blocks for it. */
+const battleProtector = (state, id) => state.objects[id]?.protector;
+
 /* "If that spell is a Lesson" (Toph), "if it's a permanent spell" (Nalfeshnee): the spell as it is now, kept with the
    trigger, so a condition about it can still be answered once it has left the stack -- countered in response -- as it
    last existed there (CR 608.2h; script/condition.mjs reads `was`). */
@@ -168,9 +180,13 @@ function subjects(state, event, condition, sourceId, controller) {
      any permanent as well, a creature's too -- about that permanent's controller. */
   const toAnything = condition.to === "anything";
   const toPermanent = (condition.planeswalkers === true || toAnything) && condition.on === "GameEventPlayerDamaged" && event.kind === "GameEventCardDamaged";
+  /* "Deals combat damage to a player or battle" (Deeproot Wayfinder; rules wave RW-1, ROB-583; CR 510.1c, 310.6): damage dealt to
+     a battle is watched too -- about its protector, the player it was attacked through (CR 310.9d). */
+  const toBattle = condition.battles === true && condition.on === "GameEventPlayerDamaged" && event.kind === "GameEventCardDamaged"
+    && state.objects[event.data?.fields?.card?.cardId] !== undefined && characteristicsOf(state, event.data.fields.card.cardId).types.includes("Battle");
   /* "Whenever you cast or copy an instant or sorcery spell" (magecraft; `orCopy`): a spell copied is watched too. */
   const copied = condition.orCopy === true && condition.on === "GameEventSpellAbilityCast" && event.kind === "GameEventSpellCopied";
-  if (event.kind !== condition.on && !toPermanent && !copied) return [];
+  if (event.kind !== condition.on && !toPermanent && !toBattle && !copied) return [];
   const fields = event.data?.fields ?? {};
   if (condition.on === "GameEventMutates") return fits(state, fields.card?.cardId, condition, sourceId, controller)
     ? [{card: fields.card.cardId}] : [];
@@ -240,6 +256,9 @@ function subjects(state, event, condition, sourceId, controller) {
     const activator = fields.si?.actor?.playerId;
     if (!whoseIs(condition.activator ?? "you", activator, controller)) return [];
     if (condition.of === "equipped" && state.objects[sourceId]?.attachedTo !== fields.card?.cardId) return [];
+    /* "An ability of a creature or land" (Runic Armasaur; rules wave RW-1, ROB-613; CR 602.2, 113.7a): its source as it was
+       activated -- as it last existed when its cost moved it (a sacrifice, a cycled card discarded), else where it is now. */
+    if (condition.source && !activatedFrom(state, fields, condition.source, sourceId, controller)) return [];
     return [{card: fields.card?.cardId, player: activator, stackId: fields.sa.stackId}];
   }
   if (condition.on === "GameEventSpellAbilityCast") {
@@ -337,7 +356,10 @@ function subjects(state, event, condition, sourceId, controller) {
     if (condition.notAttacking === "you" && attacks.some((a) => a.defender?.playerId === controller && atPlayer(a))) return [];
     /* Each player attacked, "that player"; the attacking player is `attacker` ("that attacking player creates ..."). One of
        this ability's controller's opponents only, when it says so (CR 508.3e). */
-    if (condition.eachDefender) return [...new Set(attacks.filter(atPlayer).map((a) => a.defender?.playerId))]
+    /* "Whenever you attack a player with one or more equipped creatures" (Akiri, Fearless Voyager; rules wave RW-1, ROB-603; CR
+       508.3e): once for each player attacked by an attacker the filter fits -- not each player attacked, nor each attacker. */
+    const fitting = those ? attacks.filter((a) => those.includes(a.card?.cardId)) : attacks;
+    if (condition.eachDefender) return [...new Set(fitting.filter(atPlayer).map((a) => a.defender?.playerId))]
       .filter((player) => condition.defender !== "opponent" || player !== controller).map((player) => ({player, attacker}));
     return [{player: attacker, ...(those ? {cards: those} : {})}];
   }
@@ -405,9 +427,9 @@ function subjects(state, event, condition, sourceId, controller) {
     /* "A source you control" -- a permanent or a spell: its controller as the damage was dealt. */
     if (condition.sourceYours && fields.source?.controller !== controller) return [];
     /* A planeswalker dealt it, still there as triggers are collected (before state-based actions): about its controller. */
-    const damaged = toPermanent ? fields.card?.cardId : undefined;
+    const damaged = toPermanent || toBattle ? fields.card?.cardId : undefined;
     if (toPermanent && !toAnything && !(state.objects[damaged] && characteristicsOf(state, damaged).types.includes("Planeswalker"))) return [];
-    const to = toPermanent ? state.objects[damaged]?.controller : fields.target?.playerId, source = fields.source?.cardId;
+    const to = toBattle ? battleProtector(state, damaged) : toPermanent ? state.objects[damaged]?.controller : fields.target?.playerId, source = fields.source?.cardId;
     if (condition.to === "opponent" && to === controller) return [];
     /* "Whenever a creature deals combat damage to you" (Strixhaven Stadium): this ability's controller, and no one else. */
     if (condition.to === "you" && to !== controller) return [];
@@ -423,6 +445,10 @@ function subjects(state, event, condition, sourceId, controller) {
   if (condition.on === "GameEventCardDamaged") {
     if (condition.to === "self" && fields.card?.cardId !== sourceId) return [];
     if (condition.combat && fields.combat !== true) return [];
+    /* "Whenever THIS CREATURE deals combat damage to a creature" (Kaldra Compleat's grant; rules wave RW-1, ROB-610; CR 510.2,
+       603.2): the damage's source is the ability's holder -- the equipped creature a granted ability is on, never the
+       Equipment that gave it -- and the trigger is about the creature dealt it. */
+    if (condition.dealtBy === "self" && fields.source?.cardId !== sourceId) return [];
     /* "Whenever a Dragon you control is dealt damage, it deals that much damage" (Wrathful Red Dragon), "this enchantment
        deals that much damage to that creature's controller" (Repercussion): about the creature dealt the damage, read as
        the damage is dealt (triggers are collected before state-based actions, so a creature dealt lethal damage is still
@@ -500,6 +526,8 @@ function subjects(state, event, condition, sourceId, controller) {
     if (fields.drawn !== true) return [];
     /* Faerie Mastermind: the second draw itself, even if several draws resolve together. */
     if (condition.nthThisTurn !== undefined && fields.drawNumber !== condition.nthThisTurn) return [];
+    /* "Your first or second card each turn" (Lady Octopus, Inspired Inventor; rules wave RW-1, ROB-591): one of a set. */
+    if (Array.isArray(condition.nthAmong) && !condition.nthAmong.includes(fields.drawNumber)) return [];
     /* "Except the first one they draw in each of their draw steps" (Orcish Bowmasters, wave 4b): not that one (state/index.mjs,
        recordDrawStepDraw) -- the step's own draw, or an effect's when that was skipped -- and every other. */
     if (condition.exceptFirstInDrawStep && fields.drawStepNumber === 1) return [];

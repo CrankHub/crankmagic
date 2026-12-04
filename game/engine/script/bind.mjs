@@ -51,7 +51,7 @@
 
 import {compileSelector, selectMatching, creatureTypesOf, shareCreatureType} from "./filter.mjs";
 import {powerOf, toughnessOf, controllerOf} from "../rules/layers.mjs";
-import {namesChosen, withChosen, namesChosenColor, withChosenColor} from "./chosen.mjs";
+import {namesChosen, withChosen, namesChosenColor, withChosenColor, namesChosenName, withChosenName} from "./chosen.mjs";
 import {valueCostOf, shownName, xOnStack} from "../state/index.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {amountOf, AMOUNT_PARAMS} from "./amount.mjs";
@@ -503,7 +503,9 @@ export function bindEffect(effect, context, state = null) {
   if (!effect || typeof effect !== "object") return effect;
   const chosen = namesChosen(effect) ? withChosen(effect, context.chosen) : {...effect};
   /* And "that color", chosen earlier in this resolution (script/chosen.mjs, "$chosenColor"). */
-  const bound = namesChosenColor(effect) ? withChosenColor(chosen, context.chosenColor) : chosen;
+  const colored = namesChosenColor(effect) ? withChosenColor(chosen, context.chosenColor) : chosen;
+  /* And "the chosen name", chosen earlier in this resolution (ROB-586; script/chosen.mjs, "$chosenName"). */
+  const bound = namesChosenName(effect) ? withChosenName(colored, context.chosenName) : colored;
   /* Facts first: a number for an amount, a player where a player goes. */
   for (const [key, value] of Object.entries(bound)) {
     /* Who chooses by `ownerOf` is the owner as the object now is (below), not a fact read as the resolution began. */
@@ -550,6 +552,8 @@ export function bindEffect(effect, context, state = null) {
   if ("spells" in bound) bound.spells = objectsOf(bound.spells, context);
   /* "Create a Royal Role token attached to that creature" (Royal Treatment): what the token enters attached to. */
   if ("attachedTo" in bound) bound.attachedTo = objectsOf(bound.attachedTo, context);
+  /* "Target creature blocks IT this combat if able" (Fighter Class; ROB-590): the attacker a must-block requirement names. */
+  if ("blocking" in bound) bound.blocking = objectsOf(bound.blocking, context);
   /* "Until this card is cast from exile" (Emrakul, the Exigent Doom): which card's cast ends it. */
   if ("untilCast" in bound) bound.untilCast = objectsOf(bound.untilCast, context);
   /* "Counter that spell or ability" (ward): the stack entry the trigger is about, by its stack id (rules/trigger.mjs). */

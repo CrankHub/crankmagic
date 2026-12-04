@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,149 defined and playable today; 2,963 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,160 defined and playable today; 2,970 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -18,7 +18,7 @@ many most-played cards need it among other missing things; **Alone** how many it
 
 | Section | Entries | Built | Partial | Named | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Keyword abilities (CR 702) | 194 | 91 | 0 | 17 | 86 |
+| Keyword abilities (CR 702) | 194 | 91 | 0 | 18 | 85 |
 | Keyword actions (CR 701) | 70 | 22 | 5 | 1 | 42 |
 | Effects | 192 | 80 | 2 | 1 | 109 |
 | Triggers | 138 | 27 | 4 | 1 | 106 |
@@ -39,9 +39,9 @@ The things that alone hold back the most of the most-played cards.
 | count | What entered or died this turn | — | missing | 8 | 8 |
 | option | Remembering an object ("the exiled card", "that creature" later) | — | missing | 7 | 40 |
 | effect | ChoosePlayer | — | missing | 5 | 7 |
-| count | Times this resolved this turn | — | missing | 5 | 7 |
 | count | Your life total | — | missing | 4 | 7 |
 | count | Amount | — | missing | 4 | 7 |
+| count | Times this resolved this turn | — | missing | 4 | 6 |
 | static | RaiseCost | — | missing | 4 | 5 |
 | static | CantBeActivated | — | missing | 4 | 4 |
 | option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
@@ -193,7 +193,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.112 | Renown | — | missing | 0 | 20 | 0 | 0 |
 | 702.32 | Fading | — | missing | 0 | 18 | 0 | 0 |
 | 702.81 | Retrace | — | named | 0 | 17 | 0 | 0 |
-| 702.194 | Teamwork | — | missing | 0 | 17 | 0 | 0 |
+| 702.194 | Teamwork | — | named | 0 | 17 | 0 | 0 |
 | 702.132 | Assist | — | missing | 0 | 16 | 0 | 0 |
 | 702.113 | Awaken | — | missing | 0 | 15 | 0 | 0 |
 | 702.128 | Embalm | Embalm | built | 0 | 15 | 0 | 0 |
@@ -432,14 +432,14 @@ The things that alone hold back the most of the most-played cards.
 | Explore | — | missing | 1 | 42 | 1 | 0 |
 | ExchangeControl | exchangeControl | built | 1 | 35 | 0 | 0 |
 | RemoveFromCombat | — | missing | 1 | 28 | 0 | 0 |
-| MustBlock | — | missing | 1 | 26 | 1 | 1 |
+| MustBlock | — | missing | 1 | 26 | 0 | 0 |
 | ChangeText | — | missing | 1 | 12 | 1 | 1 |
 | Endure | — | missing | 1 | 12 | 1 | 1 |
 | GainControlVariant | — | missing | 1 | 10 | 1 | 1 |
 | ProtectionAll | — | missing | 1 | 10 | 1 | 1 |
 | ControlPlayer | — | missing | 1 | 9 | 1 | 0 |
 | EndTurn | — | missing | 1 | 9 | 1 | 1 |
-| Unattach | — | missing | 1 | 8 | 1 | 1 |
+| Unattach | — | missing | 1 | 8 | 0 | 0 |
 | Meld | — | missing | 1 | 7 | 1 | 1 |
 | Blight | — | missing | 1 | 6 | 1 | 1 |
 | ControlSpell | — | missing | 1 | 6 | 1 | 1 |
@@ -545,7 +545,7 @@ The things that alone hold back the most of the most-played cards.
 | SpellCastOrCopy | spell cast | built | 6 | 31 | 0 | 0 |
 | LifeLost | life lost | built | 6 | 20 | 0 | 0 |
 | BecomesTarget | becomes target | built | 5 | 116 | 0 | 0 |
-| AbilityCast | — | missing | 5 | 42 | 2 | 2 |
+| AbilityCast | — | missing | 5 | 42 | 1 | 1 |
 | Cycled | cycled | built | 4 | 77 | 0 | 0 |
 | LandPlayed | land played | named | 4 | 40 | 3 | 2 |
 | CommitCrime | crime committed | built | 4 | 21 | 0 | 0 |
@@ -757,7 +757,7 @@ The things that alone hold back the most of the most-played cards.
 | Counter | rules/statics | partial | 21 | 110 | 0 | 0 |
 | CreateToken | — | missing | 17 | 32 | 2 | 0 |
 | AddCounter | rules/statics | partial | 15 | 30 | 0 | 0 |
-| Draw | — | missing | 7 | 37 | 3 | 3 |
+| Draw | — | missing | 7 | 37 | 2 | 2 |
 | GainLife | — | missing | 6 | 21 | 2 | 1 |
 | Untap | rules/turn | partial | 5 | 157 | 0 | 0 |
 | ProduceMana | — | missing | 2 | 11 | 2 | 0 |
@@ -882,7 +882,7 @@ The things that alone hold back the most of the most-played cards.
 | — | Your life total | — | missing | 10 | 92 | 7 | 4 |
 | — | Amount | — | missing | 10 | 43 | 7 | 4 |
 | — | How many things an effect remembered | — | missing | 8 | 71 | 5 | 3 |
-| — | Times this resolved this turn | — | missing | 7 | 31 | 7 | 5 |
+| — | Times this resolved this turn | — | missing | 7 | 31 | 6 | 4 |
 | — | The monarch | condition {monarch: "you"} (script/condition.mjs); "while you're the monarch", a damage trigger's monarch: "you" | built | 7 | 15 | 0 | 0 |
 | 700.5 | Devotion to two colors (CR 700.5) | {devotion: [color, color]} | built | 6 | 13 | 0 | 0 |
 | — | A number a player chose | — | missing | 5 | 77 | 2 | 0 |
@@ -895,7 +895,7 @@ The things that alone hold back the most of the most-played cards.
 | — | Life your opponents lost this turn | amount {lifeLostThisTurn: "opponents"} (effects/resources.mjs keeps each player's, rules/turn.mjs clears it) | built | 3 | 26 | 0 | 0 |
 | — | An amount the trigger carries | — | missing | 3 | 21 | 2 | 1 |
 | — | Your experience counters | amount {countersOn: "you", counter: "experience"} (script/amount.mjs); putCounter's who gives them | built | 3 | 15 | 0 | 0 |
-| — | Abilities activated this turn | — | missing | 3 | 13 | 2 | 2 |
+| — | Abilities activated this turn | — | missing | 3 | 13 | 0 | 0 |
 | — | A gift promised | condition {giftPromised} (script/condition.mjs): the spell's gift, a copy's, or the permanent's it became (rules/stack.mjs) | built | 3 | 11 | 0 | 0 |
 | — | Number | — | missing | 3 | 8 | 3 | 0 |
 | — | The Urza lands | — | missing | 3 | 3 | 0 | 0 |

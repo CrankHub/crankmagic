@@ -91,6 +91,8 @@ export const NEEDS_A_DECISION = Object.freeze(["mergePermanent", "ringTempts", "
   "explore",
   /* "Look at the top three cards of your library, then put them back in any order" (Ponder; wave 4b): their order. */
   "rearrangeTop",
+  /* "Choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales): which name. */
+  "chooseCardName",
   /* "You may reselect which player or permanent target attacking creature is attacking" (Misleading Signpost; precons B,
      CR 508.7): which, or none. */
   "reselectAttack"]);
@@ -273,7 +275,12 @@ export function runEffect(state, effect, context = {}, rng = null) {
 export function runFollowUps(state, proposal) {
   const events = [];
   for (const {effects, context} of proposal.followUps ?? [])
-    for (const effect of effects) events.push(...runEffect(state, countEffect(state, bindEffect(effect, context), context), context));
+    for (const effect of effects) {
+      /* "If damage from a creature source is prevented this way, ... that creature" (Comeuppance; ROB-606, CR 615.5): a step of
+         what follows a prevention done only if its condition holds, "that card" the damage's source. */
+      if (effect.if !== undefined && !conditionHolds(state, effect.if, context)) continue;
+      events.push(...runEffect(state, countEffect(state, bindEffect(effect, context), context), context));
+    }
   return events;
 }
 

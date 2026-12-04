@@ -63,7 +63,9 @@ const WAY_KEYWORDS = ["flashback", "evoke", "overload", "dash", "madness", "esca
   "emerge", "morph", "megamorph", "disguise", "blitz", "unearth", "embalm", "eternalize", "disturb", "cleave", "suspend", "plot", "mutate",
   "prototype", "warp", "freerunning", "impending", "sneak", "harmonize", "jump-start", "retrace", "aftermath", "kicker", "multikicker",
   "buyback", "replicate", "entwine", "escalate", "spree", "awaken", "miracle", "splice", "ninjutsu", "commander ninjutsu", "channel",
-  "transmute", "reconfigure", "craft", "offspring", "squad", "casualty", "bargain", "strive", "conspire", "tiered", "fuse", "level up"];
+  "transmute", "reconfigure", "craft", "offspring", "squad", "casualty", "bargain", "strive", "conspire", "tiered", "fuse", "level up",
+  /* Teamwork (ROB-593): cast with creatures tapped, or without. */
+  "teamwork"];
 const KEYWORD_LINE = new RegExp(`^(${WAY_KEYWORDS.map((k) => k.replace(/[-\s]/g, "[-\\s]")).join("|")})\\b`, "i");
 /* "Cycling {2}", "Basic landcycling {1}", "Wizardcycling {2}", "Plainscycling": one family, as many ways as there are lines. */
 const CYCLING_LINE = /^(?:[a-z]+\s)?(?:[a-z]+)?cycling\b/i;
