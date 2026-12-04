@@ -924,6 +924,10 @@ export function destroy(state, params, context) {
      elsewhere -- and each as it last existed on the battlefield (`movedWas`, CR 608.2h), as moveZone keeps them, so what
      follows can count it out ({movedCount}, script/amount.mjs). */
   const destroyed = [], destroyedWas = [];
+  /* "For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant" (Terastodon; card load 1128
+     W2-S08; CR 608.2h): who controlled each as it left the battlefield, as moveZone's `remember` keeps it, for a repetition's
+     `controlledBy: "that player"` (script/amount.mjs, rememberedCount). */
+  const whose = {};
   for (const id of params.targets ?? []) {
     if (!state.objects[id]) continue;
     if (keywordsOf(state, id).includes("Indestructible")) continue;
@@ -932,9 +936,9 @@ export function destroy(state, params, context) {
     if (destructionReplaced(state, id, events, {noRegenerate: params.noRegenerate === true, chosen: params.destructionAnswers?.[id], byEffect: true})) continue;
     const before = params.remember ? lastKnown(state, id) : null;
     const moved = moveOne(state, id, "graveyard", events);
-    if (before && moved !== null && state.objects[moved]?.zone === "graveyard") { destroyed.push(moved); destroyedWas.push(before); }
+    if (before && moved !== null && state.objects[moved]?.zone === "graveyard") { destroyed.push(moved); destroyedWas.push(before); whose[moved] = before.controller; }
   }
-  if (params.remember) { context.remembered = destroyed; context.movedWas = destroyedWas; }
+  if (params.remember) { context.remembered = destroyed; context.movedWas = destroyedWas; context.rememberedControllers = whose; }
   return events;
 }
 
