@@ -126,6 +126,10 @@ harnesses to interpret into their own formats"*). Where Claude has a built-in or
 (`code-review`, `run`, `engineering:debug`…), the repository skill says when to use it as the engine. A skill never
 overrides a rule in this file; where one disagrees, this file wins.
 
+A plugin installed on the machine for another project (ROB-572; the `game-studios` set is the first) is not one of
+these skills, though a Claude Code session here will see it listed: it is not part of the loop and is used for
+nothing in this repository.
+
 | The moment | Skill |
 | --- | --- |
 | Rob's new ask; "pick up the next item"; a named ROB-key; resuming a handoff | `one-loop` |
