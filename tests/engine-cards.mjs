@@ -188,12 +188,16 @@ const files = loadCardScenarios();
   problem(base([{kind: "triggered", text: "Whenever another creature enters, gain 1.", trigger: {on: "enters", who: "another", filter: {kind: "creature"}},
     effects: [{effect: "gainLife", amount: 1}]}], ["Creature"]), /no key "kind"/, "an arrival filter the selector grammar refuses");
   /* Batch 7 built a mana ability that sacrifices another permanent (Skirk Prospector, Ashnod's Altar): it compiles, the
-     sacrifice its own choice; one whose cost is a discard is still refused. */
+     sacrifice its own choice. The rules wave's RW-2 built one whose cost discards a card (Skirge Familiar; ROB-611); one that
+     discards two is still refused. */
   const goblin = compileScript(base([{kind: "activated", text: "Sacrifice a Goblin: Add {R}.", cost: [{atom: "sacrifice", selector: {subtypes: ["Goblin"]}}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]));
   eq([goblin.problems, goblin.definition?.abilities[0].kind, goblin.definition?.abilities[0].sacrifice], [[], "mana", {subtypes: ["Goblin"]}],
     "a mana ability whose cost is a sacrifice of another permanent compiles, what to sacrifice chosen as it is activated");
-  problem(base([{kind: "activated", text: "Discard a card: Add {R}.", cost: [{atom: "discard"}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]),
-    /mana ability the engine cannot run yet/, "a mana ability whose cost is a discard is refused");
+  const imp = compileScript(base([{kind: "activated", text: "Discard a card: Add {R}.", cost: [{atom: "discard"}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]));
+  eq([imp.problems, imp.definition?.abilities[0].kind, imp.definition?.abilities[0].discardCost], [[], "mana", {}],
+    "a mana ability whose cost is a discard compiles, the card discarded chosen as it is activated");
+  problem(base([{kind: "activated", text: "Discard two cards: Add {R}.", cost: [{atom: "discard", count: 2}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]),
+    /mana ability the engine cannot run yet/, "a mana ability whose cost discards two cards is refused");
   problem(base([{kind: "activated", text: "{T}: Add one mana of any color that a land an opponent controls could produce.", cost: [{atom: "{T}"}],
     effects: [{effect: "addMana", anyColor: "opponents-lands"}]}], ["Artifact"]), /mana ability the engine cannot run yet/,
     "a mana ability whose colors depend on another player's lands (Fellwar Stone)");

@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,149 defined and playable today; 2,963 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,153 defined and playable today; 2,965 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -18,7 +18,7 @@ many most-played cards need it among other missing things; **Alone** how many it
 
 | Section | Entries | Built | Partial | Named | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Keyword abilities (CR 702) | 194 | 91 | 0 | 17 | 86 |
+| Keyword abilities (CR 702) | 194 | 91 | 0 | 18 | 85 |
 | Keyword actions (CR 701) | 70 | 22 | 5 | 1 | 42 |
 | Effects | 192 | 80 | 2 | 1 | 109 |
 | Triggers | 138 | 27 | 4 | 1 | 106 |
@@ -193,7 +193,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.112 | Renown | — | missing | 0 | 20 | 0 | 0 |
 | 702.32 | Fading | — | missing | 0 | 18 | 0 | 0 |
 | 702.81 | Retrace | — | named | 0 | 17 | 0 | 0 |
-| 702.194 | Teamwork | — | missing | 0 | 17 | 0 | 0 |
+| 702.194 | Teamwork | — | named | 0 | 17 | 0 | 0 |
 | 702.132 | Assist | — | missing | 0 | 16 | 0 | 0 |
 | 702.113 | Awaken | — | missing | 0 | 15 | 0 | 0 |
 | 702.128 | Embalm | Embalm | built | 0 | 15 | 0 | 0 |
@@ -895,7 +895,7 @@ The things that alone hold back the most of the most-played cards.
 | — | Life your opponents lost this turn | amount {lifeLostThisTurn: "opponents"} (effects/resources.mjs keeps each player's, rules/turn.mjs clears it) | built | 3 | 26 | 0 | 0 |
 | — | An amount the trigger carries | — | missing | 3 | 21 | 2 | 1 |
 | — | Your experience counters | amount {countersOn: "you", counter: "experience"} (script/amount.mjs); putCounter's who gives them | built | 3 | 15 | 0 | 0 |
-| — | Abilities activated this turn | — | missing | 3 | 13 | 2 | 2 |
+| — | Abilities activated this turn | — | missing | 3 | 13 | 0 | 0 |
 | — | A gift promised | condition {giftPromised} (script/condition.mjs): the spell's gift, a copy's, or the permanent's it became (rules/stack.mjs) | built | 3 | 11 | 0 | 0 |
 | — | Number | — | missing | 3 | 8 | 3 | 0 |
 | — | The Urza lands | — | missing | 3 | 3 | 0 | 0 |

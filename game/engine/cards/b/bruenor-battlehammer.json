@@ -1,0 +1,67 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Bruenor Battlehammer",
+    "oracleId": "ea7de96f-db69-421d-a951-ffaeac140379",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dwarf",
+      "Warrior"
+    ],
+    "manaCost": "{2}{R}{W}",
+    "colors": [
+      "R",
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": 5,
+    "toughness": 3
+  },
+  "oracleText": "Each creature you control gets +2/+0 for each Equipment attached to it.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Each creature you control gets +2/+0 for each Equipment attached to it.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "controller": "you"
+      },
+      "apply": {
+        "power": {
+          "count": {
+            "what": "permanent",
+            "subtypes": [
+              "Equipment"
+            ],
+            "attachedTo": "it"
+          },
+          "times": 2
+        },
+        "toughness": 0
+      }
+    },
+    {
+      "kind": "static",
+      "text": "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.",
+      "rule": "first-equip-free",
+      "affects": {
+        "what": "player",
+        "who": "you"
+      }
+    }
+  ]
+}

@@ -9,17 +9,17 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2149,
+  "defined": 2153,
   "provisional": 0,
-  "everyRule": 2963
+  "everyRule": 2965
  },
  "sections": {
   "Keyword abilities (CR 702)": {
    "tally": {
     "built": 91,
     "partial": 0,
-    "named": 17,
-    "missing": 86
+    "named": 18,
+    "missing": 85
    },
    "entries": [
     {
@@ -1671,7 +1671,7 @@
      "rule": "702.194",
      "name": "Teamwork",
      "engine": null,
-     "status": "missing",
+     "status": "named",
      "forge": "Teamwork",
      "top": 0,
      "all": 17,
@@ -9703,8 +9703,8 @@
      "forge": "ThisTurnActivated",
      "top": 3,
      "all": 13,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "count",

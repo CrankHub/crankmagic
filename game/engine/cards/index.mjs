@@ -99,6 +99,9 @@ const RULES_READING_A_CONDITION = ["alternative-cost", "spells-cost-less", "trig
   /* "Solved -- You may look at the top card of your library any time" (Case of the Locked Hothouse; CR 719.3c): asked as the
      library is shown (projection.mjs, topSeenBy). */
   "look-at-top"];
+/* Forge Anew's "during your turn": equip as though it had flash (ROB-601) and the turn's first equip for {0} (ROB-600), each read
+   through its condition (rules/actions.mjs, through rules/statics.mjs ruleChanged, and freeEquip). */
+RULES_READING_A_CONDITION.push("equip-as-flash", "first-equip-free");
 
 /* A target picked after the offer is taken ("up to two target creatures", script/bind.mjs): not chosen with it. */
 const countedTarget = (spec) => Boolean(spec) && typeof spec === "object" && spec.count !== undefined;
@@ -542,6 +545,10 @@ function manaAbility(ability, id) {
     /* "{R}, {T}, Exert this land: Add {R}{R}" (Arena of Glory; CR 701.43a): it won't untap during its exerting player's next
        untap step (rules/turn.mjs). */
     || (a?.atom === "exert" && a.self === true)
+    /* "Discard a card: Add {B}" (Skirge Familiar; ROB-611; CR 605.1a, 605.3a): one card of its controller's hand -- of a kind,
+       with a selector -- which one chosen as it is activated, one offer each (rules/actions.mjs, manaOffers). Still a mana
+       ability: no target, and it adds mana. */
+    || (a?.atom === "discard" && a.self !== true && (a.count ?? 1) === 1 && (a.selector === undefined || (Boolean(a.selector) && typeof a.selector === "object")))
     /* "Exile this card from your hand: Add {R}" (Simian Spirit Guide; CR 605.1a, 602.2): the card itself, from its owner's hand,
        the ability's own zone. */
     /* "{2}, {Q}: Add one mana of any color" (Pili-Pala; card load 1128 W2-S05): the untap symbol, its source untapped as the
@@ -600,6 +607,8 @@ function manaAbility(ability, id) {
     ...((cost.find((a) => a.atom === "tapCreature")?.count ?? 1) > 1 ? {tapCount: cost.find((a) => a.atom === "tapCreature").count} : {}),
     /* "Exile a card from your graveyard" (Rubble Rouser): which card is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "exileFromGraveyard") ? {exileFromGraveyard: cost.find((a) => a.atom === "exileFromGraveyard").selector} : {}),
+    /* "Discard a card" (Skirge Familiar; ROB-611): which card is the player's choice, one offer each. */
+    ...(cost.find((a) => a.atom === "discard") ? {discardCost: cost.find((a) => a.atom === "discard").selector ?? {}} : {}),
     /* "Sacrifice a creature: Add {C}{C}" (Ashnod's Altar): which creature is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "sacrifice" && a.selector) ? {sacrifice: cost.find((a) => a.atom === "sacrifice" && a.selector).selector} : {}),
     /* "Activate only if you control a Swamp" (CR 602.5b; script/condition.mjs). */
@@ -800,6 +809,8 @@ export function compileScript(script) {
   const keywords = [];
   let spell = null;
   let multikicker = null, kicker = null;
+  /* Teamwork N's total power (ROB-593), below. */
+  let teamwork = null;
   /* Buyback's cost (CR 702.27a; Reiterate, card load 1128 W1-S02), put on the spell once it is known (below). */
   let buyback = null;
   /* Offspring (CR 702.175a): its cost, and its trigger, put on the spell once it is known (below). */
@@ -1690,6 +1701,19 @@ export function compileScript(script) {
       keywords.push("Buyback");
       return;
     }
+    /* TEAMWORK N (ROB-593; We Say Thee Nay!; CR 601.2b, 601.2h): "as an additional cost to cast this spell, you may tap any number of
+       creatures you control with total power N or more" -- an optional additional cost, the cast without it and with each set of
+       creatures whose power reaches N, as crew's sets are (rules/actions.mjs, additionalVariants and castOffers); "if this spell was
+       cast using teamwork" read as that additional cost paid (`cast.additionalPaid`, script/condition.mjs), so it is an instant's
+       or a sorcery's, and its only additional cost. `power`, N. */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "teamwork") {
+      if (!(Number.isInteger(ability.power) && ability.power >= 1)) problems.push(`${ability.text}: teamwork's \`power\` is a whole number, 1 or more`);
+      if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: teamwork on a card that is not an instant or sorcery is not built`);
+      if (teamwork !== null) problems.push(`${ability.text}: a second teamwork is not built`);
+      teamwork = ability.power;
+      keywords.push("Teamwork");
+      return;
+    }
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "multikicker") {
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
@@ -2118,8 +2142,14 @@ export function compileScript(script) {
       return;
     }
     if (ability.kind === "activated") {
+      /* "Activate only if you've controlled this artifact continuously since the beginning of your most recent turn" (Rocket Launcher;
+         ROB-607; CR 302.6): `sinceTurnBegan`, said when the words say it and only then (rules/actions.mjs). */
+      if (/continuously since the beginning of your most recent turn/i.test(ability.text ?? "") !== (ability.sinceTurnBegan === true))
+        problems.push(`${ability.text}: "controlled continuously since the beginning of your most recent turn" is sinceTurnBegan: true, when the words say it`);
       const mana = manaAbility(ability, id);
       if (mana === "unbuilt") { problems.push(`${ability.text}: a mana ability the engine cannot run yet (a sacrifice, a target, or a question in it)`); return; }
+      /* A mana ability does not carry it yet (ROB-607). */
+      if (mana && ability.sinceTurnBegan === true) { problems.push(`${ability.text}: a mana ability held to its controller's turn is not built`); return; }
       if (mana) { abilities.push(mana); return; }
       /* A LOYALTY ABILITY (CR 606): "+1:", "−2:", "0:" -- `{atom: "loyalty", amount}`, paid by putting on or removing that
          many loyalty counters (606.4), activated at sorcery speed and only if no loyalty ability of the permanent has been
@@ -2176,6 +2206,8 @@ export function compileScript(script) {
         ...(ability.costLess !== undefined ? {costLess: ability.costLess} : {}), ...(ability.condition ? {condition: ability.condition} : {}),
         /* "Activate only once each turn" (CR 602.5b): how many times each turn. */
         ...(ability.limit ? {limit: ability.limit} : {}),
+        /* Controlled since its controller's most recent turn began (Rocket Launcher; ROB-607; rules/actions.mjs). */
+        ...(ability.sinceTurnBegan === true ? {sinceTurnBegan: true} : {}),
         /* BOAST (CR 702.142a; card load w4d L1): "activate only if this creature attacked this turn and only once each turn"
            -- twice during its controller's turns where a rule says so (Birgi, God of Storytelling; rules/actions.mjs,
            withinLimit). */
@@ -2486,6 +2518,12 @@ export function compileScript(script) {
   if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
   if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  /* Teamwork's, the same way (ROB-593) -- alone: "cast using teamwork" is its additional cost paid. */
+  if (teamwork !== null) {
+    if ((spell?.additionalCost ?? []).length || kicker !== null || buyback !== null || multikicker !== null)
+      problems.push("teamwork beside another additional cost is not built: \"cast using teamwork\" is read as its additional cost paid");
+    spell = {...(spell ?? {id: "teamwork", text: "Teamwork", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "teamwork", power: teamwork}]};
+  }
   /* Buyback's, the same way (CR 702.27a). */
   if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");
