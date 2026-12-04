@@ -27,7 +27,6 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 /* ---- the cards stopped on, each with the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
   "Liliana of the Veil": {tier: "T3", rule: "-6: piles of a player's permanents (CR 700.3) -- twoPiles separates only the top of its controller's library; here Liliana's controller separates target player's permanents and that player chooses the pile they sacrifice (CR 701.21)"},
-  "Tamiyo, Collector of Tales": {tier: "T3", rule: "naming a card (CR 201.3; +1's \"choose a nonland card name\"), and a static that keeps opponents' spells and abilities from making you discard or sacrifice (CR 701.9, 701.21; triggers-cant-remove covers only your own triggers)"},
   "Protean Hulk": {tier: "T4", rule: "a library search for any number of cards with total mana value 6 or less (CR 701.23): chooseCard has no total-mana-value budget (dig has one, for a look at the top)"},
 });
 
@@ -51,7 +50,7 @@ for (const [name, {tier}] of Object.entries(STOPPED)) {
 }
 
 const loaded = cards.filter((c) => !STOPPED[c.name]);
-eq(loaded.length, 21, "21 of 24 loaded (19 by the path, Fighter Class and Lady Octopus since by rules wave RW-1)");
+eq(loaded.length, 24 - Object.keys(STOPPED).length, "every card of the 24 not stopped on is loaded");
 eq(loaded.filter((c) => !tableDefinition(nameOf(c.name))).map((c) => c.name), [], "every loaded card is a definition the table plays");
 
 /* ---- each loaded card's scenarios, run ---- */

@@ -238,6 +238,18 @@ export const STATIC_RULES = Object.freeze({
       says nothing). triggerRemovalBlocked, read where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) or
       exiled (moveZone, moveZoneAll) while a triggered ability of its controller's is resolving -- one of an opponent's still can. */
   "triggers-cant-remove": "script/effects/zones.mjs",
+  /** "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents" (Tamiyo, Collector of
+      Tales; ROB-587, CR 101.2, 701.9, 701.21): `how` the ways ("discard", "sacrifice"), from its controller's side.
+      opponentCantCause, read where a player would discard or sacrifice as an effect resolves (script/effects/asking.mjs, the
+      discard and sacrifice effects and an "unless" payment; script/effects/zones.mjs, sacrificeOne). */
+  "opponents-cant-cause": "script/effects/asking.mjs",
+  /** "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest
+      into your graveyard" (Underrealm Lich; ROB-602, CR 614.1a, 614.11, 121.6): `affects` the players whose draws it replaces,
+      from its controller's side, `instead` what is done in each one's place -- `{look, put, rest}`, the top `look` cards seen,
+      `put` of them, the drawing player's choice, into their hand, the rest into `rest` -- and `optional`, a "you may instead".
+      drawReplacements, read as each single draw is made: an effect's (script/resolution.mjs; effects/asking.mjs, replacedDraw)
+      and the draw step's (rules/turn.mjs, "replaced-draw"). */
+  "draw-replaced": "script/effects/zones.mjs",
   /** "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
       flying are created instead" (Draconic Visitor): `affects` the tokens it replaces, `token` what is made instead.
       tokensCreated (script/effects/permanents.mjs). */
@@ -831,6 +843,19 @@ export function triggerRemovalBlocked(state, id, how, context = state.resolving?
 }
 
 /**
+ * "SPELLS AND ABILITIES YOUR OPPONENTS CONTROL CAN'T CAUSE YOU TO DISCARD CARDS OR SACRIFICE PERMANENTS" (Tamiyo, Collector of Tales;
+ * ROB-587, CR 101.2): whether `player` is kept from `how` ("discard" or "sacrifice") by the spell or ability now resolving
+ * (`context`, rules/stack.mjs) -- an `opponents-cant-cause` static of theirs says so, and that spell or ability is another
+ * player's (in a game without teams every other player is an opponent, CR 102.3). Their own spell or ability still can, and so
+ * can a cost they pay as they cast or activate (nothing is resolving then) and a state-based action (none is a spell or ability).
+ */
+export function opponentCantCause(state, player, how, context = state.resolving?.context) {
+  const by = context?.controller;
+  if (by === undefined || by === null || by === player || !state.players[player]) return false;
+  return playerStatics(state, "opponents-cant-cause", player).some(({ability}) => [].concat(ability.how ?? ["discard", "sacrifice"]).includes(how));
+}
+
+/**
  * "EACH OPPONENT CAN'T DRAW MORE THAN ONE CARD EACH TURN" (Narset, Parter of Veils; CR 121.2b, 101.2): whether `player` may not
  * draw `count` more cards now -- a `cant-draw-more-than-one` static's `affects` names them, from its controller's side, and
  * this turn's draws (state/index.mjs, recordDraw: those before the static was there among them, its ruling) and these would
@@ -871,6 +896,26 @@ export function drawsMore(state, player) {
       if (ability.exceptFirstInDrawStep === true && first) continue;
       if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
         found.push({key: `${holderId}:${ability.id}`, count: ability.count});
+    }
+  }
+  return found;
+}
+
+/**
+ * A DRAW REPLACED BY WHAT ITS PLAYER IS ASKED (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6): each `draw-replaced`
+ * static whose `affects` names `player`, "you" its controller -- `{key, source, controller, ability}` -- for one draw. Each
+ * card drawn is its own draw (CR 121.2), so each is replaced, or not, as it is made; a player who has left draws nothing.
+ */
+export function drawReplacements(state, player) {
+  if (!state.players[player] || state.players[player].lost) return [];
+  const found = [];
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "draw-replaced") continue;
+      if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
+        found.push({key: `${holderId}:${ability.id}`, source: holderId, controller: holder.controller, ability});
     }
   }
   return found;

@@ -1,0 +1,1000 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Tamiyo, Collector of Tales",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Ogre": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ogre"
+      ],
+      "manaCost": "{2}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Smoke Mind Rot": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [
+        "B"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Target player discards two cards.",
+        "targets": [
+          {
+            "what": "player"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "discard",
+            "who": {
+              "target": 0
+            },
+            "count": 2
+          }
+        ]
+      }
+    },
+    "Smoke Edict": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [
+        "B"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Target player sacrifices a creature.",
+        "targets": [
+          {
+            "what": "player"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "sacrifice",
+            "who": {
+              "target": 0
+            },
+            "selector": {
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Smoke Wrath Pact": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [
+        "B"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Each player sacrifices all creatures they control.",
+        "effects": [
+          {
+            "effect": "sacrificeAll",
+            "who": "each",
+            "selector": {
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Smoke Hailfire": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [
+        "B"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Target player loses 3 life unless they sacrifice a nonland permanent or discard a card.",
+        "targets": [
+          {
+            "what": "player"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "unlessPays",
+            "who": {
+              "target": 0
+            },
+            "sacrifice": {
+              "nonTypes": [
+                "Land"
+              ]
+            },
+            "discard": {},
+            "effects": [
+              {
+                "effect": "loseLife",
+                "amount": 3,
+                "who": {
+                  "target": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "+1: the name chosen (its first letter, then the name), the top four revealed, every card of that name into the hand and the rest into the graveyard",
+      "library": [
+        "Lightning Bolt",
+        "Counterspell",
+        "Lightning Bolt",
+        "Llanowar Elves",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tamiyo, Collector of Tales",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "L"
+          ]
+        },
+        {
+          "choose": [
+            "Lightning Bolt"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Lightning Bolt",
+            "Lightning Bolt"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Counterspell",
+            "Llanowar Elves"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 16
+        },
+        {
+          "event": "GameEventCardRevealed"
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tamiyo, Collector of Tales",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "+1 naming a card not among them: all four into the graveyard, nothing into the hand",
+      "library": [
+        "Lightning Bolt",
+        "Counterspell",
+        "Lightning Bolt",
+        "Llanowar Elves",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tamiyo, Collector of Tales",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "S"
+          ]
+        },
+        {
+          "choose": [
+            "Sol Ring"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": []
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Lightning Bolt",
+            "Counterspell",
+            "Lightning Bolt",
+            "Llanowar Elves"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "+1: a letter chosen by mistake is not the end -- \"Another letter\" asks the letters again",
+      "library": [
+        "Lightning Bolt",
+        "Counterspell",
+        "Lightning Bolt",
+        "Llanowar Elves",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tamiyo, Collector of Tales",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Q"
+          ]
+        },
+        {
+          "choose": [
+            "Another letter"
+          ]
+        },
+        {
+          "choose": [
+            "C"
+          ]
+        },
+        {
+          "choose": [
+            "Counterspell"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Counterspell"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Lightning Bolt",
+            "Lightning Bolt",
+            "Llanowar Elves"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-3: target card from your graveyard returned to your hand",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "offers": {
+                "kind": "activate",
+                "card": "Tamiyo, Collector of Tales"
+              },
+              "count": 3
+            }
+          ]
+        },
+        {
+          "activate": "Tamiyo, Collector of Tales",
+          "ability": "a2",
+          "targets": [
+            {
+              "card": "Ogre"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tamiyo, Collector of Tales",
+            "counter": "loyalty",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "-3 with an empty graveyard: nothing to target, so it is not offered (the +1 still is)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "offers": {
+                "kind": "activate",
+                "card": "Tamiyo, Collector of Tales"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "An opponent's spell can't make you discard: Maya's Mind Rot at Rob does nothing to his hand",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Mind Rot"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Smoke Mind Rot",
+          "seat": 1,
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Smoke Mind Rot"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Your own spell still can: Rob's Mind Rot at himself, and he discards two",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Ogre",
+            "Smoke Mind Rot"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Mind Rot",
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Bear",
+            "Ogre"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": []
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Ogre",
+            "Smoke Mind Rot"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The opponent's own discard is untouched: Maya's Mind Rot at herself, and she discards",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Ogre",
+            "Smoke Mind Rot"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Smoke Mind Rot",
+          "seat": 1,
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Bear",
+            "Ogre"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": []
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Ogre",
+            "Smoke Mind Rot"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "An opponent's edict can't make you sacrifice: Rob is not asked, and keeps his Bear",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Edict"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Smoke Edict",
+          "seat": 1,
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Smoke Edict"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "\"Each player sacrifices all creatures\" from an opponent: Rob's stay, Maya's go",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Wrath Pact"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Smoke Wrath Pact",
+          "seat": 1
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "controls": []
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Ogre",
+            "Smoke Wrath Pact"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rob's own edict at himself still makes him sacrifice",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Edict"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Edict",
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Bear"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Bear"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tamiyo, Collector of Tales"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Smoke Edict"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "\"Unless they sacrifice or discard\" from an opponent: neither is Rob's to choose, so he loses the life",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Hailfire"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Smoke Hailfire",
+          "seat": 1,
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "settle": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tamiyo, Collector of Tales",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 0,
+          "life": 37
+        }
+      ]
+    },
+    {
+      "name": "Tamiyo gone, the shield is gone: the same Mind Rot makes Rob discard",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Mind Rot"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Smoke Mind Rot",
+          "seat": 1,
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Bear",
+            "Ogre"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": []
+        }
+      ]
+    },
+    {
+      "name": "Offered from four untapped lands with an empty pool, at the flags a new match sets; cast, it enters with 5 loyalty",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Tamiyo, Collector of Tales"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "offers": {
+                "kind": "cast",
+                "card": "Tamiyo, Collector of Tales"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Tamiyo, Collector of Tales"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Forest",
+            "Island",
+            "Wastes",
+            "Wastes",
+            "Tamiyo, Collector of Tales"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tamiyo, Collector of Tales",
+            "counter": "loyalty",
+            "count": 5
+          }
+        }
+      ]
+    }
+  ]
+}

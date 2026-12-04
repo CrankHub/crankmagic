@@ -996,6 +996,11 @@ export function effectUntil(state, params, context) {
     ...(params.rule === "prevent-damage" && Array.isArray(params.from) ? {sources: [...params.from]} : {}),
     ...(params.rule === "prevent-damage" && params.next === true ? {next: true} : {}),
     ...(params.rule === "prevent-damage" && Array.isArray(params.then) ? {then: structuredClone(params.then), dealer: context.source ?? null} : {}),
+    /* "Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control"
+       (Comeuppance; ROB-606, CR 615.1a, 306.8): `planeswalkers`, the shield's players' planeswalkers shielded with them, and
+       `fromOthers`, only the damage from sources its controller doesn't control (rules/replacement.mjs, preventionsFor). */
+    ...(params.rule === "prevent-damage" && params.planeswalkers === true ? {planeswalkers: true} : {}),
+    ...(params.rule === "prevent-damage" && params.fromOthers === true ? {fromOthers: true} : {}),
     ...(params.rule === "prevent-damage" ? {name: state.objects[context.source]?.card ?? context.lastKnown?.name ?? "An effect"} : {}),
     /* "Hexproof from that color until end of turn" (Skrelv, Defector Mite; CR 702.11d): its colors, chosen as it resolves
        ("$chosenColor", script/bind.mjs), read where a target is chosen (rules/protection.mjs, hexproofFrom). */

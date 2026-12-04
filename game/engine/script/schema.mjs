@@ -379,6 +379,10 @@ function checkEffect(effect, path, errors) {
   if (name === "moveZoneAll" && effect.exchange !== undefined && !(effect.exchange === true && effect.selector?.controller === "you"
     && ["hand", "library", "graveyard"].includes(effect.selector?.zone) && ["hand", "library", "graveyard"].includes(effect.to) && effect.selector.zone !== effect.to))
     errors.push({path: `${path}.exchange`, message: "An exchange of two zones is `exchange: true`, your cards of one of hand, library or graveyard (`selector`) with your cards of another (`to`)"});
+  /* "Choose a nonland card name" (ROB-586, CR 201.3; effects/asking.mjs chooseCardName): its `selector` says which names, by card
+     type alone -- `types` one it has, `nonTypes` none it has -- and nothing else, since a name has no other characteristic. */
+  if (name === "chooseCardName" && effect.selector !== undefined && !chooseNameSelector(effect.selector))
+    errors.push({path: `${path}.selector`, message: "The names a card name is chosen from are `types` (one of them) and `nonTypes` (none of them), card types"});
   /* Or the effect's own source, "attach this Aura to a creature you control" (Breath of Fury, card load 1128 W2-S09): `attach: "self"`. */
   if (name === "chooseCard" && effect.attach !== undefined && !(effect.attach === "remembered" && effect.to === "stay" && effect.zone === "battlefield"))
     if (!(effect.attach === "self" && effect.to === "stay" && effect.zone === "battlefield")) errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield, or this permanent itself, to a permanent chosen is `attach: \"remembered\"` or `attach: \"self\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
@@ -1007,4 +1011,11 @@ export function assertScript(script) {
   if (valid) return script;
   const detail = errors.map((e) => `${e.path}: ${e.message}`).join("; ");
   throw new Error(`${script?.identity?.name ?? "A card"} is not a valid ${SCRIPT_SCHEMA} — ${detail}`);
+}
+
+/* A chooseCardName's selector (ROB-586): card types only, each list of card types. */
+const NAME_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
+function chooseNameSelector(selector) {
+  if (!selector || typeof selector !== "object" || Array.isArray(selector)) return false;
+  return Object.entries(selector).every(([key, list]) => ["types", "nonTypes"].includes(key) && Array.isArray(list) && list.length > 0 && list.every((t) => NAME_TYPES.includes(t)));
 }

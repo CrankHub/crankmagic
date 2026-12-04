@@ -33,8 +33,6 @@ const ok = (c, m) => { assert.ok(c, m); checks += 1; };
 /* ---- the path's cards, every scenario; and the ones stopped on ---- */
 /* Each card stopped on, with the rule it needs. Load one, and move it out of this list. */
 const STOPPED = {
-  "Underrealm Lich": "a draw replacement that asks the drawing player as each draw happens -- look at the top three, one into the hand and the "
-    + "rest into the graveyard (CR 614.11, 121.6): dredge's pause, compulsory and with a choice; a draw rule, not this path's",
   "Oswald Fiddlebender": "an amount of 1 plus the sacrificed artifact's mana value for a search (CR 202.3): built on branch "
     + "claude/engine-load-1128-w2-s05 (Blast Zone's manaValue exactly), not built twice",
 };
@@ -134,6 +132,6 @@ const idOf = (state, name, zone = "battlefield") => (zone === "battlefield" ? st
   ok(/No findings for Triplicate Titan/.test(out), "Triplicate Titan's three Golem tokens, each with its own keyword, read as its definition makes them");
 }
 
-console.log(`engine-load-1128-w2s07: ${checks} checks passed -- the path's ${defined.size} loaded cards through their scenarios, two stopped on; reconfigure (CR 702.151) `
+console.log(`engine-load-1128-w2s07: ${checks} checks passed -- the path's ${defined.size} loaded cards through their scenarios, ${Object.keys(STOPPED).length} stopped on; reconfigure (CR 702.151) `
   + "no creature and no Cat while attached, unattach; swampwalk and mountainwalk; Gaea's Blessing's targeted graveyard; beam me up countered into exile; "
   + "Dance of the Dead's upkeep condition; the census's token list");
