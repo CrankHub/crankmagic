@@ -29,6 +29,7 @@
 import {cardsIn, moveObject, addObject, valueCostOf, rememberExileLooker, usesThisTurn, recordUse, recordDiscard} from "../../state/index.mjs";
 import {compileSelector, selectMatching} from "../filter.mjs";
 import {event, cardRef, moveOne, playersFor, sacrificeOne, destructionQuestion, destructionChoice, dredgers, dredgeInstead, dredgeWords, draw as drawEffect} from "./zones.mjs";
+import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "./zones.mjs";
 import {proliferate as giveEachAnother, addCounters, putCounter, moveCounters, removeCounter} from "./resources.mjs";
 import {makeCopies, afterwards, joinAttack, attackPlaces, attachTo, createToken, effectUntil, COPY_KEYS, gainControl, attach} from "./permanents.mjs";
 import {payGeneric, canPayGeneric, parseManaCost, manaValue, paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits, unlessPlans, planWords, payPlan} from "../../rules/mana.mjs";
@@ -2164,6 +2165,36 @@ export const dredgeDraw = {
   },
 };
 
+/* ---- replacedDraw (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6, 616.1): one card drawn as an effect resolves, where a
+   `draw-replaced` static names its player -- which way replaces it, when there is a choice, then what that way asks (effects/
+   zones.mjs, beginReplacedDraw). With none to replace it now, the card is drawn and nobody is asked. Queued by
+   script/resolution.mjs, one for each card a draw would draw; never written in a card script. ---- */
+export const replacedDraw = {
+  open(state, params, context) {
+    const ways = drawReplacedWays(state, params.player);
+    if (!ways.length) return {events: drawEffect(state, {who: [params.player], count: 1}, context)};
+    const events = [];
+    const next = beginReplacedDraw(state, params.player, ways, events);
+    if (!next) return {events};
+    state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next};
+    return true;
+  },
+  choice(state, awaiting) {
+    return replacedDrawQuestion(state, awaiting);
+  },
+  apply(state, awaiting, indices) {
+    const events = [];
+    const next = answerReplacedDraw(state, awaiting, indices, events);
+    if (!next) return events;
+    state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next};
+    return {events, again: true};
+  },
+  /* The drawing player has left the game (CR 800.4a): nothing is drawn. */
+  left() {
+    return [];
+  },
+};
+
 /** The four, by the name a card script uses. */
 /* ---- chooseCard: a search (CR 701.23) ---- */
 
@@ -3263,5 +3294,7 @@ export const ASKING = Object.freeze({
   dredgeDraw,
   /* Precons B: what an attacking creature attacks, reselected (CR 508.7; Misleading Signpost). */
   reselectAttack,
+  /* Rules wave RW-4: a draw replaced by what its player is asked (CR 614.11, 121.6; ROB-602, Underrealm Lich). */
+  replacedDraw,
   /* Rules wave RW-4: a card name chosen (CR 201.3; ROB-586, Tamiyo, Collector of Tales). */
   chooseCardName});

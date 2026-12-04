@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2150,
+  "defined": 2151,
   "provisional": 0,
-  "everyRule": 2963
+  "everyRule": 2964
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -8197,8 +8197,8 @@
      "forge": "Draw",
      "top": 7,
      "all": 37,
-     "blocks": 3,
-     "alone": 3
+     "blocks": 2,
+     "alone": 2
     },
     {
      "kind": "replacement",

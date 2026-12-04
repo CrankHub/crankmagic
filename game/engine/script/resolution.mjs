@@ -25,6 +25,7 @@ import {ASKING, commandersGoingHome} from "./effects/asking.mjs";
 import {damageQuestion, addCounters, counterQuestion} from "./effects/resources.mjs";
 import {controllerOf} from "../rules/layers.mjs";
 import {destructionQuestion, drawQuestion, dredgers, singleDraws} from "./effects/zones.mjs";
+import {drawReplacedWays} from "./effects/zones.mjs";
 import {tokenQuestion} from "./effects/permanents.mjs";
 import {bindEffect} from "./bind.mjs";
 import {countEffect, amountOf} from "./amount.mjs";
@@ -326,6 +327,11 @@ export function runResolution(state, rng = null) {
        drawn (effects/asking.mjs, orderDraws). */
     else if ((asked = drawQuestion(state, effect, resolving.context, effect?.drawOrders ?? {})))
       resolving.queue[0] = {effect: "orderDraws", draw: effect, answers: effect.drawOrders ?? {}, question: asked};
+    /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): a draw a `draw-replaced` static names a drawing
+       player of -- rewritten, as dredge's is below, into its single draws, each replaced or not as it is made, a dredge among
+       the ways (effects/asking.mjs, replacedDraw). */
+    else if (effect?.effect === "draw" && singleDraws(state, effect, resolving.context).some((player) => drawReplacedWays(state, player).length))
+      resolving.queue.splice(0, 1, ...singleDraws(state, effect, resolving.context).map((player) => ({effect: "replacedDraw", player})));
     /* DREDGE (CR 702.52a; Life from the Loam, wave 4c k2): a draw a dredge card in a drawing player's graveyard could replace --
        each card drawn its own draw (CR 121.2) -- rewritten as it reaches the head into its single draws (effects/zones.mjs,
        singleDraws: Alms Collector's, asked above, among them), each the drawing player's question when a dredge could replace

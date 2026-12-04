@@ -43,8 +43,6 @@ const STOPPED = Object.freeze({
   "Klauth, Unrivaled Ancient": {tier: "T3", rule: "mana in any combination of colors that lasts until end of turn, added as a trigger resolves (CR 106.4)"},
   "Dragonlord Atarka": {tier: "T3", rule: "a trigger's damage divided among its targets as it goes on the stack (CR 603.3d, 601.2d)"},
   "Forge Anew": {tier: "T3", rule: "equip at instant speed in your turn, and {0} for the first equip each turn (CR 702.6a, 118.9)"},
-  "Underrealm Lich": {tier: "T3", rule: "a draw replacement asking the drawing player mid-draw (CR 614.11, 121.6)"},
-  "Comeuppance": {tier: "T3", rule: "damage from sources you don't control prevented and reflected by the source's type (CR 615)"},
   "Rocket Launcher": {tier: "T3", rule: "\"controlled continuously since the beginning of your most recent turn\" (CR 302.6)"},
   "Urza's Ruinous Blast": {tier: "T3", rule: "the legendary sorcery's casting restriction (CR 205.4e)"},
   "Magma Opus": {tier: "T3", rule: "damage divided among any targets, players included (CR 601.2d)"},

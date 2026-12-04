@@ -275,7 +275,12 @@ export function runEffect(state, effect, context = {}, rng = null) {
 export function runFollowUps(state, proposal) {
   const events = [];
   for (const {effects, context} of proposal.followUps ?? [])
-    for (const effect of effects) events.push(...runEffect(state, countEffect(state, bindEffect(effect, context), context), context));
+    for (const effect of effects) {
+      /* "If damage from a creature source is prevented this way, ... that creature" (Comeuppance; ROB-606, CR 615.5): a step of
+         what follows a prevention done only if its condition holds, "that card" the damage's source. */
+      if (effect.if !== undefined && !conditionHolds(state, effect.if, context)) continue;
+      events.push(...runEffect(state, countEffect(state, bindEffect(effect, context), context), context));
+    }
   return events;
 }
 

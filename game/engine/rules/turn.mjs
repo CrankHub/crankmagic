@@ -41,6 +41,7 @@ import {attackers, blockers, combatDamage, endCombat} from "./combat.mjs";
 import {combatNeedsFirstStrike} from "../keywords/combat.mjs";
 import {checkStateBasedActions, gameOver, finishCommanderReplacement, legendChoice, finishLegendRule, finishDestructionChoice} from "./sba.mjs";
 import {destructionChoice, dredgers, dredgeInstead, dredgeWords} from "../script/effects/zones.mjs";
+import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "../script/effects/zones.mjs";
 import {commanderChoice} from "./commander.mjs";
 import {damageOrderChoice, graveyardBound, placeReplacedCounters} from "./replacement.mjs";
 import {mulliganChoice, resolveMulligan} from "./mulligan.mjs";
@@ -205,10 +206,23 @@ function untap(state, events) {
 /* CR 121.1 and 104.3c. A draw takes the top card of the library. Drawing from an empty library does
    not throw and does not lose the game here: the player is marked, and state-based actions turn the
    mark into a loss in 1.5. Throwing would make an ordinary, legal game position into a crash. */
+/* Whether the draw step's draw of `player`'s is replaced (ROB-602): asked, or done at once with nothing to look at. */
+function stepDrawReplaced(state, player, events) {
+  if (state.awaiting) return false;
+  const ways = drawReplacedWays(state, player);
+  if (!ways.length) return false;
+  const next = beginReplacedDraw(state, player, ways, events);
+  if (next) state.awaiting = {kind: "replaced-draw", ...next};
+  return true;
+}
 export function draw(state, player, events) {
   /* A draw the player can't make (Narset, Parter of Veils: one drawn already this turn; rules/statics.mjs) is not made --
      nor is it a draw from an empty library (CR 101.2, 121.2b). */
   if (drawForbidden(state, player)) return null;
+  /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): the draw held for its player's answer, as the
+     beat holds it (`replaced-draw`; script/effects/zones.mjs, beginReplacedDraw) -- one at a time: a second draw while a
+     question is open is drawn. */
+  if (stepDrawReplaced(state, player, events)) return null;
   const library = cardsIn(state, "library", player);
   if (library.length === 0) {
     /* "You win the game instead" (Laboratory Maniac; CR 614.11, 121.6a): replaced, and no draw from an empty library
@@ -388,6 +402,8 @@ function choiceFor(state) {
   /* The held draw (item 13): one thing to do, and nothing else happens until it is done. */
   if (awaiting.kind === "draw-card")
     return {id: `draw:${state.turn}`, title: "Draw a card", kind: "draw", mode: "one", min: 1, max: 1, options: [{index: 0, label: "Draw a card"}]};
+  /* A draw replaced by a choice (ROB-602; Underrealm Lich; script/effects/zones.mjs). */
+  if (awaiting.kind === "replaced-draw") return replacedDrawQuestion(state, awaiting);
   /* The draw step's draw, or a dredge in its place (CR 702.52a): a question like any other, never the beat's one button. */
   if (awaiting.kind === "dredge-draw")
     return {id: `dredge-draw:${state.turn}`, title: "Your draw step: draw a card, or dredge instead", mode: "one", min: 1, max: 1,
@@ -476,6 +492,7 @@ const NO_CANCEL = {
   "reveal-miracle": "The card is drawn either way: reveal it for its miracle, or don't reveal it, to go on (CR 702.94a).",
   "draw-card": "Your draw can't be canceled: draw a card to go on.",
   "dredge-draw": "Your draw can't be canceled: draw a card, or dredge instead.",
+  "replaced-draw": "Your draw is replaced, and that can't be canceled: choose how.",
   "assign-combat-damage": "Combat damage can't be canceled: assign it to go on.",
   "order-damage": "Combat damage can't be canceled: choose the order to go on.",
   "legend-rule": "The legend rule can't be canceled (CR 704.5j): choose the legend to keep.",
@@ -661,6 +678,14 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     grantStepPriority(state, events);
     return events;
   }
+  /* A draw replaced (ROB-602; Underrealm Lich): which way, then what it asks; done, and the step's priority given. */
+  if (awaiting.kind === "replaced-draw") {
+    const events = [];
+    const next = answerReplacedDraw(state, awaiting, indices, events);
+    state.awaiting = next ? {kind: "replaced-draw", ...next} : null;
+    if (!next) grantStepPriority(state, events);
+    return events;
+  }
   /* Drawn, or dredged: the card's N milled and the card returned to its owner's hand, and no card drawn (CR 702.52a). */
   if (awaiting.kind === "dredge-draw") {
     const could = dredgers(state, awaiting.player);
@@ -762,6 +787,10 @@ function arrive(state, events) {
     /* DREDGE (CR 702.52a; Life from the Loam, wave 4c k2): a dredge card in their graveyard could replace that draw --
        whether, and with which, is theirs to choose (CR 616.1), asked as the draw is made, and the draw held for it as the
        beat holds it (script/effects/zones.mjs, dredgers). */
+    /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 616.1): asked as the draw is made (draw, above), a
+       dredge among its ways -- so not the dredge's question of "draw, or dredge", which a draw that must be replaced isn't. */
+    if (drawReplacedWays(state, state.activePlayer).length) draw(state, state.activePlayer, events);
+    else
     if (dredgers(state, state.activePlayer).length) state.awaiting = {kind: "dredge-draw", player: state.activePlayer};
     else if (state.drawBeat) state.awaiting = {kind: "draw-card", player: state.activePlayer};
     else draw(state, state.activePlayer, events);
