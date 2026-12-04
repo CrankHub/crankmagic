@@ -52,7 +52,7 @@
 
 import {conditionHolds, hasMostLife} from "../script/condition.mjs";
 import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
-import {objectsAfterMove, cardsIn, usesThisTurn, recordUse} from "../state/index.mjs";
+import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
 import {playerStatics, ruleChanged} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf} from "./layers.mjs";
@@ -281,11 +281,15 @@ function subjects(state, event, condition, sourceId, controller) {
       if (condition.nthThisTurn && fitted.length !== condition.nthThisTurn) return [];
       if (condition.countBefore) return [{card: spell, player: caster, castBefore: Math.max(0, fitted.length - 1), ...spellWas(state, spell)}];
     }
+    /* "When you cast this spell, you gain half X life and draw half X cards" (Hydroid Krasis; card load 1128 W2-S06; CR 107.3,
+       603.2): its own cast, X the value chosen for it as it was cast (CR 601.2b), carried to the trigger -- a spell cast in
+       response, or this one countered first, does not change it. */
+    const own = condition.who === "self" ? {x: xOnStack(state, spell)} : {};
     /* "Gain control of THOSE permanents" (Dack Fayden's emblem; card load 1128 W2-S03; CR 601.2c): the objects the spell targets
        as it was cast, for `targets: "those targets"` (script/bind.mjs) -- kept where the trigger asks what it targets; gainControl
        takes only those still on the battlefield (effects/permanents.mjs). */
     const aimedObjects = () => [...new Set(aimed().filter((t) => t?.kind === "object").map((t) => t.id))];
-    return [{card: spell, player: caster, ...spellWas(state, spell), ...(condition.targets ? {aimed: aimedObjects()} : {})}];
+    return [{card: spell, player: caster, ...spellWas(state, spell), ...own, ...(condition.targets ? {aimed: aimedObjects()} : {})}];
   }
   /* "WHENEVER THIS CREATURE BECOMES BLOCKED BY A CREATURE" (CR 509.3d): once for each creature that blocks it, about the
      blocker -- flanking's "by a creature without flanking" (CR 702.25a), the blocker as it is as blockers
@@ -903,8 +907,12 @@ export function collectTriggers(state, events) {
     /* And a spell just cast, on the stack: its own "when you cast this spell" alone (CR 603.2). */
     const castSpell = event.kind === "GameEventSpellAbilityCast" && event.data?.fields?.sa?.isSpell ? state.stack.find((e) => e.stackId === event.data.fields.sa.stackId)?.objectId : undefined;
     const justCast = castSpell !== undefined && state.objects[castSpell] ? [castSpell] : [];
-    for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "emblem", "eminence"]) {
-      for (const id of zone === "cycled" ? wentTo : zone === "discarded" ? discardedTo : zone === "cast" ? justCast : zone === "graveyard" ? inGraveyards()
+    /* And a card just drawn, in the hand it went to: its own miracle trigger alone (CR 702.94a; Entreat the Angels, card load
+       1128 W2-S09), which works from the hand, the zone the card is drawn into (CR 113.6). */
+    const drew = event.kind === "GameEventCardChangeZone" && event.data?.fields?.drawn === true ? event.data.fields.drewAs : undefined;
+    const justDrawn = drew !== undefined && state.objects[drew]?.zone === "hand" ? [drew] : [];
+    for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "drawn", "emblem", "eminence"]) {
+      for (const id of zone === "cycled" ? wentTo : zone === "discarded" ? discardedTo : zone === "cast" ? justCast : zone === "drawn" ? justDrawn : zone === "graveyard" ? inGraveyards()
         : zone === "emblem" ? emblems : zone === "eminence" ? eminent : state.zones[zone]) {
         const object = state.objects[id];
         /* A permanent's abilities now, the ones given it included (layers.mjs); a card's elsewhere. */
@@ -929,6 +937,7 @@ export function collectTriggers(state, events) {
           if (zone === "cycled" && !(ability.trigger.cycled && ability.trigger.who === "self")) continue;
           if (zone === "discarded" && !(ability.trigger.discarded && ability.trigger.who === "self")) continue;
           if (zone === "cast" && !(ability.trigger.on === "GameEventSpellAbilityCast" && ability.trigger.who === "self")) continue;
+          if (zone === "drawn" && ability.miracle !== true) continue;
           for (const about of subjects(state, event, ability.trigger, id, object.controller)) {
           /* "If it isn't that player's turn" asks about the player the event is about. */
           if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about})) continue;
@@ -959,6 +968,9 @@ export function collectTriggers(state, events) {
                longer anywhere, and `card` carries only enough to name it. */
             cause: event.data?.fields?.leftBehind ?? event.data?.fields?.card ?? null,
             optional: ability.optional === true,
+            /* Miracle's reveal (CR 702.94a): the card is revealed as it is drawn, or the trigger never is -- asked of its owner before
+               it goes on the stack (openTriggers), so a card not revealed tells nobody it was drawn. */
+            ...(ability.miracle === true ? {reveal: "miracle"} : {}),
             /* "Create an X/X Shark": the X paid for the cycling that triggered it (CR 702.29c). */
             ...(about.x !== undefined ? {x: about.x} : {}),
             /* The mana spent to cast its source (rules/actions.mjs), as it triggers: "if {W}{W} was spent to cast it" is asked
@@ -1206,6 +1218,7 @@ const nextToOrder = (state) => {
  */
 export function openTriggers(state) {
   if (pendingCount(state) === 0) return false;
+  if (askReveal(state)) return true;
   const player = nextToOrder(state);
   if (player === null) return false;
   const mine = state.pendingTriggers.filter((t) => t.controller === player);
@@ -1217,6 +1230,48 @@ export function openTriggers(state) {
   /* The next player's, and the one after — each in turn, so one call settles the whole round
      unless somebody has an ordering to make. Then whatever went on the stack wanting targets asks for them. */
   return openTriggers(state) || askTriggerTargets(state);
+}
+
+/* MIRACLE'S REVEAL (CR 702.94a-b; Entreat the Angels, card load 1128 W2-S09): "you may reveal this card from your hand as you
+   draw it if it's the first card you've drawn this turn. When you reveal this card this way, you may cast it ...". Whether
+   to reveal is its owner's choice, asked before its trigger goes on the stack -- in APNAP order, the triggers' controllers
+   each in turn (CR 603.3b) -- and only of them (the question is theirs alone, game/room/decision.mjs). Not revealed, the
+   trigger never was. A card that has left the hand since it was drawn is no longer there to reveal (CR 400.7): nothing is
+   asked, and nothing triggers. */
+function askReveal(state) {
+  for (const player of apnapOrder(state)) {
+    const trigger = state.pendingTriggers.find((t) => t.controller === player && t.reveal === "miracle");
+    if (!trigger) continue;
+    if (state.objects[trigger.source.cardId]?.zone !== "hand") {
+      state.pendingTriggers.splice(state.pendingTriggers.indexOf(trigger), 1);
+      return askReveal(state);
+    }
+    state.awaiting = {kind: "reveal-miracle", player, cardId: trigger.source.cardId};
+    return true;
+  }
+  return false;
+}
+
+/** The reveal question (§12.1): reveal the card drawn, for its miracle, or not. */
+export function revealChoice(state, awaiting) {
+  const name = state.objects[awaiting.cardId]?.card ?? "this card";
+  return {id: `reveal-miracle:${state.turn}:${awaiting.cardId}`, title: `Miracle: reveal ${name} as you draw it?`, mode: "one", min: 1, max: 1,
+    options: [{index: 0, label: `Reveal ${name}`, cardId: awaiting.cardId}, {index: 1, label: "Don't reveal"}]};
+}
+
+/** The reveal answered: revealed, its trigger goes on the stack with the rest; not, it is gone. Then the round goes on. */
+export function resolveReveal(state, awaiting, indices) {
+  const [index] = indices ?? [];
+  if (!Array.isArray(indices) || indices.length !== 1 || ![0, 1].includes(index)) throw new Error("Invalid selection");
+  const trigger = state.pendingTriggers.find((t) => t.controller === awaiting.player && t.reveal === "miracle" && t.source.cardId === awaiting.cardId);
+  state.awaiting = null;
+  const events = [];
+  if (trigger && index === 0) {
+    delete trigger.reveal;
+    events.push({kind: "GameEventCardRevealed", data: {turn: state.turn, phase: state.phase, fields: {card: eventCard(state, awaiting.cardId), player: {playerId: awaiting.player}, miracle: true}}});
+  } else if (trigger) state.pendingTriggers.splice(state.pendingTriggers.indexOf(trigger), 1);
+  if (!openTriggers(state)) askTriggerTargets(state);
+  return events;
 }
 
 /* The stack entry a trigger-targets question is about, and the context its targets are chosen in. */

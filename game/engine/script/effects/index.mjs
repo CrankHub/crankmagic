@@ -36,7 +36,7 @@ import {
   exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin,
 } from "./resources.mjs";
 import {
-  createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup, attach, copyPermanent, regenerate, addPhase, gainControl,
+  createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup, attach, unattach, copyPermanent, regenerate, addPhase, gainControl,
   becomeCopy, earthbend, goad, immediateTrigger, investigate, phaseOut, setState, exchangeControl, incubate, emblem, leaveCombat, pair,
 } from "./permanents.mjs";
 import {alterAttribute} from "./attributes.mjs";
@@ -179,6 +179,8 @@ export const EFFECTS = Object.freeze({
   createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup,
   /* Phase 3, batch 6: Equip. Batch 13: a token that's a copy (CR 707). */
   attach, copyPermanent,
+  /* Card load 1128 W2-S07: reconfigure's "unattach this permanent" (Lion Sash; CR 702.151a, 701.3d). */
+  unattach,
   /* Batch 24: damage to each creature and each opponent. Batch 28: a regeneration shield. Batch 33: extra phases.
      Batch 36: the same for each player, opponent or creature. */
   damageAll, regenerate, addPhase, repeatFor,

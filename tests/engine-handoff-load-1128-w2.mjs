@@ -23,7 +23,8 @@ const ok = (c, m) => { assert.ok(c, m); checks += 1; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* ---- the groups integrated, each with its size (cards and review together) ---- */
-const LANES = Object.freeze({"W2-S01": 24, "W2-S02": 24, "W2-S03": 25, "W2-S04": 25, "W2-S05": 26});
+const LANES = Object.freeze({"W2-S01": 24, "W2-S02": 24, "W2-S03": 25, "W2-S04": 25, "W2-S05": 26,
+  "W2-S06": 27, "W2-S07": 26, "W2-S08": 28, "W2-S09": 26, "W2-S10": 26});
 
 /* ---- the cards stopped on, each with its tier and the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
@@ -39,6 +40,25 @@ const STOPPED = Object.freeze({
   "Ajani, Mentor of Heroes": {tier: "T4", rule: "counters divided among targets as an ability is activated (CR 601.2d, 602.2b)"},
   "Nissa, Resurgent Animist": {tier: "T4", rule: "\"the second time this ability has resolved this turn\", and digUntil's rest to the bottom at random"},
   "Necromancy": {tier: "T4", rule: "an instant-speed cast remembered, a sacrifice at the next cleanup (CR 514.3a), an enchantment becoming an Aura"},
+  /* Batch 2b (W2-S06 to S10). */
+  "Akiri, Fearless Voyager": {tier: "T3", rule: "\"whenever you attack a player with one or more equipped creatures\", once for each player (CR 508.3e)"},
+  "Klauth, Unrivaled Ancient": {tier: "T3", rule: "mana in any combination of colors that lasts until end of turn, added as a trigger resolves (CR 106.4)"},
+  "Dragonlord Atarka": {tier: "T3", rule: "a trigger's damage divided among its targets as it goes on the stack (CR 603.3d, 601.2d)"},
+  "Forge Anew": {tier: "T3", rule: "equip at instant speed in your turn, and {0} for the first equip each turn (CR 702.6a, 118.9)"},
+  "Underrealm Lich": {tier: "T3", rule: "a draw replacement asking the drawing player mid-draw (CR 614.11, 121.6)"},
+  "Comeuppance": {tier: "T3", rule: "damage from sources you don't control prevented and reflected by the source's type (CR 615)"},
+  "Rocket Launcher": {tier: "T3", rule: "\"controlled continuously since the beginning of your most recent turn\" (CR 302.6)"},
+  "Urza's Ruinous Blast": {tier: "T3", rule: "the legendary sorcery's casting restriction (CR 205.4e)"},
+  "Magma Opus": {tier: "T3", rule: "damage divided among any targets, players included (CR 601.2d)"},
+  "Bruenor Battlehammer": {tier: "T3", rule: "{0} for the first equip each turn (CR 118.9, 702.6a)"},
+  "Kaldra Compleat": {tier: "T3", rule: "a granted \"deals combat damage to a creature\" trigger with a source check (CR 510.2, 603.2)"},
+  "Skirge Familiar": {tier: "T3", rule: "a mana ability with a discard cost (CR 605.1a, 605.3a)"},
+  "Coat of Arms": {tier: "T4", rule: "a layer-7 amount counted for each affected creature (CR 613.4c)"},
+  "Oswald Fiddlebender": {tier: "T4", rule: "\"1 plus the sacrificed artifact's mana value\" in a search (manaValue.exactly with a cost's last-known value)"},
+  "Birthing Pod": {tier: "T4", rule: "\"1 plus the sacrificed creature's mana value\" in a search (manaValue.exactly with a cost's last-known value)"},
+  "Urza's Bauble": {tier: "T4", rule: "a card at random in a target player's hand, looked at by the looker alone"},
+  "Kodama of the East Tree": {tier: "T4", rule: "\"wasn't put onto the battlefield with this ability\": a permanent's entry provenance (CR 603.6a)"},
+  "Runic Armasaur": {tier: "T4", rule: "an \"ability activated\" trigger filtered by the ability's source"},
 });
 
 /* ---- the list: every group's cards, each name once, every one in the oracle data ---- */
@@ -54,6 +74,11 @@ const total = Object.values(LANES).reduce((a, b) => a + b, 0);
 eq(cards.length, total, `${total} cards in the groups integrated`);
 eq(new Set(cards.map((c) => c.name)).size, total, "each name once, in one group");
 ok(cards.every((c) => c.tier === "T3" || c.tier === "T4"), "every card is Tier 3 or Tier 4");
+/* With all ten groups integrated, the wave is ROB-558's whole list: 257 cards, 176 of Tier 3 and 81 of Tier 4. */
+if (Object.keys(LANES).length === 10) {
+  eq(total, 257, "Wave 2 is 257 cards");
+  eq(["T3", "T4"].map((t) => cards.filter((c) => c.tier === t).length), [176, 81], "176 of Tier 3, 81 of Tier 4");
+}
 
 const require = createRequire(import.meta.url);
 const resolver = require("../card-resolve.js").createResolver(Object.values(read("../data/engine/oracle.json").cards),

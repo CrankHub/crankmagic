@@ -232,7 +232,8 @@ export function runScenario(scenario, cards, fixtures = {}) {
        creature you control" cost untaps, or which one a "Blight 1" cost puts its counter on: the offer that names it. */
     /* A set ("sacrifice two other creatures"): the offer that names every one of them. */
     /* And which lands a "return two lands you control to their owner's hand" cost returns (Multani): `returnToHand`. */
-    for (const key of ["sacrifice", "discard", "untap", "blight", "returnToHand"]) if (step[key] !== undefined) found = found.filter((a) => [].concat(step[key]).every((n) => (a.costNames ?? []).includes(n)));
+    /* And which creature a "return a creature you control to its owner's hand" cost returns (`return`; beam me up, card load 1128 W2-S07). */
+    for (const key of ["sacrifice", "discard", "untap", "blight", "returnToHand", "return"]) if (step[key] !== undefined) found = found.filter((a) => [].concat(step[key]).every((n) => (a.costNames ?? []).includes(n)));
     /* Which creature a "tap another untapped creature you control" cost taps (station), or which ones "tap three untapped
        creatures you control" does (a list): the offer that names every one of them. */
     if (step.tapping !== undefined) found = found.filter((a) => (a.costChoice?.tap !== undefined || a.costChoice?.tapAll !== undefined)

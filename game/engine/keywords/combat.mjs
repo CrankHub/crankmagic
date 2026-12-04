@@ -41,6 +41,8 @@ export const KEYWORD_FAMILIES = Object.freeze({
   evasion: Object.freeze(["Flying", "Reach", "Menace", "Fear", "Forestwalk", "Islandwalk",
     /* Intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle; card load 1128 W2-S01): canBlockAttacker, below. */
     "Intimidate",
+    /* Swampwalk and mountainwalk (CR 702.14a, c; Sheoldred, Whispering One, Goblin King; card load 1128 W2-S07): LANDWALKS, below. */
+    "Swampwalk", "Mountainwalk",
     /* Nonbasic landwalk (CR 702.14a, c; Trailblazer's Boots, wave 4d L3): canBlockAttacker, below. */
     "Nonbasic Landwalk",
     /* Shadow (CR 702.28; Minas Morgul, Dark Fortress's shadow counter, CR 122.1b): canBlockAttacker, below. */
@@ -77,8 +79,9 @@ export const KEYWORD_FAMILIES = Object.freeze({
 });
 
 const has = (state, id, keyword) => keywordsOf(state, id).includes(keyword);
-/* The landwalks built (CR 702.14a), each with the land type it walks: Yavimaya Dryad's, and Meandering Towershell's. */
-const LANDWALKS = Object.freeze({Forestwalk: "Forest", Islandwalk: "Island"});
+/* The landwalks built (CR 702.14a), each with the land type it walks: Yavimaya Dryad's, Meandering Towershell's, and
+   Sheoldred, Whispering One's and Goblin King's (card load 1128 W2-S07). */
+const LANDWALKS = Object.freeze({Forestwalk: "Forest", Islandwalk: "Island", Swampwalk: "Swamp", Mountainwalk: "Mountain"});
 
 /**
  * Whether this one creature may block that attacker (CR 509.1b).

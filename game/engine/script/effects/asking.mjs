@@ -2178,7 +2178,10 @@ export const chooseCard = {
        for a selector's "that player" (script/resolution.mjs, repeatFor). */
     const fits = (id) => (anywhere || zones ? alternatives.map((one) => compileSelector({...one, what: "card", zone: state.objects[id].zone})) : beholding ? [beheldFits] : matchers)
       /* And the X its spell was cast with: "a creature card with mana value X or less" (Finale of Devastation; script/filter.mjs). */
-      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
+      /* And what its cost sacrificed, as it last existed (CR 608.2h): "a creature card with mana value X or less, where X is 2 plus
+         the sacrificed creature's mana value" (Eldritch Evolution; card load 1128 W2-S10; script/amount.mjs). */
+      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}),
+        ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
     const fitting = greatestOf(state, params.greatest, pool.filter(fits));
     /* "Up to four cards with different names" (Gifts Ungiven): one of each name offered -- which of two identical cards in a
        library is found changes nothing, and no answer can then name two of a name. */
@@ -2199,8 +2202,14 @@ export const chooseCard = {
     /* "IF AN EQUIPMENT IS PUT ONTO THE BATTLEFIELD THIS WAY, YOU MAY ATTACH IT TO A CREATURE YOU CONTROL" (Armored Skyhunter;
        `attach: "remembered"`, beside `to: "stay"`): "it" is what the effect before it put there (CR 701.3a) -- the permanent
        chosen is what it is attached to, not a target. It no longer there, there is nothing to attach, and nobody is asked. */
-    const attaching = params.attach === "remembered" ? (context.remembered ?? []).find((id) => state.objects[id]?.zone === "battlefield") : undefined;
+    /* "SACRIFICE IT AND ATTACH THIS AURA TO A CREATURE YOU CONTROL" (Breath of Fury, card load 1128 W2-S09; `attach: "self"`, CR
+       701.3a): the effect's own source, the Aura, attached to the permanent chosen -- not a target. The Aura gone from the
+       battlefield, there is nothing to attach, and nobody is asked. */
+    const attaching = params.attach === "remembered" ? (context.remembered ?? []).find((id) => state.objects[id]?.zone === "battlefield")
+      /* Gone, its trigger resolves with no source (rules/stack.mjs, CR 400.7). */
+      : params.attach === "self" ? context.source ?? undefined : undefined;
     if (params.attach === "remembered" && attaching === undefined) return false;
+    if (params.attach === "self" && attaching === undefined) return false;
     const count = params.count ?? 1;
     const min = params.upTo || (!faceUp && hasQuality(params.selector)) ? 0 : Math.min(count, cards.length);
     const awaiting = {
@@ -2422,7 +2431,22 @@ const payableCost = (state, player, cost) => !cost || unlessPlans(state, player,
    weighed as the card it is, its mana value and its targets too, since it is turned face up just before it is played (CR
    406.3a; rules/actions.mjs, withFaceUp); castNow plays it the same way. */
 /* `transformed`: a transforming double-faced card cast with its back face up (a Siege's, CR 310.12b, 712.11a). */
-const playable = (state, player, pool, {most, free, anyMana, payMana = false, lands = false, transformed = false}) => {
+/* MIRACLE'S "YOU MAY CAST IT BY PAYING [COST] RATHER THAN ITS MANA COST" (CR 702.94a, 118.9; Entreat the Angels, card load 1128
+   W2-S09; `instead`): an alternative cost, paid as `payMana`'s is (unlessPlans). With {X} in it, X is its caster's to choose
+   (CR 107.3, 601.2b): each X there is mana for, its own choice, from 0 up -- the X the spell then has on the stack. */
+const insteadCosts = (state, player, action, instead) => {
+  if (!parseManaCost(instead).variable) return payableCost(state, player, instead) ? [{...action, cost: instead}] : [];
+  const offers = [];
+  for (let x = 0; x <= INSTEAD_X_MOST; x += 1) {
+    const cost = instead.replaceAll("{X}", x ? `{${x}}` : "");
+    if (!payableCost(state, player, cost)) break;
+    offers.push({...action, cost, x, label: `${action.label} (X = ${x})`});
+  }
+  return offers;
+};
+/* As far as any X is asked (rules/actions.mjs's own offers go no further than the mana there is either). */
+const INSTEAD_X_MOST = 99;
+const playable = (state, player, pool, {most, free, anyMana, payMana = false, lands = false, transformed = false, instead = null}) => {
   /* Its mana value as it would be cast: an adventurer card cast as its Adventure has the Adventure's (CR 715.3a). */
   /* And a split card cast as one half, only that half's (CR 709.3a): never its whole's, which is not cast. */
   const valueOf = (id, adventure = false, half = null) => {
@@ -2435,6 +2459,7 @@ const playable = (state, player, pool, {most, free, anyMana, payMana = false, la
     ...(valueOf(id) <= most || (Boolean(state.objects[id].adventurer) && valueOf(id, true) <= most)
       || (Boolean(state.objects[id].split) && ["left", "right"].some((half) => valueOf(id, false, half) <= most)) ? castChoicesNow(state, player, id, {transformed}) : [])
       .filter((action) => valueOf(id, action.adventure === true, action.half ?? null) <= most).flatMap((action) => {
+        if (instead) return insteadCosts(state, player, action, instead);
         if (payMana) {
           const cost = manaCostOf(state, id, action.adventure === true, action.half ?? null);
           return payableCost(state, player, cost) ? [{...action, cost}] : [];
@@ -2479,6 +2504,7 @@ export const play = {
            among them may be cast, each card as it is where it is. */
         && (params.selector === undefined || compileSelector({...params.selector, what: "card", zone: state.objects[id].zone})(state, id, context)));
     const terms = {most, free: params.free === true, anyMana: params.anyMana === true, payMana: params.payMana === true, lands: params.lands === true, transformed: params.transformed === true};
+    if (typeof params.instead === "string") terms.instead = params.instead;
     /* "If that spell would be put into a graveyard, exile it instead" (Halo Forager): the spell cast, so marked (rules/actions.mjs). */
     const exileInstead = params.exileInstead === true ? {exileInstead: true} : {};
     const choices = playable(state, player, pool, terms);

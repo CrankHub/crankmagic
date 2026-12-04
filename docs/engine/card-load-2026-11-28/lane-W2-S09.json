@@ -1,0 +1,330 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S09",
+ "theme": "tokens, counters, sacrifice + combat & equipment",
+ "label": "Card load 2026-11-28, W2-S09: tokens, counters, sacrifice + combat & equipment",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Abzan Falconer",
+   "tier": "T3",
+   "band": "C",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "outlast"
+   ],
+   "gaps": [
+    "Outlast {W} ({W}, {T}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)"
+   ]
+  },
+  {
+   "name": "Luminarch Ascension",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "At the beginning of each opponent's end step, if you didn't lose life this turn, you may put a quest counter on this enchantment. (Damage causes loss of life.)",
+    "{1}{W}: Create a 4/4 white Angel creature token with flying.",
+    "Activate only if this enchantment has four or more quest counters on it."
+   ]
+  },
+  {
+   "name": "Mycoloth",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "devour"
+   ],
+   "gaps": [
+    "Devour 2 (As this creature enters, you may sacrifice any number of creatures. It enters with twice that many +1/+1 counters on it.)",
+    "At the beginning of your upkeep, create a 1/1 green Saproling creature token for each +1/+1 counter on this creature."
+   ]
+  },
+  {
+   "name": "Regna, the Redeemer",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Partner with Krav",
+    "the Unredeemed (When this creature enters, target player may put Krav into their hand from their library, then shuffle.)",
+    "At the beginning of each end step, if your team gained life this turn, create two 1/1 white Warrior creature tokens."
+   ]
+  },
+  {
+   "name": "Action News Crew",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Channel — {6}, Discard this card: Put a +1/+1 counter on each creature you control.",
+    "Draw a card."
+   ]
+  },
+  {
+   "name": "Bane of Progress",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, destroy all artifacts and enchantments.",
+    "Put a +1/+1 counter on this creature for each permanent destroyed this way."
+   ]
+  },
+  {
+   "name": "Beorn's Hospitality",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature you control.",
+    "{5}{G}{G}: This enchantment becomes a Bear creature in addition to its other types and gains \"This creature's power and toughness are each equal to the number of lands you control.\" (This effect doesn't end.)"
+   ]
+  },
+  {
+   "name": "Camaraderie",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You gain X life and draw X cards, where X is the number of creatures you control."
+   ]
+  },
+  {
+   "name": "Ulvenwald Hydra",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may search your library for a land card, put it onto the battlefield tapped, then shuffle."
+   ]
+  },
+  {
+   "name": "Unsparing Boltcaster",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, it deals 5 damage to target creature an opponent controls that was dealt damage this turn."
+   ]
+  },
+  {
+   "name": "Urza's Ruinous Blast",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)",
+    "Exile all nonland permanents that aren't legendary."
+   ]
+  },
+  {
+   "name": "Vexing Drone",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, tap target creature an opponent controls."
+   ]
+  },
+  {
+   "name": "Vorinclex, Voice of Hunger",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever an opponent taps a land for mana, that land doesn't untap during its controller's next untap step."
+   ]
+  },
+  {
+   "name": "World Shaper",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever this creature attacks, you may mill three cards.",
+    "When this creature dies, return all land cards from your graveyard to the battlefield tapped."
+   ]
+  },
+  {
+   "name": "Zopandrel, Hunger Dominus",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{G/P}{G/P}, Sacrifice two other creatures: Put an indestructible counter on Zopandrel. ({G/P} can be paid with either {G} or 2 life.)"
+   ]
+  },
+  {
+   "name": "Entreat the Angels",
+   "tier": "T4",
+   "band": "C",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "miracle"
+   ],
+   "gaps": [
+    "Create X 4/4 white Angel creature tokens with flying.",
+    "Miracle {X}{W}{W} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
+   ]
+  },
+  {
+   "name": "Birthing Pod",
+   "tier": "T4",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "({G/P} can be paid with either {G} or 2 life.)",
+    "{1}{G/P}, {T}, Sacrifice a creature: Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield, then shuffle.",
+    "Activate only as a sorcery."
+   ]
+  },
+  {
+   "name": "Savage Stomp",
+   "tier": "T4",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "This spell costs {2} less to cast if it targets a Dinosaur you control.",
+    "Put a +1/+1 counter on target creature you control.",
+    "Then that creature fights target creature you don't control. (Each deals damage equal to its power to the other.)"
+   ]
+  },
+  {
+   "name": "Atzocan Seer",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Sacrifice this creature: Return target Dinosaur card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Battle Cry Goblin",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}{R}: Goblins you control get +1/+0 and gain haste until end of turn.",
+    "Pack tactics — Whenever this creature attacks, if you attacked with creatures with total power 6 or greater this combat, create a 1/1 red Goblin creature token that's tapped and attacking."
+   ]
+  },
+  {
+   "name": "Breath of Fury",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When enchanted creature deals combat damage to a player, sacrifice it and attach this Aura to a creature you control.",
+    "If you do, untap all creatures you control and after this phase, there is an additional combat phase."
+   ]
+  },
+  {
+   "name": "Conjurer's Bauble",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{T}, Sacrifice this artifact: Put up to one target card from your graveyard on the bottom of your library.",
+    "Draw a card."
+   ]
+  },
+  {
+   "name": "Faith's Reward",
+   "tier": "T4",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Return to the battlefield all permanent cards in your graveyard that were put there from the battlefield this turn."
+   ]
+  },
+  {
+   "name": "Pia and Kiran Nalaar",
+   "tier": "T4",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Pia and Kiran Nalaar enters, create two 1/1 colorless Thopter artifact creature tokens with flying.",
+    "{2}{R}, Sacrifice an artifact: Pia and Kiran Nalaar deals 2 damage to any target."
+   ]
+  },
+  {
+   "name": "Reshape",
+   "tier": "T4",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "As an additional cost to cast this spell, sacrifice an artifact.",
+    "Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+   ]
+  },
+  {
+   "name": "Urza's Bauble",
+   "tier": "T4",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{T}, Sacrifice this artifact: Look at a card at random in target player's hand.",
+    "You draw a card at the beginning of the next turn's upkeep."
+   ]
+  }
+ ],
+ "review": []
+}

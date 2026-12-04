@@ -123,9 +123,11 @@ function beholdProblems(atom, {exiles = false} = {}) {
   /* `exiles` says it is a spell's own additional cost, the one place a behold may exile or be optional. */
   let fits = Boolean(atom.selector) && typeof atom.selector === "object" && (atom.count === undefined || (Number.isInteger(atom.count) && atom.count >= 1))
     && (atom.optional === undefined || (exiles && atom.optional === true));
+  /* "Reveal a Dinosaur card from your hand" (Thunderherd Migration; card load 1128 W2-S08): `fromHand: true`, the hand alone. */
+  if (atom.fromHand !== undefined && atom.fromHand !== true) fits = false;
   try { if (fits) compileSelector({...atom.selector, what: "card"}); } catch { fits = false; }
   const exile = atom.exile === undefined || (exiles && atom.exile === true);
-  return [...(fits ? [] : ["behold: what may be beheld (a selector) and how many, 1 or more; optional only in a spell's own additional cost (`optional: true`)"]),
+  return [...(fits ? [] : ["behold: what may be beheld (a selector) and how many, 1 or more; optional only in a spell's own additional cost (`optional: true`); `fromHand: true`, revealed from the hand alone"]),
     ...(exile ? [] : ["behold: exile is true (behold and exile it), in a spell's own additional cost and nowhere else"])];
 }
 /* Life paid as a number (CR 119.4): only an activated ability's cost counts it as it is paid (rules/actions.mjs, costPayment;
@@ -1491,6 +1493,38 @@ export function compileScript(script) {
       keywords.push("Unearth");
       return;
     }
+    /* OUTLAST [COST] (CR 702.107a; Abzan Falconer, card load 1128 W2-S09): "[Cost], {T}: Put a +1/+1 counter on this creature.
+       Activate only as a sorcery" -- the keyword IS that activated ability, its cost mana; the keyword is kept, so "each
+       creature you control with outlast" finds it (CR 702.107b). Only on a creature, the one thing it can tap for. */
+    if (word === "outlast") {
+      const cost = Array.isArray(ability.cost) ? ability.cost : [];
+      let parsed = null;
+      try { parsed = cost.length === 1 && cost[0]?.atom === "mana" ? parseManaCost(cost[0].cost ?? "") : null; } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: an outlast cost of mana, without X`);
+      if (!(identity.types ?? []).includes("Creature")) problems.push(`${ability.text}: outlast on a card that is not a creature`);
+      abilities.push({id, kind: "activated", timing: "sorcery", text: ability.text, cost: [...structuredClone(cost), {atom: "{T}"}], targets: [],
+        effects: [{effect: "putCounter", targets: "self", counter: "+1/+1", count: 1}]});
+      keywords.push("Outlast");
+      return;
+    }
+    /* MIRACLE [COST] (CR 702.94a; Entreat the Angels, card load 1128 W2-S09): "You may reveal this card from your hand as you
+       draw it if it's the first card you've drawn this turn. When you reveal this card this way, you may cast it by paying
+       [cost] rather than its mana cost." A triggered ability that works from the hand (CR 113.6), on this card's own draw and
+       only the first of the turn; the reveal its owner's choice as it triggers (rules/trigger.mjs, askReveal), the cast theirs
+       as it resolves (effects/asking.mjs, `play` with `instead`; CR 702.94b: cast then, whatever the card's type would allow).
+       A land is never cast, so has no miracle. */
+    if (word === "miracle") {
+      const cost = Array.isArray(ability.cost) ? ability.cost : [];
+      let parsed = null;
+      try { parsed = cost.length === 1 && cost[0]?.atom === "mana" ? parseManaCost(cost[0].cost ?? "") : null; } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length) problems.push(`${ability.text}: a miracle cost of mana`);
+      if ((identity.types ?? []).includes("Land")) problems.push(`${ability.text}: miracle on a land, which is never cast`);
+      abilities.push({id, kind: "triggered", zone: "hand", miracle: true, text: ability.text,
+        trigger: {on: "GameEventCardChangeZone", from: "Library", to: "Hand", drawn: true, drawer: "you", nthThisTurn: 1, who: "self"},
+        effects: [{effect: "play", from: "targets", targets: "self", instead: parsed ? cost[0].cost : ""}]});
+      keywords.push("Miracle");
+      return;
+    }
     /* ASCEND (CR 702.131): on a permanent a static ability, on an instant or sorcery a spell ability -- each read from the
        keyword (keywords/designations.mjs; rules/stack.mjs as such a spell resolves). */
     if (word === "ascend") {
@@ -2312,6 +2346,9 @@ export function compileScript(script) {
         /* Untapped creatures of the caster's to tap, that many ("tap four untapped creatures you control with flying", Sephara,
            Sky's Blade): which, asked once the cast is taken (rules/actions.mjs, alternativeCosts). */
         if (!(atom?.atom === "tapCreature" && Number.isInteger(atom.count) && atom.count >= 1 && atom.selector && typeof atom.selector === "object"))
+        /* A creature of the caster's returned to its owner's hand (beam me up, Federation Resupply; card load 1128 W2-S07): which,
+           picked with the cast, as sneak's is (rules/actions.mjs, alternativeCosts). */
+        if (!(atom?.atom === "returnToHand" && atom.selector && typeof atom.selector === "object"))
           problems.push(`${ability.text}: an alternative cost of ${atom?.atom ?? "something"} nothing pays yet`);
       if (ability.zone !== undefined && ability.zone !== "graveyard") problems.push(`${ability.text}: an alternative cost is cast from where it is, or from the graveyard (\`zone: "graveyard"\`)`);
     }
@@ -2323,8 +2360,10 @@ export function compileScript(script) {
       problems.push(`${ability.text}: protection from the colors outside your commander's identity is from: {outsideCommanderIdentity: true}, and nothing beside it`);
     /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): the subtypes of the types it no longer has go
        with them (CR 205.3d; rules/layers.mjs), read after its types are set -- `correspondingSubtypes: true`, in layer 4,
-       beside `setTypes`. */
+       beside `setTypes` (or `removeTypes` with Creature). */
     if (ability.kind === "static" && ability.apply?.correspondingSubtypes !== undefined
+      /* Or beside removing Creature: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b). */
+      && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && ability.apply.setTypes === undefined && (ability.apply.removeTypes ?? []).includes("Creature"))
       && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && Array.isArray(ability.apply.setTypes)))
       problems.push(`${ability.text}: correspondingSubtypes is true, in layer 4, beside setTypes (CR 205.3d)`);
     /* "This creature has the power, toughness, and creature types of the last creature card exiled with it" (Duplicant;

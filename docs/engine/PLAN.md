@@ -655,7 +655,7 @@ Tier 0 (the seven decks), grouped, with the Forge ruler in parentheses only to s
   row and a row that "may roll again" asking first, the Rakdos copy deck of 2026-11-05 for Delina, Wild Mage), `flipCoin` ("flip a coin", "flip a
   coin until you lose a flip", CR 705: from the game's random stream, the call a table makes not changing the odds so none asked, the flips won
   counted by what follows as flipsWon; Mirror March, 2026-11-05).
-- Permanents: `createToken`, `copyPermanent`, `becomeCopy`, `pair` (soulbond, CR 702.95: the source creature and another of its controller's paired, ended by itself as either leaves, stops being a creature or changes control; Mirage Phalanx, 2026-11-05), `earthbend` (added in M4 phase 3, batch 65), `animate`, `animateAll`, `attach`, `gainControl`, `setState` (transform,
+- Permanents: `createToken`, `copyPermanent`, `becomeCopy`, `pair` (soulbond, CR 702.95: the source creature and another of its controller's paired, ended by itself as either leaves, stops being a creature or changes control; Mirage Phalanx, 2026-11-05), `earthbend` (added in M4 phase 3, batch 65), `animate`, `animateAll`, `attach`, `unattach` (reconfigure's "unattach this permanent", CR 702.151a, 701.3d; Lion Sash, card load 1128 W2-S07), `gainControl`, `setState` (transform,
   flip), `phaseOut`, `exchangeControl` (control of two permanents exchanged, CR 701.12b: both still there and controlled by
   different players, or nothing happens; Train D, 2026-10-12), `incubate` (an Incubator token, a double-faced token that
   transforms for {2} into a 0/0 Phyrexian artifact creature, entering with N +1/+1 counters, CR 701.53, 111.10i; Train E,

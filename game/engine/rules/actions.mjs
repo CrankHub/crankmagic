@@ -471,7 +471,9 @@ function costChoice(state, awaiting) {
   /* Behold (CR 701.4a): which permanents of theirs to choose and cards in their hand to reveal, exactly that many. */
   if (action.behold > 0 && !Array.isArray(action.beheld)) {
     const atom = beholdOf(state, player, action), n = atom?.count ?? 1, kind = (atom?.selector?.subtypes ?? [])[0] ?? "card";
-    return {id: `choose-cost:${action.objectId}`, title: `${name}: behold ${inWords(n)} ${kind}${n === 1 ? "" : "s"}`, mode: "many", min: n, max: n, cost: "behold",
+    /* A reveal from the hand alone (`fromHand`, Thunderherd Migration): said as one. */
+    const asked = atom?.fromHand === true ? `reveal ${inWords(n)} ${kind} card${n === 1 ? "" : "s"} from your hand` : `behold ${inWords(n)} ${kind}${n === 1 ? "" : "s"}`;
+    return {id: `choose-cost:${action.objectId}`, title: `${name}: ${asked}`, mode: "many", min: n, max: n, cost: "behold",
       options: numbered(beholdChoices(state, player, action.objectId, atom).map((c, index) => ({index, label: c.fromHand ? `${state.objects[c.id].card} (reveal it from your hand)` : state.objects[c.id].card,
         cardId: c.id, ...(c.fromHand ? {fromHand: true} : {})})))};
   }
@@ -635,7 +637,10 @@ function beholdChoices(state, player, spellId, atom) {
   const context = {controller: player, source: spellId};
   const chosen = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});
   const revealed = compileSelector({...(atom?.selector ?? {}), what: "card", zone: "hand", controller: "you"});
-  return [...state.zones.battlefield.filter((id) => chosen(state, id, context)).map((id) => ({id, fromHand: false})),
+  /* "As an additional cost to cast this spell, reveal a Dinosaur card from your hand or pay {1}" (Thunderherd Migration; card load
+     1128 W2-S08; CR 601.2b, 701.20a): `fromHand`, behold's reveal alone -- no permanent of theirs is chosen. */
+  const permanents = atom?.fromHand === true ? [] : state.zones.battlefield;
+  return [...permanents.filter((id) => chosen(state, id, context)).map((id) => ({id, fromHand: false})),
     ...cardsIn(state, "hand", player).filter((id) => id !== spellId && revealed(state, id, context)).map((id) => ({id, fromHand: true}))];
 }
 /* What its caster picked to behold: exactly that many, none twice, each still one it may behold. Refused before anything is
@@ -714,6 +719,9 @@ export function alternativeCosts(state, player, id) {
       ...(tap ? {tap} : {}),
       /* Prowl (CR 702.76a): the permanent it becomes was cast for it (rules/stack.mjs). */
       ...(ability.prowl === true ? {prowl: true} : {}),
+      /* Beam me up (Federation Resupply, card load 1128 W2-S07): "then exile this spell" -- cast from the graveyard this way, it is
+         exiled rather than put into a graveyard (perform, below; rules/stack.mjs). */
+      ...(ability.graveyardToExile === true ? {graveyardToExile: true} : {}),
       /* Surge (CR 702.117a), freerunning (CR 702.173a): the keyword whose cost this is, for "if its surge cost was paid". */
       ...(typeof ability.paidFor === "string" ? {paidFor: ability.paidFor} : {})}];
   });
@@ -1891,8 +1899,11 @@ function abilityTapPlans(state, player, action, limit = 2) {
 /* SNEAK TAPPED FOR (CR 702.190a; ROB-540, Rob's Ninja deck): its cost is mana and an unblocked attacker returned, cast in the
    declare blockers step -- its caster's untapped sources tapped for the sneak cost's mana as the cast is made, as for a mana
    cost, rather than tapped by hand first. The one alternative cost tapped for: the way, or null. */
+/* And beam me up's (Federation Resupply, card load 1128 W2-S07): mana and a creature returned, from the graveyard -- tapped for as
+   sneak's is, so it is offered from untapped lands. */
+const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true;
 const sneakWay = (state, player, action) => (action.alternative === undefined ? null
-  : alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative && w.sneak === true) ?? null);
+  : alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative && tappedWay(w)) ?? null);
 /* And a graveyard card cast by a sneak way there (Ninja Teen's level 3; alternativeCosts, `fromGraveyard`): tapped for as a card a
    permission lets be cast from a graveyard is (`permittedTaps`). */
 const graveSneakTap = (state, from, way) => from === "graveyard" && way?.fromGraveyard === true && permittedTaps(state);
@@ -2247,7 +2258,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     /* Not with creatures tapped as an additional cost or for escalate: one tapped for mana as the cast taps its sources could
        not then be tapped for it (their mana is paid from the pool first). */
     /* Of the alternative costs, sneak's alone (CR 702.190a; sneakWay). */
-    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && !back && !fled && (!way || way.sneak === true) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way))) {
+    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && !back && !fled && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way))) {
       const paying = xMana === null ? cost : xCounted(cost, xMana);
       const [plan] = fundingPlans(state, player, id, {...paying, generic: paying.generic + x}, 1, tappable(), lifeLeft);
       if (plan) {
@@ -3571,7 +3582,7 @@ function performOffered(state, player, action, during) {
     const next = (state.effects ?? []).findIndex((e) => e.rule === "next-spell-uncounterable" && e.sourceController === player);
     if (next >= 0) { entry.uncounterable = true; state.effects.splice(next, 1); }
     /* "If a spell cast this way would be put into your graveyard, exile it instead" (Kess): to exile, if to a graveyard. */
-    if (permission?.ability.graveyardToExile || during?.graveyardToExile) entry.graveyardToExile = true;
+    if (permission?.ability.graveyardToExile || during?.graveyardToExile || way?.graveyardToExile) entry.graveyardToExile = true;
     if (permission?.ability.graveyardToLibraryBottom) entry.graveyardToLibraryBottom = true;
     /* On the spell as it now is: moving to the stack made a new object (CR 400.7). */
     if (gains.length && state.objects[entry.objectId]) state.objects[entry.objectId].castGains = gains;

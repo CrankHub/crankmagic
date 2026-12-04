@@ -151,6 +151,12 @@ const sameTarget = (a, b) => a.kind === b.kind && a.id === b.id;
 function relatedLegal(state, spec, chosen, candidate) {
   if (!Number.isInteger(spec?.ownedByControllerOf)) return true;
   const first = (chosen ?? [])[spec.ownedByControllerOf];
+  /* Counted, after a target player (Gaea's Blessing), as it resolves: each card was held to that graveyard as it was picked,
+     and a card's owner never changes (CR 108.3). */
+  if (Array.isArray(candidate)) return true;
+  /* "Target player shuffles up to three target cards from their graveyard" (Gaea's Blessing, card load 1128 W2-S07): that
+     player's own graveyard's cards (CR 400.3, 404.1). */
+  if (first && !Array.isArray(first) && first.kind === "player") return candidate?.kind === "object" && state.objects[candidate.id]?.owner === first.id;
   return Boolean(first) && !Array.isArray(first) && first.kind === "object" && state.objects[first.id]?.zone === "battlefield"
     && candidate?.kind === "object" && state.objects[candidate.id]?.owner === controllerOf(state, first.id);
 }

@@ -1,0 +1,408 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Kuldotha Forgemaster",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}",
+      "colors": []
+    },
+    "Gear": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "colors": []
+    },
+    "Cog": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "colors": []
+    },
+    "Big Engine": {
+      "types": [
+        "Artifact",
+        "Creature"
+      ],
+      "subtypes": [
+        "Golem"
+      ],
+      "manaCost": "{8}",
+      "colors": [],
+      "power": 8,
+      "toughness": 8
+    }
+  },
+  "scenarios": [
+    {
+      "name": "{T}, sacrificing the Gear, the Cog and the Relic: the Big Engine found and put onto the battlefield; the library shuffled",
+      "library": [
+        "Bear",
+        "Big Engine"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Cog",
+            "Gear",
+            "Kuldotha Forgemaster",
+            "Relic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Kuldotha Forgemaster",
+          "sacrifice": [
+            "Gear",
+            "Cog",
+            "Relic"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Big Engine"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Big Engine"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Big Engine",
+            "Kuldotha Forgemaster"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Cog",
+            "Gear",
+            "Relic"
+          ]
+        },
+        {
+          "event": "GameEventShuffle"
+        },
+        {
+          "seat": 0,
+          "tapped": "Kuldotha Forgemaster"
+        }
+      ]
+    },
+    {
+      "name": "It may sacrifice itself as one of the three: the Gear, the Cog and the Forgemaster",
+      "library": [
+        "Bear",
+        "Big Engine"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Cog",
+            "Gear",
+            "Kuldotha Forgemaster"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Kuldotha Forgemaster",
+          "sacrifice": [
+            "Gear",
+            "Cog",
+            "Kuldotha Forgemaster"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Big Engine"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Big Engine"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Cog",
+            "Gear",
+            "Kuldotha Forgemaster"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Two artifacts besides itself would be three, but not two in all: with only the Gear beside it, not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Gear",
+            "Kuldotha Forgemaster"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Kuldotha Forgemaster"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "Summoning sick, its {T} cannot be paid",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Kuldotha Forgemaster"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Cog",
+            "Gear",
+            "Relic",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Kuldotha Forgemaster"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Kuldotha Forgemaster"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "A search for an artifact may find none: nothing enters, the library still shuffled",
+      "library": [
+        "Bear",
+        "Bear"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Cog",
+            "Gear",
+            "Kuldotha Forgemaster",
+            "Relic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Kuldotha Forgemaster",
+          "sacrifice": [
+            "Gear",
+            "Cog",
+            "Relic"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Kuldotha Forgemaster"
+          ]
+        },
+        {
+          "event": "GameEventShuffle"
+        }
+      ]
+    },
+    {
+      "name": "Cast offered from untapped lands with an empty pool",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Kuldotha Forgemaster"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Kuldotha Forgemaster"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Kuldotha Forgemaster"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Kuldotha Forgemaster",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ]
+    }
+  ]
+}
