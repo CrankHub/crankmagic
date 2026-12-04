@@ -152,6 +152,7 @@ export function attach(state, params, context) {
  * creature and only as a sorcery." Attached to nothing as it resolves, it does nothing.
  */
 export function unattach(state, params, context) {
+  if (Array.isArray(params.targets)) return unattachEach(state, params, context);
   const sourceId = params.source ?? context.source;
   const source = sourceId === null || sourceId === undefined ? null : state.objects[sourceId];
   if (!source || source.zone !== "battlefield" || source.attachedTo === null || source.attachedTo === undefined) return [];
@@ -160,6 +161,17 @@ export function unattach(state, params, context) {
   source.attachedTo = null;
   /* Off what (`from`): "whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; rules/trigger.mjs). */
   return [event("GameEventCardAttachment", state, {card: cardRef(state, sourceId), attachedTo: null, ...(host ? {from: cardRef(state, host.id)} : {})})];
+}
+
+/* "{W}: YOU MAY UNATTACH AN EQUIPMENT FROM A CREATURE YOU CONTROL. IF YOU DO, TAP THAT CREATURE" (Akiri, Fearless Voyager; rules
+   wave RW-1, ROB-603; CR 701.3d): `targets`, the Equipment or Auras chosen before it, each unattached as a source is above --
+   and `remember: "from"`, what each was attached to, for "that creature" (CR 608.2h). One attached to nothing is not
+   unattached, and remembers nothing. */
+function unattachEach(state, params, context) {
+  const from = params.targets.map((id) => (state.objects[id]?.zone === "battlefield" ? state.objects[id].attachedTo ?? null : null)).filter((id) => id !== null);
+  const events = params.targets.flatMap((id) => unattach(state, {source: id}, context));
+  if (params.remember === "from") context.remembered = from.filter((id) => state.objects[id]?.zone === "battlefield");
+  return events;
 }
 
 /* AN AURA THAT ENTERS WITHOUT BEING CAST (CR 303.4f, batch 70): a token copy of an Aura (Yenna, Redtooth Regent), an Aura
@@ -970,6 +982,10 @@ export function effectUntil(state, params, context) {
        a rule changed, not a characteristic, CR 611.2c) -- read where attackers are declared (rules/statics.mjs,
        mustAttackPlaneswalkers; rules/combat.mjs). Over as that player's next turn ends (`their-next-end`, rules/turn.mjs). */
     ...(params.rule === "attacks-planeswalker" ? {planeswalker: context.source ?? null} : {}),
+    /* "Up to one target creature blocks it this combat if able" (Fighter Class; rules wave RW-1, ROB-590; CR 509.1c): a requirement
+       on the creatures it affects, to block `blocking` (bound as it resolves: "it", the attacker the trigger is about) --
+       `thisCombat`, in the combat under way alone. Read where blockers are declared (rules/combat.mjs, blockerRequirements). */
+    ...(params.rule === "must-block" ? {blocking: [...(params.blocking ?? [])], ...(params.thisCombat === true ? {combat: state.combatsThisTurn ?? 0} : {})} : {}),
     /* A PREVENTION SHIELD OF A PLAYER'S (CR 615; rules/replacement.mjs, preventionsFor): "prevent all combat damage that would
        be dealt to you this turn" (Inkshield) -- `who`, the players it shields -- "the next time a source of your choice
        would deal damage to you this turn" (Deflecting Palm) -- `from`, the sources chosen (CR 609.7a), and `next`, used up

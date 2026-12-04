@@ -38,7 +38,7 @@ import {targetRefs, SHARES} from "./bind.mjs";
 import {LAYERS} from "../rules/layers.mjs";
 import {STATIC_RULES, CANT_ATTACK_DEFENDERS} from "../rules/statics.mjs";
 import {amountProblems, AMOUNT_PARAMS, isCounted} from "./amount.mjs";
-import {conditionProblems, asksFirstResolution} from "./condition.mjs";
+import {conditionProblems, asksFirstResolution, asksNthResolution} from "./condition.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
 import {parseManaCost} from "../rules/mana.mjs";
 import {CONTROL_DURATIONS} from "./effects/permanents.mjs";
@@ -623,6 +623,10 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
   if ((ability.condition && typeof ability.condition === "object" && "firstResolution" in ability.condition)
     || (!["triggered", "activated"].includes(ability.kind) && asksFirstResolution(ability.effects)))
     errors.push({path, message: "firstResolution is asked of a triggered or activated ability's effect as it resolves"});
+  /* And "the second time this ability has resolved this turn" (`nthResolution`; Nissa, Resurgent Animist; ROB-595): the same. */
+  if ((ability.condition && typeof ability.condition === "object" && "nthResolution" in ability.condition)
+    || (!["triggered", "activated"].includes(ability.kind) && asksNthResolution(ability.effects)))
+    errors.push({path, message: "nthResolution is asked of a triggered or activated ability's effect as it resolves"});
 
   /* "X damage divided as you choose among any number of target creatures" (Monstrous Onslaught; CR 601.2d; rules/actions.mjs,
      dividedOf): a spell's `divided`, `{target, total}` -- a counted target of its own, the total a number or counted as it is

@@ -67,6 +67,9 @@ function wardCost(cost) {
    Taker's "during your turn", on spells and on abilities that cost more. */
 const RULES_READING_A_CONDITION = ["alternative-cost", "spells-cost-less", "triggers-again", "cant-cast", "attack-tax", "doesnt-untap", "cast-without-paying",
   "spells-cost-more", "abilities-cost-more",
+  /* "Equip abilities you activate cost {2} less to activate" at a Class level (Fighter Class, CR 716.2a; rules/statics.mjs,
+     equipCostReduction asks the condition). ROB-590's card. */
+  "equip-costs-less",
   /* Archangel of Tithes: "as long as this creature is attacking", a block tax (rules/statics.mjs, blockTax). */
   "block-tax",
   /* "Twice that many ... instead" at a Class level (Innkeeper's Talent, CR 716.2a; rules/statics.mjs, countersPlaced). */
@@ -219,13 +222,19 @@ const STEPS = ["UPKEEP", "DRAW", "MAIN1", "COMBAT_BEGIN", "COMBAT_END", "MAIN2",
 const damageDealt = (t) => (t.to === "self" ? {on: "GameEventCardDamaged", to: "self", ...(t.combat ? {combat: true} : {})}
     /* "Whenever a Dragon you control is dealt damage", "whenever a creature is dealt damage", "whenever enchanted creature
        is dealt damage": `to` "creature" (`filter` what was dealt it) or "enchanted"; about the creature dealt it. */
-    : t.to === "creature" || t.to === "enchanted" ? {on: "GameEventCardDamaged", to: t.to, ...(t.filter ? {filter: t.filter} : {}), ...(t.combat ? {combat: true} : {})}
+    : t.to === "creature" || t.to === "enchanted" ? {on: "GameEventCardDamaged", to: t.to, ...(t.filter ? {filter: t.filter} : {}), ...(t.combat ? {combat: true} : {}),
+      /* "Whenever THIS CREATURE deals combat damage to a creature, exile that creature" (Kaldra Compleat's grant; rules wave
+         RW-1, ROB-610; CR 510.2, 603.2): `who: "self"`, the source of the damage the ability's own holder (rules/trigger.mjs). */
+      ...(t.to === "creature" && t.who === "self" ? {dealtBy: "self"} : {})}
     /* "Whenever a creature deals combat damage to you" (Strixhaven Stadium): `to: "you"`, this ability's controller. */
     : ARRIVALS.includes(t.who ?? "self") && ["player", "opponent", "you", "anything"].includes(t.to ?? "player")
     ? {on: "GameEventPlayerDamaged", who: t.who ?? "self", to: t.to ?? "player", ...(t.combat ? {combat: true} : {}), ...(t.noncombat ? {noncombat: true} : {}), ...(t.sourceYours ? {sourceYours: true} : {}), ...(t.filter ? {filter: t.filter} : {}),
       /* "Deals combat damage to a player or planeswalker" (Grateful Apparition): damage dealt to a planeswalker counts
          too, about its controller (rules/trigger.mjs). */
       ...(t.planeswalkers === true ? {planeswalkers: true} : {}),
+      /* "Deals combat damage to a player or battle" (Deeproot Wayfinder; rules wave RW-1, ROB-583; CR 510.1c, 310.6): damage
+         dealt to a battle counts too, about its protector (rules/trigger.mjs). */
+      ...(t.battles === true ? {battles: true} : {}),
       /* "Whenever one or more creatures deal combat damage to you while you're the monarch" (Tamiyo, Upriser Crowned; CR
          725): `monarch: "you"`, read as the damage is dealt (rules/trigger.mjs) -- on damage to you alone. */
       ...(t.monarch === "you" && t.to === "you" ? {monarch: "you"} : {})} : null);
@@ -237,6 +246,9 @@ const damageDealt = (t) => (t.to === "self" ? {on: "GameEventCardDamaged", to: "
 const EXILED_FROM = Object.freeze({library: "Library", graveyard: "Graveyard"});
 const exiledFrom = (t) => (t.from.length > 0 && t.from.every((zone) => EXILED_FROM[zone]) && ["you", "opponent", "any"].includes(t.owner ?? "you") && !t.filter && t.who === undefined
   ? {on: "GameEventCardChangeZone", to: "Exile", fromZones: t.from.map((zone) => EXILED_FROM[zone]), owner: t.owner ?? "you"} : null);
+
+/* A set of ordinals ("your first or second card each turn"; ROB-591): two or more, each a whole number from the first on. */
+const nthAmong = (n) => Array.isArray(n) && n.length >= 2 && n.every((k) => Number.isInteger(k) && k >= 1);
 
 const TRIGGERS = {
   /* "When this enters", "whenever another creature enters", "whenever a creature you control enters": `filter` is the
@@ -365,6 +377,10 @@ const TRIGGERS = {
      creature is activated" (Illusionist's Bracers; `of: "equipped"`, by anyone): the creature this Equipment is attached to
      its source. About the source, the activator and the ability itself (rules/trigger.mjs), for "copy that ability". */
   "ability activated": (t) => ({on: "GameEventSpellAbilityCast", abilityActivated: true, activator: t.activator ?? "you",
+    /* "Whenever an opponent activates an ability of a creature or land that isn't a mana ability" (Runic Armasaur; rules wave
+       RW-1, ROB-613; CR 602.2, 605.3a): `source`, a card selector of the ability's source as it was activated -- wherever it
+       is, a cycled card's too (rules/trigger.mjs). */
+    ...(t.source && typeof t.source === "object" ? {source: t.source} : {}),
     ...(t.of === "equipped" ? {of: "equipped"} : {})}),
   /* "Whenever you attack" (CR 508.1): the attack as a whole, once, about the attacking player; "whenever you attack a player"
      (`each: "defender"`): once for each player attacked; "with two or more creatures" (`atLeast`); "if none of those
@@ -433,9 +449,13 @@ const TRIGGERS = {
   "damage dealt once": (t) => { const once = damageDealt(t); return once ? {...once, batch: true} : null; },
   /* "Whenever you draw a card", "whenever an opponent draws a card" (CR 121.1): `drawer`. */
   /* "Except the first one they draw in each of their draw steps" (Orcish Bowmasters, wave 4b): `exceptFirstInDrawStep`. */
-  drawn: (t) => (t.nthThisTurn === undefined || (Number.isInteger(t.nthThisTurn) && t.nthThisTurn >= 1)) && [undefined, true].includes(t.exceptFirstInDrawStep)
+  /* "Whenever you draw your first or second card each turn" (Lady Octopus, Inspired Inventor; rules wave RW-1, ROB-591):
+     `nthThisTurn` a set of ordinals, each at least the first, compiled to `nthAmong` (rules/trigger.mjs). */
+  drawn: (t) => (t.nthThisTurn === undefined || (Number.isInteger(t.nthThisTurn) && t.nthThisTurn >= 1)
+      || nthAmong(t.nthThisTurn)) && [undefined, true].includes(t.exceptFirstInDrawStep)
     ? {on: "GameEventCardChangeZone", from: "Library", to: "Hand", drawn: true, drawer: t.drawer ?? "you",
-      ...(t.nthThisTurn !== undefined ? {nthThisTurn: t.nthThisTurn} : {}), ...(t.exceptFirstInDrawStep ? {exceptFirstInDrawStep: true} : {})} : null,
+      ...(Number.isInteger(t.nthThisTurn) ? {nthThisTurn: t.nthThisTurn} : {}),
+      ...(nthAmong(t.nthThisTurn) ? {nthAmong: [...new Set(t.nthThisTurn)].sort((a, b) => a - b)} : {}), ...(t.exceptFirstInDrawStep ? {exceptFirstInDrawStep: true} : {})} : null,
   /* "Whenever you gain life" (CR 119.9): `gainer` you, opponent or any. */
   "life gained": (t) => ({on: "GameEventPlayerLivesChanged", gainer: t.gainer ?? "you", ...(t.firstThisTurn === true ? {firstThisTurn: true} : {})}),
   /* "Whenever an opponent loses life", "whenever you lose life" (CR 119.3, batch 78): `loser` you, opponent or any; about

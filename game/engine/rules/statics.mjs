@@ -1533,6 +1533,8 @@ export function equipCostReduction(state, player, targets) {
     for (const ability of abilitiesOf(state, holderId)) {
       if (ability.kind !== "static" || ability.rule !== "equip-costs-less") continue;
       const context = {controller: player, source: holderId};
+      /* At a Class level (Fighter Class's level 2, CR 716.2a; ROB-590's card): had only once the Class is that level. */
+      if (!conditionHolds(state, ability.condition, context)) continue;
       if (targetsFit(state, ability.affects, targets, context)) total += amountOf(state, ability.amount ?? 0, context);
     }
   }

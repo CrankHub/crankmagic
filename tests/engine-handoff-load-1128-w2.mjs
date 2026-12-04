@@ -28,20 +28,15 @@ const LANES = Object.freeze({"W2-S01": 24, "W2-S02": 24, "W2-S03": 25, "W2-S04":
 
 /* ---- the cards stopped on, each with its tier and the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
-  "Deeproot Wayfinder": {tier: "T3", rule: "a combat damage trigger on dealing damage \"to a player or battle\" (CR 510.1c)"},
   "Liliana of the Veil": {tier: "T3", rule: "a player's permanents separated into two piles (CR 700.3)"},
   "Tamiyo, Collector of Tales": {tier: "T3", rule: "naming a card (CR 201.3), and a static stopping opponents making you discard or sacrifice"},
-  "Fighter Class": {tier: "T3", rule: "a target creature that must block this turn (CR 509.1c)"},
-  "Lady Octopus, Inspired Inventor": {tier: "T3", rule: "nthThisTurn over a set (\"your first or second card\")"},
   "Karn Liberated": {tier: "T3", rule: "restarting the game (CR 726)"},
   "Neoform": {tier: "T3", rule: "a search for mana value exactly an amount, the card found entering with an extra +1/+1 counter (CR 122.6)"},
   "We Say Thee Nay!": {tier: "T3", rule: "teamwork: tapping creatures with total power N as a cost, and \"cast using teamwork\""},
   "Protean Hulk": {tier: "T4", rule: "chooseCard within a total mana value budget"},
   "Ajani, Mentor of Heroes": {tier: "T4", rule: "counters divided among targets as an ability is activated (CR 601.2d, 602.2b)"},
-  "Nissa, Resurgent Animist": {tier: "T4", rule: "\"the second time this ability has resolved this turn\", and digUntil's rest to the bottom at random"},
   "Necromancy": {tier: "T4", rule: "an instant-speed cast remembered, a sacrifice at the next cleanup (CR 514.3a), an enchantment becoming an Aura"},
   /* Batch 2b (W2-S06 to S10). */
-  "Akiri, Fearless Voyager": {tier: "T3", rule: "\"whenever you attack a player with one or more equipped creatures\", once for each player (CR 508.3e)"},
   "Klauth, Unrivaled Ancient": {tier: "T3", rule: "mana in any combination of colors that lasts until end of turn, added as a trigger resolves (CR 106.4)"},
   "Dragonlord Atarka": {tier: "T3", rule: "a trigger's damage divided among its targets as it goes on the stack (CR 603.3d, 601.2d)"},
   "Forge Anew": {tier: "T3", rule: "equip at instant speed in your turn, and {0} for the first equip each turn (CR 702.6a, 118.9)"},
@@ -51,14 +46,12 @@ const STOPPED = Object.freeze({
   "Urza's Ruinous Blast": {tier: "T3", rule: "the legendary sorcery's casting restriction (CR 205.4e)"},
   "Magma Opus": {tier: "T3", rule: "damage divided among any targets, players included (CR 601.2d)"},
   "Bruenor Battlehammer": {tier: "T3", rule: "{0} for the first equip each turn (CR 118.9, 702.6a)"},
-  "Kaldra Compleat": {tier: "T3", rule: "a granted \"deals combat damage to a creature\" trigger with a source check (CR 510.2, 603.2)"},
   "Skirge Familiar": {tier: "T3", rule: "a mana ability with a discard cost (CR 605.1a, 605.3a)"},
   "Coat of Arms": {tier: "T4", rule: "a layer-7 amount counted for each affected creature (CR 613.4c)"},
   "Oswald Fiddlebender": {tier: "T4", rule: "\"1 plus the sacrificed artifact's mana value\" in a search (manaValue.exactly with a cost's last-known value)"},
   "Birthing Pod": {tier: "T4", rule: "\"1 plus the sacrificed creature's mana value\" in a search (manaValue.exactly with a cost's last-known value)"},
   "Urza's Bauble": {tier: "T4", rule: "a card at random in a target player's hand, looked at by the looker alone"},
   "Kodama of the East Tree": {tier: "T4", rule: "\"wasn't put onto the battlefield with this ability\": a permanent's entry provenance (CR 603.6a)"},
-  "Runic Armasaur": {tier: "T4", rule: "an \"ability activated\" trigger filtered by the ability's source"},
 });
 
 /* ---- the list: every group's cards, each name once, every one in the oracle data ---- */
