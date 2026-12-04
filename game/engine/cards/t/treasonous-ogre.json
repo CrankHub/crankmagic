@@ -1,0 +1,51 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Treasonous Ogre",
+    "oracleId": "826d4279-1576-4898-a1c2-26fd547fb0d0",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Ogre",
+      "Shaman"
+    ],
+    "manaCost": "{3}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "Dethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)\nPay 3 life: Add {R}.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Dethrone",
+      "keyword": "dethrone"
+    },
+    {
+      "kind": "activated",
+      "text": "Pay 3 life: Add {R}.",
+      "cost": [
+        {
+          "atom": "payLife",
+          "amount": 3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "R": 1
+          }
+        }
+      ],
+      "mana": true
+    }
+  ]
+}
