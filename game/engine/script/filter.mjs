@@ -74,6 +74,8 @@ export const SELECTOR_KEYS = Object.freeze([
   "otherThan", "sharesCreatureTypeWith",
   /* "Each equipped creature" (Hemlock Vial). */
   "equipped",
+  /* "Creatures you control that are enchanted or equipped" (Halvar, God of Battle; card load 1128 W2-S03): an Aura attached to it. */
+  "enchanted",
   /* "Each with power greater than its base power" (Kutzil, Malamet Exemplar; CR 208.4b). */
   "powerAboveBase",
   /* "Cards in your hand drawn this turn" (Sylvan Library; CR 121.1). */
@@ -150,6 +152,11 @@ const LAST_KNOWN_KEYS = ["what", "types", "subtypes", "supertypes", "nonTypes", 
   /* `manaValue` (Vindictive Triumph: "if that permanent's mana value was 3 or less"): its mana value as it last existed, at most
      `max` (rules/layers.mjs, lastKnown). */
   "manaValue",
+  /* `owner` (Nim Deathmantle: "whenever a nontoken creature is put into YOUR graveyard from the battlefield", W2-S01; Nether
+     Traitor: "whenever another creature is put into your graveyard from the battlefield", W2-S04; card load 1128): whose card
+     it was -- a card goes to its owner's graveyard (CR 404.2, 400.3), its owner never changes (CR 108.3), read as it last
+     existed (CR 603.10a). */
+  "owner",
   "keywords", "counters", "colors"];
 export function matchesLastKnown(selector, lki, context = {}) {
   if (!lki) return false;
@@ -167,6 +174,8 @@ export function matchesLastKnown(selector, lki, context = {}) {
   if (s.supertypes && !s.supertypes.every((t) => (lki.supertypes ?? []).includes(t))) return false;
   if (s.controller === "you" && lki.controller !== context.controller) return false;
   if (s.controller === "opponent" && lki.controller === context.controller) return false;
+  if (s.owner === "you" && lki.owner !== context.controller) return false;
+  if (s.owner === "opponent" && lki.owner === context.controller) return false;
   if (s.token !== undefined && (lki.token === true) !== s.token) return false;
   if (s.attacking !== undefined) {
     if (s.attacking !== true) throw new Error("A filter on something that has left the battlefield can say attacking: true -- it was attacking as it left");
@@ -271,6 +280,12 @@ function assertGrammar(selector) {
   /* A mana value's most may be an amount counted (Betor): one of the amount grammar's (script/amount.mjs). */
   const most = selector.manaValue?.max;
   if (most !== null && typeof most === "object" && amountProblems(most).length) throw new Error(`A selector's manaValue.max: ${amountProblems(most).join("; ")}`);
+  /* And its least (Mizzix of the Izmagnus). */
+  const least = selector.manaValue?.min;
+  if (least !== null && typeof least === "object" && amountProblems(least).length) throw new Error(`A selector's manaValue.min: ${amountProblems(least).join("; ")}`);
+  /* And exactly that (Blast Zone): an amount too. */
+  const exactly = selector.manaValue?.exactly;
+  if (exactly !== null && typeof exactly === "object" && amountProblems(exactly).length) throw new Error(`A selector's manaValue.exactly: ${amountProblems(exactly).join("; ")}`);
   /* Odd or even: named, or the quality its permanent chose ("$chosen"; none chosen yet, NONE_CHOSEN). */
   if (selector.manaValue?.parity !== undefined && !["Odd", "Even", "$chosen", NONE_CHOSEN].includes(selector.manaValue.parity))
     throw new Error("A selector's manaValue.parity is \"Odd\", \"Even\" or \"$chosen\", the quality its permanent chose");
@@ -310,6 +325,14 @@ function assertGrammar(selector) {
   for (const key of ["otherThan", "sharesCreatureTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
+  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error("A selector's enchanted is true: an Aura is attached to it");
+  /* "Target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): "it" (a layer-7 amount's object), or
+     a selector of the permanent it is attached to. */
+  if (selector.attachedTo !== undefined && selector.attachedTo !== "it") {
+    if (!selector.attachedTo || typeof selector.attachedTo !== "object" || Array.isArray(selector.attachedTo))
+      throw new Error("A selector's attachedTo is \"it\", or a selector of the permanent it is attached to");
+    compileSelector({...selector.attachedTo, what: "permanent"});
+  }
   if (selector.powerAboveBase !== undefined && selector.powerAboveBase !== true) throw new Error("A selector's powerAboveBase is true: its power greater than its base power");
   if (selector.prepared !== undefined && typeof selector.prepared !== "boolean") throw new Error("A selector's prepared is true or false: whether the permanent is prepared (CR 722.3)");
   /* "With power less than this creature's power" (mentor, CR 702.134a): `power.lessThan` "self". */
@@ -363,13 +386,19 @@ function matchesManaValue(state, id, rule, context = {}) {
   const x = state.objects[id]?.zone === "stack" ? state.stack.find(e => e.objectId === id)?.x ?? 0 : 0;
   const value = cost ? manaValue(parseManaCost(cost), {x}) : 0;
   /* "With mana value X" (Likeness Looter): the X paid, as it is targeted and as it resolves. */
+  /* "Equal to the number of charge counters on this land" (Blast Zone; card load 1128 W2-S05): an amount counted as the selector is
+     asked (script/amount.mjs) -- its source as it last was, sacrificed as the cost (CR 608.2h). */
+  if (rule.exactly !== null && typeof rule.exactly === "object") return value === amountOf(state, rule.exactly, context);
   if (rule.exactly !== undefined) return value === (rule.exactly === "X" ? context.x ?? 0 : rule.exactly);
   /* "With even mana values" (Void Winnower): zero is even. */
   if (rule.even !== undefined && (value % 2 === 0) !== rule.even) return false;
   /* "A spell with mana value of the chosen quality" (Gollum, Riddle Master): "Odd" or "Even" as its permanent chose as it
      entered (`parity: "$chosen"`, script/chosen.mjs) -- zero is even; before anything is chosen, none. */
   if (rule.parity !== undefined && rule.parity !== (value % 2 === 0 ? "Even" : "Odd")) return false;
-  if (rule.min !== undefined && value < rule.min) return false;
+  /* "With mana value greater than the number of experience counters you have" (Mizzix of the Izmagnus): a least counted as the
+     selector is asked (script/amount.mjs), as the most may be. */
+  const least = rule.min !== null && typeof rule.min === "object" ? amountOf(state, rule.min, context) : rule.min;
+  if (rule.min !== undefined && value < least) return false;
   /* "With mana value X or less" (Rally the Ancestors): the X paid, as `exactly` reads it. "Less than or equal to the amount
      of life you lost this turn" (Betor, Ancestor's Voice): an amount counted as the selector is asked (script/amount.mjs) --
      as the target is chosen, and again as it resolves (CR 608.2b). */
@@ -527,6 +556,12 @@ export function compileSelector(selector) {
     /* "Equipped creature gets +X/+0, where X is that artifact's mana value" (Bludgeon Brawl): attached to "it", the creature
        the amount is counted for -- none, and nothing is. */
     if (selector.attachedTo === "it" && (context.affected === undefined || context.affected === null || state.objects[id]?.attachedTo !== context.affected)) return false;
+    /* "Attached to a creature you control" (Halvar, God of Battle; CR 301.5, 303.4): the permanent it is attached to, as it now is. */
+    if (selector.attachedTo && typeof selector.attachedTo === "object") {
+      const host = state.objects[id]?.attachedTo;
+      if (host === null || host === undefined || state.objects[host]?.zone !== "battlefield"
+        || !compileSelector({...selector.attachedTo, what: "permanent"})(state, host, context)) return false;
+    }
     /* An ability of the source's applies to it now (CR 613.6): "each noncreature, non-Equipment artifact is an Equipment"
        (Bludgeon Brawl) -- the artifacts it made so, not those printed Equipment. */
     if (selector.affectedBy === "self" && !partsApplied(state, id).some((part) => part.startsWith(`${context.source}|`))) return false;
@@ -644,6 +679,8 @@ export function compileSelector(selector) {
     /* "Each equipped creature" (Hemlock Vial; CR 301.5a): an Equipment attached to it -- an Aura is not one -- and still there:
        one that has left the battlefield is a new object, the old one gone (CR 400.7). */
     if (selector.equipped === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Equipment"))) return false;
+    /* "Enchanted" (Halvar, God of Battle; CR 303.4): an Aura attached to it, whoever controls the Aura. */
+    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
     /* "Permanents you don't own" (Agent of Treachery): whose it is, not who controls it (CR 108.3). */
     if (Number.isInteger(selector.owner) && object.owner !== selector.owner) return false;
     if (selector.owner === "you" && object.owner !== chooser) return false;
@@ -779,9 +816,12 @@ export function selectMatching(state, selector, context = {}) {
   /* Abilities on the stack, by their entries' stack ids, from the bottom of the stack up. */
   if (what === "ability") return state.stack.map((e) => e.stackId).filter((id) => match(state, id, context));
 
-  const zone = selector.zone ?? DEFAULT_ZONE[what];
-  const candidates = zone === "battlefield" || zone === "stack" || zone === "exile"
+  /* "From your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable's emblem; CR 400.1): a
+     choice whose alternatives each name a zone is looked for in each of those zones, every alternative held to its own. */
+  const zones = selector.zone === undefined && Array.isArray(selector.anyOf) && selector.anyOf.some((one) => one?.zone !== undefined)
+    ? [...new Set(selector.anyOf.map((one) => one?.zone ?? DEFAULT_ZONE[what]))] : [selector.zone ?? DEFAULT_ZONE[what]];
+  const candidates = zones.flatMap((zone) => (zone === "battlefield" || zone === "stack" || zone === "exile"
     ? state.zones[zone]
-    : state.zones[zone].flat();
+    : state.zones[zone].flat()));
   return candidates.filter((id) => match(state, id, context));
 }

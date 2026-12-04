@@ -1,0 +1,436 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Vivien Reid",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}"
+    },
+    "Charm": {
+      "types": [
+        "Enchantment"
+      ],
+      "manaCost": "{1}{W}"
+    },
+    "Test Opt": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{U}",
+      "colors": [
+        "U"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Draw a card.",
+        "effects": [
+          {
+            "effect": "draw",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "Bird": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bird"
+      ],
+      "manaCost": "{1}{U}",
+      "colors": [
+        "U"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "keywords": [
+        "Flying"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands (the table's way): Vivien enters with 5 loyalty; offered +1 (nothing for -3 to target)",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Vivien Reid"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Vivien Reid"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Vivien Reid"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vivien Reid",
+            "counter": "loyalty",
+            "count": 5
+          }
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Vivien Reid"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "+1: of the top four, Rob reveals the Bear into his hand; the rest go to the bottom",
+      "library": [
+        "Test Opt",
+        "Bear",
+        "Relic",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vivien Reid"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vivien Reid",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Bear",
+                  "Forest"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Bear"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vivien Reid",
+            "counter": "loyalty",
+            "count": 6
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 19
+        }
+      ]
+    },
+    {
+      "name": "+1 \"you may\": Rob takes none",
+      "library": [
+        "Test Opt",
+        "Bear",
+        "Relic",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vivien Reid"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vivien Reid",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": []
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vivien Reid",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "-3: Maya's Relic, Charm and flying Bird are targets; her Bear is not",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vivien Reid"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Relic",
+            "Charm",
+            "Bird"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Vivien Reid"
+              },
+              "count": 4,
+              "targets": [
+                [],
+                [
+                  "Bird"
+                ],
+                [
+                  "Charm"
+                ],
+                [
+                  "Relic"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Vivien Reid",
+          "ability": "a1",
+          "targets": [
+            {
+              "card": "Bird"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Bear",
+            "Relic",
+            "Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vivien Reid",
+            "counter": "loyalty",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "-8 after three +1s: an emblem; Rob's Bear is 4/4 with vigilance, trample and indestructible",
+      "library": [
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt",
+        "Test Opt"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vivien Reid",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vivien Reid",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Vivien Reid",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 5,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Vivien Reid",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 7,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Vivien Reid",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Bear",
+            "power": 4,
+            "toughness": 4
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Bear",
+            "has": [
+              "Vigilance",
+              "Trample",
+              "Indestructible"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "command",
+          "cards": [
+            "Vivien Reid emblem"
+          ]
+        }
+      ]
+    }
+  ]
+}

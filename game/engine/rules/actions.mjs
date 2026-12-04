@@ -1007,7 +1007,9 @@ export const costAtomBuilt = (atom) => (COST_ATOMS_BUILT.includes(atom?.atom) &&
   || (atom?.atom === "discard" && atom.self !== true)
   /* "Return a Forest you control to its owner's hand" (Quirion Ranger): which one is chosen as it is activated, like a
      sacrifice -- each its own offer. */
-  || (atom?.atom === "returnToHand" && Boolean(atom.selector) && typeof atom.selector === "object")
+  || (atom?.atom === "returnToHand" && Boolean(atom.selector) && typeof atom.selector === "object"
+    /* "Return two lands you control" (Multani): `count`, a whole number, one or more. */
+    && (atom.count === undefined || (Number.isInteger(atom.count) && atom.count >= 1)))
   /* "Put a -0/-1 counter on this creature" (Wall of Roots), "remove five +1/+1 counters from Ramos": counters on the
      source itself; a removal it cannot make, it cannot pay (CR 118.3). */
   || (["addCounters", "removeCounters"].includes(atom?.atom) && atom.self === true && typeof atom.counter === "string")
@@ -1708,6 +1710,8 @@ function manaOffers(state, player) {
       /* CR 302.6: a creature's {T} ability waits until it has been yours since your turn began, unless it has haste.
          A land is never sick; a land animated this turn is a creature, and is. */
       if (ability.tapSelf && sickForAbilities(state, id)) continue;
+      /* {Q}, the untap symbol (Pili-Pala; CR 107.6, 302.6): a cost only a tapped permanent pays, and not a summoning-sick creature. */
+      if (ability.untapSelf && (!object.tapped || sickForAbilities(state, id))) continue;
       /* "Activate only if you control a Swamp" (CR 602.5b): asked as it would be offered. */
       if (!conditionHolds(state, ability.condition, {controller: player, source: id})) continue;
       if (!manaAbilityPayment(state, player, ability)) continue;
@@ -1839,10 +1843,16 @@ const tapZone = (state, player, from, id, via = null) => ["hand", "command"].inc
    is tapped for as a card from the hand is -- unless the permission changes how it is paid: life instead (Bolas's Citadel),
    free, another cost in its place, mana of any type (Tinybones), or a cost besides (Exploration Broodship); those are paid as
    before. Only a match whose pod asks carries the key, so every game launched before offers, and replays, what it did. */
+/* A CARD'S OWN PERMISSION, TAPPED FOR TOO (`permittedTaps`; card load 1128 W2-S01): "you may cast this card from your graveyard"
+   (Gravecrawler, Squee, the Immortal) and retrace's "by discarding a land card in addition to paying its other costs" (Worm
+   Harvest; CR 702.81a) -- the card's own cast-self-from, when no other permission is what it is cast through, tapped for as a
+   card from the hand is (permittedTap, below). A land card retrace discards is a card in the hand, never a source the cast taps. */
+const selfCastFrom = (object, from) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "cast-self-from" && (a.zones ?? []).includes(from));
 const permittedTaps = (state) => state.permittedTaps === true && pooledTaps(state);
 function permittedTap(state, player, from, id, via) {
   if (!permittedTaps(state) || !["exile", "graveyard", "library"].includes(from)) return false;
   const ability = playPermission(state, player, id, "spell", via)?.ability;
+  if (!ability) return selfCastFrom(state.objects[id], from) !== undefined;
   return !!ability && ability.payLife === undefined && ability.free !== true && ability.manaInstead === undefined
     && ability.anyMana !== true && ability.additionalCost === undefined;
 }
@@ -2139,7 +2149,11 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
      (Exploration Broodship; CR 601.2b, 601.2f). */
   /* "You may pay 2 life ... those spells cost {W} less" (Defiler of Faith): each such permission the caster holds is a choice of
      theirs, the cast without it and the cast with it, its life added and its colored mana taken off (castCost, "{-W}"). */
-  let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
+  /* RETRACE (CR 702.81a; Worm Harvest, card load 1128 W2-S01): the card's own "you may cast this card from your graveyard by
+     discarding a land card in addition to paying its other costs" (cards/index.mjs, a cast-self-from with that cost) -- asked of
+     a cast through the card's own permission, not through another's. */
+  const selfFrom = permit ? undefined : selfCastFrom(object, from);
+  let variants = additionalVariants([...(selfFrom?.additionalCost ?? []), ...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
   if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
@@ -2583,7 +2597,9 @@ function abilityOffers(state, player, id, ability) {
     /* Ten of many permanents: one offer, the ten asked once it is taken (sacrificesLater). */
     const later = sacrificesLater(state, player, id, atom), among = countersAmongAtom(ability.cost);
     const fodder = later ? [null] : atom?.count === 0 ? [{sacrifice: []}] : atom ? discardSets(sacrificeChoices(state, player, id, atom.selector), atom.count ?? 1).map((s) => ({sacrifice: s}))
-      : back ? sacrificeChoices(state, player, id, back.selector).map((r) => ({returnToHand: r}))
+      /* "Return two lands you control to their owner's hand" (Multani, Yavimaya's Avatar; card load 1128 W2-S03; CR 602.2b):
+         each set of `count` of them, one offer each, as "sacrifice two" is; fewer, and it can't be activated (CR 118.3). */
+      : back ? discardSets(sacrificeChoices(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))
       /* "Discard a creature card" (Fauna Shaman): only a card its selector describes. */
       : toss ? discardSets(cardsIn(state, "hand", player).filter((c) => c !== id && (!toss.selector || compileSelector({...toss.selector, what: "card", zone: "hand"})(state, c, {controller: player, source: id}))),
         toss.count ?? 1).map((d) => ({discard: d}))
@@ -2614,6 +2630,7 @@ function abilityOffers(state, player, id, ability) {
           : costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card)
           : Array.isArray(costChoice.discard) ? costChoice.discard.map((c) => state.objects[c].card)
           : Array.isArray(costChoice.sacrifice) ? costChoice.sacrifice.map((c) => state.objects[c].card)
+          : Array.isArray(costChoice.returnToHand) ? costChoice.returnToHand.map((c) => state.objects[c].card)
           : costChoice.counter !== undefined ? [`a ${costChoice.counter} counter`]
           : [state.objects[costChoice.sacrifice ?? costChoice.returnToHand ?? costChoice.discard ?? costChoice.tap ?? costChoice.blight ?? costChoice.exile].card]} : {})}, ability,
         /* "With mana value X": the X of this offer (script/filter.mjs). */
@@ -3290,6 +3307,11 @@ function performOffered(state, player, action, during) {
       object.tapped = true;
       events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.objectId), tapped: true}));
     }
+    /* {Q} (Pili-Pala; CR 107.6, 605.3a): its source untapped as the cost is paid. */
+    if (ability.untapSelf) {
+      object.tapped = false;
+      events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.objectId), tapped: false}));
+    }
     /* And the creature its cost taps, the one chosen with the offer (manaTappers): tapped, not "tapped for mana" (CR 106.12). */
     if (ability.tapCreature && action.costChoice?.tap !== undefined) {
       state.objects[action.costChoice.tap].tapped = true;
@@ -3711,7 +3733,10 @@ function performOffered(state, player, action, during) {
       ...(attacked !== undefined ? {about: {player: attacked, ...(was.planeswalker !== undefined ? {planeswalker: was.planeswalker} : {})}} : {}),
       /* Station: "charge counters equal to the tapped creature's power" -- the creature it tapped is what it is about. */
       ...(action.costChoice?.tap !== undefined ? {about: {card: action.costChoice.tap}} : {}),
-      ...(action.x !== undefined ? {x: action.x} : {}), ...(leavesSelf && object.zone === "battlefield" ? {lastKnown: lastKnown(state, action.objectId)} : {})});
+      ...(action.x !== undefined ? {x: action.x} : {}), ...(leavesSelf && object.zone === "battlefield" ? {lastKnown: lastKnown(state, action.objectId)} : {}),
+      /* A card its cost discards from the hand, read as it last was there too: transmute's "a card with the same mana value as
+         this card" (Muddle the Mixture; card load 1128 W2-S05; CR 702.53a, 608.2h). */
+      ...(object.zone === "hand" && (ability.cost ?? []).some((a) => a.atom === "discard" && a.self === true) ? {lastKnown: lastKnown(state, action.objectId)} : {})});
     events.push(event("GameEventSpellAbilityCast", state, {
       card,
       sa: {isSpell: false, abilityId: entry.abilityId, stackId: entry.stackId, description: ability.text,
@@ -3755,7 +3780,9 @@ function performOffered(state, player, action, during) {
       if (atom.atom === "addCounters" || atom.atom === "removeCounters")
         payCounters(state, action.objectId, [{counter: atom.counter, count: atom.count === "X" ? action.x ?? 0 : atom.count ?? 1, put: atom.atom === "addCounters"}], player, events);
       /* "Return a Forest you control to its owner's hand": the one chosen with the offer. */
-      if (atom.atom === "returnToHand" && action.costChoice?.returnToHand !== undefined) moveOne(state, action.costChoice.returnToHand, "hand", events);
+      /* Or the set of them chosen ("return two lands", Multani), each moved in turn. */
+      if (atom.atom === "returnToHand" && action.costChoice?.returnToHand !== undefined)
+        for (const back of [].concat(action.costChoice.returnToHand)) moveOne(state, back, "hand", events);
       /* "Discard a card": the one chosen with the offer, a discard -- "whenever you discard a card" sees it. */
       /* Each card of "discard two cards" a discard of its own. */
       if (atom.atom === "discard" && atom.self !== true && action.costChoice?.discard !== undefined)

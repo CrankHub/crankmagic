@@ -126,6 +126,82 @@ Found outside the groups' rules and filed as their own issues, not fixed here: f
 at the table (W1-S02, W1-S04); `chooseCard` ignores selector keys beside `anyOf` (W1-S03); cast planning does not count
 triggered mana such as Nissa, Who Shakes the World's (W1-S01).
 
+## Wave 2 (ROB-558): batch 2a, W2-S01 to S05
+
+Wave 2 is the 257 Tier 3–4 cards, in ten groups integrated in two batches of five (ROB-558's notes allow it): 2a, W2-S01
+to S05, here; 2b, W2-S06 to S10, after. Each group branched from main `ad03b6e5` (Wave 1 at 94 of 94).
+`tests/engine-handoff-load-1128-w2.mjs` holds the groups integrated so far; 2b adds its lanes and its stopped cards to it.
+
+| | T3 | T4 | Total |
+| --- | ---: | ---: | ---: |
+| On the list (2a's five lanes, review included) | 91 | 33 | 124 |
+| Promoted from the compiler's candidates | 2 | 1 | 3 |
+| **Loaded** | **83** | **29** | **112** |
+| Stopped on | 8 | 4 | 12 |
+
+`--check-lane` on the merged tree: S01 23 of 24, S02 19 of 24, S03 21 of 25, S04 25 of 25, S05 24 of 26.
+
+| Group | Theme | Cards | Loaded | Stopped on | Branch |
+| --- | --- | ---: | ---: | --- | --- |
+| W2-S01 | graveyard & recursion; tokens | 24 | 23 | Deeproot Wayfinder | `claude/engine-load-1128-w2-s01` |
+| W2-S02 | planeswalkers & multi-face; graveyard | 24 | 19 | Liliana of the Veil; Tamiyo, Collector of Tales; Fighter Class; Lady Octopus, Inspired Inventor; Protean Hulk | `claude/engine-load-1128-w2-s02` |
+| W2-S03 | planeswalkers & multi-face; graveyard | 25 | 21 | Karn Liberated; Neoform; Ajani, Mentor of Heroes; Nissa, Resurgent Animist | `claude/engine-load-1128-w2-s03` |
+| W2-S04 | planeswalkers & multi-face; spells | 25 | 25 | — | `claude/engine-load-1128-w2-s04` |
+| W2-S05 | stack, copies, control; lands & mana | 26 (3 review) | 24 | We Say Thee Nay!; Necromancy | `claude/engine-load-1128-w2-s05` |
+
+Promoted after review (W2-S05): Mugato, Topiary Panther, Muddle the Mixture.
+
+### Wave 2a: what was built
+
+- **Retrace** as a card's own keyword (CR 702.81a; Worm Harvest; S01): a cast from its owner's graveyard with a land card
+  discarded besides (`cards/index.mjs`, `rules/actions.mjs`), beside the retrace Six grants (wave 4d). **Intimidate**
+  (CR 702.13b; Mikaeus, Nim Deathmantle; S01): `keywords/combat.mjs` and the blockers record. A dying card's **owner** in a
+  last-known filter (CR 400.3, 603.10a; Nim Deathmantle, Nether Traitor; `script/filter.mjs`): one key, kept once at merge.
+- **"If no spells were cast last turn" / "if a player cast two or more"** (CR 603.4, 701.27a; Duskwatch Recruiter; S02):
+  condition `spellsCastLastTurn`, each player's count kept as a turn ends (`rules/turn.mjs`, `script/condition.mjs`).
+  `cards/sentences.mjs`: a loyalty cost learned from another walker is the card's own (CR 606.4), and a layer is never a slot.
+- **Planeswalkers on the framework as it is** (S02, S03, S04): Sorin, Lord of Innistrad's emblem a layer-7c static from the
+  command zone (CR 114.4); Sarkhan, Fireblood's mana in any combination for Dragon spells (CR 106.6); Dack Fayden's emblem's
+  cast trigger keeping the objects its spell targets (`rules/trigger.mjs`); an emblem for each player named (Chandra; CR
+  114.2; `script/effects/permanents.mjs`). A cost returning two lands (Multani; CR 602.2b). An Aura returned with others
+  enchants none of them (CR 303.4f).
+- **Stack, control, mana** (S05): a mana ability paid with {Q} (CR 107.6; Pili-Pala); transmute's mana value read from the
+  card as it last was; council's dilemma voters kept and ranged over (CR 701.38; Expropriate), extra turns (CR 500.7); a
+  cast forbidden this turn for spells a selector fits (Ranger-Captain of Eos; CR 601.3); control for as long as you
+  control the source (CR 611.2b); "a trigger that targets only Zada" (`targetsOnly`); a mana value exactly an amount
+  (Blast Zone; `script/filter.mjs`).
+
+No new effect primitive; `vocabulary.mjs` gains the keywords `retrace` and `intimidate`.
+
+### Wave 2a: stopped on, and the rule each needs
+
+Each is in `docs/engine/gameplay-gaps-2026-10-21.md` §8 and filed in Linear as one issue per missing rule.
+
+| Card | Tier | The rule it needs |
+| --- | --- | --- |
+| Deeproot Wayfinder | T3 | Combat damage "to a player or battle" as a trigger (CR 510.1c) |
+| Liliana of the Veil | T3 | A player's permanents separated into two piles (CR 700.3) |
+| Tamiyo, Collector of Tales | T3 | Naming a card (CR 201.3); a static stopping opponents making you discard or sacrifice |
+| Fighter Class | T3 | A target creature that must block this turn (CR 509.1c) |
+| Lady Octopus, Inspired Inventor | T3 | `nthThisTurn` over a set ("your first or second card") |
+| Karn Liberated | T3 | Restarting the game (CR 726) |
+| Neoform | T3 | A search for mana value exactly an amount; the card entering with an extra +1/+1 counter (CR 122.6) |
+| We Say Thee Nay! | T3 | Teamwork: creatures with total power N tapped as a cost, "cast using teamwork" |
+| Protean Hulk | T4 | `chooseCard` within a total mana value budget |
+| Ajani, Mentor of Heroes | T4 | Counters divided among targets as an ability is activated (CR 601.2d, 602.2b) |
+| Nissa, Resurgent Animist | T4 | "The second time this ability has resolved this turn"; `digUntil`'s rest to the bottom at random |
+| Necromancy | T4 | An instant-speed cast remembered; a sacrifice at the next cleanup (CR 514.3a); an enchantment becoming an Aura |
+
+### Wave 2a: at integration, and outside the card lane
+
+- `script/filter.mjs`: S01 and S04 each added "owner" to the last-known keys; merged, both stayed and neither break could be
+  caught. One kept, S04's break re-anchored on it.
+- Roar of Reclamation (S05) had one scenario; a second added here, for a graveyard with no artifact card.
+- Outside the card files: `cards/sentences.mjs` (S02), `tools/library-engine-index.mjs` finds a double-faced card by its
+  front face (S02), `tests/engine-wave4b-j1.mjs` expects Animate Dead's attach to be refused (CR 701.3b; S03),
+  `tests/choice-cards.mjs` (S05), and `data/manifest.json` (the deck-intelligence lane's file, regenerated).
+- Known gap, filed: Swarm Intelligence copies nothing once the copied spell has left the stack (ROB-570).
+
 ## Proof
 
 See the pull request: the card checker, the generated files' checks, the wave's suite and each group's, the four breaks

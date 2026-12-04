@@ -217,7 +217,14 @@ function checkEffect(effect, path, errors) {
   /* "Can't cast spells with the same name as that creature" (Reflector Mage): which name, and whose -- both, or it forbids
      nothing it could say. */
   /* Or every spell (`allSpells`, Conduit of Worlds's "you can't cast additional spells this turn"), never beside a name. */
-  if (name === "effectUntil" && effect.rule === "cant-cast" && effect.fromAnywhereButHand === undefined && ((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined
+  /* Or the spells a selector fits: "your opponents can't cast noncreature spells this turn" (Ranger-Captain of Eos; card load 1128
+     W2-S05), never beside a name, allSpells or fromAnywhereButHand. */
+  if (name === "effectUntil" && effect.rule === "cant-cast" && effect.spells !== undefined) {
+    if (effect.named !== undefined || effect.allSpells !== undefined || effect.fromAnywhereButHand !== undefined || effect.who === undefined)
+      errors.push({path, message: "A cast forbidden for a while of the spells a selector fits (`spells`) names no name, allSpells or fromAnywhereButHand beside it, and the players (`who`)"});
+    checkSelector(effect.spells, `${path}.spells`, errors);
+  }
+  if (name === "effectUntil" && effect.spells === undefined && effect.rule === "cant-cast" && effect.fromAnywhereButHand === undefined && ((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined
     || (effect.allSpells !== undefined && effect.allSpells !== true)))
     errors.push({path, message: "A cast forbidden for a while names the spells (`named`) or forbids every one (`allSpells: true`), and the players (`who`)"});
   /* Or every spell from anywhere but a hand (`fromAnywhereButHand: true`, Avatar's Wrath), never beside a name or allSpells. */
@@ -228,6 +235,10 @@ function checkEffect(effect, path, errors) {
      resolves -- `targets`, and for this turn. */
   if (name === "effectUntil" && effect.rule === "exile-if-dies" && (effect.targets === undefined || (effect.until ?? "end-of-turn") !== "end-of-turn"))
     errors.push({path, message: "\"If it would die this turn, exile it instead\" names what it is about (`targets`), for this turn"});
+  /* "Exile that card instead of putting it into your graveyard as it resolves" (Feather, the Redeemed; rules/stack.mjs): about
+     the spell it names (`targets`), for as long as that spell is on the stack ("ever": it is used up as the spell leaves it). */
+  if (name === "effectUntil" && effect.rule === "exile-as-it-resolves" && (effect.targets === undefined || effect.until !== "ever"))
+    errors.push({path, message: "\"Exile that card instead of putting it into your graveyard as it resolves\" names the spell (`targets`), until \"ever\""});
   /* "Unless you pay {3}{W}{W}" (echo): a mana cost with its colors, `mana`, in place of a generic `amount`, never beside one. */
   if (name === "unlessPays" && effect.mana !== undefined) {
     let parsed = null;
@@ -365,6 +376,9 @@ function checkEffect(effect, path, errors) {
      itself, its Enchant from then on that creature alone. */
   if (effect.enchants !== undefined && !(name === "attach" && effect.enchants === true && effect.source === undefined))
     errors.push({path: `${path}.enchants`, message: "An Aura that enchants only what it attaches itself to is attach's `enchants: true`, with no other `source`"});
+  /* "Any number of them" (Genesis Wave; effects/asking.mjs): `take: "any"`, always with `upTo` -- none may be chosen. */
+  if (name === "dig" && typeof effect.take === "string" && !(effect.take === "any" && effect.upTo === true))
+    errors.push({path: `${path}.take`, message: "A dig takes a number of cards, or `take: \"any\"` with `upTo: true` for any number of them"});
   if (name === "dig" && effect.all !== undefined && !(effect.all === true && effect.selector !== undefined && effect.upTo === undefined && effect.take === undefined))
     errors.push({path: `${path}.all`, message: "Every card a selector fits, taken with nobody asked, is `all: true` beside a `selector`, with no `take` or `upTo`"});
   /* "Put up to one of them on top of your library" (Thassa's Oracle, wave 4c k2; effects/asking.mjs, digToTop): one card, kept

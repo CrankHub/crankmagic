@@ -70,6 +70,11 @@
  *                                      step (Leonardo, Leader in Blue)
  *   {duringStep: "COMBAT_DECLARE_ATTACKERS"}  the game is in that step, anyone's turn: "when this artifact enters during the
  *                                      declare attackers step" (Misleading Signpost; CR 508)
+ *   {spellsCastLastTurn: "none"}       "if no spells were cast last turn": no player cast a spell in the turn before this one
+ *                                      (rules/turn.mjs keeps each player's count as a turn ends) -- with no turn before it,
+ *                                      none were (Duskwatch Recruiter's transform, CR 701.27a)
+ *   {spellsCastLastTurn: "two by a player"}  "if a player cast two or more spells last turn": one player did (Krallenhorde
+ *                                      Howler's transform back)
  *   {monarch: "you"}                   "if you're the monarch" (CR 725; Ginger, Queen of Sweets): its controller is the
  *                                      monarch now (`state.monarch`, effects/resources.mjs) -- with no monarch in the game, nobody
  *                                      is (725.1)
@@ -150,6 +155,9 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
   "void", "sneak",
   /* "If you're the monarch" (CR 725). */
   "monarch",
+  /* The werewolves' "if no spells were cast last turn" and "if a player cast two or more spells last turn" (Duskwatch
+     Recruiter; card load 1128 W2-S02). */
+  "spellsCastLastTurn",
   /* Misleading Signpost's "when this artifact enters during the declare attackers step" (CR 508; precons B). */
   "duringStep",
   /* Nissa, Leyline Tamer's "if this is the first time this ability has resolved this turn". */
@@ -445,7 +453,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
        it of every derivation); "at most" stops one past. */
     let n = 0;
     for (const id of state.zones.battlefield) {
-      if (!matchesSelector(condition.present, state, id, {controller, source})) continue;
+      /* "Each opponent who doesn't control a legendary creature or planeswalker" (Nicol Bolas, Dragon-God; card load 1128 W2-S03):
+         a selector's "that player" is the one a repetition or trigger is about. */
+      if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {})})) continue;
       n += 1;
       if (condition.atMost === undefined ? n >= least : n > condition.atMost) break;
     }
@@ -477,6 +487,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
       /* "If you lose the flip, ... If you win the flip, ..." (Ral, Monsoon Mage; CR 705.2): the flips the flipCoin before it in
          this resolution won ({flipsWon}). */
       ...(flipsWon !== undefined ? {flipsWon} : {}),
+      /* "If that card's mana value is less than or equal to the number of experience counters you have" (Meren of Clan Nel Toth;
+         card load 1128 W2-S01): a target of the resolving ability, counted as it now is (script/amount.mjs, objectOf). */
+      ...(targets !== undefined ? {targets} : {}),
       ...(cast !== undefined ? {cast} : {})};
     const than = (v) => amountOf(state, v, counted);
     /* "If a land entered the battlefield under your control this turn and you control a prime number of lands" (Zimone): a
@@ -518,6 +531,15 @@ export function conditionHolds(state, condition, {controller, source = null, abo
      was promised to, whether or not they are still in the game -- or the permanent the trigger is its own was. */
   if (condition.giftPromised !== undefined
     && Number.isInteger(gift ?? (source !== null && source !== undefined ? state.objects[source]?.gift : undefined)) !== condition.giftPromised) return false;
+  /* "IF NO SPELLS WERE CAST LAST TURN" / "IF A PLAYER CAST TWO OR MORE SPELLS LAST TURN" (Duskwatch Recruiter // Krallenhorde
+     Howler; card load 1128 W2-S02): each player's spells in the turn before this one, as rules/turn.mjs kept them when it
+     ended -- the first turn has none before it, so none were cast. Asked as the upkeep trigger would trigger and again as it
+     resolves (CR 603.4), the same both times within a turn. */
+  if (condition.spellsCastLastTurn !== undefined) {
+    const counts = state.spellsLastTurn ?? [];
+    if (condition.spellsCastLastTurn === "none" && counts.some((n) => n > 0)) return false;
+    if (condition.spellsCastLastTurn === "two by a player" && !counts.some((n) => n >= 2)) return false;
+  }
   /* "If you're the monarch" (CR 725.1, 725.3): its controller holds the game's designation now. */
   if (condition.monarch === "you" && state.monarch !== controller) return false;
   /* "If an opponent is the monarch" (Queen Marchesa; CR 725.1, 725.3): some other player holds it now -- nobody does, and none is. */
@@ -673,6 +695,7 @@ export function conditionProblems(condition) {
   if ("void" in condition && condition.void !== true) problems.push("void is true");
   if ("sneak" in condition && condition.sneak !== true) problems.push("sneak is true");
   if ("duringStep" in condition && condition.duringStep !== "COMBAT_DECLARE_ATTACKERS") problems.push("duringStep is \"COMBAT_DECLARE_ATTACKERS\": the step the game is in");
+  if ("spellsCastLastTurn" in condition && !["none", "two by a player"].includes(condition.spellsCastLastTurn)) problems.push("spellsCastLastTurn is \"none\" (no spells were cast last turn) or \"two by a player\" (a player cast two or more)");
   if ("monarch" in condition && !["you", "opponent"].includes(condition.monarch)) problems.push("monarch is \"you\" (its controller is the monarch) or \"opponent\" (another player is)");
   if ("descended" in condition && condition.descended !== true) problems.push("descended is true: its controller descended this turn");
   if ("combatDamagedBy" in condition && !(typeof condition.combatDamagedBy?.named === "string" && Object.keys(condition.combatDamagedBy).length === 1))

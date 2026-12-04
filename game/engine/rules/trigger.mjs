@@ -263,7 +263,9 @@ function subjects(state, event, condition, sourceId, controller) {
     const aimedAt = (t, selector) => (selector.what === "player" ? t?.kind === "player" : t?.kind === "object" && Boolean(state.objects[t.id]))
       && matchesSelector(selector, state, t.id, {controller, source: sourceId});
     const fitsCast = (one) => (!one.filter || (state.objects[spell] && matchesSelector({...one.filter, what: "spell"}, state, spell, {controller, source: sourceId})))
-      && (!one.targets || aimed().some((t) => aimedAt(t, one.targets)));
+      && (!one.targets || aimed().some((t) => aimedAt(t, one.targets)))
+      /* "That targets only Zada" (Zada, Hedron Grinder; card load 1128 W2-S05): one target at least, and every one of them it. */
+      && (!one.targetsOnly || (aimed().length > 0 && aimed().every((t) => aimedAt(t, one.targetsOnly))));
     if (!fitsCast(condition)) return [];
     /* "Whenever you cast an Equipment spell or a spell that targets a creature you control" (Danitha, Sword of Hope): one of
        these, each a filter of the spell or of what it targets, or both. */
@@ -279,7 +281,11 @@ function subjects(state, event, condition, sourceId, controller) {
       if (condition.nthThisTurn && fitted.length !== condition.nthThisTurn) return [];
       if (condition.countBefore) return [{card: spell, player: caster, castBefore: Math.max(0, fitted.length - 1), ...spellWas(state, spell)}];
     }
-    return [{card: spell, player: caster, ...spellWas(state, spell)}];
+    /* "Gain control of THOSE permanents" (Dack Fayden's emblem; card load 1128 W2-S03; CR 601.2c): the objects the spell targets
+       as it was cast, for `targets: "those targets"` (script/bind.mjs) -- kept where the trigger asks what it targets; gainControl
+       takes only those still on the battlefield (effects/permanents.mjs). */
+    const aimedObjects = () => [...new Set(aimed().filter((t) => t?.kind === "object").map((t) => t.id))];
+    return [{card: spell, player: caster, ...spellWas(state, spell), ...(condition.targets ? {aimed: aimedObjects()} : {})}];
   }
   /* "WHENEVER THIS CREATURE BECOMES BLOCKED BY A CREATURE" (CR 509.3d): once for each creature that blocks it, about the
      blocker -- flanking's "by a creature without flanking" (CR 702.25a), the blocker as it is as blockers
@@ -1083,6 +1089,9 @@ export function collectTriggers(state, events) {
           if (done.has(about.card)) continue;
           done.add(about.card);
         }
+        /* "Whenever one or more nontoken creatures attack this turn" (Basri Ket's -2; `batch`, CR 603.2c): once for all this
+           action did, about all of them -- "that many" counts them (script/amount.mjs, thoseCards). */
+        if (d.on.batch === true && joined(d, about)) continue;
         state.pendingTriggers.push({
           abilityId: "delayed", text: d.text ?? "A delayed trigger", controller: d.controller,
           source: {cardId: d.source, name: d.source !== null ? state.objects[d.source]?.card ?? null : null}, cause: null, optional: false,
@@ -1090,6 +1099,7 @@ export function collectTriggers(state, events) {
           ...(about.card !== undefined || about.player !== undefined ? {about} : {}),
           script: {targets: [], effects: d.effects},
         });
+        if (d.on.batch === true) opened(d, about);
         /* Once, unless it is "whenever ... this turn"; "your next ... this turn" (`once`) is once, and gone at the turn's end. */
         if ((!d.thisTurn && !d.untilYourNextTurn) || d.once) { state.delayedTriggers = state.delayedTriggers.filter((other) => other !== d); break; }
       }

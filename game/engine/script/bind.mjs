@@ -433,6 +433,9 @@ function objectsOf(value, context) {
   if (value === "convoked") return [...(context.cast?.convoked ?? [])];
   /* "For each of them": everything a "one or more" trigger is about (trigger.mjs, `batch`). */
   if (value === "those cards") return (context.about?.cards ?? []).slice();
+  /* "Gain control of those permanents" (Dack Fayden's emblem): the permanents the spell a cast trigger is about targeted
+     (rules/trigger.mjs, `aimed`). */
+  if (value === "those targets") return (context.about?.aimed ?? []).slice();
   /* "Exile up to one target artifact you control and up to one target creature you control. Then return them" (Don & Leo,
      Problem Solvers; CR 608.2c): two targets moved by one instruction, a list of refs, every one exiled and then every one
      returned together (effects/zones.mjs, moveZone). One object chosen for both (CR 115.3) is moved once: moved, it is a new
@@ -563,6 +566,11 @@ export function bindEffect(effect, context, state = null) {
      creature's controller creates a 1/1 Myr" (Genesis Chamber): the controller of what the trigger is about. "Each opponent
      creates a 1/1 white Human creature token" (Slaughter Specialist; CR 111.2), "each opponent may create X ... tokens"
      (Tempt with Vengeance): "that player", the one a repetition is about (effects/index.mjs, repeatFor). */
+  /* "Choose a permanent owned by the voter" (Expropriate): a selector's owner, the player a repetition is about. */
+  if (bound.selector && typeof bound.selector === "object" && bound.selector.owner === "that player") {
+    const [player] = playersOf("that player", context, state);
+    bound.selector = {...bound.selector, owner: player ?? -1};
+  }
   if (isRef(bound.controller) || ["that card's controller", "that player", "the chosen player"].includes(bound.controller)) { const [player] = playersOf(bound.controller, context, state); bound.controller = player ?? -1; }
   /* "That attacking player creates a ... token" (Combat Calligrapher): the player whose attack the trigger is about. */
   if (bound.controller === "attacking player") bound.controller = Number.isInteger(context.about?.attacker) ? context.about.attacker : -1;

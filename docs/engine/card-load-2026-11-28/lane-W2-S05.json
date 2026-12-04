@@ -1,0 +1,315 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S05",
+ "theme": "stack, copies, counters, control + lands & mana",
+ "label": "Card load 2026-11-28, W2-S05: stack, copies, counters, control + lands & mana",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Confusticate and Bebother",
+   "tier": "T3",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Choose one —",
+    "• Counter target spell unless its controller pays {4}.",
+    "• Draw two cards, then discard a card."
+   ]
+  },
+  {
+   "name": "Grand Architect",
+   "tier": "T3",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{U}: Target artifact creature becomes blue until end of turn.",
+    "Tap an untapped blue creature you control: Add {C}{C}.",
+    "Spend this mana only to cast artifact spells or activate abilities of artifacts."
+   ]
+  },
+  {
+   "name": "Kinnan, Bonder Prodigy",
+   "tier": "T3",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.",
+    "{5}{G}{U}: Look at the top five cards of your library.",
+    "You may put a non-Human creature card from among them onto the battlefield.",
+    "Put the rest on the bottom of your library in a random order."
+   ]
+  },
+  {
+   "name": "Staff of Compleation",
+   "tier": "T3",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{T}, Pay 1 life: Destroy target permanent you own.",
+    "{T}, Pay 3 life: Proliferate.",
+    "{T}, Pay 4 life: Draw a card."
+   ]
+  },
+  {
+   "name": "Wanderwine Prophets",
+   "tier": "T3",
+   "band": "B",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [
+    "extra turn"
+   ],
+   "gaps": [
+    "Champion a Merfolk (When this enters, sacrifice it unless you exile another Merfolk you control. When this leaves the battlefield, that card returns to the battlefield.)",
+    "Whenever this creature deals combat damage to a player, you may sacrifice a Merfolk.",
+    "If you do, take an extra turn after this one."
+   ]
+  },
+  {
+   "name": "We Say Thee Nay!",
+   "tier": "T3",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)",
+    "Counter that spell unless its controller pays {4} instead if this spell was cast using teamwork."
+   ]
+  },
+  {
+   "name": "Blighted Woodland",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{3}{G}, {T}, Sacrifice this land: Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle."
+   ]
+  },
+  {
+   "name": "Hydraulic Helper",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "This mana can't be spent to cast a nonartifact spell."
+   ]
+  },
+  {
+   "name": "Pili-Pala",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{2}, {Q}: Add one mana of any color. ({Q} is the untap symbol.)"
+   ]
+  },
+  {
+   "name": "Ragamuffin Raptor",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, return up to one target creature or Food card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Roar of Reclamation",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Each player returns all artifact cards from their graveyard to the battlefield."
+   ]
+  },
+  {
+   "name": "Saurian Explorer",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{6}: Create a tapped Planet land token named New Planet with \"{T}: Add one mana of any color.\" Activate only as a sorcery."
+   ]
+  },
+  {
+   "name": "Spine of Ish Sah",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this artifact enters, destroy target permanent.",
+    "When this artifact is put into a graveyard from the battlefield, return it to its owner's hand."
+   ]
+  },
+  {
+   "name": "Temporal Conqueror",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Then return a land card from your graveyard to your hand.",
+    "If you can't, create a Treasure token. (To mill three cards, put the top three cards of your library into your graveyard.)"
+   ]
+  },
+  {
+   "name": "Zada, Hedron Grinder",
+   "tier": "T3",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast an instant or sorcery spell that targets only Zada, copy that spell for each other creature you control that the spell could target.",
+    "Each copy targets a different one of those creatures."
+   ]
+  },
+  {
+   "name": "Expropriate",
+   "tier": "T4",
+   "band": "C",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [
+    "extra turn",
+    "vote"
+   ],
+   "gaps": [
+    "Council's dilemma — Starting with you, each player votes for time or money.",
+    "For each time vote, take an extra turn after this one.",
+    "For each money vote, choose a permanent owned by the voter and gain control of it."
+   ]
+  },
+  {
+   "name": "Blast Zone",
+   "tier": "T4",
+   "band": "B",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "This land enters with a charge counter on it.",
+    "{X}{X}, {T}: Put X charge counters on this land.",
+    "{3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land."
+   ]
+  },
+  {
+   "name": "Necromancy",
+   "tier": "T4",
+   "band": "B",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You may cast this spell as though it had flash.",
+    "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.",
+    "When this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it.",
+    "When this enchantment leaves the battlefield, that creature's controller sacrifices it."
+   ]
+  },
+  {
+   "name": "Pyromancer's Goggles",
+   "tier": "T4",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When that mana is spent to cast a red instant or sorcery spell, copy that spell and you may choose new targets for the copy."
+   ]
+  },
+  {
+   "name": "Ranger-Captain of Eos",
+   "tier": "T4",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+    "Sacrifice this creature: Your opponents can't cast noncreature spells this turn."
+   ]
+  },
+  {
+   "name": "Roil Elemental",
+   "tier": "T4",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Landfall — Whenever a land you control enters, you may gain control of target creature for as long as you control this creature."
+   ]
+  },
+  {
+   "name": "Summer Bloom",
+   "tier": "T4",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You may play up to three additional lands this turn."
+   ]
+  },
+  {
+   "name": "Swarm Intelligence",
+   "tier": "T4",
+   "band": "A",
+   "theme": "stack",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast an instant or sorcery spell, you may copy that spell.",
+    "You may choose new targets for the copy."
+   ]
+  }
+ ],
+ "review": [
+  {
+   "name": "Mugato",
+   "tier": "T3",
+   "theme": "review"
+  },
+  {
+   "name": "Topiary Panther",
+   "tier": "T3",
+   "theme": "review"
+  },
+  {
+   "name": "Muddle the Mixture",
+   "tier": "T4",
+   "theme": "review"
+  }
+ ]
+}
