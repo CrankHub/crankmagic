@@ -24,36 +24,6 @@
   "source": "hand",
   "abilities": [
     {
-      "kind": "static",
-      "text": "You may cast a legendary sorcery only if you control a legendary creature or planeswalker.",
-      "rule": "cant-cast-self",
-      "affects": {
-        "what": "card",
-        "self": true
-      },
-      "unless": {
-        "present": {
-          "what": "permanent",
-          "controller": "you",
-          "supertypes": [
-            "Legendary"
-          ],
-          "anyOf": [
-            {
-              "types": [
-                "Creature"
-              ]
-            },
-            {
-              "types": [
-                "Planeswalker"
-              ]
-            }
-          ]
-        }
-      }
-    },
-    {
       "kind": "spell",
       "text": "Jaya's Immolating Inferno deals X damage to each of up to three targets.",
       "effects": [

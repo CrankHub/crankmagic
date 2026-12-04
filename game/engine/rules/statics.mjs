@@ -126,6 +126,14 @@ export const STATIC_RULES = Object.freeze({
       for its controller's equip abilities (CR 702.6a). actions.mjs, as each way to choose an equip ability's target is costed
       (equipCostReduction, below). */
   "equip-costs-less": "rules/actions.mjs",
+  /** CR 702.6a, 602.5d (ROB-601; Forge Anew): "During your turn, you may activate equip abilities any time you could cast an
+      instant" -- `affects` the Equipment whose equip abilities may be (yours), `condition` when ("during your turn",
+      `yourTurn`). Read where a permanent's abilities are offered (rules/actions.mjs). */
+  "equip-as-flash": "rules/actions.mjs",
+  /** CR 118.9, 702.6a (ROB-600; Bruenor Battlehammer, Forge Anew): "You may pay {0} rather than pay the equip cost of the first
+      equip ability you activate each turn" -- `affects` the player (`who: "you"`), `condition` when ("during each of your
+      turns", `yourTurn`). The first equip each turn counted whether or not it was paid so (rules/actions.mjs, freeEquip). */
+  "first-equip-free": "rules/actions.mjs",
   /** CR 509.1b: "Target creature can't be blocked this turn" (Rogue's Passage), "creatures with power 2 or less can't be
       blocked". keywords/combat.mjs, as each blocker is checked. */
   "cant-be-blocked": "keywords/combat.mjs",

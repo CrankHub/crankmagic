@@ -3,8 +3,8 @@
 /* THE CARD LOAD OF 2026-11-28, PATH W2-S08 (spells, draw, tutors; combat and equipment): every card the path loaded playable,
  * each through its scenarios, and what the scenarios cannot reach.
  *
- * - The cards are the lane file `docs/engine/card-load-2026-11-28/lane-W2-S08.json`: 28, of which 26 are loaded and two
- *   stopped on, each named in STOPPED with the rule it needs -- so this suite fails the day one is loaded without being moved.
+ * - The cards are the lane file `docs/engine/card-load-2026-11-28/lane-W2-S08.json`: 28, of which 27 are loaded and one
+ *   stopped on (Rocket Launcher loaded by the rules wave's RW-2, ROB-607), each named in STOPPED with the rule it needs -- so this suite fails the day one is loaded without being moved.
  * - The words the load added are held directly: a destroy's `remember` keeps who controlled each permanent it put into a
  *   graveyard (Terastodon's "its controller creates"), a selector's `sharesCardTypeWith: "exiled"` (Semblance Anvil's imprint,
  *   read by a cost change), and a behold's `fromHand` (Thunderherd Migration's "reveal a Dinosaur card from your hand").
@@ -26,18 +26,16 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 export const STOPPED = {
   "Comeuppance": "A prevention shield over you and the planeswalkers you control from sources you don't control, for the turn (CR 615.1a), "
     + "each prevented damage reflected by its source's type -- to that creature if it is one, else to the source's controller (CR 615.5)",
-  "Rocket Launcher": "An activation restriction: \"activate only if you've controlled this artifact continuously since the beginning of your "
-    + "most recent turn\" (CR 602.5b, read as CR 302.6 reads a creature) -- the delayed destroy at the next end step exists",
 };
 
-/* ---- the list: 28 cards, 26 loaded, every one a definition the table plays ---- */
+/* ---- the list: 28 cards, 27 loaded, every one a definition the table plays ---- */
 const lane = JSON.parse(readFileSync(new URL("../docs/engine/card-load-2026-11-28/lane-W2-S08.json", import.meta.url), "utf8"));
 const names = lane.cards.map((c) => c.name);
 eq(names.length, 28, "the lane has 28 cards");
 eq(new Set(names).size, 28, "each once");
 ok(Object.keys(STOPPED).every((n) => names.includes(n)), "each card stopped on is on the lane");
 const loaded = names.filter((n) => !(n in STOPPED));
-eq(loaded.length, 26, "26 loaded");
+eq(loaded.length, 27, "27 loaded");
 eq(loaded.filter((n) => !tableDefinition(n)).sort(), [], "every loaded card is a definition the table plays");
 const cards = loadCardIndex();
 for (const name of Object.keys(STOPPED)) ok(cards.resolve(name)?.playable !== true && !tableDefinition(name), `${name} is stopped on: ${STOPPED[name]}`);
@@ -85,4 +83,4 @@ for (const file of files) {
   eq([asked.title, asked.options.map((o) => o.label)], ["Thunderherd Migration: reveal one Dinosaur card from your hand", ["Small Dino (reveal it from your hand)"]], "a reveal of a Dinosaur card, the Grizzly not among them");
 }
 
-console.log(`engine-card-load-1128-w2-s08: ${checks} checks passed -- 26 of 28 loaded, each through its scenarios and offered from untapped lands, two stopped on with the rule each needs; Terastodon's Elephants by controller at four seats, an imprint's card types, a reveal from the hand`);
+console.log(`engine-card-load-1128-w2-s08: ${checks} checks passed -- 27 of 28 loaded, each through its scenarios and offered from untapped lands, one stopped on with the rule it needs; Terastodon's Elephants by controller at four seats, an imprint's card types, a reveal from the hand`);

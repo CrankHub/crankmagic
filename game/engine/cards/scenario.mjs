@@ -227,6 +227,10 @@ export function runScenario(scenario, cards, fixtures = {}) {
     /* Cast face down with disguise (CR 702.168a), or turned face up for its disguise cost (702.168d): `disguise: true`;
        without it, the card cast as itself, or turned face up for its mana cost. */
     found = found.filter((a) => (a.disguise ?? false) === (step.disguise ?? false));
+    /* Cast using teamwork (ROB-593): `teamwork: [names]` takes the cast that taps those creatures; without it, the cast that taps none. */
+    found = found.filter((a) => JSON.stringify((a.teamwork ?? []).map((c) => state.objects[c].card).sort()) === JSON.stringify([...(step.teamwork ?? [])].sort()));
+    /* An equip ability for {0} rather than its equip cost (ROB-600): `freeEquip: true` takes that offer; without it, the one that pays. */
+    found = found.filter((a) => (a.freeEquip ?? false) === (step.freeEquip ?? false));
     for (const key of ["exile"]) if (step[key] !== undefined) found = found.filter((a) => (a.costNames ?? []).includes(step[key]));
     /* Which permanent a "Sacrifice a creature" cost takes, which card a discard does, which creature an "untap a tapped
        creature you control" cost untaps, or which one a "Blight 1" cost puts its counter on: the offer that names it. */
