@@ -58,6 +58,9 @@ export const SELECTOR_KEYS = Object.freeze([
   /* "Each other creature you control with the same name as that creature" (Mirror Box; CR 201.2): another object with the name of the one
      a layer-7 amount is counted for (rules/layers.mjs, counted's `affected`). */
   "sharesNameWithIt",
+  /* "Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it" (Coat of
+     Arms; ROB-605, CR 613.4c, 205.3m): another object than the one a layer-7 amount is counted for, sharing a creature type with it. */
+  "sharesCreatureTypeWithIt",
   /* SOULBOND (CR 702.95; Mirage Phalanx): a creature paired with another or not (`paired`), and the two a source's pairing joins. */
   "paired", "pairedWithSource",
   /* "Return each OTHER card exiled with this artifact" (Mimic Vat; CR 607.2a): not the cards the effect before it remembered. */
@@ -267,6 +270,8 @@ function assertGrammar(selector) {
   if (selector.paired !== undefined && typeof selector.paired !== "boolean") throw new Error("A selector's paired is true or false: a creature paired with another, or not (soulbond)");
   if (selector.pairedWithSource !== undefined && selector.pairedWithSource !== true) throw new Error("A selector's pairedWithSource is true: the source and the creature it is paired with (soulbond)");
   if (selector.sharesNameWithIt !== undefined && selector.sharesNameWithIt !== true) throw new Error("A selector's sharesNameWithIt is true: another with the name of the object a layer-7 amount is counted for");
+  if (selector.sharesCreatureTypeWithIt !== undefined && selector.sharesCreatureTypeWithIt !== true)
+    throw new Error("A selector's sharesCreatureTypeWithIt is true: another sharing a creature type with the object a layer-7 amount is counted for");
   if (selector.monocolored !== undefined && selector.monocolored !== true) throw new Error("A selector's monocolored is true: exactly one color");
   /* A color of its source's ("self"), or of a permanent a selector describes ("a card that shares a color with a legendary creature
      you control", Ringsight): held to the same grammar as what a creature type is shared with. */
@@ -572,6 +577,14 @@ export function compileSelector(selector) {
       const it = context.affected;
       if (it === undefined || it === null || id === it || !state.objects[it] || state.objects[it].faceDown === true || state.objects[id]?.faceDown === true
         || state.objects[id]?.card !== state.objects[it].card) return false;
+    }
+    /* "That shares at least one creature type with it" (Coat of Arms; ROB-605, CR 613.4c): another object than the one the amount
+       is counted for (CR 109.5's "other"), one of its creature types one of that object's, through the layers (CR 205.3m), a
+       changeling having every one (CR 702.73a). None counted for, and nothing shares a type with it. */
+    if (selector.sharesCreatureTypeWithIt === true) {
+      const it = context.affected;
+      if (it === undefined || it === null || id === it || !state.objects[it]) return false;
+      if (!shareCreatureType(state, [id, it])) return false;
     }
     /* SOULBOND (CR 702.95a-b): paired with another creature (state.objects[id].pairedWith, effects/permanents.mjs, pair; ended by
        rules/sba.mjs, endPairings) or not; and, of the source, "each of those creatures" -- it and the one it is paired with. */

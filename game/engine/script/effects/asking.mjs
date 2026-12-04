@@ -2353,7 +2353,10 @@ export const chooseCard = {
         if (awaiting.attaching !== undefined) events.push(...attach(state, {source: awaiting.attaching, targets: [id]}, {controller: player}));
         return;
       }
-      const moved = moveOne(state, id, where.to, events, {owner: state.objects[id].owner, controller: awaiting.controller, tapped: where.tapped === true});
+      const moved = moveOne(state, id, where.to, events, {owner: state.objects[id].owner, controller: awaiting.controller, tapped: where.tapped === true,
+        /* "Put that card onto the battlefield with an additional +1/+1 counter on it" (Neoform; ROB-589, CR 122.6, 614.1c): a
+           replacement on its entering -- the counters are on it as it enters, put there by its controller (moveOne). */
+        ...(where.to === "battlefield" && where.withCounters ? {counters: where.withCounters} : {})});
       if (moved !== null && state.objects[moved]) found.push(moved);
       /* "You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color
          to cast them" (Opposition Agent; CR 609.4b): the player who controlled the search may, the card's own effect for as

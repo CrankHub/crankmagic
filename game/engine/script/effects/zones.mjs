@@ -193,6 +193,10 @@ export function moveOne(state, id, to, events, {owner = null, controller = null,
   if ((entering?.designations ?? []).includes("prepared")) prepare(state, moved, events);
   /* What it entered with, said once it has (rules/entering.mjs, enteredWith). */
   if (destination === "battlefield") events.push(...enteredWith(state, moved, entering));
+  /* And those the effect moving it put it there with ("with an additional +1/+1 counter on it", Neoform; ROB-589, CR 122.6): put on
+     it as it entered too, so said as its own are -- each kind its entering did not already say. */
+  const alsoWith = destination === "battlefield" && counters ? Object.fromEntries(Object.entries(counters).filter(([kind]) => !(kind in (entering?.counters ?? {})))) : {};
+  if (Object.keys(alsoWith).length) events.push(...enteredWith(state, moved, {counters: alsoWith}));
   /* What it exiled "until this leaves the battlefield", back now (CR 610.3). */
   if (from === "battlefield") returnExiledUntil(state, id, events, leftBehind);
   return moved;
