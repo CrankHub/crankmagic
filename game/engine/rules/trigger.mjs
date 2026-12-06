@@ -1382,7 +1382,7 @@ function askCounted(state, entry) {
    are chosen, its controller asked how with two or more of them ("trigger-targets" while it is `dividing`); with one, all of it is
    that one's, and with none there is nothing to divide -- nobody asked. Returns whether it asked. */
 function askDivision(state, entry) {
-  if (!entry.divided || entry.division) return false;
+  if (!entry.divided) return false;
   const among = divisionAmong(entry.targets, entry.divided);
   if (among.length > 1) {
     entry.stage = "dividing";
@@ -1525,8 +1525,6 @@ export function triggerTargetsChoice(state, awaiting) {
 
 /** Apply the chosen targets, then ask for the next trigger's, if any. */
 export function resolveTriggerTargets(state, awaiting, indices, rng = null) {
-  /* Its division is answered with amounts (resolveTriggerDivision), never with a pick. */
-  if (triggerDividing(state, awaiting)) throw new Error("Divide it among its targets: an amount for each, at least 1 to each");
   const choice = triggerTargetsChoice(state, awaiting);
   const option = choice.options[indices?.[0]];
   if (!Array.isArray(indices) || indices.length !== 1 || !option) throw new Error("Invalid selection");

@@ -26,6 +26,7 @@ import {leastAnswer} from "../game/room/room.mjs";
 import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionWrong} from "../game/engine/rules/division.mjs";
 import {createRng} from "../game/engine/rng.mjs";
 import {applyAction, legalActions} from "../game/engine/rules/actions.mjs";
+import {askTriggerTargets} from "../game/engine/rules/trigger.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
@@ -70,6 +71,12 @@ const labelIndex = (choice, label) => choice.options.find((o) => o.label === lab
   resolveAwaiting(s, [1]);
   eq(["Their Bear", "Forest", "Their Elk"].map((n) => s.objects[idOf(s, n)]?.zone ?? null), [null, null, "battlefield"], "pile 2 sacrificed, pile 1 stays");
   ok(idOf(s, "Bear") !== undefined, "Rob's Bear untouched");
+  /* A permanent in the chosen pile no longer hers as she chooses: not hers to sacrifice, so it stays. */
+  const moved = play({setup, steps: [...pumped, {activate: "Liliana of the Veil", ability: "a2", targets: [{player: 1}]}, {resolve: true}]}, fx);
+  resolveAwaiting(moved, [labelIndex(awaitingChoice(moved), "Their Elk")]);
+  moved.objects[idOf(moved, "Forest")].controller = 0;
+  resolveAwaiting(moved, [1]);
+  eq(["Their Bear", "Forest"].map((n) => moved.objects[idOf(moved, n)]?.zone ?? null), [null, "battlefield"], "only what she still controls is sacrificed");
   /* No permanents: two empty piles, nobody asked. */
   const empty = play({setup: [at(0, "battlefield", "Liliana of the Veil")]}, fx);
   eq(ASKING.twoPiles.open(empty, {permanents: true, who: [1]}, {controller: 0, source: null}), false, "a player with no permanents: nothing to separate");
@@ -103,15 +110,28 @@ const labelIndex = (choice, label) => choice.options.find((o) => o.label === lab
   eq([s.awaiting.kind, divide.mode, divide.total, divide.minEach, divide.options.map((o) => o.label)], ["trigger-targets", "amount", 5, 1, ["Their Bear", "Their Walker"]],
     "the division: an amount for each, at least 1, 5 in all");
   ok(/divide 5 damage/.test(divide.title), "said as damage");
+  ok(divide.options.every((o) => o.max === 4), "no target more than leaves 1 for the other");
   const entry = s.stack.at(-1);
   eq([entry.stage, entry.division], ["dividing", undefined], "not yet aimed: nothing to resolve while it is divided");
+  s.awaiting = null;
+  askTriggerTargets(s);
+  eq([s.awaiting?.kind, awaitingChoice(s).total], ["trigger-targets", 5], "its question lost, the dividing trigger is asked again");
   eq(cancelWay(s), {way: "confirm", ends: "trigger"}, "cancelled, it ends the trigger, as its targets' question does");
   throws(() => resolveAwaiting(s, [], [1, 1]), /divides 5 damage among its targets: give each target at least 1, and all 5 in all/, "less than all of it: refused, with what to do");
   throws(() => resolveAwaiting(s, [], [0, 5]), /at least 1/, "none to a target: refused");
   throws(() => resolveAwaiting(s, [], [5]), /at least 1/, "an amount missing: refused");
   throws(() => resolveAwaiting(s, [0]), /divides 5 damage/, "a pick for an answer: refused");
-  resolveAwaiting(s, [], [2, 3]);
+  const aimed = resolveAwaiting(s, [], [2, 3]);
   eq(entry.stage, "waiting", "divided: aimed, and waiting to resolve");
+  eq(["GameEventBecomesTarget", "GameEventCrimeCommitted"].map((kind) => aimed.filter((e) => e.kind === kind).length), [2, 1],
+    "divided, what it is aimed at becomes its target then, and aiming at Maya's is a crime (CR 700.13)");
+  /* A trigger's counted targets with nothing divided: asked as before, no division. */
+  const tapper = {Tapper: {types: ["Creature"], subtypes: [], manaCost: "{0}", colors: [], power: 1, toughness: 1, abilities: [{id: "t0", kind: "triggered",
+    text: "When Tapper enters, tap up to two target creatures.", trigger: {on: "GameEventCardChangeZone", to: "Battlefield", who: "self"},
+    targets: [{what: "permanent", types: ["Creature"], count: {min: 0, max: 2}}], effects: [{effect: "tap", targets: {target: 0}}]}]}};
+  const tapping = play({setup: [at(0, "hand", "Tapper"), at(1, "battlefield", "Their Bear", "Their Giant")], steps: [{cast: "Tapper"}, {resolve: true}]}, {...fx, ...tapper});
+  resolveAwaiting(tapping, [0, 1]);
+  eq([tapping.awaiting, tapping.stack.at(-1).stage, tapping.stack.at(-1).division], [null, "waiting", undefined], "nothing divided: aimed, nobody asked how");
   eq(entry.division, {0: {[idOf(s, "Their Bear")]: 2, [idOf(s, "Their Walker")]: 3}}, "kept by target, as it was announced");
   /* One target: all of it that one's, and nobody is asked. */
   const one = enter(["Their Giant"]);
@@ -180,6 +200,14 @@ const labelIndex = (choice, label) => choice.options.find((o) => o.label === lab
   resolveAwaiting(pick, [], [1, 2]);
   const entry = pick.stack.at(-1);
   eq([pick.objects[idOf(pick, "Ajani, Mentor of Heroes")].counters.loyalty, Object.values(entry.division[0]).sort()], [5, [1, 2]], "paid, and kept by target");
+  /* An activated ability's "any number of" targets held to its total (offerSpecs): no more of them than 2. */
+  const spread = {"Spread Stone": {types: ["Artifact"], subtypes: [], manaCost: "{0}", colors: [], power: null, toughness: null, abilities: [{id: "x0", kind: "activated",
+    text: "Distribute two +1/+1 counters among any number of target creatures you control.", cost: [],
+    targets: [{what: "permanent", types: ["Creature"], controller: "you", count: {min: 1}}], divided: {target: 0, total: 2},
+    effects: [{effect: "putCounter", targets: {target: 0}, counter: "+1/+1", divided: 0}]}]}};
+  const wide = play({setup: [at(0, "battlefield", "Spread Stone", "Bear", "Elk", "Owl")]}, {...fx, ...spread});
+  applyAction(wide, 0, legalActions(wide, 0).find((a) => a.kind === "activate" && wide.objects[a.objectId].card === "Spread Stone"));
+  eq([awaitingChoice(wide).min, awaitingChoice(wide).max], [1, 2], "two to divide: one or two of his three creatures");
   /* The shared module's pieces. */
   eq(divisionAmong([[{kind: "object", id: 4}, {kind: "player", id: 1}, {kind: "choose"}]], {target: 0}), [{kind: "object", id: 4}, {kind: "player", id: 1}], "objects and players among them");
   eq(divisionKept({target: 1}, [{kind: "object", id: 1}, {kind: "player", id: 1}], [2, 3]), {1: {1: 2, p1: 3}}, "an object and a player of one id kept apart");
