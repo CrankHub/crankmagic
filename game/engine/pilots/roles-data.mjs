@@ -1245,6 +1245,7 @@ export const CARD_FLAGS = Object.freeze({
   "mad prophet": "W",
   "magistrates scepter": "XS",
   "magma jet": "A",
+  "magma opus": "P",
   "magma spray": "A",
   "magmaquake": "K",
   "magmatic sinkhole": "A",
