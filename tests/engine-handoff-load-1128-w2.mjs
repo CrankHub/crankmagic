@@ -32,7 +32,6 @@ const STOPPED = Object.freeze({
   "Karn Liberated": {tier: "T3", rule: "restarting the game (CR 726)"},
   "Protean Hulk": {tier: "T4", rule: "chooseCard within a total mana value budget"},
   "Ajani, Mentor of Heroes": {tier: "T4", rule: "counters divided among targets as an ability is activated (CR 601.2d, 602.2b)"},
-  "Necromancy": {tier: "T4", rule: "an instant-speed cast remembered, a sacrifice at the next cleanup (CR 514.3a), an enchantment becoming an Aura"},
   /* Batch 2b (W2-S06 to S10). */
   "Klauth, Unrivaled Ancient": {tier: "T3", rule: "mana in any combination of colors that lasts until end of turn, added as a trigger resolves (CR 106.4)"},
   "Dragonlord Atarka": {tier: "T3", rule: "a trigger's damage divided among its targets as it goes on the stack (CR 603.3d, 601.2d)"},

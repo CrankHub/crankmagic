@@ -28,9 +28,8 @@ export const PATH = ["Mugato", "Topiary Panther", "Muddle the Mixture", "Confust
   "Pyromancer's Goggles", "Blast Zone", "Wanderwine Prophets", "Zada, Hedron Grinder"];
 
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
-export const STOPPED = {
-  "Necromancy": "\"You may cast this spell as though it had flash\" remembered as cast when a sorcery couldn't have been, a delayed sacrifice at the beginning of the next cleanup step (CR 514.3a), and an enchantment becoming an Aura with \"enchant creature put onto the battlefield with Necromancy\" (CR 303.4)",
-};
+/* Necromancy was the one, and is loaded since (rules wave RW-6, ROB-597; tests/engine-rules-rw-6.mjs). */
+export const STOPPED = {};
 for (const name of Object.keys(STOPPED)) ok(index.resolve(name)?.playable !== true, `${name} is stopped on: ${STOPPED[name]}`);
 
 /* ---- every card of the path playable, and each of its scenarios passing ---- */

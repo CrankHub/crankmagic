@@ -608,6 +608,14 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     if (to === "battlefield" && entry.cast?.paidFor === "warp" && state.objects[arrived])
       delayedTrigger(state, {at: "end step", text: `Warp: exile ${card.name} at the beginning of the next end step.`,
         effects: [{effect: "moveZone", targets: [arrived], to: "exile", warped: state.turn}]}, {controller: entry.playerId, source: arrived});
+    /* "IF YOU CAST IT ANY TIME A SORCERY COULDN'T HAVE BEEN CAST, THE CONTROLLER OF THE PERMANENT IT BECOMES SACRIFICES IT AT THE
+       BEGINNING OF THE NEXT CLEANUP STEP" (Necromancy; rules wave RW-6, ROB-597; CR 514.3a, 603.7): a delayed trigger, made as the
+       spell becomes that permanent -- that one, so one that has left the battlefield meanwhile is a new object and stays (CR 400.7);
+       its controller then sacrifices it. Cast at a time a sorcery could have been, nothing is made. */
+    if (to === "battlefield" && entry.cast?.notSorceryTime === true
+      && (object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "cleanup-sacrifice-unless-sorcery-time"))
+      delayedTrigger(state, {at: "cleanup", text: `Sacrifice ${card.name} at the beginning of the next cleanup step.`,
+        effects: [{effect: "moveZone", sacrifice: true, targets: [arrived]}]}, {controller: entry.playerId, source: arrived});
     /* DASH (CR 702.109a, 603.7d; Ragavan, Nimble Pilferer): cast for its dash cost, the permanent has haste as long as it is
        this permanent, and a delayed trigger returns it to its owner's hand at the beginning of the next end step -- that
        permanent, so one that left the battlefield meanwhile is a new object and stays where it is (CR 400.7). */

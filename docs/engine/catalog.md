@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,160 defined and playable today; 2,970 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,161 defined and playable today; 2,971 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -37,7 +37,7 @@ The things that alone hold back the most of the most-played cards.
 | Kind | Name | Engine | Status | Alone | Holds back |
 | --- | --- | --- | --- | ---: | ---: |
 | count | What entered or died this turn | — | missing | 8 | 8 |
-| option | Remembering an object ("the exiled card", "that creature" later) | — | missing | 7 | 40 |
+| option | Remembering an object ("the exiled card", "that creature" later) | — | missing | 7 | 39 |
 | effect | ChoosePlayer | — | missing | 5 | 7 |
 | count | Your life total | — | missing | 4 | 7 |
 | count | Amount | — | missing | 4 | 7 |
@@ -45,7 +45,7 @@ The things that alone hold back the most of the most-played cards.
 | static | RaiseCost | — | missing | 4 | 5 |
 | static | CantBeActivated | — | missing | 4 | 4 |
 | option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
-| option | Remembering what an effect moved | — | missing | 3 | 40 |
+| option | Remembering what an effect moved | — | missing | 3 | 39 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 5 |
 | count | How many things an effect remembered | — | missing | 3 | 5 |
 | keyword ability | Persist | — | missing | 3 | 4 |
@@ -826,9 +826,9 @@ The things that alone hold back the most of the most-played cards.
 | You may, decided by a named player | modal (Yes / No) | partial | 176 | 1499 | 0 | 0 |
 | An effect's condition: if a permanent is present | an effect's condition {present ...} | built | 142 | 1292 | 0 | 0 |
 | Fewer targets than the most ("up to", "any number of") | a target's count {min, max} (script/bind.mjs), picked as a pick-several | built | 126 | 1672 | 0 | 0 |
-| Remembering what an effect moved | — | missing | 124 | 1168 | 40 | 3 |
+| Remembering what an effect moved | — | missing | 124 | 1168 | 39 | 3 |
 | More than one target of a kind ("up to N") | a target's count {min, max} (script/bind.mjs); a count that is X is not built | partial | 123 | 1664 | 0 | 0 |
-| Remembering an object ("the exiled card", "that creature" later) | — | missing | 123 | 1460 | 40 | 7 |
+| Remembering an object ("the exiled card", "that creature" later) | — | missing | 123 | 1460 | 39 | 7 |
 | An intervening "if" or "activate only if": a permanent present | condition {present: selector} | built | 114 | 1200 | 0 | 0 |
 | How long an effect lasts (until end of turn is built; others not) | — | partial | 111 | 1658 | 0 | 0 |
 | An effect's condition: a comparison | a count compared: an arrival's unless {min, max}; a condition's {atLeast, atMost} | built | 104 | 684 | 0 | 0 |
@@ -1091,5 +1091,5 @@ The things that alone hold back the most of the most-played cards.
 | Strive | — | missing | 2 | 20 | 0 | 0 |
 | Multikicker | — | named | 2 | 19 | 0 | 0 |
 | Partner with | Partner with | built | 1 | 52 | 0 | 0 |
-| MayFlashSac | — | missing | 1 | 10 | 1 | 0 |
+| MayFlashSac | — | missing | 1 | 10 | 0 | 0 |
 | DeckLimit | — | missing | 1 | 5 | 1 | 0 |

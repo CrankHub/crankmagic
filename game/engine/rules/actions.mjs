@@ -3581,6 +3581,9 @@ function performOffered(state, player, action, during) {
     castNames[object.card] = (castNames[object.card] ?? 0) + 1;
     /* A prepare spell's copy (CR 722.3c): the permanent it is the prepare spell of, read before it moves. */
     const preparedBy = object.zone === "exile" && object.prepareOf !== undefined ? object.prepareOf : undefined;
+    /* "If you cast it any time a sorcery couldn't have been cast" (Necromancy; rules wave RW-6, ROB-597; CR 307.1): its caster's
+       main phase with the stack empty, read before the spell is put on it. */
+    const sorceryTimeCast = player === state.activePlayer && MAIN_PHASES.includes(state.phase) && state.stack.length === 0;
     const entry = pushSpell(state, action.objectId, {controller: player, permanent, targets, ...(action.x !== undefined ? {x: action.x} : {}), ...(Array.isArray(action.modes) ? {modes: action.modes} : {})});
     /* Cast, and that permanent loses the prepared designation as the spell becomes cast (CR 722.3c, 601.2i). */
     if (preparedBy !== undefined) unprepare(state, preparedBy, events, {keepCopy: true});
@@ -3612,6 +3615,9 @@ function performOffered(state, player, action, during) {
     /* Cast using teamwork (ROB-593): "if this spell was cast using teamwork" is its additional cost paid (cards/index.mjs holds teamwork
        to a spell's only additional cost). */
     if (teamworking.length) entry.cast.additionalPaid = true;
+    /* Cast at a time a sorcery couldn't have been (Necromancy; ROB-597): the permanent it becomes is sacrificed at the next cleanup
+       step (rules/stack.mjs). A copy was not cast (CR 707.10) and has none. */
+    if (!sorceryTimeCast) entry.cast.notSorceryTime = true;
     /* Kicked that many times (multikicker, CR 702.33c): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.kicked) entry.kicked = action.kicked;
     /* SPLICED (CR 702.47a-b; Desperate Ritual): each card spliced onto it revealed to every player (701.20a) and left in its
