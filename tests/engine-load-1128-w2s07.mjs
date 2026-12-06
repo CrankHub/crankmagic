@@ -33,8 +33,6 @@ const ok = (c, m) => { assert.ok(c, m); checks += 1; };
 /* ---- the path's cards, every scenario; and the ones stopped on ---- */
 /* Each card stopped on, with the rule it needs. Load one, and move it out of this list. */
 const STOPPED = {
-  "Oswald Fiddlebender": "an amount of 1 plus the sacrificed artifact's mana value for a search (CR 202.3): built on branch "
-    + "claude/engine-load-1128-w2-s05 (Blast Zone's manaValue exactly), not built twice",
 };
 const lane = JSON.parse(readFileSync(new URL("../docs/engine/card-load-2026-11-28/lane-W2-S07.json", import.meta.url), "utf8"));
 const cards = loadCardIndex();

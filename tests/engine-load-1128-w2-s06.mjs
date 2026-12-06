@@ -26,7 +26,6 @@ export const PATH = ["Titan of Industry", "Kogla, the Titan Ape", "Hydra Omnivor
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
   "Klauth, Unrivaled Ancient": "mana in any combination of colors added as a triggered ability resolves, restricted to spells and kept until end of turn (`anyCombination` beside `untilEndOfTurn`, CR 106.4, 500.4): a mana rule",
-  "Dragonlord Atarka": "damage divided as its controller chooses among any number of targets of a triggered ability, announced as the trigger is put on the stack (CR 603.3d, 601.2d)",
 };
 for (const name of Object.keys(STOPPED)) ok(index.resolve(name)?.playable !== true, `${name} is stopped on: ${STOPPED[name]}`);
 

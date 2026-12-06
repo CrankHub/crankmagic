@@ -196,6 +196,9 @@ function damageHits(state, params, context) {
   if (params.divided !== undefined) {
     const division = context.division?.[params.divided] ?? {};
     const hits = (params.targets ?? []).map((id) => ({toCard: id, amount: division[id] ?? 0}));
+    /* And each player among them still legal, dealt its share (Magma Opus's "among any number of targets"; ROB-598, CR 601.2d):
+       kept as `p<id>` (rules/division.mjs). */
+    for (const player of params.who !== undefined ? playersFor(state, params.who, context.controller) : []) hits.push({toPlayer: player, amount: division[`p${player}`] ?? 0});
     const named = Array.isArray(params.from) ? params.from[0] ?? null : context.source ?? null;
     return {source: named !== null && state.objects[named] ? named : null, amount: Math.max(0, ...hits.map((h) => h.amount)), hits};
   }
@@ -629,6 +632,10 @@ function counterPlacements(state, params, context, all) {
   const ids = all ? selectMatching(state, params.selector ?? {what: "permanent"}, context) : params.targets ?? [];
   /* "Put this creature's counters on that token" (Ambitious Augmenter's dies trigger): each kind its source had as it last
      existed, as many (CR 608.2h) -- put on as counters are, so what changes counters put on changes these too. */
+  /* "Distribute three +1/+1 counters among one, two, or three target creatures you control" (Ajani, Mentor of Heroes; ROB-588,
+     CR 601.2d): `divided`, the target they were divided among -- each still legal given what its controller announced as it was
+     activated (rules/division.mjs), an illegal one's share put on nothing (CR 608.2b). */
+  if (params.divided !== undefined) return ids.map((id) => ({id, kind, count: context.division?.[params.divided]?.[id] ?? 0})).filter((placed) => placed.count > 0);
   if (params.countersOf === "self")
     return ids.flatMap((id) => Object.entries(context.lastKnown?.counters ?? {}).map(([had, n]) => ({id, kind: had, count: n})));
   /* "Whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on The Ozolith"

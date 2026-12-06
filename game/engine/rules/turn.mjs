@@ -55,6 +55,8 @@ import {untapOne, winGame} from "../script/effects/resources.mjs";
 import {runEffect} from "../script/effects/index.mjs";
 import {askEntering, enteringChoice, resolveEnteringChoice} from "./entering.mjs";
 import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted, revealChoice, resolveReveal} from "./trigger.mjs";
+/* A trigger's division (ROB-598). */
+import {triggerDividing, resolveTriggerDivision} from "./trigger.mjs";
 import {chooseTargetsChoice, resolveChooseTargets, castCostChoice, resolveCastCost} from "./actions.mjs";
 import {deriving} from "./layers.mjs";
 
@@ -610,6 +612,14 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     const events = resolveReveal(state, awaiting, indices);
     grantStepPriority(state, events);
     return events;
+  }
+  /* A trigger's total divided among its targets, announced with an amount for each (Dragonlord Atarka; ROB-598; rules/trigger.mjs). */
+  if (awaiting.kind === "trigger-targets" && triggerDividing(state, awaiting)) {
+    const events = resolveTriggerDivision(state, awaiting, amounts);
+    collectTriggers(state, events);
+    const after = [];
+    grantStepPriority(state, after);
+    return [...events, ...after];
   }
   if (awaiting.kind === "trigger-targets") {
     const events = resolveTriggerTargets(state, awaiting, indices, rng);

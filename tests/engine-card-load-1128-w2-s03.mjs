@@ -32,10 +32,6 @@ const STOPPED = {
      players and starting player rules, and the cards Karn exiled are put onto the battlefield under its controller's control.
      The engine has no game restart, and a Karn without its ultimate is not the card. */
   "Karn Liberated": "restarting the game (CR 726.1-726.3), keeping the non-Aura permanent cards exiled with Karn",
-  /* Its first +1: three counters divided among one, two or three targets is a division its controller chooses as it is activated
-     (CR 601.2d, 602.2b) -- built for a spell (\`divided\`, rules/actions.mjs) and for an ability only where the division is no
-     choice (\`dividedAmong\`, The Earth Crystal); the compiler refuses it. */
-  "Ajani, Mentor of Heroes": "an activated ability's total divided among its targets as it is activated, its controller's choice (CR 601.2d, 602.2b)",
 };
 
 /* ---- the list: 25 cards, every one either loaded and played or stopped on with its rule ---- */

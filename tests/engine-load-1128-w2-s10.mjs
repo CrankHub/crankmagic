@@ -30,7 +30,6 @@ export const PATH = ["Gearbane Orangutan", "Call the Coppercoats", "Eldritch Evo
 
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
-  "Magma Opus": "a spell's damage divided among any number of targets, players among them (CR 601.2d): rules/actions.mjs dividedTargets keeps the objects chosen only, so a player chosen is dealt nothing and the division is not asked -- a damage rule",
   "Kodama of the East Tree": "\"if it wasn't put onto the battlefield with this ability\": a permanent's entering remembered with the ability that put it there (CR 603.4, 603.6a), which no zone change records -- a trigger rule",
 };
 for (const name of Object.keys(STOPPED)) ok(index.resolve(name)?.playable !== true, `${name} is stopped on: ${STOPPED[name]}`);

@@ -67,6 +67,9 @@ import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, coun
    from your graveyard to your hand" (Squee, Goblin Nabob; `zone: "graveyard"`) moves its card out of
    the graveyard, so it functions there and only there (CR 113.6b, 113.6m). */
 import {isRingBearer} from "../keywords/ring.mjs";
+/* A total divided among a trigger's targets as it is put on the stack (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d). */
+import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionQuestion, divisionWrong} from "./division.mjs";
+import {amountOf} from "../script/amount.mjs";
 
 const WATCHING_ZONES = ["battlefield"];
 
@@ -1213,7 +1216,9 @@ export function collectTriggers(state, events) {
    or not its source is still there (CR 113.7a). */
 const stackCondition = ({chosen: _mode, ...rest}) => (Object.keys(rest).length ? {condition: rest} : {});
 const scriptOf = (ability) => ((ability.effects ?? []).length || ability.modal ? {script: {targets: ability.targets ?? [], effects: ability.effects ?? [],
-  ...(ability.condition ? stackCondition(ability.condition) : {}), ...(ability.modal ? {modal: ability.modal} : {})}} : {});
+  ...(ability.condition ? stackCondition(ability.condition) : {}), ...(ability.modal ? {modal: ability.modal} : {}),
+  /* Its total divided among its targets (Dragonlord Atarka; ROB-598; putOnStack). */
+  ...(ability.divided ? {divided: ability.divided} : {})}} : {});
 
 /** How many triggers are waiting to go on the stack. */
 export const pendingCount = (state) => (state.pendingTriggers ?? []).length;
@@ -1328,6 +1333,8 @@ function targeting(state, stackId) {
 export function askTriggerTargets(state) {
   if (state.awaiting) return true;
   for (const entry of [...state.stack]) {
+    /* Its targets chosen and its division still to announce (ROB-598; askDivision): asked again. */
+    if (entry.stage === "dividing") { state.awaiting = {kind: "trigger-targets", player: entry.playerId, stackId: entry.stackId}; return true; }
     if (entry.stage !== "targeting") continue;
     const {context} = targeting(state, entry.stackId);
     /* A modal trigger (CR 603.3c): its modes and their targets, asked together. With no legal way, it is removed -- also
@@ -1366,8 +1373,41 @@ function askCounted(state, entry) {
     }
     entry.targets[index] = [];
   }
+  if (askDivision(state, entry)) return true;
   entry.stage = "waiting";
   return false;
+}
+
+/* ITS TOTAL DIVIDED AMONG ITS TARGETS (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d; rules/division.mjs): announced once its targets
+   are chosen, its controller asked how with two or more of them ("trigger-targets" while it is `dividing`); with one, all of it is
+   that one's, and with none there is nothing to divide -- nobody asked. Returns whether it asked. */
+function askDivision(state, entry) {
+  if (!entry.divided || entry.division) return false;
+  const among = divisionAmong(entry.targets, entry.divided);
+  if (among.length > 1) {
+    entry.stage = "dividing";
+    state.awaiting = {kind: "trigger-targets", player: entry.playerId, stackId: entry.stackId};
+    return true;
+  }
+  entry.division = divisionKept(entry.divided, among, among.length ? [entry.divided.total] : []);
+  return false;
+}
+
+/** Whether a trigger-targets question is its division (askDivision). */
+export const triggerDividing = (state, awaiting) => state.stack.find((e) => e.stackId === awaiting.stackId)?.stage === "dividing";
+
+/** The division answered: checked (at least 1 to each, all of it), kept, and the trigger aimed -- what it is aimed at becomes its
+    target then (ward, CR 702.21a), as a trigger's counted targets do (resolveTriggerCounted). */
+export function resolveTriggerDivision(state, awaiting, amounts) {
+  const entry = state.stack.find((e) => e.stackId === awaiting.stackId);
+  const among = divisionAmong(entry.targets, entry.divided);
+  const wrong = divisionWrong(entry.name ?? "That ability", entry.divided.total, among, amounts, divisionWords(entry.script.effects, entry.divided));
+  if (wrong) throw new Error(wrong);
+  entry.division = divisionKept(entry.divided, among, amounts);
+  entry.stage = "waiting";
+  state.awaiting = null;
+  askTriggerTargets(state);
+  return [...becameTarget(state, entry), ...crimeCommitted(state, entry)];
 }
 
 /** The question for a trigger's counted target (CR 603.3d, 601.2c): a pick-several of its legal choices (script/bind.mjs). */
@@ -1445,6 +1485,10 @@ function modesChosenBy(state, object, abilityId, unchosen) {
 /** The choice (§12.1): each legal way to aim the trigger, with what it is aimed at. */
 export function triggerTargetsChoice(state, awaiting) {
   const {entry, context} = targeting(state, awaiting.stackId);
+  /* Its division (ROB-598; askDivision): an amount for each target. */
+  if (entry.stage === "dividing")
+    return divisionQuestion(state, {id: `trigger-divide:${entry.stackId}`, name: entry.name ?? "A triggered ability", total: entry.divided.total,
+      among: divisionAmong(entry.targets, entry.divided), words: divisionWords(entry.script.effects, entry.divided)});
   /* A modal trigger: each way to choose its modes and their targets -- "Inkling → Maya; draws a card → Rob" -- and, when it
      may choose none, that too. */
   if (entry.script.modal) {
@@ -1481,6 +1525,8 @@ export function triggerTargetsChoice(state, awaiting) {
 
 /** Apply the chosen targets, then ask for the next trigger's, if any. */
 export function resolveTriggerTargets(state, awaiting, indices, rng = null) {
+  /* Its division is answered with amounts (resolveTriggerDivision), never with a pick. */
+  if (triggerDividing(state, awaiting)) throw new Error("Divide it among its targets: an amount for each, at least 1 to each");
   const choice = triggerTargetsChoice(state, awaiting);
   const option = choice.options[indices?.[0]];
   if (!Array.isArray(indices) || indices.length !== 1 || !option) throw new Error("Invalid selection");
@@ -1548,6 +1594,13 @@ function putOnStack(state, triggers) {
     /* Its targets are asked for once every trigger of the round is on the stack (askTriggerTargets) -- and a modal one's
        modes with them (CR 603.3c). */
     if ((entry.script?.targets ?? []).length || entry.script?.modal) entry.stage = "targeting";
+    /* A total divided among its targets (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d): counted as it goes on the stack, and no
+       more targets than it (rules/division.mjs); how it is divided is announced once they are chosen (askDivision). */
+    if (trigger.script?.divided && entry.script) {
+      const total = Math.max(0, amountOf(state, trigger.script.divided.total, {controller: entry.playerId, source: entry.cardId}));
+      entry.divided = {target: trigger.script.divided.target, total};
+      entry.script.targets = divisionSpecs(entry.script.targets, entry.divided, total);
+    }
     if (trigger.modesChosen) entry.modesChosenWas = [...trigger.modesChosen];
     /* Its source gone before it reached the stack, an ability that names "this card" keeps which object that was, for the card
        it became (Angelic Destiny: the Aura put into the graveyard after its creature died, CR 400.7, 704.5m; script/bind.mjs). */

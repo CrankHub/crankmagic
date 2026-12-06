@@ -78,6 +78,8 @@ import {namesChosen, withChosen, chosenFor} from "../script/chosen.mjs";
 import {poolFor, spendFor, addRestricted, addRider, riderChoices, addProvenance, addPoolMana} from "./restricted-mana.mjs";
 import {askEntering} from "./entering.mjs";
 import {collectTriggers, openTriggers, manaTriggered, manaPicks, manaWatchers} from "./trigger.mjs";
+/* A total divided among targets, one way for spells, activated and triggered abilities (ROB-598, ROB-588). */
+import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionQuestion, divisionWrong} from "./division.mjs";
 
 const MAIN_PHASES = ["MAIN1", "MAIN2"];
 /* A LAND IN ANY STEP OF YOUR OWN TURN (`landAnyStep`; Rob, 2026-10-21): a house rule, not CR 305.1's main phase -- the
@@ -425,12 +427,13 @@ export function castCostChoice(state, awaiting) {
 function costChoice(state, awaiting) {
   const {action, player} = awaiting;
   /* A total divided among its targets (CR 601.2d; dividedOf): how much to each, at least 1 each -- asked before any cost. */
-  const divided = action.kind === "cast" ? dividedOf(state.objects[action.objectId]) : null;
+  /* An activated ability's as well (Ajani, Mentor of Heroes; ROB-588, CR 602.2b), and players among them (Magma Opus; ROB-598):
+     the one question (rules/division.mjs). */
+  const divided = divisionOf(state, action);
   if (divided && !Array.isArray(action.division)) {
-    const among = dividedTargets(action, divided), total = dividedTotal(state, player, action.objectId);
-    return {id: `choose-cost:${action.objectId}:divide`, title: `${state.objects[action.objectId]?.card ?? "That spell"}: divide ${total} damage among its targets, at least 1 to each`,
-      mode: "amount", min: 0, max: 0, total, minEach: 1, cost: "divide",
-      options: among.map((t, index) => ({index, label: targetName(state, t), cardId: t.id, max: total - (among.length - 1)}))};
+    const among = dividedTargets(action, divided), total = dividedTotal(state, player, action.objectId, divided);
+    return {...divisionQuestion(state, {id: `choose-cost:${action.objectId}:divide`, name: state.objects[action.objectId]?.card ?? "That spell", total, among,
+      words: divisionWords(divisionEffects(state, action), divided)}), cost: "divide"};
   }
   /* PAID FROM THE POOL, more than one way (X8b): which mana, and which life, pays it -- each way in words, named by its key.
      Asked before any other part of the cost, which is asked after with the way chosen. */
@@ -3032,15 +3035,20 @@ const sameAction = (a, b) => a.kind === b.kind
    and nobody is asked. It goes with the spell (rules/stack.mjs, `division`) and is not made again: what an illegal target was
    given is dealt to nothing (CR 608.2b; the card's ruling). */
 const dividedOf = (object) => object?.spell?.divided ?? null;
-const dividedTotal = (state, player, objectId) => Math.max(0, amountOf(state, dividedOf(state.objects[objectId])?.total ?? 0, {controller: player, source: objectId}));
-const dividedTargets = (action, divided) => [].concat((action.targets ?? [])[divided.target] ?? []).filter((t) => t?.kind === "object");
+const dividedTotal = (state, player, objectId, divided = dividedOf(state.objects[objectId])) => Math.max(0, amountOf(state, divided?.total ?? 0, {controller: player, source: objectId}));
+/* Its objects and, "among any number of targets" (Magma Opus; ROB-598), its players (rules/division.mjs). */
+const dividedTargets = (action, divided) => divisionAmong(action.targets, divided);
+/* AN ACTIVATED ABILITY'S DIVISION (Ajani, Mentor of Heroes's "distribute three +1/+1 counters among one, two, or three target
+   creatures you control"; ROB-588, CR 602.2b, 601.2d): its `divided`, announced as it is activated, as a spell's is as it is
+   cast -- the same question, the same check, kept on the stack the same way (rules/division.mjs). */
+const activatedAbility = (state, action) => chosenFor(abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId), state.objects[action.objectId]);
+const divisionOf = (state, action) => (action?.kind === "cast" ? dividedOf(state.objects[action.objectId]) : action?.kind === "activate" ? activatedAbility(state, action)?.divided ?? null : null);
+/* The effects that deal or put what is divided: what it is called in the question ("damage", "+1/+1 counters"). */
+const divisionEffects = (state, action) => (action.kind === "cast" ? state.objects[action.objectId]?.spell?.effects : activatedAbility(state, action)?.effects) ?? [];
 /* What is wrong with a division its caster announced, or null: a whole amount, at least 1, for each target, the whole total. */
 function divisionProblem(state, player, action) {
-  const name = state.objects[action.objectId]?.card ?? "That spell";
-  const among = dividedTargets(action, dividedOf(state.objects[action.objectId])), total = dividedTotal(state, player, action.objectId), amounts = action.division;
-  if (!Array.isArray(amounts) || amounts.length !== among.length || amounts.some((n) => !Number.isInteger(n) || n < 1) || amounts.reduce((a, b) => a + b, 0) !== total)
-    return `${name} divides ${total} damage among its targets: give each target at least 1, and all ${total} in all`;
-  return null;
+  const name = state.objects[action.objectId]?.card ?? "That spell", divided = divisionOf(state, action);
+  return divisionWrong(name, dividedTotal(state, player, action.objectId, divided), dividedTargets(action, divided), action.division, divisionWords(divisionEffects(state, action), divided));
 }
 
 /** The script of this exact offered face and mode, for public decision descriptions. It is not an action permission. */
@@ -3077,6 +3085,8 @@ export function offerSpecs(state, player, action) {
     return {specs: specs.map((spec, index) => (index === divided.target ? {...spec, count: {min: Math.min(1, total), max: total}} : spec)), context};
   }
   const ability = chosenFor(abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId), object);
+  /* An activated ability's total divided among its targets (Ajani, Mentor of Heroes; ROB-588): no more of them than the total. */
+  if (ability?.divided) return {specs: divisionSpecs(ability.targets ?? [], ability.divided, dividedTotal(state, player, action.objectId, ability.divided)), context};
   return {specs: ability?.modal && Array.isArray(action.modes) ? modalScript(ability.modal, action.modes).targets : ability?.targets ?? [], context};
 }
 
@@ -3221,7 +3231,10 @@ function performOffered(state, player, action, during) {
     countedProblem(state, player, action);
     /* A TOTAL DIVIDED AMONG ITS TARGETS (CR 601.2d; dividedOf): with two or more, its caster announces how, asked before
        anything is paid ("choose-cost", "divide"); with one, all of it is that one's; with none, there is nothing to divide. */
-    const divided = action.kind === "cast" ? dividedOf(state.objects[action.objectId]) : null;
+    const divided = divisionOf(state, action);
+    /* An activated ability's one target (ROB-588): all of it that one's, nobody asked, as a spell's (below). */
+    if (divided && action.kind === "activate" && !Array.isArray(action.division) && dividedTargets(action, divided).length === 1)
+      action = {...structuredClone(action), division: [dividedTotal(state, player, action.objectId, divided)]};
     if (divided && !Array.isArray(action.division)) {
       const among = dividedTargets(action, divided);
       if (among.length > 1) {
@@ -3628,7 +3641,7 @@ function performOffered(state, player, action, during) {
        copy's (CR 707.10). */
     const dividing = dividedOf(object);
     if (dividing && Array.isArray(action.division))
-      entry.division = {[dividing.target]: Object.fromEntries(dividedTargets(action, dividing).map((t, i) => [t.id, action.division[i]]))};
+      entry.division = divisionKept(dividing, dividedTargets(action, dividing), action.division);
     /* Its offspring cost paid (CR 702.175a): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.offspring === true) entry.offspring = true;
     /* Its buyback cost paid (CR 702.27a; Reiterate): put into its owner's hand as it resolves (rules/stack.mjs). */
@@ -3846,6 +3859,8 @@ function performOffered(state, player, action, during) {
       /* A card its cost discards from the hand, read as it last was there too: transmute's "a card with the same mana value as
          this card" (Muddle the Mixture; card load 1128 W2-S05; CR 702.53a, 608.2h). */
       ...(object.zone === "hand" && (ability.cost ?? []).some((a) => a.atom === "discard" && a.self === true) ? {lastKnown: lastKnown(state, action.objectId)} : {})});
+    /* Its division announced (Ajani, Mentor of Heroes; ROB-588, CR 602.2b, 601.2d): kept by target, as a spell's (rules/division.mjs). */
+    if (ability.divided && Array.isArray(action.division)) entry.division = divisionKept(ability.divided, dividedTargets(action, ability.divided), action.division);
     events.push(event("GameEventSpellAbilityCast", state, {
       card,
       sa: {isSpell: false, abilityId: entry.abilityId, stackId: entry.stackId, description: ability.text,

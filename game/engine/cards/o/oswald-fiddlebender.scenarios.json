@@ -1,0 +1,350 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Oswald Fiddlebender",
+  "fixtures": {
+    "Bauble": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{0}",
+      "colors": [],
+      "power": null,
+      "toughness": null
+    },
+    "One Rock": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{1}",
+      "colors": [],
+      "power": null,
+      "toughness": null
+    },
+    "Two Rock": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{2}",
+      "colors": [],
+      "power": null,
+      "toughness": null
+    },
+    "Three Rock": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{3}",
+      "colors": [],
+      "power": null,
+      "toughness": null
+    },
+    "Iron Golem": {
+      "types": [
+        "Artifact",
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{2}",
+      "colors": [],
+      "power": 2,
+      "toughness": 2
+    },
+    "Elk": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 1,
+      "toughness": 1
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Bauble (mana value 0) sacrificed: only the mana value 1 artifact is offered, and it enters",
+      "library": [
+        "Two Rock",
+        "One Rock",
+        "Elk"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Oswald Fiddlebender",
+            "Bauble",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "activate": "Oswald Fiddlebender",
+          "sacrifice": "Bauble"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "One Rock"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "One Rock"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "One Rock",
+            "Oswald Fiddlebender",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bauble"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Oswald Fiddlebender"
+        }
+      ]
+    },
+    {
+      "name": "From an untapped Plains: offered once for each artifact it could sacrifice",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "library": [
+        "Three Rock"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Oswald Fiddlebender",
+            "Two Rock",
+            "Iron Golem",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Oswald Fiddlebender"
+              },
+              "count": 2,
+              "costs": [
+                [
+                  "Iron Golem"
+                ],
+                [
+                  "Two Rock"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Oswald Fiddlebender",
+          "sacrifice": "Two Rock"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Three Rock"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Iron Golem",
+            "Oswald Fiddlebender",
+            "Plains",
+            "Three Rock"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "An artifact creature sacrificed: its mana value 2, so a mana value 3 artifact; a creature card that is not an artifact is not offered",
+      "library": [
+        "Three Rock",
+        "Elk"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Oswald Fiddlebender",
+            "Iron Golem",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "activate": "Oswald Fiddlebender",
+          "sacrifice": "Iron Golem"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Three Rock"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Three Rock"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Oswald Fiddlebender",
+            "Plains",
+            "Three Rock"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Nothing of that mana value: nothing is found, and the library is shuffled",
+      "library": [
+        "Three Rock"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Oswald Fiddlebender",
+            "Bauble",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "activate": "Oswald Fiddlebender",
+          "sacrifice": "Bauble"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Oswald Fiddlebender",
+            "Plains"
+          ]
+        },
+        {
+          "event": "GameEventShuffle"
+        }
+      ]
+    },
+    {
+      "name": "No artifact to sacrifice: not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Oswald Fiddlebender",
+            "Plains",
+            "Elk"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Oswald Fiddlebender"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Elk",
+            "Oswald Fiddlebender",
+            "Plains"
+          ]
+        }
+      ]
+    }
+  ]
+}

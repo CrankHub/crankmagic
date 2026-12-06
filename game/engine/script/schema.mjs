@@ -195,8 +195,12 @@ function checkEffect(effect, path, errors) {
   }
   /* Damage dealt as its caster divided it (Monstrous Onslaught; CR 601.2d): `divided`, the target it was divided among -- a
      dealDamage of that target, with no amount of its own. */
-  if (effect.divided !== undefined && !(name === "dealDamage" && Number.isInteger(effect.divided) && effect.targets?.target === effect.divided && effect.amount === undefined))
+  /* And +1/+1 counters put as they were divided (Ajani, Mentor of Heroes; ROB-588): a putCounter of that target, with no count. */
+  if (effect.divided !== undefined && !(["dealDamage", "putCounter"].includes(name) && Number.isInteger(effect.divided) && effect.targets?.target === effect.divided && effect.amount === undefined))
     errors.push({path: `${path}.divided`, message: "Damage dealt as its caster divided it (`divided`, a target's number) is a dealDamage of that target, with no amount of its own"});
+  /* A putCounter's count is the division's, and the players dealt their shares are that target's (Magma Opus; ROB-598). */
+  if (effect.divided !== undefined && (effect.count !== undefined || (effect.who !== undefined && effect.who?.target !== effect.divided)))
+    errors.push({path: `${path}.divided`, message: "What is divided is put or dealt as it was divided: no count of its own, and `who` (the players among them) of that same target"});
   /* "Goaded for the rest of the game" (Dack Fayden, Helping Hand; CR 701.15a): a goad's `until` is "game" or unsaid (until
      its controller's next turn). */
   if (name === "goad" && effect.until !== undefined && effect.until !== "game")
@@ -642,10 +646,11 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
      cast -- dealt by a dealDamage of it that says `divided`. */
   if (ability.divided !== undefined) {
     const divided = ability.divided, spec = Number.isInteger(divided?.target) ? (ability.targets ?? [])[divided.target] : undefined;
-    if (ability.kind !== "spell" || !spec || spec.count === undefined || amountProblems(divided.total ?? null).length
+    /* An activated ability's (Ajani, Mentor of Heroes; ROB-588) and a triggered one's (Dragonlord Atarka; ROB-598) as a spell's. */
+    if (!["spell", "activated", "triggered"].includes(ability.kind) || !spec || spec.count === undefined || amountProblems(divided.total ?? null).length
       || (typeof divided.total === "number" && !(Number.isInteger(divided.total) && divided.total >= 1))
       || !(ability.effects ?? []).some((effect) => effect?.divided === divided.target))
-      errors.push({path: `${path}.divided`, message: "A total divided among targets is a spell's `divided: {target, total}`: a counted target of its own, a total, and a dealDamage of it that says `divided`"});
+      errors.push({path: `${path}.divided`, message: "A total divided among targets is an ability's `divided: {target, total}`: a counted target of its own, a total, and a dealDamage or putCounter of it that says `divided`"});
   }
   const effectful = ["spell", "activated", "triggered"].includes(ability.kind);
   if (effectful) {

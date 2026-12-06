@@ -28,22 +28,19 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* What the path stopped on, each with the rule it needs. */
 const STOPPED = [
-  /* "Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value": a mana
-     value exactly an amount, built on claude/engine-load-1128-w2-s05 (script/filter.mjs), not rebuilt here. */
-  "Birthing Pod",
   /* "Look at a card at random in target player's hand": one card of a hidden hand, picked by the game's random stream, seen
      by its controller alone. */
   "Urza's Bauble",
 ];
 
-/* ---- the list: 26 cards, 24 loaded, every one a definition the table plays ---- */
+/* ---- the list: 26 cards, 25 loaded, every one a definition the table plays ---- */
 const lane = JSON.parse(readFileSync(new URL("../docs/engine/card-load-2026-11-28/lane-W2-S09.json", import.meta.url), "utf8"));
 const names = lane.cards.map((c) => c.name);
 eq(names.length, 26, "the lane has 26 cards");
 eq(new Set(names).size, 26, "each once");
 eq(STOPPED.filter((n) => !names.includes(n)), [], "each stopped card is the lane's");
 const loaded = names.filter((n) => !STOPPED.includes(n));
-eq(loaded.length, 24, "24 loaded");
+eq(loaded.length, 25, "25 loaded");
 eq(loaded.filter((n) => !tableDefinition(n)).sort(), [], "every loaded card is a definition the table plays");
 eq(STOPPED.filter((n) => tableDefinition(n)), [], "none of the stopped cards is defined");
 
