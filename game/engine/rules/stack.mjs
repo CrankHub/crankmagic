@@ -36,7 +36,7 @@
 
 import {holdArrival, enteredWith} from "./entering.mjs";
 import {ascendAsItResolves} from "../keywords/designations.mjs";
-import {conditionHolds, asksFirstResolution} from "../script/condition.mjs";
+import {conditionHolds, asksFirstResolution, asksNthResolution} from "../script/condition.mjs";
 import {moveObject, addObject, removeObject, eventCard} from "../state/index.mjs";
 import {enteringModifications, graveyardBound, placeReplacedCounters} from "./replacement.mjs";
 import {enteringCountersPlaced} from "./statics.mjs";
@@ -280,7 +280,14 @@ export function specsOf(state, entry) {
    and a source that has left and returned is a new object with abilities of its own (CR 400.7); a new turn counts afresh.
    Returns how many times it resolved before this one. */
 function resolutionsBefore(state, entry, script) {
+  /* "If this is the second time this ability has resolved this turn" (Nissa, Resurgent Animist; rules wave RW-1, ROB-595;
+     script/condition.mjs, `nthResolution`): counted the same way. */
+  if (asksNthResolution(script.effects)) return resolutionCounted(state, entry);
   if (!asksFirstResolution(script.effects)) return undefined;
+  return resolutionCounted(state, entry);
+}
+/* One more resolution of this ability this turn, and how many there were before it (resolutionsBefore, above). */
+function resolutionCounted(state, entry) {
   if (state.resolutions?.turn !== state.turn) state.resolutions = {turn: state.turn, counts: {}};
   const key = `${entry.cardId}:${entry.abilityId}`, before = state.resolutions.counts[key] ?? 0;
   state.resolutions.counts[key] = before + 1;

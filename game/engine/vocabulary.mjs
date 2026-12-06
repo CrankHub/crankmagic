@@ -101,6 +101,8 @@ export const PRIMITIVES = Object.freeze({
     "modal", "sequence", "repeatFor", "branch", "delayedTrigger", "immediateTrigger", "counterSpell",
     "copySpell", "addTurn", "chooseCard", "chooseType", "chooseColor", "genericChoice", "twoPiles", "connive",
     "investigate", "cleanup", "addPhase", "changeTargets", "chooseSource", "vote",
+    /* Rules wave RW-4: "choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales), any card's name, asked as it resolves. */
+    "chooseCardName",
     /* Master Table column AL load: "choose an opponent" (Faramir, Prince of Ithilien), a player chosen as it resolves, not targeted. */
     "choosePlayer",
   ]),
@@ -327,6 +329,9 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Rob's lists P2: devour (CR 702.82; Feasting Hobbit's "Devour Food 3"), permanents sacrificed as it enters for +1/+1
      counters (cards/index.mjs, rules/entering.mjs); skulk (CR 702.118; Gollum, Obsessed Stalker), evasion (keywords/combat.mjs). */
   "devour", "skulk"];
+/* Rules wave RW-2 (ROB-593): teamwork (We Say Thee Nay!), an optional additional cost of creatures tapped with total power N or
+   more, its sets offered as crew's are, and "if this spell was cast using teamwork" (cards/index.mjs, rules/actions.mjs). */
+BEYOND_TIER0.push("teamwork");
 
 /** Every keyword the engine will accept in a card script. */
 export const KEYWORDS = Object.freeze([...TIER0_KEYWORDS, ...BEYOND_TIER0]);

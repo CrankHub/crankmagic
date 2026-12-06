@@ -33,8 +33,6 @@ const ok = (c, m) => { assert.ok(c, m); checks += 1; };
 /* ---- the path's cards, every scenario; and the ones stopped on ---- */
 /* Each card stopped on, with the rule it needs. Load one, and move it out of this list. */
 const STOPPED = {
-  "Deeproot Wayfinder": "a combat damage trigger \"to a player or battle\" (CR 310.6, 510.1c): rules/trigger.mjs watches damage to a player, "
-    + "or to a planeswalker (`planeswalkers`), never to a battle -- a combat rule, not this path's",
 };
 const lane = JSON.parse(readFileSync(new URL("../docs/engine/card-load-2026-11-28/lane-W2-S01.json", import.meta.url), "utf8"));
 const cards = loadCardIndex();

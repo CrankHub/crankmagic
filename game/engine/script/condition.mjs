@@ -93,6 +93,8 @@
  *   {firstResolution: true}            "if this is the first time this ability has resolved this turn" (Nissa, Leyline
  *                                      Tamer): an effect's own, of a triggered or activated ability -- its ability resolved
  *                                      no time before this one this turn (rules/stack.mjs counts them)
+ *   {nthResolution: n}                 "then if this is the second time this ability has resolved this turn" (Nissa, Resurgent
+ *                                      Animist; ROB-595): the same count, this resolution the nth -- n a whole number, 2 or more
  *   {giftPromised: true|false}         its spell's gift was promised, or its permanent's (CR 702.174b, 702.174k; Dawn's Truce:
  *                                      "if the gift was promised") -- the spell resolving, a copy of it too (CR 707.10), or the
  *                                      permanent the spell became (rules/stack.mjs)
@@ -162,6 +164,8 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
   "duringStep",
   /* Nissa, Leyline Tamer's "if this is the first time this ability has resolved this turn". */
   "firstResolution",
+  /* Rules wave RW-1 (ROB-595): Nissa, Resurgent Animist's "if this is the second time this ability has resolved this turn". */
+  "nthResolution",
   /* Goblin Welder's "if both targets are still legal as this ability resolves" (CR 608.2b). */
   "targetsLegal",
   /* Summon: Fenrir's "if you control the creature with the greatest power or tied for the greatest power" (CR 208.1). */
@@ -212,6 +216,8 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
 /** Whether these effects, nested ones included, ask `firstResolution` -- so their ability's resolutions are counted
     (rules/stack.mjs). */
 export const asksFirstResolution = (effects) => JSON.stringify(effects ?? []).includes('"firstResolution"');
+/** Whether they ask `nthResolution` (Nissa, Resurgent Animist; ROB-595) -- so their ability's resolutions are counted too (rules/stack.mjs). */
+export const asksNthResolution = (effects) => JSON.stringify(effects ?? []).includes('"nthResolution"');
 /* The alternative costs a spell may be marked as cast for (cards/index.mjs; rules/actions.mjs): sneak's (CR 702.190a) too --
    "if his sneak cost was paid" (Leonardo, Leader in Blue). */
 const PAID_FOR = ["surge", "freerunning", "sneak"];
@@ -328,6 +334,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
   /* "IF THIS IS THE FIRST TIME THIS ABILITY HAS RESOLVED THIS TURN" (Nissa, Leyline Tamer): asked as one of its effects is
      reached, of the times its ability resolved before this one this turn (rules/stack.mjs counts them) -- none. */
   if (condition.firstResolution === true && resolvedBefore !== 0) return false;
+  /* "THEN IF THIS IS THE SECOND TIME THIS ABILITY HAS RESOLVED THIS TURN" (Nissa, Resurgent Animist; rules wave RW-1, ROB-595):
+     the same count, n - 1 times before this one -- uncounted, it is no time at all. */
+  if (condition.nthResolution !== undefined && resolvedBefore !== condition.nthResolution - 1) return false;
   /* "If you search your library this way" (Claim Jumper): a search made earlier in this resolution (script/resolution.mjs). */
   if (condition.searched === true && searched !== true) return false;
   /* Guardian Project (CR 603.4, 201.2a): compare the entering creature's current name,
@@ -718,6 +727,8 @@ export function conditionProblems(condition) {
     problems.push("attackedWithPowerAtLeast is a whole number: the total power the attackers had as they were declared");
   if ("powerAboveOthers" in condition && condition.powerAboveOthers !== "that card") problems.push("powerAboveOthers is \"that card\": the creature a trigger is about has more power than each other creature");
   if ("firstResolution" in condition && condition.firstResolution !== true) problems.push("firstResolution is true: the first time this ability has resolved this turn");
+  if ("nthResolution" in condition && !(Number.isInteger(condition.nthResolution) && condition.nthResolution >= 2))
+    problems.push("nthResolution is a whole number, 2 or more: the time this ability has resolved this turn (the first is firstResolution)");
   if ("freerunning" in condition && condition.freerunning !== true) problems.push("freerunning is true");
   if ("paidFor" in condition && !PAID_FOR.includes(condition.paidFor)) problems.push(`paidFor is the alternative cost a spell was cast for: ${PAID_FOR.join(", ")}`);
   if ("opponentPoisonAtLeast" in condition && !(Number.isInteger(condition.opponentPoisonAtLeast) && condition.opponentPoisonAtLeast >= 1))
