@@ -116,7 +116,7 @@ const labelIndex = (choice, label) => choice.options.find((o) => o.label === lab
   s.awaiting = null;
   askTriggerTargets(s);
   eq([s.awaiting?.kind, awaitingChoice(s).total], ["trigger-targets", 5], "its question lost, the dividing trigger is asked again");
-  eq(cancelWay(s), {way: "confirm", ends: "trigger"}, "cancelled, it ends the trigger, as its targets' question does");
+  eq(cancelWay(s), {way: "confirm", ends: "trigger"}, "canceled, it ends the trigger, as its targets' question does");
   throws(() => resolveAwaiting(s, [], [1, 1]), /divides 5 damage among its targets: give each target at least 1, and all 5 in all/, "less than all of it: refused, with what to do");
   throws(() => resolveAwaiting(s, [], [0, 5]), /at least 1/, "none to a target: refused");
   throws(() => resolveAwaiting(s, [], [5]), /at least 1/, "an amount missing: refused");
