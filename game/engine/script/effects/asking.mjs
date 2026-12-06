@@ -1721,8 +1721,7 @@ export const manaColors = {
    replay picks the same card -- and that card alone the look's: shown to the looker alone, as a whole hand's look is
    (projection.mjs, `handLookedBy`). Its owner knows their hand, not which card was looked at: nothing that says it reaches
    them, nor the table's history (no event names it). An empty hand has no card to look at, and nobody is asked. */
-const lookedAt = (state, player, random, rng) => {
-  if (!random) return cardsIn(state, "hand", player);
+const lookedAt = (state, player, rng) => {
   if (!rng) throw new Error("A card looked at at random needs the game's random stream");
   return [rng.pick(cardsIn(state, "hand", player))];
 };
@@ -1735,7 +1734,7 @@ export const handLook = {
     state.awaiting = {kind: "effect-choice", effect: "handLook", player: context.controller, from: hands[0], remaining: hands.slice(1), cards: cardsIn(state, "hand", hands[0]),
       handLookedBy: context.controller, source: context.source ?? null};
     /* At random (ROB-609): the one card picked. */
-    if (params.random === true) Object.assign(state.awaiting, {random: true, cards: lookedAt(state, hands[0], true, rng)});
+    if (params.random === true) Object.assign(state.awaiting, {random: true, cards: lookedAt(state, hands[0], rng)});
     return true;
   },
   choice(state, awaiting) {
@@ -1753,7 +1752,7 @@ export const handLook = {
     if (next.length) {
       state.awaiting = {...awaiting, from: next[0], remaining: next.slice(1), cards: cardsIn(state, "hand", next[0])};
       /* At random (ROB-609): that hand's one card, picked now. */
-      if (awaiting.random === true) state.awaiting.cards = lookedAt(state, next[0], true, rng);
+      if (awaiting.random === true) state.awaiting.cards = lookedAt(state, next[0], rng);
       return {events: [], again: true};
     }
     return [];

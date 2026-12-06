@@ -383,10 +383,10 @@ export function resolveTop(state, effect = null, rng = null) {
      ability's own condition only -- "activate only if" was asked as it was activated (CR 602.5b) and is not again. */
   if (entry.kind === "trigger" && script.condition && !conditionHolds(state, script.condition, {controller: entry.playerId, source, about: entry.about ?? undefined,
     ...(entry.spent ? {spent: entry.spent} : {}), ...(entry.paidFor ? {paidFor: entry.paidFor} : {}), ...(entry.offspring ? {offspring: true} : {}),
-    ...(entry.sourceKicked ? {kicked: entry.sourceKicked} : {}),
-    ...(entry.sourceSquad ? {squad: entry.sourceSquad} : {}),
     /* "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree; ROB-612): this ability, asked again. */
     ability: thisAbility(entry),
+    ...(entry.sourceKicked ? {kicked: entry.sourceKicked} : {}),
+    ...(entry.sourceSquad ? {squad: entry.sourceSquad} : {}),
     ...(entry.lastKnown ? {lastKnown: entry.lastKnown} : {})})) return finishTop(state, entry, events, false);
   /* "If this is the first time this ability has resolved this turn" (Nissa, Leyline Tamer): how many times it has before. */
   const resolvedBefore = resolutionsBefore(state, entry, script);

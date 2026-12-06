@@ -77,7 +77,7 @@ export function addRestricted(state, player, mana, spendOnly, source, untilTurn 
  * "until end of turn" is over (CR 514.2) -- and none is kept.
  */
 export function lastingRestricted(player, turn) {
-  const lasting = (player.restrictedMana ?? []).filter((entry) => turn !== null && entry.untilTurn === turn);
+  const lasting = (player.restrictedMana ?? []).filter((entry) => entry.untilTurn === turn);
   if (lasting.length) player.restrictedMana = player.restrictedMana.filter((entry) => !lasting.includes(entry));
   return lasting;
 }
