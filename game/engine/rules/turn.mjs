@@ -50,6 +50,7 @@ import {finishResolving} from "./stack.mjs";
 import {priorityOrder} from "./priority.mjs";
 import {playerRuleChanged, untapsDuringOthers, ruleChanged, drawForbidden, emptyDrawWins, playerStatics} from "./statics.mjs";
 import {emptyRestricted, colorlessPool} from "./restricted-mana.mjs";
+import {lastingRestricted} from "./restricted-mana.mjs";
 import {endCopies, phaseIn, endControlChange, nextRecord} from "../script/effects/permanents.mjs";
 import {untapOne, winGame} from "../script/effects/resources.mjs";
 import {runEffect} from "../script/effects/index.mjs";
@@ -301,7 +302,11 @@ function emptyManaPools(state, events) {
       continue;
     }
     /* And the mana that could be spent only on some things (rules/restricted-mana.mjs). */
+    /* All but what lasts until end of turn (Klauth, Unrivaled Ancient; ROB-604; CR 500.4): kept as each step of its turn ends but
+       the cleanup step, in which "until end of turn" ends (CR 514.2). */
+    const lastingTurn = lastingRestricted(player, state.phase === "CLEANUP" ? null : state.turn);
     emptyRestricted(player, redKept ? ["R"] : []);
+    if (lastingTurn.length) player.restrictedMana = [...(player.restrictedMana ?? []), ...lastingTurn];
     const had = Object.fromEntries(Object.entries(player.manaPool).map(([color, n]) => [color, n - (kept[color] ?? 0)]));
     const total = Object.values(had).reduce((a, b) => a + b, 0);
     if (total === 0) continue;

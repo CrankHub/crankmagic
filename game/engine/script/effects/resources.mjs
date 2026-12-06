@@ -35,7 +35,11 @@ export function addMana(state, params, context) {
   if (Object.values(mana).every((n) => !n)) return [];
   /* "Spend this mana only to cast instant and sorcery spells" (Abstract Paintmage; CR 106.6): beside the pool, what it may
      pay for read as it is added, as a mana ability's is (rules/restricted-mana.mjs). */
-  if (params.spendOnly) addRestricted(state, context.controller, mana, params.spendOnly, context.source);
+  if (params.spendOnly) addRestricted(state, context.controller, mana, params.spendOnly, context.source,
+    /* "Spend this mana only to cast spells. Until end of turn, you don't lose this mana as steps and phases end" (Klauth,
+       Unrivaled Ancient; rules wave RW-5, ROB-604; CR 106.4, 500.4): restricted mana kept for the turn is kept beside the pool,
+       each of its entries marked with the turn it lasts (rules/restricted-mana.mjs, `untilTurn`) -- never as the pool's. */
+    params.untilEndOfTurn === true ? state.turn : undefined);
   /* "This mana can't be spent to cast spells from your hand": in the pool, remembered beside it. */
   else addPoolMana(state, context.controller, mana, params.cantSpend, context.source);
   /* "Until end of combat, you don't lose this mana as steps and phases end" (firebending, CR 702.189a): how much of the pool
@@ -49,7 +53,8 @@ export function addMana(state, params, context) {
   if (params.untilEndOfTurn === true) {
     const player = state.players[context.controller];
     if (player.turnMana?.turn !== state.turn) player.turnMana = {turn: state.turn, mana: {}};
-    for (const [color, n] of Object.entries(mana)) player.turnMana.mana[color] = (player.turnMana.mana[color] ?? 0) + n;
+    /* Restricted mana kept so is not the pool's (above, ROB-604): none of it counted as plain mana kept. */
+    for (const [color, n] of Object.entries(params.spendOnly ? {} : mana)) player.turnMana.mana[color] = (player.turnMana.mana[color] ?? 0) + n;
   }
   return [event("GameEventManaPool", state, {
     player: {playerId: context.controller, name: state.players[context.controller].name},

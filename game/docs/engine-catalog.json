@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2160,
+  "defined": 2163,
   "provisional": 0,
-  "everyRule": 2970
+  "everyRule": 2971
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -4279,8 +4279,8 @@
      "forge": "Reveal",
      "top": 2,
      "all": 84,
-     "blocks": 2,
-     "alone": 1
+     "blocks": 1,
+     "alone": 0
     },
     {
      "kind": "effect",

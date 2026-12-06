@@ -60,12 +60,26 @@ export const SPEND_ONLY_KEYS = Object.freeze(["spell", "ability", "abilitySource
 const restricted = (state, player) => state.players[player].restrictedMana ?? [];
 
 /** Add `mana` that `player` may spend only as `spendOnly` says, made by the object `source`. */
-export function addRestricted(state, player, mana, spendOnly, source) {
+export function addRestricted(state, player, mana, spendOnly, source, untilTurn = undefined) {
   const only = chosenFor(spendOnly, state.objects[source]);
   const list = (state.players[player].restrictedMana ??= []);
   for (const [key, n] of Object.entries(mana)) for (let i = 0; i < n; i += 1)
     list.push({key, source, ...(only.spell ? {spell: only.spell} : {}), ...(only.ability ? {ability: only.ability} : {}),
-      ...(only.abilitySource ? {abilitySource: only.abilitySource} : {}), ...(only.uncounterable === true ? {uncounterable: true} : {})});
+      ...(only.abilitySource ? {abilitySource: only.abilitySource} : {}), ...(only.uncounterable === true ? {uncounterable: true} : {}),
+      /* Kept as this turn's steps and phases end (Klauth, Unrivaled Ancient; ROB-604): the turn it lasts (lastingRestricted). */
+      ...(Number.isInteger(untilTurn) ? {untilTurn} : {})});
+}
+
+/**
+ * RESTRICTED MANA THAT LASTS UNTIL END OF TURN (Klauth, Unrivaled Ancient: "Until end of turn, you don't lose this mana as steps
+ * and phases end"; rules wave RW-5, ROB-604; CR 106.4, 500.4): the entries of `player`'s marked for `turn`, taken out of the
+ * list before the pool empties, for rules/turn.mjs to put back after. `turn` null -- the turn's cleanup step ending, once
+ * "until end of turn" is over (CR 514.2) -- and none is kept.
+ */
+export function lastingRestricted(player, turn) {
+  const lasting = (player.restrictedMana ?? []).filter((entry) => turn !== null && entry.untilTurn === turn);
+  if (lasting.length) player.restrictedMana = player.restrictedMana.filter((entry) => !lasting.includes(entry));
+  return lasting;
 }
 
 /* Whether this entry may pay for `use`: casting the card `use.spell` (where it is now, before it moves to the stack), or
