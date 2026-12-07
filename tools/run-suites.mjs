@@ -55,10 +55,16 @@ function report() {
   }
 }
 
-/* Its own process group, so stopping it stops what it started: a server, a browser's driver. */
+/* Its own process group, so stopping it stops what it started: a server, a browser's driver. Off Windows only: there,
+   `detached` starts the suite with no console at all, so Windows gave every browser it started (Playwright's
+   headless_shell.exe is a console program) a new console window of its own, one on Rob's screen every few seconds while
+   the sessions' gates ran (ROB-585, 2026-12-03). And `process.kill(-pid)` throws on Windows, so the group bought nothing
+   there. Without it, with `windowsHide` as Playwright starts its own browser, the suite shares this console or gets a
+   hidden one, and what it starts inherits that. */
 function run(index) {
   const file = suites[index], at = Date.now();
-  const child = spawn(process.execPath, [file], {cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"], detached: true});
+  const child = spawn(process.execPath, [file], {cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32", windowsHide: true});
   let output = "", stopped = false;
   child.stdout.on("data", (chunk) => { output += chunk; });
   child.stderr.on("data", (chunk) => { output += chunk; });
