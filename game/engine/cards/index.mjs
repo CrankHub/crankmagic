@@ -2228,6 +2228,8 @@ export function compileScript(script) {
         ...(ability.limit ? {limit: ability.limit} : {}),
         /* Controlled since its controller's most recent turn began (Rocket Launcher; ROB-607; rules/actions.mjs). */
         ...(ability.sinceTurnBegan === true ? {sinceTurnBegan: true} : {}),
+        /* A total divided among its targets, announced as it is activated (Ajani, Mentor of Heroes; ROB-588; rules/division.mjs). */
+        ...(ability.divided !== undefined ? {divided: structuredClone(ability.divided)} : {}),
         /* BOAST (CR 702.142a; card load w4d L1): "activate only if this creature attacked this turn and only once each turn"
            -- twice during its controller's turns where a rule says so (Birgi, God of Storytelling; rules/actions.mjs,
            withinLimit). */
@@ -2335,6 +2337,8 @@ export function compileScript(script) {
         problems.push(`${ability.text}: a counted target in a triggered ability's mode is built for "choose one"`);
       abilities.push({id, kind: "triggered", text: ability.text, trigger: trigger ?? {on: null}, effects: modal ? [] : effects, ...(modal ? {modal} : {}),
         ...((ability.targets ?? []).length ? {targets: ability.targets} : {}),
+        /* A total divided among its targets, announced as it is put on the stack (Dragonlord Atarka; ROB-598; rules/division.mjs). */
+        ...(ability.divided !== undefined ? {divided: structuredClone(ability.divided)} : {}),
         ...(ability.condition ? {condition: ability.condition} : {}), ...(ability.optional ? {optional: true} : {}),
         /* "This ability triggers only once each turn". */
         ...(ability.limit ? {limit: ability.limit} : {}),

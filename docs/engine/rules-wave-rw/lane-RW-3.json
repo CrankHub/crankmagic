@@ -1,0 +1,139 @@
+{
+  "schema": "library-load-lane@1",
+  "lane": "RW-3",
+  "theme": "choices & division",
+  "label": "Rules wave RW (2026-12-04), RW-3: choices & division",
+  "source": {
+    "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+    "engine": "CrankHub/crankmagic main ade3379c",
+    "tiers": [
+      "T3",
+      "T4"
+    ],
+    "parent": "Rules wave RW (Linear)"
+  },
+  "owns": [
+    "script/effects/asking.mjs",
+    "dividedTargets (rules/actions.mjs)"
+  ],
+  "cards": [
+    {
+      "name": "Dragonlord Atarka",
+      "tier": "T3",
+      "band": "A",
+      "theme": "combat",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "When Dragonlord Atarka enters, it deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control."
+      ],
+      "rules": [
+        "ROB-598"
+      ],
+      "stoppedIn": "W2-S06"
+    },
+    {
+      "name": "Liliana of the Veil",
+      "tier": "T3",
+      "band": "B",
+      "theme": "walkers",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "+1: Each player discards a card.",
+        "−2: Target player sacrifices a creature.",
+        "−6: Separate all permanents target player controls into two piles.",
+        "That player sacrifices all permanents in the pile of their choice."
+      ],
+      "rules": [
+        "ROB-584"
+      ],
+      "stoppedIn": "W2-S02"
+    },
+    {
+      "name": "Magma Opus",
+      "tier": "T3",
+      "band": "B",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Magma Opus deals 4 damage divided as you choose among any number of targets.",
+        "Tap two target permanents.",
+        "Create a 4/4 blue and red Elemental creature token.",
+        "{U/R}{U/R}, Discard this card: Create a Treasure token."
+      ],
+      "rules": [
+        "ROB-598"
+      ],
+      "stoppedIn": "W2-S10"
+    },
+    {
+      "name": "Ajani, Mentor of Heroes",
+      "tier": "T4",
+      "band": "B",
+      "theme": "walkers",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "+1: Distribute three +1/+1 counters among one, two, or three target creatures you control.",
+        "+1: Look at the top four cards of your library.",
+        "You may reveal an Aura, creature, or planeswalker card from among them and put it into your hand.",
+        "Put the rest on the bottom of your library in any order."
+      ],
+      "rules": [
+        "ROB-588"
+      ],
+      "stoppedIn": "W2-S03"
+    },
+    {
+      "name": "Birthing Pod",
+      "tier": "T4",
+      "band": "B",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "({G/P} can be paid with either {G} or 2 life.)",
+        "{1}{G/P}, {T}, Sacrifice a creature: Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield, then shuffle.",
+        "Activate only as a sorcery."
+      ],
+      "rules": [
+        "ROB-599"
+      ],
+      "stoppedIn": "W2-S09"
+    },
+    {
+      "name": "Oswald Fiddlebender",
+      "tier": "T4",
+      "band": "A",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Magical Tinkering — {W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle.",
+        "Activate only as a sorcery."
+      ],
+      "rules": [
+        "ROB-599"
+      ],
+      "stoppedIn": "W2-S07"
+    },
+    {
+      "name": "Protean Hulk",
+      "tier": "T4",
+      "band": "A",
+      "theme": "graveyard",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "When this creature dies, search your library for any number of creature cards with total mana value 6 or less, put them onto the battlefield, then shuffle."
+      ],
+      "rules": [
+        "ROB-594"
+      ],
+      "stoppedIn": "W2-S02"
+    }
+  ],
+  "review": []
+}

@@ -216,8 +216,24 @@ function pilesOf(awaiting) {
   const first = awaiting.cards.filter((id) => awaiting.pile.includes(id));
   return [first, awaiting.cards.filter((id) => !awaiting.pile.includes(id))];
 }
+/* "SEPARATE ALL PERMANENTS TARGET PLAYER CONTROLS INTO TWO PILES. THAT PLAYER SACRIFICES ALL PERMANENTS IN THE PILE OF THEIR
+   CHOICE" (Liliana of the Veil's -6; ROB-584, CR 700.3, 701.21a): `permanents: true`, beside `who`, the player whose permanents
+   they are -- every permanent they control as it resolves, separated by this effect's controller (its "you"), any of them into
+   the first pile, none or all (a pile may be empty, CR 700.3); then that player chooses a pile, and sacrifices every permanent
+   in it still on the battlefield under their control (zones.mjs, sacrificeOne: what can't be sacrificed stays). Both choices
+   are players'; nothing is split or picked in code. A player with no permanents has two empty piles: nobody is asked. */
+function permanentPiles(state, params, context) {
+  const [player] = playersFor(state, params.who, context.controller);
+  if (player === undefined) return false;
+  const cards = state.zones.battlefield.filter((id) => controllerOf(state, id) === player);
+  if (cards.length === 0) return false;
+  state.awaiting = {kind: "effect-choice", effect: "twoPiles", permanents: true, controller: context.controller, chooser: player, cards, chosen: "sacrifice",
+    player: context.controller, step: "separate"};
+  return true;
+}
 export const twoPiles = {
   open(state, params, context) {
+    if (params.permanents === true) return permanentPiles(state, params, context);
     const cards = cardsIn(state, "library", context.controller).slice(0, params.fromTop ?? 5);
     if (cards.length === 0) return false;
     const opponents = state.players.filter((p) => p.id !== context.controller && !p.lost).map((p) => p.id);
@@ -232,9 +248,11 @@ export const twoPiles = {
     if (awaiting.step === "opponent") return {id: `piles-opponent:${awaiting.cards.join(",")}`, title: "Choose an opponent to separate the cards into two piles", mode: "one", min: 1, max: 1,
       options: awaiting.opponents.map((id, index) => ({index, label: state.players[id].name, playerId: id}))};
     if (awaiting.step === "separate") return {id: `piles-separate:${awaiting.cards.join(",")}`, title: "Separate these cards into two piles: choose the first pile", mode: "many", min: 0, max: awaiting.cards.length,
-      options: cardOptions(state, awaiting.cards)};
+      options: cardOptions(state, awaiting.cards),
+      /* A player's permanents (Liliana of the Veil; ROB-584): whose, said. */
+      ...(awaiting.permanents ? {title: `Separate the permanents ${state.players[awaiting.chooser].name} controls into two piles: choose the first pile`} : {})};
     const [first, second] = pilesOf(awaiting);
-    return {id: `piles-pick:${awaiting.cards.join(",")}`, title: `Choose a pile to put into your ${awaiting.chosen}`, mode: "one", min: 1, max: 1,
+    return {id: `piles-pick:${awaiting.cards.join(",")}`, title: awaiting.permanents ? "Choose a pile to sacrifice" : `Choose a pile to put into your ${awaiting.chosen}`, mode: "one", min: 1, max: 1,
       options: [{index: 0, label: `Pile 1: ${pileWords(state, first)}`}, {index: 1, label: `Pile 2: ${pileWords(state, second)}`}]};
   },
   apply(state, awaiting, indices) {
@@ -247,11 +265,17 @@ export const twoPiles = {
     }
     if (awaiting.step === "separate") {
       const pile = (indices ?? []).map((i) => awaiting.cards[i]).filter((id) => id !== undefined);
-      state.awaiting = {...awaiting, player: awaiting.controller, step: "pick", pile};
+      /* Picked by the player whose permanents they are (ROB-584), or by this effect's controller. */
+      state.awaiting = {...awaiting, player: awaiting.chooser ?? awaiting.controller, step: "pick", pile};
       return {events: [], again: true};
     }
     if (index !== 0 && index !== 1) throw new Error("Invalid selection");
     const piles = pilesOf(awaiting), events = [];
+    /* The pile chosen sacrificed (ROB-584): each permanent in it still there under the choosing player's control; the other stays. */
+    if (awaiting.permanents) {
+      for (const id of piles[index]) if (state.objects[id]?.zone === "battlefield" && controllerOf(state, id) === awaiting.chooser) sacrificeOne(state, id, events);
+      return events;
+    }
     for (const [pile, to] of [[piles[index], awaiting.chosen], [piles[1 - index], awaiting.rest]])
       for (const id of pile) if (state.objects[id]?.zone === "library") moveOne(state, id, to, events, {owner: state.objects[id].owner});
     return events;
@@ -259,6 +283,8 @@ export const twoPiles = {
 
   /* The opponent separating has left the game: another opponent separates the cards (CR 800.4g). */
   left(state, awaiting) {
+    /* A player's permanents (ROB-584): the one whose they are has left, and they left with them (CR 800.4a) -- nothing to do. */
+    if (awaiting.permanents) return [];
     return {another: awaiting};
   },
 };
@@ -2285,9 +2311,14 @@ export const chooseCard = {
       .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}),
         ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
     const fitting = greatestOf(state, params.greatest, pool.filter(fits));
+    /* "Any number of creature cards with total mana value 6 or less" (Protean Hulk; ROB-594, CR 701.23, 202.3): `totalManaValueAtMost` (as dig's, Ao), a
+       budget counted once as the search begins. The searcher picks the cards; the budget refuses a set over it (apply, below), and
+       a card over it alone is no card any set could hold, so it is not offered. */
+    const budget = params.totalManaValueAtMost === undefined ? null : amountOf(state, params.totalManaValueAtMost, context);
+    const affordable = budget === null ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Up to four cards with different names" (Gifts Ungiven): one of each name offered -- which of two identical cards in a
        library is found changes nothing, and no answer can then name two of a name. */
-    const cards = params.differentNames === true ? fitting.filter((id, i) => fitting.findIndex((other) => state.objects[other].card === state.objects[id].card) === i) : fitting;
+    const cards = params.differentNames === true ? affordable.filter((id, i) => affordable.findIndex((other) => state.objects[other].card === state.objects[id].card) === i) : affordable;
     /* From among what was looked at or moved (Risen Reef's "if it's a land card"), with nothing that fits: nothing to choose,
        and nobody is asked -- the cards are face up to the chooser, so there is no failing to find (CR 701.23b is a search's). */
     /* Exile is face up (CR 406.3): what fits there is seen, so there is no failing to find it either. */
@@ -2317,6 +2348,7 @@ export const chooseCard = {
     const awaiting = {
       kind: "effect-choice", effect: "chooseCard", player, zone, ...(zones ? {zones: [...zones]} : {}), cards, min, max: Math.min(count, cards.length),
       ...(beholding ? {behold: true} : {}),
+      ...(budget !== null ? {totalManaValue: budget} : {}),
       destinations: params.destinations ?? [{to: params.to ?? "hand", ...(params.tapped ? {tapped: true} : {})}],
       shuffle: params.shuffle === true, reveal: params.reveal === true, controller: params.controller === "you" ? context.controller : params.controller ?? null,
       ...(attaching !== undefined ? {attaching} : {}),
@@ -2381,7 +2413,10 @@ export const chooseCard = {
         : awaiting.zone === "any" ? (awaiting.max > 1 ? "Choose cards from among them" : "Choose a card from among them")
         /* Two zones searched as one (Finale of Devastation): both named. */
         : awaiting.zones ? `Search your ${awaiting.zones.map((z) => ZONE_WORD[z]).join(" and ")}`
-        : awaiting.max === 0 ? `Search your ${ZONE_WORD[awaiting.zone]}: nothing to find` : `Search your ${ZONE_WORD[awaiting.zone]}`,
+        : awaiting.max === 0 ? `Search your ${ZONE_WORD[awaiting.zone]}: nothing to find`
+        /* A budget (Protean Hulk; ROB-594): said in the question, so the searcher knows the limit before choosing. */
+        : awaiting.totalManaValue !== undefined ? `Search your ${ZONE_WORD[awaiting.zone]}: cards with total mana value ${awaiting.totalManaValue} or less`
+        : `Search your ${ZONE_WORD[awaiting.zone]}`,
       mode: awaiting.max <= 1 ? (awaiting.min === 0 ? "many" : "one") : "many",
       min: awaiting.min,
       max: awaiting.max,
@@ -2418,6 +2453,10 @@ export const chooseCard = {
     const chosen = (indices ?? []).map((index) => awaiting.cards[index]);
     if (chosen.length < awaiting.min || chosen.length > awaiting.max || chosen.some((id) => id === undefined) || new Set(chosen).size !== chosen.length)
       throw new Error("Invalid selection");
+    /* Over the budget (Protean Hulk; ROB-594): refused, saying by how much and what to do instead -- nothing moved. */
+    const spent = awaiting.totalManaValue === undefined ? 0 : chosen.reduce((sum, id) => sum + cardManaValue(state, id), 0);
+    if (awaiting.totalManaValue !== undefined && spent > awaiting.totalManaValue)
+      throw new Error(`Those cards' total mana value is ${spent}: choose cards with total mana value ${awaiting.totalManaValue} or less`);
     const player = awaiting.searcher ?? awaiting.player;
     const tops = [], arrivedHere = [], found = [];
     /* A card found in the library of a player another controls as they search it (Opposition Agent): exiled, wherever the

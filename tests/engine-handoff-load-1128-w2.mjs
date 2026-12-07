@@ -28,17 +28,10 @@ const LANES = Object.freeze({"W2-S01": 24, "W2-S02": 24, "W2-S03": 25, "W2-S04":
 
 /* ---- the cards stopped on, each with its tier and the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
-  "Liliana of the Veil": {tier: "T3", rule: "a player's permanents separated into two piles (CR 700.3)"},
   "Karn Liberated": {tier: "T3", rule: "restarting the game (CR 726)"},
-  "Protean Hulk": {tier: "T4", rule: "chooseCard within a total mana value budget"},
-  "Ajani, Mentor of Heroes": {tier: "T4", rule: "counters divided among targets as an ability is activated (CR 601.2d, 602.2b)"},
   "Necromancy": {tier: "T4", rule: "an instant-speed cast remembered, a sacrifice at the next cleanup (CR 514.3a), an enchantment becoming an Aura"},
   /* Batch 2b (W2-S06 to S10). */
   "Klauth, Unrivaled Ancient": {tier: "T3", rule: "mana in any combination of colors that lasts until end of turn, added as a trigger resolves (CR 106.4)"},
-  "Dragonlord Atarka": {tier: "T3", rule: "a trigger's damage divided among its targets as it goes on the stack (CR 603.3d, 601.2d)"},
-  "Magma Opus": {tier: "T3", rule: "damage divided among any targets, players included (CR 601.2d)"},
-  "Oswald Fiddlebender": {tier: "T4", rule: "\"1 plus the sacrificed artifact's mana value\" in a search (manaValue.exactly with a cost's last-known value)"},
-  "Birthing Pod": {tier: "T4", rule: "\"1 plus the sacrificed creature's mana value\" in a search (manaValue.exactly with a cost's last-known value)"},
   "Urza's Bauble": {tier: "T4", rule: "a card at random in a target player's hand, looked at by the looker alone"},
   "Kodama of the East Tree": {tier: "T4", rule: "\"wasn't put onto the battlefield with this ability\": a permanent's entry provenance (CR 603.6a)"},
 });
