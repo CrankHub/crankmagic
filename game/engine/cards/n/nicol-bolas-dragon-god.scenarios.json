@@ -1,0 +1,649 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Nicol Bolas, Dragon-God",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Their Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Ogre": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ogre"
+      ],
+      "manaCost": "{2}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Smoke Boost": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Put seven loyalty counters on target planeswalker.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Planeswalker"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "putCounter",
+            "targets": {
+              "target": 0
+            },
+            "counter": "loyalty",
+            "count": 7
+          }
+        ]
+      }
+    },
+    "Smoke Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Smoke"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "abilities": [
+        {
+          "id": "a0",
+          "kind": "activated",
+          "text": "+1: You gain 2 life.",
+          "cost": [
+            {
+              "atom": "addCounters",
+              "self": true,
+              "counter": "loyalty",
+              "count": 1
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "effect": "gainLife",
+              "amount": 2
+            }
+          ],
+          "loyalty": 1,
+          "timing": "sorcery"
+        }
+      ]
+    },
+    "Their Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Smoke"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "abilities": [
+        {
+          "id": "a0",
+          "kind": "activated",
+          "text": "−2: Target player loses 3 life.",
+          "cost": [
+            {
+              "atom": "removeCounters",
+              "self": true,
+              "counter": "loyalty",
+              "count": 2
+            }
+          ],
+          "targets": [
+            {
+              "what": "player"
+            }
+          ],
+          "effects": [
+            {
+              "effect": "loseLife",
+              "who": {
+                "target": 0
+              },
+              "amount": 3
+            }
+          ],
+          "loyalty": -2,
+          "timing": "sorcery"
+        }
+      ]
+    },
+    "Smoke Legend": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human"
+      ],
+      "manaCost": "{2}{B}",
+      "colors": [
+        "B"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "supertypes": [
+        "Legendary"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from five untapped lands: 4 loyalty; the +1 and the -3 (at the Bear, or Bolas himself) offered, not the -8",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Swamp",
+            "Swamp",
+            "Swamp",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Nicol Bolas, Dragon-God"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Nicol Bolas, Dragon-God"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Nicol Bolas, Dragon-God"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Nicol Bolas, Dragon-God"
+              },
+              "count": 3
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nicol Bolas, Dragon-God",
+            "counter": "loyalty",
+            "count": 4
+          }
+        }
+      ],
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    },
+    {
+      "name": "+1: Rob draws; Maya exiles a card from her hand or a permanent she controls -- her choice among them, her Bear chosen",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nicol Bolas, Dragon-God",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nicol Bolas, Dragon-God",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 1,
+                "options": [
+                  "Ogre, in your hand",
+                  "Their Bear, on the battlefield"
+                ],
+                "min": 1
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Their Bear, on the battlefield"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nicol Bolas, Dragon-God",
+            "counter": "loyalty",
+            "count": 5
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "exile",
+          "cards": [
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Nicol Bolas, Dragon-God",
+            "Bear"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "+1 with three players: each opponent chooses in turn -- Maya a card from her hand, Trey with nothing exiles nothing",
+      "seats": 3,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nicol Bolas, Dragon-God"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nicol Bolas, Dragon-God",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Ogre, in your hand"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "exile",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "-3: destroy Maya's planeswalker (a creature or planeswalker); Bolas has 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nicol Bolas, Dragon-God"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Walker",
+            "Their Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nicol Bolas, Dragon-God",
+          "ability": "a2",
+          "targets": [
+            {
+              "card": "Their Walker",
+              "seat": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nicol Bolas, Dragon-God",
+            "counter": "loyalty",
+            "count": 1
+          }
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Their Walker"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The static: Bolas has Maya's walker's -2 and Rob's walker's +1; activated through Bolas, his loyalty pays, and then none of his is offered again this turn",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nicol Bolas, Dragon-God",
+            "Smoke Walker"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Walker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Nicol Bolas, Dragon-God"
+              },
+              "count": 7
+            }
+          ]
+        },
+        {
+          "activate": "Nicol Bolas, Dragon-God",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Nicol Bolas, Dragon-God"
+              },
+              "count": 0
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Smoke Walker"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nicol Bolas, Dragon-God",
+            "counter": "loyalty",
+            "count": 2
+          }
+        },
+        {
+          "seat": 1,
+          "life": 37
+        },
+        {
+          "seat": 1,
+          "counters": {
+            "card": "Their Walker",
+            "counter": "loyalty",
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "The static, the walker gone: its abilities go with it",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nicol Bolas, Dragon-God"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Walker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nicol Bolas, Dragon-God",
+          "ability": "a2",
+          "targets": [
+            {
+              "card": "Their Walker",
+              "seat": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Nicol Bolas, Dragon-God"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "-8 with three players: Maya (no legendary creature or planeswalker) loses; Trey (a legendary creature) does not",
+      "seats": 3,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nicol Bolas, Dragon-God"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Boost"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 2,
+          "zone": "battlefield",
+          "cards": [
+            "Smoke Legend"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Boost",
+          "targets": [
+            {
+              "card": "Nicol Bolas, Dragon-God"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Nicol Bolas, Dragon-God",
+          "ability": "a3"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nicol Bolas, Dragon-God",
+            "counter": "loyalty",
+            "count": 3
+          }
+        },
+        {
+          "event": "GameEventPlayerLivesChanged",
+          "where": {
+            "player": {
+              "playerId": 1,
+              "name": "Maya"
+            },
+            "lost": true,
+            "lossReason": "effect"
+          }
+        }
+      ]
+    }
+  ]
+}

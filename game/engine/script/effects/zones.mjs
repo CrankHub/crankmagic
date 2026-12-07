@@ -27,6 +27,9 @@ import {keywordsOf, controllerOf, abilitiesOf} from "../../rules/layers.mjs";
 import {selectMatching, compileSelector, matchesSelector, shareCreatureType} from "../filter.mjs";
 import {applyReplacements, enteringModifications, placeReplacedCounters, regenerated} from "../../rules/replacement.mjs";
 import {cantBeCountered, entersUntapped, enteringCountersPlaced, drawsInstead, cantBeSacrificed, drawForbidden, emptyDrawWins, drawsMore, triggerRemovalBlocked} from "../../rules/statics.mjs";
+/* Tamiyo, Collector of Tales (ROB-587): an opponent's spell or ability can't make a player sacrifice. */
+import {opponentCantCause} from "../../rules/statics.mjs";
+import {drawReplacements} from "../../rules/statics.mjs";
 import {winGame} from "./resources.mjs";
 import {runFollowUps} from "./index.mjs";
 import {amountOf} from "../amount.mjs";
@@ -193,6 +196,10 @@ export function moveOne(state, id, to, events, {owner = null, controller = null,
   if ((entering?.designations ?? []).includes("prepared")) prepare(state, moved, events);
   /* What it entered with, said once it has (rules/entering.mjs, enteredWith). */
   if (destination === "battlefield") events.push(...enteredWith(state, moved, entering));
+  /* And those the effect moving it put it there with ("with an additional +1/+1 counter on it", Neoform; ROB-589, CR 122.6): put on
+     it as it entered too, so said as its own are -- each kind its entering did not already say. */
+  const alsoWith = destination === "battlefield" && counters ? Object.fromEntries(Object.entries(counters).filter(([kind]) => !(kind in (entering?.counters ?? {})))) : {};
+  if (Object.keys(alsoWith).length) events.push(...enteredWith(state, moved, {counters: alsoWith}));
   /* What it exiled "until this leaves the battlefield", back now (CR 610.3). */
   if (from === "battlefield") returnExiledUntil(state, id, events, leftBehind);
   return moved;
@@ -321,6 +328,10 @@ export function sacrificeOne(state, id, events) {
   /* "Triggered abilities you control can't cause you to sacrifice ... creature tokens you control" (The Master, Multiplied;
      rules/statics.mjs, triggerRemovalBlocked): a trigger's sacrifice of one does nothing to it. */
   if (triggerRemovalBlocked(state, id, "sacrifice")) return null;
+  /* "Spells and abilities your opponents control can't cause you to ... sacrifice permanents" (Tamiyo, Collector of Tales; ROB-587,
+     rules/statics.mjs): told to by one, its controller sacrifices nothing -- "each player sacrifices all", "its controller
+     sacrifices it". */
+  if (opponentCantCause(state, object.controller, "sacrifice")) return null;
   const sacrificer = object.controller;
   const before = events.length;
   const moved = moveOne(state, id, "graveyard", events, {owner: object.owner});
@@ -656,7 +667,9 @@ export function moveZoneAll(state, params, context, rng = null) {
     const controller = state.objects[id]?.zone === "battlefield" ? controllerOf(state, id) : null;
     /* "... can't cause you to ... exile creature tokens you control" (The Master, Multiplied): a trigger's exile of one does nothing. */
     if (params.to === "exile" && controller !== null && triggerRemovalBlocked(state, id, "exile")) continue;
-    const moved = moveOne(state, id, params.to ?? "graveyard", events, {tapped: params.tapped === true, controller: under});
+    /* "Return all artifact and enchantment cards from all graveyards to the battlefield" (Open the Vaults; CR 303.4f): entering
+       together, an Aura among them enchants none of the others -- `notOnto`, what this move has put there so far. */
+    const moved = moveOne(state, id, params.to ?? "graveyard", events, {tapped: params.tapped === true, controller: under, notOnto: arrivedAll});
     if (moved !== null) { arrivedAll.push(moved); if (controller !== null) was[moved] = controller; }
   }
   for (const id of exchanged) moveOne(state, id, params.selector.zone, events);
@@ -800,6 +813,85 @@ export function drawQuestion(state, effect, context, answers = {}) {
   return null;
 }
 
+/* ---- A DRAW REPLACED BY A CHOICE ASKED OF ITS PLAYER (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6, 616.1) ----
+
+   "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into
+   your graveyard": each single draw (CR 121.2) a `draw-replaced` static names is replaced as it is made, and what replaces it
+   asks its player. Where more than one could replace it -- two such statics, or one and a dredge -- the drawing player chooses
+   which applies (CR 616.1), and once one has, there is no draw left for another (CR 614.6). A "you may instead" (`optional`)
+   leaves the plain draw among the choices while every way is one; a draw the player can't make (Narset) has nothing to
+   replace. The same question in the draw step (rules/turn.mjs, "replaced-draw") and as an effect resolves (effects/asking.mjs,
+   replacedDraw): `{player, step, ways, cards}`, `step` "which" or "instead". */
+/** The ways one draw of `player`'s could be replaced now -- each draw-replaced static's, and beside one each dredge -- or [] when
+    no draw-replaced static names them. */
+export function drawReplacedWays(state, player) {
+  if (drawForbidden(state, player)) return [];
+  const statics = drawReplacements(state, player);
+  if (!statics.length) return [];
+  return [...statics.map((r) => ({kind: "instead", key: r.key, source: r.source, optional: r.ability.optional === true, instead: structuredClone(r.ability.instead ?? {})})),
+    ...dredgers(state, player).map((d) => ({kind: "dredge", id: d.id, amount: d.amount}))];
+}
+/* The cards a way's `instead` looks at: the top `look` of the player's library, as many as there are. */
+const insteadCards = (state, player, way) => cardsIn(state, "library", player).slice(0, Math.max(0, way.instead?.look ?? 0));
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven"];
+const restWords = (rest = "graveyard") => (rest === "exile" ? "exile" : `your ${rest}`);
+/** A way in words, for the drawing player's question. */
+export function replacedDrawWords(state, way) {
+  if (way.kind === "dredge") return dredgeWords(state, way);
+  const {look = 0, put = 1, rest = "graveyard"} = way.instead ?? {};
+  return `${state.objects[way.source]?.card ?? "An effect"}: look at the top ${NUMBER_WORDS[look] ?? look} cards, put ${NUMBER_WORDS[put] ?? put} into your hand and the rest into ${restWords(rest)}`;
+}
+/** The question a replaced draw begins with, or null when it was done at once (`events` what it did): one way that must
+    apply goes straight to what it asks; no card to look at, and nothing is asked or done -- the draw is still replaced. */
+export function beginReplacedDraw(state, player, ways, events) {
+  if (ways.length === 1 && ways[0].kind === "instead" && !ways[0].optional) return replacedDrawInstead(state, player, ways[0], events);
+  return {player, step: "which", ways};
+}
+function replacedDrawInstead(state, player, way, events) {
+  const cards = insteadCards(state, player, way);
+  if (!cards.length) return null;
+  return {player, step: "instead", way, cards};
+}
+/** The question itself. */
+export function replacedDrawQuestion(state, awaiting) {
+  if (awaiting.step === "which") {
+    const plain = awaiting.ways.every((w) => w.kind === "dredge" || w.optional);
+    return {id: `replaced-draw:${awaiting.player}:${state.turn}:which`, title: "You would draw a card: which replaces the draw?", mode: "one", min: 1, max: 1,
+      options: [...(plain ? [{index: 0, label: "Draw a card"}] : []),
+        ...awaiting.ways.map((way, i) => ({index: i + 1, ...(way.kind === "dredge" ? {cardId: way.id} : {}), label: replacedDrawWords(state, way)}))]};
+  }
+  const put = Math.min(awaiting.way.instead?.put ?? 1, awaiting.cards.length);
+  return {id: `replaced-draw:${awaiting.player}:${state.turn}:instead:${awaiting.cards.join(",")}`,
+    title: `${state.objects[awaiting.way.source]?.card ?? "An effect"}: put ${NUMBER_WORDS[put] ?? put} into your hand, the rest into ${restWords(awaiting.way.instead?.rest)}`,
+    mode: put === 1 ? "one" : "many", min: put, max: put,
+    options: awaiting.cards.map((id, index) => ({index, cardId: id, label: state.objects[id]?.card ?? "a card"}))};
+}
+/** An answer: the next question (the way chosen, now asking), or null once the draw is done -- drawn, dredged, or replaced. */
+export function answerReplacedDraw(state, awaiting, indices, events) {
+  const picked = [...new Set(indices ?? [])];
+  if (awaiting.step === "which") {
+    const plain = awaiting.ways.every((w) => w.kind === "dredge" || w.optional);
+    const [index] = picked;
+    if (picked.length !== 1 || !Number.isInteger(index) || index < (plain ? 0 : 1) || index > awaiting.ways.length) throw new Error("Invalid selection");
+    if (index === 0) { events.push(...draw(state, {who: [awaiting.player], count: 1}, {controller: awaiting.player})); return null; }
+    const way = awaiting.ways[index - 1];
+    if (way.kind === "dredge") {
+      if (!dredgeInstead(state, awaiting.player, way.id, events)) throw new Error("That card can no longer dredge: choose another way");
+      return null;
+    }
+    return replacedDrawInstead(state, awaiting.player, way, events);
+  }
+  const put = Math.min(awaiting.way.instead?.put ?? 1, awaiting.cards.length);
+  if (picked.length !== put || !picked.every((i) => Number.isInteger(i) && i >= 0 && i < awaiting.cards.length)) throw new Error(`Choose ${put}`);
+  const toHand = picked.map((i) => awaiting.cards[i]);
+  /* Each card where the player saw it, or no longer one to move (CR 400.7). */
+  const there = (id) => state.objects[id]?.zone === "library" && state.objects[id].owner === awaiting.player;
+  for (const id of toHand) if (there(id)) moveOne(state, id, "hand", events, {owner: awaiting.player});
+  const rest = awaiting.way.instead?.rest ?? "graveyard";
+  for (const id of awaiting.cards.filter((id) => !toHand.includes(id))) if (there(id)) moveOne(state, id, rest, events, {owner: awaiting.player});
+  return null;
+}
+
 /**
  * WHAT WOULD REPLACE A DESTRUCTION (CR 701.8, 614.1a): a permanent about to be destroyed -- by an effect that says "destroy",
  * or by lethal damage or deathtouch's damage (CR 704.5g-h) -- and each effect instead of which it is not, by its `key`:
@@ -922,6 +1014,10 @@ export function destroy(state, params, context) {
      elsewhere -- and each as it last existed on the battlefield (`movedWas`, CR 608.2h), as moveZone keeps them, so what
      follows can count it out ({movedCount}, script/amount.mjs). */
   const destroyed = [], destroyedWas = [];
+  /* "For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant" (Terastodon; card load 1128
+     W2-S08; CR 608.2h): who controlled each as it left the battlefield, as moveZone's `remember` keeps it, for a repetition's
+     `controlledBy: "that player"` (script/amount.mjs, rememberedCount). */
+  const whose = {};
   for (const id of params.targets ?? []) {
     if (!state.objects[id]) continue;
     if (keywordsOf(state, id).includes("Indestructible")) continue;
@@ -930,9 +1026,9 @@ export function destroy(state, params, context) {
     if (destructionReplaced(state, id, events, {noRegenerate: params.noRegenerate === true, chosen: params.destructionAnswers?.[id], byEffect: true})) continue;
     const before = params.remember ? lastKnown(state, id) : null;
     const moved = moveOne(state, id, "graveyard", events);
-    if (before && moved !== null && state.objects[moved]?.zone === "graveyard") { destroyed.push(moved); destroyedWas.push(before); }
+    if (before && moved !== null && state.objects[moved]?.zone === "graveyard") { destroyed.push(moved); destroyedWas.push(before); whose[moved] = before.controller; }
   }
-  if (params.remember) { context.remembered = destroyed; context.movedWas = destroyedWas; }
+  if (params.remember) { context.remembered = destroyed; context.movedWas = destroyedWas; context.rememberedControllers = whose; }
   return events;
 }
 

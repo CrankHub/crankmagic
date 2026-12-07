@@ -1,0 +1,473 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Vraska, Golgari Queen",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 4,
+      "toughness": 4
+    },
+    "Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}"
+    },
+    "Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Jace"
+      ],
+      "supertypes": [
+        "Legendary"
+      ],
+      "manaCost": "{2}{U}",
+      "colors": [
+        "U"
+      ],
+      "loyalty": 5,
+      "abilities": []
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands (the table's way): Vraska enters with 4 loyalty; offered +2 (she is no -3 target: mana value 4)",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Swamp",
+            "Forest",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Vraska, Golgari Queen"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Vraska, Golgari Queen"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Vraska, Golgari Queen"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vraska, Golgari Queen",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Vraska, Golgari Queen"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "+2: Rob sacrifices a Forest, gains 1 and draws a card",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vraska, Golgari Queen",
+            "Forest",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Forest"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 41
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 1
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Vraska, Golgari Queen",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vraska, Golgari Queen",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "+2 \"you may\": Rob declines -- no life, no card",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vraska, Golgari Queen",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 40
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 0
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Vraska, Golgari Queen",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vraska, Golgari Queen",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "+2 with nothing else to sacrifice: Vraska is not \"another\"; nothing happens",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vraska, Golgari Queen"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 40
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 0
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vraska, Golgari Queen",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "-3: destroy Maya's Bear (mana value 2) -- her Giant (5) and her land are no targets",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vraska, Golgari Queen"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Giant",
+            "Forest",
+            "Relic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Vraska, Golgari Queen"
+              },
+              "count": 3,
+              "targets": [
+                [],
+                [
+                  "Bear"
+                ],
+                [
+                  "Relic"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a1",
+          "targets": [
+            {
+              "card": "Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Giant",
+            "Forest",
+            "Relic"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Vraska, Golgari Queen",
+            "counter": "loyalty",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "-9 after three +2s: an emblem; Rob's Bear deals combat damage to Maya and she loses the game",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Vraska, Golgari Queen",
+            "Bear",
+            "Forest",
+            "Forest",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Forest"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Forest"
+          ]
+        },
+        {
+          "to": {
+            "turn": 5,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Forest"
+          ]
+        },
+        {
+          "to": {
+            "turn": 7,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Vraska, Golgari Queen",
+                "counter": "loyalty",
+                "count": 10
+              }
+            }
+          ]
+        },
+        {
+          "activate": "Vraska, Golgari Queen",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "attack": [
+            "Bear"
+          ],
+          "at": "Maya"
+        },
+        {
+          "to": {
+            "turn": 7,
+            "phase": "COMBAT_DAMAGE"
+          }
+        },
+        {
+          "expect": [
+            {
+              "stack": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 38
+        },
+        {
+          "event": "GameEventPlayerLivesChanged",
+          "where": {
+            "player": {
+              "playerId": 1,
+              "name": "Maya"
+            },
+            "lost": true,
+            "lossReason": "effect"
+          }
+        }
+      ]
+    }
+  ]
+}

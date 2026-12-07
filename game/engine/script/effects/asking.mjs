@@ -29,6 +29,7 @@
 import {cardsIn, moveObject, addObject, valueCostOf, rememberExileLooker, usesThisTurn, recordUse, recordDiscard} from "../../state/index.mjs";
 import {compileSelector, selectMatching} from "../filter.mjs";
 import {event, cardRef, moveOne, playersFor, sacrificeOne, destructionQuestion, destructionChoice, dredgers, dredgeInstead, dredgeWords, draw as drawEffect} from "./zones.mjs";
+import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "./zones.mjs";
 import {proliferate as giveEachAnother, addCounters, putCounter, moveCounters, removeCounter} from "./resources.mjs";
 import {makeCopies, afterwards, joinAttack, attackPlaces, attachTo, createToken, effectUntil, COPY_KEYS, gainControl, attach} from "./permanents.mjs";
 import {payGeneric, canPayGeneric, parseManaCost, manaValue, paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits, unlessPlans, planWords, payPlan} from "../../rules/mana.mjs";
@@ -40,12 +41,16 @@ import {damageOrderChoice, graveyardBound, placeReplacedCounters} from "../../ru
 import {targetCandidates, targetName} from "../bind.mjs";
 import {commanderTax} from "../../rules/commander.mjs";
 import {cantBeCountered, counterOrderChoice, cantBeSacrificed, tokenOrderChoice, drawForbidden, searchController} from "../../rules/statics.mjs";
+/* Tamiyo, Collector of Tales (ROB-587): an opponent's spell or ability can't make a player discard or sacrifice. */
+import {opponentCantCause} from "../../rules/statics.mjs";
 import {amountOf} from "../amount.mjs";
 import {castNow, castChoicesNow, landChoicesNow, withFaceUp} from "../../rules/actions.mjs";
 
 import {mergedOrderToAsk, mergedOrderChoice, finishMergedOrder} from "../../state/index.mjs";
 import {mergePermanent} from "../../keywords/mutate.mjs";
 import {ringTempts} from "../../keywords/ring.mjs";
+/* Every card name a player may choose (CR 201.3), from the oracle data (game/tools/engine-card-names.mjs). */
+import {CARD_NAMES} from "../../cards/card-names.mjs";
 
 const cardOptions = (state, ids) => ids.map((id, index) => ({index, label: state.objects[id].card, cardId: id}));
 
@@ -418,7 +423,9 @@ export const dig = {
     if (params.remember) context.remembered = [];
     if (looked.length === 0) return false;
     const fits = params.selector ? compileSelector({...params.selector, what: "card", zone: "library"}) : null;
-    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null})) : looked;
+    /* And the X its spell was cast with: "permanent cards with mana value X or less from among them" (Genesis Wave; card load 1128
+       W2-S01; script/filter.mjs). */
+    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null, ...(context.x !== undefined ? {x: context.x} : {})})) : looked;
     const budget = params.totalManaValueAtMost;
     const offered = budget === undefined ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Reveal the top four": each card, revealed before anything is taken (CR 701.20a). */
@@ -445,7 +452,9 @@ export const dig = {
       return {events};
     }
     if (revealed.length) { state.resolving?.events.push(...revealed); showRevealed(state, context.controller, looked); }
-    const take = Math.min(params.take ?? 1, offered.length);
+    /* "YOU MAY PUT ANY NUMBER OF PERMANENT CARDS WITH MANA VALUE X OR LESS FROM AMONG THEM ONTO THE BATTLEFIELD" (Genesis Wave; card
+       load 1128 W2-S01): `take: "any"` beside `upTo` -- as many of those offered as the player chooses, none of them too. */
+    const take = params.take === "any" ? offered.length : Math.min(params.take ?? 1, offered.length);
     state.awaiting = {
       kind: "effect-choice", effect: "dig", player: context.controller, cards: looked, offered,
       ...(budget !== undefined ? {budget, picked: []} : {}),
@@ -555,7 +564,9 @@ export const discard = {
     const counts = countsFor(state, params, playersFor(state, params.who, context.controller), context);
     /* Each player who has to discard is asked separately, in turn order, about their own hand. */
     const queue = playersFor(state, params.who, context.controller)
-      .filter((player) => cardsIn(state, "hand", player).length > 0 && (counts === null || counts[player] > 0));
+      .filter((player) => cardsIn(state, "hand", player).length > 0 && (counts === null || counts[player] > 0))
+      /* Nor one an opponent's spell or ability can't make discard (Tamiyo, Collector of Tales; ROB-587, rules/statics.mjs). */
+      .filter((player) => !opponentCantCause(state, player, "discard"));
     /* "You may discard a card. If you do, ..." (Toph, batch 70): what this effect's controller discarded, remembered for the
        effects after it -- nothing, until they do. */
     if (params.remember) context.remembered = [];
@@ -842,6 +853,9 @@ export const proliferate = {
 /* What a player may sacrifice: their own permanents the selector describes -- "another" read against the effect's source
    ("Korvold ... sacrifice another permanent"). */
 const sacrificeable = (state, player, selector, source = null) => {
+  /* Nothing, for a player an opponent's spell or ability can't make sacrifice (Tamiyo, Collector of Tales; ROB-587): not
+     theirs to choose, so they are not asked, and keep what they have (rules/statics.mjs, opponentCantCause). */
+  if (opponentCantCause(state, player, "sacrifice")) return [];
   const matches = compileSelector({...(selector ?? {}), what: "permanent", controller: "you"});
   /* Never one that can't be sacrificed (Alexios; rules/statics.mjs): it is not theirs to choose. */
   return state.zones.battlefield.filter((id) => matches(state, id, {controller: player, source}) && !cantBeSacrificed(state, id));
@@ -1240,6 +1254,10 @@ function payOptions(state, awaiting) {
   if (life > state.players[player].life) return [];
   const paid = [awaiting.mana ?? null, amount > 0 ? `{${amount}}` : null, lifeAsked(awaiting) ? `${life} life` : null].filter(Boolean).join(" and ");
   const also = paid ? ` and pay ${paid}` : "";
+  /* "Unless that player sacrifices ... or discards a card" asked by an opponent's spell or ability of a player it can't make do
+     either (Tamiyo, Collector of Tales; ROB-587, rules/statics.mjs): no way to pay is theirs to choose. */
+  if ((awaiting.sacrifice || awaiting.discard) && (!awaiting.sacrifice || opponentCantCause(state, player, "sacrifice"))
+    && (!awaiting.discard || opponentCantCause(state, player, "discard"))) return [];
   if (awaiting.sacrifice) {
     const alternatives = Array.isArray(awaiting.sacrifice.anyOf) ? awaiting.sacrifice.anyOf : [awaiting.sacrifice];
     const matchers = alternatives.map((one) => compileSelector({...one, what: "permanent", controller: "you"}));
@@ -1558,6 +1576,64 @@ export const chooseColor = {
   },
 };
 
+/* ---- chooseCardName (CR 201.3; ROB-586, Tamiyo, Collector of Tales): "choose a nonland card name" as an effect resolves -- any
+   card's name, not only one in the game (offering those would tell the chooser what another player's hidden library holds), so
+   every name in the oracle data that its `selector` allows (cards/card-names.mjs): `types`, a card type it has one of;
+   `nonTypes`, none it may have ("nonland"). Its controller's choice, and nothing in code picks it: asked in two steps -- the
+   name's first letter, then the name among those, with a way back to the letters -- so no one question offers thirty thousand
+   names. What is chosen, the effects after it name as "$chosenName" (script/chosen.mjs, script/bind.mjs): "put all cards with
+   the chosen name from among them into your hand" (a selector's `named`). Only the selector and the letter are kept in the
+   question; the names are read from the module each time it is asked, so no game state carries them. ---- */
+const nameLetter = (name) => {
+  const first = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
+  return first >= "A" && first <= "Z" ? first : "#";
+};
+const namesKept = new Map();
+export function cardNamesAllowed(selector = {}) {
+  const key = JSON.stringify([selector.types ?? null, selector.nonTypes ?? null]);
+  if (namesKept.has(key)) return namesKept.get(key);
+  const fits = (types) => (!selector.types || selector.types.some((t) => types.includes(t))) && !(selector.nonTypes ?? []).some((t) => types.includes(t));
+  const names = Object.entries(CARD_NAMES).filter(([group]) => fits(group ? group.split(" ") : [])).flatMap(([, list]) => list).sort();
+  namesKept.set(key, names);
+  return names;
+}
+const lettersOf = (names) => [...new Set(names.map(nameLetter))].sort((a, b) => (a === "#") - (b === "#") || a.localeCompare(b));
+const namesUnder = (selector, letter) => cardNamesAllowed(selector).filter((name) => nameLetter(name) === letter);
+export const chooseCardName = {
+  open(state, params, context) {
+    if (!cardNamesAllowed(params.selector).length) return false;
+    state.awaiting = {kind: "effect-choice", effect: "chooseCardName", player: context.controller, source: context.source ?? null,
+      selector: structuredClone(params.selector ?? {}), letter: null};
+    return true;
+  },
+  choice(state, awaiting) {
+    const name = awaiting.source !== null ? state.objects[awaiting.source]?.card : null;
+    const what = (awaiting.selector.nonTypes ?? []).map((t) => `non${t.toLowerCase()} `).join("") + (awaiting.selector.types ?? []).map((t) => `${t.toLowerCase()} `).join("");
+    const head = `${name ? `${name}: c` : "C"}hoose a ${what}card name`;
+    if (awaiting.letter === null) return {id: `chooseCardName:${awaiting.player}:${state.turn}`, title: `${head}: its first letter`, mode: "one", min: 1, max: 1,
+      options: lettersOf(cardNamesAllowed(awaiting.selector)).map((label, index) => ({index, label}))};
+    const names = namesUnder(awaiting.selector, awaiting.letter);
+    return {id: `chooseCardName:${awaiting.player}:${state.turn}:${awaiting.letter}`, title: `${head} (${awaiting.letter})`, mode: "one", min: 1, max: 1,
+      options: [...names.map((label, index) => ({index, label})), {index: names.length, label: "Another letter"}]};
+  },
+  apply(state, awaiting, indices) {
+    const [index] = indices ?? [];
+    if ((indices ?? []).length !== 1) throw new Error("Choose one");
+    if (awaiting.letter === null) {
+      const letter = lettersOf(cardNamesAllowed(awaiting.selector))[index];
+      if (letter === undefined) throw new Error("Invalid selection");
+      state.awaiting = {...awaiting, letter};
+      return {events: [], again: true};
+    }
+    const names = namesUnder(awaiting.selector, awaiting.letter);
+    /* "Another letter": back to the first question. */
+    if (index === names.length) { state.awaiting = {...awaiting, letter: null}; return {events: [], again: true}; }
+    const chosen = names[index];
+    if (chosen === undefined) throw new Error("Invalid selection");
+    return {events: [], chosenName: chosen};
+  },
+};
+
 /* ---- choosePlayer: "choose an opponent" as an effect resolves (Faramir, Prince of Ithilien) -- a player CHOSEN, never targeted, so
    hexproof or protection from it stops nothing (CR 115.1, 601.2c's targets are another thing). One of its controller's opponents
    still in the game (CR 800.4a), its controller's choice; what is chosen, the effects after it name "the chosen player"
@@ -1705,6 +1781,28 @@ export const copySpell = {
        an ability (rules/stack.mjs, pushAbilityCopy), a spell's a spell. */
     const originals = [...(params.spells ?? []).map((id) => state.stack.find((e) => e.objectId === id)),
       ...(Array.isArray(params.stack) ? params.stack.map((id) => state.stack.find((e) => e.stackId === id)) : [])].filter(Boolean);
+    /* "Copy that spell for each other creature you control that the spell could target. Each copy targets a different one of
+       those creatures" (Zada, Hedron Grinder; card load 1128 W2-S05; CR 707.10, 115.7): each creature the selector (`eachCould`)
+       fits that is a legal target for every one of the spell's targets, other than what it targets now -- a copy for each, its
+       targets that creature. Nothing is chosen: the copies' targets are what the card says (CR 707.10c). */
+    if (params.eachCould && typeof params.eachCould === "object") {
+      const events = [], fits = compileSelector({...params.eachCould, what: "permanent"});
+      for (const original of originals.filter((o) => o.kind === "spell")) {
+        const aimed = original.targets.map((t, index) => ({t, index})).filter(({t}) => !Array.isArray(t) && t?.kind === "object");
+        if (!aimed.length) continue;
+        /* Not what it targets now: never among the others it could target instead (retargetOptions). */
+        const could = state.zones.battlefield.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null})
+          && aimed.every(({index}) => (retargetOptions(state, {stackId: original.stackId, index})?.others ?? []).some((c) => c.kind === "object" && c.id === id)));
+        for (const id of could) {
+          const copy = pushCopy(state, original, {controller: context.controller});
+          events.push(event("GameEventSpellCopied", state, {card: cardRef(state, copy.objectId), original: cardRef(state, original.objectId), playerId: context.controller, stackId: copy.stackId}));
+          for (const {index} of aimed) copy.targets[index] = {kind: "object", id};
+          events.push(...becameTarget(state, copy, id));
+        }
+      }
+      state.resolving?.events.push(...events);
+      return false;
+    }
     const count = Math.max(0, params.count ?? 1);
     const events = [], questions = [];
     for (const original of originals) for (let n = 0; n < count; n += 1) {
@@ -1931,7 +2029,10 @@ export const vote = {
       state.awaiting = {...awaiting, player: rest[0], voters: rest.slice(1)};
       return {events: [], again: true};
     }
-    return {events: [], votes: tallied(awaiting.votes, awaiting.choices)};
+    /* And who voted for each (Expropriate's "choose a permanent owned by the voter", card load 1128 W2-S05): the voters of each
+       choice, for a repetition over them (effects/index.mjs, eachOf's "voter"). */
+    return {events: [], votes: tallied(awaiting.votes, awaiting.choices),
+      voters: Object.fromEntries(awaiting.choices.map((c) => [c, awaiting.votes.filter((v) => v.choice === c).map((v) => v.player)]))};
   },
   left(state, awaiting) {
     return vote.next(state, awaiting);
@@ -2064,6 +2165,36 @@ export const dredgeDraw = {
   },
 };
 
+/* ---- replacedDraw (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6, 616.1): one card drawn as an effect resolves, where a
+   `draw-replaced` static names its player -- which way replaces it, when there is a choice, then what that way asks (effects/
+   zones.mjs, beginReplacedDraw). With none to replace it now, the card is drawn and nobody is asked. Queued by
+   script/resolution.mjs, one for each card a draw would draw; never written in a card script. ---- */
+export const replacedDraw = {
+  open(state, params, context) {
+    const ways = drawReplacedWays(state, params.player);
+    if (!ways.length) return {events: drawEffect(state, {who: [params.player], count: 1}, context)};
+    const events = [];
+    const next = beginReplacedDraw(state, params.player, ways, events);
+    if (!next) return {events};
+    state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next};
+    return true;
+  },
+  choice(state, awaiting) {
+    return replacedDrawQuestion(state, awaiting);
+  },
+  apply(state, awaiting, indices) {
+    const events = [];
+    const next = answerReplacedDraw(state, awaiting, indices, events);
+    if (!next) return events;
+    state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next};
+    return {events, again: true};
+  },
+  /* The drawing player has left the game (CR 800.4a): nothing is drawn. */
+  left() {
+    return [];
+  },
+};
+
 /** The four, by the name a card script uses. */
 /* ---- chooseCard: a search (CR 701.23) ---- */
 
@@ -2105,6 +2236,10 @@ export const chooseCard = {
     const zone = zones ? (zones.includes("library") ? "library" : zones[0]) : params.zone ?? "library";
     const [player] = playersFor(state, params.who, context.controller);
     if (player === undefined) return false;
+    /* "A card with the same mana value as this card" (transmute; Muddle the Mixture, card load 1128 W2-S05; CR 702.53a): the
+       amount counted once, as the search begins -- its source as it last was, discarded as the cost (CR 608.2h). */
+    const exactly = params.selector?.manaValue?.exactly;
+    if (exactly !== null && typeof exactly === "object") params = {...params, selector: {...params.selector, manaValue: {...params.selector.manaValue, exactly: amountOf(state, exactly, context)}}};
     /* A description, or a choice of them (`anyOf`): "a Plains, Island, Swamp, or Mountain card". */
     const alternatives = Array.isArray(params.selector?.anyOf) ? params.selector.anyOf : [params.selector ?? {}];
     /* "You may return another creature you control to its owner's hand" (Temur Sabertooth, batch 79): a permanent chosen
@@ -2145,7 +2280,10 @@ export const chooseCard = {
        for a selector's "that player" (script/resolution.mjs, repeatFor). */
     const fits = (id) => (anywhere || zones ? alternatives.map((one) => compileSelector({...one, what: "card", zone: state.objects[id].zone})) : beholding ? [beheldFits] : matchers)
       /* And the X its spell was cast with: "a creature card with mana value X or less" (Finale of Devastation; script/filter.mjs). */
-      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
+      /* And what its cost sacrificed, as it last existed (CR 608.2h): "a creature card with mana value X or less, where X is 2 plus
+         the sacrificed creature's mana value" (Eldritch Evolution; card load 1128 W2-S10; script/amount.mjs). */
+      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}),
+        ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
     const fitting = greatestOf(state, params.greatest, pool.filter(fits));
     /* "Up to four cards with different names" (Gifts Ungiven): one of each name offered -- which of two identical cards in a
        library is found changes nothing, and no answer can then name two of a name. */
@@ -2157,13 +2295,23 @@ export const chooseCard = {
        takes the one there, and with none there nobody is asked. */
     /* And a graveyard (CR 404.2): public, so "choose a creature or planeswalker card in that player's graveyard" (Breach the
        Multiverse) takes one that fits -- only a hidden zone's search may fail to find (CR 701.23b). */
-    const faceUp = among || onField || zone === "exile" || zone === "command" || (zone === "graveyard" && !zones);
+    /* And a choice among zones none of which is a library: "each opponent exiles a card from their hand or a permanent they
+       control" (Nicol Bolas, Dragon-God; card load 1128 W2-S03) -- the chooser's own hand and permanents, no search, so one must
+       be chosen if there is one (CR 701.23b is a search's), and with none nobody is asked. */
+    const ownZones = zones !== null && !zones.includes("library");
+    const faceUp = ownZones || among || onField || zone === "exile" || zone === "command" || (zone === "graveyard" && !zones);
     if (faceUp && cards.length === 0) return false;
     /* "IF AN EQUIPMENT IS PUT ONTO THE BATTLEFIELD THIS WAY, YOU MAY ATTACH IT TO A CREATURE YOU CONTROL" (Armored Skyhunter;
        `attach: "remembered"`, beside `to: "stay"`): "it" is what the effect before it put there (CR 701.3a) -- the permanent
        chosen is what it is attached to, not a target. It no longer there, there is nothing to attach, and nobody is asked. */
-    const attaching = params.attach === "remembered" ? (context.remembered ?? []).find((id) => state.objects[id]?.zone === "battlefield") : undefined;
+    /* "SACRIFICE IT AND ATTACH THIS AURA TO A CREATURE YOU CONTROL" (Breath of Fury, card load 1128 W2-S09; `attach: "self"`, CR
+       701.3a): the effect's own source, the Aura, attached to the permanent chosen -- not a target. The Aura gone from the
+       battlefield, there is nothing to attach, and nobody is asked. */
+    const attaching = params.attach === "remembered" ? (context.remembered ?? []).find((id) => state.objects[id]?.zone === "battlefield")
+      /* Gone, its trigger resolves with no source (rules/stack.mjs, CR 400.7). */
+      : params.attach === "self" ? context.source ?? undefined : undefined;
     if (params.attach === "remembered" && attaching === undefined) return false;
+    if (params.attach === "self" && attaching === undefined) return false;
     const count = params.count ?? 1;
     const min = params.upTo || (!faceUp && hasQuality(params.selector)) ? 0 : Math.min(count, cards.length);
     const awaiting = {
@@ -2242,6 +2390,8 @@ export const chooseCard = {
       options: cardOptions(state, awaiting.cards).map((option) => {
         const object = state.objects[option.cardId];
         /* Searched in two zones at once: where each card is, said beside it ("Bear, in your graveyard"). */
+        /* A permanent among them (Nicol Bolas, Dragon-God's "a card from their hand or a permanent they control"): "on the battlefield". */
+        if (awaiting.zones && object?.zone === "battlefield") return {...option, label: `${option.label}, on the battlefield`};
         if (awaiting.zones) return {...option, label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};
         /* Beheld from the hand: said so, as a behold cost's is (rules/actions.mjs). */
         if (awaiting.behold && object?.zone === "hand") return {...option, label: `${option.label} (reveal it from your hand)`};
@@ -2305,7 +2455,10 @@ export const chooseCard = {
         if (awaiting.attaching !== undefined) events.push(...attach(state, {source: awaiting.attaching, targets: [id]}, {controller: player}));
         return;
       }
-      const moved = moveOne(state, id, where.to, events, {owner: state.objects[id].owner, controller: awaiting.controller, tapped: where.tapped === true});
+      const moved = moveOne(state, id, where.to, events, {owner: state.objects[id].owner, controller: awaiting.controller, tapped: where.tapped === true,
+        /* "Put that card onto the battlefield with an additional +1/+1 counter on it" (Neoform; ROB-589, CR 122.6, 614.1c): a
+           replacement on its entering -- the counters are on it as it enters, put there by its controller (moveOne). */
+        ...(where.to === "battlefield" && where.withCounters ? {counters: where.withCounters} : {})});
       if (moved !== null && state.objects[moved]) found.push(moved);
       /* "You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color
          to cast them" (Opposition Agent; CR 609.4b): the player who controlled the search may, the card's own effect for as
@@ -2383,7 +2536,22 @@ const payableCost = (state, player, cost) => !cost || unlessPlans(state, player,
    weighed as the card it is, its mana value and its targets too, since it is turned face up just before it is played (CR
    406.3a; rules/actions.mjs, withFaceUp); castNow plays it the same way. */
 /* `transformed`: a transforming double-faced card cast with its back face up (a Siege's, CR 310.12b, 712.11a). */
-const playable = (state, player, pool, {most, free, anyMana, payMana = false, lands = false, transformed = false}) => {
+/* MIRACLE'S "YOU MAY CAST IT BY PAYING [COST] RATHER THAN ITS MANA COST" (CR 702.94a, 118.9; Entreat the Angels, card load 1128
+   W2-S09; `instead`): an alternative cost, paid as `payMana`'s is (unlessPlans). With {X} in it, X is its caster's to choose
+   (CR 107.3, 601.2b): each X there is mana for, its own choice, from 0 up -- the X the spell then has on the stack. */
+const insteadCosts = (state, player, action, instead) => {
+  if (!parseManaCost(instead).variable) return payableCost(state, player, instead) ? [{...action, cost: instead}] : [];
+  const offers = [];
+  for (let x = 0; x <= INSTEAD_X_MOST; x += 1) {
+    const cost = instead.replaceAll("{X}", x ? `{${x}}` : "");
+    if (!payableCost(state, player, cost)) break;
+    offers.push({...action, cost, x, label: `${action.label} (X = ${x})`});
+  }
+  return offers;
+};
+/* As far as any X is asked (rules/actions.mjs's own offers go no further than the mana there is either). */
+const INSTEAD_X_MOST = 99;
+const playable = (state, player, pool, {most, free, anyMana, payMana = false, lands = false, transformed = false, instead = null}) => {
   /* Its mana value as it would be cast: an adventurer card cast as its Adventure has the Adventure's (CR 715.3a). */
   /* And a split card cast as one half, only that half's (CR 709.3a): never its whole's, which is not cast. */
   const valueOf = (id, adventure = false, half = null) => {
@@ -2396,6 +2564,7 @@ const playable = (state, player, pool, {most, free, anyMana, payMana = false, la
     ...(valueOf(id) <= most || (Boolean(state.objects[id].adventurer) && valueOf(id, true) <= most)
       || (Boolean(state.objects[id].split) && ["left", "right"].some((half) => valueOf(id, false, half) <= most)) ? castChoicesNow(state, player, id, {transformed}) : [])
       .filter((action) => valueOf(id, action.adventure === true, action.half ?? null) <= most).flatMap((action) => {
+        if (instead) return insteadCosts(state, player, action, instead);
         if (payMana) {
           const cost = manaCostOf(state, id, action.adventure === true, action.half ?? null);
           return payableCost(state, player, cost) ? [{...action, cost}] : [];
@@ -2435,8 +2604,12 @@ export const play = {
       : from === "selector" ? selectMatching(state, {what: "card", ...(params.selector ?? {})}, context).filter((id) => !["battlefield", "stack"].includes(state.objects[id]?.zone))
       : (params.targets ?? []).filter((id) => state.objects[id] && !["battlefield", "stack"].includes(state.objects[id].zone)
         /* "For each player, you may cast a card that player milled this way" (The Ur-Sphinx): `ownedBy` "that player". */
-        && (params.ownedBy !== "that player" || state.objects[id].owner === context.about?.player));
+        && (params.ownedBy !== "that player" || state.objects[id].owner === context.about?.player)
+        /* "You may cast INSTANT AND SORCERY spells ... from among them" (Epic Experiment; card load 1128 W2-S01): `selector`, what
+           among them may be cast, each card as it is where it is. */
+        && (params.selector === undefined || compileSelector({...params.selector, what: "card", zone: state.objects[id].zone})(state, id, context)));
     const terms = {most, free: params.free === true, anyMana: params.anyMana === true, payMana: params.payMana === true, lands: params.lands === true, transformed: params.transformed === true};
+    if (typeof params.instead === "string") terms.instead = params.instead;
     /* "If that spell would be put into a graveyard, exile it instead" (Halo Forager): the spell cast, so marked (rules/actions.mjs). */
     const exileInstead = params.exileInstead === true ? {exileInstead: true} : {};
     const choices = playable(state, player, pool, terms);
@@ -3120,4 +3293,8 @@ export const ASKING = Object.freeze({
   /* Wave 4c, k2: a draw, or a dredge in its place (CR 702.52a). */
   dredgeDraw,
   /* Precons B: what an attacking creature attacks, reselected (CR 508.7; Misleading Signpost). */
-  reselectAttack});
+  reselectAttack,
+  /* Rules wave RW-4: a draw replaced by what its player is asked (CR 614.11, 121.6; ROB-602, Underrealm Lich). */
+  replacedDraw,
+  /* Rules wave RW-4: a card name chosen (CR 201.3; ROB-586, Tamiyo, Collector of Tales). */
+  chooseCardName});

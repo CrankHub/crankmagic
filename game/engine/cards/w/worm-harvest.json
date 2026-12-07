@@ -1,0 +1,66 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Worm Harvest",
+    "oracleId": "b2223f1c-e607-43e0-86dd-5e3225330066",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{B/G}{B/G}{B/G}",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "colorIdentity": [
+      "B",
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Create a 1/1 black and green Worm creature token for each land card in your graveyard.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Create a 1/1 black and green Worm creature token for each land card in your graveyard.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": {
+            "count": {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Land"
+              ]
+            }
+          },
+          "token": {
+            "name": "Worm",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Worm"
+            ],
+            "colors": [
+              "B",
+              "G"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Retrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
+      "keyword": "retrace"
+    }
+  ]
+}

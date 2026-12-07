@@ -1,0 +1,95 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Monster Manual // Zoological Study",
+    "oracleId": "6d4e7943-1fdf-4085-8af0-658badbd0cb8",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [
+      "Book"
+    ],
+    "manaCost": "{3}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "{1}{G}, {T}: You may put a creature card from your hand onto the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{1}{G}, {T}: You may put a creature card from your hand onto the battlefield.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{G}"
+        },
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "selector": {
+            "types": [
+              "Creature"
+            ]
+          },
+          "upTo": true,
+          "to": "battlefield"
+        }
+      ]
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Zoological Study",
+      "types": [
+        "Sorcery"
+      ],
+      "subtypes": [
+        "Adventure"
+      ],
+      "manaCost": "{2}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Mill five cards, then return a creature card milled this way to your hand. (Then exile this card. You may cast the artifact later from exile.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "Mill five cards, then return a creature card milled this way to your hand.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "mill",
+            "count": 5,
+            "remember": true
+          },
+          {
+            "effect": "chooseCard",
+            "zone": "graveyard",
+            "among": "remembered",
+            "selector": {
+              "types": [
+                "Creature"
+              ]
+            },
+            "to": "hand"
+          }
+        ]
+      }
+    ]
+  }
+}

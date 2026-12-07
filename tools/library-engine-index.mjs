@@ -52,7 +52,10 @@ const lanesToCheck = process.argv.flatMap((a, i) => (process.argv[i - 1] === '--
 if (lanesToCheck.length) {
   let open = 0;
   for (const file of lanesToCheck) {
-    const lane = read(file), rows = [...lane.cards, ...(lane.review || [])].map((c) => ({c, tier: tableDefinition(c.name) ? 'final' : candidateDefinition(c.name) ? 'candidate' : 'not playable'}));
+    /* A double-faced card listed by its front face ("Duskwatch Recruiter", lane W2-S02) is defined under the whole card's name,
+       as the index below reads it (byOracle): the front face resolves to it. */
+    const whole = (name) => (whole.cards ??= read('data/engine/oracle.json').cards).find((card) => card.name.split(' // ')[0] === name && card.name !== name)?.name ?? name;
+    const lane = read(file), rows = [...lane.cards, ...(lane.review || [])].map((c) => ({c, tier: tableDefinition(c.name) || tableDefinition(whole(c.name)) ? 'final' : candidateDefinition(c.name) ? 'candidate' : 'not playable'}));
     const left = rows.filter((r) => r.tier !== 'final');open += left.length;
     console.log(`${lane.lane}: ${rows.length - left.length} of ${rows.length} final${left.length ? '; still not final:' : ''}`);
     for (const {c, tier} of left) console.log(`  ${tier.padEnd(12)} ${c.name}${c.liveDecks?.length ? ` (${c.liveDecks.join(', ')})` : ''}`);

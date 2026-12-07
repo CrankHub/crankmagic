@@ -83,7 +83,7 @@ export const PRIMITIVES = Object.freeze({
     "flipCoin",
   ]),
   permanents: Object.freeze([
-    "createToken", "copyPermanent", "becomeCopy", "earthbend", "populate", "unlessPays", "animate", "animateAll", "attach", "gainControl", "setState",
+    "createToken", "copyPermanent", "becomeCopy", "earthbend", "populate", "unlessPays", "animate", "animateAll", "attach", "unattach", "gainControl", "setState",
     "phaseOut", "exchangeControl", "incubate",
     /* The library load's L1: "you get an emblem with ..." (CR 114), an object in the command zone, not a permanent (114.5). */
     "emblem", "mergePermanent", "ringTempts",
@@ -101,6 +101,8 @@ export const PRIMITIVES = Object.freeze({
     "modal", "sequence", "repeatFor", "branch", "delayedTrigger", "immediateTrigger", "counterSpell",
     "copySpell", "addTurn", "chooseCard", "chooseType", "chooseColor", "genericChoice", "twoPiles", "connive",
     "investigate", "cleanup", "addPhase", "changeTargets", "chooseSource", "vote",
+    /* Rules wave RW-4: "choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales), any card's name, asked as it resolves. */
+    "chooseCardName",
     /* Master Table column AL load: "choose an opponent" (Faramir, Prince of Ithilien), a player chosen as it resolves, not targeted. */
     "choosePlayer",
   ]),
@@ -197,6 +199,8 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "islandwalk",
   /* Wave 4d L3: nonbasic landwalk (CR 702.14; Trailblazer's Boots), a land without the supertype basic. */
   "nonbasic landwalk",
+  /* Card load 1128 W2-S07: swampwalk (Sheoldred, Whispering One) and mountainwalk (Goblin King), the rule's other land types. */
+  "swampwalk", "mountainwalk",
   /* M4 phase 3, batch 54: an ability of the card in hand (cards/index.mjs). Batch 58: station (CR 702.184). */
   "ninjutsu", "station",
   /* Batch 60: a Saga's reminder line, the lore counter it enters with (CR 714.3a). */
@@ -311,12 +315,23 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Card load 2026-11-28, W1-S03: splice onto Arcane (CR 702.47; Desperate Ritual), revealed from the hand as an Arcane spell is
      cast, its cost paid besides and its effects added to that spell's (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
   "splice",
+  /* Card load 1128 W2-S01: retrace (CR 702.81a; Worm Harvest), the card's own cast from its owner's graveyard, a land card
+     discarded besides (cards/index.mjs, rules/actions.mjs); intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle),
+     evasion (keywords/combat.mjs). */
+  "retrace", "intimidate",
+  /* Card load 2026-11-28, W2-S09: outlast (CR 702.107a; Abzan Falconer), a sorcery-speed "[cost], {T}: put a +1/+1 counter on
+     this creature" (cards/index.mjs); and miracle (CR 702.94a; Entreat the Angels), the first card drawn in a turn revealed
+     as it is drawn and cast for its miracle cost as its trigger resolves (rules/trigger.mjs, script/effects/asking.mjs). */
+  "outlast", "miracle",
   /* And cascade (CR 702.85a; Apex Devastator), a cast trigger: cards exiled until a nonland one that costs less, cast free
      (cards/index.mjs). */
   "cascade",
   /* Rob's lists P2: devour (CR 702.82; Feasting Hobbit's "Devour Food 3"), permanents sacrificed as it enters for +1/+1
      counters (cards/index.mjs, rules/entering.mjs); skulk (CR 702.118; Gollum, Obsessed Stalker), evasion (keywords/combat.mjs). */
   "devour", "skulk"];
+/* Rules wave RW-2 (ROB-593): teamwork (We Say Thee Nay!), an optional additional cost of creatures tapped with total power N or
+   more, its sets offered as crew's are, and "if this spell was cast using teamwork" (cards/index.mjs, rules/actions.mjs). */
+BEYOND_TIER0.push("teamwork");
 
 /** Every keyword the engine will accept in a card script. */
 export const KEYWORDS = Object.freeze([...TIER0_KEYWORDS, ...BEYOND_TIER0]);

@@ -1,0 +1,159 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Chandra, Awakened Inferno",
+    "oracleId": "7b2a600b-d6c8-45ff-a7fc-06105d27111f",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Chandra"
+    ],
+    "manaCost": "{4}{R}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 6
+  },
+  "oracleText": "This spell can't be countered.\n+2: Each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\"\n−3: Chandra deals 3 damage to each non-Elemental creature.\n−X: Chandra deals X damage to target creature or planeswalker. If a permanent dealt damage this way would die this turn, exile it instead.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "This spell can't be countered.",
+      "rule": "cant-be-countered",
+      "affects": {
+        "what": "spell",
+        "self": true
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "+2: Each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "who": "opponent",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "At the beginning of your upkeep, this emblem deals 1 damage to you.",
+              "trigger": {
+                "on": "upkeep"
+              },
+              "effects": [
+                {
+                  "effect": "dealDamage",
+                  "amount": 1,
+                  "who": "you"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Chandra deals 3 damage to each non-Elemental creature.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "damageAll",
+          "amount": 3,
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "nonSubtypes": [
+              "Elemental"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−X: Chandra deals X damage to target creature or planeswalker. If a permanent dealt damage this way would die this turn, exile it instead.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": "-X"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "dealDamage",
+          "amount": "X",
+          "targets": {
+            "target": 0
+          },
+          "remember": true
+        },
+        {
+          "effect": "effectUntil",
+          "rule": "exile-if-dies",
+          "targets": {
+            "target": 0
+          },
+          "until": "end-of-turn",
+          "condition": {
+            "about": "remembered",
+            "is": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                {
+                  "types": [
+                    "Planeswalker"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

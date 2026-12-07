@@ -1,0 +1,54 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Exhume",
+    "oracleId": "fbe61f74-1b3c-4e12-8758-7029872c9ff1",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Each player puts a creature card from their graveyard onto the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Each player puts a creature card from their graveyard onto the battlefield.",
+      "effects": [
+        {
+          "effect": "repeatFor",
+          "each": "player",
+          "effects": [
+            {
+              "effect": "chooseCard",
+              "who": "that player",
+              "zone": "graveyard",
+              "selector": {
+                "types": [
+                  "Creature"
+                ]
+              },
+              "count": 1,
+              "to": "stay",
+              "remember": "add"
+            }
+          ]
+        },
+        {
+          "effect": "moveZone",
+          "targets": "remembered",
+          "to": "battlefield"
+        }
+      ]
+    }
+  ]
+}

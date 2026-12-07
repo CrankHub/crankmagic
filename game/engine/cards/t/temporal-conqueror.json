@@ -1,0 +1,79 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Temporal Conqueror",
+    "oracleId": "306002e6-d68d-47ad-879b-e6060efebeff",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Na'kuhl",
+      "Warrior"
+    ],
+    "manaCost": "{2}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "When this creature enters, mill three cards. Then return a land card from your graveyard to your hand. If you can't, create a Treasure token. (To mill three cards, put the top three cards of your library into your graveyard.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, mill three cards. Then return a land card from your graveyard to your hand. If you can't, create a Treasure token. (To mill three cards, put the top three cards of your library into your graveyard.)",
+      "trigger": {
+        "on": "enters"
+      },
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 3
+        },
+        {
+          "effect": "branch",
+          "if": {
+            "compare": {
+              "count": {
+                "count": {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "types": [
+                    "Land"
+                  ],
+                  "controller": "you"
+                }
+              },
+              "atLeast": 1
+            }
+          },
+          "then": [
+            {
+              "effect": "chooseCard",
+              "zone": "graveyard",
+              "selector": {
+                "types": [
+                  "Land"
+                ]
+              },
+              "to": "hand"
+            }
+          ],
+          "otherwise": [
+            {
+              "effect": "createToken",
+              "count": 1,
+              "token": {
+                "predefined": "Treasure"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

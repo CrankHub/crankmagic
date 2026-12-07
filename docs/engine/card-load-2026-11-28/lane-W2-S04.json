@@ -1,0 +1,319 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S04",
+ "theme": "planeswalkers & multi-face + spells, draw, tutors",
+ "label": "Card load 2026-11-28, W2-S04: planeswalkers & multi-face + spells, draw, tutors",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Chandra, Awakened Inferno",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+2: Each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\"",
+    "−3: Chandra deals 3 damage to each non-Elemental creature.",
+    "−X: Chandra deals X damage to target creature or planeswalker.",
+    "If a permanent dealt damage this way would die this turn, exile it instead."
+   ]
+  },
+  {
+   "name": "Daretti, Scrap Savant",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+2: Discard up to two cards, then draw that many cards.",
+    "−2: Sacrifice an artifact.",
+    "If you do, return target artifact card from your graveyard to the battlefield.",
+    "−10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\""
+   ]
+  },
+  {
+   "name": "Kaya the Inexorable",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Put a ghostform counter on up to one target nontoken creature.",
+    "It gains \"When this creature dies or is put into exile, return it to its owner's hand and create a 1/1 white Spirit creature token with flying.\"",
+    "−3: Exile target nonland permanent.",
+    "−7: You get an emblem with \"At the beginning of your upkeep, you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost.\""
+   ]
+  },
+  {
+   "name": "Ral, Storm Conduit",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast or copy an instant or sorcery spell, Ral deals 1 damage to target opponent or planeswalker.",
+    "−2: When you next cast an instant or sorcery spell this turn, copy that spell.",
+    "You may choose new targets for the copy."
+   ]
+  },
+  {
+   "name": "Sorin, Vengeful Bloodlord",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "During your turn, creatures and planeswalkers you control have lifelink.",
+    "+2: Sorin deals 1 damage to target player or planeswalker.",
+    "−X: Return target creature card with mana value X from your graveyard to the battlefield.",
+    "That creature is a Vampire in addition to its other types."
+   ]
+  },
+  {
+   "name": "Tezzeret the Seeker",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Untap up to two target artifacts.",
+    "−X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+    "−5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
+   ]
+  },
+  {
+   "name": "Vraska, Golgari Queen",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+2: You may sacrifice another permanent.",
+    "If you do, you gain 1 life and draw a card.",
+    "−3: Destroy target nonland permanent with mana value 3 or less.",
+    "−9: You get an emblem with \"Whenever a creature you control deals combat damage to a player, that player loses the game.\""
+   ]
+  },
+  {
+   "name": "Gadwick, the Wizened",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Gadwick enters, draw X cards.",
+    "Whenever you cast a blue spell, tap target nonland permanent an opponent controls."
+   ]
+  },
+  {
+   "name": "Jaya's Immolating Inferno",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)",
+    "Jaya's Immolating Inferno deals X damage to each of up to three targets."
+   ]
+  },
+  {
+   "name": "Mizzix of the Izmagnus",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast an instant or sorcery spell with mana value greater than the number of experience counters you have, you get an experience counter.",
+    "Instant and sorcery spells you cast cost {1} less to cast for each experience counter you have."
+   ]
+  },
+  {
+   "name": "Nether Traitor",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another creature is put into your graveyard from the battlefield, you may pay {B}.",
+    "If you do, return this card from your graveyard to the battlefield."
+   ]
+  },
+  {
+   "name": "Oath of Jace",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Oath of Jace enters, draw three cards, then discard two cards.",
+    "At the beginning of your upkeep, scry X, where X is the number of planeswalkers you control."
+   ]
+  },
+  {
+   "name": "Open the Vaults",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Return all artifact and enchantment cards from all graveyards to the battlefield under their owners' control. (Auras with nothing to enchant remain in graveyards.)"
+   ]
+  },
+  {
+   "name": "Phyrexian Reclamation",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}{B}, Pay 2 life: Return target creature card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Putrid Imp",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Discard a card: This creature gains flying until end of turn.",
+    "Threshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and can't block."
+   ]
+  },
+  {
+   "name": "The Birth of Meletis",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Thranduil, Sindarin Liege // Silvan Rally",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Tony Stark // The Invincible Iron Man",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Wakening Sun's Avatar",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, if you cast it from your hand, destroy all non-Dinosaur creatures."
+   ]
+  },
+  {
+   "name": "Whir of Invention",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+   ]
+  },
+  {
+   "name": "Vivien Reid",
+   "tier": "T4",
+   "band": "C",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Look at the top four cards of your library.",
+    "You may reveal a creature or land card from among them and put it into your hand.",
+    "Put the rest on the bottom of your library in a random order.",
+    "−3: Destroy target artifact, enchantment, or creature with flying.",
+    "−8: You get an emblem with \"Creatures you control get +2/+2 and have vigilance, trample, and indestructible.\""
+   ]
+  },
+  {
+   "name": "Gideon, Ally of Zendikar",
+   "tier": "T4",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Until end of turn, Gideon becomes a 5/5 Human Soldier Ally creature with indestructible that's still a planeswalker.",
+    "Prevent all damage that would be dealt to him this turn.",
+    "0: Create a 2/2 white Knight Ally creature token."
+   ]
+  },
+  {
+   "name": "Basri Ket",
+   "tier": "T4",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "−2: Whenever one or more nontoken creatures attack this turn, create that many 1/1 white Soldier creature tokens that are tapped and attacking.",
+    "−6: You get an emblem with \"At the beginning of combat on your turn, create a 1/1 white Soldier creature token, then put a +1/+1 counter on each creature you control.\""
+   ]
+  },
+  {
+   "name": "Forerunner of the Empire",
+   "tier": "T4",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may search your library for a Dinosaur card, reveal it, then shuffle and put that card on top.",
+    "Whenever a Dinosaur you control enters, you may have this creature deal 1 damage to each creature."
+   ]
+  },
+  {
+   "name": "Kinjalli's Caller",
+   "tier": "T4",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Dinosaur spells you cast cost {1} less to cast."
+   ]
+  }
+ ],
+ "review": []
+}
