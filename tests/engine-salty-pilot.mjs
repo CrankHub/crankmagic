@@ -128,10 +128,11 @@ function combat(state,mine,memory,sequence,round,provocation=true) {
   ok(answer.indices.some(i=>choice.options[i].cardId===mine[0]),"the held 4/4 actually blocks the 12/12");
   blockers.resolve(state,state.awaiting,answer.indices);
   state.phase="COMBAT_DAMAGE";
-  ok(combatDamage.open(state),"trample actually requires a damage allocation");
-  const damageChoice=combatDamage.choice(state,state.awaiting);
-  combatDamage.resolve(state,state.awaiting,damageChoice.options.map(o=>o.defender?8:4));
+  /* One blocker: the trampler's damage goes there, lethal first and the rest past it to the player, with nothing to ask
+     (rules/combat.mjs, combatDamage.open; CR 702.19c). A second blocker is what makes it a choice. */
+  ok(!combatDamage.open(state),"a trampler with one blocker assigns without a prompt");
   const events=combatDamage.deal(state);
+  eq(events.filter(e=>e.kind==="GameEventCardDamaged"&&e.data.fields.card.cardId===mine[0]).reduce((n,e)=>n+e.data.fields.amount,0),4,"the held 4/4 takes exactly its lethal four");
   eq(events.filter(e=>e.kind==="GameEventPlayerDamaged").reduce((n,e)=>n+e.data.fields.amount,0),8,"the useful blocker absorbs four actual trample damage");
   eq(state.players[0].life,1,"Sable survives the actual swing back by reserving and using the blocker");
 }

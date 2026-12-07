@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 """ROB-211: native multi-turn combat and saved public provocation, not synthetic pilot views alone."""
-SUITES = ['tests/engine-salty-pilot.mjs', 'tests/room-pilot-provocation.mjs']
+SUITES = ['tests/engine-salty-pilot.mjs', 'tests/room-pilot-provocation.mjs', 'tests/game-table.mjs']
 P = 'game/engine/pilots/scored-pilot.mjs'
 M = 'game/engine/pilots/provocation.mjs'
 R = 'game/room/room.mjs'
+T = 'game/room/table.mjs'
 BREAKS = [
     ('low-life denominator restores unprovoked focus fire', P,
      '(grudge > 0 ? referenceLife : Math.max(1, life))', 'Math.max(1, life)'),
@@ -25,7 +26,7 @@ BREAKS = [
     ('self damage remembered as opponent provocation', M,
      ' || source === target', ''),
     ('room never observes committed damage', R,
-     'pilotCombatMemory = rememberDamage(pilotCombatMemory, e, id, seats.length);', ''),
+     'if (pilotProvocation) pilotCombatMemory = rememberDamage(pilotCombatMemory, e, id, seats.length);', ''),
     ('room fails to save damage memory', R,
      '...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}),', ''),
     ('room forgets memory on reopen', R,
@@ -33,11 +34,13 @@ BREAKS = [
     ('room recreates pilots without public damage facts', R,
      'pilotCombat: combatMemoryFor(pilotCombatMemory, seat, state.turn, seats.length)', 'pilotCombat: undefined'),
     ('historical Salty silently switches its untaped policy', R,
-     'given && !provocation ? {...given,grudge:0} : given', 'given'),
+     'given && !provocation ? {...given, grudge: 0} : given', 'given'),
     ('new matches lose their pilot policy flag', R,
      '...(pod?.pilotProvocation === true ? {pilotProvocation: true} : {}),', ''),
     ('saved matches lose their pilot policy flag', R,
      '...(pilotProvocation ? {pilotProvocation: true} : {}),', ''),
     ('reopened matches lose their pilot policy flag', R,
      'pilotProvocation = record.pilotProvocation === true;', 'pilotProvocation = false;'),
+    ('live tables launch without the provocation policy', T,
+     '      pilotProvocation: true,\n', ''),
 ]
