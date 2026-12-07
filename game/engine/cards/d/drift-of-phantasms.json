@@ -53,7 +53,7 @@
           "zone": "library",
           "selector": {
             "manaValue": {
-              "exactly": 3
+              "exactly": {"manaValueOf": "self"}
             }
           },
           "to": "hand",

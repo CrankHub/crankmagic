@@ -36,7 +36,7 @@ import {
   exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin,
 } from "./resources.mjs";
 import {
-  createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup, attach, copyPermanent, regenerate, addPhase, gainControl,
+  createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup, attach, unattach, copyPermanent, regenerate, addPhase, gainControl,
   becomeCopy, earthbend, goad, immediateTrigger, investigate, phaseOut, setState, exchangeControl, incubate, emblem, leaveCombat, pair,
 } from "./permanents.mjs";
 import {alterAttribute} from "./attributes.mjs";
@@ -91,13 +91,15 @@ export const NEEDS_A_DECISION = Object.freeze(["mergePermanent", "ringTempts", "
   "explore",
   /* "Look at the top three cards of your library, then put them back in any order" (Ponder; wave 4b): their order. */
   "rearrangeTop",
+  /* "Choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales): which name. */
+  "chooseCardName",
   /* "You may reselect which player or permanent target attacking creature is attacking" (Misleading Signpost; precons B,
      CR 508.7): which, or none. */
   "reselectAttack"]);
 
 /* What "each" ranges over (`repeatFor`), each with what it binds: a player -- in turn order from the active player
    (CR 101.4) -- as "that player"; a creature as "that card", and its controller as "that player". */
-export function eachOf(state, each, context) {
+export function eachOf(state, each, context, params = {}) {
   const seats = state.players.map((p) => p.id), from = seats.indexOf(state.activePlayer ?? 0);
   const players = [...seats.slice(from), ...seats.slice(0, from)].filter((id) => !state.players[id].lost);
   if (each === "player") return players.map((player) => ({player}));
@@ -113,12 +115,16 @@ export function eachOf(state, each, context) {
      modal mode's `did`, effects/asking.mjs), in turn order, once each -- not an opponent who declined, nor one who has left the
      game (CR 800.4a). */
   if (each === "who did") return players.filter((player) => (context.whoDid ?? []).includes(player)).map((player) => ({player}));
+  /* "For each money vote, choose a permanent owned by the voter and gain control of it" (Expropriate; CR 701.38): each player who
+     voted for `voted` in this resolution's vote (effects/asking.mjs) -- one vote each -- in turn order, still in the game. */
+  if (each === "voter") return players.filter((player) => (context.voters?.[params.voted] ?? []).includes(player)).map((player) => ({player}));
   return [];
 }
 /* The most passes a process repeated "again" makes: more than any library holds, so only a library run out ends it. */
 const REPEAT_LIMIT = 1000;
-/** What `repeatFor` may range over. */
-export const REPEAT_EACH = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did"]);
+const RANGES = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did"]);
+/** What `repeatFor` may range over: and the voters for a choice (Expropriate; card load 1128 W2-S05). */
+export const REPEAT_EACH = Object.freeze([...RANGES, "voter"]);
 
 /**
  * `repeatFor` — Forge's RepeatEach: "deals damage to each player equal to twice the number of nonbasic lands that
@@ -138,7 +144,7 @@ function repeatFor(state, params, context, rng = null) {
     }
     return events;
   }
-  for (const about of eachOf(state, params.each, context)) {
+  for (const about of eachOf(state, params.each, context, params)) {
     const each = {...context, about: {...(context.about ?? {}), ...about}};
     for (const effect of params.effects ?? []) events.push(...runEffect(state, countEffect(state, bindEffect(effect, each), each), each, rng));
     /* What the pass remembered (a token made for each opponent, `rememberMore`: Shredder, Shadow Master's "sacrifice those tokens at
@@ -175,6 +181,8 @@ export const EFFECTS = Object.freeze({
   createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup,
   /* Phase 3, batch 6: Equip. Batch 13: a token that's a copy (CR 707). */
   attach, copyPermanent,
+  /* Card load 1128 W2-S07: reconfigure's "unattach this permanent" (Lion Sash; CR 702.151a, 701.3d). */
+  unattach,
   /* Batch 24: damage to each creature and each opponent. Batch 28: a regeneration shield. Batch 33: extra phases.
      Batch 36: the same for each player, opponent or creature. */
   damageAll, regenerate, addPhase, repeatFor,
@@ -267,7 +275,12 @@ export function runEffect(state, effect, context = {}, rng = null) {
 export function runFollowUps(state, proposal) {
   const events = [];
   for (const {effects, context} of proposal.followUps ?? [])
-    for (const effect of effects) events.push(...runEffect(state, countEffect(state, bindEffect(effect, context), context), context));
+    for (const effect of effects) {
+      /* "If damage from a creature source is prevented this way, ... that creature" (Comeuppance; ROB-606, CR 615.5): a step of
+         what follows a prevention done only if its condition holds, "that card" the damage's source. */
+      if (effect.if !== undefined && !conditionHolds(state, effect.if, context)) continue;
+      events.push(...runEffect(state, countEffect(state, bindEffect(effect, context), context), context));
+    }
   return events;
 }
 

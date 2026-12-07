@@ -51,7 +51,7 @@
 
 import {compileSelector, selectMatching, creatureTypesOf, shareCreatureType} from "./filter.mjs";
 import {powerOf, toughnessOf, controllerOf} from "../rules/layers.mjs";
-import {namesChosen, withChosen, namesChosenColor, withChosenColor} from "./chosen.mjs";
+import {namesChosen, withChosen, namesChosenColor, withChosenColor, namesChosenName, withChosenName} from "./chosen.mjs";
 import {valueCostOf, shownName, xOnStack} from "../state/index.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {amountOf, AMOUNT_PARAMS} from "./amount.mjs";
@@ -151,6 +151,12 @@ const sameTarget = (a, b) => a.kind === b.kind && a.id === b.id;
 function relatedLegal(state, spec, chosen, candidate) {
   if (!Number.isInteger(spec?.ownedByControllerOf)) return true;
   const first = (chosen ?? [])[spec.ownedByControllerOf];
+  /* Counted, after a target player (Gaea's Blessing), as it resolves: each card was held to that graveyard as it was picked,
+     and a card's owner never changes (CR 108.3). */
+  if (Array.isArray(candidate)) return true;
+  /* "Target player shuffles up to three target cards from their graveyard" (Gaea's Blessing, card load 1128 W2-S07): that
+     player's own graveyard's cards (CR 400.3, 404.1). */
+  if (first && !Array.isArray(first) && first.kind === "player") return candidate?.kind === "object" && state.objects[candidate.id]?.owner === first.id;
   return Boolean(first) && !Array.isArray(first) && first.kind === "object" && state.objects[first.id]?.zone === "battlefield"
     && candidate?.kind === "object" && state.objects[candidate.id]?.owner === controllerOf(state, first.id);
 }
@@ -433,6 +439,9 @@ function objectsOf(value, context) {
   if (value === "convoked") return [...(context.cast?.convoked ?? [])];
   /* "For each of them": everything a "one or more" trigger is about (trigger.mjs, `batch`). */
   if (value === "those cards") return (context.about?.cards ?? []).slice();
+  /* "Gain control of those permanents" (Dack Fayden's emblem): the permanents the spell a cast trigger is about targeted
+     (rules/trigger.mjs, `aimed`). */
+  if (value === "those targets") return (context.about?.aimed ?? []).slice();
   /* "Exile up to one target artifact you control and up to one target creature you control. Then return them" (Don & Leo,
      Problem Solvers; CR 608.2c): two targets moved by one instruction, a list of refs, every one exiled and then every one
      returned together (effects/zones.mjs, moveZone). One object chosen for both (CR 115.3) is moved once: moved, it is a new
@@ -494,7 +503,9 @@ export function bindEffect(effect, context, state = null) {
   if (!effect || typeof effect !== "object") return effect;
   const chosen = namesChosen(effect) ? withChosen(effect, context.chosen) : {...effect};
   /* And "that color", chosen earlier in this resolution (script/chosen.mjs, "$chosenColor"). */
-  const bound = namesChosenColor(effect) ? withChosenColor(chosen, context.chosenColor) : chosen;
+  const colored = namesChosenColor(effect) ? withChosenColor(chosen, context.chosenColor) : chosen;
+  /* And "the chosen name", chosen earlier in this resolution (ROB-586; script/chosen.mjs, "$chosenName"). */
+  const bound = namesChosenName(effect) ? withChosenName(colored, context.chosenName) : colored;
   /* Facts first: a number for an amount, a player where a player goes. */
   for (const [key, value] of Object.entries(bound)) {
     /* Who chooses by `ownerOf` is the owner as the object now is (below), not a fact read as the resolution began. */
@@ -541,6 +552,8 @@ export function bindEffect(effect, context, state = null) {
   if ("spells" in bound) bound.spells = objectsOf(bound.spells, context);
   /* "Create a Royal Role token attached to that creature" (Royal Treatment): what the token enters attached to. */
   if ("attachedTo" in bound) bound.attachedTo = objectsOf(bound.attachedTo, context);
+  /* "Target creature blocks IT this combat if able" (Fighter Class; ROB-590): the attacker a must-block requirement names. */
+  if ("blocking" in bound) bound.blocking = objectsOf(bound.blocking, context);
   /* "Until this card is cast from exile" (Emrakul, the Exigent Doom): which card's cast ends it. */
   if ("untilCast" in bound) bound.untilCast = objectsOf(bound.untilCast, context);
   /* "Counter that spell or ability" (ward): the stack entry the trigger is about, by its stack id (rules/trigger.mjs). */
@@ -563,6 +576,11 @@ export function bindEffect(effect, context, state = null) {
      creature's controller creates a 1/1 Myr" (Genesis Chamber): the controller of what the trigger is about. "Each opponent
      creates a 1/1 white Human creature token" (Slaughter Specialist; CR 111.2), "each opponent may create X ... tokens"
      (Tempt with Vengeance): "that player", the one a repetition is about (effects/index.mjs, repeatFor). */
+  /* "Choose a permanent owned by the voter" (Expropriate): a selector's owner, the player a repetition is about. */
+  if (bound.selector && typeof bound.selector === "object" && bound.selector.owner === "that player") {
+    const [player] = playersOf("that player", context, state);
+    bound.selector = {...bound.selector, owner: player ?? -1};
+  }
   if (isRef(bound.controller) || ["that card's controller", "that player", "the chosen player"].includes(bound.controller)) { const [player] = playersOf(bound.controller, context, state); bound.controller = player ?? -1; }
   /* "That attacking player creates a ... token" (Combat Calligrapher): the player whose attack the trigger is about. */
   if (bound.controller === "attacking player") bound.controller = Number.isInteger(context.about?.attacker) ? context.about.attacker : -1;

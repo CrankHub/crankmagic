@@ -59,6 +59,7 @@ import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOp
 import {commanderTax, recordCommanderCast, commanderIdentity} from "./commander.mjs";
 import {COLORS, MANA_KEYS, manaAbilityNow} from "./mana.mjs";
 import {sickForAbilities, hasFlash, splitSecondOnStack} from "../keywords/timing.mjs";
+import {newToController} from "../keywords/timing.mjs";
 import {aimsOf} from "../aims.mjs";
 import {targetChoices, targetName, isHostile, modalScript, isChoosing, countOf, targetCandidates, countedChoice, inWords, differentControllersProblem, shareProblem} from "../script/bind.mjs";
 import {moveOne, sacrificeOne, mill} from "../script/effects/zones.mjs";
@@ -72,6 +73,7 @@ import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderle
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
 import {lastKnown, characteristicsOf, abilitiesOf, deriving, derivingAfresh, onceAQuestion, keywordsOf, colorsOf, controllerOf, staticAbilities, abilitiesLostTo} from "./layers.mjs";
+import {supertypesOf} from "./layers.mjs";
 import {namesChosen, withChosen, chosenFor} from "../script/chosen.mjs";
 import {poolFor, spendFor, addRestricted, addRider, riderChoices, addProvenance, addPoolMana} from "./restricted-mana.mjs";
 import {askEntering} from "./entering.mjs";
@@ -471,7 +473,9 @@ function costChoice(state, awaiting) {
   /* Behold (CR 701.4a): which permanents of theirs to choose and cards in their hand to reveal, exactly that many. */
   if (action.behold > 0 && !Array.isArray(action.beheld)) {
     const atom = beholdOf(state, player, action), n = atom?.count ?? 1, kind = (atom?.selector?.subtypes ?? [])[0] ?? "card";
-    return {id: `choose-cost:${action.objectId}`, title: `${name}: behold ${inWords(n)} ${kind}${n === 1 ? "" : "s"}`, mode: "many", min: n, max: n, cost: "behold",
+    /* A reveal from the hand alone (`fromHand`, Thunderherd Migration): said as one. */
+    const asked = atom?.fromHand === true ? `reveal ${inWords(n)} ${kind} card${n === 1 ? "" : "s"} from your hand` : `behold ${inWords(n)} ${kind}${n === 1 ? "" : "s"}`;
+    return {id: `choose-cost:${action.objectId}`, title: `${name}: ${asked}`, mode: "many", min: n, max: n, cost: "behold",
       options: numbered(beholdChoices(state, player, action.objectId, atom).map((c, index) => ({index, label: c.fromHand ? `${state.objects[c.id].card} (reveal it from your hand)` : state.objects[c.id].card,
         cardId: c.id, ...(c.fromHand ? {fromHand: true} : {})})))};
   }
@@ -635,7 +639,10 @@ function beholdChoices(state, player, spellId, atom) {
   const context = {controller: player, source: spellId};
   const chosen = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});
   const revealed = compileSelector({...(atom?.selector ?? {}), what: "card", zone: "hand", controller: "you"});
-  return [...state.zones.battlefield.filter((id) => chosen(state, id, context)).map((id) => ({id, fromHand: false})),
+  /* "As an additional cost to cast this spell, reveal a Dinosaur card from your hand or pay {1}" (Thunderherd Migration; card load
+     1128 W2-S08; CR 601.2b, 701.20a): `fromHand`, behold's reveal alone -- no permanent of theirs is chosen. */
+  const permanents = atom?.fromHand === true ? [] : state.zones.battlefield;
+  return [...permanents.filter((id) => chosen(state, id, context)).map((id) => ({id, fromHand: false})),
     ...cardsIn(state, "hand", player).filter((id) => id !== spellId && revealed(state, id, context)).map((id) => ({id, fromHand: true}))];
 }
 /* What its caster picked to behold: exactly that many, none twice, each still one it may behold. Refused before anything is
@@ -714,6 +721,9 @@ export function alternativeCosts(state, player, id) {
       ...(tap ? {tap} : {}),
       /* Prowl (CR 702.76a): the permanent it becomes was cast for it (rules/stack.mjs). */
       ...(ability.prowl === true ? {prowl: true} : {}),
+      /* Beam me up (Federation Resupply, card load 1128 W2-S07): "then exile this spell" -- cast from the graveyard this way, it is
+         exiled rather than put into a graveyard (perform, below; rules/stack.mjs). */
+      ...(ability.graveyardToExile === true ? {graveyardToExile: true} : {}),
       /* Surge (CR 702.117a), freerunning (CR 702.173a): the keyword whose cost this is, for "if its surge cost was paid". */
       ...(typeof ability.paidFor === "string" ? {paidFor: ability.paidFor} : {})}];
   });
@@ -814,6 +824,12 @@ function additionalVariants(costs) {
       variants = variants.flatMap((v) => [v, {...v, mana: v.mana + (atom.cost ?? ""), offspring: true}]);
       continue;
     }
+    /* TEAMWORK N (ROB-593; We Say Thee Nay!): "you may tap any number of creatures you control with total power N or more" -- the
+       cast without it, and with it (`teamwork`, the power to reach), each set of creatures its own offer (castOffers, teamworkSets). */
+    if (atom?.atom === "teamwork") {
+      variants = variants.flatMap((v) => [v, {...v, teamwork: atom.power}]);
+      continue;
+    }
     /* BUYBACK [cost] (CR 702.27a; Reiterate, card load 1128 W1-S02): "you may pay an additional [cost]" -- once at most, so two
        variants: without it, and with its mana added (`buyback`, the spell then put into its owner's hand as it resolves,
        rules/stack.mjs). */
@@ -865,6 +881,10 @@ function tapAnyPicked(state, player, action) {
     throw new Error(`Those are not untapped creatures you control: pick the creatures to tap for ${name} again`);
   return [...list];
 }
+/* TEAMWORK N (ROB-593; We Say Thee Nay!): the sets of its caster's untapped creatures whose power totals N or more -- crew's smallest
+   sets (crewChoices), each creature's power alone (a creature that "crews as though its power were greater" does not team so), a
+   summoning-sick one too, its tap no {T} of its own (CR 302.6). None, and the cast with it is not offered. */
+const teamworkSets = (state, player, spellId, power) => crewChoices(state, player, spellId, power, true);
 /* "AS AN ADDITIONAL COST TO CAST THIS SPELL, YOU MAY SACRIFICE ONE OR MORE CREATURES" (Plumb the Forbidden, library load L5;
    CR 601.2b, 601.2h): `sacrifice` with `count: "any"` -- none, which is not paying it, up to every permanent of the caster's
    the selector describes, so the cast is one offer and which ones are asked once it is taken (choose-cost, "sacrificeAny"),
@@ -1007,7 +1027,9 @@ export const costAtomBuilt = (atom) => (COST_ATOMS_BUILT.includes(atom?.atom) &&
   || (atom?.atom === "discard" && atom.self !== true)
   /* "Return a Forest you control to its owner's hand" (Quirion Ranger): which one is chosen as it is activated, like a
      sacrifice -- each its own offer. */
-  || (atom?.atom === "returnToHand" && Boolean(atom.selector) && typeof atom.selector === "object")
+  || (atom?.atom === "returnToHand" && Boolean(atom.selector) && typeof atom.selector === "object"
+    /* "Return two lands you control" (Multani): `count`, a whole number, one or more. */
+    && (atom.count === undefined || (Number.isInteger(atom.count) && atom.count >= 1)))
   /* "Put a -0/-1 counter on this creature" (Wall of Roots), "remove five +1/+1 counters from Ramos": counters on the
      source itself; a removal it cannot make, it cannot pay (CR 118.3). */
   || (["addCounters", "removeCounters"].includes(atom?.atom) && atom.self === true && typeof atom.counter === "string")
@@ -1193,6 +1215,12 @@ const graveyardAtom = (cost) => (cost ?? []).find((a) => a?.atom === "exileFromG
 const graveyardChoices = (state, player, sourceId, selector) => {
   const fits = compileSelector({...(selector ?? {}), what: "card", zone: "graveyard"});
   return cardsIn(state, "graveyard", player).filter((id) => fits(state, id, {controller: player, source: sourceId}));
+};
+/* A MANA ABILITY'S DISCARD (Skirge Familiar; ROB-611; CR 605.3a): the cards of its controller's hand its selector describes ("discard
+   a card": any), each its own offer -- never the source, which is on the battlefield. */
+const manaDiscards = (state, player, sourceId, selector) => {
+  const fits = compileSelector({...(selector ?? {}), what: "card", zone: "hand"});
+  return cardsIn(state, "hand", player).filter((id) => fits(state, id, {controller: player, source: sourceId}));
 };
 const returnAtom = (cost) => (cost ?? []).find((a) => a?.atom === "returnToHand" && a.selector);
 const discardAtom = (cost) => (cost ?? []).find((a) => a?.atom === "discard" && a.self !== true);
@@ -1708,6 +1736,8 @@ function manaOffers(state, player) {
       /* CR 302.6: a creature's {T} ability waits until it has been yours since your turn began, unless it has haste.
          A land is never sick; a land animated this turn is a creature, and is. */
       if (ability.tapSelf && sickForAbilities(state, id)) continue;
+      /* {Q}, the untap symbol (Pili-Pala; CR 107.6, 302.6): a cost only a tapped permanent pays, and not a summoning-sick creature. */
+      if (ability.untapSelf && (!object.tapped || sickForAbilities(state, id))) continue;
       /* "Activate only if you control a Swamp" (CR 602.5b): asked as it would be offered. */
       if (!conditionHolds(state, ability.condition, {controller: player, source: id})) continue;
       if (!manaAbilityPayment(state, player, ability)) continue;
@@ -1721,6 +1751,9 @@ function manaOffers(state, player) {
         /* "Tap two untapped Elves you control" (Birchlore Rangers; card load 1128 W1-S02): one offer per set of that many. */
         : ability.tapCreature && ability.tapCount > 1 ? tapSets(state, player, id, ability.tapCreature, ability.tapCount, ability.tapSelf === true).map((set) => ({tapAll: set}))
         : ability.tapCreature ? manaTappers(state, player, id, ability.tapCreature, ability.tapSelf === true).map((x) => ({tap: x}))
+        /* "Discard a card: Add {B}" (Skirge Familiar; ROB-611; CR 605.1a, 605.3a): one offer per card in the hand it may discard --
+           which one is the player's; an empty hand, and it can't be activated (CR 118.3). */
+        : ability.discardCost ? manaDiscards(state, player, id, ability.discardCost).map((x) => ({discard: x}))
         /* "Exile a card from your graveyard" (Rubble Rouser): one offer per card it may exile, as an activated ability's. */
         : ability.exileFromGraveyard ? graveyardChoices(state, player, id, ability.exileFromGraveyard).map((x) => ({exile: x})) : [null];
       for (const costChoice of fodder) alternatives.forEach((mana, produce) => {
@@ -1731,7 +1764,7 @@ function manaOffers(state, player) {
           /* A fixed ability is one offer and looks as it always has; a choice says which it is. */
           ...(alternatives.length > 1 || Array.isArray(ability.produces) || ability.anyColor || ability.reflect || ability.among ? {produce} : {}),
           ...(extra ? {extra} : {}),
-          ...(costChoice ? {costChoice, costNames: costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card) : [state.objects[costChoice.sacrifice ?? costChoice.tap ?? costChoice.exile].card]} : {}),
+          ...(costChoice ? {costChoice, costNames: costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card) : [state.objects[costChoice.sacrifice ?? costChoice.tap ?? costChoice.exile ?? costChoice.discard].card]} : {}),
         });
       });
     }
@@ -1839,10 +1872,16 @@ const tapZone = (state, player, from, id, via = null) => ["hand", "command"].inc
    is tapped for as a card from the hand is -- unless the permission changes how it is paid: life instead (Bolas's Citadel),
    free, another cost in its place, mana of any type (Tinybones), or a cost besides (Exploration Broodship); those are paid as
    before. Only a match whose pod asks carries the key, so every game launched before offers, and replays, what it did. */
+/* A CARD'S OWN PERMISSION, TAPPED FOR TOO (`permittedTaps`; card load 1128 W2-S01): "you may cast this card from your graveyard"
+   (Gravecrawler, Squee, the Immortal) and retrace's "by discarding a land card in addition to paying its other costs" (Worm
+   Harvest; CR 702.81a) -- the card's own cast-self-from, when no other permission is what it is cast through, tapped for as a
+   card from the hand is (permittedTap, below). A land card retrace discards is a card in the hand, never a source the cast taps. */
+const selfCastFrom = (object, from) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "cast-self-from" && (a.zones ?? []).includes(from));
 const permittedTaps = (state) => state.permittedTaps === true && pooledTaps(state);
 function permittedTap(state, player, from, id, via) {
   if (!permittedTaps(state) || !["exile", "graveyard", "library"].includes(from)) return false;
   const ability = playPermission(state, player, id, "spell", via)?.ability;
+  if (!ability) return selfCastFrom(state.objects[id], from) !== undefined;
   return !!ability && ability.payLife === undefined && ability.free !== true && ability.manaInstead === undefined
     && ability.anyMana !== true && ability.additionalCost === undefined;
 }
@@ -1881,8 +1920,11 @@ function abilityTapPlans(state, player, action, limit = 2) {
 /* SNEAK TAPPED FOR (CR 702.190a; ROB-540, Rob's Ninja deck): its cost is mana and an unblocked attacker returned, cast in the
    declare blockers step -- its caster's untapped sources tapped for the sneak cost's mana as the cast is made, as for a mana
    cost, rather than tapped by hand first. The one alternative cost tapped for: the way, or null. */
+/* And beam me up's (Federation Resupply, card load 1128 W2-S07): mana and a creature returned, from the graveyard -- tapped for as
+   sneak's is, so it is offered from untapped lands. */
+const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true;
 const sneakWay = (state, player, action) => (action.alternative === undefined ? null
-  : alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative && w.sneak === true) ?? null);
+  : alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative && tappedWay(w)) ?? null);
 /* And a graveyard card cast by a sneak way there (Ninja Teen's level 3; alternativeCosts, `fromGraveyard`): tapped for as a card a
    permission lets be cast from a graveyard is (`permittedTaps`). */
 const graveSneakTap = (state, from, way) => from === "graveyard" && way?.fromGraveyard === true && permittedTaps(state);
@@ -1974,7 +2016,9 @@ export function castTapPlans(state, player, action, limit = 2) {
   const xs = xTaps(state) && cost.variable > 0 ? xCounted(cost, action.x ?? 0) : cost;
   /* And what the offer priced for mana that may be spent as any color (anyTypeCost), the colored symbols paid as generic ones are. */
   const paying = anyTypeCost(xs, null);
-  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, undefined, state.players[player].life - lifeOwed(state, player, action));
+  /* Not with the creatures teamwork taps (ROB-593): tapped for it, they make no mana for it. */
+  const units = Array.isArray(action.teamwork) ? tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !action.teamwork.includes(u.id)) : undefined;
+  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, units, state.players[player].life - lifeOwed(state, player, action));
 }
 
 /* AN ADVENTURER CARD WEIGHED AS ITS ADVENTURE (CR 715.3a): shown as one for the length of `fn` -- its cost, its timing, its
@@ -2100,6 +2144,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   if (lifeCost !== null && lifeCost > state.players[player].life) return actions;
   /* "Can't cast" (castForbidden): from a graveyard, during its controller's turn, more than one each turn. */
   if (castForbidden(state, player, id)) return actions;
+  /* A LEGENDARY INSTANT OR SORCERY (ROB-608; CR 205.4e): cast only while its caster controls a legendary creature or planeswalker. */
+  if (legendarySpellBarred(state, player, id)) return actions;
   /* Cast through a permission "as a sorcery" (a plotted card, CR 702.170d): at a sorcery's timing whatever its own, flash or none. */
   const timely = (!permit?.ability.sorcery && (!sorcerySpeed(object) || hasFlash(state, id) || flashGranted(state, player, id)))
     || (player === state.activePlayer && MAIN_PHASES.includes(state.phase) && state.stack.length === 0);
@@ -2139,7 +2185,11 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
      (Exploration Broodship; CR 601.2b, 601.2f). */
   /* "You may pay 2 life ... those spells cost {W} less" (Defiler of Faith): each such permission the caster holds is a choice of
      theirs, the cast without it and the cast with it, its life added and its colored mana taken off (castCost, "{-W}"). */
-  let variants = additionalVariants([...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
+  /* RETRACE (CR 702.81a; Worm Harvest, card load 1128 W2-S01): the card's own "you may cast this card from your graveyard by
+     discarding a land card in addition to paying its other costs" (cards/index.mjs, a cast-self-from with that cost) -- asked of
+     a cast through the card's own permission, not through another's. */
+  const selfFrom = permit ? undefined : selfCastFrom(object, from);
+  let variants = additionalVariants([...(selfFrom?.additionalCost ?? []), ...(object.spell?.additionalCost ?? []), ...(way?.extra ?? []), ...(back?.extra ?? []), ...(permit?.ability.additionalCost ?? [])]);
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
   if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
@@ -2158,7 +2208,12 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     : cardsIn(state, "hand", player).filter((c) => c !== id && spliceOnto(state.objects[c], "Arcane"));
   for (const card of splicers)
     variants = variants.flatMap((v) => [v, {...v, mana: v.mana + spliceOnto(state.objects[card], "Arcane").mana, spliced: [...(v.spliced ?? []), card]}]);
+  /* Teamwork's creatures (ROB-593): each set of its caster's untapped creatures whose power reaches N its own cast, as crew's are. */
+  variants = variants.flatMap((v) => (v.teamwork === undefined ? [v] : teamworkSets(state, player, id, v.teamwork).map((set) => ({...v, teamworkSet: set}))));
+  const tappableAll = tappable;
   for (const variant of variants) {
+  /* The creatures teamwork taps are tapped for it, never for its mana (CR 601.2g-h): no source this cast taps (castTapPlans too). */
+  const tappable = variant.teamworkSet ? () => tappableAll().filter((u) => !variant.teamworkSet.includes(u.id)) : tappableAll;
   /* The times this variant kicks it, for what its targets count ("another target for each time this spell was kicked"; script/bind.mjs). */
   cast.kicked = variant.kicked ?? 0;
   /* And the targets beyond the first it pays strive for (Twinflame; script/bind.mjs countOf). */
@@ -2233,7 +2288,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     /* Not with creatures tapped as an additional cost or for escalate: one tapped for mana as the cast taps its sources could
        not then be tapped for it (their mana is paid from the pool first). */
     /* Of the alternative costs, sneak's alone (CR 702.190a; sneakWay). */
-    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && !back && !fled && (!way || way.sneak === true) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way))) {
+    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && !back && !fled && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way))) {
       const paying = xMana === null ? cost : xCounted(cost, xMana);
       const [plan] = fundingPlans(state, player, id, {...paying, generic: paying.generic + x}, 1, tappable(), lifeLeft);
       if (plan) {
@@ -2290,6 +2345,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
         ...(variant.replicated ? {replicated: variant.replicated} : {}), ...(gift !== undefined ? {gift} : {}), ...(variant.offspring ? {offspring: true} : {}),
         /* Its buyback cost paid (CR 702.27a). */
         ...(variant.buyback ? {buyback: true} : {}),
+        /* Cast using teamwork, the creatures it taps (ROB-593). */
+        ...(variant.teamworkSet ? {teamwork: variant.teamworkSet, costNames: variant.teamworkSet.map((c) => state.objects[c].card)} : {}),
         ...(variant.squad ? {squad: variant.squad} : {}),
         /* The cards spliced onto it (CR 702.47a; variants above), named on the offer. */
         ...(variant.spliced ? {spliced: variant.spliced, splicedNames: variant.spliced.map((c) => state.objects[c].card)} : {}),
@@ -2501,15 +2558,26 @@ function offers(state, player) {
       if (ability.kind !== "activated" || ability.zone === "hand" || ability.zone === "graveyard") continue;
       /* A loyalty ability any time its controller could cast an instant, on any player's turn, while an effect says so of its
          permanent (Jace's Machinations; CR 606.3's timing, rules/statics.mjs `loyalty-at-instant-speed`). */
-      if (ability.timing === "sorcery" && !sorceryTime && !(ability.loyalty !== undefined && ruleChanged(state, "loyalty-at-instant-speed", id))) continue;
+      /* An equip ability any time its controller could cast an instant, while an effect says so of its Equipment ("during your turn,
+         you may activate equip abilities any time you could cast an instant", Forge Anew; ROB-601; CR 702.6a, rules/statics.mjs
+         `equip-as-flash`, its condition saying when). */
+      const equipFlash = ability.equip === true && ability.timing === "sorcery" && !sorceryTime && ruleChanged(state, "equip-as-flash", id);
+      if (ability.timing === "sorcery" && !sorceryTime && !equipFlash && !(ability.loyalty !== undefined && ruleChanged(state, "loyalty-at-instant-speed", id))) continue;
       if (!conditionHolds(state, ability.condition, {controller: player, source: id})) continue;
       if (!withinLimit(state, id, ability)) continue;
+      /* "Activate only if you've controlled this artifact continuously since the beginning of your most recent turn" (Rocket Launcher;
+         ROB-607; CR 302.6): summoning sickness's test, of any permanent, by its words -- haste or none (keywords/timing.mjs). */
+      if (ability.sinceTurnBegan === true && newToController(state, id)) continue;
       /* A loyalty ability: only if none of this permanent's has been activated this turn (CR 606.3) -- or, while an effect lets
          its controller activate them twice each turn rather than only once (Oath of Teferi; rules/statics.mjs
          `loyalty-twice`), only one. Two such effects still make it twice. And one more for each time The Chain Veil's ability
          reached it this turn (`loyalty-again`, statics.mjs loyaltyAgain; CR 606.3). */
       if (ability.loyalty !== undefined && usesThisTurn(state, id, "loyalty") >= (ruleChanged(state, "loyalty-twice", id) ? 2 : 1) + loyaltyAgain(state, id)) continue;
       actions.push(...abilityOffers(state, player, id, ability));
+      /* And for {0} rather than its equip cost, the first equip ability this turn (ROB-600; freeEquip): offers of their own, beside the
+         ones that pay it -- which, the player's. Its cost is nothing: nothing to tap for, or to ask how to pay. */
+      if (freeEquip(state, player, ability)) actions.push(...abilityOffers(state, player, id, {...ability, cost: [], freeEquip: true})
+        .map((offer) => ({...offer, freeEquip: true})));
     }
   }
 
@@ -2583,7 +2651,9 @@ function abilityOffers(state, player, id, ability) {
     /* Ten of many permanents: one offer, the ten asked once it is taken (sacrificesLater). */
     const later = sacrificesLater(state, player, id, atom), among = countersAmongAtom(ability.cost);
     const fodder = later ? [null] : atom?.count === 0 ? [{sacrifice: []}] : atom ? discardSets(sacrificeChoices(state, player, id, atom.selector), atom.count ?? 1).map((s) => ({sacrifice: s}))
-      : back ? sacrificeChoices(state, player, id, back.selector).map((r) => ({returnToHand: r}))
+      /* "Return two lands you control to their owner's hand" (Multani, Yavimaya's Avatar; card load 1128 W2-S03; CR 602.2b):
+         each set of `count` of them, one offer each, as "sacrifice two" is; fewer, and it can't be activated (CR 118.3). */
+      : back ? discardSets(sacrificeChoices(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))
       /* "Discard a creature card" (Fauna Shaman): only a card its selector describes. */
       : toss ? discardSets(cardsIn(state, "hand", player).filter((c) => c !== id && (!toss.selector || compileSelector({...toss.selector, what: "card", zone: "hand"})(state, c, {controller: player, source: id}))),
         toss.count ?? 1).map((d) => ({discard: d}))
@@ -2614,6 +2684,7 @@ function abilityOffers(state, player, id, ability) {
           : costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card)
           : Array.isArray(costChoice.discard) ? costChoice.discard.map((c) => state.objects[c].card)
           : Array.isArray(costChoice.sacrifice) ? costChoice.sacrifice.map((c) => state.objects[c].card)
+          : Array.isArray(costChoice.returnToHand) ? costChoice.returnToHand.map((c) => state.objects[c].card)
           : costChoice.counter !== undefined ? [`a ${costChoice.counter} counter`]
           : [state.objects[costChoice.sacrifice ?? costChoice.returnToHand ?? costChoice.discard ?? costChoice.tap ?? costChoice.blight ?? costChoice.exile].card]} : {})}, ability,
         /* "With mana value X": the X of this offer (script/filter.mjs). */
@@ -2662,6 +2733,8 @@ export function castChoicesNow(state, player, id, {transformed = false} = {}) {
 function choicesNow(state, player, id) {
   const object = state.objects[id];
   if (!object || (object.types ?? []).includes("Land") || object.enchant || (object.spell?.additionalCost ?? []).length || castForbidden(state, player, id)) return [];
+  /* Nor a legendary sorcery while its caster controls no legendary creature or planeswalker (ROB-608; CR 205.4e). */
+  if (legendarySpellBarred(state, player, id)) return [];
   /* Nor while a spell with split second is on the stack (CR 702.61a): no spell is cast then, as an effect resolves either. */
   if (splitSecondOnStack(state)) return [];
   const base = {kind: "cast", objectId: id, label: object.card, payment: {mana: {}, life: 0}, from: object.zone, tax: 0};
@@ -2673,6 +2746,33 @@ function choicesNow(state, player, id) {
 }
 
 const sorcerySpeed = (object) => (object.types ?? []).some((type) => SORCERY_SPEED.includes(type));
+/* {0} FOR THE FIRST EQUIP EACH TURN (CR 118.9, 702.6a; ROB-600: Bruenor Battlehammer, Forge Anew): "you may pay {0} rather than pay
+   the equip cost of the first equip ability you activate each turn" -- an alternative cost of an activated ability, offered beside
+   its own cost while a `first-equip-free` static reaches its player (`affects`, `condition`: Forge Anew's "during each of your
+   turns") and no equip ability of theirs has been activated this turn. The first is counted however it was paid (`equips`, per
+   player and turn, kept as it is activated): one paid in full uses the turn's first up. */
+const equipsThisTurn = (state, player) => (state.players[player]?.equips?.turn === state.turn ? state.players[player].equips.count : 0);
+function freeEquip(state, player, ability) {
+  if (ability?.equip !== true || equipsThisTurn(state, player) > 0) return false;
+  const held = staticAbilities(state);
+  return state.zones.battlefield.some((holderId) => held(holderId).some((a) => a.kind === "static" && a.rule === "first-equip-free"
+    && compileSelector({what: "player", ...(a.affects ?? {})})(state, player, {controller: controllerOf(state, holderId), source: holderId})
+    && conditionHolds(state, a.condition, {controller: controllerOf(state, holderId), source: holderId})));
+}
+/* The ability an activation pays for: its own, or -- taken as offered for {0} rather than its equip cost (`freeEquip`; the offer
+   checked as every offer is, perform) -- that, its cost nothing (CR 118.9). */
+const freeEquipVariant = (action, ability) => (action.freeEquip === true ? {...ability, cost: [], freeEquip: true} : ability);
+/* THE LEGENDARY SORCERY'S RESTRICTION (CR 205.4e; ROB-608: Urza's Ruinous Blast, Jaya's Immolating Inferno): a legendary instant or
+   sorcery spell can't be cast unless its caster controls a legendary creature or a legendary planeswalker -- a rule of the type
+   line, so every such card has it, read from the card as it would be cast (a split half's, an Adventure's shown) and from the
+   caster's permanents as the layers leave them. Wherever a spell is offered, an effect's cast included (choicesNow). */
+const LEGENDARY_ENABLERS = ["Creature", "Planeswalker"];
+function legendarySpellBarred(state, player, id) {
+  const object = state.objects[id];
+  if (!object || !(object.supertypes ?? []).includes("Legendary") || !(object.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) return false;
+  return !state.zones.battlefield.some((p) => controllerOf(state, p) === player && supertypesOf(state, p).includes("Legendary")
+    && characteristicsOf(state, p).types.some((t) => LEGENDARY_ENABLERS.includes(t)));
+}
 
 /**
  * NOTHING TO DO (docs/plan-to-done-2026-09-30.md, item 11): the player holds priority, the stack is empty, and there
@@ -2694,6 +2794,8 @@ export function nothingToDo(state, player, actions = legalActions(state, player)
    does something else as it resolves (The Great Henge's life, Strixhaven Stadium's counter), changes the board: in response
    to a spell, that is a play, not nothing. */
 const MANA_COSTS = ["sacrifice", "sacrificeSelf", "tapCreature", "payLife", "counterCost", "millCost", "exileFromGraveyard", "exertSelf", "exileSelf"];
+/* And one that discards a card (Skirge Familiar; ROB-611): the hand changes, a play in itself. */
+MANA_COSTS.push("discardCost");
 const selfHurt = (effect) => effect?.effect === "dealDamage" && effect.who === "you";
 export const plainMana = (ability) => Boolean(ability) && !MANA_COSTS.some((key) => ability[key] !== undefined && ability[key] !== false)
   && (ability.then ?? []).every(selfHurt);
@@ -2798,6 +2900,9 @@ export function whyNot(state, player, id, actions = legalActions(state, player))
       return `It isn't an instant: cast it in your main phase, or pay ${flashForMore(object)} more to cast it as though it had flash.`;
     if (sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow)
       return mine ? "It isn't an instant: cast it in your main phase, with nothing on the stack." : "It isn't an instant: cast it on your own turn.";
+    /* A legendary sorcery with no legendary creature or planeswalker to cast it by (ROB-608; CR 205.4e). */
+    if (legendarySpellBarred(state, player, id))
+      return `It's a legendary ${(object.types ?? []).includes("Instant") ? "instant" : "sorcery"}: cast it while you control a legendary creature or planeswalker.`;
     if (!object.manaCost) return "It has no mana cost, so it can't be cast.";
     /* Each source at the most it can add net of what it costs, as `idle` counts it; and every color any of them, or the
        pool, could add. */
@@ -2913,6 +3018,10 @@ const sameAction = (a, b) => a.kind === b.kind
   && JSON.stringify(a.riders ?? null) === JSON.stringify(b.riders ?? null)
   /* And the modes chosen as it is cast (CR 700.2): another choice is another action. */
   && JSON.stringify(a.modes ?? null) === JSON.stringify(b.modes ?? null)
+  /* And cast using teamwork, tapping those creatures, another than without it or tapping others (ROB-593). */
+  && JSON.stringify(a.teamwork ?? null) === JSON.stringify(b.teamwork ?? null)
+  /* And an equip ability for {0} another than for its equip cost (ROB-600). */
+  && (a.freeEquip === true) === (b.freeEquip === true)
   && targetKey(a) === targetKey(b);
 
 /** The target specs an offer's targets were chosen by, and the context they were chosen in. */
@@ -3294,6 +3403,11 @@ function performOffered(state, player, action, during) {
       object.tapped = true;
       events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.objectId), tapped: true}));
     }
+    /* {Q} (Pili-Pala; CR 107.6, 605.3a): its source untapped as the cost is paid. */
+    if (ability.untapSelf) {
+      object.tapped = false;
+      events.push(event("GameEventCardTapped", state, {card: cardRef(state, action.objectId), tapped: false}));
+    }
     /* And the creature its cost taps, the one chosen with the offer (manaTappers): tapped, not "tapped for mana" (CR 106.12). */
     if (ability.tapCreature && action.costChoice?.tap !== undefined) {
       state.objects[action.costChoice.tap].tapped = true;
@@ -3307,6 +3421,12 @@ function performOffered(state, player, action, during) {
     /* And the card of the graveyard its cost exiles, the one chosen with the offer (graveyardChoices), before the mana is
        added -- a cost, paid as the ability is activated (CR 605.3a). Its "when you do" is in `then` (immediateTrigger). */
     if (ability.exileFromGraveyard && action.costChoice?.exile !== undefined) moveOne(state, action.costChoice.exile, "exile", events, {owner: state.objects[action.costChoice.exile].owner});
+    /* And the card its cost discards, the one chosen with the offer (manaDiscards; checked as every offer is, perform), before
+       the mana is added (CR 605.3a): a discard, which "whenever you discard a card" sees (CR 701.9a). */
+    if (ability.discardCost && action.costChoice?.discard !== undefined && moveOne(state, action.costChoice.discard, "graveyard", events, {owner: state.objects[action.costChoice.discard].owner}) !== null) {
+      events[events.length - 1].data.fields.discarded = true;
+      recordDiscard(state, player);
+    }
     /* "Spend this mana only to cast a creature spell of the chosen type": beside the pool (rules/restricted-mana.mjs). */
     if (ability.spendOnly) addRestricted(state, player, produced, ability.spendOnly, action.objectId);
     else {
@@ -3373,6 +3493,8 @@ function performOffered(state, player, action, during) {
     const sacrificing = back?.sacrifice && !during ? flashbackSacrificed(state, player, action, back.sacrifice) : [];
     /* And "tap any number of untapped creatures you control", as its caster picked them (tapAnyPicked). */
     const tappedAny = action.tapAny === true && !during ? tapAnyPicked(state, player, action) : [];
+    /* And teamwork's creatures, as the offer named them (teamworkSets; ROB-593), checked as every offer is (perform). */
+    const teamworking = Array.isArray(action.teamwork) && !during ? [...action.teamwork] : [];
     /* And "you may sacrifice one or more creatures", as its caster picked them (sacrificeAnyPicked). */
     const sacrificedAny = action.sacrificeAny === true ? sacrificeAnyPicked(state, player, action) : [];
     /* And what it beholds, as its caster picked it (beheldPicked). */
@@ -3491,6 +3613,9 @@ function performOffered(state, player, action, during) {
        cast that pays nothing else is not one whose additional cost was paid. */
     if (action.harmonize !== undefined && extraPaid.every(([kind]) => kind === "returnToHand") && !action.extraMana.replace(/\{-\d+\}/g, "") && !action.extraLife && !(action.escalate > 0) && !beholding.length)
       delete entry.cast.additionalPaid;
+    /* Cast using teamwork (ROB-593): "if this spell was cast using teamwork" is its additional cost paid (cards/index.mjs holds teamwork
+       to a spell's only additional cost). */
+    if (teamworking.length) entry.cast.additionalPaid = true;
     /* Kicked that many times (multikicker, CR 702.33c): the permanent it becomes knows it as it enters (rules/stack.mjs). */
     if (action.kicked) entry.kicked = action.kicked;
     /* SPLICED (CR 702.47a-b; Desperate Ritual): each card spliced onto it revealed to every player (701.20a) and left in its
@@ -3553,7 +3678,7 @@ function performOffered(state, player, action, during) {
     const next = (state.effects ?? []).findIndex((e) => e.rule === "next-spell-uncounterable" && e.sourceController === player);
     if (next >= 0) { entry.uncounterable = true; state.effects.splice(next, 1); }
     /* "If a spell cast this way would be put into your graveyard, exile it instead" (Kess): to exile, if to a graveyard. */
-    if (permission?.ability.graveyardToExile || during?.graveyardToExile) entry.graveyardToExile = true;
+    if (permission?.ability.graveyardToExile || during?.graveyardToExile || way?.graveyardToExile) entry.graveyardToExile = true;
     if (permission?.ability.graveyardToLibraryBottom) entry.graveyardToLibraryBottom = true;
     /* On the spell as it now is: moving to the stack made a new object (CR 400.7). */
     if (gains.length && state.objects[entry.objectId]) state.objects[entry.objectId].castGains = gains;
@@ -3609,6 +3734,11 @@ function performOffered(state, player, action, during) {
     /* And a flashback cost's creatures, tapped; and a convoke's (CR 702.51c: they convoked it), for no mana; and the creatures
        an additional cost or escalate taps. */
     for (const id of [...tapping, ...harmonizing, ...escalating, ...(convoke?.ids ?? []), ...tappedAny]) {
+      state.objects[id].tapped = true;
+      events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
+    }
+    /* And teamwork's, with the rest of the cost (CR 601.2h; ROB-593). */
+    for (const id of teamworking) {
       state.objects[id].tapped = true;
       events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
     }
@@ -3670,7 +3800,8 @@ function performOffered(state, player, action, during) {
     const events = [];
     const object = state.objects[action.objectId];
     /* With its permanent's choice, as it was offered: the stack entry's targets are the chosen type's. */
-    const ability = chosenFor(abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId), object);
+    /* For {0} rather than its equip cost, when it was offered so (ROB-600; freeEquipVariant). */
+    const ability = freeEquipVariant(action, chosenFor(abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId), object));
     /* Tapped for (`abilityTaps`): the way picked, or the one there is -- each source's mana ability activated, as its player
        would (CR 602.2b, 601.2g), before the cost is paid from the pool. */
     let tappedWay;
@@ -3715,7 +3846,10 @@ function performOffered(state, player, action, during) {
       ...(attacked !== undefined ? {about: {player: attacked, ...(was.planeswalker !== undefined ? {planeswalker: was.planeswalker} : {})}} : {}),
       /* Station: "charge counters equal to the tapped creature's power" -- the creature it tapped is what it is about. */
       ...(action.costChoice?.tap !== undefined ? {about: {card: action.costChoice.tap}} : {}),
-      ...(action.x !== undefined ? {x: action.x} : {}), ...(leavesSelf && object.zone === "battlefield" ? {lastKnown: lastKnown(state, action.objectId)} : {})});
+      ...(action.x !== undefined ? {x: action.x} : {}), ...(leavesSelf && object.zone === "battlefield" ? {lastKnown: lastKnown(state, action.objectId)} : {}),
+      /* A card its cost discards from the hand, read as it last was there too: transmute's "a card with the same mana value as
+         this card" (Muddle the Mixture; card load 1128 W2-S05; CR 702.53a, 608.2h). */
+      ...(object.zone === "hand" && (ability.cost ?? []).some((a) => a.atom === "discard" && a.self === true) ? {lastKnown: lastKnown(state, action.objectId)} : {})});
     events.push(event("GameEventSpellAbilityCast", state, {
       card,
       sa: {isSpell: false, abilityId: entry.abilityId, stackId: entry.stackId, description: ability.text,
@@ -3728,6 +3862,8 @@ function performOffered(state, player, action, during) {
       ...aimsOf(state, entry),
     }));
     events.push(...becameTarget(state, entry), ...crimeCommitted(state, entry));
+    /* An equip ability activated, however it is paid: the turn's first is used up (ROB-600; freeEquip). */
+    if (ability.equip === true) state.players[player].equips = {turn: state.turn, count: equipsThisTurn(state, player) + 1};
     /* The mana, once: its own atom's, or what an increase added to a cost that printed none (costPayment). */
     const payMana = () => {
       spendFor(state, player, {ability: action.objectId}, payment.mana.mana, action.riders ?? null);
@@ -3759,7 +3895,9 @@ function performOffered(state, player, action, during) {
       if (atom.atom === "addCounters" || atom.atom === "removeCounters")
         payCounters(state, action.objectId, [{counter: atom.counter, count: atom.count === "X" ? action.x ?? 0 : atom.count ?? 1, put: atom.atom === "addCounters"}], player, events);
       /* "Return a Forest you control to its owner's hand": the one chosen with the offer. */
-      if (atom.atom === "returnToHand" && action.costChoice?.returnToHand !== undefined) moveOne(state, action.costChoice.returnToHand, "hand", events);
+      /* Or the set of them chosen ("return two lands", Multani), each moved in turn. */
+      if (atom.atom === "returnToHand" && action.costChoice?.returnToHand !== undefined)
+        for (const back of [].concat(action.costChoice.returnToHand)) moveOne(state, back, "hand", events);
       /* "Discard a card": the one chosen with the offer, a discard -- "whenever you discard a card" sees it. */
       /* Each card of "discard two cards" a discard of its own. */
       if (atom.atom === "discard" && atom.self !== true && action.costChoice?.discard !== undefined)

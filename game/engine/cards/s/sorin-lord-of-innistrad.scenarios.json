@@ -1,0 +1,513 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Sorin, Lord of Innistrad",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Their Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Ogre": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ogre"
+      ],
+      "manaCost": "{2}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Smoke Boost": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Put seven loyalty counters on target planeswalker.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Planeswalker"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "putCounter",
+            "targets": {
+              "target": 0
+            },
+            "counter": "loyalty",
+            "count": 7
+          }
+        ]
+      }
+    },
+    "Smoke Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Smoke"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from four untapped lands: 3 loyalty; the +1 and the -2 offered, not the -6",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Swamp",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Sorin, Lord of Innistrad"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Sorin, Lord of Innistrad"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Sorin, Lord of Innistrad"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Sorin, Lord of Innistrad"
+              },
+              "count": 2
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Lord of Innistrad",
+            "counter": "loyalty",
+            "count": 3
+          }
+        }
+      ],
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    },
+    {
+      "name": "+1: a 1/1 black Vampire with lifelink; Sorin has 4",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Lord of Innistrad"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Sorin, Lord of Innistrad",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Lord of Innistrad",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Lord of Innistrad",
+            "Vampire"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Vampire",
+            "has": [
+              "Lifelink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "-2: an emblem -- Rob's creatures get +1/+0, Maya's do not, and it outlasts Sorin",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Lord of Innistrad",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Sorin, Lord of Innistrad",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Lord of Innistrad",
+            "counter": "loyalty",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Bear",
+            "power": 3,
+            "toughness": 2
+          }
+        },
+        {
+          "seat": 1,
+          "stats": {
+            "card": "Their Bear",
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "-6: destroy Maya's Bear and Ogre and Rob's own Bear (up to three) -- each card put into a graveyard returns under Rob's control",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Lord of Innistrad",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Boost"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Boost",
+          "targets": [
+            {
+              "card": "Sorin, Lord of Innistrad"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Sorin, Lord of Innistrad",
+          "ability": "a2",
+          "targets": [
+            [
+              {
+                "card": "Bear"
+              },
+              {
+                "card": "Their Bear",
+                "seat": 1
+              },
+              {
+                "card": "Ogre",
+                "seat": 1
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Lord of Innistrad",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Sorin, Lord of Innistrad",
+            "Bear",
+            "Their Bear",
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "controls": []
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": []
+        }
+      ]
+    },
+    {
+      "name": "-6 at another planeswalker (Maya's) and a Vampire token: the walker returns as Rob's, with its printed loyalty; the token does not return (CR 111.8)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Lord of Innistrad"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Boost"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Smoke Walker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Sorin, Lord of Innistrad",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "cast": "Smoke Boost",
+          "targets": [
+            {
+              "card": "Sorin, Lord of Innistrad"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Sorin, Lord of Innistrad",
+          "ability": "a2",
+          "targets": [
+            [
+              {
+                "card": "Vampire"
+              },
+              {
+                "card": "Smoke Walker",
+                "seat": 1
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Lord of Innistrad",
+            "counter": "loyalty",
+            "count": 5
+          }
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Sorin, Lord of Innistrad",
+            "Smoke Walker"
+          ]
+        },
+        {
+          "seat": 1,
+          "counters": {
+            "card": "Smoke Walker",
+            "counter": "loyalty",
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "-6 \"up to three\": none chosen -- nothing is destroyed",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sorin, Lord of Innistrad"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Boost"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Boost",
+          "targets": [
+            {
+              "card": "Sorin, Lord of Innistrad"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Sorin, Lord of Innistrad",
+          "ability": "a2",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Sorin, Lord of Innistrad",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "seat": 1,
+          "controls": [
+            "Their Bear"
+          ]
+        }
+      ]
+    }
+  ]
+}

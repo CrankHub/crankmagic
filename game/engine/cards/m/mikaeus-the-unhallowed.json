@@ -1,0 +1,121 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Mikaeus, the Unhallowed",
+    "oracleId": "5d27c63e-d1ef-48af-b51d-01ebc6daeac9",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Zombie",
+      "Cleric"
+    ],
+    "manaCost": "{3}{B}{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 5,
+    "toughness": 5
+  },
+  "oracleText": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever a Human deals damage to you, destroy it.\nOther non-Human creatures you control get +1/+1 and have undying. (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Intimidate",
+      "keyword": "intimidate"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever a Human deals damage to you, destroy it.",
+      "trigger": {
+        "on": "damage dealt",
+        "who": "any",
+        "to": "you",
+        "filter": {
+          "subtypes": [
+            "Human"
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": "that card"
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Other non-Human creatures you control get +1/+1 and have undying. (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "nonSubtypes": [
+          "Human"
+        ],
+        "controller": "you",
+        "another": true
+      },
+      "apply": {
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Other non-Human creatures you control get +1/+1 and have undying. (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "nonSubtypes": [
+          "Human"
+        ],
+        "controller": "you",
+        "another": true
+      },
+      "apply": {
+        "addAbilities": [
+          {
+            "kind": "triggered",
+            "text": "Undying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)",
+            "trigger": {
+              "on": "dies",
+              "who": "self"
+            },
+            "effects": [
+              {
+                "effect": "moveZone",
+                "targets": "that card",
+                "to": "battlefield",
+                "withCounter": "+1/+1"
+              }
+            ],
+            "condition": {
+              "compare": {
+                "count": {
+                  "countersOn": "self",
+                  "counter": "+1/+1"
+                },
+                "atMost": 0
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

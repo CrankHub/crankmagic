@@ -356,6 +356,10 @@ export function offerDetails(state, seat, actions) {
     }
     /* "Without paying its mana cost", beside the paid cast of the same card (rules/actions.mjs). */
     if (a.free) parts.push("without paying its mana cost");
+    /* An equip ability for {0} rather than its equip cost, the turn's first (CR 118.9, 702.6a; ROB-600: Bruenor Battlehammer). */
+    if (a.freeEquip) parts.push("for {0} instead of its equip cost");
+    /* Cast using teamwork, the creatures it taps named (ROB-593: We Say Thee Nay!). */
+    if (Array.isArray(a.teamwork)) parts.push(`teamwork, tapping ${a.teamwork.map((x) => object(x, plain)).join(" and ")}`);
     /* An additional cost's mana, beside its other choice ("blight 1 or pay {3}"). A harmonize cast's reduction ("{-N}", Roamer's Routine)
        is no mana paid: the creature it taps is said instead. */
     if (a.harmonize !== undefined) parts.push(`tapping ${object(a.harmonize, plain)}`);

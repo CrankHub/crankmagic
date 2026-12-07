@@ -1,0 +1,125 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Palani's Hatcher",
+    "oracleId": "ce6b6869-e4d7-4156-b66d-57fc224e4b20",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur"
+    ],
+    "manaCost": "{3}{R}{G}",
+    "colors": [
+      "G",
+      "R"
+    ],
+    "colorIdentity": [
+      "G",
+      "R"
+    ],
+    "power": 5,
+    "toughness": 3
+  },
+  "oracleText": "Other Dinosaurs you control have haste.\nWhen this creature enters, create two 0/1 green Dinosaur Egg creature tokens.\nAt the beginning of combat on your turn, if you control one or more Eggs, sacrifice an Egg, then create a 3/3 green Dinosaur creature token.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Other Dinosaurs you control have haste.",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "subtypes": [
+          "Dinosaur"
+        ],
+        "controller": "you",
+        "another": true
+      },
+      "apply": {
+        "addKeywords": [
+          "Haste"
+        ]
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, create two 0/1 green Dinosaur Egg creature tokens.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 2,
+          "token": {
+            "name": "Dinosaur Egg",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Dinosaur",
+              "Egg"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 0,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of combat on your turn, if you control one or more Eggs, sacrifice an Egg, then create a 3/3 green Dinosaur creature token.",
+      "trigger": {
+        "on": "step",
+        "step": "COMBAT_BEGIN"
+      },
+      "effects": [
+        {
+          "effect": "sacrifice",
+          "who": "you",
+          "selector": {
+            "subtypes": [
+              "Egg"
+            ]
+          },
+          "count": 1
+        },
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Dinosaur",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Dinosaur"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 3,
+            "toughness": 3
+          }
+        }
+      ],
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "subtypes": [
+            "Egg"
+          ],
+          "controller": "you"
+        }
+      }
+    }
+  ]
+}

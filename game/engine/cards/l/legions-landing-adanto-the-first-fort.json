@@ -1,0 +1,147 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Legion's Landing // Adanto, the First Fort",
+    "oracleId": "f7d8b91b-6541-4d3e-af51-7e000eac69c1",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "When Legion's Landing enters, create a 1/1 white Vampire creature token with lifelink.\nWhen you attack with three or more creatures, transform Legion's Landing.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When Legion's Landing enters, create a 1/1 white Vampire creature token with lifelink.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Vampire",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Vampire"
+            ],
+            "colors": [
+              "W"
+            ],
+            "power": 1,
+            "toughness": 1,
+            "keywords": [
+              "Lifelink"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When you attack with three or more creatures, transform Legion's Landing.",
+      "trigger": {
+        "on": "attackers declared",
+        "atLeast": 3
+      },
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true
+        }
+      ]
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Adanto, the First Fort",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Land"
+      ],
+      "subtypes": [],
+      "manaCost": null,
+      "colors": [],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "(Transforms from Legion's Landing.)\n{T}: Add {W}.\n{2}{W}, {T}: Create a 1/1 white Vampire creature token with lifelink.",
+    "abilities": [
+      {
+        "kind": "activated",
+        "text": "{T}: Add {W}.",
+        "mana": true,
+        "cost": [
+          {
+            "atom": "{T}"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "addMana",
+            "mana": {
+              "W": 1
+            }
+          }
+        ]
+      },
+      {
+        "kind": "activated",
+        "text": "{2}{W}, {T}: Create a 1/1 white Vampire creature token with lifelink.",
+        "cost": [
+          {
+            "atom": "mana",
+            "cost": "{2}{W}"
+          },
+          {
+            "atom": "{T}"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "createToken",
+            "count": 1,
+            "token": {
+              "name": "Vampire",
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Vampire"
+              ],
+              "colors": [
+                "W"
+              ],
+              "power": 1,
+              "toughness": 1,
+              "keywords": [
+                "Lifelink"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
