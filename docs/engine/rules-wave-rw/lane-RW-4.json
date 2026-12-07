@@ -1,0 +1,106 @@
+{
+  "schema": "library-load-lane@1",
+  "lane": "RW-4",
+  "theme": "replacements, statics & layers",
+  "label": "Rules wave RW (2026-12-04), RW-4: replacements, statics & layers",
+  "source": {
+    "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+    "engine": "CrankHub/crankmagic main ade3379c",
+    "tiers": [
+      "T3",
+      "T4"
+    ],
+    "parent": "Rules wave RW (Linear)"
+  },
+  "owns": [
+    "rules/statics.mjs",
+    "rules/layers.mjs",
+    "replacement effects"
+  ],
+  "cards": [
+    {
+      "name": "Comeuppance",
+      "tier": "T3",
+      "band": "B",
+      "theme": "spells",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control.",
+        "If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
+        "If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
+      ],
+      "rules": [
+        "ROB-606"
+      ],
+      "stoppedIn": "W2-S08"
+    },
+    {
+      "name": "Neoform",
+      "tier": "T3",
+      "band": "A",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle."
+      ],
+      "rules": [
+        "ROB-589"
+      ],
+      "stoppedIn": "W2-S03"
+    },
+    {
+      "name": "Tamiyo, Collector of Tales",
+      "tier": "T3",
+      "band": "B",
+      "theme": "walkers",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents.",
+        "+1: Choose a nonland card name, then reveal the top four cards of your library.",
+        "Put all cards with the chosen name from among them into your hand and the rest into your graveyard.",
+        "−3: Return target card from your graveyard to your hand."
+      ],
+      "rules": [
+        "ROB-586",
+        "ROB-587"
+      ],
+      "stoppedIn": "W2-S02"
+    },
+    {
+      "name": "Underrealm Lich",
+      "tier": "T3",
+      "band": "B",
+      "theme": "graveyard",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard.",
+        "Pay 4 life: This creature gains indestructible until end of turn.",
+        "Tap it."
+      ],
+      "rules": [
+        "ROB-602"
+      ],
+      "stoppedIn": "W2-S07"
+    },
+    {
+      "name": "Coat of Arms",
+      "tier": "T4",
+      "band": "A",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it. (For example, if two Goblin Warriors and a Goblin Shaman are on the battlefield, each gets +2/+2.)"
+      ],
+      "rules": [
+        "ROB-605"
+      ],
+      "stoppedIn": "W2-S06"
+    }
+  ],
+  "review": []
+}

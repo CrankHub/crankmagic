@@ -1,0 +1,102 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Iron Hills Blacksmith",
+    "oracleId": "9febdfa8-8af2-4aba-b2e6-cb2baad7e02b",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dwarf",
+      "Artificer"
+    ],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Double strike\nWhen this creature enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Double strike",
+      "keyword": "double strike"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Axe",
+            "types": [
+              "Artifact"
+            ],
+            "subtypes": [
+              "Equipment"
+            ],
+            "colors": [],
+            "abilities": [
+              {
+                "id": "axe-gets",
+                "kind": "static",
+                "text": "Equipped creature gets +1/+0",
+                "layer": 7,
+                "sublayer": "c",
+                "affects": {
+                  "what": "permanent",
+                  "attachedBy": "self"
+                },
+                "apply": {
+                  "power": 1,
+                  "toughness": 0
+                }
+              },
+              {
+                "id": "axe-equip",
+                "kind": "activated",
+                "text": "Equip {2}",
+                "cost": [
+                  {
+                    "atom": "mana",
+                    "cost": "{2}"
+                  }
+                ],
+                "timing": "sorcery",
+                "targets": [
+                  {
+                    "what": "permanent",
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "you"
+                  }
+                ],
+                "effects": [
+                  {
+                    "effect": "attach",
+                    "targets": {
+                      "target": 0
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

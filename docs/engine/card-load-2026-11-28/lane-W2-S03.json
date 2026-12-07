@@ -1,0 +1,313 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S03",
+ "theme": "planeswalkers & multi-face + graveyard & recursion",
+ "label": "Card load 2026-11-28, W2-S03: planeswalkers & multi-face + graveyard & recursion",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Sarkhan, Fireblood",
+   "tier": "T3",
+   "band": "C",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: You may discard a card.",
+    "If you do, draw a card.",
+    "+1: Add two mana in any combination of colors.",
+    "Spend this mana only to cast Dragon spells.",
+    "−7: Create four 5/5 red Dragon creature tokens with flying."
+   ]
+  },
+  {
+   "name": "Dack Fayden",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Target player draws two cards, then discards two cards.",
+    "−2: Gain control of target artifact.",
+    "−6: You get an emblem with \"Whenever you cast a spell that targets one or more permanents, gain control of those permanents.\""
+   ]
+  },
+  {
+   "name": "Karn Liberated",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+4: Target player exiles a card from their hand.",
+    "−3: Exile target permanent.",
+    "−14: Restart the game, leaving in exile all non-Aura permanent cards exiled with Karn.",
+    "Then put those cards onto the battlefield under your control."
+   ]
+  },
+  {
+   "name": "Nicol Bolas, Dragon-God",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.",
+    "+1: You draw a card.",
+    "Each opponent exiles a card from their hand or a permanent they control.",
+    "−8: Each opponent who doesn't control a legendary creature or planeswalker loses the game."
+   ]
+  },
+  {
+   "name": "Sorin, Lord of Innistrad",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Create a 1/1 black Vampire creature token with lifelink.",
+    "−6: Destroy up to three target creatures and/or other planeswalkers.",
+    "Return each card put into a graveyard this way to the battlefield under your control."
+   ]
+  },
+  {
+   "name": "Teferi, Master of Time",
+   "tier": "T3",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant.",
+    "+1: Draw a card, then discard a card.",
+    "−3: Target creature you don't control phases out. (Treat it and anything attached to it as though they don't exist until its controller's next turn.)",
+    "−10: Take two extra turns after this one."
+   ]
+  },
+  {
+   "name": "Halvar, God of Battle // Sword of the Realms",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Legion's Landing // Adanto, the First Fort",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Magnetic Snuffler",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, return target Equipment card from your graveyard to the battlefield attached to this creature.",
+    "Whenever you sacrifice an artifact, put a +1/+1 counter on this creature."
+   ]
+  },
+  {
+   "name": "Mnemonic Wall",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, you may return target instant or sorcery card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Monster Manual // Zoological Study",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Multani, Yavimaya's Avatar",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Multani gets +1/+1 for each land you control and each land card in your graveyard.",
+    "{1}{G}, Return two lands you control to their owner's hand: Return this card from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Mycosynth Wellspring",
+   "tier": "T3",
+   "band": "A",
+   "theme": "graveyard",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this artifact enters or is put into a graveyard from the battlefield, you may search your library for a basic land card, reveal it, put it into your hand, then shuffle."
+   ]
+  },
+  {
+   "name": "Neoform",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle."
+   ]
+  },
+  {
+   "name": "Noose Constrictor",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Discard a card: This creature gets +1/+1 until end of turn."
+   ]
+  },
+  {
+   "name": "Novice Inspector",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")"
+   ]
+  },
+  {
+   "name": "Oblivion Crown",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Enchanted creature has \"Discard a card: This creature gets +1/+1 until end of turn.\""
+   ]
+  },
+  {
+   "name": "The Binding of the Titans",
+   "tier": "T3",
+   "band": "A",
+   "theme": "walkers",
+   "compiler": "structure",
+   "mechanics": [],
+   "gaps": []
+  },
+  {
+   "name": "Ajani, Mentor of Heroes",
+   "tier": "T4",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Distribute three +1/+1 counters among one, two, or three target creatures you control.",
+    "+1: Look at the top four cards of your library.",
+    "You may reveal an Aura, creature, or planeswalker card from among them and put it into your hand.",
+    "Put the rest on the bottom of your library in any order."
+   ]
+  },
+  {
+   "name": "Gideon Blackblade",
+   "tier": "T4",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "During your turn, Gideon Blackblade is a 4/4 Human Soldier creature with indestructible that's still a planeswalker.",
+    "Prevent all damage that would be dealt to Gideon Blackblade during your turn.",
+    "+1: Up to one other target creature you control gains your choice of vigilance, lifelink, or indestructible until end of turn.",
+    "−6: Exile target nonland permanent."
+   ]
+  },
+  {
+   "name": "Vivien, Monsters' Advocate",
+   "tier": "T4",
+   "band": "B",
+   "theme": "walkers",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "+1: Create a 3/3 green Beast creature token.",
+    "Put your choice of a reach counter, a vigilance counter, or a trample counter on it.",
+    "−2: When you next cast a creature spell this turn, search your library for a creature card with lesser mana value, put it onto the battlefield, then shuffle."
+   ]
+  },
+  {
+   "name": "Chromatic Sphere",
+   "tier": "T4",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}, {T}, Sacrifice this artifact: Add one mana of any color.",
+    "Draw a card. (Activate only as an instant.)"
+   ]
+  },
+  {
+   "name": "Krark-Clan Ironworks",
+   "tier": "T4",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Sacrifice an artifact: Add {C}{C}."
+   ]
+  },
+  {
+   "name": "Nissa, Resurgent Animist",
+   "tier": "T4",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Then if this is the second time this ability has resolved this turn, reveal cards from the top of your library until you reveal an Elf or Elemental card.",
+    "Put that card into your hand and the rest on the bottom of your library in a random order."
+   ]
+  },
+  {
+   "name": "Phyrexia's Core",
+   "tier": "T4",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}, {T}, Sacrifice an artifact: You gain 1 life."
+   ]
+  }
+ ],
+ "review": []
+}

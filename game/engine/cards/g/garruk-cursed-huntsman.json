@@ -1,0 +1,174 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Garruk, Cursed Huntsman",
+    "oracleId": "e0cef79c-ad47-4cbc-9d73-a913e487ccb7",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Garruk"
+    ],
+    "manaCost": "{4}{B}{G}",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "colorIdentity": [
+      "B",
+      "G"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 5
+  },
+  "oracleText": "0: Create two 2/2 black and green Wolf creature tokens with \"When this token dies, put a loyalty counter on each Garruk you control.\"\n−3: Destroy target creature. Draw a card.\n−6: You get an emblem with \"Creatures you control get +3/+3 and have trample.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "0: Create two 2/2 black and green Wolf creature tokens with \"When this token dies, put a loyalty counter on each Garruk you control.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 2,
+          "token": {
+            "name": "Wolf",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Wolf"
+            ],
+            "colors": [
+              "B",
+              "G"
+            ],
+            "power": 2,
+            "toughness": 2,
+            "abilities": [
+              {
+                "id": "garruk-wolf",
+                "kind": "triggered",
+                "text": "When this token dies, put a loyalty counter on each Garruk you control.",
+                "trigger": {
+                  "on": "GameEventCardChangeZone",
+                  "from": "Battlefield",
+                  "to": "Graveyard",
+                  "who": "self"
+                },
+                "effects": [
+                  {
+                    "effect": "putCounterAll",
+                    "selector": {
+                      "what": "permanent",
+                      "types": [
+                        "Planeswalker"
+                      ],
+                      "subtypes": [
+                        "Garruk"
+                      ],
+                      "controller": "you"
+                    },
+                    "counter": "loyalty",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Destroy target creature. Draw a card.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        },
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−6: You get an emblem with \"Creatures you control get +3/+3 and have trample.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -6
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "static",
+              "text": "Creatures you control get +3/+3 and have trample.",
+              "layer": 7,
+              "sublayer": "c",
+              "affects": {
+                "what": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you"
+              },
+              "apply": {
+                "power": 3,
+                "toughness": 3
+              }
+            },
+            {
+              "kind": "static",
+              "text": "Creatures you control get +3/+3 and have trample.",
+              "layer": 6,
+              "affects": {
+                "what": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you"
+              },
+              "apply": {
+                "addKeywords": [
+                  "Trample"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

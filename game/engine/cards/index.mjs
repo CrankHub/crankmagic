@@ -67,6 +67,9 @@ function wardCost(cost) {
    Taker's "during your turn", on spells and on abilities that cost more. */
 const RULES_READING_A_CONDITION = ["alternative-cost", "spells-cost-less", "triggers-again", "cant-cast", "attack-tax", "doesnt-untap", "cast-without-paying",
   "spells-cost-more", "abilities-cost-more",
+  /* "Equip abilities you activate cost {2} less to activate" at a Class level (Fighter Class, CR 716.2a; rules/statics.mjs,
+     equipCostReduction asks the condition). ROB-590's card. */
+  "equip-costs-less",
   /* Archangel of Tithes: "as long as this creature is attacking", a block tax (rules/statics.mjs, blockTax). */
   "block-tax",
   /* "Twice that many ... instead" at a Class level (Innkeeper's Talent, CR 716.2a; rules/statics.mjs, countersPlaced). */
@@ -99,6 +102,9 @@ const RULES_READING_A_CONDITION = ["alternative-cost", "spells-cost-less", "trig
   /* "Solved -- You may look at the top card of your library any time" (Case of the Locked Hothouse; CR 719.3c): asked as the
      library is shown (projection.mjs, topSeenBy). */
   "look-at-top"];
+/* Forge Anew's "during your turn": equip as though it had flash (ROB-601) and the turn's first equip for {0} (ROB-600), each read
+   through its condition (rules/actions.mjs, through rules/statics.mjs ruleChanged, and freeEquip). */
+RULES_READING_A_CONDITION.push("equip-as-flash", "first-equip-free");
 
 /* A target picked after the offer is taken ("up to two target creatures", script/bind.mjs): not chosen with it. */
 const countedTarget = (spec) => Boolean(spec) && typeof spec === "object" && spec.count !== undefined;
@@ -123,9 +129,11 @@ function beholdProblems(atom, {exiles = false} = {}) {
   /* `exiles` says it is a spell's own additional cost, the one place a behold may exile or be optional. */
   let fits = Boolean(atom.selector) && typeof atom.selector === "object" && (atom.count === undefined || (Number.isInteger(atom.count) && atom.count >= 1))
     && (atom.optional === undefined || (exiles && atom.optional === true));
+  /* "Reveal a Dinosaur card from your hand" (Thunderherd Migration; card load 1128 W2-S08): `fromHand: true`, the hand alone. */
+  if (atom.fromHand !== undefined && atom.fromHand !== true) fits = false;
   try { if (fits) compileSelector({...atom.selector, what: "card"}); } catch { fits = false; }
   const exile = atom.exile === undefined || (exiles && atom.exile === true);
-  return [...(fits ? [] : ["behold: what may be beheld (a selector) and how many, 1 or more; optional only in a spell's own additional cost (`optional: true`)"]),
+  return [...(fits ? [] : ["behold: what may be beheld (a selector) and how many, 1 or more; optional only in a spell's own additional cost (`optional: true`); `fromHand: true`, revealed from the hand alone"]),
     ...(exile ? [] : ["behold: exile is true (behold and exile it), in a spell's own additional cost and nowhere else"])];
 }
 /* Life paid as a number (CR 119.4): only an activated ability's cost counts it as it is paid (rules/actions.mjs, costPayment;
@@ -217,13 +225,19 @@ const STEPS = ["UPKEEP", "DRAW", "MAIN1", "COMBAT_BEGIN", "COMBAT_END", "MAIN2",
 const damageDealt = (t) => (t.to === "self" ? {on: "GameEventCardDamaged", to: "self", ...(t.combat ? {combat: true} : {})}
     /* "Whenever a Dragon you control is dealt damage", "whenever a creature is dealt damage", "whenever enchanted creature
        is dealt damage": `to` "creature" (`filter` what was dealt it) or "enchanted"; about the creature dealt it. */
-    : t.to === "creature" || t.to === "enchanted" ? {on: "GameEventCardDamaged", to: t.to, ...(t.filter ? {filter: t.filter} : {}), ...(t.combat ? {combat: true} : {})}
+    : t.to === "creature" || t.to === "enchanted" ? {on: "GameEventCardDamaged", to: t.to, ...(t.filter ? {filter: t.filter} : {}), ...(t.combat ? {combat: true} : {}),
+      /* "Whenever THIS CREATURE deals combat damage to a creature, exile that creature" (Kaldra Compleat's grant; rules wave
+         RW-1, ROB-610; CR 510.2, 603.2): `who: "self"`, the source of the damage the ability's own holder (rules/trigger.mjs). */
+      ...(t.to === "creature" && t.who === "self" ? {dealtBy: "self"} : {})}
     /* "Whenever a creature deals combat damage to you" (Strixhaven Stadium): `to: "you"`, this ability's controller. */
     : ARRIVALS.includes(t.who ?? "self") && ["player", "opponent", "you", "anything"].includes(t.to ?? "player")
     ? {on: "GameEventPlayerDamaged", who: t.who ?? "self", to: t.to ?? "player", ...(t.combat ? {combat: true} : {}), ...(t.noncombat ? {noncombat: true} : {}), ...(t.sourceYours ? {sourceYours: true} : {}), ...(t.filter ? {filter: t.filter} : {}),
       /* "Deals combat damage to a player or planeswalker" (Grateful Apparition): damage dealt to a planeswalker counts
          too, about its controller (rules/trigger.mjs). */
       ...(t.planeswalkers === true ? {planeswalkers: true} : {}),
+      /* "Deals combat damage to a player or battle" (Deeproot Wayfinder; rules wave RW-1, ROB-583; CR 510.1c, 310.6): damage
+         dealt to a battle counts too, about its protector (rules/trigger.mjs). */
+      ...(t.battles === true ? {battles: true} : {}),
       /* "Whenever one or more creatures deal combat damage to you while you're the monarch" (Tamiyo, Upriser Crowned; CR
          725): `monarch: "you"`, read as the damage is dealt (rules/trigger.mjs) -- on damage to you alone. */
       ...(t.monarch === "you" && t.to === "you" ? {monarch: "you"} : {})} : null);
@@ -235,6 +249,9 @@ const damageDealt = (t) => (t.to === "self" ? {on: "GameEventCardDamaged", to: "
 const EXILED_FROM = Object.freeze({library: "Library", graveyard: "Graveyard"});
 const exiledFrom = (t) => (t.from.length > 0 && t.from.every((zone) => EXILED_FROM[zone]) && ["you", "opponent", "any"].includes(t.owner ?? "you") && !t.filter && t.who === undefined
   ? {on: "GameEventCardChangeZone", to: "Exile", fromZones: t.from.map((zone) => EXILED_FROM[zone]), owner: t.owner ?? "you"} : null);
+
+/* A set of ordinals ("your first or second card each turn"; ROB-591): two or more, each a whole number from the first on. */
+const nthAmong = (n) => Array.isArray(n) && n.length >= 2 && n.every((k) => Number.isInteger(k) && k >= 1);
 
 const TRIGGERS = {
   /* "When this enters", "whenever another creature enters", "whenever a creature you control enters": `filter` is the
@@ -312,6 +329,8 @@ const TRIGGERS = {
     ...(t.orCopy === true ? {orCopy: true} : {}),
     /* "An instant or sorcery spell that targets a creature" (Rehearsed Debater): what one of its targets is (rules/trigger.mjs). */
     ...(t.targets ? {targets: t.targets} : {}),
+    /* "An instant or sorcery spell that targets only Zada" (Zada, Hedron Grinder; card load 1128 W2-S05): every one of its targets. */
+    ...(t.targetsOnly ? {targetsOnly: t.targetsOnly} : {}),
     /* "An Equipment spell or a spell that targets a creature you control" (Danitha, Sword of Hope): either, each its own
        `filter` and `targets`. */
     ...(Array.isArray(t.anyOf) ? {anyOf: t.anyOf.map((one) => ({...(one.filter ? {filter: one.filter} : {}), ...(one.targets ? {targets: one.targets} : {})}))} : {})}),
@@ -361,6 +380,10 @@ const TRIGGERS = {
      creature is activated" (Illusionist's Bracers; `of: "equipped"`, by anyone): the creature this Equipment is attached to
      its source. About the source, the activator and the ability itself (rules/trigger.mjs), for "copy that ability". */
   "ability activated": (t) => ({on: "GameEventSpellAbilityCast", abilityActivated: true, activator: t.activator ?? "you",
+    /* "Whenever an opponent activates an ability of a creature or land that isn't a mana ability" (Runic Armasaur; rules wave
+       RW-1, ROB-613; CR 602.2, 605.3a): `source`, a card selector of the ability's source as it was activated -- wherever it
+       is, a cycled card's too (rules/trigger.mjs). */
+    ...(t.source && typeof t.source === "object" ? {source: t.source} : {}),
     ...(t.of === "equipped" ? {of: "equipped"} : {})}),
   /* "Whenever you attack" (CR 508.1): the attack as a whole, once, about the attacking player; "whenever you attack a player"
      (`each: "defender"`): once for each player attacked; "with two or more creatures" (`atLeast`); "if none of those
@@ -429,9 +452,13 @@ const TRIGGERS = {
   "damage dealt once": (t) => { const once = damageDealt(t); return once ? {...once, batch: true} : null; },
   /* "Whenever you draw a card", "whenever an opponent draws a card" (CR 121.1): `drawer`. */
   /* "Except the first one they draw in each of their draw steps" (Orcish Bowmasters, wave 4b): `exceptFirstInDrawStep`. */
-  drawn: (t) => (t.nthThisTurn === undefined || (Number.isInteger(t.nthThisTurn) && t.nthThisTurn >= 1)) && [undefined, true].includes(t.exceptFirstInDrawStep)
+  /* "Whenever you draw your first or second card each turn" (Lady Octopus, Inspired Inventor; rules wave RW-1, ROB-591):
+     `nthThisTurn` a set of ordinals, each at least the first, compiled to `nthAmong` (rules/trigger.mjs). */
+  drawn: (t) => (t.nthThisTurn === undefined || (Number.isInteger(t.nthThisTurn) && t.nthThisTurn >= 1)
+      || nthAmong(t.nthThisTurn)) && [undefined, true].includes(t.exceptFirstInDrawStep)
     ? {on: "GameEventCardChangeZone", from: "Library", to: "Hand", drawn: true, drawer: t.drawer ?? "you",
-      ...(t.nthThisTurn !== undefined ? {nthThisTurn: t.nthThisTurn} : {}), ...(t.exceptFirstInDrawStep ? {exceptFirstInDrawStep: true} : {})} : null,
+      ...(Number.isInteger(t.nthThisTurn) ? {nthThisTurn: t.nthThisTurn} : {}),
+      ...(nthAmong(t.nthThisTurn) ? {nthAmong: [...new Set(t.nthThisTurn)].sort((a, b) => a - b)} : {}), ...(t.exceptFirstInDrawStep ? {exceptFirstInDrawStep: true} : {})} : null,
   /* "Whenever you gain life" (CR 119.9): `gainer` you, opponent or any. */
   "life gained": (t) => ({on: "GameEventPlayerLivesChanged", gainer: t.gainer ?? "you", ...(t.firstThisTurn === true ? {firstThisTurn: true} : {})}),
   /* "Whenever an opponent loses life", "whenever you lose life" (CR 119.3, batch 78): `loser` you, opponent or any; about
@@ -538,8 +565,15 @@ function manaAbility(ability, id) {
     /* "{R}, {T}, Exert this land: Add {R}{R}" (Arena of Glory; CR 701.43a): it won't untap during its exerting player's next
        untap step (rules/turn.mjs). */
     || (a?.atom === "exert" && a.self === true)
+    /* "Discard a card: Add {B}" (Skirge Familiar; ROB-611; CR 605.1a, 605.3a): one card of its controller's hand -- of a kind,
+       with a selector -- which one chosen as it is activated, one offer each (rules/actions.mjs, manaOffers). Still a mana
+       ability: no target, and it adds mana. */
+    || (a?.atom === "discard" && a.self !== true && (a.count ?? 1) === 1 && (a.selector === undefined || (Boolean(a.selector) && typeof a.selector === "object")))
     /* "Exile this card from your hand: Add {R}" (Simian Spirit Guide; CR 605.1a, 602.2): the card itself, from its owner's hand,
        the ability's own zone. */
+    /* "{2}, {Q}: Add one mana of any color" (Pili-Pala; card load 1128 W2-S05): the untap symbol, its source untapped as the
+       cost is paid (CR 107.6, 605.3a) -- only while it is tapped, and not while a creature is summoning sick (CR 302.6). */
+    || a?.atom === "{Q}"
     || (a?.atom === "exile" && a.self === true && ability.zone === "hand"))) return "unbuilt";
   /* "Put a -0/-1 counter on this creature: Add {G}" (Wall of Roots), "Remove five +1/+1 counters from Ramos: Add ...". */
   const counterCost = cost.filter((a) => ["addCounters", "removeCounters"].includes(a.atom)).map((a) => ({counter: a.counter, count: a.count ?? 1, put: a.atom === "addCounters"}));
@@ -582,6 +616,8 @@ function manaAbility(ability, id) {
     /* Exert this permanent (Arena of Glory; CR 701.43a), exile this card from the hand (Simian Spirit Guide). */
     ...(cost.some((a) => a.atom === "exert" && a.self === true) ? {exertSelf: true} : {}),
     ...(cost.some((a) => a.atom === "exile" && a.self === true) ? {zone: "hand", exileSelf: true} : {}),
+    /* {Q} (Pili-Pala; CR 107.6): rules/actions.mjs, manaOffers and perform. */
+    ...(cost.some((a) => a.atom === "{Q}") ? {untapSelf: true} : {}),
     /* "Mill a card" as part of the cost (Millikin): how many. */
     ...(cost.some((a) => a.atom === "mill") ? {millCost: cost.filter((a) => a.atom === "mill").reduce((n, a) => n + (a.count ?? 1), 0)} : {}),
     /* "Tap an untapped creature you control" (Jaspera Sentinel): which creature is the player's choice, one offer each. */
@@ -591,6 +627,8 @@ function manaAbility(ability, id) {
     ...((cost.find((a) => a.atom === "tapCreature")?.count ?? 1) > 1 ? {tapCount: cost.find((a) => a.atom === "tapCreature").count} : {}),
     /* "Exile a card from your graveyard" (Rubble Rouser): which card is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "exileFromGraveyard") ? {exileFromGraveyard: cost.find((a) => a.atom === "exileFromGraveyard").selector} : {}),
+    /* "Discard a card" (Skirge Familiar; ROB-611): which card is the player's choice, one offer each. */
+    ...(cost.find((a) => a.atom === "discard") ? {discardCost: cost.find((a) => a.atom === "discard").selector ?? {}} : {}),
     /* "Sacrifice a creature: Add {C}{C}" (Ashnod's Altar): which creature is the player's choice, one offer each. */
     ...(cost.find((a) => a.atom === "sacrifice" && a.selector) ? {sacrifice: cost.find((a) => a.atom === "sacrifice" && a.selector).selector} : {}),
     /* "Activate only if you control a Swamp" (CR 602.5b; script/condition.mjs). */
@@ -653,7 +691,10 @@ function withDelayedTriggers(abilities, problems) {
         const {when, ...rest} = out;
         const named = when.who !== undefined && !ARRIVALS.includes(when.who);
         const compile = TRIGGERS[when.on];
-        const on = compile ? compile({...when, who: named ? "any" : when.who}) : null;
+        const compiled = compile ? compile({...when, who: named ? "any" : when.who}) : null;
+        /* "Whenever ONE OR MORE nontoken creatures attack this turn, create that many ..." (Basri Ket's -2; CR 603.2c): `batch`,
+           once for everything one action did, as a printed trigger's is (rules/trigger.mjs). */
+        const on = compiled && when.batch === true ? {...compiled, batch: true} : compiled;
         if (!on) problems.push(`${when.on}: a delayed trigger the engine does not watch for yet`);
         /* A DELAYED TRIGGERED MANA ABILITY (CR 605.1b): one that waits on a mana ability and adds a fixed mana, with no target
            -- "until end of turn, whenever you tap a Mountain for mana, add an additional {R}" (Molten Tide). Not put on the
@@ -788,6 +829,8 @@ export function compileScript(script) {
   const keywords = [];
   let spell = null;
   let multikicker = null, kicker = null;
+  /* Teamwork N's total power (ROB-593), below. */
+  let teamwork = null;
   /* Buyback's cost (CR 702.27a; Reiterate, card load 1128 W1-S02), put on the spell once it is known (below). */
   let buyback = null;
   /* Offspring (CR 702.175a): its cost, and its trigger, put on the spell once it is known (below). */
@@ -1361,6 +1404,17 @@ export function compileScript(script) {
       keywords.push(word === "surge" ? "Surge" : "Freerunning");
       return;
     }
+    /* RETRACE (CR 702.81a; Worm Harvest, card load 1128 W2-S01): "You may cast this card from your graveyard by discarding a land
+       card in addition to paying its other costs" -- the card's own permission to be cast from its owner's graveyard
+       (`cast-self-from`), and that discard an additional cost of a cast through it (rules/actions.mjs, castOffers). No cost
+       of its own to write: the keyword alone. */
+    if (word === "retrace") {
+      if (ability.cost !== undefined) problems.push(`${ability.text}: retrace has no cost of its own; its cost is a land card discarded`);
+      abilities.push({id, kind: "static", rule: "cast-self-from", text: ability.text, affects: {self: true}, zones: ["graveyard"],
+        additionalCost: [{atom: "discard", selector: {types: ["Land"]}}]});
+      keywords.push("Retrace");
+      return;
+    }
     /* DASH [COST] (CR 702.109a; Ragavan, Nimble Pilferer, wave 4d L3): "You may cast this card by paying [cost] rather than its
        mana cost" -- an alternative cost (CR 118.9) from wherever the card may be cast, marked as cast for it (`paidFor`) --
        and, if it was, the permanent it becomes has haste and returns to its owner's hand at the beginning of the next end step
@@ -1468,6 +1522,38 @@ export function compileScript(script) {
       abilities.push({id, kind: "activated", zone: "graveyard", timing: "sorcery", text: ability.text, cost: structuredClone(cost), targets: [],
         effects: [{effect: "moveZone", targets: "self", to: "battlefield", gains: ["Haste"], atEndStep: "exile", exileIfLeaves: true}]});
       keywords.push("Unearth");
+      return;
+    }
+    /* OUTLAST [COST] (CR 702.107a; Abzan Falconer, card load 1128 W2-S09): "[Cost], {T}: Put a +1/+1 counter on this creature.
+       Activate only as a sorcery" -- the keyword IS that activated ability, its cost mana; the keyword is kept, so "each
+       creature you control with outlast" finds it (CR 702.107b). Only on a creature, the one thing it can tap for. */
+    if (word === "outlast") {
+      const cost = Array.isArray(ability.cost) ? ability.cost : [];
+      let parsed = null;
+      try { parsed = cost.length === 1 && cost[0]?.atom === "mana" ? parseManaCost(cost[0].cost ?? "") : null; } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: an outlast cost of mana, without X`);
+      if (!(identity.types ?? []).includes("Creature")) problems.push(`${ability.text}: outlast on a card that is not a creature`);
+      abilities.push({id, kind: "activated", timing: "sorcery", text: ability.text, cost: [...structuredClone(cost), {atom: "{T}"}], targets: [],
+        effects: [{effect: "putCounter", targets: "self", counter: "+1/+1", count: 1}]});
+      keywords.push("Outlast");
+      return;
+    }
+    /* MIRACLE [COST] (CR 702.94a; Entreat the Angels, card load 1128 W2-S09): "You may reveal this card from your hand as you
+       draw it if it's the first card you've drawn this turn. When you reveal this card this way, you may cast it by paying
+       [cost] rather than its mana cost." A triggered ability that works from the hand (CR 113.6), on this card's own draw and
+       only the first of the turn; the reveal its owner's choice as it triggers (rules/trigger.mjs, askReveal), the cast theirs
+       as it resolves (effects/asking.mjs, `play` with `instead`; CR 702.94b: cast then, whatever the card's type would allow).
+       A land is never cast, so has no miracle. */
+    if (word === "miracle") {
+      const cost = Array.isArray(ability.cost) ? ability.cost : [];
+      let parsed = null;
+      try { parsed = cost.length === 1 && cost[0]?.atom === "mana" ? parseManaCost(cost[0].cost ?? "") : null; } catch { /* refused below */ }
+      if (!parsed || !parsed.symbols.length) problems.push(`${ability.text}: a miracle cost of mana`);
+      if ((identity.types ?? []).includes("Land")) problems.push(`${ability.text}: miracle on a land, which is never cast`);
+      abilities.push({id, kind: "triggered", zone: "hand", miracle: true, text: ability.text,
+        trigger: {on: "GameEventCardChangeZone", from: "Library", to: "Hand", drawn: true, drawer: "you", nthThisTurn: 1, who: "self"},
+        effects: [{effect: "play", from: "targets", targets: "self", instead: parsed ? cost[0].cost : ""}]});
+      keywords.push("Miracle");
       return;
     }
     /* ASCEND (CR 702.131): on a permanent a static ability, on an instant or sorcery a spell ability -- each read from the
@@ -1635,6 +1721,19 @@ export function compileScript(script) {
       keywords.push("Buyback");
       return;
     }
+    /* TEAMWORK N (ROB-593; We Say Thee Nay!; CR 601.2b, 601.2h): "as an additional cost to cast this spell, you may tap any number of
+       creatures you control with total power N or more" -- an optional additional cost, the cast without it and with each set of
+       creatures whose power reaches N, as crew's sets are (rules/actions.mjs, additionalVariants and castOffers); "if this spell was
+       cast using teamwork" read as that additional cost paid (`cast.additionalPaid`, script/condition.mjs), so it is an instant's
+       or a sorcery's, and its only additional cost. `power`, N. */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "teamwork") {
+      if (!(Number.isInteger(ability.power) && ability.power >= 1)) problems.push(`${ability.text}: teamwork's \`power\` is a whole number, 1 or more`);
+      if (!(identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: teamwork on a card that is not an instant or sorcery is not built`);
+      if (teamwork !== null) problems.push(`${ability.text}: a second teamwork is not built`);
+      teamwork = ability.power;
+      keywords.push("Teamwork");
+      return;
+    }
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "multikicker") {
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
@@ -1747,6 +1846,8 @@ export function compileScript(script) {
         /* Or "repeat this process" (Grist, the Hunger Tide): `again`, a condition asked after each pass, in place of `each`. */
         if (effect.again !== undefined ? effect.each !== undefined || !effect.again || typeof effect.again !== "object" : !REPEAT_EACH.includes(effect.each))
           problems.push(`repeatFor: each of ${REPEAT_EACH.join(", ")}, or a process repeated while a condition holds (\`again\`)`);
+        /* "For each money vote ... the voter" (Expropriate): the players who voted for one choice, named (`voted`). */
+        if (effect.each === "voter" && !(typeof effect.voted === "string" && effect.voted.length)) problems.push("repeatFor: each voter names the choice they voted for (`voted`)");
         /* What repeats may ask (a search for each player, Winds of Abandon): in a resolution it is spliced in for each
            (script/resolution.mjs). */
         for (const inner of effect.effects ?? []) if (!EFFECTS[inner?.effect] && !NEEDS_A_DECISION.includes(inner?.effect)) problems.push(`repeatFor: ${inner?.effect} is not something that repeats`);
@@ -1889,7 +1990,9 @@ export function compileScript(script) {
       /* "This mana can't be spent to cast spells from your hand" (Heartwood Crafter; rules/restricted-mana.mjs): in the pool,
          the one thing it can't pay for said -- spells cast from its controller's hand -- and with no restriction or rider
          besides, nor kept until end of combat, nor of one color chosen as it resolves (neither carries it yet). */
-      if (effect.effect === "addMana" && effect.cantSpend !== undefined && !(JSON.stringify(effect.cantSpend) === '{"castFrom":"hand"}' && effect.spendOnly === undefined && effect.whenSpent === undefined
+      /* Or "can't be spent to cast a nonartifact spell" (Hydraulic Helper; card load 1128 W2-S05): spells a selector fits. */
+      const cantSpendSpell = effect.cantSpend && typeof effect.cantSpend === "object" && Object.keys(effect.cantSpend).length === 1 && effect.cantSpend.spell && typeof effect.cantSpend.spell === "object";
+      if (effect.effect === "addMana" && effect.cantSpend !== undefined && !((JSON.stringify(effect.cantSpend) === '{"castFrom":"hand"}' || cantSpendSpell) && effect.spendOnly === undefined && effect.whenSpent === undefined
         && effect.untilEndOfCombat === undefined && effect.oneColor === undefined))
         problems.push('addMana: mana that can\'t be spent on some things says cantSpend {castFrom: "hand"}, spells cast from its controller\'s hand, with no spending restriction, rider, untilEndOfCombat or oneColor besides');
       /* Mana kept until end of combat (firebending): plain mana; restricted mana kept so is not built. */
@@ -2059,8 +2162,14 @@ export function compileScript(script) {
       return;
     }
     if (ability.kind === "activated") {
+      /* "Activate only if you've controlled this artifact continuously since the beginning of your most recent turn" (Rocket Launcher;
+         ROB-607; CR 302.6): `sinceTurnBegan`, said when the words say it and only then (rules/actions.mjs). */
+      if (/continuously since the beginning of your most recent turn/i.test(ability.text ?? "") !== (ability.sinceTurnBegan === true))
+        problems.push(`${ability.text}: "controlled continuously since the beginning of your most recent turn" is sinceTurnBegan: true, when the words say it`);
       const mana = manaAbility(ability, id);
       if (mana === "unbuilt") { problems.push(`${ability.text}: a mana ability the engine cannot run yet (a sacrifice, a target, or a question in it)`); return; }
+      /* A mana ability does not carry it yet (ROB-607). */
+      if (mana && ability.sinceTurnBegan === true) { problems.push(`${ability.text}: a mana ability held to its controller's turn is not built`); return; }
       if (mana) { abilities.push(mana); return; }
       /* A LOYALTY ABILITY (CR 606): "+1:", "−2:", "0:" -- `{atom: "loyalty", amount}`, paid by putting on or removing that
          many loyalty counters (606.4), activated at sorcery speed and only if no loyalty ability of the permanent has been
@@ -2117,6 +2226,8 @@ export function compileScript(script) {
         ...(ability.costLess !== undefined ? {costLess: ability.costLess} : {}), ...(ability.condition ? {condition: ability.condition} : {}),
         /* "Activate only once each turn" (CR 602.5b): how many times each turn. */
         ...(ability.limit ? {limit: ability.limit} : {}),
+        /* Controlled since its controller's most recent turn began (Rocket Launcher; ROB-607; rules/actions.mjs). */
+        ...(ability.sinceTurnBegan === true ? {sinceTurnBegan: true} : {}),
         /* BOAST (CR 702.142a; card load w4d L1): "activate only if this creature attacked this turn and only once each turn"
            -- twice during its controller's turns where a rule says so (Birgi, God of Storytelling; rules/actions.mjs,
            withinLimit). */
@@ -2287,6 +2398,9 @@ export function compileScript(script) {
         /* Untapped creatures of the caster's to tap, that many ("tap four untapped creatures you control with flying", Sephara,
            Sky's Blade): which, asked once the cast is taken (rules/actions.mjs, alternativeCosts). */
         if (!(atom?.atom === "tapCreature" && Number.isInteger(atom.count) && atom.count >= 1 && atom.selector && typeof atom.selector === "object"))
+        /* A creature of the caster's returned to its owner's hand (beam me up, Federation Resupply; card load 1128 W2-S07): which,
+           picked with the cast, as sneak's is (rules/actions.mjs, alternativeCosts). */
+        if (!(atom?.atom === "returnToHand" && atom.selector && typeof atom.selector === "object"))
           problems.push(`${ability.text}: an alternative cost of ${atom?.atom ?? "something"} nothing pays yet`);
       if (ability.zone !== undefined && ability.zone !== "graveyard") problems.push(`${ability.text}: an alternative cost is cast from where it is, or from the graveyard (\`zone: "graveyard"\`)`);
     }
@@ -2298,8 +2412,10 @@ export function compileScript(script) {
       problems.push(`${ability.text}: protection from the colors outside your commander's identity is from: {outsideCommanderIdentity: true}, and nothing beside it`);
     /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): the subtypes of the types it no longer has go
        with them (CR 205.3d; rules/layers.mjs), read after its types are set -- `correspondingSubtypes: true`, in layer 4,
-       beside `setTypes`. */
+       beside `setTypes` (or `removeTypes` with Creature). */
     if (ability.kind === "static" && ability.apply?.correspondingSubtypes !== undefined
+      /* Or beside removing Creature: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b). */
+      && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && ability.apply.setTypes === undefined && (ability.apply.removeTypes ?? []).includes("Creature"))
       && !(ability.apply.correspondingSubtypes === true && ability.layer === 4 && Array.isArray(ability.apply.setTypes)))
       problems.push(`${ability.text}: correspondingSubtypes is true, in layer 4, beside setTypes (CR 205.3d)`);
     /* "This creature has the power, toughness, and creature types of the last creature card exiled with it" (Duplicant;
@@ -2341,6 +2457,13 @@ export function compileScript(script) {
       const wanted = ability.apply.graveyardAbilities;
       if (!wanted || typeof wanted !== "object" || Object.keys(wanted).some((k) => k !== "subtypes") || !Array.isArray(wanted.subtypes) || !wanted.subtypes.length)
         problems.push(`${ability.text}: what the graveyard's cards must be is {subtypes: [...]}`);
+    }
+    /* "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield" (Nicol Bolas, Dragon-God; card load
+       1128 W2-S03): theirs (rules/layers.mjs, loyaltyGrant), in layer 6, on the source alone. */
+    if (ability.kind === "static" && ability.apply?.loyaltyAbilitiesOf !== undefined) {
+      if (ability.layer !== 6) problems.push(`${ability.text}: abilities are given in layer 6 (CR 613.1f)`);
+      if (ability.apply.loyaltyAbilitiesOf !== true || ability.affects?.self !== true)
+        problems.push(`${ability.text}: loyaltyAbilitiesOf is true, on a static affecting its source alone`);
     }
     if (ability.kind === "static" && ability.apply?.addAbilities !== undefined) {
       if (ability.layer !== 6) problems.push(`${ability.text}: abilities are given in layer 6 (CR 613.1f)`);
@@ -2415,6 +2538,12 @@ export function compileScript(script) {
   if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
   if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  /* Teamwork's, the same way (ROB-593) -- alone: "cast using teamwork" is its additional cost paid. */
+  if (teamwork !== null) {
+    if ((spell?.additionalCost ?? []).length || kicker !== null || buyback !== null || multikicker !== null)
+      problems.push("teamwork beside another additional cost is not built: \"cast using teamwork\" is read as its additional cost paid");
+    spell = {...(spell ?? {id: "teamwork", text: "Teamwork", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "teamwork", power: teamwork}]};
+  }
   /* Buyback's, the same way (CR 702.27a). */
   if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");

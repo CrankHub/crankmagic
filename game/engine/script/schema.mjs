@@ -38,7 +38,7 @@ import {targetRefs, SHARES} from "./bind.mjs";
 import {LAYERS} from "../rules/layers.mjs";
 import {STATIC_RULES, CANT_ATTACK_DEFENDERS} from "../rules/statics.mjs";
 import {amountProblems, AMOUNT_PARAMS, isCounted} from "./amount.mjs";
-import {conditionProblems, asksFirstResolution} from "./condition.mjs";
+import {conditionProblems, asksFirstResolution, asksNthResolution} from "./condition.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
 import {parseManaCost} from "../rules/mana.mjs";
 import {CONTROL_DURATIONS} from "./effects/permanents.mjs";
@@ -217,7 +217,14 @@ function checkEffect(effect, path, errors) {
   /* "Can't cast spells with the same name as that creature" (Reflector Mage): which name, and whose -- both, or it forbids
      nothing it could say. */
   /* Or every spell (`allSpells`, Conduit of Worlds's "you can't cast additional spells this turn"), never beside a name. */
-  if (name === "effectUntil" && effect.rule === "cant-cast" && effect.fromAnywhereButHand === undefined && ((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined
+  /* Or the spells a selector fits: "your opponents can't cast noncreature spells this turn" (Ranger-Captain of Eos; card load 1128
+     W2-S05), never beside a name, allSpells or fromAnywhereButHand. */
+  if (name === "effectUntil" && effect.rule === "cant-cast" && effect.spells !== undefined) {
+    if (effect.named !== undefined || effect.allSpells !== undefined || effect.fromAnywhereButHand !== undefined || effect.who === undefined)
+      errors.push({path, message: "A cast forbidden for a while of the spells a selector fits (`spells`) names no name, allSpells or fromAnywhereButHand beside it, and the players (`who`)"});
+    checkSelector(effect.spells, `${path}.spells`, errors);
+  }
+  if (name === "effectUntil" && effect.spells === undefined && effect.rule === "cant-cast" && effect.fromAnywhereButHand === undefined && ((effect.named === undefined) === (effect.allSpells !== true) || effect.who === undefined
     || (effect.allSpells !== undefined && effect.allSpells !== true)))
     errors.push({path, message: "A cast forbidden for a while names the spells (`named`) or forbids every one (`allSpells: true`), and the players (`who`)"});
   /* Or every spell from anywhere but a hand (`fromAnywhereButHand: true`, Avatar's Wrath), never beside a name or allSpells. */
@@ -228,6 +235,15 @@ function checkEffect(effect, path, errors) {
      resolves -- `targets`, and for this turn. */
   if (name === "effectUntil" && effect.rule === "exile-if-dies" && (effect.targets === undefined || (effect.until ?? "end-of-turn") !== "end-of-turn"))
     errors.push({path, message: "\"If it would die this turn, exile it instead\" names what it is about (`targets`), for this turn"});
+  /* "Exile that card instead of putting it into your graveyard as it resolves" (Feather, the Redeemed; rules/stack.mjs): about
+     the spell it names (`targets`), for as long as that spell is on the stack ("ever": it is used up as the spell leaves it). */
+  if (name === "effectUntil" && effect.rule === "exile-as-it-resolves" && (effect.targets === undefined || effect.until !== "ever"))
+    errors.push({path, message: "\"Exile that card instead of putting it into your graveyard as it resolves\" names the spell (`targets`), until \"ever\""});
+  /* "Up to one target creature blocks it this combat if able" (Fighter Class; rules wave RW-1, ROB-590; rules/combat.mjs,
+     blockerRequirements): the creatures (`targets`) and the attackers each must block (`blocking`) -- a block of any attacker
+     is not built. */
+  if (name === "effectUntil" && effect.rule === "must-block" && (effect.targets === undefined || effect.blocking === undefined))
+    errors.push({path, message: "\"Blocks it if able\" names the creatures (`targets`) and the attackers they must block (`blocking`)"});
   /* "Unless you pay {3}{W}{W}" (echo): a mana cost with its colors, `mana`, in place of a generic `amount`, never beside one. */
   if (name === "unlessPays" && effect.mana !== undefined) {
     let parsed = null;
@@ -264,6 +280,11 @@ function checkEffect(effect, path, errors) {
     errors.push({path: `${path}.joinForces`, message: "\"Join forces\" is `joinForces: true` with `amountX: true` and `ifPaid: true`, and no `who`"});
   if (name === "play" && effect.exileInstead !== undefined && effect.exileInstead !== true)
     errors.push({path: `${path}.exileInstead`, message: "\"If that spell would be put into a graveyard, exile it instead\" is `exileInstead: true`"});
+  /* Miracle's cost, paid rather than the mana cost (Entreat the Angels, card load 1128 W2-S09; effects/asking.mjs): a mana cost,
+     and nothing else that sets what is paid beside it. */
+  if (name === "play" && effect.instead !== undefined && !(typeof effect.instead === "string" && /^(\{[^{}]+\})+$/.test(effect.instead)
+    && effect.free === undefined && effect.anyMana === undefined && effect.payMana === undefined))
+    errors.push({path: `${path}.instead`, message: "A cost paid rather than the mana cost is `instead`, a mana cost, with no `free`, `anyMana` or `payMana` beside it"});
   /* Discover's two ways (Hit the Mother Lode; effects/asking.mjs): what follows no cast, a list, and the spell cast remembered. */
   if (name === "play" && effect.otherwise !== undefined && !(Array.isArray(effect.otherwise) && effect.otherwise.length))
     errors.push({path: `${path}.otherwise`, message: "What is done when nothing is cast is a list of effects"});
@@ -358,13 +379,21 @@ function checkEffect(effect, path, errors) {
   if (name === "moveZoneAll" && effect.exchange !== undefined && !(effect.exchange === true && effect.selector?.controller === "you"
     && ["hand", "library", "graveyard"].includes(effect.selector?.zone) && ["hand", "library", "graveyard"].includes(effect.to) && effect.selector.zone !== effect.to))
     errors.push({path: `${path}.exchange`, message: "An exchange of two zones is `exchange: true`, your cards of one of hand, library or graveyard (`selector`) with your cards of another (`to`)"});
+  /* "Choose a nonland card name" (ROB-586, CR 201.3; effects/asking.mjs chooseCardName): its `selector` says which names, by card
+     type alone -- `types` one it has, `nonTypes` none it has -- and nothing else, since a name has no other characteristic. */
+  if (name === "chooseCardName" && effect.selector !== undefined && !chooseNameSelector(effect.selector))
+    errors.push({path: `${path}.selector`, message: "The names a card name is chosen from are `types` (one of them) and `nonTypes` (none of them), card types"});
+  /* Or the effect's own source, "attach this Aura to a creature you control" (Breath of Fury, card load 1128 W2-S09): `attach: "self"`. */
   if (name === "chooseCard" && effect.attach !== undefined && !(effect.attach === "remembered" && effect.to === "stay" && effect.zone === "battlefield"))
-    errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield to a permanent chosen is `attach: \"remembered\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
+    if (!(effect.attach === "self" && effect.to === "stay" && effect.zone === "battlefield")) errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield, or this permanent itself, to a permanent chosen is `attach: \"remembered\"` or `attach: \"self\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
   /* "It loses 'enchant creature card in a graveyard' and gains 'enchant creature put onto the battlefield with this Aura.' ...
      attach this Aura to it" (Animate Dead, wave 4b j1; effects/permanents.mjs attach): `enchants: true`, an Aura attaching
      itself, its Enchant from then on that creature alone. */
   if (effect.enchants !== undefined && !(name === "attach" && effect.enchants === true && effect.source === undefined))
     errors.push({path: `${path}.enchants`, message: "An Aura that enchants only what it attaches itself to is attach's `enchants: true`, with no other `source`"});
+  /* "Any number of them" (Genesis Wave; effects/asking.mjs): `take: "any"`, always with `upTo` -- none may be chosen. */
+  if (name === "dig" && typeof effect.take === "string" && !(effect.take === "any" && effect.upTo === true))
+    errors.push({path: `${path}.take`, message: "A dig takes a number of cards, or `take: \"any\"` with `upTo: true` for any number of them"});
   if (name === "dig" && effect.all !== undefined && !(effect.all === true && effect.selector !== undefined && effect.upTo === undefined && effect.take === undefined))
     errors.push({path: `${path}.all`, message: "Every card a selector fits, taken with nobody asked, is `all: true` beside a `selector`, with no `take` or `upTo`"});
   /* "Put up to one of them on top of your library" (Thassa's Oracle, wave 4c k2; effects/asking.mjs, digToTop): one card, kept
@@ -507,9 +536,13 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
       errors.push({path: `${path}.targets[${index}].count`, message: "\"Another target for each time it was kicked\" (`plusKicked`) is a spell's count"});
     /* "Target artifact a player controls and target artifact card in that player's graveyard" (Goblin Welder; script/bind.mjs,
        `ownedByControllerOf`): an earlier, single target of the same ability, a permanent -- this one a card, uncounted. */
-    if (ownedByControllerOf !== undefined && !(Number.isInteger(ownedByControllerOf) && ownedByControllerOf >= 0 && ownedByControllerOf < index && count === undefined
-      && (selector.what ?? "permanent") === "card" && ((ability.targets ?? [])[ownedByControllerOf]?.what ?? "permanent") === "permanent" && (ability.targets ?? [])[ownedByControllerOf]?.count === undefined))
-      errors.push({path: `${path}.targets[${index}].ownedByControllerOf`, message: "ownedByControllerOf names an earlier, single permanent target of the same ability, by number, on a single card target: \"in that player's graveyard\""});
+    /* "Target player shuffles up to three target cards from their graveyard into their library" (Gaea's Blessing, card load 1128
+       W2-S07; CR 115.1, 601.2c): the earlier target a player -- whose graveyard it is -- and this card target counted. */
+    const related = (ability.targets ?? [])[ownedByControllerOf];
+    const ofPlayer = related?.what === "player";
+    if (ownedByControllerOf !== undefined && !(Number.isInteger(ownedByControllerOf) && ownedByControllerOf >= 0 && ownedByControllerOf < index && (count === undefined || ofPlayer)
+      && (selector.what ?? "permanent") === "card" && (ofPlayer || (related?.what ?? "permanent") === "permanent") && related?.count === undefined))
+      errors.push({path: `${path}.targets[${index}].ownedByControllerOf`, message: "ownedByControllerOf names an earlier, single permanent or player target of the same ability, by number, on a card target (counted only after a player): \"in that player's graveyard\""});
     /* "For each opponent, put X -1/-1 counters on up to one target creature that player controls" (Hapatra, the Desert Fang,
        Train E; script/bind.mjs, `forEach`): a triggered ability's, as a reflexive trigger's is (above) -- the one form built. */
     if (forEach !== undefined && !(ability.kind === "triggered" && forEach === "opponent" && (count?.min ?? 0) === 0 && count?.max === 1
@@ -599,6 +632,10 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
   if ((ability.condition && typeof ability.condition === "object" && "firstResolution" in ability.condition)
     || (!["triggered", "activated"].includes(ability.kind) && asksFirstResolution(ability.effects)))
     errors.push({path, message: "firstResolution is asked of a triggered or activated ability's effect as it resolves"});
+  /* And "the second time this ability has resolved this turn" (`nthResolution`; Nissa, Resurgent Animist; ROB-595): the same. */
+  if ((ability.condition && typeof ability.condition === "object" && "nthResolution" in ability.condition)
+    || (!["triggered", "activated"].includes(ability.kind) && asksNthResolution(ability.effects)))
+    errors.push({path, message: "nthResolution is asked of a triggered or activated ability's effect as it resolves"});
 
   /* "X damage divided as you choose among any number of target creatures" (Monstrous Onslaught; CR 601.2d; rules/actions.mjs,
      dividedOf): a spell's `divided`, `{target, total}` -- a counted target of its own, the total a number or counted as it is
@@ -974,4 +1011,11 @@ export function assertScript(script) {
   if (valid) return script;
   const detail = errors.map((e) => `${e.path}: ${e.message}`).join("; ");
   throw new Error(`${script?.identity?.name ?? "A card"} is not a valid ${SCRIPT_SCHEMA} — ${detail}`);
+}
+
+/* A chooseCardName's selector (ROB-586): card types only, each list of card types. */
+const NAME_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
+function chooseNameSelector(selector) {
+  if (!selector || typeof selector !== "object" || Array.isArray(selector)) return false;
+  return Object.entries(selector).every(([key, list]) => ["types", "nonTypes"].includes(key) && Array.isArray(list) && list.length > 0 && list.every((t) => NAME_TYPES.includes(t)));
 }

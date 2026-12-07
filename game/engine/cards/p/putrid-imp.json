@@ -1,0 +1,96 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Putrid Imp",
+    "oracleId": "7192ff07-9a84-49ad-a40c-ce255ce21544",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Zombie",
+      "Imp"
+    ],
+    "manaCost": "{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Discard a card: This creature gains flying until end of turn.\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and can't block.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Discard a card: This creature gains flying until end of turn.",
+      "cost": [
+        {
+          "atom": "discard",
+          "count": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": "self",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+            "Flying"
+          ],
+          "until": "end-of-turn"
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Threshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and can't block.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "power": 1,
+        "toughness": 1
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "count": {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you"
+            }
+          },
+          "atLeast": 7
+        }
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Threshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and can't block.",
+      "rule": "cant-block",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "count": {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you"
+            }
+          },
+          "atLeast": 7
+        }
+      }
+    }
+  ]
+}

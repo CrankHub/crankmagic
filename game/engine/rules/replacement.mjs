@@ -50,6 +50,7 @@ import {amountOf, isCounted} from "../script/amount.mjs";
 import {chosenFor, namesChosen} from "../script/chosen.mjs";
 import {protectedFrom} from "./protection.mjs";
 import {controllerOf, staticAbilities} from "./layers.mjs";
+import {characteristicsOf} from "./layers.mjs";
 import {conditionHolds} from "../script/condition.mjs";
 
 /* "This land enters tapped unless you control a Forest or a Plains" (a check land), "... unless you control two or
@@ -335,10 +336,27 @@ function preventionsFor(state, proposal) {
     /* "Prevent all combat damage that would be dealt this turn" (Fog; wave 4d L3, CR 615.1a): `apply.all`, to any player or
        permanent, by any source. */
     if (how.all === true) return true;
+    /* "By sources you don't control" (Comeuppance; ROB-606, CR 615.1a): `fromOthers`, the damage of a source its controller
+       controls is not stopped -- a permanent's controller as it now is, a spell's, or a card's owner where it has none. */
+    if (effect.fromOthers === true && damageSourceController(state, proposal.sourceId) === effect.sourceController) return false;
+    /* "To you and planeswalkers you control" (Comeuppance; ROB-606): `planeswalkers`, a planeswalker a shielded player controls
+       as the damage is dealt is shielded with them. */
+    if (Array.isArray(effect.players) && effect.planeswalkers === true && shieldedPlaneswalker(state, proposal.toCard, effect.players)) return true;
     if (Array.isArray(effect.players)) return proposal.toPlayer !== undefined && proposal.toPlayer !== null && effect.players.includes(proposal.toPlayer);
     return (how.to !== false && proposal.toCard !== undefined && proposal.toCard !== null && among(proposal.toCard))
       || (how.by === true && proposal.sourceId !== undefined && proposal.sourceId !== null && among(proposal.sourceId));
   });
+}
+/* Whose a damage's source is (Comeuppance; ROB-606): a permanent's controller, a spell's, or a card's owner (CR 108.4a). */
+function damageSourceController(state, id) {
+  const source = id === undefined || id === null ? null : state.objects[id];
+  if (!source) return null;
+  return source.zone === "battlefield" ? controllerOf(state, id) : source.controller ?? source.owner ?? null;
+}
+/* A planeswalker on the battlefield one of these players controls (Comeuppance; ROB-606). */
+function shieldedPlaneswalker(state, id, players) {
+  if (id === undefined || id === null || state.objects[id]?.zone !== "battlefield") return false;
+  return characteristicsOf(state, id).types.includes("Planeswalker") && players.includes(controllerOf(state, id));
 }
 /* A SHIELD WITH MORE TO IT than preventing all of the damage: what follows the prevention, "for each 1 damage prevented
    this way" (`then`, CR 615.5: done immediately afterward), or a shield used up by the first damage it prevents (`next`,

@@ -28,7 +28,7 @@
   "abilities": [
     {
       "kind": "keyword",
-      "text": "Ward {3}",
+      "text": "Ward {3} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {3}.)",
       "keyword": "ward",
       "cost": [
         {

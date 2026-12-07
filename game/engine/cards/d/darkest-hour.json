@@ -1,0 +1,40 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Darkest Hour",
+    "oracleId": "5667376e-e59c-4b17-b096-5d92cdfe3db1",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "All creatures are black.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "All creatures are black.",
+      "layer": 5,
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ]
+      },
+      "apply": {
+        "setColors": [
+          "B"
+        ]
+      }
+    }
+  ]
+}

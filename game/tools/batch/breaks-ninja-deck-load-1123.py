@@ -22,7 +22,7 @@ ZONES = 'game/engine/script/effects/zones.mjs'
 BREAKS = [
     # Group A. Sneak tapped for from untapped lands (CR 702.190a, 118.9): every sneak card.
     ('sneak: the cast offer does not tap for it', ACTIONS,
-     '&& !fled && (!way || way.sneak === true) && !tapsAny',
+     '&& !fled && (!way || tappedWay(way)) && !tapsAny',  # re-anchored by card load 1128 W2-S07 (beam me up tapped for as sneak is)
      '&& !fled && !way && !tapsAny'),
     ('sneak: not a cast that may tap for itself', ACTIONS,
      '(action.alternative === undefined || sneakWay(state, player, action) !== null)',

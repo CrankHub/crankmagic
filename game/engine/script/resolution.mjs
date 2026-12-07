@@ -25,6 +25,7 @@ import {ASKING, commandersGoingHome} from "./effects/asking.mjs";
 import {damageQuestion, addCounters, counterQuestion} from "./effects/resources.mjs";
 import {controllerOf} from "../rules/layers.mjs";
 import {destructionQuestion, drawQuestion, dredgers, singleDraws} from "./effects/zones.mjs";
+import {drawReplacedWays} from "./effects/zones.mjs";
 import {tokenQuestion} from "./effects/permanents.mjs";
 import {bindEffect} from "./bind.mjs";
 import {countEffect, amountOf} from "./amount.mjs";
@@ -164,7 +165,7 @@ export function runResolution(state, rng = null) {
     if (effect?.effect === "repeatFor" && (effect.effects ?? []).some((inner) => ASKING[inner?.effect] || inner?.effect === "connive")) {
       resolving.queue.shift();
       const before = resolving.context.about;
-      const round = eachOf(state, effect.each, resolving.context).flatMap((about) => [{effect: "__about", about: {...(before ?? {}), ...about}}, ...structuredClone(effect.effects ?? [])]);
+      const round = eachOf(state, effect.each, resolving.context, effect).flatMap((about) => [{effect: "__about", about: {...(before ?? {}), ...about}}, ...structuredClone(effect.effects ?? [])]);
       /* "REPEAT THE FOLLOWING PROCESS X TIMES. EACH OPPONENT LOSES 3 LIFE UNLESS ..." (Torment of Hailfire; CR 608.2c, its
          instructions in order): `times`, counted as it reaches the head (CR 608.2h) -- the whole round, each of what it ranges
          over in turn, that many times over; none, and nothing is done. */
@@ -326,6 +327,11 @@ export function runResolution(state, rng = null) {
        drawn (effects/asking.mjs, orderDraws). */
     else if ((asked = drawQuestion(state, effect, resolving.context, effect?.drawOrders ?? {})))
       resolving.queue[0] = {effect: "orderDraws", draw: effect, answers: effect.drawOrders ?? {}, question: asked};
+    /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): a draw a `draw-replaced` static names a drawing
+       player of -- rewritten, as dredge's is below, into its single draws, each replaced or not as it is made, a dredge among
+       the ways (effects/asking.mjs, replacedDraw). */
+    else if (effect?.effect === "draw" && singleDraws(state, effect, resolving.context).some((player) => drawReplacedWays(state, player).length))
+      resolving.queue.splice(0, 1, ...singleDraws(state, effect, resolving.context).map((player) => ({effect: "replacedDraw", player})));
     /* DREDGE (CR 702.52a; Life from the Loam, wave 4c k2): a draw a dredge card in a drawing player's graveyard could replace --
        each card drawn its own draw (CR 121.2) -- rewritten as it reaches the head into its single draws (effects/zones.mjs,
        singleDraws: Alms Collector's, asked above, among them), each the drawing player's question when a dredge could replace
@@ -448,6 +454,8 @@ function carryOn(state, outcome, rng) {
      its controller chose" (Selective Obliteration) -- each player's own, for a selector's `onlyChosenColor` (script/filter.mjs). */
   if (!Array.isArray(outcome) && typeof outcome.chosenColor === "string" && Number.isInteger(outcome.colorChooser))
     state.resolving.context.chosenColors = {...(state.resolving.context.chosenColors ?? {}), [outcome.colorChooser]: outcome.chosenColor};
+  /* "Choose a nonland card name" (ROB-586, CR 201.3): the name, for the effects after it ("$chosenName", script/chosen.mjs). */
+  if (!Array.isArray(outcome) && typeof outcome.chosenName === "string") state.resolving.context.chosenName = outcome.chosenName;
   /* "Choose an opponent": the player, for the effects after it ("the chosen player", script/bind.mjs; a delayed trigger's
      `player`, effects/permanents.mjs). */
   if (!Array.isArray(outcome) && Number.isInteger(outcome.chosenPlayer)) state.resolving.context.chosenPlayer = outcome.chosenPlayer;
@@ -458,6 +466,8 @@ function carryOn(state, outcome, rng) {
   if (!Array.isArray(outcome) && Number.isInteger(outcome.did)) state.resolving.context.whoDid = [...(state.resolving.context.whoDid ?? []), outcome.did];
   /* A vote's count, by choice (effects/asking.mjs, vote; CR 701.38), for "for each past vote". */
   if (!Array.isArray(outcome) && outcome.votes && typeof outcome.votes === "object") state.resolving.context.votes = {...outcome.votes};
+  /* And its voters, by choice: "for each money vote, choose a permanent owned by the voter" (Expropriate; CR 701.38). */
+  if (!Array.isArray(outcome) && outcome.voters && typeof outcome.voters === "object") state.resolving.context.voters = structuredClone(outcome.voters);
 
   /* The effect that asked is finished. A modal hands back the chosen modes' effects, which go in
      front of whatever was already queued. */

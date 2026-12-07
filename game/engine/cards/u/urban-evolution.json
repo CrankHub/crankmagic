@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Urban Evolution",
+    "oracleId": "c715e525-fc3a-4cab-94a0-04e0a22a5013",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{G}{U}",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Draw three cards. You may play an additional land this turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Draw three cards. You may play an additional land this turn.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 3
+        },
+        {
+          "effect": "effectUntil",
+          "rule": "extra-land-drop",
+          "affects": {
+            "what": "player",
+            "who": "you"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Tamiyo, Collector of Tales",
+    "oracleId": "75d56a0a-2f64-4e80-b83e-85942d3e6dd7",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Tamiyo"
+    ],
+    "manaCost": "{2}{G}{U}",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 5
+  },
+  "oracleText": "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents.\n+1: Choose a nonland card name, then reveal the top four cards of your library. Put all cards with the chosen name from among them into your hand and the rest into your graveyard.\n−3: Return target card from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents.",
+      "rule": "opponents-cant-cause",
+      "affects": {
+        "what": "player",
+        "who": "you"
+      },
+      "how": [
+        "discard",
+        "sacrifice"
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Choose a nonland card name, then reveal the top four cards of your library. Put all cards with the chosen name from among them into your hand and the rest into your graveyard.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCardName",
+          "selector": {
+            "nonTypes": [
+              "Land"
+            ]
+          }
+        },
+        {
+          "effect": "dig",
+          "count": 4,
+          "reveal": true,
+          "all": true,
+          "selector": {
+            "named": "$chosenName"
+          },
+          "to": "hand",
+          "rest": "graveyard"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Return target card from your graveyard to your hand.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "targets": [
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "controller": "you"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}
