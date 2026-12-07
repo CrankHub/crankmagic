@@ -29,7 +29,6 @@ export const PATH = ["Mugato", "Topiary Panther", "Muddle the Mixture", "Confust
 
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
-  "We Say Thee Nay!": "Teamwork N: an optional additional cost of tapping any number of untapped creatures you control with total power N or more, and the spell's \"if this spell was cast using teamwork\" (as kicked is read)",
   "Necromancy": "\"You may cast this spell as though it had flash\" remembered as cast when a sorcery couldn't have been, a delayed sacrifice at the beginning of the next cleanup step (CR 514.3a), and an enchantment becoming an Aura with \"enchant creature put onto the battlefield with Necromancy\" (CR 303.4)",
 };
 for (const name of Object.keys(STOPPED)) ok(index.resolve(name)?.playable !== true, `${name} is stopped on: ${STOPPED[name]}`);

@@ -583,6 +583,48 @@ function blockRequirements(state, options) {
   return [{by: "attackerId", values: required, least: most, ...(twice.length ? {per: Object.fromEntries(twice.map((id) => [id, 2]))} : {}), why}];
 }
 
+/* "UP TO ONE TARGET CREATURE BLOCKS IT THIS COMBAT IF ABLE" (Fighter Class; rules wave RW-1, ROB-590; CR 509.1c): a requirement
+   on a blocker to block one attacker -- an effect's (effectUntil's `must-block`: its creatures, `blocking` the attackers, and
+   `combat`, this combat alone when it says so). Only a block this declaration offers can be required: a tapped creature, or
+   one evasion stops, can't block and is not required to; one whose block would cost mana is not required to pay it. Of the
+   rest, the most that can be obeyed at once without breaking a restriction is how many must be (509.1c): each blocker blocks
+   as many attackers as it may (509.1a), a menace attacker has another creature to block it beside (702.111b), and one that
+   can't be blocked by more than one creature by one alone. Which, when not all can be, is the player's. Said in the record's
+   `requires` by each option's own index, with what to do instead; a menace attacker's second blocker, when every one must be
+   obeyed, by `attackerId` with `per` (blockRequirements' form). */
+const PAIRS_MOST = 12;
+function blockerRequirements(state, options) {
+  const owed = (state.effects ?? []).filter((e) => e.rule === "must-block" && (e.combat === undefined || e.combat === (state.combatsThisTurn ?? 0)));
+  const pairs = options.filter((o) => owed.some((e) => (e.affects?.ids ?? []).includes(o.cardId) && (e.blocking ?? []).includes(o.attackerId))
+    && blockTax(state, [o]) === 0).slice(0, PAIRS_MOST);
+  const obeyable = (chosen) => {
+    const uses = new Map(), on = new Map();
+    for (const o of chosen) { uses.set(o.cardId, (uses.get(o.cardId) ?? 0) + 1); on.set(o.attackerId, [...(on.get(o.attackerId) ?? []), o.cardId]); }
+    if ([...uses].some(([id, n]) => n > blocksAllowed(state, id))) return false;
+    for (const [attacker, blockers] of on) {
+      if (blockers.length > 1 && ruleChanged(state, "blocked-by-one-at-most", attacker)) return false;
+      /* Menace (CR 702.111b): a second creature that could still block it, beside the required one. */
+      if (hasNow(state, attacker, "Menace") && blockers.length < 2 && (ruleChanged(state, "blocked-by-one-at-most", attacker)
+        || !options.some((o) => o.attackerId === attacker && !blockers.includes(o.cardId) && (uses.get(o.cardId) ?? 0) < blocksAllowed(state, o.cardId)))) return false;
+    }
+    return true;
+  };
+  let most = 0;
+  for (let mask = 1; mask < 1 << pairs.length; mask += 1) {
+    const chosen = pairs.filter((_, i) => mask & (1 << i));
+    if (chosen.length > most && obeyable(chosen)) most = chosen.length;
+  }
+  if (most === 0) return [];
+  const words = pairs.map((o) => `${shownName(state.objects[o.cardId])} must block ${shownName(state.objects[o.attackerId])}`);
+  const why = most === pairs.length
+    ? `${named(words)} if able. Declare ${pairs.length === 1 ? "that block" : "those blocks"}.`
+    : `${named(words)} if able, and ${most === 1 ? "one" : most} of those blocks can be declared at once. Declare ${most === 1 ? "one of them" : `${most} of them`}.`;
+  const menace = most === pairs.length ? [...new Set(pairs.map((o) => o.attackerId))].filter((id) => hasNow(state, id, "Menace")) : [];
+  return [{by: "index", values: pairs.map((o) => o.index), least: most, why},
+    ...menace.map((id) => ({by: "attackerId", values: [id], least: 1, per: {[id]: 2},
+      why: `${shownName(state.objects[id])} has menace and must be blocked by two or more creatures. Declare a second blocker for it.`}))];
+}
+
 export const blockers = {
   /* `after`: a defending player who left the game while asked (rules/turn.mjs, goOnWithout) -- the next one is asked. */
   open(state, after = null) {
@@ -627,7 +669,7 @@ export const blockers = {
     const many = [...allowed.values()].some((n) => n > 1);
     const capped = one.length ? {by: "attackerId", most: Object.fromEntries(one.map((id) => [id, 1])), why: Object.fromEntries(one.map((id) => [id, oneBlockerWords(state, id)]))}
       : many ? {by: "cardId", most: Object.fromEntries(allowed), why: Object.fromEntries([...allowed].map(([id, n]) => [id, blockLimitWords(state, id, n)]))} : null;
-    const requires = blockRequirements(state, options);
+    const requires = [...blockRequirements(state, options), ...blockerRequirements(state, options)];
     /* WHAT BLOCKING COSTS (Archangel of Tithes; CR 509.1d, 509.1f): each option's tax, and every unit of mana the player could pay
        with, said in the record as an attack tax's are (taxBudget) -- so every answerer declares only what can be paid for. */
     const taxes = options.map((o) => blockTax(state, [o]));
@@ -732,10 +774,12 @@ export const blockers = {
     }
     /* "Must be blocked if able" (CR 509.1c): as many of them blocked as can be at once -- each by as many as it needs. */
     for (const need of choice.requires ?? []) {
-      const met = need.values.filter((id) => (bySeat.get(id) ?? []).length >= (need.per?.[id] ?? 1)).length;
+      /* A blocker's requirement names an option (`by: "index"`; ROB-590): that very block among those declared. */
+      const blocksOf = (id) => (need.by === "index" ? picked.filter((o) => o.index === id).map((o) => o.cardId) : bySeat.get(id) ?? []);
+      const met = need.values.filter((id) => blocksOf(id).length >= (need.per?.[id] ?? 1)).length;
       if (met < need.least) {
         reasons.push(need.why);
-        for (const id of need.values.filter(id => (bySeat.get(id) ?? []).length < (need.per?.[id] ?? 1))) add(id, need.why);
+        for (const id of need.values.filter(id => blocksOf(id).length < (need.per?.[id] ?? 1))) add(need.by === "index" ? choice.options[id].attackerId : id, need.why);
       }
     }
     /* What these blocks cost (Archangel of Tithes; CR 509.1d): more than the player can pay, and they cannot be declared. */
@@ -995,7 +1039,7 @@ export const combatDamage = {
       const infect = infects(state, hit.source);
       if (hit.toPlayer !== undefined && hit.toPlayer !== null) {
         events.push(event("GameEventPlayerDamaged", state, {
-          source: cardRef(state, hit.source),
+          source: {...cardRef(state, hit.source), controller: controllerOf(state, hit.source)},
           target: {playerId: hit.toPlayer, name: state.players[hit.toPlayer].name},
           amount: hit.amount, combat: true, infect,
         }));
@@ -1052,7 +1096,7 @@ export const combatDamage = {
         markDeathtouch(state, hit.source, hit.toCard);
         /* Combat damage, as damage to a player says (Grateful Apparition's "to a player or planeswalker", rules/trigger.mjs). */
         events.push(event("GameEventCardDamaged", state, {
-          card: cardRef(state, hit.toCard), source: cardRef(state, hit.source), amount: hit.amount, combat: true,
+          card: cardRef(state, hit.toCard), source: {...cardRef(state, hit.source), controller: controllerOf(state, hit.source)}, amount: hit.amount, combat: true,
         }));
       }
 

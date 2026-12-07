@@ -32,14 +32,10 @@ const STOPPED = {
      players and starting player rules, and the cards Karn exiled are put onto the battlefield under its controller's control.
      The engine has no game restart, and a Karn without its ultimate is not the card. */
   "Karn Liberated": "restarting the game (CR 726.1-726.3), keeping the non-Aura permanent cards exiled with Karn",
-  /* Not a rule this path owns (tokens, counters, searches): stopped on rather than built twice. */
-  "Neoform": "a search whose mana value is exactly an amount (1 plus the sacrificed creature's, manaValueOf \"sacrificed\" plus 1: script/filter.mjs `exactly` takes a number or X only), and a card found by a search put onto the battlefield with an additional +1/+1 counter (chooseCard has no `withCounters`; CR 122.6)",
   /* Its first +1: three counters divided among one, two or three targets is a division its controller chooses as it is activated
      (CR 601.2d, 602.2b) -- built for a spell (\`divided\`, rules/actions.mjs) and for an ability only where the division is no
      choice (\`dividedAmong\`, The Earth Crystal); the compiler refuses it. */
   "Ajani, Mentor of Heroes": "an activated ability's total divided among its targets as it is activated, its controller's choice (CR 601.2d, 602.2b)",
-  /* Mana, not this path's rules: */
-  "Nissa, Resurgent Animist": "\"if this is the SECOND time this ability has resolved this turn\" (script/condition.mjs has firstResolution only), and digUntil's rest put on the bottom in a random order beside a card put into the hand",
 };
 
 /* ---- the list: 25 cards, every one either loaded and played or stopped on with its rule ---- */

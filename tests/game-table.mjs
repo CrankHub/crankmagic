@@ -317,6 +317,7 @@ for (const off of [false, true]) {
     ? "and lets a person yield an opponent's turn (`yieldTurn`); with the host's rule off, its pod has no `passStack`, and every spell is asked about as before"
     : "and lets a person yield an opponent's turn (`yieldTurn`, room.mjs), and passes the stack for a person with no answer to it (`passStack`, ROB-102; the board calls out a spell that came and went): its pod says so");
   eq(record.pod.pilotPicks, true, "and its AI seats take what an \"up to\" or a search is for (`pilotPicks`, room.mjs): its pod says so, and the record keeps it");
+  eq(record.pod.pilotProvocation, true, "and its Salty seats weigh actual public damage as provocation (`pilotProvocation`, room.mjs; ROB-211): its pod says so, and the record keeps it");
   eq(record.pod.drawBeat, true, "and its draw step's draw waits for its player's Draw card (`drawBeat`, ROB-102 and ROB-24): its pod says so, and the record keeps it");
   eq(record.pod.blocksNone, true, "and a person with no creature that could block is not asked to declare blockers (`blocksNone`, room.mjs): its pod says so, and the record keeps it");
   eq([record.pod.landAnyStep, record.pod.takeBackLand, record.pod.askAimed], [true, true, true], "and a person plays a land in any step of their own turn, may take one back, and is asked about what is aimed at them (`landAnyStep`, `takeBackLand`, `askAimed`, room.mjs): its pod says so, and the record keeps it");

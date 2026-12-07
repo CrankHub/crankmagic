@@ -100,8 +100,12 @@ const MELD_REMINDER = /^\(Melds with [^()]+\.\)$/;
    310.12): its protector, who may attack it, and its own trigger -- the engine's for every Siege (rules/entering.mjs,
    rules/combat.mjs, rules/trigger.mjs), so the line claims nothing. */
 const SIEGE_REMINDER = /^\(As a Siege enters, choose an opponent to protect it\. You and others can attack it\. When it['’]s defeated, exile it, then cast it transformed\.\)$/;
+/* A legendary instant's or sorcery's first line explains the rule every one of them has (CR 205.4e), the engine's from the
+   type line (rules/actions.mjs, legendarySpellBarred; Urza's Ruinous Blast, ROB-608), so the line claims nothing. */
+const LEGENDARY_SPELL_REMINDER = /^\(You may cast a legendary (sorcery|instant) only if you control a legendary creature or planeswalker\.\)$/;
 const withoutReminders = (line) => {
   const t = line.trim();
+  if (LEGENDARY_SPELL_REMINDER.test(t)) return "";
   if (PHYREXIAN_REMINDER.test(t) || CLASS_REMINDER.test(t) || MELD_REMINDER.test(t) || SIEGE_REMINDER.test(t)) return "";
   if (/^\(.*\)$/.test(t)) return t.slice(1, -1);
   return t.replace(/\s*\([^)]*\)/g, "").trim();
