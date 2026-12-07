@@ -114,6 +114,13 @@ export function untapAll(state, params, context) {
   return untap(state, {targets: selectMatching(state, params.selector ?? {what: "permanent"}, context)}, context);
 }
 
+/** `tapAll` — its opposite: "tap all untapped permanents of the chosen type target player controls" (Turnabout; card load
+ *  1128 R4, ROB-563; CR 701.26a). Every untapped permanent the selector matches as it resolves becomes tapped, each once;
+ *  one already tapped is left as it is and not reported (tap). */
+export function tapAll(state, params, context) {
+  return tap(state, {targets: selectMatching(state, params.selector ?? {what: "permanent"}, context)}, context);
+}
+
 /** Whether a source deals its damage with infect (CR 702.90): the keyword, as the layers have it now. */
 export const infects = (state, id) => Boolean(state.objects[id]) && keywordsOf(state, id).includes("Infect");
 
@@ -262,7 +269,7 @@ export function dealDamage(state, params, context) {
       if (infect) events.push(...givePoison(state, toPlayer, proposal.amount, putter));
       else changeLife(state, toPlayer, -proposal.amount, events);
       events.push(event("GameEventPlayerDamaged", state, {
-        source: source === null ? null : cardRef(state, source),
+        source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},
         target: {playerId: toPlayer, name: state.players[toPlayer].name},
         amount: proposal.amount, combat: false, infect,
       }));
@@ -270,12 +277,15 @@ export function dealDamage(state, params, context) {
       /* EXCESS DAMAGE (CR 120.4a): "if excess damage was dealt to that permanent this way" (Violent Echoes) -- past lethal
          to a creature (its damage marked counted; from deathtouch, anything past 1, 702.2c), past its loyalty to a
          planeswalker, the greater for one that is both -- read before it is dealt, and kept for the effects after it. */
-      context.excessDamage = (context.excessDamage ?? 0) + excessOf(state, toCard, proposal.amount, source);
+      const excess = excessOf(state, toCard, proposal.amount, source);
+      context.excessDamage = (context.excessDamage ?? 0) + excess;
+      /* And for the turn, whoever controls it (Rith, Liberated Primeval; recordExcess). */
+      recordExcess(state, toCard, excess);
       if (source !== null) state.objects[source].hasDealtDamage = true;
       damagePermanent(state, toCard, proposal.amount, events, {infect, by: putter});
       events.push(event("GameEventCardDamaged", state, {
         card: cardRef(state, toCard),
-        source: source === null ? null : cardRef(state, source),
+        source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},
         amount: proposal.amount, combat: false,
       }));
       /* CR 702.2b: deathtouch is any damage from the source, not only combat damage. */
@@ -288,8 +298,21 @@ export function dealDamage(state, params, context) {
   return events;
 }
 
+/**
+ * EXCESS DAMAGE THIS TURN (CR 120.4a, 120.10): "if a creature or planeswalker an opponent controlled was dealt excess damage
+ * this turn" (Rith, Liberated Primeval; card load 1128 R4, ROB-564). Excess damage dealt to a creature or planeswalker, from
+ * any source -- a spell's, an ability's, combat's (rules/combat.mjs) -- is kept for the turn on the player who controlled it
+ * as it was dealt, so the permanent dying or changing control afterwards changes nothing (script/condition.mjs,
+ * opponentExcessDamaged). rules/turn.mjs clears it as a turn begins. None, and nothing is kept.
+ */
+export function recordExcess(state, id, excess) {
+  if (!(excess > 0) || !state.objects[id]) return;
+  const player = state.players[controllerOf(state, id)];
+  if (player) player.excessDamagedThisTurn = true;
+}
+
 /* How much of `amount` dealt to this permanent now would be excess damage (CR 120.4a). */
-function excessOf(state, id, amount, source) {
+export function excessOf(state, id, amount, source) {
   const types = typesOf(state, id), object = state.objects[id];
   let excess = 0;
   if (types.includes("Creature")) {

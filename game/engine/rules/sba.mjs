@@ -56,7 +56,7 @@ import {mergedOrderToAsk} from "../state/index.mjs";
 import {checkRingBearers} from "../keywords/ring.mjs";
 import {enduringStories, citysBlessings} from "../keywords/designations.mjs";
 import {preparedCopyStays} from "../script/effects/attributes.mjs";
-import {endControlChange, nextRecord, endCounterDurations, controlByAuras} from "../script/effects/permanents.mjs";
+import {endControlChange, nextRecord, endCounterDurations, controlByAuras, controlWhileControlled} from "../script/effects/permanents.mjs";
 import {protectedFrom} from "./protection.mjs";
 import {legendRuleOff} from "./statics.mjs";
 import {answerForDeparted, goOnWithout} from "./turn.mjs";
@@ -264,6 +264,8 @@ export function checkStateBasedActions(state) {
   /* "You control enchanted permanent" (Tractor Beam; CR 613.1b): an Aura's control change made or ended as it now applies,
      before any action reads who controls what (effects/permanents.mjs). */
   controlByAuras(state, events);
+  /* "For as long as you control this creature" (Roil Elemental; CR 611.2b): ended once its source is another player's. */
+  controlWhileControlled(state, events);
   /* A creature dying can put a player to zero, and that player leaving can empty a zone. Ten passes
      is far more than any real position needs; reaching it would mean two actions were undoing each
      other, which is a bug worth an exception rather than an infinite loop. */
@@ -343,6 +345,10 @@ export function checkStateBasedActions(state) {
            its owner's graveyard by the check above, as an Aura attached to nothing (CR 704.5m). */
         && !protectedFrom(state, {card: object.attachedTo}, id)) continue;
       if (host) host.attachments = (host.attachments ?? []).filter((a) => a !== id);
+      /* Said, off what (CR 701.3d): "whenever this Equipment becomes unattached from a permanent, sacrifice that permanent"
+         (Grafted Exoskeleton; rules/trigger.mjs) -- one still here that is no longer a creature, or one gone (CR 400.7: nothing
+         then to sacrifice). */
+      events.push(event("GameEventCardAttachment", state, {card: cardRef(state, id), attachedTo: null, from: host ? cardRef(state, object.attachedTo) : {cardId: object.attachedTo}}));
       object.attachedTo = null;
       acted = true;
     }

@@ -33,8 +33,11 @@ import {withChosen} from "../script/chosen.mjs";
 /* A chapter's number as a Saga prints it (CR 714.2a). */
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
 
-/* The cards in the controller's hand a reveal could show ("an Island or Swamp card"). */
-const revealable = (state, player, selector) => cardsIn(state, "hand", player).filter((id) => matchesSelector({...selector, what: "card", zone: "hand"}, state, id, {controller: player}));
+/* The cards in the controller's hand a reveal could show ("an Island or Swamp card"). To behold (Theorist's Sanctum; CR 701.4a),
+   the permanents they control that are one too, before them -- never the permanent entering (`self`). */
+const revealable = (state, player, selector, behold = false, self = null) => [
+  ...(behold ? state.zones.battlefield.filter((id) => id !== self && matchesSelector({...selector, what: "permanent", controller: "you"}, state, id, {controller: player})) : []),
+  ...cardsIn(state, "hand", player).filter((id) => matchesSelector({...selector, what: "card", zone: "hand"}, state, id, {controller: player}))];
 
 /**
  * "You may have this creature enter as a copy of ...": what it is is asked next, and its arrival triggers once that is
@@ -118,7 +121,7 @@ export function askEntering(state) {
       continue;
     }
     /* A reveal with nothing to reveal is no choice: it stays tapped, and nobody is asked. */
-    if (q.reveal && revealable(state, object.controller, q.reveal).length === 0) { queue.shift(); continue; }
+    if (q.reveal && revealable(state, object.controller, q.reveal, q.behold === true, q.objectId).length === 0) { queue.shift(); continue; }
     /* "Choose a creature type": of the creature types among the game's cards (effects/asking.mjs); "choose artifact,
        creature, ...": the options named. None to choose among, and nothing is asked. */
     const choices = q.choose === "creature type" ? creatureTypesInGame(state) : Array.isArray(q.choose) ? q.choose : null;
@@ -137,7 +140,7 @@ export function askEntering(state) {
     if (copies && !copies.length) { arrived(state, q); queue.shift(); continue; }
     /* Read ahead (CR 702.155a): a chapter from one to its last, always a choice to make. */
     if (q.readAhead) { state.awaiting = {kind: "entering-choice", player: object.controller, objectId: q.objectId, readAhead: q.readAhead}; return true; }
-    state.awaiting = {kind: "entering-choice", player: object.controller, objectId: q.objectId, life: q.life ?? 0, ...(q.reveal ? {reveal: q.reveal} : {}), ...(choices ? {choose: choices} : {}),
+    state.awaiting = {kind: "entering-choice", player: object.controller, objectId: q.objectId, life: q.life ?? 0, ...(q.reveal ? {reveal: q.reveal} : {}), ...(q.behold === true ? {behold: true} : {}), ...(choices ? {choose: choices} : {}),
       ...(q.riot === true ? {riot: true} : {}),
       ...(copies ? {copyOf: copies, copy: q.copy ?? {}} : {})};
     return true;
@@ -178,6 +181,13 @@ export function enteringChoice(state, awaiting) {
   if (awaiting.choose) return {id: `entering-choose:${awaiting.objectId}`, title: `${name}: choose`, mode: "one", min: 1, max: 1,
     options: awaiting.choose.map((label, index) => ({index, label, cardId: awaiting.objectId, chosen: label}))};
   /* A reveal: one option per card that could be shown, and not revealing (the player's own hand: nobody else is asked). */
+  /* To behold (CR 701.4a): each permanent of theirs that may be chosen, each card that may be revealed, and neither. */
+  if (awaiting.reveal && awaiting.behold) {
+    const cards = revealable(state, awaiting.player, awaiting.reveal, true, awaiting.objectId);
+    return {id: `entering:${awaiting.objectId}`, title: `${name}: behold one to have it enter untapped?`, mode: "one", min: 1, max: 1,
+      options: [...cards.map((id, index) => ({index, label: `Behold ${state.objects[id].card} (${state.objects[id].zone === "hand" ? "reveal it" : "you control it"}): ${name} enters untapped`, cardId: id, reveal: id})),
+        {index: cards.length, label: `Don't behold: ${name} enters tapped`, cardId: awaiting.objectId, reveal: null}]};
+  }
   if (awaiting.reveal) {
     const cards = revealable(state, awaiting.player, awaiting.reveal);
     return {id: `entering:${awaiting.objectId}`, title: `${name}: reveal a card to have it enter untapped?`, mode: "one", min: 1, max: 1,
@@ -262,8 +272,9 @@ export function resolveEnteringChoice(state, awaiting, indices) {
     else putAside(state, asked);
   }
   if (option.reveal !== undefined && option.reveal !== null) {
-    /* Revealed to everyone (CR 701.20a): the card is named in the history; it stays in the hand. */
-    events.push({kind: "GameEventCardRevealed", data: {turn: state.turn, phase: state.phase, fields: {card: {cardId: option.reveal, name: state.objects[option.reveal].card, owner: awaiting.player}, player: {playerId: awaiting.player}}}});
+    /* Revealed to everyone (CR 701.20a): the card is named in the history; it stays in the hand. A permanent beheld is chosen,
+       not revealed (CR 701.4a). */
+    if (state.objects[option.reveal]?.zone === "hand") events.push({kind: "GameEventCardRevealed", data: {turn: state.turn, phase: state.phase, fields: {card: {cardId: option.reveal, name: state.objects[option.reveal].card, owner: awaiting.player}, player: {playerId: awaiting.player}}}});
     state.objects[awaiting.objectId].tapped = false;
   }
   /* READ AHEAD (CR 702.155a): the lore counters it enters with, put on as it entered (CR 122.6) by its controller (122.6a) and
