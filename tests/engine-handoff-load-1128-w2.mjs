@@ -29,7 +29,6 @@ const LANES = Object.freeze({"W2-S01": 24, "W2-S02": 24, "W2-S03": 25, "W2-S04":
 /* ---- the cards stopped on, each with its tier and the rule it needs (known-not-final) ---- */
 const STOPPED = Object.freeze({
   "Karn Liberated": {tier: "T3", rule: "restarting the game (CR 726)"},
-  "Necromancy": {tier: "T4", rule: "an instant-speed cast remembered, a sacrifice at the next cleanup (CR 514.3a), an enchantment becoming an Aura"},
   /* Batch 2b (W2-S06 to S10). */
 });
 
