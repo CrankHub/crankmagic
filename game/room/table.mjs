@@ -530,6 +530,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          proliferate adds -- where they took none (Linear ROB-164, 2026-10-19): new matches only, so one launched
          before replays as it was played (room.mjs, `pilotPicks`). */
       pilotPicks: true,
+      /* Its Salty seats weigh actual public damage, decayed, as provocation, and spread or follow threat rather than piling onto
+         the softest seat (Linear ROB-211, Luke's playtest of 2026-10-28; pilots/provocation.mjs): new matches only, so one
+         launched before replays with the targets it chose (room.mjs, `pilotProvocation`). */
+      pilotProvocation: true,
       /* A playtest table seats the card compiler's candidates, labeled (Rob's decision 2; card load step 5): new matches only,
          so one launched before replays with the cards it was dealt (room.mjs, `candidates`). */
       ...(record.playtest === true ? {candidates: true} : {})};
