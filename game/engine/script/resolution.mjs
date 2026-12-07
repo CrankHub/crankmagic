@@ -60,6 +60,8 @@ export function beginResolution(state, effects, context = {}, rng = null) {
       ...(context.paidFor ? {paidFor: context.paidFor} : {}),
       /* How many times its source had transformed as the ability went on the stack (CR 701.27f; rules/stack.mjs). */
       ...(context.sourceTransforms !== undefined ? {sourceTransforms: context.sourceTransforms} : {}),
+      /* The ability resolving, for what it puts onto the battlefield (Kodama of the East Tree; ROB-612; effects/zones.mjs). */
+      ...(context.ability ? {ability: context.ability} : {}),
       /* Its source, gone before it reached the stack, for "this card" (Angelic Destiny; rules/stack.mjs, script/bind.mjs). */
       ...(context.sourceWas !== undefined ? {sourceWas: context.sourceWas} : {}),
       /* What the cost sacrificed, as it last existed ("the sacrificed creature's power"; script/amount.mjs). */
@@ -210,6 +212,8 @@ export function runResolution(state, rng = null) {
        (rules/actions.mjs), never here; one of different colors (`distinct`) is refused by the compiler outside a mana ability. */
     if (effect?.effect === "addMana" && effect.anyCombination !== undefined && effect.mana === undefined && effect.distinct === undefined) {
       resolving.queue[0] = {effect: "manaColors", count: Number.isInteger(effect.count) ? effect.count : 1,
+        /* And kept until end of turn (Klauth, Unrivaled Ancient, as its attack trigger resolves; ROB-604; CR 106.4, 500.4). */
+        ...(effect.untilEndOfTurn === true ? {untilEndOfTurn: true} : {}),
         ...(Array.isArray(effect.anyCombination) ? {colors: [...effect.anyCombination]} : {}), ...(effect.spendOnly ? {spendOnly: effect.spendOnly} : {})};
       continue;
     }
@@ -217,6 +221,8 @@ export function runResolution(state, rng = null) {
        and asked of them so they may (effects/asking.mjs, handLook). */
     if (effect?.effect === "peekAndReveal" && effect.zone === "hand") {
       resolving.queue[0] = {effect: "handLook", who: effect.who};
+      /* "Look at a card at random in target player's hand" (Urza's Bauble; ROB-609): one card of it, picked by the game's stream. */
+      if (effect.random === true) resolving.queue[0].random = true;
       continue;
     }
     /* "ADD {B} OR {G} FOR EACH PERMANENT DESTROYED THIS WAY" (Culling Ritual; CR 106.1a): one of `colors` for each mana, its

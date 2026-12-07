@@ -172,6 +172,13 @@ export const STATIC_RULES = Object.freeze({
       W1-S02; CR 601.3, 601.2f): the card's own, `amount` the mana added, paid only by a cast at a time only it allows.
       rules/actions.mjs, flashForMore. */
   "flash-for-more": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash" (Necromancy; rules wave RW-6, ROB-597; CR 702.8a by permission): the card's
+      own, wherever it is cast from. flashGranted, below. */
+  "this-as-though-flash": "rules/statics.mjs",
+  /** "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the
+      beginning of the next cleanup step" (Necromancy; rules wave RW-6, ROB-597; CR 307.1, 514.3a, 603.7): the card's own, read
+      as the spell becomes a permanent. rules/stack.mjs. */
+  "cleanup-sacrifice-unless-sorcery-time": "rules/stack.mjs",
   /** "This token crews Vehicles as though its power were 2 greater" (Shorikai's Pilot): `amount` added as it crews.
       rules/actions.mjs, crewChoices. */
   "crews-with-more": "rules/actions.mjs",
@@ -1438,6 +1445,8 @@ export function untapsDuringOthers(state, id) {
 export function flashGranted(state, player, id) {
   const object = state.objects[id];
   if (!object) return false;
+  /* "You may cast this spell as though it had flash" (Necromancy; rules wave RW-6, ROB-597): the card's own permission. */
+  if ((object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "this-as-though-flash")) return true;
   /* Or an effect with a duration, for the players it names: "Until your next turn, you may cast sorcery spells as though they
      had flash" (Teferi, Time Raveler's +1; effects/permanents.mjs, effectUntil's `players`). */
   if ((state.effects ?? []).some((effect) => effect.rule === "cast-as-though-flash" && (effect.players ?? []).includes(player)
