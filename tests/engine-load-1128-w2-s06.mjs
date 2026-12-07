@@ -23,9 +23,11 @@ export const PATH = ["Titan of Industry", "Kogla, the Titan Ape", "Hydra Omnivor
   "Treasonous Ogre", "Zacama, Primal Calamity", "Elvish Champion", "Elvish Promenade", "Forth Eorlingas!", "Galadhrim Ambush", "Gishath, Sun's Avatar",
   "Hellrider", "Legion Loyalist", "Razaketh, the Foulblooded"];
 
+/* Stopped on, then loaded in the rules wave (RW-5, ROB-604): one of the path's cards now. */
+PATH.push("Klauth, Unrivaled Ancient");
+
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
-  "Klauth, Unrivaled Ancient": "mana in any combination of colors added as a triggered ability resolves, restricted to spells and kept until end of turn (`anyCombination` beside `untilEndOfTurn`, CR 106.4, 500.4): a mana rule",
 };
 for (const name of Object.keys(STOPPED)) ok(index.resolve(name)?.playable !== true, `${name} is stopped on: ${STOPPED[name]}`);
 

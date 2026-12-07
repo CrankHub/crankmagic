@@ -28,9 +28,11 @@ export const PATH = ["Gearbane Orangutan", "Call the Coppercoats", "Eldritch Evo
   "Ral's Reinforcements", "Selesnya Guildmage", "Song of the Worldsoul", "Tendershoot Dryad", "Urban Evolution", "Wirewood Lodge",
   "Wooded Bastion", "Knight of the Stampede", "Otepec Huntmaster"];
 
+/* Stopped on, then loaded in the rules wave (RW-5, ROB-612): one of the path's cards now. */
+PATH.push("Kodama of the East Tree");
+
 /* The path's cards stopped on, each with the rule it needs: none plays yet, so this fails the day one is loaded without being moved. */
 export const STOPPED = {
-  "Kodama of the East Tree": "\"if it wasn't put onto the battlefield with this ability\": a permanent's entering remembered with the ability that put it there (CR 603.4, 603.6a), which no zone change records -- a trigger rule",
 };
 for (const name of Object.keys(STOPPED)) ok(index.resolve(name)?.playable !== true, `${name} is stopped on: ${STOPPED[name]}`);
 

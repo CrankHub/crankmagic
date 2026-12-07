@@ -139,6 +139,8 @@ export const hasMostLife = (state, player) => Boolean(state.players[player]) && 
 
 const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTurn", "firstCombat", "graveyardTypes", "yourTurn", "notYourTurn", "about", "is", "chosen", "selfCounters", "lifeAtLeast", "cast", "compare", "escaped", "evoked", "spent", "enduringStory", "loyaltyThisTurn", "impending",
   "uniqueCreatureName", "cameFrom", "sinceYourLastUpkeep", "level", "opponentPoisonAtLeast", "searched",
+  /* Kodama of the East Tree's "if it wasn't put onto the battlefield with this ability" (CR 603.6a; ROB-612). */
+  "enteredWithThisAbility",
   /* Evolve's comparison (CR 702.100a); prowl's damage, and its cost paid (CR 702.76a). */
   "evolves", "prowl", "prowled",
   /* Ascend's city's blessing (CR 702.131). */
@@ -307,8 +309,19 @@ function castHolds(rule, cast) {
 
 /** Whether a condition holds now, for an ability controlled by `controller` on object `source`. No condition holds. */
 export function conditionHolds(state, condition, {controller, source = null, about = undefined, remembered = undefined, targets = undefined, cast = undefined, x = undefined, spent = undefined, excessDamage = undefined, rememberedControllers = undefined,
-  movedWas = undefined, searched = undefined, lastKnown = undefined, paidFor = undefined, resolvedBefore = undefined, gift = undefined, offspring = undefined, squad = undefined, kicked = undefined, rolled = undefined, flipsWon = undefined} = {}) {
+  movedWas = undefined, searched = undefined, lastKnown = undefined, paidFor = undefined, resolvedBefore = undefined, gift = undefined, offspring = undefined, squad = undefined, kicked = undefined, rolled = undefined, flipsWon = undefined,
+  ability = undefined} = {}) {
   if (!condition) return true;
+  /* "IF IT WASN'T PUT ONTO THE BATTLEFIELD WITH THIS ABILITY" (Kodama of the East Tree; rules wave RW-5, ROB-612; CR 603.4, 603.6a):
+     whether the permanent the trigger is about entered as this ability resolved -- this ability its source object and id
+     (`ability`, rules/trigger.mjs as it triggers and rules/stack.mjs as it resolves), the permanent's record its own
+     (effects/zones.mjs, `enteredWith`) or, gone, as the trigger saw it. Another object's ability of the same card -- a second
+     Kodama's -- is not this one, so what one Kodama puts onto the battlefield triggers the other. */
+  if (condition.enteredWithThisAbility !== undefined) {
+    const entered = (about?.card !== undefined && about.card !== null ? state.objects[about.card]?.enteredWith : undefined) ?? about?.enteredWith;
+    const byThis = Boolean(entered && ability && entered.cardId === ability.cardId && entered.abilityId === ability.abilityId);
+    if (byThis !== condition.enteredWithThisAbility) return false;
+  }
   /* "IF there are five colors among permanents you control, there are six or more card types among ..., AND your life total is
      greater than or equal to your starting life total" (Happily Ever After): every one of them, each a condition of its own --
      two counted comparisons cannot share one `compare`. Asked with what this one is asked with. */
@@ -739,6 +752,7 @@ export function conditionProblems(condition) {
   if ("evoked" in condition && typeof condition.evoked !== "boolean") problems.push("evoked is true or false");
   if ("impending" in condition && typeof condition.impending !== "boolean") problems.push("impending is true or false");
   if ("cameFrom" in condition && !CAME_FROM.includes(condition.cameFrom)) problems.push(`cameFrom is the zone the permanent came from: ${CAME_FROM.join(", ")}`);
+  if ("enteredWithThisAbility" in condition && typeof condition.enteredWithThisAbility !== "boolean") problems.push("enteredWithThisAbility is true or false");
   if ("sinceYourLastUpkeep" in condition && condition.sinceYourLastUpkeep !== true) problems.push("sinceYourLastUpkeep is true");
   if ("castFromYourHand" in condition && typeof condition.castFromYourHand !== "boolean") problems.push("castFromYourHand is true or false");
   if ("castByYou" in condition && typeof condition.castByYou !== "boolean") problems.push("castByYou is true or false");

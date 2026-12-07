@@ -556,6 +556,9 @@ function subjects(state, event, condition, sourceId, controller) {
        lastKnown): "create a token that's a copy of that creature" (Hofri Ghostforge). */
     const copied = fields.from?.zoneType === "Battlefield" ? fields.leftBehind?.copiable : undefined;
     return [{card: fields.becomes, ...(!fields.componentArrival && fields.from?.zoneType === "Battlefield" && objectsAfterMove(state, fields.becomes).length > 1 ? {cards: objectsAfterMove(state, fields.becomes)} : {}), ...(Number.isInteger(player) ? {player} : {}), ...(came ? {cameFrom: {...came}} : {}), ...(copied ? {copiedAs: structuredClone(copied)} : {}),
+      /* And the ability it was put onto the battlefield with, kept for when it is gone before the trigger resolves (Kodama of
+         the East Tree; ROB-612; CR 603.4, 608.2h; script/condition.mjs, `enteredWithThisAbility`). */
+      ...(fields.to?.zoneType === "Battlefield" && state.objects[fields.becomes]?.enteredWith ? {enteredWith: {...state.objects[fields.becomes].enteredWith}} : {}),
       ...leftAs(fields)}];
   }
   /* Gone from the battlefield to a hidden zone -- returned to its owner's hand, put on top of a library -- the card it became
@@ -971,7 +974,9 @@ export function collectTriggers(state, events) {
           if (zone === "drawn" && ability.miracle !== true) continue;
           for (const about of subjects(state, event, ability.trigger, id, object.controller)) {
           /* "If it isn't that player's turn" asks about the player the event is about. */
-          if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about})) continue;
+          if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about,
+            /* "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree; ROB-612): this ability, as rules/stack.mjs says it. */
+            ability: {cardId: id, abilityId: ability.id}})) continue;
           /* Damage to players, "one or more" at once: once for each player dealt it; damage to "a Dragon you control", once
              for each creature dealt it. "Whenever a player discards one or more cards" (Tinybones, Pocket Nuisance): once for
              each player who discarded (CR 603.2c). */

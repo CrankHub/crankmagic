@@ -31,9 +31,6 @@ const STOPPED = Object.freeze({
   "Karn Liberated": {tier: "T3", rule: "restarting the game (CR 726)"},
   "Necromancy": {tier: "T4", rule: "an instant-speed cast remembered, a sacrifice at the next cleanup (CR 514.3a), an enchantment becoming an Aura"},
   /* Batch 2b (W2-S06 to S10). */
-  "Klauth, Unrivaled Ancient": {tier: "T3", rule: "mana in any combination of colors that lasts until end of turn, added as a trigger resolves (CR 106.4)"},
-  "Urza's Bauble": {tier: "T4", rule: "a card at random in a target player's hand, looked at by the looker alone"},
-  "Kodama of the East Tree": {tier: "T4", rule: "\"wasn't put onto the battlefield with this ability\": a permanent's entry provenance (CR 603.6a)"},
 });
 
 /* ---- the list: every group's cards, each name once, every one in the oracle data ---- */

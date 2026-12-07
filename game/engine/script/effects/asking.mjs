@@ -1705,6 +1705,8 @@ export const manaColors = {
     if (count === 0 || !state.players[context.controller]) return false;
     state.awaiting = {kind: "effect-choice", effect: "manaColors", player: context.controller, count, chosen: [], source: context.source ?? null,
       ...(params.oneColor === true ? {oneColor: true} : {}), ...(params.spendOnly ? {spendOnly: params.spendOnly} : {}),
+      /* Mana kept until end of turn (Klauth, Unrivaled Ancient; ROB-604): said to addMana once the colors are chosen. */
+      ...(params.untilEndOfTurn === true ? {untilEndOfTurn: true} : {}),
       ...(Array.isArray(params.colors) ? {colors: [...params.colors]} : {})};
     return true;
   },
@@ -1728,7 +1730,8 @@ export const manaColors = {
     }
     const mana = {};
     for (const color of chosen) mana[color] = (mana[color] ?? 0) + 1;
-    return {events: addMana(state, {mana, ...(awaiting.spendOnly ? {spendOnly: awaiting.spendOnly} : {})}, {controller: awaiting.player, source: awaiting.source})};
+    return {events: addMana(state, {mana, ...(awaiting.spendOnly ? {spendOnly: awaiting.spendOnly} : {}),
+      ...(awaiting.untilEndOfTurn === true ? {untilEndOfTurn: true} : {})}, {controller: awaiting.player, source: awaiting.source})};
   },
 };
 
@@ -1739,27 +1742,43 @@ export const manaColors = {
    and in their view only that hand face up (projection.mjs, `handLookedBy`) -- to nobody once they have seen it. The hands
    one at a time, in turn order from the active player (CR 101.4). An empty hand has nothing to look at, nor does the
    controller's own, already theirs to see: nobody is asked. Nothing moves (CR 701.20b), and the history names no card. */
+/* "LOOK AT A CARD AT RANDOM IN TARGET PLAYER'S HAND" (Urza's Bauble; rules wave RW-5, ROB-609; CR 701.20e): `random`, one card
+   of each hand, picked as that hand's look opens by the game's seeded random stream (rng.mjs, never Math.random) -- so a
+   replay picks the same card -- and that card alone the look's: shown to the looker alone, as a whole hand's look is
+   (projection.mjs, `handLookedBy`). Its owner knows their hand, not which card was looked at: nothing that says it reaches
+   them, nor the table's history (no event names it). An empty hand has no card to look at, and nobody is asked. */
+const lookedAt = (state, player, rng) => {
+  if (!rng) throw new Error("A card looked at at random needs the game's random stream");
+  return [rng.pick(cardsIn(state, "hand", player))];
+};
 export const handLook = {
-  open(state, params, context) {
+  open(state, params, context, rng) {
     const seats = state.players.length, apnap = (p) => (p - state.activePlayer + seats) % seats;
     const hands = playersFor(state, params.who, context.controller).filter((p) => p !== context.controller && cardsIn(state, "hand", p).length > 0)
       .sort((a, b) => apnap(a) - apnap(b));
     if (!hands.length) return false;
     state.awaiting = {kind: "effect-choice", effect: "handLook", player: context.controller, from: hands[0], remaining: hands.slice(1), cards: cardsIn(state, "hand", hands[0]),
       handLookedBy: context.controller, source: context.source ?? null};
+    /* At random (ROB-609): the one card picked. */
+    if (params.random === true) Object.assign(state.awaiting, {random: true, cards: lookedAt(state, hands[0], rng)});
     return true;
   },
   choice(state, awaiting) {
     const name = awaiting.source !== null ? state.objects[awaiting.source]?.card : null;
+    /* At random (ROB-609): the title says so, and names no card. */
+    if (awaiting.random === true) return {id: `handLook:${awaiting.from}:${state.turn}`, title: `${name ? `${name}: ` : ""}you look at a card at random in ${state.players[awaiting.from].name}'s hand`,
+      mode: "ack", min: 0, max: 0, options: cardOptions(state, awaiting.cards)};
     return {id: `handLook:${awaiting.from}:${state.turn}`, title: `${name ? `${name}: ` : ""}you look at ${state.players[awaiting.from].name}'s hand`,
       mode: "ack", min: 0, max: 0, options: cardOptions(state, awaiting.cards)};
   },
-  apply(state, awaiting, indices) {
+  apply(state, awaiting, indices, extra, rng) {
     if ((indices ?? []).length !== 0) throw new Error("Nothing is chosen from a hand you look at: say you have seen it");
     /* One who has left the game since took their hand with them (CR 800.4a). */
     const next = (awaiting.remaining ?? []).filter((p) => !state.players[p].lost);
     if (next.length) {
       state.awaiting = {...awaiting, from: next[0], remaining: next.slice(1), cards: cardsIn(state, "hand", next[0])};
+      /* At random (ROB-609): that hand's one card, picked now. */
+      if (awaiting.random === true) state.awaiting.cards = lookedAt(state, next[0], rng);
       return {events: [], again: true};
     }
     return [];

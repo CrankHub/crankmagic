@@ -4,7 +4,7 @@
  * loaded playable, each through its scenarios, and what the scenarios cannot reach.
  *
  * - The cards are the lane file `docs/engine/card-load-2026-11-28/lane-W2-S09.json`. The path stopped on three, each for a
- *   rule it lacks (STOPPED, below); the rules wave's RW-2 loaded one (Urza's Ruinous Blast, ROB-608). Each loaded one is a definition every table plays (`tableDefinition`), and each has its
+ *   rule it lacks (STOPPED, below); the rules wave's RW-2 loaded one (Urza's Ruinous Blast, ROB-608), and RW-5 another (Urza's Bauble, ROB-609). Each loaded one is a definition every table plays (`tableDefinition`), and each has its
  *   scenarios run here on its own, so a change to one shows at once, under the name of the card.
  * - The rules the load added are held directly: outlast (CR 702.107a) and its refusals; miracle (CR 702.94a) -- the reveal
  *   asked of the drawer alone, before its trigger goes on the stack, a card gone from the hand by then not asked about, the
@@ -28,19 +28,16 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* What the path stopped on, each with the rule it needs. */
 const STOPPED = [
-  /* "Look at a card at random in target player's hand": one card of a hidden hand, picked by the game's random stream, seen
-     by its controller alone. */
-  "Urza's Bauble",
 ];
 
-/* ---- the list: 26 cards, 25 loaded, every one a definition the table plays ---- */
+/* ---- the list: 26 cards, those not stopped on loaded, every one a definition the table plays ---- */
 const lane = JSON.parse(readFileSync(new URL("../docs/engine/card-load-2026-11-28/lane-W2-S09.json", import.meta.url), "utf8"));
 const names = lane.cards.map((c) => c.name);
 eq(names.length, 26, "the lane has 26 cards");
 eq(new Set(names).size, 26, "each once");
 eq(STOPPED.filter((n) => !names.includes(n)), [], "each stopped card is the lane's");
 const loaded = names.filter((n) => !STOPPED.includes(n));
-eq(loaded.length, 25, "25 loaded");
+eq(loaded.length, 26 - STOPPED.length, "every card of the 26 not stopped on is loaded");
 eq(loaded.filter((n) => !tableDefinition(n)).sort(), [], "every loaded card is a definition the table plays");
 eq(STOPPED.filter((n) => tableDefinition(n)), [], "none of the stopped cards is defined");
 
