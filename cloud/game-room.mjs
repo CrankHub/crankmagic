@@ -60,6 +60,24 @@ export function objectStorage(storage) {
 }
 
 const JSON_HEADERS = {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"};
+
+/* THE LAG STAMPS (Linear ROB-617, under ROB-228 "instrument the lag"). Every reply to a socket message and every view the
+ * object broadcasts carries `t: {held, colo, cold, by}`:
+ *   held  ms from the event that woke the object (a socket message, the alarm, an HTTP request) to this frame;
+ *   colo  where the object runs (the data center's code), null until it is known, once per construction;
+ *   cold  true for the first event after the object was constructed (a new table, or woken from hibernation);
+ *   by    "message", "alarm" or "fetch": which event the frame answers.
+ * A {type: "ping", id} frame is answered at once, before the room is opened, with {type: "pong", id, t}: the idle round trip.
+ * What `held` cannot see: on Cloudflare, performance.now() and Date.now() advance only after I/O, so a CPU-only stretch
+ * reads 0 ms (developers.cloudflare.com/workers/runtime-apis/performance). `held` is the object's I/O (storage, the
+ * model's fetch) and waits; the engine's CPU is Workers Observability's per-invocation cpuTime (ROB-620). In Node it is wall
+ * time. A board reads neither field nor frame (crankmagic-board.js, receive), so both are additive. */
+const ON_WORKERS = globalThis.navigator?.userAgent === "Cloudflare-Workers";
+async function workersColo() {
+  const text = await (await fetch("https://www.cloudflare.com/cdn-cgi/trace")).text();
+  return /^colo=([A-Z0-9]+)$/m.exec(text)?.[1] || "unknown";
+}
+const pingId = (id) => ((typeof id === "string" && id.length <= 64) || Number.isFinite(id) ? id : null);
 const reply = (status, value) => new Response(JSON.stringify(value), {status, headers: JSON_HEADERS});
 const MAX_FRAME = 16 * 1024;
 const MATCH_KEY = "room-match";
@@ -104,9 +122,24 @@ async function historyReply(room, frame) {
 }
 
 export class GameRoom {
-  constructor(ctx, env, {cards = tableCards, slice = SLICE_STEPS} = {}) {
+  constructor(ctx, env, {cards = tableCards, slice = SLICE_STEPS, locate = ON_WORKERS ? workersColo : null} = {}) {
     this.ctx = ctx; this.env = env; this.cards = cards; this.slice = slice; this.room = null;
     this.storage = objectStorage(ctx.storage);
+    this.cold = true; this.colo = null; this.locate = locate; this.woken = null;
+  }
+
+  /** The event that woke the object (the lag stamps, above): the first after construction is cold, and asks where it runs. */
+  wake(by) {
+    const cold = this.cold;
+    this.cold = false;
+    if (cold && this.locate) Promise.resolve().then(this.locate).then((colo) => {this.colo = colo || "unknown";}, () => {this.colo = "unknown";});
+    this.woken = {since: performance.now(), cold, by};
+    return this.woken;
+  }
+  /** This frame's stamp: since the event that woke the object. */
+  stamp() {
+    const w = this.woken;
+    return w ? {held: Math.round((performance.now() - w.since) * 10) / 10, colo: this.colo, cold: w.cold, by: w.by} : undefined;
   }
 
   async load() {
@@ -119,6 +152,7 @@ export class GameRoom {
 
   async fetch(request) {
     const url = new URL(request.url), seatId = request.headers.get("x-crankmagic-seat") || "";
+    this.wake("fetch");
     try {
       if (request.method === "POST" && url.pathname === "/start") {
         if (await this.load()) return reply(409, {error: "This table already has a game."});
@@ -157,12 +191,14 @@ export class GameRoom {
 
   async webSocketMessage(socket, message) {
     const [seatId] = this.ctx.getTags(socket);
-    const room = await this.load();
-    const send = (frame) => socket.send(JSON.stringify(frame));
-    if (!room) return send({type: "refused", error: "There is no game at this table."});
+    this.wake("message");
+    const send = (frame) => socket.send(JSON.stringify({...frame, t: this.stamp()}));
     if (typeof message !== "string" || message.length > MAX_FRAME) return send({type: "refused", error: "That message is not one the table reads."});
     let frame;
     try {frame = JSON.parse(message);} catch {return send({type: "refused", error: "That message is not JSON."});}
+    if (frame && frame.type === "ping") return send({type: "pong", id: pingId(frame.id)});
+    const room = await this.load();
+    if (!room) return send({type: "refused", error: "There is no game at this table."});
     /* A reconnect names the last event it handled (`events.v1`, Linear ROB-77; game/room/room.mjs, view): the view
        carries the events since, or says `eventsReset` when they are older than the room keeps. */
     if (frame && frame.type === "view") return send({type: "view", view: room.view(seatId, typeof frame.after === "string" ? {after: frame.after} : {})});
@@ -217,6 +253,7 @@ export class GameRoom {
     if (this.room && this.room.continuing) await this.ctx.storage.setAlarm(Date.now());
   }
   async alarm() {
+    this.wake("alarm");
     const room = await this.load();
     if (room && room.continuing) {await room.resume(); this.broadcast();}
     await this.schedule();
@@ -226,7 +263,7 @@ export class GameRoom {
   broadcast() {
     for (const socket of this.ctx.getWebSockets()) {
       const [seatId] = this.ctx.getTags(socket);
-      try {socket.send(JSON.stringify({type: "view", view: this.room.view(seatId)}));} catch {}
+      try {socket.send(JSON.stringify({type: "view", view: this.room.view(seatId), t: this.stamp()}));} catch {}
     }
   }
 }
@@ -285,6 +322,7 @@ export class GameTable extends GameRoom {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/lounge/")) return this.registryFetch(request, url);
+    this.wake("fetch");
     const response = await this.tableFetch(request);
     if (request.method === "POST" && response.status < 400) {await this.persistResults(); await this.report();}
     return response;
@@ -429,7 +467,7 @@ export class GameTable extends GameRoom {
   broadcast() {
     for (const socket of this.ctx.getWebSockets()) {
       const [seatId] = this.ctx.getTags(socket);
-      try {socket.send(JSON.stringify({type: "view", view: seatId === "watch" ? this.room.watch() : this.room.view(seatId)}));} catch {}
+      try {socket.send(JSON.stringify({type: "view", view: seatId === "watch" ? this.room.watch() : this.room.view(seatId), t: this.stamp()}));} catch {}
     }
     /* The turn the registry shows moves with the game: told at most every fifteen seconds. */
     if (this.now() - this.reportedAt > 15000) this.report().catch(() => {});
@@ -438,9 +476,11 @@ export class GameTable extends GameRoom {
   /** A spectator sends nothing: it may ask for the view again, and any other frame is refused and not applied. */
   async webSocketMessage(socket, message) {
     if (this.ctx.getTags(socket)[0] !== "watch") return super.webSocketMessage(socket, message);
-    const send = (frame) => socket.send(JSON.stringify(frame));
+    this.wake("message");
+    const send = (frame) => socket.send(JSON.stringify({...frame, t: this.stamp()}));
     let frame = null;
     try {frame = typeof message === "string" && message.length <= MAX_FRAME ? JSON.parse(message) : null;} catch {/* refused below */}
+    if (frame && frame.type === "ping") return send({type: "pong", id: pingId(frame.id)});
     if (frame && frame.type === "view") {
       const room = await this.load();
       return room ? send({type: "view", view: room.watch({after: typeof frame.after === "string" ? frame.after : undefined})}) : send({type: "refused", status: 409, error: "There is no game at this table."});
@@ -510,6 +550,7 @@ export class GameTable extends GameRoom {
   /** The countdown's end, a dropped player's time running out, or the AI seats' next slice. Whatever has not run out
       waits for the next alarm. */
   async alarm(alarmInfo) {
+    this.wake("alarm");
     const room = await this.playOn(alarmInfo?.retryCount ?? 0);
     await this.table.tick(this.now());
     await this.agentTurns(await this.load());
