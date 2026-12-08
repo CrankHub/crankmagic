@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2160,
+  "defined": 2168,
   "provisional": 0,
-  "everyRule": 2970
+  "everyRule": 2972
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -4279,8 +4279,8 @@
      "forge": "Reveal",
      "top": 2,
      "all": 84,
-     "blocks": 2,
-     "alone": 1
+     "blocks": 1,
+     "alone": 0
     },
     {
      "kind": "effect",
@@ -8925,7 +8925,7 @@
      "forge": "RememberChanged",
      "top": 124,
      "all": 1168,
-     "blocks": 40,
+     "blocks": 39,
      "alone": 3
     },
     {
@@ -8949,7 +8949,7 @@
      "forge": "RememberObjects",
      "top": 123,
      "all": 1460,
-     "blocks": 40,
+     "blocks": 39,
      "alone": 7
     },
     {
@@ -11955,7 +11955,7 @@
      "forge": "MayFlashSac",
      "top": 1,
      "all": 10,
-     "blocks": 1,
+     "blocks": 0,
      "alone": 0
     },
     {

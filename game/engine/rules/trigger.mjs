@@ -67,6 +67,9 @@ import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, coun
    from your graveyard to your hand" (Squee, Goblin Nabob; `zone: "graveyard"`) moves its card out of
    the graveyard, so it functions there and only there (CR 113.6b, 113.6m). */
 import {isRingBearer} from "../keywords/ring.mjs";
+/* A total divided among a trigger's targets as it is put on the stack (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d). */
+import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionQuestion, divisionWrong} from "./division.mjs";
+import {amountOf} from "../script/amount.mjs";
 
 const WATCHING_ZONES = ["battlefield"];
 
@@ -553,6 +556,9 @@ function subjects(state, event, condition, sourceId, controller) {
        lastKnown): "create a token that's a copy of that creature" (Hofri Ghostforge). */
     const copied = fields.from?.zoneType === "Battlefield" ? fields.leftBehind?.copiable : undefined;
     return [{card: fields.becomes, ...(!fields.componentArrival && fields.from?.zoneType === "Battlefield" && objectsAfterMove(state, fields.becomes).length > 1 ? {cards: objectsAfterMove(state, fields.becomes)} : {}), ...(Number.isInteger(player) ? {player} : {}), ...(came ? {cameFrom: {...came}} : {}), ...(copied ? {copiedAs: structuredClone(copied)} : {}),
+      /* And the ability it was put onto the battlefield with, kept for when it is gone before the trigger resolves (Kodama of
+         the East Tree; ROB-612; CR 603.4, 608.2h; script/condition.mjs, `enteredWithThisAbility`). */
+      ...(fields.to?.zoneType === "Battlefield" && state.objects[fields.becomes]?.enteredWith ? {enteredWith: {...state.objects[fields.becomes].enteredWith}} : {}),
       ...leftAs(fields)}];
   }
   /* Gone from the battlefield to a hidden zone -- returned to its owner's hand, put on top of a library -- the card it became
@@ -977,7 +983,9 @@ function collectFrom(state, events) {
           if (zone === "drawn" && ability.miracle !== true) continue;
           for (const about of subjects(state, event, ability.trigger, id, object.controller)) {
           /* "If it isn't that player's turn" asks about the player the event is about. */
-          if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about})) continue;
+          if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about,
+            /* "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree; ROB-612): this ability, as rules/stack.mjs says it. */
+            ability: {cardId: id, abilityId: ability.id}})) continue;
           /* Damage to players, "one or more" at once: once for each player dealt it; damage to "a Dragon you control", once
              for each creature dealt it. "Whenever a player discards one or more cards" (Tinybones, Pocket Nuisance): once for
              each player who discarded (CR 603.2c). */
@@ -1069,8 +1077,11 @@ function collectFrom(state, events) {
        step on your next turn" (Meandering Towershell): that step's beginning, read once attackers are declared (rules/turn.mjs). */
     /* "At the beginning of your next main phase" (Mana Drain, `at: "your next main"`; CR 505.1): either main phase, the next of
        its controller's turns' -- one made in a precombat main phase waits for that turn's postcombat one. */
-    const moment = event.kind === "GameEventTurnPhase" ? {END_OF_TURN: "end step", UPKEEP: "upkeep", MAIN1: "precombat main", MAIN2: "postcombat main", COMBAT_END: "end of combat",
+    let moment = event.kind === "GameEventTurnPhase" ? {END_OF_TURN: "end step", UPKEEP: "upkeep", MAIN1: "precombat main", MAIN2: "postcombat main", COMBAT_END: "end of combat",
       COMBAT_DECLARE_ATTACKERS: "declare attackers", COMBAT_BEGIN: "beginning of combat"}[event.data?.fields?.phase] : undefined;
+    /* "At the beginning of the next cleanup step" (Necromancy; rules wave RW-6, ROB-597; CR 514.3a): its triggers put on the stack,
+       and another cleanup step after (rules/turn.mjs). */
+    if (event.kind === "GameEventTurnPhase" && event.data?.fields?.phase === "CLEANUP") moment = "cleanup";
     /* SUSPEND (CR 702.62a): at the beginning of its owner's upkeep, a suspended card in exile with a time counter on it has
        one removed -- and when the last is, its owner may cast it without paying its mana cost (a creature so cast has haste,
        rules/actions.mjs). One triggered ability does both, in order. */
@@ -1222,7 +1233,9 @@ function collectFrom(state, events) {
    or not its source is still there (CR 113.7a). */
 const stackCondition = ({chosen: _mode, ...rest}) => (Object.keys(rest).length ? {condition: rest} : {});
 const scriptOf = (ability) => ((ability.effects ?? []).length || ability.modal ? {script: {targets: ability.targets ?? [], effects: ability.effects ?? [],
-  ...(ability.condition ? stackCondition(ability.condition) : {}), ...(ability.modal ? {modal: ability.modal} : {})}} : {});
+  ...(ability.condition ? stackCondition(ability.condition) : {}), ...(ability.modal ? {modal: ability.modal} : {}),
+  /* Its total divided among its targets (Dragonlord Atarka; ROB-598; putOnStack). */
+  ...(ability.divided ? {divided: ability.divided} : {})}} : {});
 
 /** How many triggers are waiting to go on the stack. */
 export const pendingCount = (state) => (state.pendingTriggers ?? []).length;
@@ -1337,6 +1350,8 @@ function targeting(state, stackId) {
 export function askTriggerTargets(state) {
   if (state.awaiting) return true;
   for (const entry of [...state.stack]) {
+    /* Its targets chosen and its division still to announce (ROB-598; askDivision): asked again. */
+    if (entry.stage === "dividing") { state.awaiting = {kind: "trigger-targets", player: entry.playerId, stackId: entry.stackId}; return true; }
     if (entry.stage !== "targeting") continue;
     const {context} = targeting(state, entry.stackId);
     /* A modal trigger (CR 603.3c): its modes and their targets, asked together. With no legal way, it is removed -- also
@@ -1375,8 +1390,41 @@ function askCounted(state, entry) {
     }
     entry.targets[index] = [];
   }
+  if (askDivision(state, entry)) return true;
   entry.stage = "waiting";
   return false;
+}
+
+/* ITS TOTAL DIVIDED AMONG ITS TARGETS (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d; rules/division.mjs): announced once its targets
+   are chosen, its controller asked how with two or more of them ("trigger-targets" while it is `dividing`); with one, all of it is
+   that one's, and with none there is nothing to divide -- nobody asked. Returns whether it asked. */
+function askDivision(state, entry) {
+  if (!entry.divided) return false;
+  const among = divisionAmong(entry.targets, entry.divided);
+  if (among.length > 1) {
+    entry.stage = "dividing";
+    state.awaiting = {kind: "trigger-targets", player: entry.playerId, stackId: entry.stackId};
+    return true;
+  }
+  entry.division = divisionKept(entry.divided, among, among.length ? [entry.divided.total] : []);
+  return false;
+}
+
+/** Whether a trigger-targets question is its division (askDivision). */
+export const triggerDividing = (state, awaiting) => state.stack.find((e) => e.stackId === awaiting.stackId)?.stage === "dividing";
+
+/** The division answered: checked (at least 1 to each, all of it), kept, and the trigger aimed -- what it is aimed at becomes its
+    target then (ward, CR 702.21a), as a trigger's counted targets do (resolveTriggerCounted). */
+export function resolveTriggerDivision(state, awaiting, amounts) {
+  const entry = state.stack.find((e) => e.stackId === awaiting.stackId);
+  const among = divisionAmong(entry.targets, entry.divided);
+  const wrong = divisionWrong(entry.name ?? "That ability", entry.divided.total, among, amounts, divisionWords(entry.script.effects, entry.divided));
+  if (wrong) throw new Error(wrong);
+  entry.division = divisionKept(entry.divided, among, amounts);
+  entry.stage = "waiting";
+  state.awaiting = null;
+  askTriggerTargets(state);
+  return [...becameTarget(state, entry), ...crimeCommitted(state, entry)];
 }
 
 /** The question for a trigger's counted target (CR 603.3d, 601.2c): a pick-several of its legal choices (script/bind.mjs). */
@@ -1454,6 +1502,10 @@ function modesChosenBy(state, object, abilityId, unchosen) {
 /** The choice (§12.1): each legal way to aim the trigger, with what it is aimed at. */
 export function triggerTargetsChoice(state, awaiting) {
   const {entry, context} = targeting(state, awaiting.stackId);
+  /* Its division (ROB-598; askDivision): an amount for each target. */
+  if (entry.stage === "dividing")
+    return divisionQuestion(state, {id: `trigger-divide:${entry.stackId}`, name: entry.name ?? "A triggered ability", total: entry.divided.total,
+      among: divisionAmong(entry.targets, entry.divided), words: divisionWords(entry.script.effects, entry.divided)});
   /* A modal trigger: each way to choose its modes and their targets -- "Inkling → Maya; draws a card → Rob" -- and, when it
      may choose none, that too. */
   if (entry.script.modal) {
@@ -1557,6 +1609,13 @@ function putOnStack(state, triggers) {
     /* Its targets are asked for once every trigger of the round is on the stack (askTriggerTargets) -- and a modal one's
        modes with them (CR 603.3c). */
     if ((entry.script?.targets ?? []).length || entry.script?.modal) entry.stage = "targeting";
+    /* A total divided among its targets (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d): counted as it goes on the stack, and no
+       more targets than it (rules/division.mjs); how it is divided is announced once they are chosen (askDivision). */
+    if (trigger.script?.divided && entry.script) {
+      const total = Math.max(0, amountOf(state, trigger.script.divided.total, {controller: entry.playerId, source: entry.cardId}));
+      entry.divided = {target: trigger.script.divided.target, total};
+      entry.script.targets = divisionSpecs(entry.script.targets, entry.divided, total);
+    }
     if (trigger.modesChosen) entry.modesChosenWas = [...trigger.modesChosen];
     /* Its source gone before it reached the stack, an ability that names "this card" keeps which object that was, for the card
        it became (Angelic Destiny: the Aura put into the graveyard after its creature died, CR 400.7, 704.5m; script/bind.mjs). */
