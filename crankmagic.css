@@ -1628,6 +1628,63 @@ button.cm-pill:hover{filter:brightness(1.15)}
 #matrix-v2.cm-lands .cm-graph-reach,#matrix-v2.cm-lands .cm-graph-modes{display:none}
 .cm-lands-mode .cm-list-table th.cm-col-link{width:120px}
 @media(max-width:760px){.cm-lands-mode .cm-list-table th.cm-col-link{width:96px}}
+/* THE CHAINS MODE (ROB-622): the chain canvas takes the radial canvas's place in the graph box.
+   Neutral chrome, the display face for lane heads and card names, the body face for the rest
+   (CAN-10). Edge kinds differ by stroke shape, never by color alone (CAN-5); the gold line is
+   a loop back, and a card's own band is the graph's "owned" band. */
+.cm-chains-mode .cm-graph-box>.cm-graph,.cm-chains-mode .cm-graph-reach,.cm-chains-mode .cm-graph-legend{display:none!important}
+.cm-chain-host{height:var(--cm-graph-h,550px);min-height:320px}
+.cm-chain-host[hidden]{display:none}
+.cm-chains{position:relative;height:100%;overflow:hidden;font-family:var(--font-body)}
+.cm-chains-bar{position:absolute;z-index:4;top:14px;right:14px;display:flex;align-items:center;gap:8px;padding:6px;border-radius:var(--v-radius);border:1px solid var(--v-line);background:color-mix(in srgb,var(--v-bg) 80%,transparent);backdrop-filter:blur(8px)}
+#matrix-v2 .cm-chains-pick{min-height:32px;max-width:min(360px,52vw);padding:4px 8px;font-size:13px;background:var(--v-panel);color:var(--v-ink);border:1px solid var(--v-line);border-radius:var(--v-radius)}
+.cm-chains-view{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;outline:none}
+.cm-chains-view:focus-visible{box-shadow:inset 0 0 0 2px var(--v-line-strong)}
+.cm-chains-view.is-panning{cursor:grabbing}
+.cm-chains-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.cm-chains.is-empty .cm-chains-legend{display:none}
+.cm-chains-lane{position:absolute;top:28px;height:40px;display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--v-line)}
+.cm-chains-lane h3{margin:0;font-family:var(--font-display);font-size:15px;letter-spacing:.04em;color:var(--v-ink)}
+.cm-chains-lane small{font-size:12px;color:var(--v-muted)}
+.cm-chains-svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.cm-chains-edge{fill:none;stroke:color-mix(in oklab,var(--v-ink) 72%,var(--v-bg));stroke-width:2}
+.cm-chains-edge.k-resets{stroke-width:2.4}
+.cm-chains-edge.k-multiplies{stroke-width:5.5}
+.cm-chains-inner{fill:none;stroke:var(--v-panel);stroke-width:1.8}
+.cm-chains-edge.k-feeds{stroke-dasharray:8 5}
+.cm-chains-edge.k-fires{stroke-dasharray:1 5;stroke-linecap:round;stroke-width:2.8}
+.cm-chains-return{fill:none;stroke:var(--v-brass);stroke-width:2}
+.cm-chains-head path{fill:color-mix(in oklab,var(--v-ink) 72%,var(--v-bg))}
+.cm-chains-head.is-return path{fill:var(--v-brass)}
+.cm-chains-label{position:absolute;transform:translateY(-50%);white-space:nowrap;padding:1px 7px;font-size:11px;line-height:16px;color:var(--v-ink);background:var(--v-panel);border:1px solid var(--v-line);border-radius:var(--v-radius-tile);pointer-events:none}
+.cm-chains-label.is-end{transform:translate(-100%,-50%)}
+.cm-chains-label.is-return{color:var(--v-brass);border-color:color-mix(in oklab,var(--v-brass) 60%,var(--v-bg))}
+#matrix-v2 .cm-chains-tile{position:absolute;display:flex;flex-direction:column;gap:3px;padding:0 0 7px;margin:0;text-align:left;font:inherit;color:var(--v-ink);background:var(--v-raised);border:1px solid var(--v-line);border-radius:var(--v-radius-card);box-shadow:0 6px 18px color-mix(in srgb,var(--v-bg) 70%,transparent);cursor:pointer;overflow:visible}
+#matrix-v2 .cm-chains-tile:hover{border-color:var(--v-line-strong)}
+#matrix-v2 .cm-chains-tile.is-owned{box-shadow:0 0 0 2px var(--st-inbox),0 6px 18px color-mix(in srgb,var(--v-bg) 70%,transparent)}
+#matrix-v2 .cm-chains-tile.is-commander{border-color:var(--v-ink)}
+.cm-chains-art{position:relative;display:block;height:64px;border-radius:var(--v-radius-card) var(--v-radius-card) 0 0;overflow:hidden;background:var(--v-panel)}
+.cm-chains-art img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cm-chains-art em{position:absolute;left:6px;bottom:5px;padding:1px 6px;font-style:normal;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--v-ink);background:color-mix(in srgb,var(--v-bg) 82%,transparent);border-radius:var(--v-radius)}
+.cm-chains-name{padding:0 8px;font-family:var(--font-display);font-size:13px;line-height:1.2;max-height:32px;overflow:hidden}
+.cm-chains-meta{display:flex;align-items:center;gap:5px;padding:0 8px;min-width:0}
+.cm-chains-cost .cm-mana img,.cm-chains-cost .cm-mana .cm-mana-sym{width:13px;height:13px}
+.cm-chains-type{font-size:11px;color:var(--v-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-chains-foot{display:flex;justify-content:space-between;gap:6px;margin-top:auto;padding:0 8px;font-size:10px}
+.cm-chains-purpose{padding:1px 6px;border:1px solid var(--v-line);border-radius:var(--v-radius-tile);color:var(--v-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-chains-mark{color:var(--v-muted);white-space:nowrap}
+.cm-chains-world.is-lit [data-from]:not(.is-on){opacity:.12}
+.cm-chains-world.is-lit .cm-chains-edge.is-on{stroke:var(--v-ink)}
+.cm-chains-world.is-lit .cm-chains-label.is-on{border-color:var(--v-line-strong)}
+.cm-chains-tile.is-dead:after{content:'';position:absolute;right:-8px;top:30%;height:40%;width:4px;border-radius:2px;background:var(--v-muted)}
+#matrix-v2 .cm-chains-more{align-items:center;justify-content:center;padding:0;border-style:dashed;background:var(--v-panel);font-size:14px}
+.cm-chains-note{position:absolute;z-index:3;left:14px;bottom:12px;margin:0;padding:4px 8px;font-size:12px;color:var(--v-muted);border-radius:var(--v-radius);background:color-mix(in srgb,var(--v-bg) 80%,transparent)}
+.cm-chains-legend{position:absolute;z-index:3;right:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 270px);justify-content:flex-end;padding:5px 9px;font-size:11px;color:var(--v-muted);border:1px solid var(--v-line);border-radius:var(--v-radius);background:color-mix(in srgb,var(--v-bg) 80%,transparent)}
+.cm-chains-legend span{display:inline-flex;align-items:center;gap:5px}
+.cm-chains-legend svg{overflow:visible}
+.cm-chains-cap{display:inline-block;width:4px;height:12px;border-radius:2px;background:var(--v-muted)}
+.cm-chains-own{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--st-inbox)}
+@media(max-width:760px){.cm-chains-legend{left:14px;right:14px;max-width:none;bottom:44px;justify-content:flex-start}.cm-chains-bar{left:14px;right:auto;top:58px}}
 /* THE WORKING LIST on the deck page, and the two slot flags wherever a deck card is shown. */
 .cm-badge-option{background:color-mix(in oklab,var(--v-accent) 20%,var(--v-bg));color:var(--color-money)}.cm-working .cm-grid-2{margin-bottom:0}.cm-working h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px}.cm-working h3 small{font-weight:400;font-size:13px}.cm-working-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}.cm-working-list li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px}.cm-working-list li .cm-muted{flex-basis:100%;line-height:1.35}.cm-working-list .v-button{padding:3px 10px;min-height:0;font-size:12px}
 /* THE DECK SUMMARY CARD: Progress beside Cost, one border, one amber/red tone for the cap. */

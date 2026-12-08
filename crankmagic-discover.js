@@ -503,7 +503,8 @@
         <div class="cm-graph-col">
           <div class="cm-graph-box">
             <canvas class="cm-graph" id="cm-graph" tabindex="0" role="img" aria-label="Interactive card relationship graph. Drag to pan. Pinch or mouse wheel to zoom. In Navigate a tap re-centers on a card; in Inspect a tap opens its terms; in Select a tap ticks it for a group. A tap on a line opens why two cards are joined. Keyboard arrows pan, plus and minus zoom, zero resets."></canvas>
-          <div class="cm-graph-modes" role="group" aria-label="What a tap on the graph does">${[['navigate', 'Navigate'], ['inspect', 'Inspect'], ['select', 'Select']].map(([m, label]) => `<button type="button" class="v-button${gmode === m ? ' is-on' : ''}" data-action="graph-mode" data-mode="${m}" aria-pressed="${gmode === m}">${label}</button>`).join('')}<details class="cm-inline-menu cm-hint cm-graph-hint"><summary class="cm-hint-btn" aria-label="How the graph works" title="How the graph works">i</summary><div class="cm-menu cm-inline-menu-body cm-hint-body"><p id="cm-graph-mode-hint">${modeHint(gmode)}</p><p>Pinch to zoom · drag to pan · tap a card to explore · double-tap to reset · zoom in to label the focus's connections and name the outer rings. With a mouse: wheel to zoom, arrow keys / + / − / 0.</p><p>A gold band around a card means you own a copy.</p></div></details><span class="cm-graph-back" id="cm-graph-back"></span></div>
+          <div class="cm-chain-host" id="cm-chain-host" hidden></div>
+          <div class="cm-graph-modes" role="group" aria-label="What a tap on the graph does">${[['navigate', 'Navigate'], ['inspect', 'Inspect'], ['select', 'Select'], ['chains', 'Chains']].map(([m, label]) => `<button type="button" class="v-button${gmode === m ? ' is-on' : ''}" data-action="graph-mode" data-mode="${m}" aria-pressed="${gmode === m}"${m === 'chains' ? ' hidden' : ''}>${label}</button>`).join('')}<details class="cm-inline-menu cm-hint cm-graph-hint"><summary class="cm-hint-btn" aria-label="How the graph works" title="How the graph works">i</summary><div class="cm-menu cm-inline-menu-body cm-hint-body"><p id="cm-graph-mode-hint">${modeHint(gmode)}</p><p>Pinch to zoom · drag to pan · tap a card to explore · double-tap to reset · zoom in to label the focus's connections and name the outer rings. With a mouse: wheel to zoom, arrow keys / + / − / 0.</p><p>A gold band around a card means you own a copy.</p></div></details><span class="cm-graph-back" id="cm-graph-back"></span></div>
             <div class="cm-graph-reach">
           <label>Depth <output id="cm-depth-out">${depth}</output><input type="range" id="cm-depth" min="1" max="3" step="1" value="${depth}" aria-label="How many hops from the focused card"></label>
           <label>Breadth <output id="cm-breadth-out">${breadth}</output><input type="range" id="cm-breadth" min="6" max="30" step="1" value="${breadth}" aria-label="How many neighbours the focused card gets"></label>
@@ -606,13 +607,13 @@
           if ((c && c.id) !== lastFocusId) { listCard = null; listPage = 0; }
           lastFocusId = c && c.id;
           drawCardView(c, info);
-          if (graph) { graph.setMode(gmode); graph.setSelected(picked); }
+          if (graph) { graph.setMode(tapMode()); graph.setSelected(picked); }
         },
         onPick(card, ids) { picked = ids; drawCardView(graph.current(), null, true); },
         onHit: showPop,
         onTrace(state) { if (state === null && traceOn) { traceOn = false; traceResult = null; if (paneTab === 'trace') { paneTab = 'card'; applyTab(); } return; } updateTraceProgress(state); }
       });
-      graph.setMode(gmode); graph.setSelected(picked);
+      graph.setMode(tapMode()); graph.setSelected(picked);
     }
 
     /* THE POP-UP: why. A tap on a card in Inspect, or on any line in any mode, opens the
@@ -757,7 +758,7 @@
       pop.style.left = left + 'px'; pop.style.top = top + 'px';
     }
     function hidePop() { popId = ''; const pop = $('#cm-graph-pop'); if (pop && !pop.hidden) { pop.hidden = true; pop.innerHTML = ''; } graph?.setHighlight(null);syncPickerPrimary(); }
-    function modeHint(m) { return m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
+    function modeHint(m) { return m === 'chains' ? 'Pick a chain to read it left to right. Tap a card to open it.' : m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
     /* Escape is the way out of presentation mode as well as out of a pop-up, in that order:
        the mode hides the nav rail, so it needs an exit that does not depend on finding the
        small control that opened it. The pop-up wins when one is open, because that is the
@@ -925,6 +926,64 @@
     function pickedDeck() {
       const name = (selection.decks || []).find((v) => !String(v).startsWith(CrankFacets.NOT));
       return name ? (C.state.decks || []).find((d) => d.name === name && !d.archived) || null : null;
+    }
+    /* THE CHAINS MODE (ROB-622): a fourth mode beside Navigate, Inspect and Select, shown only
+       with a deck picked under Yours (CAN-1). It swaps the radial canvas for the chain canvas
+       (crankmagic-chain-canvas.js) over the deck's chains from crankmagic-chains.js. The graph
+       underneath keeps its focus and taps in Inspect, so leaving the mode returns to it as it
+       was. Chains are cached by the deck's contents (risk 3): the same hundred cards are not
+       walked twice. */
+    const tapMode = () => (gmode === 'chains' ? 'inspect' : gmode);
+    const chainCache = new Map();
+    let chainCanvas = null, chainKey = '', chainPickByDeck = new Map();
+    function deckChains(deck) {
+      if (!globalThis.CrankChains || !globalThis.CrankGraph || !CrankGraph.relate) return null;
+      const rows = [], libOf = new Map(), seen = new Set();
+      const add = (card) => { const row = rowFor(card); if (row && !seen.has(row.id)) { seen.add(row.id); rows.push(row); libOf.set(row.id, card.id); } };
+      const lead = C.card(deck.commanders && deck.commanders[0]), leadRow = lead ? rowFor(lead) : null;
+      if (lead) add(lead);
+      for (const slot of deck.slots || []) if (slot.purpose === 'main') add(C.card(slot.cardId));
+      const key = (leadRow ? leadRow.id : '') + '|' + [...seen].sort().join(',');
+      if (!chainCache.has(key)) {
+        const found = CrankChains.find(rows, CrankGraph.relate, {S: globalThis.CrankStrategies, loops: globalThis.CrankLoops, commanders: leadRow ? [leadRow.id] : []});
+        chainCache.set(key, {key, rows, libOf, chains: found.chains});
+      }
+      const hit = chainCache.get(key);
+      for (const [id, cardId] of libOf) hit.libOf.set(id, cardId);
+      return hit;
+    }
+    function syncChains() {
+      const deck = pickedDeck();
+      const button = document.querySelector('[data-action=graph-mode][data-mode=chains]');
+      if (button) button.hidden = !deck;
+      if (gmode === 'chains' && !deck) {
+        gmode = 'inspect'; graph?.setMode(gmode);
+        for (const btn of document.querySelectorAll('[data-action=graph-mode]')) { const on = btn.dataset.mode === gmode; btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
+        const hint = $('#cm-graph-mode-hint'); if (hint) hint.textContent = modeHint(gmode);
+      }
+      const on = gmode === 'chains' && Boolean(deck) && Boolean(globalThis.CrankChainCanvas);
+      document.querySelector('.cm-graph-grid')?.classList.toggle('cm-chains-mode', on);
+      const host = $('#cm-chain-host'); if (!host) return;
+      host.hidden = !on;
+      if (!on) { chainCanvas?.destroy(); chainCanvas = null; chainKey = ''; return; }
+      const found = deckChains(deck);
+      const key = deck.id + '|' + (found ? found.key : '');
+      if (chainCanvas && chainKey === key) return;
+      chainCanvas?.destroy();
+      chainKey = key;
+      const owned = CrankFacets.owns(C.state);
+      const byId = new Map((found ? found.rows : []).map((r) => [r.id, r]));
+      chainCanvas = CrankChainCanvas.mount(host, {
+        chains: found ? found.chains : [],
+        esc: e,
+        chainId: chainPickByDeck.get(deck.id),
+        onChange(id) { chainPickByDeck.set(deck.id, id); },
+        describe(id) {
+          const row = byId.get(id); if (!row) return {};
+          const rec = C.catalog.exact(row.name) || {};
+          return {cardId: found.libOf.get(id), image: rec.image || row.image || '', cost: rec.manaCost ? C.mana(rec.manaCost, rec.typeLine || row.type || '') : '', type: rec.typeLine || row.type || '', purpose: (purposeOf(row) || {}).label || '', owned: owned.has(row)};
+        }
+      });
     }
     const lensSelect = () => {
       const deck = pickedDeck(); if (!deck || !globalThis.CrankLens) return '';
@@ -1377,6 +1436,7 @@
       const world = focused && !pool.some((c) => c.id === keepFocus) ? [focused, ...pool] : pool;
       if (world.length) mount(world, focused ? keepFocus : world[0].id);
       else { graph?.destroy(); graph = null; drawCardView(null, null); }
+      syncChains();
     }
 
     /* SCOPE QUERY CONTRACT: #discover?deck=<id>&gap=<token> | commander=<name> | card=<name>
@@ -1538,7 +1598,8 @@
       redrawTicks();
     }
     actions['graph-mode'] = (el) => {
-      gmode = el.dataset.mode; graph?.setMode(gmode); hidePop();
+      if (el.dataset.mode === 'chains' && !pickedDeck()) return;
+      gmode = el.dataset.mode; graph?.setMode(tapMode()); hidePop(); syncChains();
       for (const btn of document.querySelectorAll('[data-action=graph-mode]')) { const on = btn.dataset.mode === gmode; btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
       $('#cm-graph-mode-hint').textContent = modeHint(gmode);
       drawCardView(graph?.current(), null, true);
