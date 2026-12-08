@@ -1,7 +1,7 @@
 {
  "schema": "crankmagic.known-red@1",
  "asOf": "2026-12-08",
- "basis": "Inference, from the gate analysis of 2026-11-01 (ROB-377): the 19 suites red in both sharded Actions runs of 2026-10-30 and 31 (runs 41152661468 on clean main dbec8899 and 41155983942 on the patch head), minus the six that ROB-319 put on main and PR #988 fixed (board-r4-layout, board-flat-views, board-combat-display, room-resolve-all, board-callouts-place, board-fullscreen-notes) and data-manifest (fixed by #989), plus two flakes and three suites red in the cloud container (PR #988). Not yet confirmed: no Actions run of main has happened since #988 and #989, so one sharded run of main (acd70d70) must confirm or correct this list. Confirmed 2026-11-01 by the sharded run 41323421887 on 08fca8c2 (the tree merged to main as 6f4b584f, PR #994): the twelve non-flake entries red, the three flakes green, the container-only two not judged; one flake found and added (board-3d-camera, ROB-395). Re-measured 2026-11-20 (ROB-394, the plan's Phase 2.10): every suite passed on Actions in the sharded runs 44681712348 (73bf25cc, the tree merged to main as dd2a7d5a) and 44683123342 (a931c69a, merged as 2df7f023), so the twelve entries the comparator then called FIXED are removed; the flakes and the container-only entries stay, and two flakes seen that day are added. Re-measured 2026-12-08 (ROB-381, ROB-382): the suite output of every Tests run since 2026-11-20 that kept its logs (about 100 runs, 90 green) was read. explore-commander-door (its cause fixed by #1003) and table-tabletop failed in none of them and are removed; table-camera-layout and table-shared-shell pass in the cloud container today (Chromium 1243) as they do on Actions, so their container-only entries are removed; board-r4-views and board-3d-camera failed in 3 and 2 runs on unrelated changes and are re-approved to 2027-01-08 with what is now known.",
+ "basis": "Inference, from the gate analysis of 2026-11-01 (ROB-377): the 19 suites red in both sharded Actions runs of 2026-10-30 and 31 (runs 41152661468 on clean main dbec8899 and 41155983942 on the patch head), minus the six that ROB-319 put on main and PR #988 fixed (board-r4-layout, board-flat-views, board-combat-display, room-resolve-all, board-callouts-place, board-fullscreen-notes) and data-manifest (fixed by #989), plus two flakes and three suites red in the cloud container (PR #988). Not yet confirmed: no Actions run of main has happened since #988 and #989, so one sharded run of main (acd70d70) must confirm or correct this list. Confirmed 2026-11-01 by the sharded run 41323421887 on 08fca8c2 (the tree merged to main as 6f4b584f, PR #994): the twelve non-flake entries red, the three flakes green, the container-only two not judged; one flake found and added (board-3d-camera, ROB-395). Re-measured 2026-11-20 (ROB-394, the plan's Phase 2.10): every suite passed on Actions in the sharded runs 44681712348 (73bf25cc, the tree merged to main as dd2a7d5a) and 44683123342 (a931c69a, merged as 2df7f023), so the twelve entries the comparator then called FIXED are removed; the flakes and the container-only entries stay, and two flakes seen that day are added. Re-measured 2026-12-08 (ROB-381, ROB-382): the suite output of every Tests run since 2026-11-20 that kept its logs (about 100 runs, 90 green) was read. explore-commander-door (its cause fixed by #1003) and table-tabletop failed in none of them and are removed; table-camera-layout and table-shared-shell pass in the cloud container today (Chromium 1243) as they do on Actions, so their container-only entries are removed; board-r4-views and board-3d-camera failed in 3 and 2 runs on unrelated changes and are re-approved to 2027-01-08 with what is now known. Changed 2026-12-08 (ROB-381, ROB-395; Rob: \"fix the two flakes yourself\"): board-3d-camera's two races fixed in the suite (the partway release is let go in the page in the frame that sees t >= .3; the glance is measured from the frame the look began in), and board-r4-views' Coach header read waits for the settled layout and names what hides it if it never settles; both entries removed.",
  "measuredOn": {
   "main": "241e2069",
   "runs": [
@@ -23,28 +23,12 @@
  },
  "entries": [
   {
-   "suite": "tests/board-3d-camera.mjs",
-   "category": "flake",
-   "cause": "'let go partway (at 1.00)' failed on Actions in runs 45413935498 (2026-11-24) and 47936864322 (2026-12-07), on two unrelated changes, and passed on the next run of each; earlier (run 41323421887, 2026-11-01) 'ending with that place about halfway to the center of the view' read 24 px of 33 px once. Both are reads taken before a camera move settled under load.",
-   "issue": "ROB-395",
-   "firstSeen": "2026-11-01",
-   "expires": "2027-01-08"
-  },
-  {
    "suite": "tests/board-history-full.mjs",
    "category": "flake",
    "cause": "'Load earlier' timed out after 30 s: the button was detached and drawn again while Playwright retried the click (run 44683132854, shard 0, on 754725b4, a change that touches no board code); passed on that shard's rerun and on one of two local runs on Personal-HP.",
    "issue": "ROB-381",
    "firstSeen": "2026-11-20",
    "expires": "2026-12-20"
-  },
-  {
-   "suite": "tests/board-r4-views.mjs",
-   "category": "flake",
-   "cause": "'<view>: one Coach header at 36px' reads 0 just after the Coach's reply is drawn, in Table and in Focus: on Actions in runs 45739794957 (2026-11-26), 47936875995 (2026-12-07) and 47964980953 (2026-12-08), each on a change that touches no Coach code; the most frequent flake since 2026-11-20 (3 of about 100 runs). Not reproduced in the cloud container: 8 runs, 6 of them in parallel, and a probe sampling the header at the end of every task never saw it leave its drawer slot or read anything but 36. The read is not yet tied to a cause; it waits on the Play lane.",
-   "issue": "ROB-381",
-   "firstSeen": "2026-10-27",
-   "expires": "2027-01-08"
   },
   {
    "suite": "tests/lounge-watch.mjs",
