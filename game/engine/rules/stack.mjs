@@ -302,6 +302,10 @@ function resolutionCounted(state, entry) {
  *                            stack. Phase 2 passes the compiled card script here.
  * @returns {Array} events for the caller to journal
  */
+/* An ability on the stack as "this ability" (CR 603.6a; ROB-612): the object it came from, as it was when the ability was put on
+   the stack, and which of its abilities -- the same as a triggered ability's own source and id as it triggers (rules/trigger.mjs). */
+const thisAbility = (entry) => ({cardId: entry.cardId, abilityId: entry.abilityId});
+
 export function resolveTop(state, effect = null, rng = null) {
   const entry = peekStack(state);
   if (!entry) throw new Error("There is nothing on the stack to resolve");
@@ -358,6 +362,10 @@ export function resolveTop(state, effect = null, rng = null) {
     /* How many times its source's squad cost was paid, as its trigger remembered it: that many token copies (CR 702.157a;
        script/amount.mjs, `squad`). */
     ...(entry.sourceSquad ? {squad: entry.sourceSquad} : {}),
+    /* WHICH ABILITY IS RESOLVING (Kodama of the East Tree; rules wave RW-5, ROB-612; CR 603.6a): its source object as it was put on
+       the stack and its ability's id -- what a permanent this resolution puts onto the battlefield records it entered with
+       (effects/zones.mjs, `enteredWith`). A spell is no ability. */
+    ...(entry.kind !== "spell" ? {ability: thisAbility(entry)} : {}),
     /* What its permanent chose as it entered: "draw a card for each creature of the chosen type". */
     ...(source !== null && state.objects[source]?.chosen !== undefined ? {chosen: state.objects[source].chosen} : {})};
   /* "Another target" asked again with its source gone (Oblivion Ring destroyed with its trigger waiting): another than the
@@ -375,6 +383,8 @@ export function resolveTop(state, effect = null, rng = null) {
      ability's own condition only -- "activate only if" was asked as it was activated (CR 602.5b) and is not again. */
   if (entry.kind === "trigger" && script.condition && !conditionHolds(state, script.condition, {controller: entry.playerId, source, about: entry.about ?? undefined,
     ...(entry.spent ? {spent: entry.spent} : {}), ...(entry.paidFor ? {paidFor: entry.paidFor} : {}), ...(entry.offspring ? {offspring: true} : {}),
+    /* "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree; ROB-612): this ability, asked again. */
+    ability: thisAbility(entry),
     ...(entry.sourceKicked ? {kicked: entry.sourceKicked} : {}),
     ...(entry.sourceSquad ? {squad: entry.sourceSquad} : {}),
     ...(entry.lastKnown ? {lastKnown: entry.lastKnown} : {})})) return finishTop(state, entry, events, false);
@@ -608,6 +618,14 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     if (to === "battlefield" && entry.cast?.paidFor === "warp" && state.objects[arrived])
       delayedTrigger(state, {at: "end step", text: `Warp: exile ${card.name} at the beginning of the next end step.`,
         effects: [{effect: "moveZone", targets: [arrived], to: "exile", warped: state.turn}]}, {controller: entry.playerId, source: arrived});
+    /* "IF YOU CAST IT ANY TIME A SORCERY COULDN'T HAVE BEEN CAST, THE CONTROLLER OF THE PERMANENT IT BECOMES SACRIFICES IT AT THE
+       BEGINNING OF THE NEXT CLEANUP STEP" (Necromancy; rules wave RW-6, ROB-597; CR 514.3a, 603.7): a delayed trigger, made as the
+       spell becomes that permanent -- that one, so one that has left the battlefield meanwhile is a new object and stays (CR 400.7);
+       its controller then sacrifices it. Cast at a time a sorcery could have been, nothing is made. */
+    if (to === "battlefield" && entry.cast?.notSorceryTime === true
+      && (object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "cleanup-sacrifice-unless-sorcery-time"))
+      delayedTrigger(state, {at: "cleanup", text: `Sacrifice ${card.name} at the beginning of the next cleanup step.`,
+        effects: [{effect: "moveZone", sacrifice: true, targets: [arrived]}]}, {controller: entry.playerId, source: arrived});
     /* DASH (CR 702.109a, 603.7d; Ragavan, Nimble Pilferer): cast for its dash cost, the permanent has haste as long as it is
        this permanent, and a delayed trigger returns it to its owner's hand at the beginning of the next end step -- that
        permanent, so one that left the battlefield meanwhile is a new object and stays where it is (CR 400.7). */

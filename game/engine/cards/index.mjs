@@ -2012,7 +2012,9 @@ export function compileScript(script) {
         && !((effect.anyCombination === true || (Array.isArray(effect.anyCombination) && effect.anyCombination.length >= 2
           && new Set(effect.anyCombination).size === effect.anyCombination.length && effect.anyCombination.every((c) => ["W", "U", "B", "R", "G"].includes(c))))
           && (effect.count === undefined || (Number.isInteger(effect.count) && effect.count >= 1) || isCounted(effect.count))
-          && ["mana", "anyColor", "oneColor", "colors", "distinct", "cantSpend", "whenSpent", "untilEndOfCombat", "untilEndOfTurn", "choice", "chosenColor", "reflect", "among", "instead"].every((k) => effect[k] === undefined)))
+          && ["mana", "anyColor", "oneColor", "colors", "distinct", "cantSpend", "whenSpent", "untilEndOfCombat", "choice", "chosenColor", "reflect", "among", "instead"].every((k) => effect[k] === undefined)
+          /* Or kept until end of turn (Klauth, Unrivaled Ancient; rules wave RW-5, ROB-604; CR 106.4, 500.4): untilEndOfTurn true. */
+          && [undefined, true].includes(effect.untilEndOfTurn)))
         problems.push("addMana: any combination of colors, as it resolves, is anyCombination true or two or more of W, U, B, R and G, a count, and spendOnly at most -- \"of different colors\" (distinct) is a mana ability's alone");
       /* "Add {B} or {G} for each permanent destroyed this way" as a spell resolves (Culling Ritual; script/resolution.mjs): two
          or more of the five colors, each mana one of them as its controller chooses -- plain mana, nothing else said of it. */
@@ -2024,6 +2026,9 @@ export function compileScript(script) {
          controller -- no count, nothing revealed to everyone and nothing remembered from it (none of those is built for a hand). */
       if (effect.effect === "peekAndReveal" && effect.zone !== undefined && !(effect.zone === "hand" && ["count", "reveal", "remember"].every((k) => effect[k] === undefined)))
         problems.push("peekAndReveal: zone is \"hand\", a look at the whole of each hand `who` names, with no count, reveal or remember");
+      /* Or "look at a card at random in target player's hand" (Urza's Bauble; rules wave RW-5, ROB-609): `random` true, of a hand alone. */
+      if (effect.effect === "peekAndReveal" && effect.random !== undefined && !(effect.random === true && effect.zone === "hand"))
+        problems.push("peekAndReveal: random is true, a look at one card at random of each hand `who` names (zone \"hand\")");
       /* "Target opponent reveals their hand. You choose a nonland card from it. That player discards that card" (Render
          Speechless; effects/asking.mjs): a discard chosen by this effect's controller (`chooser: "you"`, CR 701.9b) is from a
          hand revealed (`reveal: true`, CR 701.20a) -- the two together, and one card or more of it; "any number" is the
@@ -2228,6 +2233,8 @@ export function compileScript(script) {
         ...(ability.limit ? {limit: ability.limit} : {}),
         /* Controlled since its controller's most recent turn began (Rocket Launcher; ROB-607; rules/actions.mjs). */
         ...(ability.sinceTurnBegan === true ? {sinceTurnBegan: true} : {}),
+        /* A total divided among its targets, announced as it is activated (Ajani, Mentor of Heroes; ROB-588; rules/division.mjs). */
+        ...(ability.divided !== undefined ? {divided: structuredClone(ability.divided)} : {}),
         /* BOAST (CR 702.142a; card load w4d L1): "activate only if this creature attacked this turn and only once each turn"
            -- twice during its controller's turns where a rule says so (Birgi, God of Storytelling; rules/actions.mjs,
            withinLimit). */
@@ -2335,6 +2342,8 @@ export function compileScript(script) {
         problems.push(`${ability.text}: a counted target in a triggered ability's mode is built for "choose one"`);
       abilities.push({id, kind: "triggered", text: ability.text, trigger: trigger ?? {on: null}, effects: modal ? [] : effects, ...(modal ? {modal} : {}),
         ...((ability.targets ?? []).length ? {targets: ability.targets} : {}),
+        /* A total divided among its targets, announced as it is put on the stack (Dragonlord Atarka; ROB-598; rules/division.mjs). */
+        ...(ability.divided !== undefined ? {divided: structuredClone(ability.divided)} : {}),
         ...(ability.condition ? {condition: ability.condition} : {}), ...(ability.optional ? {optional: true} : {}),
         /* "This ability triggers only once each turn". */
         ...(ability.limit ? {limit: ability.limit} : {}),

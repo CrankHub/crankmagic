@@ -1,0 +1,137 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Magma Opus",
+    "oracleId": "985f9dd7-e693-48ff-9dd6-a1a3cbaa236b",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{6}{U}{R}",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Magma Opus deals 4 damage divided as you choose among any number of targets. Tap two target permanents. Create a 4/4 blue and red Elemental creature token. Draw two cards.\n{U/R}{U/R}, Discard this card: Create a Treasure token.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Magma Opus deals 4 damage divided as you choose among any number of targets. Tap two target permanents. Create a 4/4 blue and red Elemental creature token. Draw two cards.",
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Battle"
+              ]
+            },
+            {
+              "what": "player"
+            }
+          ],
+          "count": {
+            "min": 0
+          }
+        },
+        {
+          "what": "permanent",
+          "count": {
+            "min": 2,
+            "max": 2
+          }
+        }
+      ],
+      "divided": {
+        "target": 0,
+        "total": 4
+      },
+      "effects": [
+        {
+          "effect": "dealDamage",
+          "targets": {
+            "target": 0
+          },
+          "who": {
+            "target": 0
+          },
+          "divided": 0
+        },
+        {
+          "effect": "tap",
+          "targets": {
+            "target": 1
+          }
+        },
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Elemental",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Elemental"
+            ],
+            "colors": [
+              "U",
+              "R"
+            ],
+            "power": 4,
+            "toughness": 4
+          }
+        },
+        {
+          "effect": "draw",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{U/R}{U/R}, Discard this card: Create a Treasure token.",
+      "zone": "hand",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{U/R}{U/R}"
+        },
+        {
+          "atom": "discard",
+          "self": true
+        }
+      ],
+      "targets": [],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "predefined": "Treasure"
+          }
+        }
+      ]
+    }
+  ]
+}
