@@ -1228,6 +1228,22 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     },
 
     /**
+     * THE AI SEATS STOPPED WHERE THEY CANNOT GO ON (ROB-575): a slice that failed again and again at the same step
+     * (cloud/game-room.mjs, alarm), the room reopened from its last save each time. The game stays as it was saved; the AI
+     * seats no longer play on, so leaving and ending -- refused while they do (`continuing`) -- are open to the people at
+     * the table, and the history says why in `why`. Nothing of the game changes, and nothing goes on the tape: a replay of
+     * the tape plays on where this one stopped.
+     */
+    async halt(why) {
+      if (!api.continuing) return api;
+      begin();
+      continuing = false; driven = 0;
+      note(why);
+      await persist();
+      return api;
+    },
+
+    /**
      * A FINGERPRINT OF THE GAME, never the game: the state's hash, how many events the journal holds, the
      * tape's length (the stored journal itself is compared by game/room/replay.mjs), and how many pilot answers the rules
      * refused (F-1: a replay that reaches the same state by another road is not the same game). Two rooms with the same fingerprint are the same game, which is how a replay is proved; nothing about
