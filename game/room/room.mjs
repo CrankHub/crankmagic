@@ -778,18 +778,26 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         if (run.left > 0 && runKey(state.stack[state.stack.length - 1]) === run.key) {run.left -= 1; driven = 0; apply(seat, {kind: "pass"}, "standing"); continue;}
         delete standing[seat];
       }
-      const actions = legalActions(state, seat);
       /* The house pilot passes whatever it sees when nothing it would take is on offer (house-pilot.mjs, `passes`):
          its view of the board is not worked out for that, which on a big board is most of an AI seat's pass. */
       /* Whose turn and which step go with it, which everyone sees: L1 uses an ability only in its own main phase. */
-      if (seats[seat].pilot === "house") {
-        if (pilots[seat].passes?.(actions, state.stack.length, {ownTurn: state.activePlayer === seat, phase: state.phase})) {apply(seat, actions.find((a) => a.kind === "pass"), "pilot"); continue;}
-        const seen = pilotView(seat);
+      /* ONE LOOK AT THE BOARD FOR AN AI SEAT'S STEP (ROB-574): its offers and its view are both read from this one game, which
+         nothing changes between them, so every object is derived once for the two (rules/layers.mjs, deriving) -- each in a
+         question of its own derived the whole board twice. And the action it picks is checked against these same offers
+         (rules/actions.mjs, applyAction's `offered`), not against the offers worked out a third time. */
+      const house = seats[seat].pilot === "house";
+      const [actions, seen] = deriving(state, () => {
+        const offered = legalActions(state, seat);
+        if (!house || pilots[seat].passes?.(offered, state.stack.length, {ownTurn: state.activePlayer === seat, phase: state.phase})) return [offered, null];
+        return [offered, pilotView(seat)];
+      });
+      if (house) {
+        if (seen === null) {apply(seat, actions.find((a) => a.kind === "pass"), "pilot"); continue;}
         if (consults(seat, seen, {actions})) {
           controller.offer(priorityChoice(`priority:${state.turn}:${state.stepIndex}:${controller.revision}`, actions, state, seat));
           pendingSeat = seat; pendingActions = actions; driven = 0; return;
         }
-        apply(seat, pilots[seat].choose(seen, actions), "pilot"); continue;
+        apply(seat, pilots[seat].choose(seen, actions), "pilot", false, actions); continue;
       }
       /* A PERSON'S OWN TURN ENDS ONLY WHEN THEY SAY SO (Rob, 2026-10-11: "passing the turn to the next player should always
          require player confirmation, never happen automatically"): their end step is asked, with nothing to do or not, its
@@ -946,8 +954,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   }
   /* `by`: a person, the house pilot, the room passing for a person with nothing to do (item 11), for one who chose
      Resolve all ("standing"), for one whose cast passes (`passAfterCast`, "cast"), or for one who yielded the turn
-     ("yield"); `hold`, a person casting who holds priority. */
-  function apply(seat, action, by = "person", hold = false) {
+     ("yield"); `hold`, a person casting who holds priority; `offered`, the offers the action was picked from on this same
+     game (an AI seat's, drive), for the rules to check it against. */
+  function apply(seat, action, by = "person", hold = false, offered = null) {
     if (action.kind === "undo-play") {
       const previous = playBack;
       state = undoPlay(state, previous, seat, rng.checkpoint());
@@ -1001,7 +1010,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const before = takeBackLand && by === "person" && action.kind === "play-land" ? structuredClone(state) : null;
       const play = undoLastPlay && by === "person" ? beforePlay(state, seat, action, rng.checkpoint(), run) : null;
       if (play) {play.autoPass = passAfterCast && !hold && action.kind === "cast"; playBack = play;}
-      const events = applyAction(state, seat, action);
+      const events = applyAction(state, seat, action, {offered});
       write(events);
       if (playBack) playBack = finishPlay(state, playBack, rng.checkpoint());
       taken = was ? tapTaken(state, seat, action, was.mark, events, was.run) : null;

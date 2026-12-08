@@ -55,7 +55,7 @@ import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
 import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
 import {playerStatics, ruleChanged} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
-import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf} from "./layers.mjs";
+import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf, deriving} from "./layers.mjs";
 import {chosenFor, CHOSEN_COLOR_LETTER} from "../script/chosen.mjs";
 import {COLORS} from "./mana.mjs";
 import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, countedChoice, modalScript, differentControllersProblem, shareProblem} from "../script/bind.mjs";
@@ -880,6 +880,15 @@ export function collectTriggers(state, events) {
   recordArrivals(state, events);
   recordCounters(state, events);
   recordTaps(state, events);
+  /* ONE LOOK AT THE BOARD (ROB-574): from here on this only reads the game's objects -- what it writes is the triggers waiting
+     (pendingTriggers), the delayed ones used up, what a trigger is about, and a trigger's own once-a-turn and once-ever marks
+     (`trigger:` uses, triggeredOnce), none of which a derivation reads -- so every object is derived once for all of it
+     (rules/layers.mjs, deriving). Each permanent's abilities, a condition, a trigger's subjects each opened a question of its
+     own, and each derived the board again: a tenth of a game's CPU. */
+  return deriving(state, () => collectFrom(state, events));
+}
+
+function collectFrom(state, events) {
   /* Triggers that trigger again (triggersAgain): copied once this action is read, so a "one or more" trigger is copied
      with everything it came to be about. */
   const again = [];
