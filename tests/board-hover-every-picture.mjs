@@ -178,10 +178,36 @@ try {
       ok(missed.length === 0, `${mode}: every card picture pops up large on hover (missed: ${[...new Set(missed)].join(" | ") || "none"})`);
     }
 
+    /* ---- 8. the board redrawn while the pop-up waits (ROB-581) ----
+       A notice that times out or a frame from the room redraws the board under a still pointer, and the new card under it says
+       it was entered. The wait already running is kept: the picture shows on time, not a third of a second after each redraw.
+       Here a frame comes a quarter of a second into the wait, and the pop-up is looked for a quarter of a second after that. */
+    for (const [what, sel] of [["a seat's commander art", ".cm-seat-portrait img"], ["a card on the mat", "#cm-board button.cm-bcard[data-card]"]]) {
+      await send(structuredClone(sample));
+      const at = await page.evaluate((s) => {
+        for (const el of document.querySelectorAll(s)) {
+          const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          if (r.width > 12 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && el.contains(document.elementFromPoint(x, y))) {el.dataset.beforeRedraw = "1"; return {x, y};}
+        }
+        return null;
+      }, sel);
+      ok(at, `${mode}: ${what} can be reached`);
+      await page.mouse.move(2, 2); await page.waitForTimeout(400);
+      await page.mouse.move(at.x - 2, at.y); await page.mouse.move(at.x, at.y);
+      await page.waitForTimeout(250);
+      const again = structuredClone(sample); again.revision = ++rev;
+      sock.send(JSON.stringify({type: "view", view: again}));
+      await page.waitForTimeout(250);
+      const shown = (await peeked()).length;
+      ok(!(await page.locator("[data-before-redraw]").count()), `${mode}: the frame redrew ${what} under the pointer`);
+      ok(shown === 1, `${mode}: ${what} still pops up on time when the board is redrawn while it waits`);
+      await page.mouse.move(2, 2); await page.waitForTimeout(500);
+    }
+
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
     await context.close();
   }
-  console.log(`board-hover-every-picture: ${checks} checks passed -- a seat's commander art, the stack's top card, an opponent's held-up play and a card's menu picture show themselves large on hover, a card on the mat keeps its hover, and nothing pops up over itself.`);
+  console.log(`board-hover-every-picture: ${checks} checks passed -- a seat's commander art, the stack's top card, an opponent's held-up play and a card's menu picture show themselves large on hover, a card on the mat keeps its hover, a redraw while it waits does not put it off, and nothing pops up over itself.`);
 } finally {
   await close();
 }
