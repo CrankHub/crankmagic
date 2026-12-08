@@ -1,11 +1,10 @@
 {
- "note": "D1 to D9 as Rob's Master v3 held them on 2026-12-08: each deck's box column (Dn-A), and D9's target column (D9-T) because D9 Inalla is not boxed yet. Card names and quantities only. The chain model's suite (tests/crankmagic-chains.mjs) reads it; the committed live state predates these nine decks.",
- "source": "MtG Master Table v3.xlsx, sheet Master, 2026-12-08",
+ "note": "D1 to D9 as Rob loaded them on 2026-12-08: the main slots of each deck in his chain-enhanced backup (built from MtG Master Table v3 with the chain workbook options applied). Card names and quantities only. The chain model suite (tests/crankmagic-chains.mjs) and tools/chain-dump.mjs read it; the committed live state predates these nine decks.",
+ "source": "CrankMagic Backup - MtG Master Table v3 chain-enhanced - 2026-12-08.json, decks deck:live:D1 to deck:live:D9",
  "decks": [
   {
    "id": "D1",
    "commander": "Atraxa, Praetors' Voice",
-   "column": "D1-A",
    "cards": [
     {
      "name": "Aetheric Amplifier",
@@ -13,6 +12,10 @@
     },
     {
      "name": "Ajani Resolute",
+     "qty": 1
+    },
+    {
+     "name": "Ajani Steadfast",
      "qty": 1
     },
     {
@@ -80,6 +83,10 @@
      "qty": 1
     },
     {
+     "name": "Dr. Beverly Crusher",
+     "qty": 1
+    },
+    {
      "name": "Drowned Catacomb",
      "qty": 1
     },
@@ -120,6 +127,10 @@
      "qty": 1
     },
     {
+     "name": "Fertilid",
+     "qty": 1
+    },
+    {
      "name": "Fetid Heath",
      "qty": 1
     },
@@ -149,10 +160,6 @@
     },
     {
      "name": "Ghostly Prison",
-     "qty": 1
-    },
-    {
-     "name": "Gideon Jura",
      "qty": 1
     },
     {
@@ -212,10 +219,6 @@
      "qty": 1
     },
     {
-     "name": "Mordenkainen",
-     "qty": 1
-    },
-    {
      "name": "Myriad Landscape",
      "qty": 1
     },
@@ -237,10 +240,6 @@
     },
     {
      "name": "Oko, Thief of Crowns",
-     "qty": 1
-    },
-    {
-     "name": "Palantír of Orthanc",
      "qty": 1
     },
     {
@@ -284,6 +283,10 @@
      "qty": 1
     },
     {
+     "name": "Steady Progress",
+     "qty": 1
+    },
+    {
      "name": "Sunken Ruins",
      "qty": 1
     },
@@ -321,10 +324,6 @@
     },
     {
      "name": "Tekuthal, Inquiry Dominus",
-     "qty": 1
-    },
-    {
-     "name": "Tezzeret's Gambit",
      "qty": 1
     },
     {
@@ -372,7 +371,6 @@
   {
    "id": "D2",
    "commander": "Chulane, Teller of Tales",
-   "column": "D2-A",
    "cards": [
     {
      "name": "Adarkar Wastes",
@@ -384,6 +382,10 @@
     },
     {
      "name": "Arcane Signet",
+     "qty": 1
+    },
+    {
+     "name": "Archaeomancer's Map",
      "qty": 1
     },
     {
@@ -407,10 +409,6 @@
      "qty": 1
     },
     {
-     "name": "Bilbo Baggins, Burglar // Take a Glance",
-     "qty": 1
-    },
-    {
      "name": "Captain America, Living Legend",
      "qty": 1
     },
@@ -420,6 +418,10 @@
     },
     {
      "name": "Cloudblazer",
+     "qty": 1
+    },
+    {
+     "name": "Cloudshift",
      "qty": 1
     },
     {
@@ -439,11 +441,11 @@
      "qty": 1
     },
     {
-     "name": "Eerie Interlude",
+     "name": "Dream Stalker",
      "qty": 1
     },
     {
-     "name": "Emrakul, the Exigent Doom",
+     "name": "Eerie Interlude",
      "qty": 1
     },
     {
@@ -475,11 +477,11 @@
      "qty": 1
     },
     {
-     "name": "Felidar Guardian",
+     "name": "Flickering Hound",
      "qty": 1
     },
     {
-     "name": "Flickering Hound",
+     "name": "Flickerwisp",
      "qty": 1
     },
     {
@@ -488,10 +490,6 @@
     },
     {
      "name": "Freed from the Real",
-     "qty": 1
-    },
-    {
-     "name": "Ghostly Flicker",
      "qty": 1
     },
     {
@@ -527,6 +525,10 @@
      "qty": 1
     },
     {
+     "name": "Kor Skyfisher",
+     "qty": 1
+    },
+    {
      "name": "Llanowar Elves",
      "qty": 1
     },
@@ -547,19 +549,11 @@
      "qty": 1
     },
     {
-     "name": "Nylea, Keen-Eyed",
-     "qty": 1
-    },
-    {
      "name": "Panharmonicon",
      "qty": 1
     },
     {
      "name": "Peregrine Drake",
-     "qty": 1
-    },
-    {
-     "name": "Pia, Aether Ascetic",
      "qty": 1
     },
     {
@@ -612,6 +606,10 @@
     },
     {
      "name": "Selfless Spirit",
+     "qty": 1
+    },
+    {
+     "name": "Shrieking Drake",
      "qty": 1
     },
     {
@@ -703,14 +701,13 @@
   {
    "id": "D3",
    "commander": "Ghalta the Unstoppable",
-   "column": "D3-A",
    "cards": [
     {
      "name": "Access Tunnel",
      "qty": 1
     },
     {
-     "name": "Affectionate Indrik",
+     "name": "Armorcraft Judge",
      "qty": 1
     },
     {
@@ -727,10 +724,6 @@
     },
     {
      "name": "Blossoming Defense",
-     "qty": 1
-    },
-    {
-     "name": "Boughside Wanderers",
      "qty": 1
     },
     {
@@ -754,15 +747,7 @@
      "qty": 1
     },
     {
-     "name": "Crashing Drawbridge",
-     "qty": 1
-    },
-    {
      "name": "Cultivate",
-     "qty": 1
-    },
-    {
-     "name": "Dusyut Earthcarver",
      "qty": 1
     },
     {
@@ -787,6 +772,10 @@
     },
     {
      "name": "Garruk's Uprising",
+     "qty": 1
+    },
+    {
+     "name": "Garruk, Primal Hunter",
      "qty": 1
     },
     {
@@ -834,6 +823,14 @@
      "qty": 1
     },
     {
+     "name": "Ivy Lane Denizen",
+     "qty": 1
+    },
+    {
+     "name": "Jumbo Cactuar",
+     "qty": 1
+    },
+    {
      "name": "Knockout Maneuver",
      "qty": 1
     },
@@ -847,6 +844,10 @@
     },
     {
      "name": "Lotus Field",
+     "qty": 1
+    },
+    {
+     "name": "Mana Reflection",
      "qty": 1
     },
     {
@@ -910,10 +911,6 @@
      "qty": 1
     },
     {
-     "name": "Safewright Cavalry",
-     "qty": 1
-    },
-    {
      "name": "Selvala, Heart of the Wilds",
      "qty": 1
     },
@@ -946,11 +943,11 @@
      "qty": 1
     },
     {
-     "name": "Tend the Sprigs",
+     "name": "Topiary Lecturer",
      "qty": 1
     },
     {
-     "name": "Topiary Lecturer",
+     "name": "Unnatural Growth",
      "qty": 1
     },
     {
@@ -962,15 +959,15 @@
      "qty": 1
     },
     {
+     "name": "Vitalize",
+     "qty": 1
+    },
+    {
      "name": "Wayfarer's Bauble",
      "qty": 1
     },
     {
      "name": "Wayward Swordtooth",
-     "qty": 1
-    },
-    {
-     "name": "Wilderland Scrounger",
      "qty": 1
     },
     {
@@ -990,7 +987,6 @@
   {
    "id": "D4",
    "commander": "Felothar the Steadfast",
-   "column": "D4-A",
    "cards": [
     {
      "name": "Arcane Signet",
@@ -1058,6 +1054,10 @@
     },
     {
      "name": "Crashing Drawbridge",
+     "qty": 1
+    },
+    {
+     "name": "Dawn of Hope",
      "qty": 1
     },
     {
@@ -1145,6 +1145,10 @@
      "qty": 1
     },
     {
+     "name": "Little Bear",
+     "qty": 1
+    },
+    {
      "name": "Mentor of the Meek",
      "qty": 1
     },
@@ -1189,15 +1193,7 @@
      "qty": 1
     },
     {
-     "name": "Reaping Willow",
-     "qty": 1
-    },
-    {
      "name": "Reliquary Tower",
-     "qty": 1
-    },
-    {
-     "name": "Restoration Seminar",
      "qty": 1
     },
     {
@@ -1245,10 +1241,6 @@
      "qty": 1
     },
     {
-     "name": "Soul of New Phyrexia",
-     "qty": 1
-    },
-    {
      "name": "Stroke of Midnight",
      "qty": 1
     },
@@ -1281,15 +1273,19 @@
      "qty": 1
     },
     {
-     "name": "Umbral Mantle",
-     "qty": 1
-    },
-    {
      "name": "Vigorbloom Charm",
      "qty": 1
     },
     {
      "name": "Vindicate",
+     "qty": 1
+    },
+    {
+     "name": "Wakestone Gargoyle",
+     "qty": 1
+    },
+    {
+     "name": "Wall of Mulch",
      "qty": 1
     },
     {
@@ -1313,7 +1309,6 @@
   {
    "id": "D5",
    "commander": "Jan Jansen, Chaos Crafter",
-   "column": "D5-A",
    "cards": [
     {
      "name": "Academy Manufactor",
@@ -1332,15 +1327,15 @@
      "qty": 1
     },
     {
-     "name": "Blood Fountain",
-     "qty": 1
-    },
-    {
      "name": "Bolas's Citadel",
      "qty": 1
     },
     {
      "name": "Caretaker's Talent",
+     "qty": 1
+    },
+    {
+     "name": "Cartel Aristocrat",
      "qty": 1
     },
     {
@@ -1353,10 +1348,6 @@
     },
     {
      "name": "Clifftop Retreat",
-     "qty": 1
-    },
-    {
-     "name": "Command Subadjunct",
      "qty": 1
     },
     {
@@ -1385,10 +1376,6 @@
     },
     {
      "name": "Drumbellower",
-     "qty": 1
-    },
-    {
-     "name": "Elas il-Kor, Sadistic Pilgrim",
      "qty": 1
     },
     {
@@ -1428,11 +1415,11 @@
      "qty": 1
     },
     {
-     "name": "Genesis Chamber",
+     "name": "Goblin Bombardment",
      "qty": 1
     },
     {
-     "name": "Goblin Bombardment",
+     "name": "Grim Haruspex",
      "qty": 1
     },
     {
@@ -1468,11 +1455,19 @@
      "qty": 1
     },
     {
+     "name": "Liliana, Dreadhorde General",
+     "qty": 1
+    },
+    {
      "name": "Liquimetal Torque",
      "qty": 1
     },
     {
      "name": "Living Death",
+     "qty": 1
+    },
+    {
+     "name": "Marionette Master",
      "qty": 1
     },
     {
@@ -1484,7 +1479,7 @@
      "qty": 1
     },
     {
-     "name": "Millikin",
+     "name": "Midnight Reaper",
      "qty": 1
     },
     {
@@ -1528,10 +1523,6 @@
      "qty": 7
     },
     {
-     "name": "Queen Marchesa",
-     "qty": 1
-    },
-    {
      "name": "Radiant Summit",
      "qty": 1
     },
@@ -1541,6 +1532,10 @@
     },
     {
      "name": "Reassembling Skeleton",
+     "qty": 1
+    },
+    {
+     "name": "Reckless Fireweaver",
      "qty": 1
     },
     {
@@ -1608,6 +1603,10 @@
      "qty": 5
     },
     {
+     "name": "Tainted Field",
+     "qty": 1
+    },
+    {
      "name": "Talisman of Conviction",
      "qty": 1
     },
@@ -1633,10 +1632,6 @@
     },
     {
      "name": "Turbulent Crater",
-     "qty": 1
-    },
-    {
-     "name": "Tymna the Weaver",
      "qty": 1
     },
     {
@@ -1668,10 +1663,9 @@
   {
    "id": "D6",
    "commander": "Krenko, Mob Boss",
-   "column": "D6-A",
    "cards": [
     {
-     "name": "Ajani Unrelenting",
+     "name": "Anger",
      "qty": 1
     },
     {
@@ -1679,7 +1673,15 @@
      "qty": 1
     },
     {
+     "name": "Barrage of Expendables",
+     "qty": 1
+    },
+    {
      "name": "Battle Hymn",
+     "qty": 1
+    },
+    {
+     "name": "Beetleback Chief",
      "qty": 1
     },
     {
@@ -1687,7 +1689,15 @@
      "qty": 1
     },
     {
+     "name": "Blazing Firesinger // Seething Song",
+     "qty": 1
+    },
+    {
      "name": "Boggart Shenanigans",
+     "qty": 1
+    },
+    {
+     "name": "Brightstone Ritual",
      "qty": 1
     },
     {
@@ -1707,10 +1717,6 @@
      "qty": 1
     },
     {
-     "name": "Curse-Marred Demon",
-     "qty": 1
-    },
-    {
      "name": "Cursed Mirror",
      "qty": 1
     },
@@ -1723,7 +1729,7 @@
      "qty": 1
     },
     {
-     "name": "Fable of the Mirror-Breaker",
+     "name": "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",
      "qty": 1
     },
     {
@@ -1731,15 +1737,11 @@
      "qty": 1
     },
     {
-     "name": "Fanatical Firebrand",
-     "qty": 1
-    },
-    {
      "name": "Fellwar Stone",
      "qty": 1
     },
     {
-     "name": "Glóin the Mighty",
+     "name": "Glóin the Mighty // Easy Pickings",
      "qty": 1
     },
     {
@@ -1767,6 +1769,10 @@
      "qty": 1
     },
     {
+     "name": "Goblin Rabblemaster",
+     "qty": 1
+    },
+    {
      "name": "Goblin Recruiter",
      "qty": 1
     },
@@ -1791,11 +1797,11 @@
      "qty": 1
     },
     {
-     "name": "Impact Tremors",
+     "name": "Hobgoblin Bandit Lord",
      "qty": 1
     },
     {
-     "name": "Improvised Club",
+     "name": "Impact Tremors",
      "qty": 1
     },
     {
@@ -1808,10 +1814,6 @@
     },
     {
      "name": "Krenko, Tin Street Kingpin",
-     "qty": 1
-    },
-    {
-     "name": "Lavaleaper",
      "qty": 1
     },
     {
@@ -1831,10 +1833,6 @@
      "qty": 1
     },
     {
-     "name": "Mjölnir, Hammer of Thor",
-     "qty": 1
-    },
-    {
      "name": "Mogg War Marshal",
      "qty": 1
     },
@@ -1843,15 +1841,15 @@
      "qty": 32
     },
     {
+     "name": "Muxus, Goblin Grandee",
+     "qty": 1
+    },
+    {
      "name": "Naktamun Lorespinner // Wheel of Fortune",
      "qty": 1
     },
     {
      "name": "Ogre Battledriver",
-     "qty": 1
-    },
-    {
-     "name": "Outpost Siege",
      "qty": 1
     },
     {
@@ -1868,6 +1866,10 @@
     },
     {
      "name": "Red Elemental Blast",
+     "qty": 1
+    },
+    {
+     "name": "Rundvelt Hordemaster",
      "qty": 1
     },
     {
@@ -1937,21 +1939,12 @@
     {
      "name": "Vandalblast",
      "qty": 1
-    },
-    {
-     "name": "Witty Roastmaster",
-     "qty": 1
-    },
-    {
-     "name": "Zealous Conscripts",
-     "qty": 1
     }
    ]
   },
   {
    "id": "D7",
    "commander": "Queza, Augur of Agonies",
-   "column": "D7-A",
    "cards": [
     {
      "name": "Absorb",
@@ -2026,6 +2019,10 @@
      "qty": 1
     },
     {
+     "name": "Disallow",
+     "qty": 1
+    },
+    {
      "name": "Dovin's Veto",
      "qty": 1
     },
@@ -2070,15 +2067,11 @@
      "qty": 1
     },
     {
-     "name": "Folio of Fancies",
-     "qty": 1
-    },
-    {
      "name": "Go for the Throat",
      "qty": 1
     },
     {
-     "name": "Haystack",
+     "name": "Hallowed Fountain",
      "qty": 1
     },
     {
@@ -2094,27 +2087,7 @@
      "qty": 11
     },
     {
-     "name": "Luminous Broodmoth",
-     "qty": 1
-    },
-    {
-     "name": "Mana Leak",
-     "qty": 1
-    },
-    {
      "name": "Marauding Blight-Priest",
-     "qty": 1
-    },
-    {
-     "name": "Marooned",
-     "qty": 1
-    },
-    {
-     "name": "Meandering River",
-     "qty": 1
-    },
-    {
-     "name": "Memory Lapse",
      "qty": 1
     },
     {
@@ -2123,6 +2096,10 @@
     },
     {
      "name": "Mortify",
+     "qty": 1
+    },
+    {
+     "name": "Mystic Remora",
      "qty": 1
     },
     {
@@ -2166,10 +2143,6 @@
      "qty": 1
     },
     {
-     "name": "Refute",
-     "qty": 1
-    },
-    {
      "name": "Render Silent",
      "qty": 1
     },
@@ -2206,6 +2179,10 @@
      "qty": 1
     },
     {
+     "name": "Summary Dismissal",
+     "qty": 1
+    },
+    {
      "name": "Supreme Verdict",
      "qty": 1
     },
@@ -2222,7 +2199,15 @@
      "qty": 1
     },
     {
+     "name": "Talisman of Progress",
+     "qty": 1
+    },
+    {
      "name": "Teferi's Ageless Insight",
+     "qty": 1
+    },
+    {
+     "name": "Teferi, Time Raveler",
      "qty": 1
     },
     {
@@ -2235,6 +2220,10 @@
     },
     {
      "name": "Theorix Charm",
+     "qty": 1
+    },
+    {
+     "name": "Thought Reflection",
      "qty": 1
     },
     {
@@ -2260,13 +2249,16 @@
     {
      "name": "Watery Grave",
      "qty": 1
+    },
+    {
+     "name": "Wipe Away",
+     "qty": 1
     }
    ]
   },
   {
    "id": "D8",
    "commander": "Kenrith, the Returned King",
-   "column": "D8-A",
    "cards": [
     {
      "name": "Aetherize",
@@ -2309,6 +2301,10 @@
      "qty": 1
     },
     {
+     "name": "Court of Grace",
+     "qty": 1
+    },
+    {
      "name": "Crib Swap",
      "qty": 1
     },
@@ -2318,14 +2314,6 @@
     },
     {
      "name": "Dictate of Kruphix",
-     "qty": 1
-    },
-    {
-     "name": "Dispel",
-     "qty": 1
-    },
-    {
-     "name": "Drift of Phantasms",
      "qty": 1
     },
     {
@@ -2409,10 +2397,6 @@
      "qty": 1
     },
     {
-     "name": "Joined Researchers",
-     "qty": 1
-    },
-    {
      "name": "Keeper of the Accord",
      "qty": 1
     },
@@ -2425,11 +2409,11 @@
      "qty": 1
     },
     {
-     "name": "Lapse of Certainty",
+     "name": "Kwain, Itinerant Meddler",
      "qty": 1
     },
     {
-     "name": "Lazotep Plating",
+     "name": "Lapse of Certainty",
      "qty": 1
     },
     {
@@ -2455,6 +2439,10 @@
     {
      "name": "Mountain",
      "qty": 3
+    },
+    {
+     "name": "Nissa, Leyline Tamer",
+     "qty": 1
     },
     {
      "name": "Nyx-Fleece Ram",
@@ -2577,6 +2565,10 @@
      "qty": 1
     },
     {
+     "name": "Yasharn, Implacable Earth",
+     "qty": 1
+    },
+    {
      "name": "Zendikar's Roil",
      "qty": 1
     },
@@ -2589,7 +2581,6 @@
   {
    "id": "D9",
    "commander": "Inalla, Archmage Ritualist",
-   "column": "D9-T",
    "cards": [
     {
      "name": "Abrade",
@@ -2608,7 +2599,7 @@
      "qty": 1
     },
     {
-     "name": "Ashling, Rekindled",
+     "name": "Ashling, Rekindled // Ashling, Rimebound",
      "qty": 1
     },
     {
@@ -2628,7 +2619,7 @@
      "qty": 1
     },
     {
-     "name": "Changeling Wayfinder",
+     "name": "Cloud of Faeries",
      "qty": 1
     },
     {
@@ -2660,7 +2651,7 @@
      "qty": 1
     },
     {
-     "name": "Docent of Perfection",
+     "name": "Docent of Perfection // Final Iteration",
      "qty": 1
     },
     {
@@ -2700,7 +2691,7 @@
      "qty": 1
     },
     {
-     "name": "Gandalf, Goblins' Bane",
+     "name": "Gandalf, Goblins' Bane // Flameshape",
      "qty": 1
     },
     {
@@ -2776,6 +2767,14 @@
      "qty": 1
     },
     {
+     "name": "Nimble Obstructionist",
+     "qty": 1
+    },
+    {
+     "name": "Niv-Mizzet, Parun",
+     "qty": 1
+    },
+    {
      "name": "Oracle of Tragedy",
      "qty": 1
     },
@@ -2785,10 +2784,6 @@
     },
     {
      "name": "Patron Wizard",
-     "qty": 1
-    },
-    {
-     "name": "Peregrine Drake",
      "qty": 1
     },
     {
@@ -2844,10 +2839,6 @@
      "qty": 1
     },
     {
-     "name": "Snapcaster Mage",
-     "qty": 1
-    },
-    {
      "name": "Sokenzan, Crucible of Defiance",
      "qty": 1
     },
@@ -2857,10 +2848,6 @@
     },
     {
      "name": "Spectacle Summit",
-     "qty": 1
-    },
-    {
-     "name": "Spellseeker",
      "qty": 1
     },
     {
@@ -2885,6 +2872,10 @@
     },
     {
      "name": "Talisman of Creativity",
+     "qty": 1
+    },
+    {
+     "name": "Teferi's Ageless Insight",
      "qty": 1
     },
     {
