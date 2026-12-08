@@ -178,9 +178,12 @@
       const slots = [...document.querySelectorAll("[data-play-for]")];
       const decks = slots.map((el) => (C.state.decks || []).find((d) => d.id === el.dataset.playFor)).filter((d) => d && playable(d));
       try {await unknownOf(decks.flatMap((d) => {const r = deckForTable(d); return [...r.commander, ...r.cards];}));} catch {return;}
+      /* Each line is written where it was read. A save redraws the hub while this answer is on its way, and the redrawn lines
+         wait for their own answer: one written by an answer asked before the save would count as theirs, and a deck the save
+         made unplayable would keep "Playable at the table" (ROB-582). A line no longer on the page is left alone. */
       for (const d of decks) {
-        const el = document.querySelector(`[data-play-for="${CSS.escape(d.id)}"]`), r = await readiness(d);
-        if (!el) continue;
+        const el = slots.find((s) => s.dataset.playFor === d.id), r = await readiness(d);
+        if (!el || !el.isConnected) continue;
         el.textContent = r.count ? `${r.count} card${r.count === 1 ? "" : "s"} to learn for the table` : "Playable at the table";
         el.classList.toggle("is-playable", !r.count);
         el.hidden = false;
