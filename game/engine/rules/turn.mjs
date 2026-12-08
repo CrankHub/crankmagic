@@ -50,11 +50,14 @@ import {finishResolving} from "./stack.mjs";
 import {priorityOrder} from "./priority.mjs";
 import {playerRuleChanged, untapsDuringOthers, ruleChanged, drawForbidden, emptyDrawWins, playerStatics} from "./statics.mjs";
 import {emptyRestricted, colorlessPool} from "./restricted-mana.mjs";
+import {lastingRestricted} from "./restricted-mana.mjs";
 import {endCopies, phaseIn, endControlChange, nextRecord} from "../script/effects/permanents.mjs";
 import {untapOne, winGame} from "../script/effects/resources.mjs";
 import {runEffect} from "../script/effects/index.mjs";
 import {askEntering, enteringChoice, resolveEnteringChoice} from "./entering.mjs";
 import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted, revealChoice, resolveReveal} from "./trigger.mjs";
+/* A trigger's division (ROB-598). */
+import {triggerDividing, resolveTriggerDivision} from "./trigger.mjs";
 import {chooseTargetsChoice, resolveChooseTargets, castCostChoice, resolveCastCost} from "./actions.mjs";
 import {deriving} from "./layers.mjs";
 
@@ -301,7 +304,11 @@ function emptyManaPools(state, events) {
       continue;
     }
     /* And the mana that could be spent only on some things (rules/restricted-mana.mjs). */
+    /* All but what lasts until end of turn (Klauth, Unrivaled Ancient; ROB-604; CR 500.4): kept as each step of its turn ends but
+       the cleanup step, in which "until end of turn" ends (CR 514.2). */
+    const lastingTurn = lastingRestricted(player, state.phase === "CLEANUP" ? null : state.turn);
     emptyRestricted(player, redKept ? ["R"] : []);
+    if (lastingTurn.length) player.restrictedMana = [...(player.restrictedMana ?? []), ...lastingTurn];
     const had = Object.fromEntries(Object.entries(player.manaPool).map(([color, n]) => [color, n - (kept[color] ?? 0)]));
     const total = Object.values(had).reduce((a, b) => a + b, 0);
     if (total === 0) continue;
@@ -610,6 +617,14 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     const events = resolveReveal(state, awaiting, indices);
     grantStepPriority(state, events);
     return events;
+  }
+  /* A trigger's total divided among its targets, announced with an amount for each (Dragonlord Atarka; ROB-598; rules/trigger.mjs). */
+  if (awaiting.kind === "trigger-targets" && triggerDividing(state, awaiting)) {
+    const events = resolveTriggerDivision(state, awaiting, amounts);
+    collectTriggers(state, events);
+    const after = [];
+    grantStepPriority(state, after);
+    return [...events, ...after];
   }
   if (awaiting.kind === "trigger-targets") {
     const events = resolveTriggerTargets(state, awaiting, indices, rng);

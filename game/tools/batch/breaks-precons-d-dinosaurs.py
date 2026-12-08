@@ -26,6 +26,8 @@ TU = 'game/engine/rules/turn.mjs'
 IX = 'game/engine/cards/index.mjs'
 SC = 'game/engine/script/schema.mjs'
 SN = 'game/engine/cards/scenario.mjs'
+# The division's check moved, unchanged, to the one module every division shares (ROB-598, ROB-588; rules/division.mjs).
+DV = 'game/engine/rules/division.mjs'
 BREAKS = [
     # Tangleweave Armor
     ('commanderManaValue not a kind of amount', AM, '  "commanderManaValue",\n', ''),
@@ -62,8 +64,8 @@ BREAKS = [
     ('a division answered never checked first', AC,
      '    const problem = divisionProblem(state, awaiting.player, action);\n    if (problem) throw new Error(problem);\n    state.awaiting = null;',
      '    state.awaiting = null;'),
-    ('a division of less than 1 to a target', AC, 'amounts.some((n) => !Number.isInteger(n) || n < 1)', 'amounts.some((n) => !Number.isInteger(n))'),
-    ('a division of less than all of it', AC, ' || amounts.reduce((a, b) => a + b, 0) !== total)\n    return `${name} divides', ')\n    return `${name} divides'),
+    ('a division of less than 1 to a target', DV, 'amounts.some((n) => !Number.isInteger(n) || n < 1)', 'amounts.some((n) => !Number.isInteger(n))'),
+    ('a division of less than all of it', DV, ' || amounts.reduce((a, b) => a + b, 0) !== total)\n    return `${name} divides', ')\n    return `${name} divides'),
     ('the division question never put', AC,
      '  if (divided && !Array.isArray(action.division)) {\n    const among = dividedTargets(action, divided), total',
      '  if (false) {\n    const among = dividedTargets(action, divided), total'),
