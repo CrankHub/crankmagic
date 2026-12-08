@@ -218,7 +218,7 @@ try {
      with no GPU draws the table about ten times a second. */
   await page.evaluate(() => {
     globalThis.__frames = [];
-    addEventListener("pointerdown", (e) => {if (e.button === 2) globalThis.__down = performance.now();}, true);
+    addEventListener("pointerdown", (e) => {if (e.button === 2) {globalThis.__down = performance.now(); globalThis.__pointer = e.pointerId;}}, true);
     addEventListener("pointerup", (e) => {if (e.button === 2) globalThis.__up = performance.now();}, true);
     const loop = (now) => {
       const d = CrankStage.diagnostics(), l = d.look;
@@ -240,7 +240,21 @@ try {
     await frames();
     await page.mouse.move(spot.x, spot.y);
     await page.mouse.down({button: "right"});
-    if (release === "half") await page.waitForFunction(() => (CrankStage.diagnostics().look?.t ?? 0) >= .3, null, {timeout: 4000, polling: "raf"});
+    /* Let go partway, in the page, in the frame that first sees t >= .5 (ROB-395): a release sent from here after a frame
+       is seen arrives one round trip later, and on a loaded runner the round trip outlasted the rest of the motion, so
+       every try let go at t = 1 (runs 45413935498, 47936864322, 47980300551). Halfway, not at .3: the way back is then
+       about 0.33 s, three frames or more at the ten a second a machine with no GPU draws, for the checks on it below.
+       The release is the board's own: a right pointerup on the window, which its letGo answers with CrankStage.unlook();
+       the mouse.up below then finds no hold. The real button's release is the look let go at the end. */
+    if (release === "half") await page.evaluate(() => new Promise((done, fail) => {
+      const until = performance.now() + 4000;
+      const step = () => {
+        if ((CrankStage.diagnostics().look?.t ?? 0) >= .5) {dispatchEvent(new PointerEvent("pointerup", {button: 2, buttons: 0, pointerId: globalThis.__pointer, pointerType: "mouse"})); done(); return;}
+        if (performance.now() > until) {fail(new Error("the look never reached t .5")); return;}
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }));
     else {
       if (label && SHOTS) {await page.waitForFunction(() => (CrankStage.diagnostics().look?.t ?? 0) >= .45, null, {timeout: 4000, polling: "raf"}); await page.screenshot({path: path.join(SHOTS, `head-look-${label}-midway.png`)});}
       await page.waitForFunction(() => CrankStage.diagnostics().look?.t === 1, null, {timeout: 4000, polling: "raf"});
@@ -255,8 +269,14 @@ try {
     await page.waitForFunction(() => __frames.length && __frames.at(-1).t === null, null, {timeout: 4000, polling: "raf"});
     await page.waitForTimeout(150);
     const back = await frames();
-    const moving = forward.f.filter((x) => x.t > 0), turned = back.f.filter((x) => x.dir === -1);
-    return {forward, back, moving, start: moving[0], reached: moving.find((x) => x.t === 1), turned, release: turned[0]?.back, last: back.f.at(-1)};
+    /* The way back is judged from every frame recorded: let go in the page, it can be under way, or over, before the frames
+       before the release are read (one round trip), so some of it is in `forward`. */
+    const moving = forward.f.filter((x) => x.t > 0), turned = [...forward.f, ...back.f].filter((x) => x.dir === -1);
+    /* The place where it was when the look began: the frame recorded at t = 0. The recorder's frame callback was asked for a
+       frame before the stage's first tick was, so it runs first in that frame and sees the camera still at rest (ROB-395:
+       the first frame after it can come late in the motion on a loaded runner, where it read 33 px for the place's start). */
+    const rest = forward.f.find((x) => x.dir === 1 && x.t === 0);
+    return {forward, back, moving, rest, start: moving[0], reached: moving.find((x) => x.t === 1), turned, release: turned[0]?.back, last: back.f.at(-1)};
   }
   /* The motion keeps time: every frame on its way is exactly where its clock says (t = elapsed / its length), from the
      moment the hold was recognized; and backward from the moment it was let go, from where it had reached. */
@@ -282,8 +302,10 @@ try {
   ok(mid.rotation[0] >= rest.camera.rotation[0] && mid.rotation[0] < end.rotation[0], `halfway it has pitched part of the way down (${mid.rotation[0].toFixed(4)} of ${end.rotation[0].toFixed(4)}, at rest ${rest.camera.rotation[0].toFixed(4)})`);
   ok(end.position[0] > rest.camera.position[0] && end.position[1] < rest.camera.position[1], `the shoulders lean toward the place and lower the eye (${JSON.stringify(end.position)} from ${JSON.stringify(rest.camera.position)})`);
   /* A glance, about half (Rob, Oct 25): the place ends about halfway from where it was to the center of the view. */
-  const off = (x) => Math.hypot(x.at[0] - x.center[0], x.at[1] - x.center[1]), glance = (m) => off(m.reached) / off(m.moving[0]);
-  ok(glance(a) > .3 && glance(a) < .7, `at the end the place held is about halfway to the center of the view (${Math.round(off(a.moving[0]))}px → ${Math.round(off(end))}px)`);
+  const b0rest = (m) => same({position: m.rest.position, rotation: m.rest.rotation}, atRest);
+  const off = (x) => Math.hypot(x.at[0] - x.center[0], x.at[1] - x.center[1]), glance = (m) => off(m.reached) / off(m.rest);
+  ok(a.rest && b0rest(a), "the frame the far look began in is recorded, the camera still at rest");
+  ok(glance(a) > .3 && glance(a) < .7, `at the end the place held is about halfway to the center of the view (${Math.round(off(a.rest))}px → ${Math.round(off(end))}px)`);
   const all = [...a.forward.f, ...a.back.f];
   ok(Math.max(...all.map((x) => x.mis)) < .05 && Math.max(...all.map((x) => x.mm)) < .001, `through every frame the DOM cards stay on the Babylon table (${Math.max(...all.map((x) => x.mis)).toFixed(4)}px; ${all.length} frames)`);
   ok(Math.abs(a.release.at - a.back.up) < 60 && a.release.t === 1, `let go, it turns back at once (${Math.round(a.release.at - a.back.up)} ms after the button came up)`);
@@ -296,7 +318,8 @@ try {
   const b = await look(close_);
   ok(b.start.r < .3 && b.start.ms < 400 && b.start.ms < a.start.ms - 200, `a place near the centerline is a shorter motion (${Math.round(b.start.ms)} ms, r ${b.start.r.toFixed(2)}, against ${a.start.ms} ms)`);
   ok(onTime(b) && backOnTime(b), "and keeps its own time there and back");
-  ok(off(b.reached) < off(b.moving[0]) && (off(b.moving[0]) < 20 || (glance(b) > .3 && glance(b) < .7)), `ending with that place about halfway to the center of the view (${Math.round(off(b.moving[0]))}px → ${Math.round(off(b.reached))}px)`);
+  ok(b.rest && b0rest(b), "the frame the near look began in is recorded, the camera still at rest");
+  ok(off(b.reached) < off(b.rest) && (off(b.rest) < 20 || (glance(b) > .3 && glance(b) < .7)), `ending with that place about halfway to the center of the view (${Math.round(off(b.rest))}px → ${Math.round(off(b.reached))}px)`);
   ok(same(b.last, atRest), "and it too comes back exactly");
   /* UP, THEN OVER, THEN CLOSER (Rob, Oct 26), from the motion itself (CrankStage.headPose), not from how many frames this
      runner draws: the eye goes up first, straight up and without turning to look, and the rise is given back by the end. */
@@ -339,11 +362,9 @@ try {
   const home2 = await diag(page);
   ok(same({position: home2.camera.position, rotation: home2.camera.rotation}, atRest), "let go turned away, it comes home exactly");
   /* Let go partway: backward from there, in the time it took to get there. */
-  /* Let go partway: on a slow runner a frame can come 250 ms and more after the last, and the whole 0.65 s motion can end
-     between the test seeing t >= .3 and the button coming up -- so the look is tried again, up to four times, until the
-     release lands partway. Each try is a whole look, back to rest. */
-  let c = await look(far, {release: "half"});
-  for (let i = 0; i < 3 && !(c.release && c.release.t < 1); i++) c = await look(far, {release: "half"});
+  /* Let go partway: released in the frame that sees t >= .5 (look(), above), so it lands partway on the first try; the four
+     tries it had, while the release raced the motion, are gone (ROB-395). */
+  const c = await look(far, {release: "half"});
   ok(c.release.t >= .3 && c.release.t < 1, `let go partway (at ${c.release.t.toFixed(2)})`);
   ok(c.turned.length >= 2 && backOnTime(c), `it comes back from where it was, not from the end: ${Math.round(c.release.t * 650)} ms`);
   ok(same(c.last, atRest), "to exactly the resting camera");
