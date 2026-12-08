@@ -72,6 +72,13 @@ try {
   await page.locator(".cm-chains-pick").selectOption(untap.value);
   await page.locator(".cm-chains-label.is-return").first().waitFor();
   ok(await page.locator(".cm-chains-label.is-return", {hasText: "untaps · closed loop, not verified"}).count() >= 1, "CAN-7: the Thornbite Staff loop back reads 'untaps · closed loop, not verified'");
+  /* Rob, 2026-12-08: loop backs inside one lane are hooks on its left side, not lines over the top. */
+  const returns = await page.$$eval(".cm-chains-return[data-from]", (ps) => ps.map((p) => {
+    const lane = (id) => document.querySelector(`.cm-chains-tile[data-chain-node="${CSS.escape(id)}"]`).style.left;
+    return {hook: p.classList.contains("is-hook"), same: lane(p.dataset.from) === lane(p.dataset.to)};
+  }));
+  ok(returns.some((r) => r.hook), "CAN-7: D6's Untap chain draws loop backs as hooks");
+  ok(returns.every((r) => r.hook === r.same), "CAN-7: a loop back inside one lane is a hook beside it; one between lanes goes over the top");
   await page.locator(".cm-chains-pick").selectOption("");
   eq(await page.locator(".cm-chains-tile").count(), 0, "CAN-2: no chain, an empty canvas");
   await page.locator(".cm-chains-pick").selectOption(untap.value);
