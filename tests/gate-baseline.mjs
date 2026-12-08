@@ -102,8 +102,12 @@ const committed = readBaseline();
 const bad = validateBaseline(committed, {suiteExists: (s) => existsSync(new URL("../" + s, import.meta.url))});
 eq(bad, [], "the committed baseline passes every rule above");
 /* Changed on purpose (ROB-394, 2026-11-20): twelve entries fixed on Actions and removed, two flakes added; the floor follows what is
-   listed, so emptying the file by accident still fails. Lower it only with the comparator's FIXED list in the same change. */
-ok(committed.entries.length >= 8, `the committed baseline lists ${committed.entries.length} suites; an emptied file must fail (floor 8)`);
+   listed, so emptying the file by accident still fails. Lower it only with the comparator's FIXED list in the same change.
+   Changed on purpose (ROB-381, ROB-382, 2026-12-08), from 8 to 4: the comparator calls table-camera-layout and table-shared-shell
+   FIXED on a clean container run (`node tools/gate-compare.mjs --failed "" --env container` against main's file); two flakes,
+   which the comparator never calls FIXED, are removed on the Actions record instead: neither failed in any of about 100 Tests
+   runs since 2026-11-20. */
+ok(committed.entries.length >= 4, `the committed baseline lists ${committed.entries.length} suites; an emptied file must fail (floor 4)`);
 ok(committed.entries.every((e) => CATEGORIES.includes(e.category)), "every committed category is a known one");
 ok(typeof committed.basis === "string" && committed.basis.length > 40, "the file says what it was measured on and how sure that is");
 /* The comparator reads the committed file: dropping one entry turns that suite's failure into a NEW one. */
