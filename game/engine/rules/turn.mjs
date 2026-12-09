@@ -48,7 +48,7 @@ import {mulliganChoice, resolveMulligan} from "./mulligan.mjs";
 import {answerResolution, answerDeparted, resolutionChoice, runResolution} from "../script/resolution.mjs";
 import {finishResolving} from "./stack.mjs";
 import {priorityOrder} from "./priority.mjs";
-import {playerRuleChanged, untapsDuringOthers, ruleChanged, drawForbidden, emptyDrawWins, playerStatics} from "./statics.mjs";
+import {playerRuleChanged, untapsDuringOthers, ruleChanged, drawForbidden, emptyDrawWins, playerStatics, drawsMore} from "./statics.mjs";
 import {emptyRestricted, colorlessPool} from "./restricted-mana.mjs";
 import {lastingRestricted} from "./restricted-mana.mjs";
 import {endCopies, phaseIn, endControlChange, nextRecord} from "../script/effects/permanents.mjs";
@@ -218,7 +218,7 @@ function stepDrawReplaced(state, player, events) {
   if (next) state.awaiting = {kind: "replaced-draw", ...next};
   return true;
 }
-export function draw(state, player, events) {
+export function draw(state, player, events, replaced = []) {
   /* A draw the player can't make (Narset, Parter of Veils: one drawn already this turn; rules/statics.mjs) is not made --
      nor is it a draw from an empty library (CR 101.2, 121.2b). */
   if (drawForbidden(state, player)) return null;
@@ -226,6 +226,15 @@ export function draw(state, player, events) {
      beat holds it (`replaced-draw`; script/effects/zones.mjs, beginReplacedDraw) -- one at a time: a second draw while a
      question is open is drawn. */
   if (stepDrawReplaced(state, player, events)) return null;
+  /* "IF YOU WOULD DRAW A CARD, DRAW TWO CARDS INSTEAD" (Thought Reflection; ROB-629; CR 614.11a, 614.5): the draw step's draw
+     is replaced as an effect's is (script/effects/zones.mjs, drawOne) -- each `draws-more` not yet applied to this draw makes
+     it that many, each of them a draw the others may still replace. Teferi's Ageless Insight's `exceptFirstInDrawStep` is
+     read by drawsMore itself, so the step's first card stays one card for it. */
+  const more = drawsMore(state, player).find((m) => !replaced.includes(m.key));
+  if (more) {
+    for (let i = 0; i < more.count; i += 1) draw(state, player, events, [...replaced, more.key]);
+    return null;
+  }
   const library = cardsIn(state, "library", player);
   if (library.length === 0) {
     /* "You win the game instead" (Laboratory Maniac; CR 614.11, 121.6a): replaced, and no draw from an empty library

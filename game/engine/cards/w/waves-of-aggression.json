@@ -1,0 +1,54 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Waves of Aggression",
+    "oracleId": "10991b1a-7dd3-4fbf-a4c8-200dc62fc605",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{R/W}{R/W}",
+    "colors": [
+      "R",
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "effects": [
+        {
+          "effect": "untapAll",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "attackedThisTurn": true
+          }
+        },
+        {
+          "effect": "addPhase",
+          "phases": [
+            "combat",
+            "main"
+          ]
+        }
+      ],
+      "text": "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase."
+    },
+    {
+      "kind": "keyword",
+      "keyword": "retrace",
+      "text": "Retrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)"
+    }
+  ]
+}
