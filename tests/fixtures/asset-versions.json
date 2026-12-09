@@ -90,8 +90,8 @@
       "sha": "b4cc36093b2df3e8"
     },
     "card-catalog.js": {
-      "version": 26,
-      "sha": "e78fb490ade5a665"
+      "version": 27,
+      "sha": "e6761e54873e5976"
     },
     "card-classify.js": {
       "version": 10,
@@ -154,8 +154,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 791,
-      "sha": "e2ddacde47b8e408"
+      "version": 792,
+      "sha": "4f671f8ca8ba6931"
     },
     "crankmagic-assets.js": {
       "version": 44,
@@ -366,8 +366,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 774,
-      "sha": "f5b6024f3fdaac92"
+      "version": 775,
+      "sha": "76e573818a087cb9"
     },
     "crankmagic-table.js": {
       "version": 60,
@@ -514,8 +514,8 @@
       "sha": "cd1057e88664be7c"
     },
     "scryfall-client.js": {
-      "version": 13,
-      "sha": "2a131e6f69169f34"
+      "version": 14,
+      "sha": "aeab9f1a4f12c761"
     },
     "shop-export.js": {
       "version": 1,
