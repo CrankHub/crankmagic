@@ -217,7 +217,7 @@
     async function cheapest(c,{signal}={}){
       if(!c||!options.client?.search)return c;
       try{
-        const prints=await options.client.search(`!"${c.name}" game:paper`,{unique:'prints',order:'usd',direction:'asc',maxPages:1,signal});
+        const prints=await options.client.search(`!"${c.name}" game:paper -is:playtest`,{unique:'prints',order:'usd',direction:'asc',maxPages:1,signal});
         const priced=(prints||[]).filter(p=>Number(p.price)>0&&folded(p.name)===folded(c.name)).sort((a,b)=>a.price-b.price);
         if(!priced.length)return c;
         const low=priced[0];
