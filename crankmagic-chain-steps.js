@@ -70,6 +70,12 @@
     return true;
   }
   const fitsCard = (sel, card, ctx) => card.faces.some((f) => fits(sel, {...f, card}, ctx));
+  /* The face a selector reaches (an Equipment reaches Reflection of Kiki-Jiki, not the Saga),
+     and that face's own name. */
+  const faceIdx = (card, sel) => Math.max(0, card.faces.findIndex((f) => fits(sel, {...f, card})));
+  const faceName = (card, i) => (card.faces.length > 1 && String(card.name).split(" // ")[i || 0]) || card.name;
+  const holderName = (u) => faceName(u.holder, u.face);
+  const srcName = (u) => (u.how ? u.src.name : faceName(u.src, u.act.f || 0));
 
   /* The deck's cards, each with its acts; granted acts are placed on every card they could be
      granted to (Thornbite Staff's untap on each creature it could equip). */
@@ -80,13 +86,13 @@
     for (const src of cards) {
       (src.acts || []).forEach((act, i) => {
         if (act.g) {
-          for (const w of cards) if (w !== src && fitsCard(act.g, w)) units.push({key: `${src.id}#${i}@${w.id}`, src, holder: w, act, how: act.gv || "equip"});
-        } else units.push({key: `${src.id}#${i}`, src, holder: src, act, how: null});
+          for (const w of cards) if (w !== src && fitsCard(act.g, w)) units.push({key: `${src.id}#${i}@${w.id}`, src, holder: w, act, how: act.gv || "equip", face: faceIdx(w, act.g)});
+        } else units.push({key: `${src.id}#${i}`, src, holder: src, act, how: null, face: act.f || 0});
       });
       /* The game's own actions a pass can start from: casting the card, or playing it as the
          turn's land. Neither repeats, so neither starts a loop. */
-      if (src.faces.some((f) => f.types.includes("Land"))) units.push({key: `${src.id}#play`, src, holder: src, act: {k: "l", x: `Play ${src.name} as your land for the turn.`, o: [{ev: "self-enters"}], sorc: 1}, how: null});
-      else if (src.scripted) units.push({key: `${src.id}#cast`, src, holder: src, act: {k: "c", x: `Cast ${src.name}.`, o: [{ev: "self-cast"}]}, how: null});
+      if (src.faces.some((f) => f.types.includes("Land"))) units.push({key: `${src.id}#play`, src, holder: src, act: {k: "l", x: `Play ${src.name} as your land for the turn.`, o: [{ev: "self-enters"}], sorc: 1}, how: null, face: 0});
+      else if (src.scripted) units.push({key: `${src.id}#cast`, src, holder: src, act: {k: "c", x: `Cast ${src.name}.`, o: [{ev: "self-cast"}]}, how: null, face: 0});
     }
     return {cards, units};
   }
@@ -316,13 +322,13 @@
       const lead = ordered[0];
       return {
         n: i + 1,
-        card: lead.u.src.id, name: lead.u.src.name, holder: lead.u.holder.id, holderName: lead.u.holder.name,
+        card: lead.u.src.id, name: srcName(lead.u), holder: lead.u.holder.id, holderName: holderName(lead.u),
         text: lead.u.act.x || "", ...kindOf(lead.u, lead.took),
-        copies: (lead.made || []).filter((m) => m.copy || m.blink).map((m) => m.card.name).filter((v, j, arr) => arr.indexOf(v) === j),
+        copies: (lead.made || []).filter((m) => m.copy || m.blink).map((m) => faceName(m.card, m.face)).filter((v, j, arr) => arr.indexOf(v) === j),
         wearers: kind === "loop" ? (lead.wearers || []).filter((w) => w !== lead.u.holder).map((w) => w.name) : [],
         /* Each other card once: casting a card and its ability are the same card here. */
         alts: ordered.slice(1).filter((s, j, all) => !(s.u.src === lead.u.src && s.u.holder === lead.u.holder) && all.findIndex((t) => t.u.src === s.u.src && t.u.holder === s.u.holder) === j)
-          .map((s) => ({card: s.u.src.id, name: s.u.src.name, holder: s.u.holder.id, holderName: s.u.holder.name, text: s.u.act.x || ""})),
+          .map((s) => ({card: s.u.src.id, name: srcName(s.u), holder: s.u.holder.id, holderName: holderName(s.u), text: s.u.act.x || "", mana: (s.u.act.c && s.u.act.c.mana) || null})),
         uses: lead.took ? lead.took.use.ev : null
       };
     });
@@ -334,16 +340,23 @@
       if (u.how && !seen.has(u.key)) {
         seen.add(u.key);
         const more = kind === "loop" ? (s.wearers || []).filter((w) => w !== u.holder) : [];
-        start.push(`${u.src.name} ${HOW[u.how] || "is attached to"} ${u.holder.name}${more.length ? ` (or another: ${othersOf(more)})` : ""}.`);
-        if (u.how === "equip") turn.push("MAIN1");
+        /* Thornbite Staff attaches itself to a Shaman as it enters: no Equip is paid. */
+        const free = u.how === "equip" && (u.src.acts || []).find((a) => a.att && fits(a.att, {...u.holder.faces[u.face], card: u.holder}));
+        start.push(`${u.src.name} ${HOW[u.how] || "is attached to"} ${holderName(u)}${more.length ? ` (or another: ${othersOf(more)})` : ""}${free ? `, at no cost if it is out first: "${String(free.x).replace(/\.$/, "")}."` : "."}`);
+        if (u.how === "equip" && !free) turn.push("MAIN1");
       }
       else if (u.act.k !== "s" && !seen.has(u.src.id)) { seen.add(u.src.id); }
     }
-    const onField = [...new Set(group.map((alts) => orderAlts(alts)[0].u).filter((u) => !["s", "c", "l"].includes(u.act.k)).map((u) => u.src.name))];
+    const leads = group.map((alts) => orderAlts(alts)[0].u);
+    const onField = [...new Set(leads.filter((u) => !["s", "c", "l"].includes(u.act.k)).flatMap((u) => [srcName(u), holderName(u)]))];
     start.unshift(`On the battlefield: ${onField.join(", ")}.`);
+    /* A back face is there only once the card has transformed (Fable's chapter III). */
+    for (const card of [...new Set(leads.flatMap((u) => [u.face > 0 ? u.holder : null, !u.how && (u.act.f || 0) > 0 ? u.src : null]).filter(Boolean))]) {
+      start.splice(1, 0, `${faceName(card, 0)} has transformed into ${faceName(card, 1)}.`);
+    }
     const spells = group.map((alts) => orderAlts(alts)[0].u).filter((u) => ["s", "c", "l"].includes(u.act.k)).map((u) => u.src.name);
     if (spells.length) start.push(`In hand: ${spells.join(", ")}.`);
-    if (first.act.c && first.act.c.tap && first.holder.faces.some((f) => f.types.includes("Creature"))) start.push(`${first.holder.name} untapped, and able to tap: under your control since your turn began, or with haste.`);
+    if (first.act.c && first.act.c.tap && first.holder.faces.some((f) => f.types.includes("Creature"))) start.push(`${holderName(first)} untapped, and able to tap: under your control since your turn began, or with haste.`);
     if (first.act.sorc) turn.push("MAIN1");
     if (first.act.c && first.act.c.sac && first.act.c.sac !== "self") start.push(`Something to sacrifice for the first pass (${[...(first.act.c.sac.types || []), ...(first.act.c.sac.subtypes || [])].join(" ") || "a permanent"}${(first.act.c.sac.nonTypes || []).length ? `, not ${first.act.c.sac.nonTypes.join(" or ")}` : ""}).`);
     const costs = [];
@@ -354,10 +367,14 @@
     const end = {left: [], stops: []};
     if (made.length) end.left.push(`${kind === "loop" ? "Each pass makes" : "It makes"} ${[...new Set(made)].join(" and ")}${group.some((alts) => orderAlts(alts)[0].took && orderAlts(alts)[0].took.sac) ? " and spends one" : ""}.`);
     if (ends) end.left.push("The copies leave at the next end step.");
+    /* A card folded in as "Or" can cost what the drawn one doesn't (Reflection of Kiki-Jiki's {1}). */
+    const altCosts = [...new Set(steps.flatMap((st) => st.alts.filter((a) => a.mana).map((a) => `${a.mana} for ${a.name}`)))];
+    const altLine = altCosts.length ? `With a card from "Or" in a step instead, ${kind === "loop" ? "each pass also costs" : "it also costs"} ${altCosts.join(", ")}.` : null;
     if (kind === "loop") {
       if (costs.length) end.stops.push(`Each pass costs ${costs.join(", ")}. It stops when you can no longer pay.`);
       else if (!first.act.c || !first.act.c.tap) end.stops.push("Each pass makes mana again; the engine does not count whether it makes enough.");
-      else end.stops.push("You choose when to stop: nothing outside the loop is spent.");
+      else end.stops.push(`You choose when to stop: nothing outside the loop is spent${altLine ? " with the cards drawn here" : ""}.`);
+      if (altLine) end.stops.push(altLine);
     } else {
       const last = group[group.length - 1];
       const lastLead = orderAlts(group[group.length - 1])[0];
@@ -367,10 +384,11 @@
         const sac = tapper.act.c.sac && tapper.act.c.sac !== "self" ? tapper.act.c.sac : null;
         end.stops.push(`${again.name} untaps and can go again${sac ? `, if you have another ${[...(sac.types || []), ...(sac.subtypes || [])].join(" ").toLowerCase() || "permanent"} to sacrifice: nothing in this chain makes one` : ""}.`);
       } else end.stops.push(`The chain ends here: nothing in the deck starts from what step ${group.length} does.`);
-      if (first.act.c && first.act.c.tap && !tapper) end.stops.push(`${first.holder.name} taps, so it runs once a turn unless something untaps it.`);
+      if (first.act.c && first.act.c.tap && !tapper) end.stops.push(`${holderName(first)} taps, so it runs once a turn unless something untaps it.`);
       if (first.act.k === "c") end.stops.push(`Casting ${first.src.name} spends the card: it runs once.`);
       if (first.act.k === "l") end.stops.push("You play one land a turn: it runs once a turn.");
       if (costs.length) end.stops.push(`It costs ${costs.join(", ")}.`);
+      if (altLine) end.stops.push(altLine);
       void last;
     }
     /* What else triggers on a step, off the line (Impact Tremors when the Goblins enter). */
@@ -397,7 +415,7 @@
     for (const u of deck.units) {
       if (!u.act.on || u.act.on.ev !== "phase") continue;
       if ((u.act.o || []).some((o) => o.ev === "untap") && flatOut(u, deck, firstHolder).some((m) => m.ev === "untap" && m.card === firstHolder)) {
-        out.push({card: u.src.id, name: u.src.name, when: phaseName(u.act.on.phase), text: u.act.x || "", how: u.how ? `${u.src.name} ${HOW[u.how]} ${u.holder.name}` : null});
+        out.push({card: u.src.id, name: u.src.name, when: phaseName(u.act.on.phase), text: u.act.x || "", how: u.how ? `${u.src.name} ${HOW[u.how]} ${holderName(u)}` : null});
       }
     }
     return out;

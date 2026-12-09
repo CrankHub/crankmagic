@@ -189,7 +189,7 @@ function actsOf(d) {
     if (!k) return;
     const targets = Array.isArray(a.targets) ? a.targets : outer || [];
     const out = [], c = {};
-    let chosen = null, ends = false;
+    let chosen = null, ends = false, att = null;
     for (const atom of [].concat(a.cost || [])) {
       if (!atom || typeof atom !== "object") continue;
       if (atom.atom === "{T}") c.tap = 1;
@@ -232,6 +232,9 @@ function actsOf(d) {
         else if (f === "draw") out.push({ev: "draw"});
         else if (f === "gainLife") out.push({ev: "lifegain"});
         else if (f === "putCounter" || f === "putCounterAll" || f === "proliferate") out.push({ev: "counter"});
+        /* "Whenever a Shaman creature enters, you may attach this Equipment to it" (Thornbite
+           Staff): the creatures it attaches to for free, so no Equip is paid. Not a step. */
+        else if (f === "attach" && k === "t") att = resolve(e, e.targets, ctx);
         for (const key of ["effects", "then", "else"]) if (Array.isArray(e[key])) visit(e[key], ctx);
         for (const key of ["options", "modes", "choices"]) if (Array.isArray(e[key])) for (const o of e[key]) {
           if (o && Array.isArray(o.effects)) visit(o.effects, Array.isArray(o.targets) ? o.targets : ctx);
@@ -268,6 +271,7 @@ function actsOf(d) {
     if (o.length) act.o = o;
     if (a.timing === "sorcery" || a.equip) act.sorc = 1;
     if (ends) act.ends = 1;
+    if (att && typeof att === "object") act.att = att;
     /* "This ability triggers only once each turn" (Oni-Cult Anvil): never a step a loop repeats. */
     if (a.limit || a.onlyOnce) act.once = 1;
     acts.push(act);

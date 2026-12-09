@@ -93,6 +93,7 @@ for (const [id, d] of decks) {
   ok(x.start.some((l) => /Krenko, Mob Boss untapped/.test(l)), "and that Krenko starts untapped, able to tap");
   eq(x.turn, ["Main phase"], "a turn step only where a card names one: Equip is sorcery speed");
   ok(x.end.stops.some((l) => /You choose when to stop/.test(l)), "the End: nothing outside the loop is spent, so you choose when to stop");
+  ok(x.end.stops.some((l) => /{R} for Barrage of Expendables/.test(l)), "the End: Barrage of Expendables, folded in, would cost {R} a pass");
   ok(x.end.left.some((l) => /Goblin tokens and spends one/.test(l)), "the End: each pass makes Goblins and spends one");
   for (const n of ["Impact Tremors", "Purphoros, God of the Forge"]) ok(x.steps[0].also.some((a) => a.name === n), `the Goblins entering also trigger ${n}`);
   ok(x.steps[1].also.some((a) => a.name === "Rundvelt Hordemaster"), "the Goblin dying also triggers Rundvelt Hordemaster");
@@ -107,7 +108,20 @@ for (const [id, d] of decks) {
   eq(r.kind, "loop", "D6 Copy: a loop");
   for (const x of r.readings) for (const s of x.steps) ok(!/^I — /.test(s.text), "no step is Fable's chapter I: a copy of the Reflection is the creature face");
   const kiki = r.readings.find((x) => x.steps[0].name === "Kiki-Jiki, Mirror Breaker");
-  if (kiki) ok(kiki.steps[0].copies.every((n) => n !== "Krenko, Mob Boss"), "Kiki-Jiki copies only nonlegendary creatures"); }
+  if (kiki) ok(kiki.steps[0].copies.every((n) => n !== "Krenko, Mob Boss"), "Kiki-Jiki copies only nonlegendary creatures");
+  /* Rob, 2026-12-09, reading the cards against the view: the Staff equips the creature face; a
+     Shaman gets it for free; an "Or" card that costs mana says so. */
+  const twin = r.readings.find((x) => x.steps[0].name === "Splinter Twin");
+  ok(twin, "D6 Copy: Splinter Twin's way");
+  eq(twin.steps.map((s) => s.holderName), ["Reflection of Kiki-Jiki", "Goblin Bombardment", "Reflection of Kiki-Jiki"], "the Aura and the Equipment are on Reflection of Kiki-Jiki, the creature face, never the Saga");
+  ok(!JSON.stringify(r.readings).includes("equips Fable"), "nothing equips Fable of the Mirror-Breaker");
+  ok(twin.start.includes("Fable of the Mirror-Breaker has transformed into Reflection of Kiki-Jiki."), "the Start says Fable has transformed");
+  ok(twin.start.some((l) => l.startsWith("Thornbite Staff equips Reflection of Kiki-Jiki, at no cost if it is out first: \"Whenever a Shaman creature enters, you may attach this Equipment to it.\"")), "the Staff attaches to the Reflection, a Shaman, for free");
+  eq(twin.turn, [], "so no Equip and no Main phase");
+  eq(twin.steps[0].alts.map((a) => [a.name, a.mana]), [["Reflection of Kiki-Jiki", "{1}"]], "the Reflection's own copy ability folds into step 1, with its {1}");
+  ok(twin.end.stops.includes("You choose when to stop: nothing outside the loop is spent with the cards drawn here."), "nothing is spent with Splinter Twin");
+  ok(twin.end.stops.some((l) => l.startsWith("With a card from \"Or\" in a step instead, each pass also costs {1} for Reflection of Kiki-Jiki")), "and the End says what the Reflection's way costs");
+  if (kiki) ok(kiki.start.some((l) => l.startsWith("Thornbite Staff equips Kiki-Jiki, Mirror Breaker, at no cost")) && !kiki.turn.length, "Kiki-Jiki is a Shaman too: the Staff attaches for free"); }
 
 /* ONCE A TURN NEVER LOOPS: Oni-Cult Anvil "triggers only once each turn". */
 for (const [id, d] of decks) for (const p of d.loops.found) ok(!p.some((x) => x.u.act.once), `${id}: no loop repeats a once-a-turn ability`);
