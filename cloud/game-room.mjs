@@ -72,6 +72,21 @@ const MATCH_KEY = "room-match";
    6.7 s at 100 -- about 17 s on the slowest machine measured, which runs these games about 2.6 times slower
    (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner. */
 export const SLICE_STEPS = 100;
+/* A SLICE THAT FAILED (ROB-575, Rob 2026-12-03: "I often get kicked out of game and told it was a cloud problem"). The AI
+   seats' play is deterministic, so a slice that failed fails again where it failed, from the same save -- and an alarm that
+   throws is retried by the platform six times and then never again, the AI seats stopped for good with nobody told. So the
+   table's alarm catches it: the room reopened from its last save (what the slice changed was never saved), the next try in a
+   smaller slice (FAILED_SLICE_STEPS, by failures so far) after a wait that doubles (SLICE_RETRY_MS), the players told at the
+   TELL_AFTER-th failure, and at the HALT_AFTER-th the AI seats stopped (room.halt), so the people at the table can end the
+   game -- which is refused while the AI seats play on. A platform retry (`retryCount`: the object reset mid-slice, its CPU
+   spent) counts as a failure too: the object never got to catch it. */
+export const FAILED_SLICE_STEPS = [SLICE_STEPS, 25, 5, 1];
+export const SLICE_RETRY_MS = (failures) => Math.min(5 * 60000, 2000 * 2 ** failures);
+export const TELL_AFTER = 2, HALT_AFTER = 6;
+const FAILURES_KEY = "slice-failures";
+/* What a player reads at the table: the room's words for it (cloud/game-room.mjs, playOn). */
+const SLICE_TOLD = "The AI players hit a problem on this turn. The table is trying again; the game is as it was before their turn.";
+const SLICE_HALTED = "The AI players could not go on from here, so they stopped. The game is as it was saved: end it with End game in Settings, or leave the table.";
 /* The LLM seat's decisions one alarm answers before it comes back for the rest, and the game's own cap, in cents, when
    AI_CAP_PILOT_GAME_CENTS is not set (Rob, 2026-10-10: "0.25 per game is good"). */
 export const AGENT_TURNS = 8;
@@ -437,17 +452,65 @@ export class GameTable extends GameRoom {
     return send({type: "refused", status: 403, error: "A spectator watches; it does not play."});
   }
 
-  /** Set the one alarm to whichever clock runs out first, or clear it. */
+  /** Set the one alarm to whichever clock runs out first, or clear it -- and not before a failed slice's wait is over
+      (playOn): the AI seats' next slice is due at once, and would only fail again at once. A dropped player's clock waits
+      with it, five minutes at most. */
   async schedule() {
-    const next = await this.table.nextAlarm(this.now());
+    let next = await this.table.nextAlarm(this.now());
+    const failed = next === null ? null : await this.ctx.storage.get(FAILURES_KEY);
+    if (failed) next = Math.max(next, failed.retryAt);
     if (next === null) await this.ctx.storage.deleteAlarm(); else await this.ctx.storage.setAlarm(next);
+  }
+
+  /** The AI seats' next slice, if they are playing on, with a failed one caught (FAILED_SLICE_STEPS and what follows). The
+      room as the alarm goes on with. */
+  async playOn(retryCount = 0) {
+    const failed = await this.ctx.storage.get(FAILURES_KEY);
+    const failures = Math.max(failed?.count ?? 0, retryCount);
+    if (failures > 0) this.table.forgetRoom({steps: FAILED_SLICE_STEPS[Math.min(failures, FAILED_SLICE_STEPS.length - 1)]});
+    const room = await this.load();
+    if (!room || !room.continuing) return room;
+    if (failed && retryCount === 0 && this.now() < failed.retryAt) return room;
+    try {
+      await room.resume();
+    } catch (error) {
+      /* What the slice changed before it threw was never saved: the room in memory is not the game any more. */
+      this.table.forgetRoom();
+      const count = failures + 1;
+      /* The operator's line (docs/ops.md; cloud/worker.mjs opsLine): the error's name and where, never its message, which
+         can name a card in a hand. */
+      console.error({ops: "slice-failed", failures: count, retryCount, error: error?.name || typeof error,
+        at: String(error?.stack || "").split("\n").slice(1, 4).map((l) => l.trim()).join(" | ")});
+      const again = await this.load();
+      if (count >= HALT_AFTER) {
+        await this.ctx.storage.delete(FAILURES_KEY);
+        this.table.forgetRoom({steps: this.slice});
+        await again?.halt(SLICE_HALTED);
+        this.tell(SLICE_HALTED);
+        return await this.load();
+      }
+      await this.ctx.storage.put(FAILURES_KEY, {count, retryAt: this.now() + SLICE_RETRY_MS(count)});
+      if (count === TELL_AFTER) this.tell(SLICE_TOLD);
+      return again;
+    }
+    /* Played on: back to the whole slice. */
+    if (failures > 0) {
+      await this.ctx.storage.delete(FAILURES_KEY);
+      this.table.forgetRoom({steps: this.slice});
+      return await this.load();
+    }
+    return room;
+  }
+
+  /** Every seat at the table told something, as a refusal is (the board shows it as a notice): nothing about the game changes. */
+  tell(error) {
+    for (const socket of this.ctx.getWebSockets()) {try {socket.send(JSON.stringify({type: "refused", error}));} catch {}}
   }
 
   /** The countdown's end, a dropped player's time running out, or the AI seats' next slice. Whatever has not run out
       waits for the next alarm. */
-  async alarm() {
-    const room = await this.load();
-    if (room && room.continuing) await room.resume();
+  async alarm(alarmInfo) {
+    const room = await this.playOn(alarmInfo?.retryCount ?? 0);
     await this.table.tick(this.now());
     await this.agentTurns(await this.load());
     await this.schedule();

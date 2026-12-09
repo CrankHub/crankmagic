@@ -134,6 +134,8 @@ export function attach(state, params, context) {
      Enchant, or the one creature an Animate Dead may still enchant (`enchantOnly`), as rules/sba.mjs reads them. */
   if (source.enchant && params.enchants !== true && !(source.enchantOnly !== undefined ? source.enchantOnly === hostId
     : compileSelector({...source.enchant, what: "permanent"})(state, hostId, {controller: controllerOf(state, sourceId), source: sourceId}))) return events;
+  /* Or an enchantment that became an Aura (Necromancy; rules wave RW-6, ROB-597): the one creature it may enchant alone. */
+  if (!source.enchant && source.enchantOnly !== undefined && params.enchants !== true && source.enchantOnly !== hostId) return events;
   /* Protection (CR 702.16c-d): not equipped or enchanted by a permanent with the quality -- it does not move. */
   if (protectedFrom(state, {card: hostId}, sourceId)) return events;
   const before = source.attachedTo !== null && source.attachedTo !== undefined ? state.objects[source.attachedTo] : null;

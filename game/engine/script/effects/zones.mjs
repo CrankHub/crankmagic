@@ -154,6 +154,11 @@ export function moveOne(state, id, to, events, {owner = null, controller = null,
   /* "If it entered from your library" (Fblthp, the Lost): where the permanent came from, and whose library that was --
      read by the condition `cameFrom` (script/condition.mjs). A library only; rules/stack.mjs records a cast from one. */
   if (destination === "battlefield" && from === "library" && state.objects[moved]) state.objects[moved].cameFrom = {zone: "library", owner: object.zonePlayer ?? object.owner};
+  /* "IF IT WASN'T PUT ONTO THE BATTLEFIELD WITH THIS ABILITY" (Kodama of the East Tree; rules wave RW-5, ROB-612; CR 603.6a): a
+     permanent put onto the battlefield as an ability resolves records which ability -- its source object and id (rules/stack.mjs)
+     -- read by the condition `enteredWithThisAbility` (script/condition.mjs). A new object, so a permanent that leaves and
+     returns has the record of its new arrival only (CR 400.7). */
+  if (destination === "battlefield" && state.resolving?.context?.ability && state.objects[moved]) state.objects[moved].enteredWith = {...state.resolving.context.ability};
   if (hosts) enchantOnArrival(state, moved, hosts, state.objects[moved].controller);
   if (entering) {
     /* Tapped by its own "enters tapped", or by the effect that put it there ("onto the battlefield tapped"): before the

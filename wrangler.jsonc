@@ -1,7 +1,7 @@
 {
   "name": "crankmagic-staging",
   "main": "cloud/play-worker.mjs",
-  "compatibility_date": "2026-12-07",
+  "compatibility_date": "2026-12-09",
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
@@ -87,5 +87,8 @@
         "GameTable"
       ]
     }
-  ]
+  ],
+  "limits": {
+    "cpu_ms": 300000
+  }
 }

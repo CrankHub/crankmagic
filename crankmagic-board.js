@@ -2603,11 +2603,16 @@ globalThis.CrankBoard = Object.seal({
   /* The peek follows the pointer: it is put away when the pointer leaves the card -- and, since a card redrawn or moved
      away from under a still pointer never says it was left (Rob, 2026-10-09: ending the game left a Plains shown large,
      "I couldn't click off of it"), by any press or Escape; and the board redrawn while it waits to show, it shows only if
-     a card of that id is still under the pointer (`stillUnder`). */
-  let peekTimer = null, peekId = null, pointerAt = null;
+     a card of that id is still under the pointer (`stillUnder`). A redraw under a still pointer (a notice that times out, a frame
+     from the room) puts a new card under it, which says it was entered: the wait already running for that card or picture is kept
+     (`peekKey`), not started again, or the pop-up came a third of a second late on every redraw and never on a board that keeps
+     redrawing (ROB-581). */
+  let peekTimer = null, peekId = null, peekKey = null, pointerAt = null;
   function peek(el) {
+    if (el && peekTimer && peekKey === `card:${Number(el.dataset.card ?? el.dataset.peekCard)}`) return;
     clearTimeout(peekTimer);
     peekTimer = null;
+    peekKey = null;
     const old = document.getElementById("cm-board-peek");
     if (!el) {peekId = null; if (old) old.remove(); return;}
     /* The hover always shows the card (Rob, 2026-10-25: "Even when an action to decide on a selected card, my on-hover for
@@ -2615,8 +2620,10 @@ globalThis.CrankBoard = Object.seal({
        the inspector too: it had been left out as already shown, and a hover that sometimes does nothing is not one to rely on. */
     const id = el.dataset.card ?? el.dataset.peekCard;
     peekId = Number(id);
+    peekKey = `card:${peekId}`;
     peekTimer = setTimeout(() => {
       peekTimer = null;
+      peekKey = null;
       if (!el.isConnected && !stillUnder(peekId)) {peekId = null; return;}
       const c = findCard(Number(id)) || shownCard(Number(id));
       if (!c || !c.name || !document.getElementById("cm-board")) return;
@@ -2645,10 +2652,20 @@ globalThis.CrankBoard = Object.seal({
   const PICTURE_SKIP = ".cm-board-peek, #cm-stack-peek, #cm-card-inspector, .cm-full-pick, .cm-panel-card, .cm-zoom";
   function peekPicture(img) {
     if (!img) {peek(null); return;}
+    const src = img.getAttribute("src");
+    if (peekTimer && peekKey === `picture:${src}`) return;
     clearTimeout(peekTimer);
+    peekKey = `picture:${src}`;
     peekTimer = setTimeout(() => {
       peekTimer = null;
-      if (!img.isConnected || !document.getElementById("cm-board")) return;
+      peekKey = null;
+      /* Redrawn while it waited: the same picture, if it is still under the pointer. */
+      if (!img.isConnected) {
+        const again = pointerAt && pictureAt(document.elementFromPoint(pointerAt.x, pointerAt.y));
+        if (!again || again.getAttribute("src") !== src || again.closest(PICTURE_SKIP)) return;
+        img = again;
+      }
+      if (!document.getElementById("cm-board")) return;
       const old = document.getElementById("cm-board-peek");
       const div = old || Object.assign(document.createElement("div"), {id: "cm-board-peek", className: "cm-board-peek"});
       div.setAttribute("aria-hidden", "true");
@@ -2669,6 +2686,7 @@ globalThis.CrankBoard = Object.seal({
     if (namedPeek === el && document.getElementById("cm-board-peek")) return;
     namedPeek = el;
     clearTimeout(peekTimer);
+    peekKey = null;
     peekTimer = setTimeout(() => {
       peekTimer = null;
       if (!el.isConnected || !document.getElementById("cm-board") || namedPeek !== el) return;
@@ -2735,8 +2753,8 @@ globalThis.CrankBoard = Object.seal({
   }
   function stillUnder(id) {
     const under = pointerAt && document.elementFromPoint(pointerAt.x, pointerAt.y);
-    const el = under && under.closest && under.closest(".cm-board .cm-bcard[data-card]");
-    return !!el && Number(el.dataset.card) === id && !el.closest(".cm-board-peek");
+    const el = under && under.closest && under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]");
+    return !!el && Number(el.dataset.card ?? el.dataset.peekCard) === id && !el.closest(".cm-board-peek");
   }
   /* A PHONE: the shorter side of the screen at most 500px. One Focused view, native whichever way the phone is held (Linear
      ROB-18; Rob, Oct 18: "Go with ... the upright Focused phone layout"): the rail and Camera along the top, the seats, the
