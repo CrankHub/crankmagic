@@ -142,7 +142,29 @@ for (const [name, f] of Object.entries(priorFacts.cards || {})) {
    by --add), and adds the ones the set does not hold. */
 const latestCommanders = existsSync(path.join(ROOT, "data/precons-latest.json"))
   ? (readData("data/precons-latest.json").decks || []).flatMap((d) => (d.commander || []).map((x) => x.name)).filter(Boolean) : [];
-const wanted = refresh ? [...byName.keys()].concat([...new Set([...toAdd, ...latestCommanders])].filter((n) => !byName.has(n))) : toAdd;
+/* EVERY CARD THE LIBRARY NAMES IS A RECORD (ROB-626, 2026-12-09). The record set is "every card the library names", but a
+   refresh only re-read the records it already held, so a card that entered the library after the record set was first built
+   never got one: 175 of the library's 1,134 names had none, Ghalta the Unstoppable and Ghalta the Immovable (Reality
+   Fracture, Rob's commanders) among them. A refresh now also reads every name the library file holds -- its decks and
+   commanders, the cards in boxes and on the bench, orders, the buy list, what was paid and the upgrade path -- and adds the
+   ones the set lacks. It only reads the library; it never writes it. A name Scryfall does not know is listed under
+   `missing`, never invented. */
+const LIBRARY = "data/live-load.json";
+const libraryNames = (() => {
+  if (!existsSync(path.join(ROOT, LIBRARY))) return [];
+  const live = readData(LIBRARY), names = new Set();
+  const take = (n) => { if (typeof n === "string" && n.trim()) names.add(n.trim()); };
+  const rows = (list) => (Array.isArray(list) ? list : []).forEach((row) => take(Array.isArray(row) ? row[0] : row && (row.name || row.card)));
+  for (const d of live.decks || []) { take(d.commander); rows(Array.isArray(d.cards) ? d.cards : Object.keys(d.cards || {})); }
+  for (const list of Object.values((live.owned && live.owned.inDeck) || {})) rows(list);
+  rows(live.owned && live.owned.bench); rows(live.ordered); rows(live.buy);
+  Object.keys(live.paid || {}).forEach(take);
+  for (const u of live.upgrades || []) { take(u.card); take(u.replaces); }
+  return [...names];
+})();
+const frontFaces = new Set([...byName.keys()].filter((k) => k.includes(" // ")).map((k) => k.split(" // ")[0]));
+const held = (n) => byName.has(n) || frontFaces.has(n);
+const wanted = refresh ? [...byName.keys()].concat([...new Set([...toAdd, ...latestCommanders, ...libraryNames])].filter((n) => !held(n))) : toAdd;
 const fetched = wanted.length ? fetchRecords(wanted) : [];
 if (refresh) console.log(`refreshed ${fetched.length} of ${wanted.length} records from Scryfall`);
 for (const r of fetched) byName.set(r.name, {...(byName.get(r.name) || {}), ...r});
