@@ -4,7 +4,7 @@
  *   1. CAN-1: Chains is a fourth mode beside Navigate, Inspect and Select, hidden until a deck is
  *      picked. With D6 picked it shows; pressed, the chain canvas takes the radial canvas's place.
  *   2. CAN-2: the picker lists the deck's chains by name with a card count, and the largest is
- *      drawn first. "No chain" leaves an empty canvas.
+ *      drawn first, alone (CAN-9). Unpicking every chain leaves an empty canvas.
  *   3. CAN-3 to CAN-7: four lane heads, card tiles with their names, labeled lines and a legend;
  *      "typed from card text, not simulated" stays in view; the words "infinite" and "finite"
  *      are nowhere in the mode.
@@ -13,6 +13,10 @@
  *   6. Phase 3 (ROB-623), Rob's exit test: add a card after Krenko from the list, insert one
  *      on a line, undo one, reload and find the canvas as it was, export the list and the
  *      table, save every canvas card to a new group, and the deck is unchanged throughout.
+ *   7. Phase 4 (ROB-624), Rob's exit test: Untap and Death payoff together, two bands, Krenko
+ *      drawn once; a bridge badge draws its lines and takes them away; Thornbite Staff, in both,
+ *      lights in both; the top card that could follow Krenko carries a Death payoff chip. A
+ *      fifth chain is refused by the picker, a phone keeps two, a reload keeps the chains.
  *   5. Back to Inspect, the radial canvas returns.
  * The geometry itself is tests/crankmagic-chain-canvas.mjs.
  *
@@ -56,14 +60,20 @@ try {
   ok(!(await page.locator("#cm-graph").isVisible()), "the radial canvas steps aside");
   ok(await page.locator("#cm-chain-host").isVisible(), "the chain canvas takes its place");
 
-  /* 2. The picker. */
-  const options = await page.$$eval(".cm-chains-pick option", (os) => os.map((o) => ({value: o.value, text: o.textContent})));
+  /* 2. The picker: a box per chain, up to four on (CAN-9). */
+  const options = await page.$$eval("[data-chain-pick]", (bs) => bs.map((b) => ({value: b.value, text: b.closest("label").textContent.trim()})));
   ok(options.length >= 3, "CAN-2: D6 has chains to pick");
-  eq(options[0].value, "", "CAN-2: the first choice is no chain");
-  ok(options.slice(1).every((o) => / · .+ \(\d+ cards\)$/.test(o.text)), "CAN-2: every chain is named by its type and anchor, with a card count");
-  const sizes = options.slice(1).map((o) => Number(o.text.match(/\((\d+) cards\)$/)[1]));
+  ok(options.every((o) => / · .+ \(\d+ cards\)$/.test(o.text)), "CAN-2: every chain is named by its type and anchor, with a card count");
+  const sizes = options.map((o) => Number(o.text.match(/\((\d+) cards\)$/)[1]));
   eq(sizes, [...sizes].sort((a, b) => b - a), "the chains are listed largest first");
-  eq(await page.locator(".cm-chains-pick").inputValue(), options[1].value, "the largest chain is drawn first");
+  const shownChains = () => page.$$eval("[data-chain-pick]:checked", (bs) => bs.map((b) => b.value));
+  const showChains = async (ids) => {
+    if (!(await page.locator(".cm-chains-pickmenu").evaluate((d) => d.open))) await page.locator(".cm-chains-pick").click();
+    for (const box of await page.locator("[data-chain-pick]:checked").all()) if (!ids.includes(await box.getAttribute("value"))) await box.uncheck();
+    for (const id of ids) await page.locator(`[data-chain-pick][value="${id}"]`).check();
+    await page.locator(".cm-chains-pick").click();
+  };
+  eq(await shownChains(), [options[0].value], "CAN-9: the largest chain is drawn first, alone");
 
   /* 3. What is drawn. */
   eq(await page.$$eval(".cm-chains-lane h3", (hs) => hs.map((h) => h.textContent)), ["Starter", "Engine", "Multiplier", "Payoff"], "CAN-3: four lane heads, left to right");
@@ -75,7 +85,7 @@ try {
   ok(!/\b(in)?finite\b/i.test(words), "LOOP-3: neither 'infinite' nor 'finite' appears in the mode");
   const untap = options.find((o) => o.text.startsWith("Untap · "));
   ok(untap, "D6 has an Untap chain");
-  await page.locator(".cm-chains-pick").selectOption(untap.value);
+  await showChains([untap.value]);
   await page.locator(".cm-chains-label.is-return").first().waitFor();
   ok(await page.locator(".cm-chains-label.is-return", {hasText: "untaps · closed loop, not verified"}).count() >= 1, "CAN-7: the Thornbite Staff loop back reads 'untaps · closed loop, not verified'");
   /* Rob, 2026-12-08: loop backs inside one lane are hooks on its left side, not lines over the top. */
@@ -85,9 +95,12 @@ try {
   }));
   ok(returns.some((r) => r.hook), "CAN-7: D6's Untap chain draws loop backs as hooks");
   ok(returns.every((r) => r.hook === r.same), "CAN-7: a loop back inside one lane is a hook beside it; one between lanes goes over the top");
-  await page.locator(".cm-chains-pick").selectOption("");
+  await page.locator(".cm-chains-pick").click();
+  await page.locator(`[data-chain-pick][value="${untap.value}"]`).uncheck();
   eq(await page.locator(".cm-chains-tile").count(), 0, "CAN-2: no chain, an empty canvas");
-  await page.locator(".cm-chains-pick").selectOption(untap.value);
+  ok(await page.locator(".cm-chains-pickmenu").evaluate((d) => d.open), "CAN-2: and the picker stays open for the next choice");
+  await page.locator(`[data-chain-pick][value="${untap.value}"]`).check();
+  await page.locator(".cm-chains-pick").click();
   await page.locator(".cm-chains-tile").first().waitFor();
 
   /* 4. A tap picks; a drag pans and picks nothing; the wheel zooms; Open is the inspector. */
@@ -195,7 +208,7 @@ try {
   await page.reload();
   await page.locator(".cm-chains-tile").first().waitFor({timeout: 60000});
   ok(page.url().includes("mode=chains"), "OUT-3: the address keeps the Chains mode");
-  eq(await page.locator(".cm-chains-pick").inputValue(), untap.value, "OUT-3: the same chain after a reload");
+  eq(await shownChains(), [untap.value], "OUT-3: the same chain after a reload");
   eq((await shownIds()).sort(), shownBefore, "OUT-3: the same cards after a reload, the added one included");
 
   /* OUT-2: the plain list and the table. */
@@ -229,6 +242,63 @@ try {
   ok(group.entries.every((x) => !("chain" in x)), "OUT-4: the entries carry no chain");
   eq(JSON.stringify(after.decks.find((d) => d.id === D6).slots), deckBefore, "ADD-8: the deck is the same before and after the canvas session");
 
+  /* 7. Several chains (ROB-624). Rob's exit test: two chains with a bridge; the top candidate touches both. */
+  const death = options.find((o) => o.text.startsWith("Death payoff · "));
+  ok(death, "D6 has a Death payoff chain");
+  await showChains([untap.value, death.value]);
+  await page.locator(".cm-chains-band").nth(1).waitFor();
+  eq(await page.$$eval(".cm-chains-band b", (bs) => bs.map((b) => b.textContent)), [untap, death].map((o) => o.text.replace(/ \(\d+ cards\)$/, "")), "CAN-9: two bands, top to bottom, each named");
+  const bandColors = await page.$$eval(".cm-chains-band", (bs) => bs.map((b) => getComputedStyle(b).borderLeftColor));
+  ok(bandColors[0] !== bandColors[1], "CAN-9: each band has its own color");
+  eq(await page.locator(".cm-chains-tile .cm-chains-name", {hasText: "Krenko, Mob Boss"}).count(), 1, "CAN-11: Krenko is drawn once");
+  const span = page.locator(".cm-chains-tile.is-span");
+  ok((await span.textContent()).includes("Krenko, Mob Boss"), "CAN-11: as the tall tile on the left");
+  const spanBox = await span.boundingBox(), untapBox = await page.locator(".cm-chains-band").first().boundingBox();
+  ok(spanBox.x + spanBox.width < untapBox.x && spanBox.height > 200, "CAN-11: left of the bands, as tall as his band");
+  const badges = page.locator(".cm-chains-badge");
+  ok(await badges.count() > 0, "MUL-1: cards that bridge the two chains carry badges");
+  const deathIndex = await page.locator(".cm-chains-band").nth(1).getAttribute("data-band-i");
+  const untapBadge = page.locator(`.cm-chains-badge[data-band-i="${deathIndex}"]`).first();
+  ok(await untapBadge.count() === 1 && /bridges to Death payoff/.test(await untapBadge.getAttribute("aria-label")), "MUL-1: a badge on an Untap card wears Death payoff's color and says so");
+  await untapBadge.click();
+  await page.locator(".cm-chains-bridge").first().waitFor();
+  const bridgeLines = await page.locator(".cm-chains-bridge").count();
+  ok(bridgeLines > 0 && (await page.locator(".cm-chains-label.is-bridge").count()) === bridgeLines, "MUL-2: the badge draws the bridging lines between the bands, each named");
+  eq(await untapBadge.getAttribute("aria-pressed"), "true", "MUL-2: the badge shows it is open");
+  await untapBadge.click();
+  eq(await page.locator(".cm-chains-bridge").count(), 0, "MUL-2: tapped again, the lines go");
+  const staffs = page.locator(".cm-chains-tile", {hasText: "Thornbite Staff"});
+  eq(await staffs.count(), 2, "MUL-3: Thornbite Staff, in both chains, is drawn in each band");
+  await staffs.first().click();
+  eq(await page.$$eval(".cm-chains-tile.is-on", (ts) => ts.filter((t) => t.textContent.includes("Thornbite Staff")).length), 2, "MUL-3: picking one lights the other");
+  ok(await page.locator(".cm-chains-link.is-on").count() === 1, "MUL-3: and the link between them shows");
+  await span.click();
+  await page.locator(".cm-chains-tools [data-chain-do=plus]").first().click();
+  await panel.waitFor();
+  ok((await panel.locator(".cm-chains-panel-band").textContent()).includes("Untap"), "the list says which chain it extends");
+  await panel.locator("[data-chain-scope=unowned]").click();
+  const chips = await panel.locator(".cm-chains-cand").evaluateAll((li) => li.map((x) => [...x.querySelectorAll(".cm-chains-chip")].map((c) => [c.textContent, c.dataset.bandI])));
+  eq(chips[0], [["Death payoff", deathIndex]], "exit test, ADD-5: the top card that could follow Krenko touches Death payoff too, in its color");
+  ok(chips.every((c, i) => i === 0 || c.length <= chips[i - 1].length), "ADD-6: cards touching more chains come first");
+  await panel.locator(".cm-chains-close").click();
+
+  /* CAN-9: a fifth is refused by the picker; a phone keeps two. */
+  const four = [untap.value, death.value, ...options.map((o) => o.value).filter((v) => v !== untap.value && v !== death.value)].slice(0, 4);
+  await showChains(four);
+  eq((await shownChains()).length, 4, "CAN-9: four chains at once");
+  eq(await page.locator("[data-chain-pick]:disabled").count(), options.length - 4, "CAN-9: the other boxes refuse a fifth");
+  eq(await page.locator(".cm-chains-band").count(), 4, "CAN-9: four bands");
+  await page.setViewportSize({width: 600, height: 900});
+  await page.waitForFunction(() => document.querySelectorAll("[data-chain-pick]:checked").length === 2);
+  eq(await page.locator(".cm-chains-band").count(), 2, "CAN-9: under 700 pixels wide, two chains");
+  eq(await page.locator("[data-chain-pick]:disabled").count(), options.length - 2, "CAN-9: and a third is refused");
+  await page.setViewportSize({width: 1400, height: 900});
+  const kept = await shownChains();
+  await page.reload();
+  await page.locator(".cm-chains-band").first().waitFor({timeout: 60000});
+  eq(await shownChains(), kept, "OUT-3: a reload keeps the chains shown");
+  eq(errors, [], "no page errors with several chains");
+
   /* 5. Back to Inspect. */
   await page.locator("[data-action=graph-mode][data-mode=inspect]").click();
   ok(await page.locator("#cm-graph").isVisible(), "back in Inspect, the radial canvas returns");
@@ -238,4 +308,4 @@ try {
 } finally {
   await close();
 }
-console.log(`explore-chains: ${checks} checks passed — D6's chains in Explore's fourth mode, picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group.`);
+console.log(`explore-chains: ${checks} checks passed — D6's chains in Explore's fourth mode, picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group, then shown with Death payoff, bridged and capped.`);

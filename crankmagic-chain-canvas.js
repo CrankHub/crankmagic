@@ -1,5 +1,5 @@
 /* The chain canvas: one of a deck's chains, read left to right (Linear ROB-622, chain canvas
- * phase 2; Rob's requirements CAN-1 to CAN-8 and CAN-10, 2026-12-08).
+ * phase 2; Rob's requirements CAN-1 to CAN-11, 2026-12-08).
  *
  * Rob asked for "something similar to an Alteryx workflow visual": each card a node with the
  * card's own properties, joined to the next card by what one does for the other. The chains
@@ -24,6 +24,12 @@
  *
  * HAIRBALLS (risk 2). A lane shows at most eight tiles; the rest fold into a "+N more" tile
  * that opens the lane in place. Edges to folded cards land on that tile, once per label.
+ *
+ * SEVERAL CHAINS (ROB-624, phase 4: CAN-9, CAN-11, MUL-1 to MUL-3). The picker shows up to
+ * four chains, two on a phone; each is a band in its own color, stacked top to bottom. The
+ * commander is drawn once on the left, as tall as its bands, its lines fanning into each. A
+ * card in two bands is linked to its copy; a badge in another band's color marks a card that
+ * joins that band, and opens the lines between them. stack() places it all, in Node too.
  *
  * EXTENDING AND SAVING (ROB-623, phase 3: ADD-1 to ADD-9, OUT-1 to OUT-4). A tap picks a card
  * or a line (ROB-623 Q1: CAN-4's "tap opens the inspector" moved to the picked card's Open).
@@ -88,7 +94,9 @@
     }
 
     /* Rows first: the over-the-top zone sits between the lane heads and the tiles. */
-    const arcZone = overs.length ? 22 + overs.length * RETURN_STEP : 0;
+    /* `reserve` keeps rows for lines the caller adds over the top (the commander's, ROB-624). */
+    const reserve = options.reserve > 0 ? options.reserve : 0;
+    const arcZone = overs.length + reserve ? 22 + (overs.length + reserve) * RETURN_STEP : 0;
     const top = PAD + HEAD_H + arcZone;
     const tallest = Math.max(1, ...columns.map((c) => c.column.length));
     const bodyH = tallest * TILE_H + (tallest - 1) * ROW_GAP;
@@ -241,7 +249,198 @@
     const height = bottom + (under ? 26 + under * UNDER_STEP : 0) + PAD;
     const dead = new Set(chain.deadEnds || []);
     for (const t of tiles) if (t.node) t.dead = dead.has(t.id);
-    return {width, height, top, lanes, tiles, edges: drawn, labels, arcs, hooks: hooks.map(({from, to, kind, says, closed, path, track, ids}) => ({from, to, kind, says, closed, path, track, ids})), hookLabels};
+    return {width, height, top, lanes, tiles, edges: drawn, labels, arcs, hooks: hooks.map(({from, to, kind, says, closed, path, track, ids}) => ({from, to, kind, says, closed, path, track, ids})), hookLabels, fold: Object.fromEntries(shownOf)};
+  }
+
+  /* SEVERAL CHAINS (ROB-624: CAN-9, CAN-11, MUL-1 to MUL-3). Each chain shown is a band,
+     stacked top to bottom, each laid out by layout() alone. With two or more, the commander
+     leaves the bands and is drawn once on the left, as tall as the bands it belongs to, its
+     lines fanning into each (CAN-11); in a blink chain where it is a blink target (CHN-9) it
+     also stays in that band, linked to the tall tile as the same card. A card in two bands is
+     drawn in each, and its copies are linked (MUL-3). A card with a loop join to a card of
+     another band, that band's own, carries a badge in that band's color (MUL-1); an open badge
+     draws those joins between the bands, each named (MUL-2).
+       list     the chains, in the order picked
+       options  {expanded: Map chain id -> Set of lanes, bridges: CrankChains.bridges(...),
+                open: Set of badge keys} */
+  const BAND_HEAD = 34, BAND_GAP = 24, FAN = 210, BRIDGE_STEP = 10;
+  const MAX_SHOWN = 4, PHONE_MAX = 2, PHONE_W = 700;
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const shiftPath = (d, dx, dy) => String(d).replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, a, b) => `${round2(+a + dx)},${round2(+b + dy)}`);
+  /* A line from tile a to tile b that never runs through a tile: out of a side and into a
+     side. Two tiles in one column (a card and its copy, or a bridge down a lane) join by their
+     right edges, the line bulging into the gap beside the lane; otherwise the facing sides. Its
+     middle is where its label goes. */
+  function connect(a, b, off) {
+    off = off || 0;
+    const cy = (t, want) => Math.round(Math.min(t.y + t.h - 14, Math.max(t.y + 14, want)));
+    const ac = a.x + a.w / 2, bc = b.x + b.w / 2;
+    const sy = cy(a, (a.h > TILE_H ? b.y + b.h / 2 : a.y + a.h / 2) + off), ty = cy(b, (b.h > TILE_H ? a.y + a.h / 2 : b.y + b.h / 2) + off);
+    if (Math.abs(ac - bc) < TILE_W) {
+      const sx = a.x + a.w, tx = b.x + b.w, k = Math.round(46 + Math.min(70, Math.abs(ty - sy) / 6) + off);
+      return {path: `M${sx},${sy} C${sx + k},${sy} ${tx + k},${ty} ${tx},${ty}`, mx: round2((sx + tx) / 2 + 0.75 * k), my: round2((sy + ty) / 2)};
+    }
+    const right = bc > ac;
+    const sx = right ? a.x + a.w : a.x, tx = right ? b.x : b.x + b.w;
+    const h = (tx - sx) / 2;
+    return {path: `M${sx},${sy} C${round2(sx + h)},${sy} ${round2(tx - h)},${ty} ${tx},${ty}`, mx: round2((sx + tx) / 2), my: round2((sy + ty) / 2)};
+  }
+  function stack(list, options = {}) {
+    const chains = (list || []).filter(Boolean);
+    if (!chains.length) return null;
+    const expandedOf = (id) => (options.expanded && options.expanded.get(id)) || new Set();
+    if (chains.length === 1) {
+      /* One chain is drawn exactly as phase 2 drew it. */
+      const chain = chains[0];
+      const L = layout(chain, {expanded: expandedOf(chain.id)});
+      const tag = (x) => ({...x, band: chain.id});
+      return {...L, multi: false, tiles: L.tiles.map((t) => ({...t, band: chain.id, bandIndex: 0, key: "0:" + t.id})), edges: L.edges.map(tag), labels: L.labels.map(tag), arcs: L.arcs.map(tag), hooks: L.hooks.map(tag), hookLabels: L.hookLabels.map(tag),
+        lanes: L.lanes.map((l) => ({...l, band: chain.id, y: 28})), bands: [{id: chain.id, label: chain.label, index: 0, x: 0, y: 0, w: L.width, h: L.height}], links: [], badges: [], bridges: [], span: null};
+    }
+    const bridgesIn = options.bridges || [];
+    const open = options.open || new Set();
+    let cmdId = "";
+    for (const c of chains) { const n = c.nodes.find((x) => x.commander); if (n) { cmdId = n.id; break; } }
+    const hasCmd = (c) => Boolean(cmdId) && c.nodes.some((n) => n.id === cmdId);
+    /* The commander's bands first, so its tall tile spans bands that sit together. */
+    const order = [...chains.filter(hasCmd), ...chains.filter((c) => !hasCmd(c))];
+    const x0 = order.some(hasCmd) ? PAD + TILE_W + FAN : PAD, dx = x0 - PAD;
+    const out = {multi: true, bands: [], lanes: [], tiles: [], edges: [], labels: [], arcs: [], hooks: [], hookLabels: [], links: [], badges: [], bridges: [], span: null};
+    const fold = new Map();
+    const pending = [];
+    let y = 0, width = x0;
+    order.forEach((chain, i) => {
+      const cmd = cmdId ? chain.nodes.find((n) => n.id === cmdId) : null;
+      const strip = Boolean(cmd) && !cmd.blinkTarget;
+      const touch = (e) => e.from === cmdId || e.to === cmdId;
+      const lines = strip ? [...chain.edges.filter(touch).map((e) => ({...e, ret: false})), ...(chain.returns || []).filter(touch).map((r) => ({...r, ret: true}))].filter((e) => e.from !== e.to) : [];
+      const band = strip ? {...chain, nodes: chain.nodes.filter((n) => n.id !== cmdId), edges: chain.edges.filter((e) => !touch(e)), returns: (chain.returns || []).filter((e) => !touch(e)), deadEnds: (chain.deadEnds || []).filter((id) => id !== cmdId)} : chain;
+      const into = new Set(lines.filter((e) => e.to === cmdId).map((e) => [e.from, e.says, e.ret].join("|")));
+      const L = layout(band, {expanded: expandedOf(chain.id), reserve: into.size});
+      const oy = y + BAND_HEAD;
+      fold.set(i, new Map(Object.entries(L.fold)));
+      for (const t of L.tiles) out.tiles.push({...t, x: t.x + dx, y: t.y + oy, band: chain.id, bandIndex: i, key: i + ":" + t.id});
+      for (const l of L.lanes) out.lanes.push({...l, x: l.x + dx, y: oy + 28, band: chain.id});
+      for (const e of L.edges) out.edges.push({...e, path: shiftPath(e.path, dx, oy), band: chain.id});
+      for (const l of L.labels) out.labels.push({...l, x: l.x + dx, y: l.y + oy, band: chain.id});
+      for (const a of L.arcs) out.arcs.push({...a, path: shiftPath(a.path, dx, oy), label: {...a.label, x: a.label.x + dx, y: a.label.y + oy}, band: chain.id});
+      for (const h of L.hooks) out.hooks.push({...h, path: shiftPath(h.path, dx, oy), band: chain.id});
+      for (const l of L.hookLabels) out.hookLabels.push({...l, x: l.x + dx, y: l.y + oy, band: chain.id});
+      const top = oy + L.top, bottom = Math.max(top + TILE_H, ...L.tiles.map((t) => t.y + oy + t.h));
+      out.bands.push({id: chain.id, label: chain.label, index: i, x: x0 - 16, y, w: 0, h: BAND_HEAD + L.height, top, bottom, cmd: Boolean(cmd)});
+      pending.push({i, chain, lines, L, oy, top, bottom});
+      width = Math.max(width, dx + L.width);
+      y += BAND_HEAD + L.height + BAND_GAP;
+    });
+    for (const b of out.bands) b.w = width - 8 - b.x;
+    const tileAt = (i, id) => { const tid = fold.get(i).get(id); return tid ? out.tiles.find((t) => t.key === i + ":" + tid) : null; };
+
+    /* The commander, once, as tall as its bands; its lines fan out of its right edge into each
+       band, and lines into it come over the band's top and down beside it. */
+    const cmdBands = out.bands.filter((b) => b.cmd);
+    if (cmdBands.length) {
+      const first = cmdBands[0], last = cmdBands[cmdBands.length - 1];
+      const node = order[first.index].nodes.find((n) => n.id === cmdId);
+      const S = {id: cmdId, key: "span:" + cmdId, node, band: "span", bands: cmdBands.map((b) => b.id), lane: node.lane, x: PAD, y: first.top, w: TILE_W, h: Math.max(TILE_H, last.bottom - first.top), span: true};
+      out.span = S;
+      out.tiles.push(S);
+      const right = S.x + S.w;
+      const clampY = (v) => Math.min(S.y + S.h - 14, Math.max(S.y + 14, v));
+      const words = (e) => (e.ret ? `${e.says} · ${e.closed ? "closed loop, not verified" : "loop back"}` : e.says);
+      for (const p of pending) {
+        if (!p.lines.length) continue;
+        const groups = new Map(), seen = new Set();
+        for (const e of p.lines) {
+          if (e.from !== cmdId) continue;
+          const t = tileAt(p.i, e.to); if (!t) continue;
+          const k = [t.id, e.kind, e.says, e.ret].join("|"); if (seen.has(k)) continue; seen.add(k);
+          const g = e.says + "|" + e.ret; if (!groups.has(g)) groups.set(g, []); groups.get(g).push({e, t});
+        }
+        const gs = [...groups.values()];
+        const yc = clampY((p.top + p.bottom) / 2);
+        gs.forEach((g, k) => {
+          const ly = Math.round(clampY(yc - ((gs.length - 1) * LABEL_STEP) / 2 + k * LABEL_STEP));
+          const label = {x: right + 8, y: ly, text: words(g[0].e)};
+          g.forEach(({e, t}, n) => {
+            const ty = t.y + t.h / 2, h = Math.max(40, (t.x - right) / 2);
+            const rec = {from: cmdId, to: t.id, kind: e.kind, says: e.says, closed: e.closed === true, route: "fan", ids: [cmdId, e.to], band: p.chain.id,
+              path: `M${right},${ly} C${right + h},${ly} ${t.x - h},${ty} ${t.x},${ty}`};
+            if (e.ret) out.arcs.push({...rec, label: n ? null : label});
+            else out.edges.push(rec);
+          });
+          if (!g[0].e.ret) out.labels.push({...label, kind: g[0].e.kind, from: cmdId, band: p.chain.id});
+        });
+        const outsFrom = new Map();
+        for (const a of p.L.arcs) outsFrom.set(a.from, (outsFrom.get(a.from) || 0) + 1);
+        const intoSeen = new Set();
+        let j = 0;
+        for (const e of p.lines) {
+          if (e.to !== cmdId) continue;
+          const a = tileAt(p.i, e.from); if (!a) continue;
+          const k0 = [a.id, e.says, e.ret].join("|"); if (intoSeen.has(k0)) continue; intoSeen.add(k0);
+          const k = outsFrom.get(a.id) || 0; outsFrom.set(a.id, k + 1);
+          const ya = p.oy + PAD + HEAD_H + 12 + (p.L.arcs.length + j) * RETURN_STEP;
+          const sx = a.x + a.w, sy = a.y + 22 + k * 6, gx = sx + 14 + k * 6;
+          const drop = x0 - 34 - j * 6, ty = Math.round(clampY(p.bottom - 26 - j * 10));
+          const path = `M${sx},${sy} L${gx - 8},${sy} Q${gx},${sy} ${gx},${sy - 8} L${gx},${ya + 8} Q${gx},${ya} ${gx - 8},${ya} L${drop + 8},${ya} Q${drop},${ya} ${drop},${ya + 8} L${drop},${ty - 8} Q${drop},${ty} ${drop - 8},${ty} L${right},${ty}`;
+          const label = {x: gx - 6, end: true, y: ya, text: words(e)};
+          const rec = {from: a.id, to: cmdId, kind: e.kind, says: e.says, closed: e.closed === true, route: "into", ids: [e.from, cmdId], band: p.chain.id, path};
+          if (e.ret) out.arcs.push({...rec, label});
+          else { out.edges.push(rec); out.labels.push({...label, kind: e.kind, from: a.id, band: p.chain.id}); }
+          j++;
+        }
+      }
+    }
+
+    /* MUL-3: the copies of one card, linked. */
+    const copies = new Map();
+    for (const t of out.tiles) if (t.node) { if (!copies.has(t.id)) copies.set(t.id, []); copies.get(t.id).push(t); }
+    for (const [id, ts] of copies) {
+      if (ts.length < 2) continue;
+      ts.sort((a, b) => a.y - b.y || a.x - b.x);
+      for (let k = 1; k < ts.length; k++) out.links.push({from: id, to: id, path: connect(ts[k - 1], ts[k]).path});
+    }
+
+    /* MUL-1, MUL-2: badges, and the lines of the open ones. */
+    const bandIndex = new Map(out.bands.map((b) => [b.id, b.index]));
+    const memberOf = new Map(order.map((c) => [c.id, new Set(c.nodes.map((n) => n.id))]));
+    const partner = (bandId, nodeId) => {
+      const i = bandIndex.get(bandId); if (i == null) return null;
+      const t = tileAt(i, nodeId); if (t) return t;
+      return out.span && out.span.id === nodeId && out.span.bands.includes(bandId) ? out.span : null;
+    };
+    for (const t of out.tiles) {
+      if (!t.node) continue;
+      const mine = t.span ? t.bands : [t.band];
+      const by = new Map();
+      for (const b of bridgesIn) {
+        let other = null;
+        if (b.from === t.id && mine.includes(b.fromChain)) other = b.toChain;
+        else if (b.to === t.id && mine.includes(b.toChain)) other = b.fromChain;
+        if (other == null || !bandIndex.has(other) || mine.includes(other)) continue;
+        /* The tall commander bridges only to cards in none of its own bands. */
+        const partnerId = b.from === t.id ? b.to : b.from;
+        if (mine.some((m) => memberOf.get(m).has(partnerId))) continue;
+        if (!by.has(other)) by.set(other, []);
+        by.get(other).push(b);
+      }
+      [...by.keys()].sort((p, q) => bandIndex.get(p) - bandIndex.get(q)).forEach((o, k) => {
+        const key = t.key + ">" + o, on = open.has(key);
+        out.badges.push({key, tile: t.key, node: t.id, to: o, toIndex: bandIndex.get(o), x: t.x + t.w - 14 - k * 24, y: t.y, joins: by.get(o).length, on});
+        if (!on) return;
+        const seen = new Set();
+        for (const b of by.get(o)) {
+          const from = b.from === t.id ? t : partner(b.fromChain, b.from);
+          const to = b.to === t.id ? t : partner(b.toChain, b.to);
+          if (!from || !to || from === to) continue;
+          const k2 = [from.key, to.key, b.says].join("|"); if (seen.has(k2)) continue;
+          seen.add(k2);
+          const c = connect(from, to, ((seen.size - 1) % 5 - 2) * BRIDGE_STEP);
+          out.bridges.push({from: b.from, to: b.to, kind: b.kind, says: b.says, toIndex: bandIndex.get(o), badge: key, path: c.path, label: {x: c.mx, y: c.my, text: b.says}});
+        }
+      });
+    }
+    return {...out, width: width, height: y - BAND_GAP + PAD, top: 0};
   }
 
   const ART = /(cards\.scryfall\.io\/)(small|normal|large|png|art_crop|border_crop)(\/)/;
@@ -255,53 +454,63 @@
     ["feeds", "feeds"],
     ["fires", "fires on"]
   ];
+  const BRIDGE_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M1 12 Q8 3 15 12 M4.5 8.8 V13 M8 7.2 V13 M11.5 8.8 V13 M1 12 H15"/></svg>`;
   /* ADD-4: where candidates come from. Color identity always fits the commander. */
   const SCOPES = [["deck", "In this deck"], ["owned", "Owned, not in deck"], ["unowned", "Not owned"]];
   const LIST_MAX = 60;
   const csvCell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const fileSafe = (s) => String(s || "chain").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "");
+  const shortLabel = (label) => String(label || "").split(" · ")[0];
 
   /* mount(host, options)
        chains     the deck's chains from CrankChains.find
        describe   id -> {cardId, image, cost, type, purpose, owned, status}
        rebuild    (chain, addedIds, hiddenIds) -> the chain redrawn for the cards now shown (ADD-9)
-       candidates (chain, {after: id} | {between: [a, b]}, scope) -> rows for the list (ADD-2 to ADD-6)
-       save       (ids, chain) -> opens the existing Add to group dialog (OUT-1)
+       candidates (chain, {after: id} | {between: [a, b]}, scope, otherChains) -> rows for the
+                  list, each with the ids of the other chains it joins (ADD-2 to ADD-6)
+       bridges    (chainsShown) -> CrankChains.bridges over them (MUL-1)
+       save       (ids, {label}) -> opens the existing Add to group dialog (OUT-1)
        download   (name, content, type) (OUT-2)
        deckName   for the export
-       state      {chain, scope, edits: {chainId: {added, hidden}}} from the last visit (OUT-3)
+       state      {chains, scope, edits: {chainId: {added, hidden}}} from the last visit (OUT-3)
        onState    (state) after every change */
   function mount(host, options) {
     const esc = options.esc || ((s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c])));
     const chains = options.chains || [];
+    const byId = new Map(chains.map((c) => [c.id, c]));
     const describe = options.describe || (() => ({}));
     const saved = options.state || {};
-    /* Per chain, what the reader changed: cards added, cards hidden, and the steps back. The
-       deck itself is never touched (ADD-8). */
+    /* Per chain, what the reader changed: cards added and cards hidden. Every change is one
+       step back, across every chain shown. The deck itself is never touched (ADD-8). */
     const edits = new Map();
     for (const [id, ed] of Object.entries(saved.edits || {})) {
-      if (ed && chains.some((c) => c.id === id)) edits.set(id, {added: [...(ed.added || [])], hidden: [...(ed.hidden || [])], past: []});
+      if (ed && byId.has(id)) edits.set(id, {added: [...(ed.added || [])], hidden: [...(ed.hidden || [])]});
     }
+    let past = [];
     let scope = SCOPES.some(([k]) => k === saved.scope) ? saved.scope : "owned";
-    let base = null;      /* the chain as the model found it */
-    let current = null;   /* the chain as drawn, the reader's changes applied */
-    let L = null;         /* its layout */
-    let expanded = new Set();
-    let picked = null;    /* {node: id} or {edge: [from, to]} */
-    let panel = null;     /* {target} while the candidate list is open */
+    let shownIds = [];       /* the chains shown, in the order picked (CAN-9) */
+    const cur = new Map();   /* chain id -> the chain as drawn, the reader's changes applied */
+    let bridgeList = [];
+    let L = null;            /* the stacked layout */
+    const expanded = new Map();
+    let picked = null;       /* {node, band} or {edge: [from, to], band}; band is a chain id, or "span" for the tall commander */
+    let panel = null;        /* {target, chain} while the candidate list is open */
+    const openBadges = new Set();
     const found = new Map();
     let view = {s: 1, x: 0, y: 0};
     let size = {w: 0, h: 0};
     const pickId = "cm-chain-pick-" + Math.random().toString(36).slice(2, 8);
     const btn = (what, text, extra = "") => `<button type="button" class="v-button compact" data-chain-do="${what}"${extra}>${text}</button>`;
+    const maxShown = () => { try { return typeof matchMedia === "function" && matchMedia(`(max-width: ${PHONE_W - 1}px)`).matches ? PHONE_MAX : MAX_SHOWN; } catch { return MAX_SHOWN; } };
 
     host.innerHTML = `<div class="cm-chains">
       <div class="cm-chains-bar">
-        <label for="${pickId}" class="cm-visually-hidden">Chain</label>
-        <select id="${pickId}" class="cm-chains-pick" aria-label="Chain">
-          <option value="">${chains.length ? "No chain" : "No chains in this deck"}</option>
-          ${chains.map((c) => `<option value="${esc(c.id)}">${esc(c.label)} (${c.size} cards)</option>`).join("")}
-        </select>
+        <details class="cm-chains-pickmenu">
+          <summary class="cm-chains-pick" id="${pickId}" aria-label="Chains"></summary>
+          <fieldset class="cm-chains-picklist"><legend class="cm-visually-hidden">Chains to show</legend>
+            ${chains.map((c) => `<label class="cm-chains-option"><input type="checkbox" data-chain-pick value="${esc(c.id)}"><i class="cm-chains-swatch" aria-hidden="true"></i><span>${esc(c.label)} (${c.size} cards)</span></label>`).join("")}
+          </fieldset>
+        </details>
         <div class="cm-chains-acts">${btn("undo", "Undo")}${btn("reset", "Reset")}${btn("save", "Save to group…")}
         <details class="cm-inline-menu cm-chains-export"><summary class="v-button compact">Export</summary><div class="cm-menu cm-inline-menu-body">${btn("export-text", "Card list (.txt)")}${btn("export-csv", "Table (.csv)")}</div></details></div>
       </div>
@@ -310,26 +519,28 @@
       </div>
       <aside class="cm-chains-panel" hidden aria-label="Cards that extend the chain"></aside>
       <p class="cm-chains-note">Typed from card text, not simulated</p>
-      <div class="cm-chains-legend" aria-label="Legend">${LEGEND.map(([k, t]) => `<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-edge k-${k}" d="M2,5 L32,5"/>${k === "multiplies" ? `<path class="cm-chains-inner" d="M2,5 L32,5"/>` : ""}</svg>${esc(t)}</span>`).join("")}<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-return" d="M2,5 L32,5"/></svg>loop back</span><span><i class="cm-chains-cap" aria-hidden="true"></i>dead end</span><span><i class="cm-chains-own" aria-hidden="true"></i>owned</span><span><i class="cm-chains-added" aria-hidden="true"></i>added</span></div>
+      <div class="cm-chains-legend" aria-label="Legend">${LEGEND.map(([k, t]) => `<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-edge k-${k}" d="M2,5 L32,5"/>${k === "multiplies" ? `<path class="cm-chains-inner" d="M2,5 L32,5"/>` : ""}</svg>${esc(t)}</span>`).join("")}<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-return" d="M2,5 L32,5"/></svg>loop back</span><span><i class="cm-chains-cap" aria-hidden="true"></i>dead end</span><span><i class="cm-chains-own" aria-hidden="true"></i>owned</span><span><i class="cm-chains-added" aria-hidden="true"></i>added</span><span class="cm-chains-legend-multi" hidden><i class="cm-chains-badge-sample" aria-hidden="true">${BRIDGE_ICON}</i>bridge to another chain</span></div>
     </div>`;
     const root = host.querySelector(".cm-chains");
     const bar = host.querySelector(".cm-chains-bar");
-    const select = host.querySelector(".cm-chains-pick");
+    const pickmenu = host.querySelector(".cm-chains-pickmenu");
+    const summary = host.querySelector(".cm-chains-pick");
     const viewport = host.querySelector(".cm-chains-view");
     const world = host.querySelector(".cm-chains-world");
     const aside = host.querySelector(".cm-chains-panel");
+    const legendMulti = host.querySelector(".cm-chains-legend-multi");
 
     const apply = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; };
-    const clampS = (s) => Math.min(2.5, Math.max(0.2, s));
+    const clampS = (s) => Math.min(2.5, Math.max(0.1, s));
     /* The bar on top and the note and legend below sit over the viewport; fit to what is left. */
     const insets = () => ({top: 104, bottom: 44, side: 16});
     function fit(whole) {
-      if (!current) { view = {s: 1, x: 0, y: 0}; apply(); return; }
+      if (!L) { view = {s: 1, x: 0, y: 0}; apply(); return; }
       const r = viewport.getBoundingClientRect(), i = insets();
       const w = Math.max(80, r.width - 2 * i.side), h = Math.max(80, r.height - i.top - i.bottom);
       /* Fit the chain when it fits at a size that can be read; a bigger chain opens at that
          size on its Starter lane, top left, where reading starts, and the reader pans on.
-         Zero and a double tap fit the whole chain at any size. */
+         Zero and a double tap fit the whole canvas at any size. */
       const all = clampS(Math.min(1.1, w / size.w, h / size.h)), s = whole ? all : Math.max(READABLE, all);
       const x = size.w * s <= w ? i.side + (w - size.w * s) / 2 : i.side;
       const y = size.h * s <= h ? i.top + (h - size.h * s) / 2 : i.top;
@@ -338,63 +549,84 @@
     }
     const zoomAt = (cx, cy, s2) => { s2 = clampS(s2); view.x = cx - (cx - view.x) * (s2 / view.s); view.y = cy - (cy - view.y) * (s2 / view.s); view.s = s2; apply(); };
 
-    /* THE READER'S CHANGES (ADD-7, ADD-8). Every add, hide, remove and reset is one step back. */
-    const editOf = () => (base && edits.get(base.id)) || null;
-    function shown() {
-      const ed = editOf();
-      if (!base || !ed || (!ed.added.length && !ed.hidden.length) || !options.rebuild) return base;
-      return options.rebuild(base, ed.added.slice(), ed.hidden.slice());
+    /* THE READER'S CHANGES (ADD-7, ADD-8). */
+    const edited = (id) => { const e = edits.get(id); return Boolean(e && (e.added.length || e.hidden.length)); };
+    function shownOf(id) {
+      const b = byId.get(id), ed = edits.get(id);
+      if (!b || !edited(id) || !options.rebuild) return b;
+      return options.rebuild(b, ed.added.slice(), ed.hidden.slice());
     }
+    function recompute() {
+      cur.clear();
+      for (const id of shownIds) cur.set(id, shownOf(id));
+      found.clear();
+      bridgeList = shownIds.length > 1 && options.bridges ? (options.bridges(shownIds.map((id) => cur.get(id))) || []) : [];
+    }
+    const snapshot = () => { const o = {}; for (const [id, e] of edits) o[id] = {added: e.added.slice(), hidden: e.hidden.slice()}; return o; };
+    const editFor = (id) => { if (!edits.has(id)) edits.set(id, {added: [], hidden: []}); return edits.get(id); };
     function change(fn) {
-      if (!base) return;
-      const ed = edits.get(base.id) || {added: [], hidden: [], past: []};
-      ed.past.push({added: ed.added.slice(), hidden: ed.hidden.slice()});
-      fn(ed);
-      edits.set(base.id, ed);
+      if (!shownIds.length) return;
+      past.push(snapshot());
+      fn(editFor);
       settle();
     }
-    function settle() {
-      current = shown();
-      found.clear();
-      if (picked && picked.node && !current.nodes.some((n) => n.id === picked.node)) picked = null;
-      if (picked && picked.edge && !current.nodes.some((n) => n.id === picked.edge[0])) picked = null;
-      draw(false);
-      persist();
-    }
+    function settle() { recompute(); draw(false); persist(); }
     function persist() {
       const ed = {};
       for (const [id, e] of edits) if (e.added.length || e.hidden.length) ed[id] = {added: e.added.slice(), hidden: e.hidden.slice()};
-      if (options.onState) options.onState({chain: base ? base.id : "", scope, edits: ed});
+      if (options.onState) options.onState({chains: shownIds.slice(), chain: shownIds[0] || "", scope, edits: ed});
     }
     function syncBar() {
-      const ed = editOf();
-      bar.querySelector("[data-chain-do=undo]").disabled = !(ed && ed.past.length);
-      bar.querySelector("[data-chain-do=reset]").disabled = !(ed && (ed.added.length || ed.hidden.length));
-      for (const what of ["save", "export-text", "export-csv"]) bar.querySelector(`[data-chain-do="${what}"]`).disabled = !current;
+      bar.querySelector("[data-chain-do=undo]").disabled = !past.length;
+      bar.querySelector("[data-chain-do=reset]").disabled = !shownIds.some(edited);
+      for (const what of ["save", "export-text", "export-csv"]) bar.querySelector(`[data-chain-do="${what}"]`).disabled = !shownIds.length;
+    }
+    const bandIndex = (id) => { const b = L && L.bands.find((x) => x.id === id); return b ? b.index : null; };
+    const labelOf = (id) => (byId.get(id) || {label: ""}).label;
+    /* CAN-9: up to four, two on a phone; a fifth pick is refused by the checkbox itself. */
+    function syncPicker() {
+      const full = shownIds.length >= maxShown();
+      for (const box of pickmenu.querySelectorAll("[data-chain-pick]")) {
+        const on = shownIds.includes(box.value);
+        box.checked = on;
+        box.disabled = !on && full;
+        const i = on ? bandIndex(box.value) : null;
+        const row = box.closest("label");
+        if (i == null) row.removeAttribute("data-band-i"); else row.dataset.bandI = String(i);
+        row.classList.toggle("is-on", on);
+      }
+      const shown = shownIds.map((id) => ({id, i: bandIndex(id)})).sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
+      summary.innerHTML = shown.length
+        ? shown.map(({id, i}) => `<span class="cm-chains-pick-one"${shown.length > 1 ? ` data-band-i="${i}"` : ""}>${shown.length > 1 ? `<i class="cm-chains-swatch" aria-hidden="true"></i>` : ""}${esc(shown.length > 1 ? shortLabel(labelOf(id)) : `${labelOf(id)} (${byId.get(id).size} cards)`)}</span>`).join("")
+        : esc(chains.length ? "No chain" : "No chains in this deck");
+      summary.setAttribute("aria-label", shown.length ? `Chains: ${shown.map(({id}) => labelOf(id)).join(", ")}` : "Chains: none");
     }
 
-    /* Candidates, once per target and scope until the canvas changes. */
-    function candidatesIn(target, k) {
-      if (!current || !options.candidates) return [];
-      const key = JSON.stringify([target, k]);
-      if (!found.has(key)) found.set(key, options.candidates(current, target, k) || []);
+    /* Candidates, once per chain, target and scope until the canvas changes. */
+    function candidatesIn(chainId, target, k) {
+      const chain = cur.get(chainId);
+      if (!chain || !options.candidates) return [];
+      const key = JSON.stringify([chainId, target, k]);
+      if (!found.has(key)) found.set(key, options.candidates(chain, target, k, shownIds.filter((id) => id !== chainId).map((id) => cur.get(id))) || []);
       return found.get(key);
     }
-    const candidatesFor = (target) => candidatesIn(target, scope);
     /* ADD-1: the plus shows when a card in any scope fits there; the list opens on the reader's
        scope when it has one, else on the first scope that does, its button pressed. */
-    const scopeWith = (target) => [scope, ...SCOPES.map(([k]) => k).filter((k) => k !== scope)].find((k) => (candidatesIn(target, k)).length > 0) || "";
-    const nameOf = (id) => { const n = current && current.nodes.find((x) => x.id === id); return n ? n.name : ""; };
+    const scopeWith = (chainId, target) => [scope, ...SCOPES.map(([k]) => k).filter((k) => k !== scope)].find((k) => candidatesIn(chainId, target, k).length > 0) || "";
+    const nameOf = (id) => { for (const c of cur.values()) { const n = c && c.nodes.find((x) => x.id === id); if (n) return n.name; } return ""; };
 
     function tileHtml(t) {
-      if (t.more) return `<button type="button" class="cm-chains-tile cm-chains-more" data-chain-more="${esc(t.lane)}" data-chain-node="${esc(t.id)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"><b>+${t.more} more</b></button>`;
+      if (t.more) return `<button type="button" class="cm-chains-tile cm-chains-more" data-chain-more="${esc(t.band + "|" + t.lane)}" data-chain-node="${esc(t.id)}" data-band="${esc(t.band)}" data-key="${esc(t.key)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"><b>+${t.more} more</b></button>`;
       const n = t.node, d = describe(n.id) || {};
-      const on = picked && picked.node === n.id;
-      const cls = ["cm-chains-tile", d.owned ? "is-owned" : "", t.dead ? "is-dead" : "", n.commander ? "is-commander" : "", n.added ? "is-added" : "", on ? "is-picked" : ""].filter(Boolean).join(" ");
+      const on = picked && picked.node === n.id && picked.band === t.band;
+      const cls = ["cm-chains-tile", d.owned ? "is-owned" : "", t.dead ? "is-dead" : "", n.commander ? "is-commander" : "", n.added ? "is-added" : "", t.span ? "is-span" : "", on ? "is-picked" : ""].filter(Boolean).join(" ");
       const tag = n.commander ? "Commander" : n.blinkTarget ? "Blink target" : "";
       const status = d.status || (d.owned ? "Owned" : "Not owned");
-      return `<button type="button" class="${cls}" data-chain-node="${esc(n.id)}" aria-pressed="${on}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" aria-label="${esc(n.name)}${tag ? ", " + tag.toLowerCase() : ""}, ${esc(status.toLowerCase())}${n.added ? ", added" : ""}">
-        <span class="cm-chains-art">${d.image ? `<img src="${esc(artCrop(d.image))}" alt="" loading="lazy" draggable="false">` : ""}${tag ? `<em>${esc(tag)}</em>` : ""}</span>
+      /* MUL-3: the other bands this card is also drawn in. */
+      const also = L.multi ? [...new Set(L.tiles.filter((x) => x !== t && x.node && x.id === n.id && !x.span).map((x) => x.band))] : [];
+      const where = t.span ? t.bands : also;
+      return `<button type="button" class="${cls}" data-chain-node="${esc(n.id)}" data-band="${esc(t.band)}" data-key="${esc(t.key)}" aria-pressed="${on}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" aria-label="${esc(n.name)}${tag ? ", " + tag.toLowerCase() : ""}, ${esc(status.toLowerCase())}${n.added ? ", added" : ""}${where.length ? `, ${t.span ? "in" : "also in"} ${esc(where.map(labelOf).join(" and "))}` : ""}">
+        <span class="cm-chains-art">${d.image ? `<img src="${esc(artCrop(d.image))}" alt="" loading="lazy" draggable="false">` : ""}${tag ? `<em>${esc(tag)}</em>` : ""}${where.length && L.multi ? `<span class="cm-chains-also" aria-hidden="true">${where.map((b) => `<i data-band-i="${bandIndex(b)}"></i>`).join("")}</span>` : ""}</span>
         <span class="cm-chains-name">${esc(n.name)}</span>
         <span class="cm-chains-meta"><span class="cm-chains-cost">${d.cost || ""}</span><span class="cm-chains-type">${esc(d.type || "")}</span></span>
         <span class="cm-chains-foot">${d.purpose ? `<span class="cm-chains-purpose">${esc(d.purpose)}</span>` : ""}<span class="cm-chains-mark">${esc(status)}</span></span>
@@ -403,88 +635,101 @@
 
     function draw(refit) {
       syncBar();
-      if (!current) { L = null; world.innerHTML = ""; world.style.width = world.style.height = "0px"; root.classList.add("is-empty"); return; }
+      const list = shownIds.map((id) => cur.get(id)).filter(Boolean);
+      L = list.length ? stack(list, {expanded, bridges: bridgeList, open: openBadges}) : null;
+      syncPicker();
+      legendMulti.hidden = !(L && L.multi);
+      if (!L) { world.innerHTML = ""; world.style.width = world.style.height = "0px"; root.classList.add("is-empty"); closePanel(); picked = null; return; }
       root.classList.remove("is-empty");
-      L = layout(current, {expanded});
+      root.classList.toggle("is-multi", L.multi);
+      if (picked && picked.node && !L.tiles.some((t) => t.node && t.id === picked.node && t.band === picked.band)) picked = null;
+      if (picked && picked.edge && !(cur.get(picked.band) || {nodes: []}).nodes.some((n) => n.id === picked.edge[0])) picked = null;
+      if (panel && !cur.get(panel.chain)) closePanel();
       size = {w: L.width, h: L.height};
       const marker = (id, cls) => `<marker id="${id}" class="${cls}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`;
       const mid = pickId + "-a", rid = pickId + "-r";
       const real = (d) => !String(d.from).startsWith("more:") && !String(d.to).startsWith("more:");
+      const ends = (d) => `data-from="${esc(d.from)}" data-to="${esc(d.to)}"`;
       world.style.width = L.width + "px"; world.style.height = L.height + "px";
-      world.innerHTML = `${L.lanes.map((l) => `<div class="cm-chains-lane" style="left:${l.x}px;width:${l.w}px"><h3>${esc(l.name)}</h3><small>${l.count}</small></div>`).join("")}
+      world.innerHTML = `${L.multi ? L.bands.map((b) => `<div class="cm-chains-band" data-band-i="${b.index}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><b>${esc(b.label)}</b></div>`).join("") : ""}
+        ${L.lanes.map((l) => `<div class="cm-chains-lane" style="left:${l.x}px;top:${l.y}px;width:${l.w}px"><h3>${esc(l.name)}</h3><small>${l.count}</small></div>`).join("")}
         <svg class="cm-chains-svg" width="${L.width}" height="${L.height}" aria-hidden="true"><defs>${marker(mid, "cm-chains-head")}${marker(rid, "cm-chains-head is-return")}</defs>
-          ${L.edges.map((d) => { const ends = `data-from="${esc(d.from)}" data-to="${esc(d.to)}"`; return `<path class="cm-chains-edge k-${d.kind} r-${d.route}" ${ends} d="${d.path}" marker-end="url(#${mid})"/>${d.kind === "multiplies" ? `<path class="cm-chains-inner" ${ends} d="${d.path}"/>` : ""}`; }).join("")}
-          ${[...L.arcs, ...L.hooks].map((a) => `<path class="cm-chains-return${a.closed ? " is-closed" : ""}${a.track === undefined ? "" : " is-hook"}" data-from="${esc(a.from)}" data-to="${esc(a.to)}" d="${a.path}" marker-end="url(#${rid})"/>`).join("")}
-          ${[...L.edges, ...L.arcs, ...L.hooks].filter(real).map((d) => `<path class="cm-chains-hit" data-edge-from="${esc(d.from)}" data-edge-to="${esc(d.to)}" d="${d.path}"/>`).join("")}
+          ${L.edges.map((d) => `<path class="cm-chains-edge k-${d.kind} r-${d.route}" ${ends(d)} data-band="${esc(d.band)}" d="${d.path}" marker-end="url(#${mid})"/>${d.kind === "multiplies" ? `<path class="cm-chains-inner" ${ends(d)} d="${d.path}"/>` : ""}`).join("")}
+          ${[...L.arcs, ...L.hooks].map((a) => `<path class="cm-chains-return${a.closed ? " is-closed" : ""}${a.track === undefined ? "" : " is-hook"}" ${ends(a)} data-band="${esc(a.band)}" d="${a.path}" marker-end="url(#${rid})"/>`).join("")}
+          ${L.links.map((k) => `<path class="cm-chains-link" ${ends(k)} d="${k.path}"/>`).join("")}
+          ${L.bridges.map((b) => `<path class="cm-chains-bridge k-${b.kind}" data-band-i="${b.toIndex}" ${ends(b)} data-badge="${esc(b.badge)}" d="${b.path}" marker-end="url(#${mid})"/>`).join("")}
+          ${[...L.edges, ...L.arcs, ...L.hooks].filter(real).map((d) => `<path class="cm-chains-hit" data-edge-from="${esc(d.from)}" data-edge-to="${esc(d.to)}" data-band="${esc(d.band)}" d="${d.path}"/>`).join("")}
         </svg>
-        ${L.labels.map((l) => `<span class="cm-chains-label k-${l.kind}" data-from="${esc(l.from)}" style="left:${l.x}px;top:${l.y}px">${esc(l.text)}</span>`).join("")}
-        ${[...L.arcs.map((a) => ({...a.label, from: a.from, to: a.to})), ...L.hookLabels].map((l) => `<span class="cm-chains-label is-return${l.end ? " is-end" : ""}" data-from="${esc(l.from)}" data-to="${esc(l.to)}" style="left:${l.x}px;top:${l.y}px">${esc(l.text)}</span>`).join("")}
-        ${L.tiles.map(tileHtml).join("")}`;
+        ${L.labels.map((l) => `<span class="cm-chains-label k-${l.kind}${l.end ? " is-end" : ""}" data-from="${esc(l.from)}" style="left:${l.x}px;top:${l.y}px">${esc(l.text)}</span>`).join("")}
+        ${[...L.arcs.filter((a) => a.label).map((a) => ({...a.label, from: a.from, to: a.to})), ...L.hookLabels].map((l) => `<span class="cm-chains-label is-return${l.end ? " is-end" : ""}" data-from="${esc(l.from)}" data-to="${esc(l.to)}" style="left:${l.x}px;top:${l.y}px">${esc(l.text)}</span>`).join("")}
+        ${L.bridges.map((b) => `<span class="cm-chains-label is-bridge" data-band-i="${b.toIndex}" ${ends(b)} style="left:${b.label.x}px;top:${b.label.y}px">${esc(b.label.text)}</span>`).join("")}
+        ${L.tiles.map(tileHtml).join("")}
+        ${L.badges.map((b) => `<button type="button" class="cm-chains-badge${b.on ? " is-on" : ""}" data-chain-bridge="${esc(b.key)}" data-band-i="${b.toIndex}" aria-pressed="${b.on}" aria-label="${esc(nameOf(b.node))} bridges to ${esc(labelOf(b.to))}, ${b.joins} join${b.joins === 1 ? "" : "s"}" title="Bridges to ${esc(labelOf(b.to))}" style="left:${b.x}px;top:${b.y}px">${BRIDGE_ICON}</button>`).join("")}`;
       if (refit) fit(); else apply();
       showPick();
       if (panel) drawPanel();
     }
 
     /* WHAT IS PICKED. A card shows what can be done with it beside it: a plus when a card could
-       follow it (ADD-1), Open for the card inspector (CAN-4), Hide or Remove (ADD-8). A line
-       shows a plus at its middle when a card could go between its two ends (ADD-3). */
+       follow it (ADD-1; the tall commander has one per band), Open for the card inspector
+       (CAN-4), Hide or Remove (ADD-8). A line shows a plus at its middle when a card could go
+       between its two ends (ADD-3). */
+    const plusHtml = (chainId, label, title, cls = "") => `<button type="button" class="cm-chains-tool is-plus${cls}" data-chain-do="plus" data-chain-band="${esc(chainId)}"${L.multi ? ` data-band-i="${bandIndex(chainId)}"` : ""} aria-label="${esc(label)}${L.multi ? " in " + esc(labelOf(chainId)) : ""}" title="${esc(title)}">+</button>`;
     function showPick() {
       for (const el of world.querySelectorAll(".cm-chains-tools,.cm-chains-plus")) el.remove();
       for (const el of world.querySelectorAll(".is-picked")) { el.classList.remove("is-picked"); if (el.hasAttribute("aria-pressed")) el.setAttribute("aria-pressed", "false"); }
       if (!picked || !L) { light(""); return; }
       if (picked.node) {
-        const t = L.tiles.find((x) => x.id === picked.node);
-        const tile = world.querySelector(`[data-chain-node="${cssId(picked.node)}"]`);
+        const t = L.tiles.find((x) => x.node && x.id === picked.node && x.band === picked.band);
+        const tile = t && world.querySelector(`[data-key="${cssId(t.key)}"]`);
         if (!t || !tile) return;
         tile.classList.add("is-picked"); tile.setAttribute("aria-pressed", "true");
         const n = t.node, d = describe(n.id) || {};
-        const can = Boolean(scopeWith({after: n.id}));
+        const bands = (t.span ? t.bands : [t.band]).filter((b) => scopeWith(b, {after: n.id}));
         const tools = document.createElement("div");
         tools.className = "cm-chains-tools";
         tools.style.cssText = `left:${t.x + 6}px;top:${t.y + 6}px;width:${t.w - 12}px`;
-        tools.innerHTML = `${can ? `<button type="button" class="cm-chains-tool is-plus" data-chain-do="plus" aria-label="Add a card after ${esc(n.name)}" title="Add a card after this one">+</button>` : ""}${d.cardId ? `<button type="button" class="cm-chains-tool" data-action="card" data-card="${esc(d.cardId)}" title="Open the card">Open</button>` : ""}<button type="button" class="cm-chains-tool" data-chain-do="${n.added ? "remove" : "hide"}" title="${n.added ? "Take this card off the canvas" : "Hide this card on the canvas; the deck keeps it"}">${n.added ? "Remove" : "Hide"}</button>`;
+        tools.innerHTML = `${bands.map((b) => plusHtml(b, `Add a card after ${n.name}`, "Add a card after this one")).join("")}${d.cardId ? `<button type="button" class="cm-chains-tool" data-action="card" data-card="${esc(d.cardId)}" title="Open the card">Open</button>` : ""}<button type="button" class="cm-chains-tool" data-chain-do="${n.added ? "remove" : "hide"}" title="${n.added ? "Take this card off the canvas" : "Hide this card on the canvas; the deck keeps it"}">${n.added ? "Remove" : "Hide"}</button>`;
         world.appendChild(tools);
         light(n.id);
       } else if (picked.edge) {
         const [a, b] = picked.edge;
-        for (const el of world.querySelectorAll("[data-from]")) if (el.dataset.from === a && el.dataset.to === b) el.classList.add("is-picked");
-        const hit = [...world.querySelectorAll(".cm-chains-hit")].find((p) => p.dataset.edgeFrom === a && p.dataset.edgeTo === b);
-        if (!hit || !scopeWith({between: [a, b]})) return;
+        for (const el of world.querySelectorAll("[data-from][data-band]")) if (el.dataset.from === a && el.dataset.to === b && el.dataset.band === picked.band) el.classList.add("is-picked");
+        const hit = [...world.querySelectorAll(".cm-chains-hit")].find((p) => p.dataset.edgeFrom === a && p.dataset.edgeTo === b && p.dataset.band === picked.band);
+        if (!hit || !scopeWith(picked.band, {between: [a, b]})) return;
         let at = {x: 0, y: 0};
         try { const len = hit.getTotalLength(); at = hit.getPointAtLength(len / 2); } catch { /* no geometry outside a browser */ }
-        const plus = document.createElement("button");
-        plus.type = "button";
-        plus.className = "cm-chains-tool is-plus cm-chains-plus";
-        plus.dataset.chainDo = "plus";
+        const holder = document.createElement("div");
+        holder.innerHTML = plusHtml(picked.band, `Insert a card between ${nameOf(a)} and ${nameOf(b)}`, "Insert a card between these two", " cm-chains-plus");
+        const plus = holder.firstElementChild;
         plus.style.cssText = `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px`;
-        plus.setAttribute("aria-label", `Insert a card between ${nameOf(a)} and ${nameOf(b)}`);
-        plus.title = "Insert a card between these two";
-        plus.textContent = "+";
         world.appendChild(plus);
       }
     }
     const cssId = (id) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : String(id).replace(/["\\]/g, "\\$&"));
     function pick(p) {
       picked = p;
-      if (panel && !(p && JSON.stringify(panel.target) === JSON.stringify(p.node ? {after: p.node} : {between: p.edge}))) closePanel();
+      if (panel && !(p && panel.chain === p.band && JSON.stringify(panel.target) === JSON.stringify(p.node ? {after: p.node} : {between: p.edge}))) closePanel();
       showPick();
     }
 
-    /* THE LIST (ADD-4 to ADD-7): scope, then a row per card. Tapping a row opens the card in the
-       inspector; Add places it. */
-    function openPanel(target) { const k = scopeWith(target); if (k && k !== scope) { scope = k; persist(); } panel = {target}; drawPanel(); aside.hidden = false; const first = aside.querySelector("[data-chain-scope]"); if (first) first.focus(); }
+    /* THE LIST (ADD-4 to ADD-7): scope, then a row per card, the cards touching the most chains
+       shown first, each with a chip per other chain it joins in that chain's color (ADD-5,
+       ADD-6). Tapping a row opens the card in the inspector; Add places it. */
+    function openPanel(target, chainId) { const k = scopeWith(chainId, target); if (k && k !== scope) { scope = k; persist(); } panel = {target, chain: chainId}; drawPanel(); aside.hidden = false; const first = aside.querySelector("[data-chain-scope]"); if (first) first.focus(); }
     function closePanel() { panel = null; aside.hidden = true; aside.innerHTML = ""; }
     function drawPanel() {
-      if (!panel || !current) return closePanel();
+      if (!panel || !cur.get(panel.chain)) return closePanel();
       const t = panel.target;
       const title = t.after ? `Add after ${esc(nameOf(t.after))}` : `Insert between ${esc(nameOf(t.between[0]))} and ${esc(nameOf(t.between[1]))}`;
-      const list = candidatesFor(t);
-      aside.innerHTML = `<header><h4>${title}</h4><button type="button" class="cm-chains-close" data-chain-do="close" aria-label="Close the list">×</button></header>
+      const list = candidatesIn(panel.chain, t, scope);
+      const chip = (id) => (bandIndex(id) == null ? "" : `<span class="cm-chains-chip" data-band-i="${bandIndex(id)}">${esc(shortLabel(labelOf(id)))}</span>`);
+      aside.innerHTML = `<header><div><h4>${title}</h4>${L && L.multi ? `<p class="cm-chains-panel-band" data-band-i="${bandIndex(panel.chain)}"><i class="cm-chains-swatch" aria-hidden="true"></i>${esc(labelOf(panel.chain))}</p>` : ""}</div><button type="button" class="cm-chains-close" data-chain-do="close" aria-label="Close the list">×</button></header>
         <div class="cm-chains-scope" role="group" aria-label="Where cards come from">${SCOPES.map(([k, label]) => `<button type="button" class="v-button compact${scope === k ? " is-on" : ""}" data-chain-scope="${k}" aria-pressed="${scope === k}">${label}</button>`).join("")}</div>
         <ol class="cm-chains-cands">${list.slice(0, LIST_MAX).map((c) => `<li class="cm-chains-cand">
           <button type="button" class="cm-chains-cand-card"${c.cardId ? ` data-action="card" data-card="${esc(c.cardId)}"` : ""} aria-label="Open ${esc(c.name)}">
             <span class="cm-chains-cand-art">${c.image ? `<img src="${esc(artCrop(c.image))}" alt="" loading="lazy">` : ""}</span>
-            <span class="cm-chains-cand-text"><b>${esc(c.name)}</b>${c.purpose ? `<span class="cm-chains-purpose">${esc(c.purpose)}</span>` : ""}<small>${esc(c.sentence || "")}</small><span class="cm-chains-cand-own${c.owned ? " is-owned" : ""}">${esc(c.status || (c.owned ? "Owned" : "Not owned"))}${!c.owned && Number.isFinite(c.price) ? ` · ${esc(c.money ? c.money : "$" + c.price.toFixed(2))}` : ""}</span></span>
+            <span class="cm-chains-cand-text"><b>${esc(c.name)}</b>${c.purpose ? `<span class="cm-chains-purpose">${esc(c.purpose)}</span>` : ""}<small>${esc(c.sentence || "")}</small>${(c.chains || []).length ? `<span class="cm-chains-chips">${c.chains.map(chip).join("")}</span>` : ""}<span class="cm-chains-cand-own${c.owned ? " is-owned" : ""}">${esc(c.status || (c.owned ? "Owned" : "Not owned"))}${!c.owned && Number.isFinite(c.price) ? ` · ${esc(c.money ? c.money : "$" + c.price.toFixed(2))}` : ""}</span></span>
           </button>
           <button type="button" class="v-button compact" data-chain-add="${esc(c.id)}">Add</button>
         </li>`).join("") || `<li class="cm-chains-cand-none">No card in this scope fits here.</li>`}</ol>
@@ -495,62 +740,68 @@
       if (!el) return;
       if (el.dataset.chainScope) { scope = el.dataset.chainScope; drawPanel(); showPick(); persist(); return; }
       if (el.dataset.chainDo === "close") { closePanel(); viewport.focus(); return; }
-      if (el.dataset.chainAdd) {
-        const id = el.dataset.chainAdd;
-        change((ed) => {
+      if (el.dataset.chainAdd && panel) {
+        const id = el.dataset.chainAdd, chainId = panel.chain;
+        change((get) => {
+          const ed = get(chainId);
           if (ed.hidden.includes(id)) ed.hidden = ed.hidden.filter((x) => x !== id);
           else if (!ed.added.includes(id)) ed.added.push(id);
         });
         closePanel();
-        pick({node: id});
+        pick({node: id, band: chainId});
       }
     });
 
-    /* The bar: undo, reset, save, export. */
+    /* The bar: undo, reset, save, export. With several chains, a card in two of them is saved
+       and listed once; the table keeps a row per chain it sits in. */
     function rowsOut() {
-      return (current ? current.nodes : []).map((n) => { const d = describe(n.id) || {}; return {name: n.name, lane: n.lane, owned: Boolean(d.owned), purpose: d.purpose || ""}; });
+      return shownIds.flatMap((id) => { const c = cur.get(id); return c ? c.nodes.map((n) => { const d = describe(n.id) || {}; return {id: n.id, chain: c.label, name: n.name, lane: n.lane, owned: Boolean(d.owned), purpose: d.purpose || ""}; }) : []; });
     }
+    const unique = (rows) => [...new Map(rows.map((r) => [r.id, r])).values()];
+    const canvasLabel = () => (shownIds.length === 1 ? labelOf(shownIds[0]) : shownIds.map((id) => shortLabel(labelOf(id))).join(" + "));
     bar.addEventListener("click", (ev) => {
       const el = ev.target.closest && ev.target.closest("[data-chain-do]");
       if (!el || el.disabled) return;
       const what = el.dataset.chainDo;
-      const ed = editOf();
-      if (what === "undo" && ed && ed.past.length) { const back = ed.past.pop(); ed.added = back.added; ed.hidden = back.hidden; settle(); }
-      else if (what === "reset" && ed && (ed.added.length || ed.hidden.length)) change((e2) => { e2.added = []; e2.hidden = []; });
-      else if (what === "save" && current && options.save) options.save(current.nodes.map((n) => n.id), current);
-      else if ((what === "export-text" || what === "export-csv") && current && options.download) {
-        const stem = `CrankMagic-${fileSafe(options.deckName)}-${fileSafe(current.label)}`;
+      if (what === "undo" && past.length) { const back = past.pop(); edits.clear(); for (const [id, e] of Object.entries(back)) edits.set(id, e); settle(); }
+      else if (what === "reset" && shownIds.some(edited)) change((get) => { for (const id of shownIds) if (edited(id)) { const e = get(id); e.added = []; e.hidden = []; } });
+      else if (what === "save" && shownIds.length && options.save) options.save(unique(rowsOut()).map((r) => r.id), {label: canvasLabel(), chains: shownIds.map((id) => cur.get(id))});
+      else if ((what === "export-text" || what === "export-csv") && shownIds.length && options.download) {
+        const stem = `CrankMagic-${fileSafe(options.deckName)}-${fileSafe(canvasLabel())}`;
         /* OUT-2: a plain list any deck site takes, and a table that says where each card sat. */
-        if (what === "export-text") options.download(stem + ".txt", rowsOut().map((r) => `1 ${r.name}`).join("\n") + "\n", "text/plain");
-        else options.download(stem + ".csv", [["deck", "chain", "lane", "card", "owned", "purpose"].join(","), ...rowsOut().map((r) => [options.deckName || "", current.label, r.lane, r.name, r.owned ? "yes" : "no", r.purpose].map(csvCell).join(","))].join("\n") + "\n", "text/csv");
+        if (what === "export-text") options.download(stem + ".txt", unique(rowsOut()).map((r) => `1 ${r.name}`).join("\n") + "\n", "text/plain");
+        else options.download(stem + ".csv", [["deck", "chain", "lane", "card", "owned", "purpose"].join(","), ...rowsOut().map((r) => [options.deckName || "", r.chain, r.lane, r.name, r.owned ? "yes" : "no", r.purpose].map(csvCell).join(","))].join("\n") + "\n", "text/csv");
         const menu = el.closest("details"); if (menu) menu.open = false;
       }
     });
 
-    function choose(id, quiet) {
-      base = chains.find((c) => c.id === id) || null;
-      current = shown();
-      expanded = new Set();
+    function choose(ids, quiet) {
+      shownIds = [...new Set(ids || [])].filter((id) => byId.has(id)).slice(0, maxShown());
+      for (const id of [...expanded.keys()]) if (!shownIds.includes(id)) expanded.delete(id);
       picked = null;
       closePanel();
-      found.clear();
-      select.value = base ? base.id : "";
+      openBadges.clear();
+      recompute();
       draw(true);
       if (!quiet) persist();
-      if (!quiet && options.onChange) options.onChange(base ? base.id : "");
+      if (!quiet && options.onChange) options.onChange(shownIds.slice());
     }
-    select.addEventListener("change", () => {
-      choose(select.value);
-      /* CAN-2: clearing leaves an empty canvas with the picker open for the next choice. */
-      if (!select.value) { try { select.showPicker && select.showPicker(); } catch { select.focus(); } }
+    /* CAN-2: unpicking every chain leaves an empty canvas with the picker still open. */
+    pickmenu.addEventListener("change", (ev) => {
+      const box = ev.target.closest && ev.target.closest("[data-chain-pick]");
+      if (!box) return;
+      const next = shownIds.filter((id) => id !== box.value);
+      if (box.checked) { if (next.length >= maxShown()) { box.checked = false; return; } next.push(box.value); }
+      choose(next);
+      pickmenu.open = true;
     });
 
     /* Pan and zoom, the radial graph's gestures (CAN-8): wheel zooms about the cursor, a drag
        of more than five pixels pans, two fingers pinch, a double tap on touch fits the chain,
        arrows pan, plus and minus zoom, zero fits. A drag never picks the card it ended on. */
-    /* A card under the pointer, or focused, lights its own lines and labels and dims the rest:
-       in a 26-card chain the lines into one card are otherwise lost among the others. With
-       nothing under the pointer, the picked card stays lit. */
+    /* A card under the pointer, or focused, lights its own lines and labels, and every copy of
+       it in other bands with the link between them (MUL-3), and dims the rest. With nothing
+       under the pointer, the picked card stays lit. */
     function light(id) {
       if (!id && picked && picked.node) id = picked.node;
       world.classList.toggle("is-lit", Boolean(id));
@@ -610,27 +861,50 @@
     };
     viewport.addEventListener("pointerup", end);
     viewport.addEventListener("pointercancel", end);
-    /* A tap picks: a card, a line, or nothing (tap the empty canvas). Open is the one control
-       that leaves the canvas, through the app's own card inspector. */
+    /* A tap picks: a card, a line, a bridge badge, or nothing (tap the empty canvas). Open is
+       the one control that leaves the canvas, through the app's own card inspector. */
     viewport.addEventListener("click", (ev) => {
       if (swallow) { swallow = false; ev.stopPropagation(); ev.preventDefault(); return; }
       const at = (sel) => ev.target.closest && ev.target.closest(sel);
       const more = at("[data-chain-more]");
-      if (more) { ev.stopPropagation(); ev.preventDefault(); expanded.add(more.dataset.chainMore); draw(false); return; }
+      if (more) {
+        ev.stopPropagation(); ev.preventDefault();
+        const [band, lane] = more.dataset.chainMore.split("|");
+        if (!expanded.has(band)) expanded.set(band, new Set());
+        expanded.get(band).add(lane);
+        draw(false);
+        return;
+      }
       if (at("[data-action=card]")) return;
+      const badge = at("[data-chain-bridge]");
+      if (badge) {
+        /* MUL-2: a badge draws its bridging lines; tapped again, they go. */
+        ev.stopPropagation(); ev.preventDefault();
+        const k = badge.dataset.chainBridge;
+        if (openBadges.has(k)) openBadges.delete(k); else openBadges.add(k);
+        draw(false);
+        return;
+      }
       const tool = at("[data-chain-do]");
       if (tool) {
         ev.stopPropagation(); ev.preventDefault();
         const what = tool.dataset.chainDo;
-        if (what === "plus" && picked) openPanel(picked.node ? {after: picked.node} : {between: picked.edge.slice()});
-        else if (what === "hide" && picked && picked.node) { const id = picked.node; picked = null; change((ed) => { if (!ed.hidden.includes(id)) ed.hidden.push(id); }); }
-        else if (what === "remove" && picked && picked.node) { const id = picked.node; picked = null; change((ed) => { ed.added = ed.added.filter((x) => x !== id); }); }
+        if (what === "plus" && picked) openPanel(picked.node ? {after: picked.node} : {between: picked.edge.slice()}, tool.dataset.chainBand || picked.band);
+        else if (what === "hide" && picked && picked.node) {
+          const id = picked.node, bands = picked.band === "span" && L.span ? L.span.bands.slice() : [picked.band];
+          picked = null;
+          change((get) => { for (const b of bands) { const ed = get(b); if (!ed.hidden.includes(id)) ed.hidden.push(id); } });
+        } else if (what === "remove" && picked && picked.node) {
+          const id = picked.node, band = picked.band;
+          picked = null;
+          change((get) => { const ed = get(band); ed.added = ed.added.filter((x) => x !== id); });
+        }
         return;
       }
       const tile = at("[data-chain-node]");
-      if (tile) { ev.stopPropagation(); ev.preventDefault(); pick(picked && picked.node === tile.dataset.chainNode ? null : {node: tile.dataset.chainNode}); return; }
+      if (tile) { ev.stopPropagation(); ev.preventDefault(); const p = {node: tile.dataset.chainNode, band: tile.dataset.band}; pick(picked && picked.node === p.node && picked.band === p.band ? null : p); return; }
       const hit = at(".cm-chains-hit");
-      if (hit) { ev.stopPropagation(); ev.preventDefault(); pick({edge: [hit.dataset.edgeFrom, hit.dataset.edgeTo]}); return; }
+      if (hit) { ev.stopPropagation(); ev.preventDefault(); pick({edge: [hit.dataset.edgeFrom, hit.dataset.edgeTo], band: hit.dataset.band}); return; }
       if (picked) pick(null);
     }, true);
     viewport.addEventListener("wheel", (ev) => { ev.preventDefault(); const p = local(ev); zoomAt(p.x, p.y, view.s * Math.exp(-ev.deltaY * 0.001)); }, {passive: false});
@@ -647,22 +921,35 @@
       ev.preventDefault();
     });
     aside.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { closePanel(); viewport.focus(); } });
+    pickmenu.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pickmenu.open) { pickmenu.open = false; summary.focus(); } });
     let lastSize = "";
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => { const r = viewport.getBoundingClientRect(), k = Math.round(r.width) + "x" + Math.round(r.height); if (k !== lastSize && r.width > 0) { lastSize = k; fit(); } }) : null;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      const r = viewport.getBoundingClientRect(), k = Math.round(r.width) + "x" + Math.round(r.height);
+      if (k === lastSize || r.width <= 0) return;
+      lastSize = k;
+      /* A phone keeps two chains (CAN-9). */
+      if (shownIds.length > maxShown()) choose(shownIds.slice(0, maxShown())); else fit();
+    }) : null;
     if (observer) observer.observe(viewport);
 
-    const want = saved.chain !== undefined ? saved.chain : options.chainId;
-    const first = want && chains.some((c) => c.id === want) ? want : want === "" ? "" : (chains[0] ? chains[0].id : "");
-    choose(first, true);
+    /* The chains from the last visit: `chains` since ROB-624, `chain` before it. */
+    let want = Array.isArray(saved.chains) ? saved.chains : saved.chain !== undefined ? (saved.chain ? [saved.chain] : []) : options.chainId ? [options.chainId] : null;
+    const asked = want;
+    if (want) want = want.filter((id) => byId.has(id));
+    if (!want || (asked.length && !want.length)) want = chains[0] ? [chains[0].id] : [];
+    choose(want, true);
     return {
-      select: (id) => choose(id, true),
-      current: () => (base ? base.id : ""),
-      chain: () => current,
+      select: (id) => choose(id ? [id] : [], true),
+      show: (ids) => choose(ids, true),
+      current: () => shownIds[0] || "",
+      shown: () => shownIds.slice(),
+      chain: () => (shownIds.length ? cur.get(shownIds[0]) : null),
+      layout: () => L,
       fit: () => fit(true),
       view: () => ({...view}),
       destroy() { if (observer) observer.disconnect(); host.innerHTML = ""; }
     };
   }
 
-  return {layout, mount, artCrop, LANES, KINDS, SCOPES, CAP, TILE_W, TILE_H};
+  return {layout, stack, connect, mount, artCrop, LANES, KINDS, SCOPES, CAP, TILE_W, TILE_H, MAX_SHOWN, PHONE_MAX, PHONE_W};
 });

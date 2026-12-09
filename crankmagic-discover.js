@@ -1026,17 +1026,20 @@
           const rows = [...chain.nodes.map((n) => n.id).filter((id) => !hide.has(id)), ...added].map(rowOf).filter(Boolean);
           return CrankChains.rebuild(chain, rows, CrankGraph.relate, {...model, added});
         },
-        candidates(chain, target, scope) {
+        /* ADD-5, ADD-6: each candidate names the other chains shown that it joins. */
+        candidates(chain, target, scope, others) {
           const members = chain.nodes.map((n) => rowOf(n.id)).filter(Boolean);
-          const list = CrankChains.candidates(CrankGraph.relate, {...model, type: chain.type, members, pool: poolOf(scope), ...target});
+          const list = CrankChains.candidates(CrankGraph.relate, {...model, type: chain.type, chain: chain.id, members, pool: poolOf(scope), others: (others || []).map((o) => ({id: o.id, members: o.nodes.map((n) => rowOf(n.id)).filter(Boolean)})), ...target});
           const nameOf = (id) => (rowOf(id) || {name: ''}).name;
           return list.map((c) => {
             const d = describe(c.id);
-            return {id: c.id, name: c.name, image: d.image, purpose: d.purpose, cardId: d.cardId, owned: d.owned, status: d.status, price: d.price, money: Number.isFinite(d.price) ? C.money(d.price) : '', sentence: c.via.map((v) => CrankChains.sentence(v, nameOf)).join(' · ')};
+            return {id: c.id, name: c.name, image: d.image, purpose: d.purpose, cardId: d.cardId, owned: d.owned, status: d.status, price: d.price, money: Number.isFinite(d.price) ? C.money(d.price) : '', sentence: c.via.map((v) => CrankChains.sentence(v, nameOf)).join(' · '), chains: c.chains};
           });
         },
+        /* MUL-1: the loop joins between the chains shown. */
+        bridges: (shown) => CrankChains.bridges(shown.map((c) => ({id: c.id, members: c.nodes.map((n) => rowOf(n.id)).filter(Boolean)})), CrankGraph.relate, model),
         /* OUT-1, OUT-4: the existing Add to group dialog; the entries carry no chain. */
-        save(ids, chain) { groupDialog(ids.map(rowOf).filter(Boolean), chain.label); },
+        save(ids, canvas) { groupDialog(ids.map(rowOf).filter(Boolean), canvas.label); },
         download: (name, content, type) => C.download(name, content, type)
       });
     }

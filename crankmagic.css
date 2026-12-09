@@ -1719,6 +1719,40 @@ button.cm-pill:hover{filter:brightness(1.15)}
 .cm-chains-cand-own.is-owned{color:var(--v-ink)}
 .cm-chains-cand-none,.cm-chains-cand-more{padding:10px 8px;margin:0;font-size:12px;color:var(--v-muted)}
 .cm-chains-added{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px dashed var(--v-line-strong)}
+/* Several chains (ROB-624): a band per chain, its color a data color from the skin, used only on bands, badges, links and chips. */
+.cm-chains{--band-0:var(--color-aether);--band-1:var(--color-money);--band-2:var(--mana-B);--band-3:var(--mana-R)}
+.cm-chains [data-band-i="0"]{--band:var(--band-0)}.cm-chains [data-band-i="1"]{--band:var(--band-1)}.cm-chains [data-band-i="2"]{--band:var(--band-2)}.cm-chains [data-band-i="3"]{--band:var(--band-3)}
+.cm-chains-band{position:absolute;border-left:4px solid var(--band);border-radius:var(--v-radius);background:color-mix(in srgb,var(--band) 6%,transparent);pointer-events:none}
+.cm-chains-band b{position:absolute;left:12px;top:8px;font-family:var(--font-display);font-size:14px;font-weight:600;letter-spacing:.03em;color:var(--v-ink);white-space:nowrap}
+.cm-chains-pickmenu{position:relative}
+#matrix-v2 .cm-chains-pick{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;list-style:none;cursor:pointer}
+.cm-chains-pick::-webkit-details-marker{display:none}
+.cm-chains-pick:after{content:'';width:6px;height:6px;margin-left:2px;border-right:1.5px solid var(--v-muted);border-bottom:1.5px solid var(--v-muted);transform:rotate(45deg) translateY(-2px)}
+.cm-chains-pick-one{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.cm-chains-picklist{position:absolute;z-index:6;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;gap:2px;min-width:300px;max-height:60vh;overflow:auto;margin:0;padding:6px;background:var(--v-panel);border:1px solid var(--v-line);border-radius:var(--v-radius);box-shadow:0 10px 30px color-mix(in srgb,var(--v-bg) 60%,transparent)}
+.cm-chains-option{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:13px;color:var(--v-ink);border-radius:var(--v-radius-tile);cursor:pointer}
+.cm-chains-option:hover{background:var(--v-raised)}
+.cm-chains-option:has(input:disabled){color:var(--v-muted);cursor:default}
+.cm-chains-option .cm-chains-swatch{visibility:hidden}
+.cm-chains-option.is-on .cm-chains-swatch{visibility:visible}
+.cm-chains-swatch{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--band,var(--v-line))}
+#matrix-v2 .cm-chains-tile.is-span{justify-content:center;gap:6px}
+#matrix-v2 .cm-chains-tile.is-span .cm-chains-art{height:96px}
+.cm-chains-also{position:absolute;right:6px;top:6px;display:flex;gap:3px}
+.cm-chains-also i{width:9px;height:9px;border-radius:50%;background:var(--band);box-shadow:0 0 0 1.5px var(--v-panel)}
+#matrix-v2 .cm-chains-badge{position:absolute;z-index:1;display:grid;place-items:center;width:22px;height:22px;padding:0;color:var(--v-ink);background:var(--v-panel);border:2px solid var(--band);border-radius:11px;transform:translate(-50%,-50%);cursor:pointer}
+#matrix-v2 .cm-chains-badge.is-on{color:var(--v-bg);background:var(--band)}
+.cm-chains-badge svg,.cm-chains-badge-sample svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.cm-chains-badge-sample{display:inline-grid;place-items:center;width:16px;height:16px;border:1.5px solid var(--v-muted);border-radius:8px}
+.cm-chains-bridge{fill:none;stroke:var(--band);stroke-width:2.4;stroke-dasharray:6 4}
+.cm-chains-label.is-bridge{transform:translate(-50%,-50%);color:var(--v-ink);border-color:var(--band)}
+.cm-chains-link{fill:none;stroke:var(--v-ink);stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round;opacity:0;transition:opacity var(--motion-fast)}
+.cm-chains-world.is-lit .cm-chains-link:not(.is-on){opacity:0}
+.cm-chains-world.is-lit .cm-chains-link.is-on{opacity:1}
+.cm-chains-chips{display:flex;flex-wrap:wrap;gap:3px}
+.cm-chains-chip{padding:0 6px;font-size:10px;line-height:15px;color:var(--v-ink);border:1.5px solid var(--band);border-radius:var(--v-radius-tile);background:color-mix(in srgb,var(--band) 14%,transparent)}
+.cm-chains-panel-band{display:flex;align-items:center;gap:6px;margin:3px 0 0;font-size:12px;color:var(--v-muted)}
+#matrix-v2 .cm-chains-tool.is-plus[data-band-i]{border:2px solid var(--band)}
 @media(max-width:760px){.cm-chains-panel{top:150px;left:14px;width:auto}.cm-chains-bar{flex-wrap:wrap;max-width:calc(100% - 28px)}.cm-chains-legend{left:14px;right:14px;max-width:none;bottom:44px;justify-content:flex-start}.cm-chains-bar{left:14px;right:auto;top:58px}}
 /* THE WORKING LIST on the deck page, and the two slot flags wherever a deck card is shown. */
 .cm-badge-option{background:color-mix(in oklab,var(--v-accent) 20%,var(--v-bg));color:var(--color-money)}.cm-working .cm-grid-2{margin-bottom:0}.cm-working h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px}.cm-working h3 small{font-weight:400;font-size:13px}.cm-working-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}.cm-working-list li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px}.cm-working-list li .cm-muted{flex-basis:100%;line-height:1.35}.cm-working-list .v-button{padding:3px 10px;min-height:0;font-size:12px}

@@ -45,6 +45,11 @@
  * comes later, recorded so the shape is right: a loop back that spends a limited resource is
  * finite; one that regenerates what it spends, or spends nothing, is infinite.
  *
+ * EXTENDING (ROB-623) AND SEVERAL CHAINS (ROB-624). rebuild lays a chain out again for the
+ * cards a reader shows; candidates finds the cards that could extend it, each with the other
+ * chains shown that it also joins; bridges lists the loop joins between chains shown together.
+ * All three read only relate, like everything above.
+ *
  * Pure, UMD and DOM-free like crankmagic-loops.js and crankmagic-trace.js, so
  * tests/crankmagic-chains.mjs holds it in Node. Deterministic: the cards are sorted by name
  * then id before anything is scored, and every list comes out in a fixed order, so the same
@@ -342,10 +347,13 @@
        between: [a, b]  a card with a loop join from a AND one to b, at least one of them
                         serving the chain's strategy (ADD-3; the "at least one" reading is a
                         question on ROB-623).
-     strength is how many cards on the canvas the candidate joins either way: the second sort
-     key of ADD-6 (the first, chains touched, is phase 4's). Sorted by strength, then name.
+     strength is how many cards of this chain the candidate joins either way. chains lists the
+     other chains shown (options.others, [{id, members}]) it has a loop join with, either way,
+     through a card of theirs that is not in this chain (the commander, in both, says nothing):
+     ADD-5's chips (ROB-624). Sorted by chains touched, then strength,
+     then name (ADD-6), so the first row always touches the most chains.
      options {S, loops, commanders, type, members (rows on the canvas), pool (rows), after,
-     between, limit} -> [{id, name, via: [{from, to, kind, term, says}], strength}] */
+     between, others, limit} -> [{id, name, via: [{from, to, kind, term, says}], strength, chains}] */
   function candidates(relate, options = {}) {
     const S = options.S || strategiesModule(), Loops = options.loops || loopsModule();
     if (!S || !Loops) throw new Error("CrankChains needs CrankStrategies and CrankLoops");
@@ -376,10 +384,39 @@
         found.push({c, via: [edge(a.id, c.id, j1), edge(c.id, b.id, j2)]});
       }
     } else return [];
-    const joined = (c) => members.filter((m) => joinsOf(relate(m, c), Loops).length || joinsOf(relate(c, m), Loops).length).length;
-    const list = found.map(({c, via}) => ({id: c.id, name: c.name, via, strength: joined(c)}))
-      .sort((p, q) => q.strength - p.strength || (p.name < q.name ? -1 : p.name > q.name ? 1 : p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+    const touches = (m, c) => m.id !== c.id && (joinsOf(relate(m, c), Loops).length > 0 || joinsOf(relate(c, m), Loops).length > 0);
+    const joined = (c) => members.filter((m) => touches(m, c)).length;
+    const others = (options.others || []).filter((o) => o && o.id != null && o.id !== options.chain);
+    const list = found.map(({c, via}) => ({id: c.id, name: c.name, via, strength: joined(c), chains: others.filter((o) => (o.members || []).some((m) => m && !onCanvas.has(m.id) && touches(m, c))).map((o) => o.id)}))
+      .sort((p, q) => q.chains.length - p.chains.length || q.strength - p.strength || (p.name < q.name ? -1 : p.name > q.name ? 1 : p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
     return options.limit > 0 ? list.slice(0, options.limit) : list;
+  }
+
+  /* BRIDGES BETWEEN CHAINS SHOWN TOGETHER (MUL-1, MUL-2; ROB-624). A card of chain A bridges
+     to chain B when it is not in B and has a loop join to or from a card that is in B and not
+     in A: [{from, to, fromChain, toChain, kind, term, says}], the first join of each ordered
+     pair, in a fixed order. A card in both chains is the same card drawn twice (MUL-3), not a
+     bridge. chains: [{id, members: rows}] in the order shown. */
+  function bridges(chains, relate, options = {}) {
+    const S = options.S || strategiesModule(), Loops = options.loops || loopsModule();
+    if (!S || !Loops) throw new Error("CrankChains needs CrankStrategies and CrankLoops");
+    const list = (chains || []).map((c) => ({id: c.id, members: [...(c.members || [])].filter((m) => m && m.id != null).sort(byName)}));
+    const commanders = commanderSet(list.flatMap((c) => c.members), options);
+    const ids = new Map(list.map((c) => [c.id, new Set(c.members.map((m) => m.id))]));
+    const out = [];
+    for (const A of list) for (const B of list) {
+      if (A === B) continue;
+      const inA = ids.get(A.id), inB = ids.get(B.id);
+      for (const x of A.members) {
+        if (inB.has(x.id)) continue;
+        for (const y of B.members) {
+          if (inA.has(y.id)) continue;
+          const j = pairJoins(x, y, relate, S, Loops, commanders)[0];
+          if (j) out.push({from: x.id, to: y.id, fromChain: A.id, toChain: B.id, kind: j.kind, term: j.term, says: j.says});
+        }
+      }
+    }
+    return out;
   }
 
   /* A join as a sentence a reader can say aloud (ADD-5): "Thornbite Staff untaps Krenko, Mob
@@ -393,5 +430,5 @@
     return `${a} ${e.says} ${b}`;
   }
 
-  return {find, rebuild, candidates, sentence, edgesAmong, says, shortOf, SHORT, KINDS, LANES, STATES, BUDGET, MAX_CHAINS, MIN_CARDS, entersForValue};
+  return {find, rebuild, candidates, bridges, sentence, edgesAmong, says, shortOf, SHORT, KINDS, LANES, STATES, BUDGET, MAX_CHAINS, MIN_CARDS, entersForValue};
 });
