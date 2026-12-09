@@ -26,8 +26,10 @@ const S = require(path.join(ROOT, "crankmagic-strategies.js"));
 const L = require(path.join(ROOT, "crankmagic-loops.js"));
 const C = require(path.join(ROOT, "crankmagic-chains.js"));
 const graph = require(path.join(ROOT, "graph-payload.js")).unpack(JSON.parse(readFileSync(path.join(ROOT, "data/graph.json"), "utf8")));
-const sandbox = {CrankRules: require(path.join(ROOT, "crankmagic-rules.js")), CrankLoops: L, CrankStrategies: S};
+/* The engine's word on what each loop engine resets (ROB-624), as the page loads it before the graph. */
+const sandbox = {CrankRules: require(path.join(ROOT, "crankmagic-rules.js")), CrankLoops: L, CrankStrategies: S, CrankChainEngine: require(path.join(ROOT, "crankmagic-chain-engine.js"))};
 new Function("globalThis", "window", readFileSync(path.join(ROOT, "crankmagic-graph.js"), "utf8"))(sandbox, sandbox);
+globalThis.CrankGraph = sandbox.CrankGraph;
 const G = sandbox.CrankGraph;
 const fixture = JSON.parse(readFileSync(path.join(ROOT, "tests/fixtures/chain-decks-2026-12-08.json"), "utf8"));
 const source = readFileSync(path.join(ROOT, "crankmagic-chains.js"), "utf8");

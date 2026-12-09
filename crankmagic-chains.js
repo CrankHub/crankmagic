@@ -132,7 +132,14 @@
   const has = (list, t) => Array.isArray(list) && list.includes(t);
   /* CHN-9: does this commander have an enter trigger a blink would fire? */
   const entersForValue = (c) => has(c && c.triggers, "creature-etb");
-  const isBlinkEngine = (c) => has(c && c.roles, "blink");
+  /* A blink engine that can reach the commander: by the engine's scripts when they are loaded
+     (ROB-624; Felidar Guardian reaches any permanent you control, Ephemerate a creature), by
+     the blink role otherwise. */
+  const isBlinkEngine = (c, onto) => {
+    const G = typeof globalThis !== "undefined" && globalThis.CrankGraph;
+    if (onto && G && typeof G.engineResets === "function" && globalThis.CrankChainEngine) return G.engineResets(c, onto).includes("blink");
+    return has(c && c.roles, "blink");
+  };
   const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
   /* EVERY LOOP JOIN AMONG `cards`, the commander rule applied: [{from, to, joins:[{kind, term,
@@ -162,7 +169,7 @@
     let joins = joinsOf(relate(a, b), Loops);
     /* The commander's blink edges come only from the rule below. */
     if (commanders.has(b.id)) joins = joins.filter((j) => !(j.kind === "resets" && j.term === "blink"));
-    if (commanders.has(b.id) && entersForValue(b) && isBlinkEngine(a) && !joins.some((j) => j.kind === "resets" && j.term === "blink")) {
+    if (commanders.has(b.id) && entersForValue(b) && isBlinkEngine(a, b) && !joins.some((j) => j.kind === "resets" && j.term === "blink")) {
       joins.unshift({kind: "resets", term: "blink", rule: "commander-enters"});
     }
     return joins.map((j) => ({...j, says: says(j.kind, j.term), serves: servesOf(j, S)}));

@@ -9,6 +9,7 @@
  * uniqueness on D1 to D9, every loop back "unknown", and the commander blink rule. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
 import {createRequire} from "node:module";
 import path from "node:path";
 import {ROOT} from "../schema/index.mjs";
@@ -18,8 +19,10 @@ const S = require(path.join(ROOT, "crankmagic-strategies.js"));
 const L = require(path.join(ROOT, "crankmagic-loops.js"));
 const C = require(path.join(ROOT, "crankmagic-chains.js"));
 const graph = require(path.join(ROOT, "graph-payload.js")).unpack(JSON.parse(readFileSync(path.join(ROOT, "data/graph.json"), "utf8")));
-const sandbox = {CrankRules: require(path.join(ROOT, "crankmagic-rules.js")), CrankLoops: L, CrankStrategies: S};
+/* The engine's word on what each loop engine resets (ROB-624), as the page loads it before the graph. */
+const sandbox = {CrankRules: require(path.join(ROOT, "crankmagic-rules.js")), CrankLoops: L, CrankStrategies: S, CrankChainEngine: require(path.join(ROOT, "crankmagic-chain-engine.js"))};
 new Function("globalThis", "window", readFileSync(path.join(ROOT, "crankmagic-graph.js"), "utf8"))(sandbox, sandbox);
+globalThis.CrankGraph = sandbox.CrankGraph;
 const G = sandbox.CrankGraph;
 const fixture = JSON.parse(readFileSync(path.join(ROOT, "tests/fixtures/chain-decks-2026-12-08.json"), "utf8"));
 
@@ -159,6 +162,28 @@ ok(S.ids().every((s) => C.SHORT[s]), "every strategy has a short name");
   ok(chainsOf("D4", "life-gain").some((c) => c.label === "Life gain · Dawn of Hope"), "D4 has a life-gain chain on Dawn of Hope");
   ok(!S.ids().includes("life-gain"), "the deck vocabulary, and so Trace, is unchanged"); }
 
+/* THE ENGINE DECIDES WHAT A LOOP ENGINE RESETS (ROB-624; Rob on the 2026-12-09 walk: "you can't
+   copy legendary Krenko with copy spells that say nonlegendary", then "use the engine"). The
+   facts file is generated from game/engine/cards and must match it. */
+{ const run = spawnSync(process.execPath, [path.join(ROOT, "tools/build-chain-engine.mjs"), "--check"], {encoding: "utf8"});
+  ok(run.status === 0, `crankmagic-chain-engine.js matches the engine's card scripts: ${run.stdout}${run.stderr}`);
+  const card = (name) => rowOf(name);
+  const drives = (a, b) => { const r = G.relate(card(a), card(b)); return r ? r.drives : []; };
+  eq(drives("Kiki-Jiki, Mirror Breaker", "Krenko, Mob Boss"), [], "Kiki-Jiki cannot copy Krenko: the engine's target is a nonlegendary creature");
+  eq(drives("Kiki-Jiki, Mirror Breaker", "Mind Stone"), [], "nor Mind Stone, which is not a creature");
+  eq(drives("Kiki-Jiki, Mirror Breaker", "Splinter Twin"), [], "nor Splinter Twin, an Aura");
+  eq(drives("Kiki-Jiki, Mirror Breaker", "Hobgoblin Bandit Lord"), ["copy"], "but he copies Hobgoblin Bandit Lord");
+  eq(drives("Kiki-Jiki, Mirror Breaker", "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"), ["copy"], "and the Reflection, a nonlegendary creature once Fable transforms");
+  eq(drives("Splinter Twin", "Krenko, Mob Boss"), [], "a copy of legendary Krenko meets the legend rule at once, so Splinter Twin gives no second go");
+  eq(drives("Thornbite Staff", "Krenko, Mob Boss"), ["untap"], "Thornbite Staff untaps the creature it equips: Krenko");
+  eq(drives("Thornbite Staff", "Mind Stone"), [], "but cannot equip Mind Stone");
+  eq(drives("Helm of the Host", "Krenko, Mob Boss"), ["copy"], "Helm of the Host's copy isn't legendary, so it can copy Krenko");
+  eq(drives("Caretaker's Talent", "Steel Overseer"), [], "Caretaker's Talent copies tokens only");
+  ok(drives("Ghostly Flicker", "Resonating Lute").includes("blink"), "the engine finds blinks the role missed: Ghostly Flicker blinks an artifact");
+  const D6 = results.get("D6").chains.flatMap((c) => [...c.edges, ...c.returns]);
+  const krenko = decks.get("D6").commander;
+  ok(!D6.some((e) => e.to === krenko.id && e.term === "copy"), "no D6 chain draws a copy of Krenko"); }
+
 /* CHN-9: the commander's blink edges come from its enter trigger only. */
 { const chulane = decks.get("D2").commander;
   ok(!C.entersForValue(chulane), "Chulane triggers on casting, not on entering");
@@ -171,7 +196,9 @@ ok(S.ids().every((s) => C.SHORT[s]), "every strategy has a short name");
   ok(node.commander && node.blinkTarget === true, "flagged both commander and blink target");
   const inbound = [...blink.edges, ...blink.returns].filter((e) => e.to === inalla.id && e.kind === "resets" && e.term === "blink");
   ok(inbound.length >= 1 && inbound.every((e) => e.says === "blinks"), `her blink engines blink her (${inbound.map((e) => nameOf(e.from)).join(", ")})`);
-  ok(inbound.every((e) => (graph.cards.find((c) => c.id === e.from).roles || []).includes("blink")), "and only blink engines do");
+  /* Since ROB-624 the engine's scripts say who blinks: Ghostly Flicker has no blink role and blinks her. */
+  const E = sandbox.CrankChainEngine;
+  ok(inbound.every((e) => (E.cards[E.fold(nameOf(e.from))] || []).some((f) => f.verb === "blink")), "and only cards whose engine script blinks do");
   ok(results.get("D9").chains.filter((c) => c.type !== "blink-loop").every((c) => !c.nodes.some((n) => n.blinkTarget)), "the blink-target flag is only ever in a blink chain"); }
 
 /* CHN-8: determinism, order independence, the budget and the time. */
