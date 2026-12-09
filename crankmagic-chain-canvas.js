@@ -28,8 +28,8 @@
  * SEVERAL CHAINS (ROB-624, phase 4: CAN-9, CAN-11, MUL-1 to MUL-3). The picker shows up to
  * four chains, two on a phone; each is a band in its own color, stacked top to bottom. The
  * commander is drawn once on the left, as tall as its bands, its lines fanning into each. A
- * card in two bands is linked to its copy; a badge in another band's color marks a card that
- * joins that band, and opens the lines between them. stack() places it all, in Node too.
+ * card in two bands is linked to its copy; a badge in another band's color marks a card that a
+ * card of that band triggers, and opens the lines between them. stack() places it all, in Node too.
  *
  * EXTENDING AND SAVING (ROB-623, phase 3: ADD-1 to ADD-9, OUT-1 to OUT-4). A tap picks a card
  * or a line (ROB-623 Q1: CAN-4's "tap opens the inspector" moved to the picked card's Open).
@@ -257,9 +257,10 @@
      leaves the bands and is drawn once on the left, as tall as the bands it belongs to, its
      lines fanning into each (CAN-11); in a blink chain where it is a blink target (CHN-9) it
      also stays in that band, linked to the tall tile as the same card. A card in two bands is
-     drawn in each, and its copies are linked (MUL-3). A card with a loop join to a card of
-     another band, that band's own, carries a badge in that band's color (MUL-1); an open badge
-     draws those joins between the bands, each named (MUL-2).
+     drawn in each, and its copies are linked (MUL-3). A card that a card of another band
+     triggers (one not in the card's own band; Rob 2026-12-08) carries a badge in that band's
+     color, even when it is in that band too (MUL-1); an open badge draws those joins between
+     the bands, each named (MUL-2).
        list     the chains, in the order picked
        options  {expanded: Map chain id -> Set of lanes, bridges: CrankChains.bridges(...),
                 open: Set of badge keys} */
@@ -414,12 +415,12 @@
       const mine = t.span ? t.bands : [t.band];
       const by = new Map();
       for (const b of bridgesIn) {
-        let other = null;
-        if (b.from === t.id && mine.includes(b.fromChain)) other = b.toChain;
-        else if (b.to === t.id && mine.includes(b.toChain)) other = b.fromChain;
-        if (other == null || !bandIndex.has(other) || mine.includes(other)) continue;
-        /* The tall commander bridges only to cards in none of its own bands. */
-        const partnerId = b.from === t.id ? b.to : b.from;
+        /* The badge sits on the card triggered, in the color of the band it is triggered from. */
+        if (b.to !== t.id || !mine.includes(b.toChain)) continue;
+        const other = b.fromChain;
+        if (!bandIndex.has(other) || mine.includes(other)) continue;
+        /* The tall commander takes badges only from cards in none of its own bands. */
+        const partnerId = b.from;
         if (mine.some((m) => memberOf.get(m).has(partnerId))) continue;
         if (!by.has(other)) by.set(other, []);
         by.get(other).push(b);

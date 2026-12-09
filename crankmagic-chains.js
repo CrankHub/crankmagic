@@ -400,11 +400,13 @@
     return options.limit > 0 ? list.slice(0, options.limit) : list;
   }
 
-  /* BRIDGES BETWEEN CHAINS SHOWN TOGETHER (MUL-1, MUL-2; ROB-624). A card of chain A bridges
-     to chain B when it is not in B and has a loop join to or from a card that is in B and not
-     in A: [{from, to, fromChain, toChain, kind, term, says}], the first join of each ordered
-     pair, in a fixed order. A card in both chains is the same card drawn twice (MUL-3), not a
-     bridge. chains: [{id, members: rows}] in the order shown. */
+  /* BRIDGES BETWEEN CHAINS SHOWN TOGETHER (MUL-1, MUL-2; ROB-624). Rob, 2026-12-08: a bridge
+     icon goes "on any card that would be triggered by a card in the other chain", and on a card
+     that is in that chain too ("Yes, badge it too"). So a bridge runs from a card y of chain B
+     that is not in A to any card x of chain A that y acts on (a loop join y -> x), whether or
+     not x is also in B. The badge sits on x in A's band, in B's color. Returns [{from: y,
+     to: x, fromChain: B, toChain: A, kind, term, says}], the first join of each pair, in a
+     fixed order. chains: [{id, members: rows}] in the order shown. */
   function bridges(chains, relate, options = {}) {
     const S = options.S || strategiesModule(), Loops = options.loops || loopsModule();
     if (!S || !Loops) throw new Error("CrankChains needs CrankStrategies and CrankLoops");
@@ -414,13 +416,13 @@
     const out = [];
     for (const A of list) for (const B of list) {
       if (A === B) continue;
-      const inA = ids.get(A.id), inB = ids.get(B.id);
-      for (const x of A.members) {
-        if (inB.has(x.id)) continue;
-        for (const y of B.members) {
-          if (inA.has(y.id)) continue;
-          const j = pairJoins(x, y, relate, S, Loops, commanders)[0];
-          if (j) out.push({from: x.id, to: y.id, fromChain: A.id, toChain: B.id, kind: j.kind, term: j.term, says: j.says});
+      const inA = ids.get(A.id);
+      for (const y of B.members) {
+        if (inA.has(y.id)) continue;
+        for (const x of A.members) {
+          if (x.id === y.id) continue;
+          const j = pairJoins(y, x, relate, S, Loops, commanders)[0];
+          if (j) out.push({from: y.id, to: x.id, fromChain: B.id, toChain: A.id, kind: j.kind, term: j.term, says: j.says});
         }
       }
     }

@@ -8,8 +8,9 @@
  *   CAN-11  the commander drawn once, on the left, as tall as every band it belongs to, and
  *           every one of its lines in those bands drawn from or into that tile; in a blink
  *           chain where it is a blink target (CHN-9) it is also a tile in that band, linked.
- *   MUL-1   a card's badges name exactly the other bands it has a loop join with, through
- *           their own cards, worked out here pair by pair.
+ *   MUL-1   a card's badges name exactly the other bands that trigger it, through cards not
+ *           in its own band, even when it is in that band too (Rob, 2026-12-08: "Yes, badge it
+ *           too"), worked out here pair by pair.
  *   MUL-2   an open badge draws its joins, each named; closed, they go.
  *   MUL-3   a card in two bands is a tile in each, linked once per extra copy.
  *   ADD-5, ADD-6  a candidate's chips are the other chains it joins, worked out here; the list
@@ -59,8 +60,8 @@ function expectedBridges(d, list) {
   const out = [];
   for (const A of list) for (const B of list) {
     if (A === B) continue;
-    const inA = new Set(A.nodes.map((n) => n.id)), inB = new Set(B.nodes.map((n) => n.id));
-    for (const x of membersOf(A)) for (const y of membersOf(B)) if (!inB.has(x.id) && !inA.has(y.id) && joined(d, x, y)) out.push([x.id, y.id, A.id, B.id].join("|"));
+    const inA = new Set(A.nodes.map((n) => n.id));
+    for (const y of membersOf(B)) for (const x of membersOf(A)) if (x.id !== y.id && !inA.has(y.id) && joined(d, y, x)) out.push([y.id, x.id, B.id, A.id].join("|"));
   }
   return out.sort();
 }
@@ -69,7 +70,7 @@ let combos = 0, bridgeCount = 0, badgeCount = 0, linkCount = 0, spans = 0, fanne
 const check = (d, list) => {
   const tag = `${d.id} ${list.map((c) => c.label).join(" + ")}`;
   const bridges = C.bridges(list.map((c) => ({id: c.id, members: membersOf(c)})), G.relate, d.model);
-  eq(bridges.map((b) => [b.from, b.to, b.fromChain, b.toChain].join("|")).sort(), expectedBridges(d, list), `${tag}: MUL-1, the bridges are exactly the loop joins between the chains' own cards`);
+  eq(bridges.map((b) => [b.from, b.to, b.fromChain, b.toChain].join("|")).sort(), expectedBridges(d, list), `${tag}: MUL-1, the bridges are exactly the loop joins from a chain's own cards into the other's`);
   bridgeCount += bridges.length;
   const L = V.stack(list, {bridges});
   eq(JSON.stringify(V.stack(list, {bridges})), JSON.stringify(L), `${tag}: the same picture twice`);
@@ -135,11 +136,10 @@ const check = (d, list) => {
     const mine = t.span ? t.bands : [t.band];
     const want = new Set();
     for (const c of list) {
-      if (mine.includes(c.id) || c.nodes.some((n) => n.id === t.id)) continue;
+      if (mine.includes(c.id)) continue;
       const own = c.nodes.filter((n) => !mine.some((b) => list.find((x) => x.id === b).nodes.some((m) => m.id === n.id))).map((n) => byId.get(n.id));
       const x = byId.get(t.id);
-      const fromMine = (y) => mine.some((b) => joined(d, x, y) || joined(d, y, x)) ;
-      if (own.some(fromMine)) want.add(c.id);
+      if (own.some((y) => joined(d, y, x))) want.add(c.id);
     }
     eq(L.badges.filter((b) => b.tile === t.key).map((b) => b.to).sort(), [...want].sort(), `${tag}: ${t.node.name}'s badges are the bands it bridges to`);
     badgeCount += want.size;
