@@ -154,12 +154,12 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 789,
-      "sha": "927149455ea17078"
+      "version": 791,
+      "sha": "e2ddacde47b8e408"
     },
     "crankmagic-assets.js": {
-      "version": 42,
-      "sha": "597e932ab94b72cb"
+      "version": 44,
+      "sha": "63dae4357a6f3c41"
     },
     "crankmagic-audio.js": {
       "version": 1,
@@ -366,8 +366,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 772,
-      "sha": "39dc4767e53ac340"
+      "version": 774,
+      "sha": "f5b6024f3fdaac92"
     },
     "crankmagic-table.js": {
       "version": 60,
@@ -398,32 +398,32 @@
       "sha": "4c2b2793f05a10be"
     },
     "data/card-facts.json": {
-      "version": 13,
-      "sha": "8c2d495dc3230783"
+      "version": 15,
+      "sha": "cf65425975deedca"
     },
     "data/cards.json": {
-      "version": 16,
-      "sha": "4ceb4f53bc60fd7c"
+      "version": 18,
+      "sha": "92069fe67e190030"
     },
     "data/commander-glossary.json": {
       "version": 2,
       "sha": "53a48ee6727fe50d"
     },
     "data/commander-index.json": {
-      "version": 4,
-      "sha": "e612c3fecebb1502"
+      "version": 5,
+      "sha": "fb9be8a070e3fbcd"
     },
     "data/commander-ranks.json": {
-      "version": 8,
-      "sha": "960def36662d2236"
+      "version": 9,
+      "sha": "efe1b7443d7cae19"
     },
     "data/commander-strategies.json": {
-      "version": 9,
-      "sha": "f462dc909bbf1e2b"
+      "version": 10,
+      "sha": "d7f9712631ecfc0b"
     },
     "data/commander-universe.json": {
-      "version": 8,
-      "sha": "da21f416e7e68d9a"
+      "version": 9,
+      "sha": "0f30a01d161ea4dd"
     },
     "data/composition-targets.json": {
       "version": 1,
@@ -434,24 +434,24 @@
       "sha": "37c351c5b3741d08"
     },
     "data/flavor-names.json": {
-      "version": 8,
-      "sha": "f91862ab7ec46252"
+      "version": 9,
+      "sha": "8bca47879fd3d403"
     },
     "data/graph-played.json": {
-      "version": 6,
-      "sha": "88276004f89c8e47"
+      "version": 7,
+      "sha": "0a2665aaf3b8c5a5"
     },
     "data/graph.json": {
-      "version": 25,
-      "sha": "73e6fe54dcea3693"
+      "version": 26,
+      "sha": "212a0835f12b4e72"
     },
     "data/precons-latest.json": {
-      "version": 3,
-      "sha": "9c52db521bcfe93f"
+      "version": 4,
+      "sha": "1735b5a5f890254b"
     },
     "data/precons.json": {
-      "version": 4,
-      "sha": "04bfe48da34a2870"
+      "version": 5,
+      "sha": "654b7b760a807741"
     },
     "deck-autocreate.js": {
       "version": 1,

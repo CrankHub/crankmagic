@@ -30,7 +30,7 @@
 // cost more than they explain. PLAYED_WITH stays a real edge list because it
 // carries weights and is what the graph view draws.
 import {writeFile, mkdir} from "node:fs/promises";
-import {dirname} from "node:path";
+import {dirname, join} from "node:path";
 import {createRequire} from "node:module";
 import {stamp} from "../../tools/lib/envelope.mjs";
 const Payload = createRequire(import.meta.url)("../../graph-payload.js");
@@ -140,3 +140,13 @@ if (parts) {
 const text = JSON.stringify(plain ? payload : parts.graph);
 await writeFile(outFile, text);
 console.log(`wrote ${outFile}  (${(text.length / 1e6).toFixed(2)} MB)`);
+/* THE PAIRS GO BESIDE THE GRAPH (ROB-626, 2026-12-09). Since the split, the packed graph says
+   `playedIn: graph-played.json` and carries none of its own, but this export built the pairs and
+   never wrote them: a full rebuild left the old graph-played.json, baked against the old card list,
+   and tools/graph-amplifiers.mjs stopped on "baked against 31830 cards; the graph has 32652". */
+if (parts) {
+  const playedFile = join(dirname(outFile), "graph-played.json");
+  const playedText = JSON.stringify(parts.played);
+  await writeFile(playedFile, playedText);
+  console.log(`wrote ${playedFile}  (${(playedText.length / 1e6).toFixed(2)} MB, ${parts.played.played.length.toLocaleString("en-US")} pairs)`);
+}
