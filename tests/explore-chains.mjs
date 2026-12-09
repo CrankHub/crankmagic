@@ -146,7 +146,7 @@ try {
   await plus.click();
   const panel = page.locator(".cm-chains-panel:not([hidden])");
   await panel.waitFor();
-  eq(await panel.locator("h4").textContent(), "Add after Krenko, Mob Boss", "ADD-2: the list says what it is for");
+  eq(await panel.locator("h4").textContent(), "Add before Krenko, Mob Boss", "ADD-2: every card that joins Krenko in Untap acts on him, so the list adds before him");
   eq(await panel.locator("[data-chain-scope]").allTextContents(), ["In this deck", "Owned, not in deck", "Not owned"], "ADD-4: three scopes");
   ok(await panel.locator("[data-chain-scope][aria-pressed=true]").count() === 1, "one scope is on");
   ok(await panel.locator(".cm-chains-cand").count() > 0, "the list opens on a scope with cards in it");

@@ -689,14 +689,15 @@
         const tools = document.createElement("div");
         tools.className = "cm-chains-tools";
         tools.style.cssText = `left:${t.x + 6}px;top:${t.y + 6}px;width:${t.w - 12}px`;
-        tools.innerHTML = `${bands.map((b) => plusHtml(b, `Add a card after ${n.name}`, "Add a card after this one")).join("")}${d.cardId ? `<button type="button" class="cm-chains-tool" data-action="card" data-card="${esc(d.cardId)}" title="Open the card">Open</button>` : ""}<button type="button" class="cm-chains-tool" data-chain-do="${n.added ? "remove" : "hide"}" title="${n.added ? "Take this card off the canvas" : "Hide this card on the canvas; the deck keeps it"}">${n.added ? "Remove" : "Hide"}</button>`;
+        tools.innerHTML = `${bands.map((b) => plusHtml(b, `Add a card that joins ${n.name}`, "Add a card that joins this one")).join("")}${d.cardId ? `<button type="button" class="cm-chains-tool" data-action="card" data-card="${esc(d.cardId)}" title="Open the card">Open</button>` : ""}<button type="button" class="cm-chains-tool" data-chain-do="${n.added ? "remove" : "hide"}" title="${n.added ? "Take this card off the canvas" : "Hide this card on the canvas; the deck keeps it"}">${n.added ? "Remove" : "Hide"}</button>`;
         world.appendChild(tools);
         light(n.id);
       } else if (picked.edge) {
         const [a, b] = picked.edge;
         for (const el of world.querySelectorAll("[data-from][data-band]")) if (el.dataset.from === a && el.dataset.to === b && el.dataset.band === picked.band) el.classList.add("is-picked");
         const hit = [...world.querySelectorAll(".cm-chains-hit")].find((p) => p.dataset.edgeFrom === a && p.dataset.edgeTo === b && p.dataset.band === picked.band);
-        if (!hit || !scopeWith(picked.band, {between: [a, b]})) return;
+        if (!hit) { picked = null; light(""); return; }
+        if (!scopeWith(picked.band, {between: [a, b]})) return;
         let at = {x: 0, y: 0};
         try { const len = hit.getTotalLength(); at = hit.getPointAtLength(len / 2); } catch { /* no geometry outside a browser */ }
         const holder = document.createElement("div");
@@ -716,13 +717,27 @@
     /* THE LIST (ADD-4 to ADD-7): scope, then a row per card, the cards touching the most chains
        shown first, each with a chip per other chain it joins in that chain's color (ADD-5,
        ADD-6). Tapping a row opens the card in the inspector; Add places it. */
-    function openPanel(target, chainId) { const k = scopeWith(chainId, target); if (k && k !== scope) { scope = k; persist(); } panel = {target, chain: chainId}; drawPanel(); aside.hidden = false; const first = aside.querySelector("[data-chain-scope]"); if (first) first.focus(); }
+    /* A card that could join X either acts on X (it goes before X) or X acts on it (after). */
+    function afterTitle(list, x) {
+      const into = (c) => (c.via || []).length && c.via.every((v) => v.to === x), out = (c) => (c.via || []).length && c.via.every((v) => v.from === x);
+      if (list.length && list.every(into)) return "Add before";
+      if (list.length && list.every(out)) return "Add after";
+      return "Cards that join";
+    }
+    /* The list stands over the canvas's right side: keep what it extends in view to its left. */
+    function keepInView(target) {
+      const el = target.after ? world.querySelector(`.is-picked[data-chain-node]`) : world.querySelector(".cm-chains-plus");
+      if (!el || aside.hidden) return;
+      const r = el.getBoundingClientRect(), p = aside.getBoundingClientRect(), v = viewport.getBoundingClientRect();
+      if (r.right > p.left - 16 && p.left - v.left > 200) { view.x -= r.right - (p.left - 24); apply(); }
+    }
+    function openPanel(target, chainId) { const k = scopeWith(chainId, target); if (k && k !== scope) { scope = k; persist(); } panel = {target, chain: chainId}; drawPanel(); aside.hidden = false; keepInView(target); const first = aside.querySelector("[data-chain-scope]"); if (first) first.focus(); }
     function closePanel() { panel = null; aside.hidden = true; aside.innerHTML = ""; }
     function drawPanel() {
       if (!panel || !cur.get(panel.chain)) return closePanel();
       const t = panel.target;
-      const title = t.after ? `Add after ${esc(nameOf(t.after))}` : `Insert between ${esc(nameOf(t.between[0]))} and ${esc(nameOf(t.between[1]))}`;
       const list = candidatesIn(panel.chain, t, scope);
+      const title = t.after ? `${esc(afterTitle(list, t.after))} ${esc(nameOf(t.after))}` : `Insert between ${esc(nameOf(t.between[0]))} and ${esc(nameOf(t.between[1]))}`;
       const chip = (id) => (bandIndex(id) == null ? "" : `<span class="cm-chains-chip" data-band-i="${bandIndex(id)}">${esc(shortLabel(labelOf(id)))}</span>`);
       aside.innerHTML = `<header><div><h4>${title}</h4>${L && L.multi ? `<p class="cm-chains-panel-band" data-band-i="${bandIndex(panel.chain)}"><i class="cm-chains-swatch" aria-hidden="true"></i>${esc(labelOf(panel.chain))}</p>` : ""}</div><button type="button" class="cm-chains-close" data-chain-do="close" aria-label="Close the list">×</button></header>
         <div class="cm-chains-scope" role="group" aria-label="Where cards come from">${SCOPES.map(([k, label]) => `<button type="button" class="v-button compact${scope === k ? " is-on" : ""}" data-chain-scope="${k}" aria-pressed="${scope === k}">${label}</button>`).join("")}</div>

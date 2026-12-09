@@ -72,8 +72,16 @@
     "etb-payoff": "Enter payoff", "death-payoff": "Death payoff", "counters": "Proliferate",
     "team-quality": "Team", "tribal-payoff": "Tribal", "stat-payoff": "Stats", "tutor-chain": "Tutor",
     "recursion-loop": "Recursion", "extra-turns": "Extra turns", "draw-payoff": "Draw payoff",
-    "landfall": "Landfall", "spellslinger": "Spells"
+    "landfall": "Landfall", "spellslinger": "Spells", "life-gain": "Life gain"
   };
+  /* CHAIN TYPES THE DECK VOCABULARY DOES NOT HAVE (Rob, 2026-12-08, ROB-624: "add a life-gain
+     chain"). Kept here, not in crankmagic-strategies.js, so what Trace lights does not change.
+     Life gain only: the drain side (life-loss) is a separate question. */
+  const CHAIN_ONLY = [
+    {id: "life-gain", label: "Life gain payoff", join: (r) => (r.fires || []).includes("life-gain") || (r.firedBy || []).includes("life-gain")}
+  ];
+  const typesOf = (S) => [...S.ids(), ...CHAIN_ONLY.map((t) => t.id)];
+  const typeLabel = (S, id) => { const own = CHAIN_ONLY.find((t) => t.id === id); return own ? own.label : S.labelOf(id); };
   const shortOf = (id) => SHORT[id] || String(id);
 
   const KINDS = ["resets", "multiplies", "feeds", "fires"];
@@ -118,7 +126,7 @@
     else if (join.kind === "feeds") { r.feeds = [join.term]; r.loopFeeds = [join.term]; }
     else if (join.kind === "fires") r.fires = [join.term];
     else if (join.kind === "multiplies") r.multiplied = [join.term];
-    return S.STRATEGIES.filter((s) => { try { return Boolean(s.join(r)); } catch { return false; } }).map((s) => s.id);
+    return [...S.STRATEGIES, ...CHAIN_ONLY].filter((s) => { try { return Boolean(s.join(r)); } catch { return false; } }).map((s) => s.id);
   }
 
   const has = (list, t) => Array.isArray(list) && list.includes(t);
@@ -276,7 +284,7 @@
     if (options.edges && options.edges.work) { work.steps += options.edges.work.steps; work.hit = work.hit || options.edges.work.hit; }
 
     const found = [];
-    for (const type of S.ids()) {
+    for (const type of typesOf(S)) {
       const serving = edges.filter((e) => e.joins.some((j) => j.serves.includes(type)));
       if (!serving.length) continue;
       for (const ids of pieces(serving)) {
@@ -294,7 +302,7 @@
           type,
           short: shortOf(type),
           label: shortOf(type) + " · " + anchorNode.name,
-          strategy: S.labelOf(type),
+          strategy: typeLabel(S, type),
           anchor: anchorNode.id,
           size: laid.nodes.length,
           nodes: laid.nodes,
@@ -305,7 +313,7 @@
       }
     }
     const kept = found.filter((c) => !c.dropped);
-    const order = S.ids();
+    const order = typesOf(S);
     kept.sort((a, b) => b.size - a.size || order.indexOf(a.type) - order.indexOf(b.type) || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
     const max = options.maxChains > 0 ? options.maxChains : MAX_CHAINS;
     return {
@@ -430,5 +438,5 @@
     return `${a} ${e.says} ${b}`;
   }
 
-  return {find, rebuild, candidates, bridges, sentence, edgesAmong, says, shortOf, SHORT, KINDS, LANES, STATES, BUDGET, MAX_CHAINS, MIN_CARDS, entersForValue};
+  return {find, rebuild, candidates, bridges, sentence, typesOf, CHAIN_ONLY, edgesAmong, says, shortOf, SHORT, KINDS, LANES, STATES, BUDGET, MAX_CHAINS, MIN_CARDS, entersForValue};
 });

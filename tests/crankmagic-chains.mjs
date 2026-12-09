@@ -52,7 +52,7 @@ for (const [id, res] of results) {
   eq(res.budgetHit, false, `${id}: the default budget is never hit on a real deck`);
   for (const c of res.chains) {
     for (const k of ["id", "type", "label", "anchor", "nodes", "edges", "returns", "deadEnds"]) ok(k in c, `${id} ${c.label}: has ${k}`);
-    ok(S.ids().includes(c.type), `${c.label}: its type is a strategy id`);
+    ok(C.typesOf(S).includes(c.type), `${c.label}: its type is a strategy id, or a chain-only type (life gain, Rob 2026-12-08)`);
     const ids = new Set(c.nodes.map((n) => n.id));
     ok(ids.has(c.anchor), `${c.label}: the anchor is a node`);
     eq(c.size, c.nodes.length);
@@ -143,6 +143,21 @@ ok(S.ids().every((s) => C.SHORT[s]), "every strategy has a short name");
   ok(draw, "D7 has a draw-payoff chain containing Queza");
   eq(draw.label, "Draw payoff · Queza, Augur of Agonies");
   ok(draw.edges.concat(draw.returns).some((e) => e.to === queza.id && e.says === "fires on a draw"), "a draw fires Queza"); }
+
+/* Life gain (Rob, 2026-12-08 on ROB-624: "add a life-gain chain"): a chain-only type. In D7,
+   Queza's life gain fires Vito and Sanguine Bond; D4 gets one anchored on Dawn of Hope. */
+{ const queza = decks.get("D7").commander;
+  const life = chainsOf("D7", "life-gain").find((c) => c.nodes.some((n) => n.id === queza.id));
+  ok(life, "D7 has a life-gain chain containing Queza");
+  eq(life.label, "Life gain · Queza, Augur of Agonies");
+  eq(life.strategy, "Life gain payoff", "named by its chain-only label");
+  for (const n of ["Vito, Thorn of the Dusk Rose", "Sanguine Bond"]) {
+    const v = life.nodes.find((x) => x.name === n);
+    ok(v, n + " is in Queza's life-gain chain");
+    ok(life.edges.concat(life.returns).some((e) => e.from === queza.id && e.to === v.id && e.says === "fires on life gain"), "Queza's life gain fires " + n);
+  }
+  ok(chainsOf("D4", "life-gain").some((c) => c.label === "Life gain · Dawn of Hope"), "D4 has a life-gain chain on Dawn of Hope");
+  ok(!S.ids().includes("life-gain"), "the deck vocabulary, and so Trace, is unchanged"); }
 
 /* CHN-9: the commander's blink edges come from its enter trigger only. */
 { const chulane = decks.get("D2").commander;

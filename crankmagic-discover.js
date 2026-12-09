@@ -759,7 +759,7 @@
       pop.style.left = left + 'px'; pop.style.top = top + 'px';
     }
     function hidePop() { popId = ''; const pop = $('#cm-graph-pop'); if (pop && !pop.hidden) { pop.hidden = true; pop.innerHTML = ''; } graph?.setHighlight(null);syncPickerPrimary(); }
-    function modeHint(m) { return m === 'chains' ? 'Pick a chain to read it left to right. Tap a card to open it.' : m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
+    function modeHint(m) { return m === 'chains' ? 'Pick up to four chains to read them left to right. Tap a card or a line to extend a chain.' : m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
     /* Escape is the way out of presentation mode as well as out of a pop-up, in that order:
        the mode hides the nav rail, so it needs an exit that does not depend on finding the
        small control that opened it. The pop-up wins when one is open, because that is the
@@ -987,10 +987,12 @@
       chainKey = key;
       const owned = CrankFacets.owns(C.state);
       const inDeck = new Set((found ? found.rows : []).map((r) => r.id));
-      const lead = C.card(deck.commanders && deck.commanders[0]), leadRow = lead ? rowFor(lead) : null;
-      const identity = new Set((lead && lead.colorIdentity) || String((leadRow && leadRow.ci) || '').split('').filter(Boolean));
+      /* Every commander: a partner widens the color identity and is a commander too. */
+      const leads = (deck.commanders || []).map((id) => C.card(id)).filter(Boolean);
+      const leadRows = leads.map((l) => rowFor(l)).filter(Boolean);
+      const identity = new Set(leads.flatMap((l, i) => l.colorIdentity || String((rowFor(l) || {}).ci || '').split('')).filter(Boolean));
       const fits = (row) => String(row.ci || '').split('').every((x) => !x || identity.has(x));
-      const commanders = leadRow ? [leadRow.id] : [];
+      const commanders = leadRows.map((r) => r.id);
       const model = {S: globalThis.CrankStrategies, loops: globalThis.CrankLoops, commanders};
       const rowOf = (id) => asModel(byGraphId.get(id) || (found ? found.rows.find((r) => r.id === id) : null) || null);
       /* ADD-4: the three scopes, each only cards the commander's color identity allows. */
@@ -1033,7 +1035,7 @@
           const nameOf = (id) => (rowOf(id) || {name: ''}).name;
           return list.map((c) => {
             const d = describe(c.id);
-            return {id: c.id, name: c.name, image: d.image, purpose: d.purpose, cardId: d.cardId, owned: d.owned, status: d.status, price: d.price, money: Number.isFinite(d.price) ? C.money(d.price) : '', sentence: c.via.map((v) => CrankChains.sentence(v, nameOf)).join(' · '), chains: c.chains};
+            return {id: c.id, name: c.name, image: d.image, purpose: d.purpose, cardId: d.cardId, owned: d.owned, status: d.status, price: d.price, money: Number.isFinite(d.price) ? C.money(d.price) : '', sentence: c.via.map((v) => CrankChains.sentence(v, nameOf)).join(' · '), chains: c.chains, via: c.via.map((v) => ({from: v.from, to: v.to}))};
           });
         },
         /* MUL-1: the loop joins between the chains shown. */
