@@ -55,6 +55,35 @@ try {
   await chainsButton.waitFor({state: "visible"});
   eq(await page.$$eval(".cm-graph-modes [data-action=graph-mode]:not([hidden])", (bs) => bs.map((b) => b.textContent.trim())), ["Navigate", "Inspect", "Select", "Chains"], "CAN-1: with D6 picked, Chains is the fourth mode");
   await chainsButton.click();
+  /* START TO END (Rob, 2026-12-09: "it should have a start and end"): a chain opens read as it
+     plays, one at a time, from the game engine's card scripts; Lanes is one tap away. */
+  await page.locator(".cm-steps").first().waitFor({timeout: 30000});
+  eq(await page.locator("[data-chain-mode=steps]").getAttribute("aria-pressed"), "true", "a chain opens start to end");
+  const stepPicks = await page.$$eval("[data-chain-pick]", (bs) => bs.map((b) => ({value: b.value, text: b.closest("label").textContent.trim()})));
+  const untapPick = stepPicks.find((o) => o.text.startsWith("Untap · Krenko"));
+  ok(untapPick, "D6 has Krenko's Untap chain");
+  await page.locator(".cm-chains-pick").click();
+  await page.locator(`[data-chain-pick][value="${untapPick.value}"]`).check();
+  await page.locator(".cm-steps-head h3", {hasText: "Untap · Krenko"}).waitFor();
+  eq(await page.$$eval("[data-chain-pick]:checked", (bs) => bs.length), 1, "start to end shows one chain at a time: a pick replaces it");
+  eq(await page.$$eval(".cm-steps-step .cm-steps-name", (bs) => bs.map((b) => b.textContent)), ["Krenko, Mob Boss", "Goblin Bombardment", "Thornbite Staff"], "Krenko taps, a Goblin is sacrificed, the Staff untaps him: three numbered steps");
+  eq(await page.$$eval(".cm-steps-n", (ns) => ns.map((n) => n.textContent)), ["1", "2", "3"], "the steps are numbered in stack order");
+  ok(await page.locator(".cm-steps-cap.is-start", {hasText: "Thornbite Staff equips Krenko, Mob Boss"}).isVisible(), "the Start says what must be in place");
+  ok(await page.locator(".cm-steps-cap.is-end", {hasText: "You choose when to stop"}).count() === 1, "the End says what stops it");
+  ok(await page.locator(".cm-steps-repeat", {hasText: "Repeat: back to 1"}).isVisible(), "one Repeat arrow back to step 1");
+  ok((await page.locator(".cm-steps-repeat path").getAttribute("d") || "").startsWith("M"), "and it is drawn");
+  ok(await page.locator(".cm-steps-step[data-step='2'] .cm-steps-or", {hasText: "Skirk Prospector"}).count() === 1, "the other sacrifice outlets fold into step 2");
+  ok(await page.locator(".cm-steps-turn", {hasText: "Main phase"}).count() === 1, "a turn step is named where a card names one (Equip)");
+  ok(!(await page.locator(".cm-steps-name", {hasText: "Kiki-Jiki"}).count()), "nothing copies legendary Krenko");
+  const stepWords = await page.locator(".cm-chains-steps").textContent();
+  ok(!/\b(in)?finite\b/i.test(stepWords), "LOOP-3: neither 'infinite' nor 'finite' appears start to end");
+  await page.locator(".cm-steps-next").first().click();
+  await page.waitForTimeout(200);
+  ok(!(await page.locator(".cm-steps-head h3", {hasText: "Untap · Krenko"}).count()), "Continues in opens the chain a step hands off to");
+  await page.locator(".cm-chains-pick").click();
+  await page.locator(`[data-chain-pick][value="${stepPicks[0].value}"]`).check();
+  if (await page.locator(".cm-chains-pickmenu").evaluate((d) => d.open)) await page.locator(".cm-chains-pick").click();
+  await page.locator("[data-chain-mode=lanes]").click();
   await page.locator(".cm-chains-tile").first().waitFor({timeout: 30000});
   eq(await chainsButton.getAttribute("aria-pressed"), "true", "Chains is pressed");
   ok(!(await page.locator("#cm-graph").isVisible()), "the radial canvas steps aside");

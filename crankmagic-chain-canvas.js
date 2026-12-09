@@ -463,6 +463,59 @@
   const fileSafe = (s) => String(s || "chain").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "");
   const shortLabel = (label) => String(label || "").split(" · ")[0];
 
+  /* START TO END (Rob, 2026-12-09: "it should have a start and end"). One chain as it plays:
+     a Start, the steps numbered in stack order with each ability's own text, the cards that
+     could fill a step folded into it, an End that says what a pass leaves and what stops it,
+     and one Repeat arrow when the last step starts the first again. `reading` is
+     CrankChainSteps.read's; `others` are the deck's other chains, for "continues in". Pure:
+     it returns the HTML, so tests read it in Node. */
+  function stepsHtml(chain, reading, options = {}) {
+    const esc = options.esc || ((s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c])));
+    const describe = options.describe || (() => ({}));
+    const others = options.others || [];
+    const at = Math.max(0, Math.min(options.at || 0, ((reading && reading.readings) || []).length - 1));
+    const r = reading && reading.readings && reading.readings[at];
+    const names = (list) => list.map((x) => `<b>${esc(x)}</b>`).join(", ");
+    const foot = (reading && reading.unscripted.length ? `<p class="cm-steps-gap">Not in the game engine yet, so not placed: ${names(reading.unscripted)}.</p>` : "")
+      + (reading && reading.unplaced.length ? `<p class="cm-steps-gap">Also in this chain, with no step-by-step link here: ${names(reading.unplaced)}.</p>` : "");
+    const head = `<header class="cm-steps-head"><h3>${esc(chain.label)}</h3>${reading && reading.readings.length > 1 ? `<div class="cm-steps-ways" role="group" aria-label="Ways this chain plays">${reading.readings.map((_, i) => `<button type="button" class="v-button compact${i === at ? " is-on" : ""}" data-chain-reading="${i}" aria-pressed="${i === at}">${i + 1}</button>`).join("")}<span>of ${reading.readings.length} ways</span></div>` : ""}</header>`;
+    if (!r) return `<section class="cm-steps is-none" aria-label="${esc(chain.label)}, start to end">${head}<p class="cm-steps-none">The game engine links none of these cards step to step, so there is no start to end to draw.</p>${foot}<p class="cm-steps-proof">Read from the game engine's card scripts</p></section>`;
+    const art = (id) => { const d = describe(id) || {}; return d.image ? `<img src="${esc(artCrop(d.image))}" alt="" loading="lazy" draggable="false">` : ""; };
+    const continues = (step) => {
+      const ids = new Set(step.also.map((a) => a.card));
+      const list = others.filter((o) => o.id !== chain.id && o.nodes.some((n) => ids.has(n.id)));
+      return list.length ? `<span class="cm-steps-nexts">Continues in ${list.map((o) => `<button type="button" class="cm-steps-next" data-chain-goto="${esc(o.id)}" title="${esc(o.label)}">${esc(shortLabel(o.label))}</button>`).join("")}</span>` : "";
+    };
+    const stepHtml = (s) => `<li class="cm-steps-step" data-step="${s.n}" data-chain-node="${esc(s.card)}">
+        <span class="cm-steps-n" aria-label="Step ${s.n}">${s.n}</span>
+        <span class="cm-steps-art">${art(s.card)}</span>
+        <span class="cm-steps-body">
+          <b class="cm-steps-name">${esc(s.name)}</b>${s.holder !== s.card ? `<span class="cm-steps-on">on ${esc(s.holderName)}${s.wearers && s.wearers.length ? ` (or ${s.wearers.length} other${s.wearers.length > 1 ? "s" : ""})` : ""}</span>` : ""}
+          <span class="cm-steps-tag"><b>${esc(s.tag)}</b> · ${esc(s.note)}</span>
+          <span class="cm-steps-text">${esc(s.text)}</span>
+          ${s.copies && s.copies.length ? `<span class="cm-steps-copies">${esc(s.copies.length === 1 ? s.copies[0] : `${s.copies[0]} and ${s.copies.length - 1} more`)}</span>` : ""}
+          ${s.alts.length ? `<span class="cm-steps-or">Or: ${s.alts.map((a) => `<b>${esc(a.name)}</b>${a.holder !== a.card ? ` on ${esc(a.holderName)}` : ""}`).join(", ")}</span>` : ""}
+          ${s.also.length ? `<span class="cm-steps-also">Also triggers: ${s.also.map((a) => esc(a.name)).join(", ")}</span>` : ""}
+          ${continues(s)}
+        </span>
+      </li>`;
+    const cap = (cls, title, lines) => `<div class="cm-steps-cap ${cls}"><h4>${title}</h4><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+    const loop = r.kind === "loop";
+    return `<section class="cm-steps${loop ? " is-loop" : ""}" aria-label="${esc(chain.label)}, start to end">
+      ${head}
+      ${r.turn.length ? `<p class="cm-steps-turn">Turn steps the cards name: ${r.turn.map((t) => `<b>${esc(t)}</b>`).join(" · ")}</p>` : ""}
+      ${cap("is-start", "Start", r.start)}
+      <ol class="cm-steps-row">
+        ${r.steps.map(stepHtml).join("")}
+      </ol>
+      ${loop ? `<div class="cm-steps-repeat" aria-label="Repeat: back to step 1"><svg aria-hidden="true"><path/></svg><span>Repeat: back to 1</span></div>` : ""}
+      ${cap("is-end", "End", [...r.end.left, ...r.end.stops])}
+      ${(r.extras || []).map((x) => `<p class="cm-steps-extra"><b>${esc(x.when)}</b> ${esc(x.name)}: ${esc(x.text)}${x.how ? ` (${esc(x.how)})` : ""}</p>`).join("")}
+      ${foot}
+      <p class="cm-steps-proof">Read from the game engine's card scripts</p>
+    </section>`;
+  }
+
   /* mount(host, options)
        chains     the deck's chains from CrankChains.find
        describe   id -> {cardId, image, cost, type, purpose, owned, status}
@@ -474,7 +527,9 @@
        download   (name, content, type) (OUT-2)
        deckName   for the export
        state      {chains, scope, edits: {chainId: {added, hidden}}} from the last visit (OUT-3)
-       onState    (state) after every change */
+       onState    (state) after every change
+       read       chain -> CrankChainSteps.read for it; when given, the chain is drawn start to
+                  end by default and "Lanes" brings back the lanes (Rob, 2026-12-09) */
   function mount(host, options) {
     const esc = options.esc || ((s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c])));
     const chains = options.chains || [];
@@ -499,6 +554,9 @@
     const openBadges = new Set();
     const found = new Map();
     let view = {s: 1, x: 0, y: 0};
+    let mode = options.read && saved.mode !== "lanes" ? "steps" : "lanes";
+    let readingAt = 0;
+    const readCache = new Map();
     let size = {w: 0, h: 0};
     const pickId = "cm-chain-pick-" + Math.random().toString(36).slice(2, 8);
     const btn = (what, text, extra = "") => `<button type="button" class="v-button compact" data-chain-do="${what}"${extra}>${text}</button>`;
@@ -512,12 +570,14 @@
             ${chains.map((c) => `<label class="cm-chains-option"><input type="checkbox" data-chain-pick value="${esc(c.id)}"><i class="cm-chains-swatch" aria-hidden="true"></i><span>${esc(c.label)} (${c.size} cards)</span></label>`).join("")}
           </fieldset>
         </details>
+        ${options.read ? `<div class="cm-chains-modes" role="group" aria-label="How the chain is drawn"><button type="button" class="v-button compact" data-chain-mode="steps">Start to end</button><button type="button" class="v-button compact" data-chain-mode="lanes">Lanes</button></div>` : ""}
         <div class="cm-chains-acts">${btn("undo", "Undo")}${btn("reset", "Reset")}${btn("save", "Save to group…")}
         <details class="cm-inline-menu cm-chains-export"><summary class="v-button compact">Export</summary><div class="cm-menu cm-inline-menu-body">${btn("export-text", "Card list (.txt)")}${btn("export-csv", "Table (.csv)")}</div></details></div>
       </div>
       <div class="cm-chains-view" tabindex="0" role="img" aria-label="Chain canvas. Drag to pan. Pinch or mouse wheel to zoom. Arrow keys pan, plus and minus zoom, zero fits the chain. Tap a card or a line to pick it.">
         <div class="cm-chains-world"></div>
       </div>
+      <div class="cm-chains-steps" hidden></div>
       <aside class="cm-chains-panel" hidden aria-label="Cards that extend the chain"></aside>
       <p class="cm-chains-note">Typed from card text, not simulated</p>
       <div class="cm-chains-legend" aria-label="Legend">${LEGEND.map(([k, t]) => `<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-edge k-${k}" d="M2,5 L32,5"/>${k === "multiplies" ? `<path class="cm-chains-inner" d="M2,5 L32,5"/>` : ""}</svg>${esc(t)}</span>`).join("")}<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-return" d="M2,5 L32,5"/></svg>loop back</span><span><i class="cm-chains-cap" aria-hidden="true"></i>dead end</span><span><i class="cm-chains-own" aria-hidden="true"></i>owned</span><span><i class="cm-chains-added" aria-hidden="true"></i>added</span><span class="cm-chains-legend-multi" hidden><i class="cm-chains-badge-sample" aria-hidden="true">${BRIDGE_ICON}</i>bridge to another chain</span></div>
@@ -530,6 +590,7 @@
     const world = host.querySelector(".cm-chains-world");
     const aside = host.querySelector(".cm-chains-panel");
     const legendMulti = host.querySelector(".cm-chains-legend-multi");
+    const stepsHost = host.querySelector(".cm-chains-steps");
 
     const apply = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; };
     const clampS = (s) => Math.min(2.5, Math.max(0.1, s));
@@ -575,7 +636,7 @@
     function persist() {
       const ed = {};
       for (const [id, e] of edits) if (e.added.length || e.hidden.length) ed[id] = {added: e.added.slice(), hidden: e.hidden.slice()};
-      if (options.onState) options.onState({chains: shownIds.slice(), chain: shownIds[0] || "", scope, edits: ed});
+      if (options.onState) options.onState({chains: shownIds.slice(), chain: shownIds[0] || "", scope, edits: ed, mode});
     }
     function syncBar() {
       bar.querySelector("[data-chain-do=undo]").disabled = !past.length;
@@ -634,8 +695,48 @@
       </button>`;
     }
 
+    /* START TO END: the first chain shown, read by the engine's scripts. */
+    function readingOf(chain) {
+      const key = chain.id + "|" + chain.nodes.map((n) => n.id).join(",");
+      if (!readCache.has(key)) { let r = null; try { r = options.read(chain); } catch { r = null; } readCache.set(key, r); }
+      return readCache.get(key);
+    }
+    function drawSteps() {
+      for (const b of bar.querySelectorAll("[data-chain-mode]")) { const on = b.dataset.chainMode === mode; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); }
+      root.classList.toggle("is-steps", mode === "steps");
+      stepsHost.hidden = mode !== "steps";
+      if (mode !== "steps") { stepsHost.innerHTML = ""; return; }
+      placeSteps();
+      const chain = shownIds.length ? cur.get(shownIds[0]) : null;
+      if (!chain) { stepsHost.innerHTML = `<p class="cm-steps-none">${esc(chains.length ? "Pick a chain to read it start to end." : "No chains in this deck.")}</p>`; return; }
+      stepsHost.innerHTML = stepsHtml(chain, readingOf(chain), {esc, describe, others: chains, at: readingAt});
+      repeatArrow();
+    }
+    /* The reading starts below the bar, however tall a long chain name makes it. */
+    function placeSteps() {
+      if (!bar.getBoundingClientRect || !root.getBoundingClientRect) return;
+      const top = bar.getBoundingClientRect().bottom - root.getBoundingClientRect().top;
+      if (top > 0) stepsHost.style.top = `${Math.round(top + 10)}px`;
+    }
+    /* The Repeat arrow runs under the row from the last step back to step 1. */
+    function repeatArrow() {
+      const rep = stepsHost.querySelector(".cm-steps-repeat");
+      if (!rep) return;
+      const steps = stepsHost.querySelectorAll(".cm-steps-step");
+      if (!steps.length) return;
+      const box = rep.getBoundingClientRect(), a = steps[0].getBoundingClientRect(), b = steps[steps.length - 1].getBoundingClientRect();
+      if (!box.width) return;
+      const x1 = Math.round(a.left + a.width / 2 - box.left), x2 = Math.round(b.left + b.width / 2 - box.left), h = Math.round(box.height);
+      const svg = rep.querySelector("svg"), path = rep.querySelector("path");
+      svg.setAttribute("width", String(Math.round(box.width))); svg.setAttribute("height", String(h));
+      path.setAttribute("d", `M${x2},0 V${h - 14} Q${x2},${h - 4} ${x2 - 10},${h - 4} H${x1 + 10} Q${x1},${h - 4} ${x1},${h - 14} V4 M${x1 - 6},10 L${x1},2 L${x1 + 6},10`);
+      const label = rep.querySelector("span");
+      if (label) label.style.left = Math.round((x1 + x2) / 2) + "px";
+    }
+
     function draw(refit) {
       syncBar();
+      drawSteps();
       const list = shownIds.map((id) => cur.get(id)).filter(Boolean);
       L = list.length ? stack(list, {expanded, bridges: bridgeList, open: openBadges}) : null;
       syncPicker();
@@ -776,6 +877,8 @@
     const unique = (rows) => [...new Map(rows.map((r) => [r.id, r])).values()];
     const canvasLabel = () => (shownIds.length === 1 ? labelOf(shownIds[0]) : shownIds.map((id) => shortLabel(labelOf(id))).join(" + "));
     bar.addEventListener("click", (ev) => {
+      const m = ev.target.closest && ev.target.closest("[data-chain-mode]");
+      if (m && m.dataset.chainMode !== mode) { mode = m.dataset.chainMode; choose(shownIds); persist(); return; }
       const el = ev.target.closest && ev.target.closest("[data-chain-do]");
       if (!el || el.disabled) return;
       const what = el.dataset.chainDo;
@@ -792,7 +895,8 @@
     });
 
     function choose(ids, quiet) {
-      shownIds = [...new Set(ids || [])].filter((id) => byId.has(id)).slice(0, maxShown());
+      shownIds = [...new Set(ids || [])].filter((id) => byId.has(id)).slice(0, mode === "steps" ? 1 : maxShown());
+      readingAt = 0;
       for (const id of [...expanded.keys()]) if (!shownIds.includes(id)) expanded.delete(id);
       picked = null;
       closePanel();
@@ -806,6 +910,8 @@
     pickmenu.addEventListener("change", (ev) => {
       const box = ev.target.closest && ev.target.closest("[data-chain-pick]");
       if (!box) return;
+      /* Start to end shows one chain at a time: a pick replaces it. */
+      if (mode === "steps") { choose(box.checked ? [box.value] : []); pickmenu.open = false; return; }
       const next = shownIds.filter((id) => id !== box.value);
       if (box.checked) { if (next.length >= maxShown()) { box.checked = false; return; } next.push(box.value); }
       choose(next);
@@ -947,6 +1053,14 @@
       if (shownIds.length > maxShown()) choose(shownIds.slice(0, maxShown())); else fit();
     }) : null;
     if (observer) observer.observe(viewport);
+    stepsHost.addEventListener("click", (ev) => {
+      const way = ev.target.closest && ev.target.closest("[data-chain-reading]");
+      if (way) { readingAt = Number(way.dataset.chainReading) || 0; drawSteps(); return; }
+      const go = ev.target.closest && ev.target.closest("[data-chain-goto]");
+      if (go && byId.has(go.dataset.chainGoto)) choose([go.dataset.chainGoto]);
+    });
+    const stepsObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (mode === "steps") placeSteps(); repeatArrow(); }) : null;
+    if (stepsObserver) { stepsObserver.observe(stepsHost); stepsObserver.observe(bar); }
 
     /* The chains from the last visit: `chains` since ROB-624, `chain` before it. */
     let want = Array.isArray(saved.chains) ? saved.chains : saved.chain !== undefined ? (saved.chain ? [saved.chain] : []) : options.chainId ? [options.chainId] : null;
@@ -963,9 +1077,11 @@
       layout: () => L,
       fit: () => fit(true),
       view: () => ({...view}),
-      destroy() { if (observer) observer.disconnect(); host.innerHTML = ""; }
+      mode: () => mode,
+      reading: () => (shownIds.length && options.read ? readingOf(cur.get(shownIds[0])) : null),
+      destroy() { if (observer) observer.disconnect(); if (stepsObserver) stepsObserver.disconnect(); host.innerHTML = ""; }
     };
   }
 
-  return {layout, stack, connect, mount, artCrop, LANES, KINDS, SCOPES, CAP, TILE_W, TILE_H, MAX_SHOWN, PHONE_MAX, PHONE_W};
+  return {layout, stack, connect, mount, stepsHtml, artCrop, LANES, KINDS, SCOPES, CAP, TILE_W, TILE_H, MAX_SHOWN, PHONE_MAX, PHONE_W};
 });

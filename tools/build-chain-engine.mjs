@@ -38,6 +38,8 @@ import {readFile, writeFile} from "node:fs/promises";
 
 const OUT = new URL("../crankmagic-chain-engine.js", import.meta.url);
 const {DEFINITIONS} = await import(new URL("../game/engine/cards/definitions.mjs", import.meta.url));
+/* A Treasure, Food or Map token is the engine's own predefined one (CR 111.10). */
+const {PREDEFINED_TOKENS} = await import(new URL("../game/engine/script/effects/permanents.mjs", import.meta.url));
 const check = process.argv.includes("--check");
 
 const VERB = (e) => e.effect === "untap" || e.effect === "untapAll" ? "untap"
@@ -135,31 +137,182 @@ function factsOf(d) {
   return {out, unresolved};
 }
 
+/* THE STEPS A CHAIN IS READ IN (Rob, 2026-12-09: "chaining the build up and resolution of the
+   stack linearly ... it should have a start and end"). Each ability that can be a step is
+   written as an act: what starts it (an activation, a trigger, a cast) with what it costs, and
+   what it puts into the game that a later step can use. crankmagic-chain-steps.js strings the
+   acts of a deck's cards into steps, in stack order, and closes a loop only where an act's
+   output really reaches the first step again.
+
+     k    "a" activated, "m" mana ability, "t" triggered, "s" a spell's resolution
+     x    the ability's own text, shown under the step
+     g    granted: the permanent it is granted to (an Aura's or Equipment's wearer); gv says how
+     c    cost: tap (the card itself), mana, sac (a selector), more (other costs, by name)
+     on   what triggers it: ev "enters" | "dies" | "leaves" | "cast" | "draw" | "lifegain" |
+          "counter" | "phase" | "attack" | "tapped", with sel (whose), who ("self", "another")
+          and phase (the turn step a card names)
+     o    what it puts into the game: ev "enters" (sel, tok for a token) | "copy" (sel) |
+          "blink" (sel) | "dies" (sel) | "untap" (sel) | "mana" | "draw" | "lifegain" | "counter"
+     sorc the card says sorcery speed (Equip, "activate only as a sorcery")
+     ends a token it makes is sacrificed or exiled at the next end step
+     once the card limits it to once a turn
+
+   An act that neither starts from nor puts in any of these is not a step and is not written. */
+const TRIGGER_EVENTS = (tr) => {
+  if (!tr || typeof tr !== "object") return null;
+  if (tr.on === "GameEventCardChangeZone") {
+    if (tr.from === "Library" && tr.to === "Hand") return "draw";
+    if (tr.from === "Battlefield" && tr.to === "Graveyard") return "dies";
+    if (tr.from === "Battlefield") return "leaves";
+    if (tr.to === "Battlefield") return "enters";
+    return null;
+  }
+  return {GameEventSpellAbilityCast: "cast", GameEventPlayerLivesChanged: tr.gainer ? "lifegain" : null, GameEventCardCounters: tr.counterAdded ? "counter" : null,
+    GameEventTurnPhase: "phase", GameEventAttackersDeclared: "attack", GameEventCardTapped: "tapped"}[tr.on] || null;
+};
+const STEP_KEEP = [...KEEP, "self", "attachedBy"];
+function stepSel(sel) {
+  if (!sel || typeof sel !== "object") return null;
+  const out = {};
+  for (const k of STEP_KEEP) if (sel[k] !== undefined) out[k] = k === "anyOf" ? sel.anyOf.map(stepSel).filter(Boolean) : sel[k];
+  return out;
+}
+function actsOf(d) {
+  const acts = [];
+  const ability = (a, face, granted, outer, kind, faceNo) => {
+    if (!a || typeof a !== "object") return;
+    if (a.kind === "static" && a.apply && Array.isArray(a.apply.addAbilities)) {
+      for (const g of a.apply.addAbilities) ability(g, face, a.affects || {}, null, null, faceNo);
+      return;
+    }
+    const k = kind || (a.kind === "activated" ? "a" : a.kind === "mana" ? "m" : a.kind === "triggered" ? "t" : null);
+    if (!k) return;
+    const targets = Array.isArray(a.targets) ? a.targets : outer || [];
+    const out = [], c = {};
+    let chosen = null, ends = false;
+    for (const atom of [].concat(a.cost || [])) {
+      if (!atom || typeof atom !== "object") continue;
+      if (atom.atom === "{T}") c.tap = 1;
+      else if (atom.atom === "mana") c.mana = atom.cost;
+      else if (atom.atom === "sacrifice") c.sac = atom.self ? "self" : stepSel(atom.selector) || {};
+      else (c.more = c.more || []).push(atom.atom);
+    }
+    if (k === "m") {
+      if (a.tapSelf) c.tap = 1;
+      if (a.sacrifice) c.sac = stepSel(a.sacrifice) || {};
+      out.push({ev: "mana"});
+    }
+    const resolve = (e, t, ctx) => {
+      const pick = (x) => x && typeof x === "object" && Number.isInteger(x.target) ? stepSel(ctx[x.target]) : null;
+      if (Array.isArray(t)) { const all = t.map(pick); return all.every(Boolean) ? {anyOf: all} : null; }
+      if (t && typeof t === "object" && Number.isInteger(t.target)) return pick(t);
+      if (t && typeof t === "object") return null;
+      if (e.selector) return stepSel(e.selector);
+      if (t === "self") return granted ? "wearer" : "self";
+      if (t === "enchanted" || t === "equipped") return "wearer";
+      if (t === "remembered" || t === "those cards" || e.of === "moved" || e.of === "remembered") return chosen;
+      if (t === "that card" || t === "it") return a.trigger && a.trigger.filter ? stepSel(a.trigger.filter) : null;
+      return null;
+    };
+    const visit = (effects, ctx) => {
+      for (const e of effects || []) {
+        if (!e || typeof e !== "object") continue;
+        if (e.remember) chosen = e.selector ? stepSel(e.selector) : e.targets && Number.isInteger(e.targets.target) ? stepSel(ctx[e.targets.target]) : null;
+        if (e.atEndStep) ends = true;
+        const f = e.effect;
+        if (f === "createToken" && e.token && e.token.predefined && PREDEFINED_TOKENS[e.token.predefined]) { const tk = PREDEFINED_TOKENS[e.token.predefined]; out.push({ev: "enters", sel: {types: tk.types || [], subtypes: tk.subtypes || [], token: true}, tok: tk.name || e.token.predefined}); }
+        else if (f === "createToken" && e.token) out.push({ev: "enters", sel: {types: e.token.types || [], subtypes: e.token.subtypes || [], token: true}, tok: e.token.name || null});
+        else if (f === "copyPermanent") out.push({ev: "copy", sel: resolve(e, e.targets, ctx), ...(e.except && e.except.nonLegendary ? {legendOk: true} : {})});
+        else if (f === "moveZone" && e.to === "exile" && e.andReturn) out.push({ev: "blink", sel: resolve(e, e.targets, ctx)});
+        else if (f === "moveZone" && e.to === "battlefield") out.push({ev: "enters", sel: resolve(e, e.targets, ctx)});
+        else if (f === "untap" || f === "untapAll") out.push({ev: "untap", sel: resolve(e, e.targets, ctx)});
+        else if (f === "sacrifice" && (!e.who || e.who === "you")) out.push({ev: "dies", sel: stepSel(e.selector) || {}});
+        else if (f === "destroy") out.push({ev: "dies", sel: resolve(e, e.targets, ctx)});
+        else if (f === "addMana") out.push({ev: "mana"});
+        else if (f === "draw") out.push({ev: "draw"});
+        else if (f === "gainLife") out.push({ev: "lifegain"});
+        else if (f === "putCounter" || f === "putCounterAll" || f === "proliferate") out.push({ev: "counter"});
+        for (const key of ["effects", "then", "else"]) if (Array.isArray(e[key])) visit(e[key], ctx);
+        for (const key of ["options", "modes", "choices"]) if (Array.isArray(e[key])) for (const o of e[key]) {
+          if (o && Array.isArray(o.effects)) visit(o.effects, Array.isArray(o.targets) ? o.targets : ctx);
+          else visit([o], ctx);
+        }
+      }
+    };
+    visit(a.effects, targets);
+    if (a.modal && Array.isArray(a.modal.modes)) for (const m of a.modal.modes) visit(m.effects, Array.isArray(m.targets) ? m.targets : targets);
+    const ev = k === "t" ? TRIGGER_EVENTS(a.trigger) : null;
+    if (k === "t" && !ev) return;
+    /* A Saga's later chapters come from lore counters it adds itself, not from another step. */
+    if (k === "t" && a.trigger.chapter > 1) return;
+    const seen = new Set(), o = out.filter((x) => { const key = JSON.stringify(x); if (seen.has(key)) return false; seen.add(key); return true; });
+    if (!o.length && !ev && !c.sac) return;
+    const act = {k};
+    const text = a.text || a.title || (a.modal && a.modal.title) || "";
+    if (text) act.x = text;
+    /* Granted, or (Sting: "untap equipped creature") acting on the permanent it is attached to:
+       either way the act is placed on that permanent. */
+    const attached = granted || (o.some((x) => x.sel === "wearer") ? {attachedBy: "self"} : null);
+    if (attached) { act.g = wearerOf(face, attached) || {}; act.gv = attached.pairedWithSource ? "pair" : face.enchant || (face.abilities || []).some((b) => b.kind === "keyword" && b.keyword === "enchant") ? "enchant" : "equip"; }
+    if (faceNo) act.f = faceNo;
+    if (Object.keys(c).length) act.c = c;
+    if (ev) {
+      const tr = a.trigger, on = {ev};
+      const sel = stepSel(tr.filter);
+      if (sel && Object.keys(sel).length) on.sel = sel;
+      if (tr.who) on.who = tr.who;
+      if (tr.phase) on.phase = tr.phase;
+      if (tr.caster) on.caster = tr.caster;
+      act.on = on;
+    }
+    if (o.length) act.o = o;
+    if (a.timing === "sorcery" || a.equip) act.sorc = 1;
+    if (ends) act.ends = 1;
+    /* "This ability triggers only once each turn" (Oni-Cult Anvil): never a step a loop repeats. */
+    if (a.limit || a.onlyOnce) act.once = 1;
+    acts.push(act);
+  };
+  /* A transforming card's back face is face 1 of its type line (Reflection of Kiki-Jiki). */
+  for (const face of facesOf(d)) {
+    const faceNo = d.mdfc && face === d.mdfc.back ? 1 : 0;
+    for (const a of face.abilities || []) ability(a, face, null, null, null, faceNo);
+    for (const s of [].concat(face.spell || [])) ability(s, face, null, null, "s", faceNo);
+  }
+  /* The front face is written both as the card and as mdfc.front: one act each. */
+  const seen = new Set();
+  return acts.filter((x) => { const key = JSON.stringify(x); if (seen.has(key)) return false; seen.add(key); return true; });
+}
+
 const fold = (name) => String(name ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
   .replace(/[^a-z0-9/ ]+/g, "").replace(/\s+/g, " ").trim();
 
 const Payload = (await import("node:module")).createRequire(import.meta.url)("../graph-payload.js");
 const graph = Payload.unpack(JSON.parse(await readFile(new URL("../data/graph.json", import.meta.url), "utf8")));
 const engines = new Set(graph.cards.filter((c) => (c.roles || []).some((r) => r === "untap" || r === "copy" || r === "blink")).map((c) => fold(c.name)));
-const cards = {}, scripted = [];
+const cards = {}, scripted = [], acts = {}, known = [];
+let actCount = 0;
 let unresolvedCount = 0;
 const unresolvedCards = [];
 for (const key of Object.keys(DEFINITIONS).sort()) {
   const {name, definition: d} = DEFINITIONS[key];
   if (engines.has(fold(name))) scripted.push(fold(name));
+  known.push(fold(name));
   const f = factsOf(d);
   /* One fact per verb and target: an Aura's two "untap enchanted" effects say one thing. */
   const seen = new Set(), resets = [];
   for (const x of f.out) { const k = JSON.stringify(x); if (!seen.has(k)) { seen.add(k); resets.push(x); } }
   if (resets.length) cards[fold(name)] = resets;
+  const a = actsOf(d);
+  if (a.length) { acts[fold(name)] = a; actCount += a.length; }
   if (f.unresolved.length) { unresolvedCount += f.unresolved.length; unresolvedCards.push(`${name} (${f.unresolved.join(", ")})`); }
 }
 scripted.sort();
+known.sort();
 
 const body = `/* GENERATED by tools/build-chain-engine.mjs from game/engine/cards/definitions.mjs -- do not edit; run it again.
  *
- * What the game engine's card scripts say each untap, copy and blink effect can reach, and which cards the engine
- * scripts at all. crankmagic-graph.js joins a loop engine to a card only when these say it can (ROB-624). */
+ * What the game engine's card scripts say each untap, copy and blink effect can reach, which cards the engine
+ * scripts at all, and the abilities that can be a chain's steps. crankmagic-graph.js joins a loop engine to a card only when these say it can (ROB-624). */
 (function (root) {
   "use strict";
   const api = {
@@ -167,6 +320,10 @@ const body = `/* GENERATED by tools/build-chain-engine.mjs from game/engine/card
     fold: (name) => String(name == null ? "" : name).normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
       .replace(/[^a-z0-9/ ]+/g, "").replace(/\\s+/g, " ").trim(),
     cards: ${JSON.stringify(cards)},
+    /* The steps each scripted card can be in a chain read start to end (crankmagic-chain-steps.js). */
+    acts: ${JSON.stringify(acts)},
+    /* Every card the engine scripts, so a step reader can tell "no step" from "not loaded yet". */
+    known: new Set(${JSON.stringify(known.join("|"))}.split("|")),
     scripted: new Set(${JSON.stringify(scripted)})
   };
   root.CrankChainEngine = api;
@@ -174,7 +331,7 @@ const body = `/* GENERATED by tools/build-chain-engine.mjs from game/engine/card
 })(globalThis);
 `;
 
-const summary = `${Object.keys(DEFINITIONS).length} scripted cards (${scripted.length} of the graph's ${engines.size} loop engines), ${Object.keys(cards).length} with an untap, copy or blink effect, ${unresolvedCount} effects whose target the engine leaves to the game (no line drawn for those)`;
+const summary = `${Object.keys(DEFINITIONS).length} scripted cards (${scripted.length} of the graph's ${engines.size} loop engines), ${Object.keys(cards).length} with an untap, copy or blink effect, ${actCount} abilities that can be a step, ${unresolvedCount} effects whose target the engine leaves to the game (no line drawn for those)`;
 if (check) {
   const now = await readFile(OUT, "utf8").catch(() => "");
   if (now !== body) { console.error(`crankmagic-chain-engine.js is stale: run node tools/build-chain-engine.mjs (${summary})`); process.exit(1); }

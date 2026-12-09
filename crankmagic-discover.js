@@ -1040,6 +1040,24 @@
         },
         /* MUL-1: the loop joins between the chains shown. */
         bridges: (shown) => CrankChains.bridges(shown.map((c) => ({id: c.id, members: c.nodes.map((n) => rowOf(n.id)).filter(Boolean)})), CrankGraph.relate, model),
+        /* Rob, 2026-12-09: each chain read start to end from the game engine's card scripts.
+           The deck's acts and loops are found once per canvas; a chain with added cards reads
+           them too. */
+        read: (() => {
+          const decks = new Map();
+          return (chain) => {
+            if (!globalThis.CrankChainSteps || !globalThis.CrankChainEngine || !found) return null;
+            const extra = chain.nodes.map((n) => n.id).filter((id) => !inDeck.has(id)).sort();
+            const key = extra.join(',');
+            if (!decks.has(key)) {
+              const rows = [...found.rows, ...extra.map(rowOf).filter(Boolean)];
+              const deckSteps = CrankChainSteps.prepare(rows, new Set(commanders));
+              decks.set(key, {rows, deck: deckSteps, loops: CrankChainSteps.loopsIn(deckSteps, CrankChainSteps.BUDGET)});
+            }
+            const d = decks.get(key);
+            return CrankChainSteps.read(chain, d.rows, {commanders, deck: d.deck, loops: d.loops});
+          };
+        })(),
         /* OUT-1, OUT-4: the existing Add to group dialog; the entries carry no chain. */
         save(ids, canvas) { groupDialog(ids.map(rowOf).filter(Boolean), canvas.label); },
         download: (name, content, type) => C.download(name, content, type)
