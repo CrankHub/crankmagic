@@ -24,6 +24,17 @@
  *
  * HAIRBALLS (risk 2). A lane shows at most eight tiles; the rest fold into a "+N more" tile
  * that opens the lane in place. Edges to folded cards land on that tile, once per label.
+ *
+ * EXTENDING AND SAVING (ROB-623, phase 3: ADD-1 to ADD-9, OUT-1 to OUT-4). A tap picks a card
+ * or a line (ROB-623 Q1: CAN-4's "tap opens the inspector" moved to the picked card's Open).
+ * A picked card shows a plus when some card could follow it, in any scope; a picked line shows
+ * one at its middle when some card could go between its ends. The plus opens a list (scope,
+ * then a row per card, strongest first); a row opens the card, Add places it. The reader adds,
+ * hides and removes cards, never lines: after every change the chain is laid out again from
+ * the model's joins among exactly the cards shown (rebuild, supplied by the page). Undo steps
+ * back one change; Reset returns to the computed chain, and is itself one step. The deck is
+ * never touched. Save to group goes through the page's existing Add to group dialog; Export
+ * gives a "1 Card Name" list and a CSV with the chain and lane, which a group does not keep.
  */
 (function (root, factory) {
   const api = factory();
@@ -244,16 +255,45 @@
     ["feeds", "feeds"],
     ["fires", "fires on"]
   ];
+  /* ADD-4: where candidates come from. Color identity always fits the commander. */
+  const SCOPES = [["deck", "In this deck"], ["owned", "Owned, not in deck"], ["unowned", "Not owned"]];
+  const LIST_MAX = 60;
+  const csvCell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const fileSafe = (s) => String(s || "chain").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "");
 
+  /* mount(host, options)
+       chains     the deck's chains from CrankChains.find
+       describe   id -> {cardId, image, cost, type, purpose, owned, status}
+       rebuild    (chain, addedIds, hiddenIds) -> the chain redrawn for the cards now shown (ADD-9)
+       candidates (chain, {after: id} | {between: [a, b]}, scope) -> rows for the list (ADD-2 to ADD-6)
+       save       (ids, chain) -> opens the existing Add to group dialog (OUT-1)
+       download   (name, content, type) (OUT-2)
+       deckName   for the export
+       state      {chain, scope, edits: {chainId: {added, hidden}}} from the last visit (OUT-3)
+       onState    (state) after every change */
   function mount(host, options) {
     const esc = options.esc || ((s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c])));
     const chains = options.chains || [];
     const describe = options.describe || (() => ({}));
-    let current = null;
+    const saved = options.state || {};
+    /* Per chain, what the reader changed: cards added, cards hidden, and the steps back. The
+       deck itself is never touched (ADD-8). */
+    const edits = new Map();
+    for (const [id, ed] of Object.entries(saved.edits || {})) {
+      if (ed && chains.some((c) => c.id === id)) edits.set(id, {added: [...(ed.added || [])], hidden: [...(ed.hidden || [])], past: []});
+    }
+    let scope = SCOPES.some(([k]) => k === saved.scope) ? saved.scope : "owned";
+    let base = null;      /* the chain as the model found it */
+    let current = null;   /* the chain as drawn, the reader's changes applied */
+    let L = null;         /* its layout */
     let expanded = new Set();
+    let picked = null;    /* {node: id} or {edge: [from, to]} */
+    let panel = null;     /* {target} while the candidate list is open */
+    const found = new Map();
     let view = {s: 1, x: 0, y: 0};
     let size = {w: 0, h: 0};
     const pickId = "cm-chain-pick-" + Math.random().toString(36).slice(2, 8);
+    const btn = (what, text, extra = "") => `<button type="button" class="v-button compact" data-chain-do="${what}"${extra}>${text}</button>`;
 
     host.innerHTML = `<div class="cm-chains">
       <div class="cm-chains-bar">
@@ -262,21 +302,27 @@
           <option value="">${chains.length ? "No chain" : "No chains in this deck"}</option>
           ${chains.map((c) => `<option value="${esc(c.id)}">${esc(c.label)} (${c.size} cards)</option>`).join("")}
         </select>
+        <div class="cm-chains-acts">${btn("undo", "Undo")}${btn("reset", "Reset")}${btn("save", "Save to group…")}
+        <details class="cm-inline-menu cm-chains-export"><summary class="v-button compact">Export</summary><div class="cm-menu cm-inline-menu-body">${btn("export-text", "Card list (.txt)")}${btn("export-csv", "Table (.csv)")}</div></details></div>
       </div>
-      <div class="cm-chains-view" tabindex="0" role="img" aria-label="Chain canvas. Drag to pan. Pinch or mouse wheel to zoom. Arrow keys pan, plus and minus zoom, zero fits the chain.">
+      <div class="cm-chains-view" tabindex="0" role="img" aria-label="Chain canvas. Drag to pan. Pinch or mouse wheel to zoom. Arrow keys pan, plus and minus zoom, zero fits the chain. Tap a card or a line to pick it.">
         <div class="cm-chains-world"></div>
       </div>
+      <aside class="cm-chains-panel" hidden aria-label="Cards that extend the chain"></aside>
       <p class="cm-chains-note">Typed from card text, not simulated</p>
-      <div class="cm-chains-legend" aria-label="Legend">${LEGEND.map(([k, t]) => `<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-edge k-${k}" d="M2,5 L32,5"/>${k === "multiplies" ? `<path class="cm-chains-inner" d="M2,5 L32,5"/>` : ""}</svg>${esc(t)}</span>`).join("")}<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-return" d="M2,5 L32,5"/></svg>loop back</span><span><i class="cm-chains-cap" aria-hidden="true"></i>dead end</span><span><i class="cm-chains-own" aria-hidden="true"></i>owned</span></div>
+      <div class="cm-chains-legend" aria-label="Legend">${LEGEND.map(([k, t]) => `<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-edge k-${k}" d="M2,5 L32,5"/>${k === "multiplies" ? `<path class="cm-chains-inner" d="M2,5 L32,5"/>` : ""}</svg>${esc(t)}</span>`).join("")}<span><svg width="34" height="10" aria-hidden="true"><path class="cm-chains-return" d="M2,5 L32,5"/></svg>loop back</span><span><i class="cm-chains-cap" aria-hidden="true"></i>dead end</span><span><i class="cm-chains-own" aria-hidden="true"></i>owned</span><span><i class="cm-chains-added" aria-hidden="true"></i>added</span></div>
     </div>`;
+    const root = host.querySelector(".cm-chains");
+    const bar = host.querySelector(".cm-chains-bar");
     const select = host.querySelector(".cm-chains-pick");
     const viewport = host.querySelector(".cm-chains-view");
     const world = host.querySelector(".cm-chains-world");
+    const aside = host.querySelector(".cm-chains-panel");
 
     const apply = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; };
     const clampS = (s) => Math.min(2.5, Math.max(0.2, s));
     /* The bar on top and the note and legend below sit over the viewport; fit to what is left. */
-    const insets = () => ({top: 58, bottom: 44, side: 16});
+    const insets = () => ({top: 104, bottom: 44, side: 16});
     function fit(whole) {
       if (!current) { view = {s: 1, x: 0, y: 0}; apply(); return; }
       const r = viewport.getBoundingClientRect(), i = insets();
@@ -292,45 +338,206 @@
     }
     const zoomAt = (cx, cy, s2) => { s2 = clampS(s2); view.x = cx - (cx - view.x) * (s2 / view.s); view.y = cy - (cy - view.y) * (s2 / view.s); view.s = s2; apply(); };
 
+    /* THE READER'S CHANGES (ADD-7, ADD-8). Every add, hide, remove and reset is one step back. */
+    const editOf = () => (base && edits.get(base.id)) || null;
+    function shown() {
+      const ed = editOf();
+      if (!base || !ed || (!ed.added.length && !ed.hidden.length) || !options.rebuild) return base;
+      return options.rebuild(base, ed.added.slice(), ed.hidden.slice());
+    }
+    function change(fn) {
+      if (!base) return;
+      const ed = edits.get(base.id) || {added: [], hidden: [], past: []};
+      ed.past.push({added: ed.added.slice(), hidden: ed.hidden.slice()});
+      fn(ed);
+      edits.set(base.id, ed);
+      settle();
+    }
+    function settle() {
+      current = shown();
+      found.clear();
+      if (picked && picked.node && !current.nodes.some((n) => n.id === picked.node)) picked = null;
+      if (picked && picked.edge && !current.nodes.some((n) => n.id === picked.edge[0])) picked = null;
+      draw(false);
+      persist();
+    }
+    function persist() {
+      const ed = {};
+      for (const [id, e] of edits) if (e.added.length || e.hidden.length) ed[id] = {added: e.added.slice(), hidden: e.hidden.slice()};
+      if (options.onState) options.onState({chain: base ? base.id : "", scope, edits: ed});
+    }
+    function syncBar() {
+      const ed = editOf();
+      bar.querySelector("[data-chain-do=undo]").disabled = !(ed && ed.past.length);
+      bar.querySelector("[data-chain-do=reset]").disabled = !(ed && (ed.added.length || ed.hidden.length));
+      for (const what of ["save", "export-text", "export-csv"]) bar.querySelector(`[data-chain-do="${what}"]`).disabled = !current;
+    }
+
+    /* Candidates, once per target and scope until the canvas changes. */
+    function candidatesIn(target, k) {
+      if (!current || !options.candidates) return [];
+      const key = JSON.stringify([target, k]);
+      if (!found.has(key)) found.set(key, options.candidates(current, target, k) || []);
+      return found.get(key);
+    }
+    const candidatesFor = (target) => candidatesIn(target, scope);
+    /* ADD-1: the plus shows when a card in any scope fits there; the list opens on the reader's
+       scope when it has one, else on the first scope that does, its button pressed. */
+    const scopeWith = (target) => [scope, ...SCOPES.map(([k]) => k).filter((k) => k !== scope)].find((k) => (candidatesIn(target, k)).length > 0) || "";
+    const nameOf = (id) => { const n = current && current.nodes.find((x) => x.id === id); return n ? n.name : ""; };
+
     function tileHtml(t) {
       if (t.more) return `<button type="button" class="cm-chains-tile cm-chains-more" data-chain-more="${esc(t.lane)}" data-chain-node="${esc(t.id)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"><b>+${t.more} more</b></button>`;
       const n = t.node, d = describe(n.id) || {};
-      const cls = ["cm-chains-tile", d.owned ? "is-owned" : "", t.dead ? "is-dead" : "", n.commander ? "is-commander" : ""].filter(Boolean).join(" ");
+      const on = picked && picked.node === n.id;
+      const cls = ["cm-chains-tile", d.owned ? "is-owned" : "", t.dead ? "is-dead" : "", n.commander ? "is-commander" : "", n.added ? "is-added" : "", on ? "is-picked" : ""].filter(Boolean).join(" ");
       const tag = n.commander ? "Commander" : n.blinkTarget ? "Blink target" : "";
-      const act = d.cardId ? ` data-action="card" data-card="${esc(d.cardId)}"` : "";
-      return `<button type="button" class="${cls}"${act} data-chain-node="${esc(n.id)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" aria-label="${esc(n.name)}${tag ? ", " + tag.toLowerCase() : ""}${d.owned ? ", owned" : ", not owned"}">
+      const status = d.status || (d.owned ? "Owned" : "Not owned");
+      return `<button type="button" class="${cls}" data-chain-node="${esc(n.id)}" aria-pressed="${on}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px" aria-label="${esc(n.name)}${tag ? ", " + tag.toLowerCase() : ""}, ${esc(status.toLowerCase())}${n.added ? ", added" : ""}">
         <span class="cm-chains-art">${d.image ? `<img src="${esc(artCrop(d.image))}" alt="" loading="lazy" draggable="false">` : ""}${tag ? `<em>${esc(tag)}</em>` : ""}</span>
         <span class="cm-chains-name">${esc(n.name)}</span>
         <span class="cm-chains-meta"><span class="cm-chains-cost">${d.cost || ""}</span><span class="cm-chains-type">${esc(d.type || "")}</span></span>
-        <span class="cm-chains-foot">${d.purpose ? `<span class="cm-chains-purpose">${esc(d.purpose)}</span>` : ""}<span class="cm-chains-mark">In deck</span></span>
+        <span class="cm-chains-foot">${d.purpose ? `<span class="cm-chains-purpose">${esc(d.purpose)}</span>` : ""}<span class="cm-chains-mark">${esc(status)}</span></span>
       </button>`;
     }
 
     function draw(refit) {
-      if (!current) { world.innerHTML = ""; world.style.width = world.style.height = "0px"; host.querySelector(".cm-chains").classList.add("is-empty"); return; }
-      host.querySelector(".cm-chains").classList.remove("is-empty");
-      const L = layout(current, {expanded});
+      syncBar();
+      if (!current) { L = null; world.innerHTML = ""; world.style.width = world.style.height = "0px"; root.classList.add("is-empty"); return; }
+      root.classList.remove("is-empty");
+      L = layout(current, {expanded});
       size = {w: L.width, h: L.height};
       const marker = (id, cls) => `<marker id="${id}" class="${cls}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`;
       const mid = pickId + "-a", rid = pickId + "-r";
+      const real = (d) => !String(d.from).startsWith("more:") && !String(d.to).startsWith("more:");
       world.style.width = L.width + "px"; world.style.height = L.height + "px";
       world.innerHTML = `${L.lanes.map((l) => `<div class="cm-chains-lane" style="left:${l.x}px;width:${l.w}px"><h3>${esc(l.name)}</h3><small>${l.count}</small></div>`).join("")}
         <svg class="cm-chains-svg" width="${L.width}" height="${L.height}" aria-hidden="true"><defs>${marker(mid, "cm-chains-head")}${marker(rid, "cm-chains-head is-return")}</defs>
           ${L.edges.map((d) => { const ends = `data-from="${esc(d.from)}" data-to="${esc(d.to)}"`; return `<path class="cm-chains-edge k-${d.kind} r-${d.route}" ${ends} d="${d.path}" marker-end="url(#${mid})"/>${d.kind === "multiplies" ? `<path class="cm-chains-inner" ${ends} d="${d.path}"/>` : ""}`; }).join("")}
           ${[...L.arcs, ...L.hooks].map((a) => `<path class="cm-chains-return${a.closed ? " is-closed" : ""}${a.track === undefined ? "" : " is-hook"}" data-from="${esc(a.from)}" data-to="${esc(a.to)}" d="${a.path}" marker-end="url(#${rid})"/>`).join("")}
+          ${[...L.edges, ...L.arcs, ...L.hooks].filter(real).map((d) => `<path class="cm-chains-hit" data-edge-from="${esc(d.from)}" data-edge-to="${esc(d.to)}" d="${d.path}"/>`).join("")}
         </svg>
         ${L.labels.map((l) => `<span class="cm-chains-label k-${l.kind}" data-from="${esc(l.from)}" style="left:${l.x}px;top:${l.y}px">${esc(l.text)}</span>`).join("")}
         ${[...L.arcs.map((a) => ({...a.label, from: a.from, to: a.to})), ...L.hookLabels].map((l) => `<span class="cm-chains-label is-return${l.end ? " is-end" : ""}" data-from="${esc(l.from)}" data-to="${esc(l.to)}" style="left:${l.x}px;top:${l.y}px">${esc(l.text)}</span>`).join("")}
         ${L.tiles.map(tileHtml).join("")}`;
       if (refit) fit(); else apply();
+      showPick();
+      if (panel) drawPanel();
     }
 
+    /* WHAT IS PICKED. A card shows what can be done with it beside it: a plus when a card could
+       follow it (ADD-1), Open for the card inspector (CAN-4), Hide or Remove (ADD-8). A line
+       shows a plus at its middle when a card could go between its two ends (ADD-3). */
+    function showPick() {
+      for (const el of world.querySelectorAll(".cm-chains-tools,.cm-chains-plus")) el.remove();
+      for (const el of world.querySelectorAll(".is-picked")) { el.classList.remove("is-picked"); if (el.hasAttribute("aria-pressed")) el.setAttribute("aria-pressed", "false"); }
+      if (!picked || !L) { light(""); return; }
+      if (picked.node) {
+        const t = L.tiles.find((x) => x.id === picked.node);
+        const tile = world.querySelector(`[data-chain-node="${cssId(picked.node)}"]`);
+        if (!t || !tile) return;
+        tile.classList.add("is-picked"); tile.setAttribute("aria-pressed", "true");
+        const n = t.node, d = describe(n.id) || {};
+        const can = Boolean(scopeWith({after: n.id}));
+        const tools = document.createElement("div");
+        tools.className = "cm-chains-tools";
+        tools.style.cssText = `left:${t.x + 6}px;top:${t.y + 6}px;width:${t.w - 12}px`;
+        tools.innerHTML = `${can ? `<button type="button" class="cm-chains-tool is-plus" data-chain-do="plus" aria-label="Add a card after ${esc(n.name)}" title="Add a card after this one">+</button>` : ""}${d.cardId ? `<button type="button" class="cm-chains-tool" data-action="card" data-card="${esc(d.cardId)}" title="Open the card">Open</button>` : ""}<button type="button" class="cm-chains-tool" data-chain-do="${n.added ? "remove" : "hide"}" title="${n.added ? "Take this card off the canvas" : "Hide this card on the canvas; the deck keeps it"}">${n.added ? "Remove" : "Hide"}</button>`;
+        world.appendChild(tools);
+        light(n.id);
+      } else if (picked.edge) {
+        const [a, b] = picked.edge;
+        for (const el of world.querySelectorAll("[data-from]")) if (el.dataset.from === a && el.dataset.to === b) el.classList.add("is-picked");
+        const hit = [...world.querySelectorAll(".cm-chains-hit")].find((p) => p.dataset.edgeFrom === a && p.dataset.edgeTo === b);
+        if (!hit || !scopeWith({between: [a, b]})) return;
+        let at = {x: 0, y: 0};
+        try { const len = hit.getTotalLength(); at = hit.getPointAtLength(len / 2); } catch { /* no geometry outside a browser */ }
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.className = "cm-chains-tool is-plus cm-chains-plus";
+        plus.dataset.chainDo = "plus";
+        plus.style.cssText = `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px`;
+        plus.setAttribute("aria-label", `Insert a card between ${nameOf(a)} and ${nameOf(b)}`);
+        plus.title = "Insert a card between these two";
+        plus.textContent = "+";
+        world.appendChild(plus);
+      }
+    }
+    const cssId = (id) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : String(id).replace(/["\\]/g, "\\$&"));
+    function pick(p) {
+      picked = p;
+      if (panel && !(p && JSON.stringify(panel.target) === JSON.stringify(p.node ? {after: p.node} : {between: p.edge}))) closePanel();
+      showPick();
+    }
+
+    /* THE LIST (ADD-4 to ADD-7): scope, then a row per card. Tapping a row opens the card in the
+       inspector; Add places it. */
+    function openPanel(target) { const k = scopeWith(target); if (k && k !== scope) { scope = k; persist(); } panel = {target}; drawPanel(); aside.hidden = false; const first = aside.querySelector("[data-chain-scope]"); if (first) first.focus(); }
+    function closePanel() { panel = null; aside.hidden = true; aside.innerHTML = ""; }
+    function drawPanel() {
+      if (!panel || !current) return closePanel();
+      const t = panel.target;
+      const title = t.after ? `Add after ${esc(nameOf(t.after))}` : `Insert between ${esc(nameOf(t.between[0]))} and ${esc(nameOf(t.between[1]))}`;
+      const list = candidatesFor(t);
+      aside.innerHTML = `<header><h4>${title}</h4><button type="button" class="cm-chains-close" data-chain-do="close" aria-label="Close the list">×</button></header>
+        <div class="cm-chains-scope" role="group" aria-label="Where cards come from">${SCOPES.map(([k, label]) => `<button type="button" class="v-button compact${scope === k ? " is-on" : ""}" data-chain-scope="${k}" aria-pressed="${scope === k}">${label}</button>`).join("")}</div>
+        <ol class="cm-chains-cands">${list.slice(0, LIST_MAX).map((c) => `<li class="cm-chains-cand">
+          <button type="button" class="cm-chains-cand-card"${c.cardId ? ` data-action="card" data-card="${esc(c.cardId)}"` : ""} aria-label="Open ${esc(c.name)}">
+            <span class="cm-chains-cand-art">${c.image ? `<img src="${esc(artCrop(c.image))}" alt="" loading="lazy">` : ""}</span>
+            <span class="cm-chains-cand-text"><b>${esc(c.name)}</b>${c.purpose ? `<span class="cm-chains-purpose">${esc(c.purpose)}</span>` : ""}<small>${esc(c.sentence || "")}</small><span class="cm-chains-cand-own${c.owned ? " is-owned" : ""}">${esc(c.status || (c.owned ? "Owned" : "Not owned"))}${!c.owned && Number.isFinite(c.price) ? ` · ${esc(c.money ? c.money : "$" + c.price.toFixed(2))}` : ""}</span></span>
+          </button>
+          <button type="button" class="v-button compact" data-chain-add="${esc(c.id)}">Add</button>
+        </li>`).join("") || `<li class="cm-chains-cand-none">No card in this scope fits here.</li>`}</ol>
+        ${list.length > LIST_MAX ? `<p class="cm-chains-cand-more">${LIST_MAX} of ${list.length}, the strongest first</p>` : ""}`;
+    }
+    aside.addEventListener("click", (ev) => {
+      const el = ev.target.closest && ev.target.closest("[data-chain-scope],[data-chain-add],[data-chain-do]");
+      if (!el) return;
+      if (el.dataset.chainScope) { scope = el.dataset.chainScope; drawPanel(); showPick(); persist(); return; }
+      if (el.dataset.chainDo === "close") { closePanel(); viewport.focus(); return; }
+      if (el.dataset.chainAdd) {
+        const id = el.dataset.chainAdd;
+        change((ed) => {
+          if (ed.hidden.includes(id)) ed.hidden = ed.hidden.filter((x) => x !== id);
+          else if (!ed.added.includes(id)) ed.added.push(id);
+        });
+        closePanel();
+        pick({node: id});
+      }
+    });
+
+    /* The bar: undo, reset, save, export. */
+    function rowsOut() {
+      return (current ? current.nodes : []).map((n) => { const d = describe(n.id) || {}; return {name: n.name, lane: n.lane, owned: Boolean(d.owned), purpose: d.purpose || ""}; });
+    }
+    bar.addEventListener("click", (ev) => {
+      const el = ev.target.closest && ev.target.closest("[data-chain-do]");
+      if (!el || el.disabled) return;
+      const what = el.dataset.chainDo;
+      const ed = editOf();
+      if (what === "undo" && ed && ed.past.length) { const back = ed.past.pop(); ed.added = back.added; ed.hidden = back.hidden; settle(); }
+      else if (what === "reset" && ed && (ed.added.length || ed.hidden.length)) change((e2) => { e2.added = []; e2.hidden = []; });
+      else if (what === "save" && current && options.save) options.save(current.nodes.map((n) => n.id), current);
+      else if ((what === "export-text" || what === "export-csv") && current && options.download) {
+        const stem = `CrankMagic-${fileSafe(options.deckName)}-${fileSafe(current.label)}`;
+        /* OUT-2: a plain list any deck site takes, and a table that says where each card sat. */
+        if (what === "export-text") options.download(stem + ".txt", rowsOut().map((r) => `1 ${r.name}`).join("\n") + "\n", "text/plain");
+        else options.download(stem + ".csv", [["deck", "chain", "lane", "card", "owned", "purpose"].join(","), ...rowsOut().map((r) => [options.deckName || "", current.label, r.lane, r.name, r.owned ? "yes" : "no", r.purpose].map(csvCell).join(","))].join("\n") + "\n", "text/csv");
+        const menu = el.closest("details"); if (menu) menu.open = false;
+      }
+    });
+
     function choose(id, quiet) {
-      current = chains.find((c) => c.id === id) || null;
+      base = chains.find((c) => c.id === id) || null;
+      current = shown();
       expanded = new Set();
-      select.value = current ? current.id : "";
+      picked = null;
+      closePanel();
+      found.clear();
+      select.value = base ? base.id : "";
       draw(true);
-      if (!quiet && options.onChange) options.onChange(current ? current.id : "");
+      if (!quiet) persist();
+      if (!quiet && options.onChange) options.onChange(base ? base.id : "");
     }
     select.addEventListener("change", () => {
       choose(select.value);
@@ -340,10 +547,12 @@
 
     /* Pan and zoom, the radial graph's gestures (CAN-8): wheel zooms about the cursor, a drag
        of more than five pixels pans, two fingers pinch, a double tap on touch fits the chain,
-       arrows pan, plus and minus zoom, zero fits. A drag never opens the card it ended on. */
+       arrows pan, plus and minus zoom, zero fits. A drag never picks the card it ended on. */
     /* A card under the pointer, or focused, lights its own lines and labels and dims the rest:
-       in a 26-card chain the lines into one card are otherwise lost among the others. */
+       in a 26-card chain the lines into one card are otherwise lost among the others. With
+       nothing under the pointer, the picked card stays lit. */
     function light(id) {
+      if (!id && picked && picked.node) id = picked.node;
       world.classList.toggle("is-lit", Boolean(id));
       for (const el of world.querySelectorAll("[data-from]")) el.classList.toggle("is-on", Boolean(id) && (el.dataset.from === id || el.dataset.to === id));
       for (const el of world.querySelectorAll("[data-chain-node]")) el.classList.toggle("is-on", el.dataset.chainNode === id);
@@ -401,36 +610,59 @@
     };
     viewport.addEventListener("pointerup", end);
     viewport.addEventListener("pointercancel", end);
+    /* A tap picks: a card, a line, or nothing (tap the empty canvas). Open is the one control
+       that leaves the canvas, through the app's own card inspector. */
     viewport.addEventListener("click", (ev) => {
       if (swallow) { swallow = false; ev.stopPropagation(); ev.preventDefault(); return; }
-      const more = ev.target.closest && ev.target.closest("[data-chain-more]");
-      if (more) { ev.stopPropagation(); ev.preventDefault(); expanded.add(more.dataset.chainMore); draw(false); }
+      const at = (sel) => ev.target.closest && ev.target.closest(sel);
+      const more = at("[data-chain-more]");
+      if (more) { ev.stopPropagation(); ev.preventDefault(); expanded.add(more.dataset.chainMore); draw(false); return; }
+      if (at("[data-action=card]")) return;
+      const tool = at("[data-chain-do]");
+      if (tool) {
+        ev.stopPropagation(); ev.preventDefault();
+        const what = tool.dataset.chainDo;
+        if (what === "plus" && picked) openPanel(picked.node ? {after: picked.node} : {between: picked.edge.slice()});
+        else if (what === "hide" && picked && picked.node) { const id = picked.node; picked = null; change((ed) => { if (!ed.hidden.includes(id)) ed.hidden.push(id); }); }
+        else if (what === "remove" && picked && picked.node) { const id = picked.node; picked = null; change((ed) => { ed.added = ed.added.filter((x) => x !== id); }); }
+        return;
+      }
+      const tile = at("[data-chain-node]");
+      if (tile) { ev.stopPropagation(); ev.preventDefault(); pick(picked && picked.node === tile.dataset.chainNode ? null : {node: tile.dataset.chainNode}); return; }
+      const hit = at(".cm-chains-hit");
+      if (hit) { ev.stopPropagation(); ev.preventDefault(); pick({edge: [hit.dataset.edgeFrom, hit.dataset.edgeTo]}); return; }
+      if (picked) pick(null);
     }, true);
     viewport.addEventListener("wheel", (ev) => { ev.preventDefault(); const p = local(ev); zoomAt(p.x, p.y, view.s * Math.exp(-ev.deltaY * 0.001)); }, {passive: false});
     viewport.addEventListener("keydown", (ev) => {
+      if (ev.target !== viewport) { if (ev.key === "Escape" && picked) { pick(null); ev.preventDefault(); } return; }
       const pan = {ArrowLeft: [25, 0], ArrowRight: [-25, 0], ArrowUp: [0, 25], ArrowDown: [0, -25]}[ev.key];
       const r = viewport.getBoundingClientRect();
       if (pan) { view.x += pan[0]; view.y += pan[1]; apply(); }
       else if (ev.key === "+" || ev.key === "=") zoomAt(r.width / 2, r.height / 2, view.s * 1.2);
       else if (ev.key === "-" || ev.key === "_") zoomAt(r.width / 2, r.height / 2, view.s / 1.2);
       else if (ev.key === "0") fit(true);
+      else if (ev.key === "Escape" && (picked || panel)) { closePanel(); pick(null); }
       else return;
       ev.preventDefault();
     });
+    aside.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { closePanel(); viewport.focus(); } });
     let lastSize = "";
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => { const r = viewport.getBoundingClientRect(), k = Math.round(r.width) + "x" + Math.round(r.height); if (k !== lastSize && r.width > 0) { lastSize = k; fit(); } }) : null;
     if (observer) observer.observe(viewport);
 
-    const first = options.chainId && chains.some((c) => c.id === options.chainId) ? options.chainId : options.chainId === "" ? "" : (chains[0] ? chains[0].id : "");
+    const want = saved.chain !== undefined ? saved.chain : options.chainId;
+    const first = want && chains.some((c) => c.id === want) ? want : want === "" ? "" : (chains[0] ? chains[0].id : "");
     choose(first, true);
     return {
       select: (id) => choose(id, true),
-      current: () => (current ? current.id : ""),
+      current: () => (base ? base.id : ""),
+      chain: () => current,
       fit: () => fit(true),
       view: () => ({...view}),
       destroy() { if (observer) observer.disconnect(); host.innerHTML = ""; }
     };
   }
 
-  return {layout, mount, artCrop, LANES, KINDS, CAP, TILE_W, TILE_H};
+  return {layout, mount, artCrop, LANES, KINDS, SCOPES, CAP, TILE_W, TILE_H};
 });

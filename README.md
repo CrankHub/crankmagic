@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 749 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 750 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1008,6 +1008,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `crankmagic-trace` — `tests/crankmagic-trace.mjs`
 - `crankmagic-chains` — `tests/crankmagic-chains.mjs`
 - `crankmagic-chain-canvas` — `tests/crankmagic-chain-canvas.mjs` (ROB-622: where the chain canvas puts every tile, line and label over D1 to D9's chains)
+- `crankmagic-chain-extend` — `tests/crankmagic-chain-extend.mjs` (ROB-623: rebuilding a chain for the cards shown, and the cards that could extend it, over D1 to D9)
 - `crankmagic-rules` — `tests/crankmagic-rules.mjs`
 - `crankmagic-sim` — `tests/crankmagic-sim.mjs`
 - `crankmagic-change` — `tests/crankmagic-change.mjs`
@@ -1211,7 +1212,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `explore-r3` — `tests/explore-r3.mjs`
 - `explore-commander-door` — `tests/explore-commander-door.mjs` (ROB-214, Luke's playtest of 2026-10-28: "Explore from a commander" finds every commander the catalog knows, including the 86 the graph never took in, by the whole name in any case or the start of it where that names one commander, and refuses a non-commander by name)
 - `explore-low-default-reach` — `tests/explore-low-default-reach.mjs` (ROB-217, Luke's playtest of 2026-10-28: Explore opens at depth 1 and breadth 8, only the strongest joins, and the sliders still widen it to 3 and 30)
-- `explore-chains` — `tests/explore-chains.mjs` (ROB-622: Explore's fourth mode, Chains, shown with a deck picked; D6's chains picked, read, tapped, dragged and zoomed)
+- `explore-chains` — `tests/explore-chains.mjs` (ROB-622, ROB-623: Explore's fourth mode, Chains, shown with a deck picked; D6's chains picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group)
 - `card-states` — `tests/card-states.mjs`
 - `card-states-screens` — `tests/card-states-screens.mjs`
 - `card-status-flows` — `tests/card-status-flows.mjs`

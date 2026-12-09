@@ -136,17 +136,23 @@
       for (const b of sorted) {
         if (a === b || a.id === b.id) continue;
         if (++work.steps > budget) { work.hit = true; return finish(out, work); }
-        let joins = joinsOf(relate(a, b), Loops);
-        /* The commander's blink edges come only from the rule below. */
-        if (commanders.has(b.id)) joins = joins.filter((j) => !(j.kind === "resets" && j.term === "blink"));
-        if (commanders.has(b.id) && entersForValue(b) && isBlinkEngine(a) && !joins.some((j) => j.kind === "resets" && j.term === "blink")) {
-          joins.unshift({kind: "resets", term: "blink", rule: "commander-enters"});
-        }
+        const joins = pairJoins(a, b, relate, S, Loops, commanders);
         if (!joins.length) continue;
-        out.push({from: a.id, to: b.id, joins: joins.map((j) => ({...j, says: says(j.kind, j.term), serves: servesOf(j, S)}))});
+        out.push({from: a.id, to: b.id, joins});
       }
     }
     return finish(out, work);
+  }
+  /* The loop joins a → b, the commander rule applied, each with its English and the
+     strategies it serves. */
+  function pairJoins(a, b, relate, S, Loops, commanders) {
+    let joins = joinsOf(relate(a, b), Loops);
+    /* The commander's blink edges come only from the rule below. */
+    if (commanders.has(b.id)) joins = joins.filter((j) => !(j.kind === "resets" && j.term === "blink"));
+    if (commanders.has(b.id) && entersForValue(b) && isBlinkEngine(a) && !joins.some((j) => j.kind === "resets" && j.term === "blink")) {
+      joins.unshift({kind: "resets", term: "blink", rule: "commander-enters"});
+    }
+    return joins.map((j) => ({...j, says: says(j.kind, j.term), serves: servesOf(j, S)}));
   }
   function finish(edges, work) { Object.defineProperty(edges, "work", {value: work, enumerable: false}); return edges; }
 
@@ -305,5 +311,87 @@
     };
   }
 
-  return {find, edgesAmong, says, shortOf, SHORT, KINDS, LANES, STATES, BUDGET, MAX_CHAINS, MIN_CARDS, entersForValue};
+  /* A CHAIN REDRAWN FOR THE CARDS ON THE CANVAS (ADD-8, ADD-9; ROB-623). The reader adds and
+     hides cards; edges are never drawn by hand, so after every change the chain is laid out
+     again from every loop join among exactly the cards now shown. The chain keeps its id, type,
+     name and anchor; a card the reader added carries `added: true`.
+     chain   a chain from find()
+     cards   graph rows now on the canvas
+     options {S, loops, commanders, added: ids the reader added, budget} */
+  function rebuild(chain, cards, relate, options = {}) {
+    const S = options.S || strategiesModule(), Loops = options.loops || loopsModule();
+    if (!S || !Loops) throw new Error("CrankChains needs CrankStrategies and CrankLoops");
+    const budget = options.budget > 0 ? options.budget : BUDGET;
+    const work = {steps: 0, hit: false};
+    const list = [...new Map((cards || []).filter((c) => c && c.id != null).map((c) => [c.id, c])).values()];
+    const cardsById = new Map(list.map((c) => [c.id, c]));
+    const commanders = commanderSet(list, options);
+    const edges = edgesAmong(list, relate, {...options, S, loops: Loops, budget, work});
+    const laid = layout(list.map((c) => c.id), chain.type, edges, cardsById, commanders, work, budget);
+    const added = new Set(options.added || []);
+    for (const n of laid.nodes) {
+      if (added.has(n.id)) n.added = true;
+      if (chain.type === "blink-loop" && n.commander && entersForValue(cardsById.get(n.id))) n.blinkTarget = true;
+    }
+    return {...chain, size: laid.nodes.length, nodes: laid.nodes, edges: laid.edges, returns: laid.returns, deadEnds: laid.deadEnds, edited: true, budgetHit: work.hit};
+  }
+
+  /* WHAT COULD EXTEND A CHAIN (ADD-2, ADD-3; ROB-623). Candidates come only from relate:
+       after: id        a card not on the canvas with a loop join from that card to it, or from
+                        it to that card, that serves the chain's strategy (ADD-2).
+       between: [a, b]  a card with a loop join from a AND one to b, at least one of them
+                        serving the chain's strategy (ADD-3; the "at least one" reading is a
+                        question on ROB-623).
+     strength is how many cards on the canvas the candidate joins either way: the second sort
+     key of ADD-6 (the first, chains touched, is phase 4's). Sorted by strength, then name.
+     options {S, loops, commanders, type, members (rows on the canvas), pool (rows), after,
+     between, limit} -> [{id, name, via: [{from, to, kind, term, says}], strength}] */
+  function candidates(relate, options = {}) {
+    const S = options.S || strategiesModule(), Loops = options.loops || loopsModule();
+    if (!S || !Loops) throw new Error("CrankChains needs CrankStrategies and CrankLoops");
+    const type = options.type;
+    const members = (options.members || []).filter((c) => c && c.id != null);
+    const onCanvas = new Set(members.map((c) => c.id));
+    const byId = new Map(members.map((c) => [c.id, c]));
+    const commanders = commanderSet(members, options);
+    const pool = [...new Map((options.pool || []).filter((c) => c && c.id != null && !onCanvas.has(c.id)).map((c) => [c.id, c])).values()].sort(byName);
+    const pick = (joins) => joins.find((j) => j.serves.includes(type)) || joins[0];
+    const edge = (from, to, j) => ({from, to, kind: j.kind, term: j.term, says: j.says, serves: j.serves.includes(type)});
+    const found = [];
+    if (options.after != null) {
+      const x = byId.get(options.after); if (!x) return [];
+      for (const c of pool) {
+        const out = pairJoins(x, c, relate, S, Loops, commanders).filter((j) => j.serves.includes(type));
+        const back = pairJoins(c, x, relate, S, Loops, commanders).filter((j) => j.serves.includes(type));
+        if (!out.length && !back.length) continue;
+        found.push({c, via: [...(out.length ? [edge(x.id, c.id, out[0])] : []), ...(back.length ? [edge(c.id, x.id, back[0])] : [])]});
+      }
+    } else if (Array.isArray(options.between)) {
+      const a = byId.get(options.between[0]), b = byId.get(options.between[1]); if (!a || !b) return [];
+      for (const c of pool) {
+        const ac = pairJoins(a, c, relate, S, Loops, commanders); if (!ac.length) continue;
+        const cb = pairJoins(c, b, relate, S, Loops, commanders); if (!cb.length) continue;
+        const j1 = pick(ac), j2 = pick(cb);
+        if (!j1.serves.includes(type) && !j2.serves.includes(type)) continue;
+        found.push({c, via: [edge(a.id, c.id, j1), edge(c.id, b.id, j2)]});
+      }
+    } else return [];
+    const joined = (c) => members.filter((m) => joinsOf(relate(m, c), Loops).length || joinsOf(relate(c, m), Loops).length).length;
+    const list = found.map(({c, via}) => ({id: c.id, name: c.name, via, strength: joined(c)}))
+      .sort((p, q) => q.strength - p.strength || (p.name < q.name ? -1 : p.name > q.name ? 1 : p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+    return options.limit > 0 ? list.slice(0, options.limit) : list;
+  }
+
+  /* A join as a sentence a reader can say aloud (ADD-5): "Thornbite Staff untaps Krenko, Mob
+     Boss", "Impact Tremors fires on a creature entering from Krenko, Mob Boss". */
+  function sentence(e, nameOf) {
+    const a = nameOf(e.from), b = nameOf(e.to);
+    if (e.kind === "resets") return `${a} ${e.says} ${b}`;
+    if (e.kind === "feeds") return e.says === "fills the graveyard" ? `${a} fills the graveyard for ${b}` : `${a} ${e.says} to ${b}`;
+    if (e.kind === "fires") return `${b} ${e.says} from ${a}`;
+    if (e.kind === "multiplies") return `${b} ${e.says} from ${a}`;
+    return `${a} ${e.says} ${b}`;
+  }
+
+  return {find, rebuild, candidates, sentence, edgesAmong, says, shortOf, SHORT, KINDS, LANES, STATES, BUDGET, MAX_CHAINS, MIN_CARDS, entersForValue};
 });

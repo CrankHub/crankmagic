@@ -8,15 +8,21 @@
  *   3. CAN-3 to CAN-7: four lane heads, card tiles with their names, labeled lines and a legend;
  *      "typed from card text, not simulated" stays in view; the words "infinite" and "finite"
  *      are nowhere in the mode.
- *   4. CAN-4: a tap on a tile opens the card inspector; a drag that ends on a tile does not, and
- *      pans. The wheel zooms (CAN-8).
+ *   4. A tap picks a card (ROB-623 Q1): its plus, Open (the card inspector, CAN-4) and Hide show
+ *      beside it. A drag that ends on a tile picks nothing, and pans. The wheel zooms (CAN-8).
+ *   6. Phase 3 (ROB-623), Rob's exit test: add a card after Krenko from the list, insert one
+ *      on a line, undo one, reload and find the canvas as it was, export the list and the
+ *      table, save every canvas card to a new group, and the deck is unchanged throughout.
  *   5. Back to Inspect, the radial canvas returns.
  * The geometry itself is tests/crankmagic-chain-canvas.mjs.
  *
  * Needs Playwright and Chromium; GEOMETRY_REQUIRED=1 (CI) turns a missing browser into a failure.
  */
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {openBrowser, loadLiveState} from "./uat/browser-runner.mjs";
+
+const stateOf = (page) => page.evaluate(async () => { const r = await CrankRepository.open(); try { const s = await r.getState(); return {decks: s.decks, groups: s.groups}; } finally { r.close(); } });
 
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
@@ -26,7 +32,7 @@ const {browser, base, stub, close} = await openBrowser({name: "explore-chains", 
 const D6 = "deck:live:D6";
 
 try {
-  const context = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: "block"});
+  const context = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: "block", acceptDownloads: true});
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];
@@ -84,10 +90,10 @@ try {
   await page.locator(".cm-chains-pick").selectOption(untap.value);
   await page.locator(".cm-chains-tile").first().waitFor();
 
-  /* 4. Tap opens the inspector; a drag pans and opens nothing; the wheel zooms. */
+  /* 4. A tap picks; a drag pans and picks nothing; the wheel zooms; Open is the inspector. */
   const world = page.locator(".cm-chains-world");
   const transform = () => world.evaluate((el) => el.style.transform);
-  const tile = page.locator(".cm-chains-tile[data-action=card]", {hasText: "Krenko, Mob Boss"});
+  const tile = page.locator(".cm-chains-tile[data-chain-node]", {hasText: "Krenko, Mob Boss"});
   const box = await tile.boundingBox();
   const before = await transform();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -95,7 +101,7 @@ try {
   await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30, {steps: 6});
   await page.mouse.up();
   await page.waitForTimeout(200);
-  ok(!(await page.locator("#cm-dialog[open]").count()), "CAN-8: a drag that ends on a tile opens nothing");
+  ok(!(await page.locator("#cm-dialog[open]").count()) && !(await page.locator(".cm-chains-tile.is-picked").count()), "CAN-8: a drag that ends on a tile opens and picks nothing");
   ok((await transform()) !== before, "CAN-8: the drag panned the canvas");
   const panned = await transform();
   const view = await page.locator(".cm-chains-view").boundingBox();
@@ -108,10 +114,120 @@ try {
   const fitted = await page.locator(".cm-chains-world").evaluate((el) => { const w = el.getBoundingClientRect(), v = el.parentElement.getBoundingClientRect(); return w.left >= v.left - 1 && w.right <= v.right + 1 && w.top >= v.top - 1 && w.bottom <= v.bottom + 1; });
   ok(fitted, "CAN-8: zero fits the whole chain in view");
   await tile.click();
+  eq(await tile.getAttribute("aria-pressed"), "true", "ROB-623 Q1: a tap picks the card");
+  ok(!(await page.locator("#cm-dialog[open]").count()), "and opens nothing by itself");
+  const tools = await page.locator(".cm-chains-tools button").allTextContents();
+  ok(tools.includes("Open") && tools.includes("Hide"), "the picked card shows Open and Hide");
+  await page.locator(".cm-chains-tools [data-action=card]").click();
   await page.waitForFunction(() => document.querySelector("#cm-dialog[open]"));
-  ok((await page.locator("#cm-dialog").textContent()).includes("Krenko, Mob Boss"), "CAN-4: a tap on a tile opens that card in the inspector");
+  ok((await page.locator("#cm-dialog").textContent()).includes("Krenko, Mob Boss"), "CAN-4: Open shows that card in the card inspector");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
+
+  /* 6. Extend and save (ROB-623). */
+  const deckBefore = JSON.stringify((await stateOf(page)).decks.find((d) => d.id === D6).slots);
+  const shownIds = () => page.$$eval(".cm-chains-tile[data-chain-node]:not(.cm-chains-more)", (ts) => ts.map((t) => t.dataset.chainNode));
+  const startIds = await shownIds();
+  const plus = page.locator(".cm-chains-tools [data-chain-do=plus]");
+  ok(await plus.count() === 1, "ADD-1: Krenko has cards that could follow him, so a plus shows");
+  await plus.click();
+  const panel = page.locator(".cm-chains-panel:not([hidden])");
+  await panel.waitFor();
+  eq(await panel.locator("h4").textContent(), "Add after Krenko, Mob Boss", "ADD-2: the list says what it is for");
+  eq(await panel.locator("[data-chain-scope]").allTextContents(), ["In this deck", "Owned, not in deck", "Not owned"], "ADD-4: three scopes");
+  ok(await panel.locator("[data-chain-scope][aria-pressed=true]").count() === 1, "one scope is on");
+  ok(await panel.locator(".cm-chains-cand").count() > 0, "the list opens on a scope with cards in it");
+  await panel.locator("[data-chain-scope=unowned]").click();
+  const rows = await panel.locator(".cm-chains-cand-text").evaluateAll((els) => els.map((el) => ({name: el.querySelector("b").textContent, says: el.querySelector("small").textContent, own: el.querySelector(".cm-chains-cand-own").textContent})));
+  ok(rows.length > 0 && rows.every((r) => r.says.includes("Krenko, Mob Boss")), "ADD-5: each row says how the card joins Krenko");
+  ok(rows.every((r) => r.own.startsWith("Not owned")) && rows.some((r) => /\$\d/.test(r.own)), "ADD-5: a card not owned shows its price");
+  await panel.locator("[data-chain-scope=owned]").click();
+  const ownedRows = await panel.locator(".cm-chains-cand-own").allTextContents();
+  ok(ownedRows.every((t) => !/\$/.test(t)), "ADD-5: an owned card shows no price");
+  if (!ownedRows.length) await panel.locator("[data-chain-scope=unowned]").click();
+  const first = (await panel.locator(".cm-chains-cand-text b").first().textContent());
+  await panel.locator(".cm-chains-cand-card").first().click();
+  await page.waitForFunction(() => document.querySelector("#cm-dialog[open]"));
+  ok((await page.locator("#cm-dialog").textContent()).includes(first), "ADD-7: tapping a row shows the card in the inspector");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
+  ok((await shownIds()).length === startIds.length, "ADD-7: previewing adds nothing");
+  await panel.locator("[data-chain-add]").first().click();
+  await page.locator(".cm-chains-tile.is-added").first().waitFor();
+  eq(await page.locator(".cm-chains-tile.is-added .cm-chains-name").allTextContents(), [first], `ADD-7: Add placed ${first} on the canvas, marked as added`);
+  ok(await page.locator(".cm-chains-tile.is-added").getAttribute("aria-pressed") === "true", "the added card is picked, ready to extend");
+  ok(await page.locator(".cm-chains-tools [data-chain-do=remove]").count() === 1, "ADD-8: an added card can be removed");
+  const addedId = await page.locator(".cm-chains-tile.is-added").getAttribute("data-chain-node");
+  const krenko = await tile.getAttribute("data-chain-node");
+  ok(await page.locator(`.cm-chains-world [data-from="${krenko}"][data-to="${addedId}"], .cm-chains-world [data-from="${addedId}"][data-to="${krenko}"]`).count() > 0, "ADD-9: the model drew the line between Krenko and the new card");
+
+  /* Insert between: pick lines until one has a plus. */
+  const hits = await page.$$eval(".cm-chains-hit", (ps) => ps.map((p) => [p.dataset.edgeFrom, p.dataset.edgeTo]));
+  let between = null;
+  for (const [a, b] of hits) {
+    if (a === addedId || b === addedId) continue;
+    await page.$$eval(".cm-chains-hit", (ps, [x, y]) => ps.find((p) => p.dataset.edgeFrom === x && p.dataset.edgeTo === y).dispatchEvent(new MouseEvent("click", {bubbles: true})), [a, b]);
+    if (await page.locator(".cm-chains-plus").count()) { between = [a, b]; break; }
+  }
+  ok(between, "ADD-3: some line on D6's Untap chain has a card that fits between its ends");
+  ok(await page.locator(`.cm-chains-world .is-picked[data-from="${between[0]}"][data-to="${between[1]}"]`).count() > 0, "the picked line is marked");
+  await page.locator(".cm-chains-plus").click();
+  await panel.waitFor();
+  ok((await panel.locator("h4").textContent()).startsWith("Insert between "), "ADD-3: the list says it inserts between two cards");
+  await panel.locator("[data-chain-add]").first().click();
+  await page.waitForFunction(() => document.querySelectorAll(".cm-chains-tile.is-added").length === 2);
+  const insertedId = await page.locator(".cm-chains-tile.is-picked").getAttribute("data-chain-node");
+  ok(await page.locator(`.cm-chains-world [data-from="${between[0]}"][data-to="${insertedId}"]`).count() > 0 && await page.locator(`.cm-chains-world [data-from="${insertedId}"][data-to="${between[1]}"]`).count() > 0, "ADD-3: the inserted card is drawn from the first card and into the second");
+
+  /* Undo one, then hide one, then undo the hide. */
+  await page.locator("[data-chain-do=undo]").click();
+  await page.waitForFunction(() => document.querySelectorAll(".cm-chains-tile.is-added").length === 1);
+  ok(true, "ADD-7: Undo stepped back one change");
+  const hideName = "Thornbite Staff";
+  await page.locator(".cm-chains-tile", {hasText: hideName}).click();
+  await page.locator(".cm-chains-tools [data-chain-do=hide]").click();
+  eq(await page.locator(".cm-chains-tile", {hasText: hideName}).count(), 0, "ADD-8: a computed card can be hidden");
+  await page.locator("[data-chain-do=undo]").click();
+  eq(await page.locator(".cm-chains-tile", {hasText: hideName}).count(), 1, "and Undo brings it back");
+
+  /* OUT-3: a reload shows the same canvas. */
+  const shownBefore = (await shownIds()).sort();
+  await page.reload();
+  await page.locator(".cm-chains-tile").first().waitFor({timeout: 60000});
+  ok(page.url().includes("mode=chains"), "OUT-3: the address keeps the Chains mode");
+  eq(await page.locator(".cm-chains-pick").inputValue(), untap.value, "OUT-3: the same chain after a reload");
+  eq((await shownIds()).sort(), shownBefore, "OUT-3: the same cards after a reload, the added one included");
+
+  /* OUT-2: the plain list and the table. */
+  const canvasNames = await page.$$eval(".cm-chains-tile[data-chain-node]:not(.cm-chains-more) .cm-chains-name", (ns) => ns.map((n) => n.textContent));
+  const download = async (what) => {
+    await page.locator(".cm-chains-export summary").click();
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator(`[data-chain-do=${what}]`).click()]);
+    return {name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8")};
+  };
+  const txt = await download("export-text");
+  ok(txt.name.endsWith(".txt"), "OUT-2: a plain text list downloads");
+  eq(txt.text.trim().split("\n").sort(), canvasNames.map((n) => `1 ${n}`).sort(), "OUT-2: one '1 Card Name' line per canvas card");
+  const csv = await download("export-csv");
+  const lines = csv.text.trim().split("\n");
+  eq(lines[0], "deck,chain,lane,card,owned,purpose", "OUT-2: the table's columns");
+  eq(lines.length - 1, canvasNames.length, "OUT-2: a table row per canvas card");
+  ok(lines.slice(1).every((l) => l.includes("Untap · Krenko") && /,(yes|no),/.test(l)), "OUT-2: each row names the chain and says whether the card is owned");
+
+  /* OUT-1, OUT-4: every canvas card to a new group, planned entries, no chain recorded. */
+  await page.locator("[data-chain-do=save]").click();
+  await page.waitForFunction(() => document.querySelector("#cm-dialog[open]"));
+  ok((await page.locator("#cm-dialog").textContent()).includes(`Add ${canvasNames.length} cards to a group`), "OUT-1: the existing Add to group dialog, with every canvas card");
+  await page.locator("#cm-dialog [name=name]").fill("Krenko untap chain");
+  await page.locator("#cm-dialog [type=submit]").click();
+  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
+  await page.waitForTimeout(300);
+  const after = await stateOf(page);
+  const group = after.groups.find((g) => g.name === "Krenko untap chain");
+  ok(group, "OUT-1: the new group exists");
+  eq(group.entries.length, canvasNames.length, "OUT-1: the group holds exactly the canvas cards");
+  ok(group.entries.every((x) => !("chain" in x)), "OUT-4: the entries carry no chain");
+  eq(JSON.stringify(after.decks.find((d) => d.id === D6).slots), deckBefore, "ADD-8: the deck is the same before and after the canvas session");
 
   /* 5. Back to Inspect. */
   await page.locator("[data-action=graph-mode][data-mode=inspect]").click();
@@ -122,4 +238,4 @@ try {
 } finally {
   await close();
 }
-console.log(`explore-chains: ${checks} checks passed — D6's chains in Explore's fourth mode, picked, read, tapped, dragged and zoomed.`);
+console.log(`explore-chains: ${checks} checks passed — D6's chains in Explore's fourth mode, picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group.`);
