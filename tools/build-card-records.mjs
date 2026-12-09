@@ -137,9 +137,10 @@ for (const [name, f] of Object.entries(priorFacts.cards || {})) {
 /* THE COMMANDERS OF NEW FROM WIZARDS ARE RECORDS TOO (ROB-548, 2026-11-24). A new release's precons name commanders the
    graph has not met yet (the Star Trek decks' Picard, Worf, Spock and Borg Queen), and the strip's hover then had no
    picture of its own: it fell back to a live Scryfall address that a page with no signal, or a suite with no network,
-   cannot draw, and tests/precons.mjs failed on exactly that. A refresh reads them from the committed precons-latest.json
-   (the precons step that rewrites it comes after this one, so a brand-new release is picked up by the next refresh, or
-   by --add), and adds the ones the set does not hold. */
+   cannot draw, and tests/precons.mjs failed on exactly that. A refresh reads them from precons-latest.json and adds the
+   ones the set does not hold. The precons step that rewrites that file runs before this one (since 2026-12-09: the other
+   way round, the Star Trek release's commanders got no record until a second pass, ROB-626), so a brand-new release is
+   picked up by the same refresh; outside a refresh, --add names them. */
 const latestCommanders = existsSync(path.join(ROOT, "data/precons-latest.json"))
   ? (readData("data/precons-latest.json").decks || []).flatMap((d) => (d.commander || []).map((x) => x.name)).filter(Boolean) : [];
 const wanted = refresh ? [...byName.keys()].concat([...new Set([...toAdd, ...latestCommanders])].filter((n) => !byName.has(n))) : toAdd;
