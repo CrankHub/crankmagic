@@ -146,7 +146,7 @@ const latestCommanders = existsSync(path.join(ROOT, "data/precons-latest.json"))
    refresh only re-read the records it already held, so a card that entered the library after the record set was first built
    never got one: 175 of the library's 1,134 names had none, Ghalta the Unstoppable and Ghalta the Immovable (Reality
    Fracture, Rob's commanders) among them. A refresh now also reads every name the library file holds -- its decks and
-   commanders, the cards in boxes and on the bench, orders, the buy list, what was paid and the upgrade path -- and adds the
+   commanders, the cards in boxes and on the bench, orders, the buy list, what was paid, the per-card notes and printings, and the upgrade path -- and adds the
    ones the set lacks. It only reads the library; it never writes it. A name Scryfall does not know is listed under
    `missing`, never invented. */
 const LIBRARY = "data/live-load.json";
@@ -158,7 +158,7 @@ const libraryNames = (() => {
   for (const d of live.decks || []) { take(d.commander); rows(Array.isArray(d.cards) ? d.cards : Object.keys(d.cards || {})); }
   for (const list of Object.values((live.owned && live.owned.inDeck) || {})) rows(list);
   rows(live.owned && live.owned.bench); rows(live.ordered); rows(live.buy);
-  Object.keys(live.paid || {}).forEach(take);
+  for (const keyed of [live.paid, live.metadata, live.prints]) Object.keys(keyed || {}).forEach(take);
   for (const u of live.upgrades || []) { take(u.card); take(u.replaces); }
   return [...names];
 })();

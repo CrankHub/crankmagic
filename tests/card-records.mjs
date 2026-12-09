@@ -76,7 +76,7 @@ ok(strays.length === 0, `every deck and guide name resolves to a record (missing
   const rows = (list) => (Array.isArray(list) ? list : []).forEach((row) => held.add(Array.isArray(row) ? row[0] : row && (row.name || row.card)));
   for (const list of Object.values((live.owned && live.owned.inDeck) || {})) rows(list);
   rows(live.owned && live.owned.bench); rows(live.ordered); rows(live.buy);
-  Object.keys(live.paid || {}).forEach((n) => held.add(n));
+  for (const keyed of [live.paid, live.metadata, live.prints]) Object.keys(keyed || {}).forEach((n) => held.add(n));
   for (const u of live.upgrades || []) { held.add(u.card); held.add(u.replaces); }
   const bare = [...held].filter((n) => typeof n === "string" && n && !byName.get(n));
   ok(bare.length === 0, `every card the library holds resolves to a record (${held.size} names; missing ${bare.length}: ${bare.slice(0, 5).join(", ")})`);
