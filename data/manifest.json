@@ -1,6 +1,6 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-09T03:45:20.291Z",
+ "generatedAt": "2026-12-09T03:55:07.081Z",
  "generator": "tools/data-manifest.mjs",
  "count": 27,
  "files": [
@@ -40,22 +40,22 @@
   {
    "file": "data/cards.json",
    "schema": "cards@2",
-   "stamp": "2026-12-09T03:45:13.023Z",
+   "stamp": "2026-12-09T03:55:03.262Z",
    "generator": "tools/build-card-records.mjs",
-   "bytes": 5199846,
-   "sha256": "ea4ea07c50142d03faf6b466675e9fff54b2acefbede6fb3ab6c28bfc991e49f",
-   "version": 17,
+   "bytes": 5209543,
+   "sha256": "92069fe67e1900307f8ad656a1141f69f099d430c0057b7a90e27ab3e0b91402",
+   "version": 18,
    "served": true,
    "cache": "precached"
   },
   {
    "file": "data/card-facts.json",
    "schema": "card-facts@1",
-   "stamp": "2026-12-09T03:45:13.023Z",
+   "stamp": "2026-12-09T03:55:03.263Z",
    "generator": "tools/build-card-records.mjs",
    "bytes": 488981,
-   "sha256": "64b419b1b4d7cb2e66e24ad11cd7177f463cbeccc3a8ad1ceeb90b9de4ebec1d",
-   "version": 14,
+   "sha256": "cf65425975deedcaee76e0dc9d807c88994b0d86c44b2f1b014a0723e5916d96",
+   "version": 15,
    "served": true,
    "cache": "precached"
   },

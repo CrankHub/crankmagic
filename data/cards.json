@@ -1,8 +1,8 @@
 {
  "schema": "cards@2",
- "generatedAt": "2026-12-09T03:45:13.023Z",
+ "generatedAt": "2026-12-09T03:55:03.262Z",
  "generator": "tools/build-card-records.mjs",
- "count": 2544,
+ "count": 2548,
  "source": "Scryfall, through this tool and the graph bake's price snapshot of 2026-12-09",
  "cards": [
   {
@@ -28068,6 +28068,86 @@
    ],
    "mechanics": [
     "enters-untapped"
+   ]
+  },
+  {
+   "name": "Commander Spock",
+   "oracleId": "60644afe-9645-45a1-9eac-70f327daa6a7",
+   "manaCost": "{2}{G}{W}{U}",
+   "manaValue": 5,
+   "typeLine": "Legendary Creature — Vulcan Human Scientist",
+   "power": "3",
+   "toughness": "5",
+   "oracleText": "Strange new worlds — Whenever Commander Spock enters or attacks, reveal the top card of your library. You may cast that card without paying its mana cost if that spell's mana value is equal to or less than the number of differently named lands you control. If it's a land card, you may put it onto the battlefield tapped. If that card is still on top of your library, draw a card.",
+   "keywords": [
+    "Strange new worlds"
+   ],
+   "colorIdentity": [
+    "G",
+    "U",
+    "W"
+   ],
+   "legalities": {
+    "standard": "not_legal",
+    "future": "not_legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "not_legal",
+    "modern": "not_legal",
+    "legacy": "legal",
+    "pauper": "not_legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "not_legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "not_legal",
+    "paupercommander": "not_legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "not_legal",
+    "predh": "not_legal",
+    "tlr": "not_legal"
+   },
+   "rarity": "mythic",
+   "setName": "Star Trek Commander",
+   "setCode": "trc",
+   "image": "https://cards.scryfall.io/normal/front/c/f/cf114392-a38d-4117-aa41-911d6dc1051b.jpg?1792551005",
+   "imageSmall": "https://cards.scryfall.io/small/front/c/f/cf114392-a38d-4117-aa41-911d6dc1051b.jpg?1792551005",
+   "tcgplayerUrl": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F725209%3Fpage%3D1",
+   "scryfallUrl": "https://scryfall.com/card/trc/2/commander-spock?utm_source=api",
+   "price": 8.38,
+   "priceUpdated": "2026-12-09",
+   "priceFoil": 0.57,
+   "cheapestSet": "Star Trek Commander",
+   "rank": 18322,
+   "isCommander": true,
+   "printings": 2,
+   "roles": [
+    "draw",
+    "creatures"
+   ],
+   "causes": [
+    "cast-creature",
+    "cast-legendary",
+    "draw-card"
+   ],
+   "produces": [
+    "card"
+   ],
+   "mechanics": [
+    "strange new worlds"
+   ],
+   "tribes": [
+    "Vulcan",
+    "Human",
+    "Scientist"
+   ],
+   "offersStat": [
+    "toughness"
    ]
   },
   {
@@ -77795,6 +77875,93 @@
    "tribes": [
     "Human",
     "Spellshaper"
+   ]
+  },
+  {
+   "name": "Jean-Luc Picard, Luminary",
+   "oracleId": "b95a6001-2773-43c1-a5ad-a37ef7c9f054",
+   "manaCost": "{1}{U}{R}{W}",
+   "manaValue": 4,
+   "typeLine": "Legendary Creature — Human Officer",
+   "power": "2",
+   "toughness": "4",
+   "oracleText": "Whenever another historic permanent you control with mana value 3 or greater enters, draw a card. (Artifacts, legendaries, and Sagas are historic.)\nSeek out — Whenever you draw your second card each turn, put a +1/+1 counter on up to one other target creature and two charge counters on up to one target Spacecraft.",
+   "keywords": [
+    "Seek",
+    "Seek out"
+   ],
+   "colorIdentity": [
+    "R",
+    "U",
+    "W"
+   ],
+   "legalities": {
+    "standard": "not_legal",
+    "future": "not_legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "not_legal",
+    "modern": "not_legal",
+    "legacy": "legal",
+    "pauper": "not_legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "not_legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "not_legal",
+    "paupercommander": "not_legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "not_legal",
+    "predh": "not_legal",
+    "tlr": "not_legal"
+   },
+   "rarity": "mythic",
+   "setName": "Spotlight Series",
+   "setCode": "pspl",
+   "image": "https://cards.scryfall.io/normal/front/1/3/136b07f3-b902-41af-8732-92c6448b6ef9.jpg?1796614007",
+   "imageSmall": "https://cards.scryfall.io/small/front/1/3/136b07f3-b902-41af-8732-92c6448b6ef9.jpg?1796614007",
+   "tcgplayerUrl": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Fmagic%2Fproduct%3FproductLineName%3Dmagic%26q%3DJean-Luc%2BPicard%252C%2BLuminary%26view%3Dgrid",
+   "scryfallUrl": "https://scryfall.com/card/pspl/14/jean-luc-picard-luminary?utm_source=api",
+   "price": 8.3,
+   "priceUpdated": "2026-12-09",
+   "priceFoil": 1.82,
+   "cheapestSet": "Star Trek Commander",
+   "rank": 17910,
+   "isCommander": true,
+   "printings": 3,
+   "roles": [
+    "draw",
+    "creatures",
+    "counters"
+   ],
+   "causes": [
+    "cast-creature",
+    "cast-legendary",
+    "counter-placed",
+    "draw-card"
+   ],
+   "triggers": [
+    "draw-card"
+   ],
+   "produces": [
+    "card",
+    "counter"
+   ],
+   "mechanics": [
+    "seek",
+    "seek out"
+   ],
+   "tribes": [
+    "Human",
+    "Officer"
+   ],
+   "offersStat": [
+    "toughness"
    ]
   },
   {
@@ -150611,6 +150778,82 @@
    ]
   },
   {
+   "name": "The Borg Queen",
+   "oracleId": "b03d6bc2-d9f1-4d03-b1b3-77993bec6547",
+   "manaCost": "{4}{W}{U}{B}",
+   "manaValue": 7,
+   "typeLine": "Legendary Artifact Creature — Borg Noble",
+   "power": "4",
+   "toughness": "4",
+   "oracleText": "Artifact creatures you control get +2/+2.\nWhenever The Borg Queen enters or attacks, target opponent exiles cards from the top of their library until they exile a creature card. Assimilate that card. They put the rest on the bottom in a random order. (To assimilate a card, put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)",
+   "keywords": [
+    "Assimilate"
+   ],
+   "colorIdentity": [
+    "B",
+    "U",
+    "W"
+   ],
+   "legalities": {
+    "standard": "not_legal",
+    "future": "not_legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "not_legal",
+    "modern": "not_legal",
+    "legacy": "legal",
+    "pauper": "not_legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "not_legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "not_legal",
+    "paupercommander": "not_legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "not_legal",
+    "predh": "not_legal",
+    "tlr": "not_legal"
+   },
+   "rarity": "mythic",
+   "setName": "Star Trek Commander",
+   "setCode": "trc",
+   "image": "https://cards.scryfall.io/normal/front/8/e/8ed939ba-bf8d-4a68-ae9f-f8ca4eb301ab.jpg?1792507909",
+   "imageSmall": "https://cards.scryfall.io/small/front/8/e/8ed939ba-bf8d-4a68-ae9f-f8ca4eb301ab.jpg?1792507909",
+   "tcgplayerUrl": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F725208%3Fpage%3D1",
+   "scryfallUrl": "https://scryfall.com/card/trc/1/the-borg-queen?utm_source=api",
+   "price": 6.83,
+   "priceUpdated": "2026-12-09",
+   "priceFoil": 1.48,
+   "cheapestSet": "Star Trek Commander",
+   "rank": 13261,
+   "isCommander": true,
+   "printings": 2,
+   "roles": [
+    "creatures",
+    "artifacts"
+   ],
+   "requires": [
+    "creatures"
+   ],
+   "causes": [
+    "cast-creature",
+    "cast-artifact",
+    "cast-legendary"
+   ],
+   "mechanics": [
+    "assimilate"
+   ],
+   "tribes": [
+    "Borg",
+    "Noble"
+   ]
+  },
+  {
    "name": "The Celestus",
    "oracleId": "c0ad2b5f-066b-424b-bddf-d3014731e599",
    "manaCost": "{3}",
@@ -174146,6 +174389,88 @@
    ],
    "wants": [
     "Elf"
+   ]
+  },
+  {
+   "name": "Worf, Defiant Commander",
+   "oracleId": "a7fcdbab-491f-40d9-be40-409af0d6c3f5",
+   "manaCost": "{2}{R}{W}{B}",
+   "manaValue": 5,
+   "typeLine": "Legendary Creature — Klingon Warrior Officer",
+   "power": "3",
+   "toughness": "4",
+   "oracleText": "When Worf enters, create a 2/1 red Klingon Warrior creature token with haste.\nBattlefront — Whenever you attack, exile the top X cards of your library, where X is the number of opponents you attacked this turn. Until the end of your next turn, you may play those cards.",
+   "keywords": [
+    "Battlefront"
+   ],
+   "colorIdentity": [
+    "B",
+    "R",
+    "W"
+   ],
+   "legalities": {
+    "standard": "not_legal",
+    "future": "not_legal",
+    "historic": "legal",
+    "timeless": "legal",
+    "gladiator": "legal",
+    "pioneer": "not_legal",
+    "modern": "not_legal",
+    "legacy": "legal",
+    "pauper": "not_legal",
+    "vintage": "legal",
+    "penny": "not_legal",
+    "commander": "legal",
+    "oathbreaker": "legal",
+    "standardbrawl": "not_legal",
+    "brawl": "legal",
+    "competitivebrawl": "legal",
+    "alchemy": "not_legal",
+    "paupercommander": "not_legal",
+    "duel": "legal",
+    "oldschool": "not_legal",
+    "premodern": "not_legal",
+    "predh": "not_legal",
+    "tlr": "not_legal"
+   },
+   "rarity": "mythic",
+   "setName": "Star Trek Commander",
+   "setCode": "trc",
+   "image": "https://cards.scryfall.io/normal/front/d/a/da030114-a4ee-46d7-a6fd-6c0d8e779bcf.jpg?1792507927",
+   "imageSmall": "https://cards.scryfall.io/small/front/d/a/da030114-a4ee-46d7-a6fd-6c0d8e779bcf.jpg?1792507927",
+   "tcgplayerUrl": "https://partner.tcgplayer.com/c/4931599/1830156/21018?subId1=api&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F725211%3Fpage%3D1",
+   "scryfallUrl": "https://scryfall.com/card/trc/4/worf-defiant-commander?utm_source=api",
+   "price": 1.68,
+   "priceUpdated": "2026-12-09",
+   "priceFoil": 0.42,
+   "cheapestSet": "Star Trek Commander",
+   "rank": 24459,
+   "isCommander": true,
+   "printings": 2,
+   "roles": [
+    "creatures"
+   ],
+   "causes": [
+    "creature-etb",
+    "cast-creature",
+    "cast-legendary"
+   ],
+   "triggers": [
+    "attack"
+   ],
+   "produces": [
+    "token"
+   ],
+   "mechanics": [
+    "battlefront"
+   ],
+   "tribes": [
+    "Klingon",
+    "Warrior",
+    "Officer"
+   ],
+   "makes": [
+    "Warrior"
    ]
   },
   {

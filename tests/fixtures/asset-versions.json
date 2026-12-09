@@ -154,12 +154,12 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 790,
-      "sha": "2c9a5f1d234c04b0"
+      "version": 791,
+      "sha": "e2ddacde47b8e408"
     },
     "crankmagic-assets.js": {
-      "version": 43,
-      "sha": "45e83297d36ce0fe"
+      "version": 44,
+      "sha": "63dae4357a6f3c41"
     },
     "crankmagic-audio.js": {
       "version": 1,
@@ -366,8 +366,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 773,
-      "sha": "c6024ca80d1f82a0"
+      "version": 774,
+      "sha": "f5b6024f3fdaac92"
     },
     "crankmagic-table.js": {
       "version": 60,
@@ -398,12 +398,12 @@
       "sha": "4c2b2793f05a10be"
     },
     "data/card-facts.json": {
-      "version": 14,
-      "sha": "64b419b1b4d7cb2e"
+      "version": 15,
+      "sha": "cf65425975deedca"
     },
     "data/cards.json": {
-      "version": 17,
-      "sha": "ea4ea07c50142d03"
+      "version": 18,
+      "sha": "92069fe67e190030"
     },
     "data/commander-glossary.json": {
       "version": 2,
