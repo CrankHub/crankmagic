@@ -46,10 +46,10 @@ EDHREC are public and free; the only cost is politeness (100 ms between requests
 3. graph-amplifiers.mjs --all    re-classify the corpus with the current vocabulary
    (or the full graph/ingest/ chain when the CORPUS itself must grow)
 4. commander-ranks.mjs           popularity, which orders every picker
-5. build-card-records.mjs --refresh   the record set's prices, legality, text and images
-6. commander-strategies.mjs      what each commander offers, from the refreshed terms
-7. build-precons.mjs             every Commander precon from MTGJSON, its names held to the new universe
-8. the derived files, each rebuilt from what steps 5 and 6 refreshed:
+5. build-precons.mjs             every Commander precon from MTGJSON, its names held to the new universe
+6. build-card-records.mjs --refresh   the record set's prices, legality, text and images
+7. commander-strategies.mjs      what each commander offers, from the refreshed terms
+8. the derived files, each rebuilt from what steps 6 and 7 refreshed:
    build-advise-cards.mjs --write, build-commander-index.mjs, build-pilot-roles.mjs, reprice-variants.mjs
 9. data-manifest.mjs, data-inventory.mjs   what the files now are
 10. asset-versions.mjs --update  so browsers actually fetch what changed
@@ -68,10 +68,18 @@ graph rebake is the long one.
 
 **3 before 4** because ranks are joined onto cards by name.
 
-**5 and 6 after 3** because the record set takes the graph's card block and the
+**5 after 1** because each precon's names are held to the universe.
+
+**5 before 6** because the record set adds the commanders of the newest release, read from
+`data/precons-latest.json`, which step 5 writes. The other way round, a refresh that moves "latest"
+to a new release leaves its commanders without a record and `tests/card-records.mjs` fails: the
+2026-12-09 refresh (ROB-626) needed a second pass of the records for the Star Trek decks.
+`tests/refresh.mjs` holds the runner to this.
+
+**6 and 7 after 3** because the record set takes the graph's card block and the
 strategies read the graph's terms.
 
-**8 after 5 and 6** because each derived file is built from what they refreshed: the advisor's cards and the
+**8 after 6 and 7** because each derived file is built from what they refreshed: the advisor's cards and the
 variants' prices from `data/cards.json`, the commander index and the pilots' roles from the graph and the
 strategies. Without it the proof fails `advisor`, `deck-autocreate`, `generators`, `pilot-roles` and `data-integrity`.
 
@@ -103,12 +111,12 @@ node tools/graph-amplifiers.mjs --all
 # 4. popularity
 node tools/commander-ranks.mjs
 
-# 5-6. the record set and the strategies, from the refreshed graph
+# 5. the precons, held to the refreshed universe; before the records, which read the newest release's commanders
+node tools/build-precons.mjs
+
+# 6-7. the record set and the strategies, from the refreshed graph
 node tools/build-card-records.mjs --refresh
 node tools/commander-strategies.mjs
-
-# 7. the precons, held to the refreshed universe
-node tools/build-precons.mjs
 
 # 8. the derived files, from the refreshed data
 node tools/build-advise-cards.mjs --write

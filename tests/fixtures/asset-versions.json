@@ -118,8 +118,8 @@
       "sha": "ed5b8619450f0b9d"
     },
     "collection-model.js": {
-      "version": 66,
-      "sha": "31778bc6aef613f8"
+      "version": 67,
+      "sha": "7c448612d2a6ddf3"
     },
     "collection-repository.js": {
       "version": 4,
@@ -154,8 +154,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 793,
-      "sha": "a94f2a3701a56ec7"
+      "version": 794,
+      "sha": "cf1530a8e39e7a8c"
     },
     "crankmagic-assets.js": {
       "version": 44,
@@ -198,8 +198,8 @@
       "sha": "8f21d8c3e5d43cb6"
     },
     "crankmagic-collection.js": {
-      "version": 116,
-      "sha": "8ca1505b0a0527d5"
+      "version": 117,
+      "sha": "b06687bea0cf3201"
     },
     "crankmagic-decks.js": {
       "version": 127,
@@ -366,8 +366,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 776,
-      "sha": "822d0b22b9d65909"
+      "version": 777,
+      "sha": "e684a056e5355e19"
     },
     "crankmagic-table.js": {
       "version": 60,
