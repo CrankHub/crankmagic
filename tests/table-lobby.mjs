@@ -36,6 +36,21 @@ import {tables} from "../cloud/tables.mjs";
 import {decksFromBackup} from "../tools/fuzz-live.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/* The New from Wizards release the lobby offers: its size follows data/precons-latest.json, which each data refresh moves. */
+const LATEST = JSON.parse(readFileSync(path.join(ROOT, "data", "precons-latest.json"), "utf8"));
+const LATEST_COUNT = LATEST.decks.length;
+/* The newest release the table can play: every card of every deck has a definition (tableCards). A new release is
+   offered as soon as Wizards publishes it, and stays "Not available on this server yet" until the engine loads its
+   cards (the Star Trek decks of 2026-11-13, at the refresh of 2026-12-09), so the walk through a playable release is
+   held to the newest one that is, served to the page as the latest. */
+const PLAYABLE = (() => {
+  const all = JSON.parse(readFileSync(path.join(ROOT, "data", "precons.json"), "utf8")).decks;
+  const playable = (d) => [...d.commander.map((c) => c.name), ...d.cards.map(([n]) => n)].every((n) => tableCards(n));
+  const date = [...new Set(all.map((d) => d.releaseDate))].find((r) => all.filter((d) => d.releaseDate === r).every(playable));
+  const ids = new Set(all.filter((d) => d.releaseDate === date).map((d) => d.id));
+  return {...LATEST, releaseDate: date, decks: LATEST.decks.length && LATEST.releaseDate === date ? LATEST.decks
+    : all.filter((d) => ids.has(d.id)).map(({id, code, name, releaseDate, commander, total, notInUniverse}) => ({id, code, setName: code, name, releaseDate, commander, total, ...(notInUniverse ? {notInUniverse} : {})})), count: ids.size};
+})();
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
@@ -333,10 +348,10 @@ try {
      but Sol Ring. */
   await rob.page.waitForFunction(() => [...document.querySelectorAll("[data-known-for]")].every((el) => el.dataset.ok !== "pending"));
   const counts = await rob.page.locator("[data-known-for]").evaluateAll((els) => els.map((el) => el.dataset.text));
-  /* PUBLIC PRECONS, AND NOTHING SHARED THAT WAS NOT (Rob, 2026-10-25): the six New from Wizards decks are offered to
+  /* PUBLIC PRECONS, AND NOTHING SHARED THAT WAS NOT (Rob, 2026-10-25): the New from Wizards decks (every deck of the latest release) are offered to
      everyone; Rob's own decks were bundled into this list for every player until then, and are gone from it. */
-  await rob.page.waitForFunction(()=>document.querySelectorAll('[data-precon-status]').length===6&&[...document.querySelectorAll('[data-precon-status]')].every(el=>el.dataset.ok!=='pending'));
-  eq(await rob.page.locator('[data-action=table-use-precon]:disabled').count(),6,"the six precons are offered, and each is refused while this server deliberately lacks Sol Ring, which every one plays");
+  await rob.page.waitForFunction(n=>document.querySelectorAll('[data-precon-status]').length===n&&[...document.querySelectorAll('[data-precon-status]')].every(el=>el.dataset.ok!=='pending'),LATEST_COUNT);
+  eq(await rob.page.locator('[data-action=table-use-precon]:disabled').count(),LATEST_COUNT,"the latest release's precons are offered, and each is refused while this server deliberately lacks Sol Ring, which every one plays");
   eq(await rob.page.locator('[data-action=table-use-shared-deck]').count(),0,"no deck is listed as shared: nothing is shared with this player, and no deck is bundled for everyone any more");
   ok(counts.some((t) => /^\d+ of \d+ known · \d+ to learn$/.test(t)) && counts.some((t) => /^All \d+ cards known$/.test(t)),
     `each deck says how much of it the table can play: "${counts.find((t) => /to learn/.test(t))}", "${counts.find((t) => /^All/.test(t))}"`);
@@ -387,7 +402,7 @@ try {
   eq(await rob.page.locator('[data-shared-deck="fixture-different-contents"]').count(),1,'a genuinely different shared version remains even when its name matches the local deck');
   eq(await rob.page.locator('section[aria-label="Shared with the table"] h3').textContent(),'Shared with the table','shared-only versions have the required separate heading');
   eq(await rob.page.locator('.cm-table-precon-catalog summary').textContent(),'Public precons','public precons remain a distinct catalog disclosure');
-  eq(await rob.page.locator('[data-action=table-use-precon]').count(),6,'deduplicating account lists does not remove public precons');
+  eq(await rob.page.locator('[data-action=table-use-precon]').count(),LATEST_COUNT,'deduplicating account lists does not remove public precons');
   ok(!await rob.page.getByLabel('Only table-legal decks',{exact:true}).isChecked(),'reopening remembers the explicit filter opt-out');
   if(SHOTS)await shot(rob.page,'chooser-canonical-shared-1400');
   await rob.page.evaluate(()=>{__tableC.sharingAvailable=__chooserRestore.available;__tableC.sharedDecks=__chooserRestore.decks;delete globalThis.__chooserRestore;});
@@ -519,6 +534,7 @@ try {
     useConfirmedCards = true;
     const nina = await person("nina@example.com", {width: 1400, height: 900}, {library: false});
     /* Where the AI door is open to her (GET /api/ai-seat, stood in for here), New table offers an AI on Claude too. */
+    await nina.page.route(/\/data\/precons-latest\.json/, (r) => r.fulfill({contentType: "application/json", body: JSON.stringify(PLAYABLE)}));
     await nina.page.route("**/api/ai-seat", (r) => r.fulfill({json: {open: true}}));
     await nina.page.route("**/api/ai-seat", (r) => r.fulfill({json: {open: true, levels: ["easy", "normal"]}}));
     await openNewGame(nina.page, "#table");
@@ -530,17 +546,17 @@ try {
     await nina.page.locator(".cm-lobby-seat[data-seat='0'] [data-action=table-deck]").click();
     await nina.page.locator("#cm-dialog .cm-table-deck-empty").waitFor({timeout: 15000});
     ok(/without adding anything/.test(await pageText(nina.page, "#cm-dialog .cm-table-deck-empty")), "a new player is directed to the precons, without restoring anyone's library");
-    await nina.page.waitForFunction(()=>document.querySelectorAll('[data-action=table-use-precon]:enabled').length===6);
+    await nina.page.waitForFunction(n=>document.querySelectorAll('[data-action=table-use-precon]:enabled').length===n,PLAYABLE.decks.length);
     eq(await nina.page.locator('[data-action=table-use-shared-deck]').count(),0,"and to none of Rob's decks: nothing of his is shared with her");
     eq(await nina.page.locator('[data-action=table-use-deck]').count(),0,"the tester starts with no personal decks");
     const sharedNames=await nina.page.locator('[data-action=table-use-precon] strong').allTextContents();
-    eq(sharedNames,JSON.parse(readFileSync(path.join(ROOT,'data/precons-latest.json'),'utf8')).decks.map(d=>d.name),"the six New from Wizards precons are open to a fresh signed-in player");
+    eq(sharedNames,PLAYABLE.decks.map(d=>d.name),"every precon of a release the table can play is open to a fresh signed-in player");
     if(SHOTS) {
       await nina.page.locator('[data-action=table-use-precon]').evaluateAll(els=>els.forEach((el,i)=>{const tag=document.createElement('b');tag.textContent=`D${i+1}`;el.style.position='relative';tag.style.cssText='position:absolute;right:8px;top:8px;background:#ffdb6b;color:#151a19;padding:3px;font:11px monospace';el.prepend(tag);}));
       await shot(nina.page,'precons-1400');
     }
-    for(let i=0;i<6;i++) {
-      if(i) {await nina.page.locator(".cm-lobby-seat[data-seat='0'] [data-action=table-deck]").click();await nina.page.waitForFunction(()=>document.querySelectorAll('[data-action=table-use-precon]:enabled').length===6);}
+    for(let i=0;i<PLAYABLE.decks.length;i++) {
+      if(i) {await nina.page.locator(".cm-lobby-seat[data-seat='0'] [data-action=table-deck]").click();await nina.page.waitForFunction(n=>document.querySelectorAll('[data-action=table-use-precon]:enabled').length===n,PLAYABLE.decks.length);}
       await nina.page.locator('[data-action=table-use-precon]').nth(i).click();
       await nina.page.waitForFunction(()=>!document.querySelector('#cm-dialog[open]'));
       await nina.page.waitForFunction(name=>document.querySelector(".cm-lobby-seat[data-seat='0']")?.textContent.includes(name),sharedNames[i]);

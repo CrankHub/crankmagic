@@ -68,6 +68,22 @@ for (const g of read("data/deck-guides.json").decks) named.add(g.commander);
 const strays = [...named].filter((n) => n && !byName.get(n));
 ok(strays.length === 0, `every deck and guide name resolves to a record (missing: ${strays.slice(0, 5).join(", ")})`);
 
+/* Every card the library holds anywhere -- in a box, on the bench, ordered, on the buy list, paid for, on the upgrade path --
+   resolves too, not only the deck lists (ROB-626, 2026-12-09: 173 bench and upgrade cards had no record, Ghalta the
+   Unstoppable and Ghalta the Immovable among them, because a refresh re-read only the records it held). */
+{
+  const held = new Set();
+  const rows = (list) => (Array.isArray(list) ? list : []).forEach((row) => held.add(Array.isArray(row) ? row[0] : row && (row.name || row.card)));
+  for (const list of Object.values((live.owned && live.owned.inDeck) || {})) rows(list);
+  rows(live.owned && live.owned.bench); rows(live.ordered); rows(live.buy);
+  for (const keyed of [live.paid, live.metadata, live.prints]) Object.keys(keyed || {}).forEach((n) => held.add(n));
+  for (const u of live.upgrades || []) { held.add(u.card); held.add(u.replaces); }
+  const bare = [...held].filter((n) => typeof n === "string" && n && !byName.get(n));
+  ok(bare.length === 0, `every card the library holds resolves to a record (${held.size} names; missing ${bare.length}: ${bare.slice(0, 5).join(", ")})`);
+  const source = readFileSync(path.join(ROOT, "tools/build-card-records.mjs"), "utf8");
+  ok(/libraryNames/.test(source.slice(source.indexOf("const wanted"), source.indexOf("const fetched"))), "a refresh reads the library's names, so a card added to the library gets a record on the next refresh");
+}
+
 /* The commanders of New from Wizards have records, and so pictures: the strip's hover draws them from the record set, not from
    a live Scryfall address (ROB-548: the Star Trek decks' commanders had none, and tests/precons.mjs could not draw the hover). */
 {
