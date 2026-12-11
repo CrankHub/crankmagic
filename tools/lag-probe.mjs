@@ -240,7 +240,7 @@ const wait = (n) => new Promise((go) => setTimeout(go, n));
 /** Plays `actions` actions through the board, `pings` pings between them, then one traced action per cell. */
 export async function run({actions = 40, pings = 10, cells = CELLS, out = null, log = () => {}} = {}) {
   const {openBrowser, loadLiveState} = await import("../tests/uat/browser-runner.mjs");
-  const {boardPerson} = await import("../tests/uat/board-person.mjs");
+  const {boardPerson, visible} = await import("../tests/uat/board-person.mjs");
   const table = await localTable();
   const html = readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", '<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
   const {browser, base, stub, close} = await openBrowser({name: "lag-probe", flag: "GEOMETRY_REQUIRED"});
@@ -305,9 +305,17 @@ export async function run({actions = 40, pings = 10, cells = CELLS, out = null, 
     }
     Object.assign(report, pair(await settle(main.page)));
     log(`lag-probe: ${report.actions.length} actions paired, ${report.pings.length} pings`);
-    /* Each trace is of the same kind of action: an answer to priority (Pass, or a spell or land the pilot picks), the
-       question a person meets most. The desk page, still open, answers anything else first, and the cell's page is opened
-       only once priority is asked, so the trace holds the action and not the wait for the AI. */
+    /* Each trace is of one action, the same in every cell: Pass, on priority, the question a person meets most. A phone
+       keeps the hand in a drawer, so the pilot's pick (a land, a spell) is not on its screen, and Pass is on every
+       board. The desk page, still open, answers anything else first, and the cell's page is opened only once priority is
+       asked, so the trace holds the action and not the wait for the AI. Where no Pass is shown, the pilot answers. */
+    const pass = async (s) => {
+      const before = table.current()?.revision, button = await visible(s.page, "[data-action=board-pass]:not([disabled])");
+      if (!button) return one(s.act, s.page);
+      await button.click({timeout: 10000});
+      for (let i = 0; i < 1200 && table.current()?.revision === before; i++) await s.page.waitForTimeout(25);
+      return true;
+    };
     const toPriority = async () => {
       for (let i = 0; i < 1200; i++) {
         const v = table.current();
@@ -324,7 +332,7 @@ export async function run({actions = 40, pings = 10, cells = CELLS, out = null, 
       await s.page.waitForTimeout(500);
       await browser.startTracing(s.page, {categories: TRACE_CATEGORIES, screenshots: false});
       let played = false, error = null;
-      try {played = await one(s.act, s.page); await s.page.waitForTimeout(400);}
+      try {played = await pass(s); await s.page.waitForTimeout(400);}
       catch (e) {error = String(e.message || e).split("\n")[0];}
       const buffer = await browser.stopTracing();
       const trace = JSON.parse(buffer.toString("utf8"));

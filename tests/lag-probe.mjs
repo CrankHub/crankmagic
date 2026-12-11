@@ -97,7 +97,7 @@ try {
   ok(PHASES.every((p) => report.summary.phases[p].n > 0 && report.summary.phases[p].p50 <= report.summary.phases[p].max), "the report summarizes every phase");
   eq(report.cells.map((c) => c.name), QUICK.map((c) => c.name), "a trace for each cell asked for");
   for (const c of report.cells) {
-    ok(c.played && !c.error && c.action && c.action.type === "act", `${c.name}: the person answered priority through that view's board (${c.action?.sendToPaint} ms send to paint)`);
+    ok(c.played && !c.error && c.action && c.action.type === "act", `${c.name}: the person passed priority through that view's board (${c.action?.sendToPaint} ms send to paint)`);
     ok(c.trace && c.trace.window > 0 && c.trace.window <= c.action.sendToPaint + 1 && c.trace.tasks > 0 && c.trace.layouts > 0 && c.trace.tasks <= c.trace.window + 1,
       `${c.name}: its trace holds the action's main thread from send to paint (${JSON.stringify(c.trace)})`);
     ok(existsSync(path.join(out, c.file)) && statSync(path.join(out, c.file)).size > 1000, `${c.name}: its trace file is written, for DevTools`);
