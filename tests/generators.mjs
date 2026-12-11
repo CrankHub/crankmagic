@@ -110,6 +110,8 @@ const CHECKABLE = [
   ["tools/commander-banned.mjs", ["--check"]],
   ["tools/graph-amplifiers.mjs", ["--check"]],
   ["tools/build-live-state.mjs", ["--check"]],
+  /* The chain canvas's engine facts (ROB-624): crankmagic-chain-engine.js compiled from the engine's card scripts. */
+  ["tools/build-chain-engine.mjs", ["--check"]],
   ["tools/commander-ranks.mjs", ["--check"]],
   ["tools/commander-universe.mjs", ["--check"]],
   ["tools/generate-guides.mjs", ["--check"]],

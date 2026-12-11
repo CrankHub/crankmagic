@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 752 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 755 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -985,6 +985,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `cloud-worker` — `tests/cloud-worker.mjs`
 - `compliance-report` — `tests/compliance-report.mjs`
 - `collection-exchange` — `tests/collection-exchange.mjs`
+- `collection-group-rows` — `tests/collection-group-rows.mjs`
 - `collection-lobby-draft` — `tests/collection-lobby-draft.mjs`
 - `collection-model` — `tests/collection-model.mjs`
 - `combat` — `tests/combat.mjs`
@@ -1035,6 +1036,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `deck-autocreate` — `tests/deck-autocreate.mjs`
 - `deck-stages` — `tests/deck-stages.mjs`
 - `new-deck-flow` — `tests/new-deck-flow.mjs`
+- `new-deck-load` — `tests/new-deck-load.mjs`
 - `newdeck-color-lock` — `tests/newdeck-color-lock.mjs` (ROB-216, Luke's playtest of 2026-10-28: once a commander is chosen, Choose colors shows and locks to its identity; changing them asks first, Keep changes nothing, Change colors disconnects the commander)
 - `deck-writeups` — `tests/deck-writeups.mjs`
 - `deck-writeups-screens` — `tests/deck-writeups-screens.mjs`
@@ -1393,6 +1395,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-ability-taps` — `tests/engine-ability-taps.mjs` (an activated ability is tapped for as a cast is, in a table's new matches: Rob's Ash Barrens cycled from the hand with a Wastes untapped -- exactly {1}, discarded once, an ability not a land play, a basic land only, fail-to-find -- which land asked when two could pay, a {T} cost's source never its own mana; a match launched before offers what it did (ROB-317))
 - `live-deck-cards` — `tests/live-deck-cards.mjs` (the 537 cards of Rob's eight live decks D1-D8, by name only: each defined and playable at the table, every scenario of theirs passing, the interaction census finding nothing about them outside its baseline; the games from the private lists run locally with `tools/fuzz-live.mjs --backup` (ROB-94))
 - `engine-hybrid-taps` — `tests/engine-hybrid-taps.mjs` (monocolored hybrid ({2/W}) tapped for each way in a table's new matches: Spectral Procession from three Plains, from two Plains and two Wastes, from six Wastes, not from three; Temur Tawnyback; a match launched before offers what it did (ROB-354))
+- `engine-flashback-taps` — `tests/engine-flashback-taps.mjs` (a flashback cast is tapped for from untapped lands in a table's new matches: Faithless Looting (D6) and Sevinne's Reclamation (D8); the cost still counts; a flashback cost that taps creatures is paid as before; a match launched before offers what it did (ROB-630))
 - `engine-pay-choice` — `tests/engine-pay-choice.mjs`
 - `staging-check` — `tests/staging-check.mjs`
 - `engine-cards-pb1` — `tests/engine-cards-pb1.mjs`
