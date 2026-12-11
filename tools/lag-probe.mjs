@@ -162,7 +162,11 @@ export function traceSummary(trace) {
   if (start === undefined || end === undefined) return null;
   const inside = on.filter((e) => e.ph === "X" && e.ts >= start && e.ts <= end);
   const total = (names) => ms(inside.filter((e) => names.includes(e.name)).reduce((n, e) => n + (e.dur || 0), 0) / 1000);
-  const tasks = inside.filter((e) => e.name === "RunTask" || e.name === "ThreadControllerImpl::RunTask");
+  /* Chrome nests one task event in another (ThreadControllerImpl::RunTask around RunTask): only the outermost count. */
+  let reach = -Infinity;
+  const tasks = inside.filter((e) => e.name === "RunTask" || e.name === "ThreadControllerImpl::RunTask")
+    .sort((a, b) => a.ts - b.ts || (b.dur || 0) - (a.dur || 0))
+    .filter((e) => {if (e.ts < reach) return false; reach = e.ts + (e.dur || 0); return true;});
   return {
     window: ms((end - start) / 1000),
     tasks: ms(tasks.reduce((n, e) => n + (e.dur || 0), 0) / 1000), longestTask: ms(Math.max(0, ...tasks.map((e) => e.dur || 0)) / 1000),
@@ -249,7 +253,6 @@ export async function run({actions = 40, pings = 10, cells = CELLS, out = null, 
       localStorage.setItem("cm-board-view", view); localStorage.setItem("cm-stage-resolution", String(scale));
       localStorage.setItem("crankmagic-audio-muted", "true");
     }, {view, scale});
-    await context.addInitScript(instrument);
     const page = await context.newPage();
     if (stub) await stub(page);
     await loadLiveState(page, base);
@@ -258,6 +261,10 @@ export async function run({actions = 40, pings = 10, cells = CELLS, out = null, 
     await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
     await page.route(`${base}/api/tables**`, (r) => table.answer(r));
     await page.routeWebSocket(/\/api\/tables\/[a-z0-9]+\/connect$/, (ws) => table.carry(ws));
+    /* After the socket route: Playwright carries a routed socket by installing its own WebSocket in the page, and the
+       watch must wrap that one, or the board's socket is never seen. On a real table there is no route and it wraps the
+       browser's own. */
+    await page.addInitScript(instrument);
     /* From a blank page, so the board's page is loaded anew through the route above, not reached by a hash change. */
     await page.goto("about:blank");
     await page.goto(`${base}/index.html#table?id=${table.tableId}`);
@@ -280,35 +287,49 @@ export async function run({actions = 40, pings = 10, cells = CELLS, out = null, 
     const every = pings ? Math.max(1, Math.floor(actions / pings)) : Infinity;
     while (answered < actions && await one(main.act, main.page)) {
       answered++;
+      log(`lag-probe: action ${answered}, revision ${table.current()?.revision}`);
       if (pinged < pings && answered % every === 0) {
         await main.page.waitForTimeout(150);
         if (await main.page.evaluate((id) => globalThis.__lag.ping(id), `probe-${pinged}`)) pinged++;
       }
     }
-    while (pinged < pings) {await main.page.waitForTimeout(100); if (await main.page.evaluate((id) => globalThis.__lag.ping(id), `probe-${pinged}`)) pinged++;}
+    for (let tries = 0; pinged < pings; tries++) {
+      if (tries === 100) throw new Error(`lag-probe: no open socket to ping on (${JSON.stringify(await main.page.evaluate(() => ({sockets: globalThis.__lag.sockets, state: globalThis.__lag.socket?.readyState ?? null, events: globalThis.__lag.events.length})))})`);
+      await main.page.waitForTimeout(100);
+      if (await main.page.evaluate((id) => globalThis.__lag.ping(id), `probe-${pinged}`)) pinged++;
+    }
     Object.assign(report, pair(await settle(main.page)));
-    await main.context.close();
     log(`lag-probe: ${report.actions.length} actions paired, ${report.pings.length} pings`);
+    /* Each trace is of the same kind of action: an answer to priority (Pass, or a spell or land the pilot picks), the
+       question a person meets most. The desk page, still open, answers anything else first, and the cell's page is opened
+       only once priority is asked, so the trace holds the action and not the wait for the AI. */
+    const toPriority = async () => {
+      for (let i = 0; i < 1200; i++) {
+        const v = table.current();
+        if (!v || v.status === "finished") return false;
+        if (v.decision?.kind === "priority") return true;
+        if (!await main.act()) await main.page.waitForTimeout(50);
+      }
+      throw new Error("lag-probe: priority was not asked of the person in 60 s");
+    };
     for (const cell of cells) {
-      if (table.current()?.status === "finished") {report.cells.push({...cell, skipped: "the game was over"}); continue;}
+      if (!await toPriority()) {report.cells.push({...cell, skipped: "the game was over"}); continue;}
       const s = await seat(cell);
       const file = out ? path.join(out, `trace-${cell.name}.json`) : null;
-      /* Wait for a question first, so the trace holds the action and not the wait for the AI. */
-      for (let i = 0; i < 600 && !(table.current()?.decision && table.current()?.waitingOn === "s0"); i++) await s.page.waitForTimeout(50);
       await s.page.waitForTimeout(500);
       await browser.startTracing(s.page, {categories: TRACE_CATEGORIES, screenshots: false});
-      let played = false;
+      let played = false, error = null;
       try {played = await one(s.act, s.page); await s.page.waitForTimeout(400);}
-      finally {
-        const buffer = await browser.stopTracing();
-        const trace = JSON.parse(buffer.toString("utf8"));
-        const paired = pair(await settle(s.page));
-        report.cells.push({...cell, played, action: paired.actions[0] ?? null, trace: traceSummary(trace), file: file ? path.basename(file) : null, traceEvents: (trace.traceEvents || []).length});
-        if (file) writeFileSync(file, buffer);
-      }
-      log(`lag-probe: traced ${cell.name}`);
+      catch (e) {error = String(e.message || e).split("\n")[0];}
+      const buffer = await browser.stopTracing();
+      const trace = JSON.parse(buffer.toString("utf8"));
+      const paired = pair(await settle(s.page));
+      report.cells.push({...cell, played, ...(error ? {error} : {}), action: paired.actions[0] ?? null, trace: traceSummary(trace), file: file ? path.basename(file) : null, traceEvents: (trace.traceEvents || []).length});
+      if (file) writeFileSync(file, buffer);
+      log(`lag-probe: traced ${cell.name}${error ? ` (${error})` : ""}`);
       await s.context.close();
     }
+    await main.context.close();
   } finally {
     table.stop();
     await close();
@@ -328,7 +349,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   mkdirSync(out, {recursive: true});
   const report = await run({actions: Number(flag("--actions", 40)), pings: Number(flag("--pings", 10)), cells, out, log: console.log});
   const row = (name, s) => `  ${name.padEnd(14)} n=${String(s.n).padStart(3)}  p50 ${String(s.p50 ?? "-").padStart(7)}  p90 ${String(s.p90 ?? "-").padStart(7)}  max ${String(s.max ?? "-").padStart(7)}`;
-  console.log(`\n${report.summary.actions} actions, ${report.summary.pings} pings (${report.unanswered} unanswered, ${report.refused} refused); colo ${report.summary.colo.join(", ")}`);
+  console.log(`\n${report.summary.actions} actions, ${report.summary.pings} pings (${report.unanswered} unanswered, ${report.refused} refused); colo ${report.summary.colo.map((c) => c ?? "none (not on Cloudflare)").join(", ")}`);
   for (const [name, s] of Object.entries(report.summary.phases)) console.log(row(name, s));
   for (const c of report.cells) console.log(`  trace ${c.name.padEnd(12)} ${c.trace ? `window ${c.trace.window}  tasks ${c.trace.tasks}  longest ${c.trace.longestTask}  style ${c.trace.style}  layout ${c.trace.layout} (${c.trace.layouts})  paint ${c.trace.paint}` : c.skipped || "no action traced"}`);
   console.log(`\n${path.join(out, "lag-probe.json")}`);
