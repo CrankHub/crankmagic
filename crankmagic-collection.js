@@ -50,7 +50,7 @@ function rows(params,shop,opts={}){const st=lens();let all=M.projection(st);for(
      Upgrades. The Bench joins them only when asked ("Show Bench cards that could go in"), and always on the Table
      view, whose ledge is where a card is pulled from. */
   const scope=params.get('deck')||'',readAll=M.stateReader(st,scope);
-  if(scope)all=all.filter(r=>(STATE_KINDS.includes(r.kind)?readAll(r).deckId===scope:r.deckId===scope)||((opts.bench||benchToo)&&r.kind==='lot'&&STATE_KINDS.includes(r.kind)&&readAll(r).use==='bench'));if(gid)all=all.filter(r=>r.groupIds.includes(gid));/* The To buy tab holds every To buy record (docs/card-states.md) -- a deck's need and the To Buy list alike -- beside what is ordered. A watched copy is Watching, not To buy, so it stays on the Library tab. */
+  if(scope)all=all.filter(r=>(STATE_KINDS.includes(r.kind)?readAll(r).deckId===scope:r.deckId===scope)||((opts.bench||benchToo)&&r.kind==='lot'&&STATE_KINDS.includes(r.kind)&&readAll(r).use==='bench'));if(gid){const readGroup=M.stateReader(st);all=all.filter(r=>M.inGroup(st,r,gid,readGroup));}/* The To buy tab holds every To buy record (docs/card-states.md) -- a deck's need and the To Buy list alike -- beside what is ordered. A watched copy is Watching, not To buy, so it stays on the Library tab. */
   if(shop)all=all.filter(r=>r.kind==='need'||r.kind==='lot'&&r.source==='ordered'||r.kind==='entry'&&r.groupId===M.WANT_LIST);for(const r of all){r.status=statusOf(r);if(STATE_KINDS.includes(r.kind)){r.state=readAll(r);r.stateLabel=M.stateLabel(r.state);}}
   /* A row already reads as the sitting would leave it -- it came from the pending library. The
      mark is so a reader can tell which of those readings is theirs and not yet saved. */
@@ -278,9 +278,7 @@ actions['batch-more']=el=>{if(!picked.size)throw Error('Tick at least one row fi
    counts of the picked group as chips that select. A group is a flat list of cards in any state; a deck's reads
    "86 of 100 boxed", the rest say how many cards they hold. */
 function groupMeta(g){const d=C.state.decks.find(x=>x.groupId===g.id&&!x.archived);if(d){const st=M.deckStatus(C.state,d);return `${num(st.deckTotal)} of ${num(st.size)} boxed`;}
-  const read=M.stateReader(C.state);
-  if(g.template==='bench')return num(C.state.lots.filter(l=>l.source==='owned'&&read({...l,kind:'lot'}).use==='bench').reduce((n2,l)=>n2+l.quantity,0));
-  return num(C.state.lots.filter(l=>(l.groupIds||[]).includes(g.id)).reduce((n2,l)=>n2+l.quantity,0)+(g.entries||[]).reduce((n2,r)=>n2+(r.quantity||1),0));}
+  return num(M.groupSize(C.state,g));}
 actions['group-menu']=el=>{const params=C.route().params,cur=bandGroup(params),t=bandCounts(bandBase);
   /* A deck's own arithmetic (Rob, 2026-10-18): the Deck total is Final and Substitute, and the Group total is every record the deck's view lists. */
   const deckId=params.get('deck'),ds=deckId&&C.state.decks.some(x=>x.id===deckId)?M.deckStatus(C.state,M.deck(C.state,deckId)):null,eq=ds?`<p class="cm-band-eq">Deck total ${num(ds.deckTotal)} = Final ${num(ds.final)} + Substitute ${num(ds.substitute)} · Group total ${num(ds.groupTotal)}</p>`:'';
