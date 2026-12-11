@@ -1214,7 +1214,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `explore-r3` — `tests/explore-r3.mjs`
 - `explore-commander-door` — `tests/explore-commander-door.mjs` (ROB-214, Luke's playtest of 2026-10-28: "Explore from a commander" finds every commander the catalog knows, including the 86 the graph never took in, by the whole name in any case or the start of it where that names one commander, and refuses a non-commander by name)
 - `explore-low-default-reach` — `tests/explore-low-default-reach.mjs` (ROB-217, Luke's playtest of 2026-10-28: Explore opens at depth 1 and breadth 8, only the strongest joins, and the sliders still widen it to 3 and 30)
-- `explore-chains` — `tests/explore-chains.mjs` (ROB-622 to ROB-624: Explore's fourth mode, Chains, shown with a deck picked; Krenko's Untap chain read start to end, then in Lanes D6's chains picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group, then shown with Death payoff, bridged and capped)
+- `explore-chains` — `tests/explore-chains.mjs` (ROB-622 to ROB-624: Explore's fourth mode, Chains, shown with a deck picked; Krenko's Untap chain read start to end, then in Lanes D6's chains picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group, then shown with Death payoff, bridged and capped; the same chains in the Library's fourth view, Chains, ROB-632)
 - `card-states` — `tests/card-states.mjs`
 - `card-states-screens` — `tests/card-states-screens.mjs`
 - `card-status-flows` — `tests/card-status-flows.mjs`
