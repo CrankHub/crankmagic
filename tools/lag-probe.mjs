@@ -280,7 +280,12 @@ export async function run({actions = 40, pings = 10, cells = CELLS, out = null, 
     }
     throw new Error("lag-probe: the person was asked nothing for 30 s");
   }
-  const settle = async (page) => {await page.waitForTimeout(300); return page.evaluate(() => globalThis.__lag.events);};
+  /* Read the page's events once every frame it received has been painted (a 3D frame at 200% can take most of a second
+     on a machine drawing in software); one still unpainted after 10 s is left for pair() to count as unanswered. */
+  const settle = async (page) => {
+    await page.waitForFunction(() => globalThis.__lag.events.every((e) => e.e !== "recv" || e.painted !== undefined), null, {timeout: 10000, polling: 50}).catch(() => {});
+    return page.evaluate(() => globalThis.__lag.events);
+  };
   try {
     const main = await seat({view: "focus", scale: 100});
     let answered = 0, pinged = 0;

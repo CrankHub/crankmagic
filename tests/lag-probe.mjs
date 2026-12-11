@@ -17,6 +17,7 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {pair, summarize, traceSummary, run, PHASES, PING_PHASES, CELLS, QUICK} from "../tools/lag-probe.mjs";
+/* The probe opens Chromium through the runner; named here so tools/run-suites.mjs runs this suite alone, as a browser suite. */
 import "./uat/browser-runner.mjs";
 
 let checks = 0;
