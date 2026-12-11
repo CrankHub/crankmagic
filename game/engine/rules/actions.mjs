@@ -1931,7 +1931,18 @@ const sneakWay = (state, player, action) => (action.alternative === undefined ? 
 /* And a graveyard card cast by a sneak way there (Ninja Teen's level 3; alternativeCosts, `fromGraveyard`): tapped for as a card a
    permission lets be cast from a graveyard is (`permittedTaps`). */
 const graveSneakTap = (state, from, way) => from === "graveyard" && way?.fromGraveyard === true && permittedTaps(state);
-const tapCastable = (state, player, action) => (tapZone(state, player, action.from, action.objectId, action.via ?? null) || graveSneakTap(state, action.from, sneakWay(state, player, action))) && !action.free && !action.flashback
+/* FLASHBACK TAPPED FOR TOO (`flashbackTaps`; ROB-630, found loading Self-Reflection on 2026-12-09): a flashback cast was offered
+   only once floating mana already paid its flashback cost, so a person with the lands untapped and an empty pool was not offered
+   it at all (Faithless Looting and Sevinne's Reclamation in Rob's D6 and D8). Now the flashback cost's mana is tapped for as a
+   cast from the hand is (CR 702.34a: the flashback cost is paid instead of the mana cost) -- except a flashback cost that taps or
+   sacrifices permanents, or harmonize's tap, whose permanents are picked once the cast is taken and could be the very sources
+   tapped (those are paid as before). Only a match whose pod asks carries the key, so every game launched before offers, and
+   replays, what it did. */
+const flashbackTaps = (state) => state.flashbackTaps === true && pooledTaps(state);
+const backTapped = (state, from, back) => from === "graveyard" && !!back && !back.tap && !back.sacrifice && back.harmonize !== true && flashbackTaps(state);
+const flashbackAutoTap = (state, player, action) => action.flashback === true && backTapped(state, action.from, flashbackCost(state, player, action.objectId));
+const tapCastable = (state, player, action) => (tapZone(state, player, action.from, action.objectId, action.via ?? null) || graveSneakTap(state, action.from, sneakWay(state, player, action))
+  || flashbackAutoTap(state, player, action)) && !action.free && (!action.flashback || flashbackAutoTap(state, player, action))
   && action.escape === undefined && (action.alternative === undefined || sneakWay(state, player, action) !== null) && (action.x === undefined || action.payLifeX === true || xTaps(state))
   && (pooledTaps(state) || poolSize(poolFor(state, player, {spell: action.objectId})) === 0);
 
@@ -2014,7 +2025,9 @@ export function castTapPlans(state, player, action, limit = 2) {
   if (!tapCastable(state, player, action)) return [];
   const tax = action.from === "command" ? commanderTax(state, player, action.objectId) : 0;
   /* An Adventure's cost, cast as one (CR 715.3a); a sneak cast's, its sneak cost's mana (CR 702.190a, 118.9). */
-  const {cost, x} = asCast(state, action, () => castCost(state, player, action.objectId, tax, false, sneakWay(state, player, action)?.mana ?? null, action.extraMana ?? "", action.targets, action.x));
+  /* A flashback cast's, its flashback cost's mana instead of the mana cost (CR 702.34a; `flashbackTaps`, ROB-630). */
+  const instead = action.flashback === true ? flashbackCost(state, player, action.objectId)?.mana ?? null : sneakWay(state, player, action)?.mana ?? null;
+  const {cost, x} = asCast(state, action, () => castCost(state, player, action.objectId, tax, false, instead, action.extraMana ?? "", action.targets, action.x));
   /* Its X, in a match that taps for one (`xTaps`): counted in, as the offer priced it. */
   const xs = xTaps(state) && cost.variable > 0 ? xCounted(cost, action.x ?? 0) : cost;
   /* And what the offer priced for mana that may be spent as any color (anyTypeCost), the colored symbols paid as generic ones are. */
@@ -2291,7 +2304,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     /* Not with creatures tapped as an additional cost or for escalate: one tapped for mana as the cast taps its sources could
        not then be tapped for it (their mana is paid from the pool first). */
     /* Of the alternative costs, sneak's alone (CR 702.190a; sneakWay). */
-    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && !back && !fled && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way))) {
+    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && (!back || backTapped(state, from, back)) && !fled && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way) || backTapped(state, from, back))) {
       const paying = xMana === null ? cost : xCounted(cost, xMana);
       const [plan] = fundingPlans(state, player, id, {...paying, generic: paying.generic + x}, 1, tappable(), lifeLeft);
       if (plan) {

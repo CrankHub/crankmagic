@@ -55,7 +55,7 @@ file where they differ:
 | | |
 | --- | --- |
 | **The data** | Eight files the app serves: `data/cards.json` (4.8 MB, the card records and their prices), `data/card-facts.json`, `data/commander-universe.json` (every Commander-legal card), `data/commander-ranks.json` (EDHREC popularity), `data/commander-strategies.json`, `data/flavor-names.json`, and the relationship graph, `data/graph.json` (16.6 MB) with its co-play links `data/graph-played.json` (21.6 MB). `data/manifest.json` lists them with their hashes. |
-| **How it refreshes** | By hand. `node tools/refresh.mjs` runs the seven generators in order (universe, flavor names, graph, EDHREC ranks, Scryfall records, strategies, manifest), bumps the versions a changed file needs, and proves the result with the test gate. Someone commits it, and a release ships it. The data on crankmagic.com is as old as the last time that happened (Menu says how old). |
+| **How it refreshes** | By hand. `node tools/refresh.mjs` runs the generators in order (universe, flavor names, graph, EDHREC ranks, precons, Scryfall records, strategies, the derived files, manifest), bumps the versions a changed file needs, and proves the result with the test gate. Someone commits it, and a release ships it. The data on crankmagic.com is as old as the last time that happened (Menu says how old). |
 | **Where it is served from** | Cloudflare already: the files are static assets of the `crankmagic` Worker, cached by the browser after the first load. What is missing is the *refresh*, not the cloud. |
 
 ## The design
