@@ -39,15 +39,20 @@ for (const s of STEPS) {
 /* The records step writes the graph's card block through build-card-records.mjs, whose registered producer is the graph tool; that is the one shared file. */
 ok(STEPS.find((s) => s.id === "records").writes.includes("data/graph.json"), "the records step says it touches the graph's card block");
 
-/* The specification's order: 1 universe, 2 flavor names, 3 graph, 4 ranks; then the record set, the strategies, the precons (held to the new universe),
+/* The specification's order: 1 universe, 2 flavor names, 3 graph, 4 ranks; then the precons (held to the new universe), the record set, the strategies,
    then what is derived from them (the advisor's cards, the commander index, the pilots' roles, the variants' prices), then the manifest. */
-eq(STEPS.map((s) => s.id), ["universe", "flavor", "graph", "ranks", "records", "strategies", "precons", "advise-cards", "commander-index", "pilot-roles", "variants", "manifest"], "the plan is the specification's order");
+eq(STEPS.map((s) => s.id), ["universe", "flavor", "graph", "ranks", "precons", "records", "strategies", "advise-cards", "commander-index", "pilot-roles", "variants", "manifest"], "the plan is the specification's order");
 /* THE DERIVED FILES (the 2026-10-29 refresh's proof failed five suites until each was rebuilt by hand): each is a step, after what it reads. */
 const at = (id) => STEPS.findIndex((s) => s.id === id);
 for (const id of ["advise-cards", "commander-index", "pilot-roles", "variants"]) ok(STEPS.find((s) => s.id === id)?.derived, `${id} is a derived step`);
 ok(at("records") < at("advise-cards") && at("records") < at("variants"), "the advisor's cards and the variants' prices follow the records (data/cards.json)");
 ok(at("strategies") < at("commander-index") && at("strategies") < at("pilot-roles"), "the commander index and the pilots' roles follow the graph and the strategies");
 ok(at("variants") < at("manifest"), "the manifest comes last, so it sees every file");
+/* THE PRECONS BEFORE THE RECORDS (2026-12-09, ROB-626): build-card-records.mjs adds the newest release's commanders from data/precons-latest.json,
+   which the precons step writes. Run the other way round, a refresh that moved "latest" to a new release (the Star Trek decks) left its commanders
+   without a record, tests/card-records.mjs failed, and the records step had to be run a second time. The precons are still held to the universe. */
+ok(at("universe") < at("precons"), "the precons follow the universe they are checked against");
+ok(at("precons") < at("records"), "the precons come before the records, which read the newest release's commanders from data/precons-latest.json");
 /* The commander index is served (the asset map and the worker's on-demand list name it), so the manifest must list it, and the manifest is made from the registry. */
 ok(REGISTRY.some((r) => r.file === "data/commander-index.json" && r.generator === "tools/build-commander-index.mjs"), "the commander index is registered, so the manifest lists the file the asset map serves");
 eq(STEPS.find((s) => s.id === "pilot-roles").writes, ["game/engine/pilots/roles-data.mjs"], "the pilots' roles are the one generated file the refresh writes in the engine lane's tree");
