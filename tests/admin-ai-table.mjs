@@ -14,7 +14,11 @@
 import {ROB, MAYA, EVE, ok, eq, count, world, deckFor} from "./helpers/lounge-harness.mjs";
 
 const T = (id, path = "") => `/api/tables/${id}${path}`;
-const w = await world({db: true});
+/* One deal every run (ROB-538). The game is dealt from its match id, and that from the table's id, which was random: about 1 seed in
+   20 (2 of 40 tried, 2026-12-08) ends inside the eight ticks section 3 watches, and the run failed "still being played". Naming the
+   table's id makes the game the same one each run; a change to the engine that shortens it fails here every time, not 1 run in 20. */
+let tablesMade = 0;
+const w = await world({db: true, tableId: () => `adminaitable${String(tablesMade++).padStart(4, "0")}`});
 const INSIDER = MAYA;
 w.db.raw.prepare("INSERT INTO ai_allowlist (email, added_at, note) VALUES (?, ?, ?)").run(INSIDER, "2026-10-01T00:00:00Z", "test");
 const seats = (n) => Array.from({length: n}, (_, i) => ({kind: "ai", name: `Bot ${i + 1}`, level: "normal"}));

@@ -1,0 +1,50 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Compy Swarm",
+    "oracleId": "f5bd96dd-0d1f-4923-a014-6c8dcb3b2266",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur"
+    ],
+    "manaCost": "{1}{B}{G}",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "colorIdentity": [
+      "B",
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "At the beginning of your end step, if a creature died this turn, create a tapped token that's a copy of this creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "At the beginning of your end step, if a creature died this turn, create a tapped token that's a copy of this creature.",
+      "trigger": {
+        "on": "end step"
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "creaturesDiedThisTurn": "any"
+          },
+          "atLeast": 1
+        }
+      },
+      "effects": [
+        {
+          "effect": "copyPermanent",
+          "targets": "self",
+          "tapped": true
+        }
+      ]
+    }
+  ]
+}

@@ -145,7 +145,10 @@ for (const [id, d] of decks) for (const p of d.loops.found) ok(!p.some((x) => x.
 
 /* NOT IN THE ENGINE YET: named, never placed. */
 { const r = readOf("D7", "Draw payoff · ");
-  for (const n of ["Sphinx's Revelation", "Thought Reflection"]) ok(r.unscripted.includes(n), `D7: ${n} is named as not in the engine yet`); }
+  for (const n of ["Sphinx's Revelation", "Thought Reflection"]) ok(!r.unscripted.includes(n) && E.known.has(E.fold(n)), `D7: ${n} is in the engine since the ROB-629 load, and no longer named as missing`);
+  const missing = [...decks].flatMap(([id, d]) => [...d.reads.values()].filter((x) => x.unscripted.includes("Dr. Beverly Crusher")).map(() => id));
+  ok(missing.includes("D1") && missing.includes("D7"), "D1 and D7: Dr. Beverly Crusher is named as not in the engine yet");
+  ok(!E.known.has(E.fold("Dr. Beverly Crusher")), "and the engine has no script for it"); }
 
 /* THE HTML (stepsHtml), as the canvas draws it. */
 { const d = decks.get("D6");

@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Multiversal Incursion",
+    "oracleId": "d3678fce-6897-4f2c-bf50-243facb6581b",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{5}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "For each nontoken creature you control, create a token that's a copy of that creature, except it isn't legendary.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "For each nontoken creature you control, create a token that's a copy of that creature, except it isn't legendary.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "copyPermanent",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "controller": "you",
+            "token": false
+          },
+          "except": {
+            "nonLegendary": true
+          }
+        }
+      ]
+    }
+  ]
+}
