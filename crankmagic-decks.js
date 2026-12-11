@@ -811,7 +811,9 @@ function loadDetail(deckId){
 }
 actions['load-choose']=async el=>{
   const source=M.deck(C.state,el.dataset.deck),id='deck:'+C.uid();
-  actions.close();
+  /* Choosing finishes the wizard: actions.close() would run Load's Back arrow and reopen New deck over the copy just
+     made (ROB-283). */
+  actions.finish();
   await commit({type:'createDeck',deckId:id,name:`${deckNumberOff(source.name)} copy`,
     commanders:[...source.commanders],
     cards:(source.slots||[]).map(r=>C.card(r.cardId)).filter(Boolean),
