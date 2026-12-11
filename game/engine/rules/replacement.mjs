@@ -50,6 +50,7 @@ import {amountOf, isCounted} from "../script/amount.mjs";
 import {chosenFor, namesChosen} from "../script/chosen.mjs";
 import {protectedFrom} from "./protection.mjs";
 import {controllerOf, staticAbilities} from "./layers.mjs";
+import {characteristicsOf} from "./layers.mjs";
 import {conditionHolds} from "../script/condition.mjs";
 
 /* "This land enters tapped unless you control a Forest or a Plains" (a check land), "... unless you control two or
@@ -335,10 +336,27 @@ function preventionsFor(state, proposal) {
     /* "Prevent all combat damage that would be dealt this turn" (Fog; wave 4d L3, CR 615.1a): `apply.all`, to any player or
        permanent, by any source. */
     if (how.all === true) return true;
+    /* "By sources you don't control" (Comeuppance; ROB-606, CR 615.1a): `fromOthers`, the damage of a source its controller
+       controls is not stopped -- a permanent's controller as it now is, a spell's, or a card's owner where it has none. */
+    if (effect.fromOthers === true && damageSourceController(state, proposal.sourceId) === effect.sourceController) return false;
+    /* "To you and planeswalkers you control" (Comeuppance; ROB-606): `planeswalkers`, a planeswalker a shielded player controls
+       as the damage is dealt is shielded with them. */
+    if (Array.isArray(effect.players) && effect.planeswalkers === true && shieldedPlaneswalker(state, proposal.toCard, effect.players)) return true;
     if (Array.isArray(effect.players)) return proposal.toPlayer !== undefined && proposal.toPlayer !== null && effect.players.includes(proposal.toPlayer);
     return (how.to !== false && proposal.toCard !== undefined && proposal.toCard !== null && among(proposal.toCard))
       || (how.by === true && proposal.sourceId !== undefined && proposal.sourceId !== null && among(proposal.sourceId));
   });
+}
+/* Whose a damage's source is (Comeuppance; ROB-606): a permanent's controller, a spell's, or a card's owner (CR 108.4a). */
+function damageSourceController(state, id) {
+  const source = id === undefined || id === null ? null : state.objects[id];
+  if (!source) return null;
+  return source.zone === "battlefield" ? controllerOf(state, id) : source.controller ?? source.owner ?? null;
+}
+/* A planeswalker on the battlefield one of these players controls (Comeuppance; ROB-606). */
+function shieldedPlaneswalker(state, id, players) {
+  if (id === undefined || id === null || state.objects[id]?.zone !== "battlefield") return false;
+  return characteristicsOf(state, id).types.includes("Planeswalker") && players.includes(controllerOf(state, id));
 }
 /* A SHIELD WITH MORE TO IT than preventing all of the damage: what follows the prevention, "for each 1 damage prevented
    this way" (`then`, CR 615.5: done immediately afterward), or a shield used up by the first damage it prevents (`next`,
@@ -411,6 +429,9 @@ function applyOne(state, {holderId, ability, effect = null}, proposal, dry = fal
   if (ability.change?.unlessPay) next.asks = [...(next.asks ?? []), {...ability.change.unlessPay}];
   /* "As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, it enters tapped." */
   if (ability.change?.unlessReveal) next.asks = [...(next.asks ?? []), {reveal: structuredClone(ability.change.unlessReveal)}];
+  /* "As this land enters, you may behold a Jace. If you don't, this land enters tapped" (Theorist's Sanctum; CR 701.4a, 614.12):
+     the same question, and a permanent its controller controls may be chosen as well as a card revealed (rules/entering.mjs). */
+  if (ability.change?.unlessBehold) next.asks = [...(next.asks ?? []), {reveal: structuredClone(ability.change.unlessBehold), behold: true}];
   /* "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If
      you don't, put it into its owner's graveyard" (Mox Diamond; CR 614.1c, 614.12): a question for its controller, its arrival
      held until it is answered, as a copy's is (rules/entering.mjs). */
@@ -622,7 +643,7 @@ export function graveyardBound(state, id) {
  *
  * @returns {{tapped: boolean, counters: object}}
  */
-export function enteringModifications(state, {objectId, player, types, abilities, x = 0, escaped = false, kicked = 0, phyrexianLife = 0}) {
+export function enteringModifications(state, {objectId, player, types, abilities, x = 0, escaped = false, kicked = 0, phyrexianLife = 0, loyalty: printed = undefined}) {
   const {proposal} = applyReplacements(state, {
     event: "enters", objectId, player, types: types ?? [], x, escaped, kicked,
     entering: {abilities: abilities ?? []},
@@ -630,7 +651,9 @@ export function enteringModifications(state, {objectId, player, types, abilities
   });
   /* A planeswalker enters with as many loyalty counters as its printed loyalty (CR 306.5b): a replacement every
      planeswalker has. */
-  const counters = {...(proposal.counters ?? {})}, loyalty = state.objects[objectId]?.loyalty;
+  /* Entering transformed, the loyalty its back face prints (`printed`; Ral, Monsoon Mage returning as Ral, Leyline Prodigy;
+     CR 712.14a, 712.8e): the face it enters with, not the one it had. */
+  const counters = {...(proposal.counters ?? {})}, loyalty = printed !== undefined ? printed : state.objects[objectId]?.loyalty;
   if ((types ?? []).includes("Planeswalker") && Number.isInteger(loyalty)) counters.loyalty = (counters.loyalty ?? 0) + loyalty;
   /* Compleated (CR 702.150a): two fewer for each Phyrexian symbol of its cost its caster paid with life (`phyrexianLife`,
      rules/actions.mjs), if it would enter with any. */

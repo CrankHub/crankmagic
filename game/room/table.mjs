@@ -502,6 +502,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,
+      /* A flashback cast tapped for too, as a cast from the hand is (ROB-630: Faithless Looting and Sevinne's Reclamation, in Rob's
+         D6 and D8, were offered only with their mana already floating): new matches only (rules/actions.mjs, `flashbackTaps`). */
+      flashbackTaps: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,
@@ -530,6 +533,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          proliferate adds -- where they took none (Linear ROB-164, 2026-10-19): new matches only, so one launched
          before replays as it was played (room.mjs, `pilotPicks`). */
       pilotPicks: true,
+      /* Its Salty seats weigh actual public damage, decayed, as provocation, and spread or follow threat rather than piling onto
+         the softest seat (Linear ROB-211, Luke's playtest of 2026-10-28; pilots/provocation.mjs): new matches only, so one
+         launched before replays with the targets it chose (room.mjs, `pilotProvocation`). */
+      pilotProvocation: true,
       /* A playtest table seats the card compiler's candidates, labeled (Rob's decision 2; card load step 5): new matches only,
          so one launched before replays with the cards it was dealt (room.mjs, `candidates`). */
       ...(record.playtest === true ? {candidates: true} : {})};
@@ -635,6 +642,15 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
 
     /** Who made the table: whose AI features an LLM seat's calls are, and whose caps hold them. */
     async host() {await load(); return record.host;},
+
+    /** Let go of the room held in memory, so the next ask reopens it from what storage holds (ROB-575): after an AI slice that
+        failed part-way (cloud/game-room.mjs, alarm), what it changed before it threw was never saved, and the room in memory
+        is no longer the game. `steps`: the slice the reopened room plays from now on -- smaller while a slice keeps failing,
+        so the AI seats get as far as they can before the step that fails, and each try costs less; given again to go back. */
+    forgetRoom({steps} = {}) {
+      room = null;
+      if (Number.isInteger(steps) && steps > 0) slice = steps;
+    },
 
     /** The room of the game being played, whoever asks (the object's own sockets), or null. */
     async currentRoom() {

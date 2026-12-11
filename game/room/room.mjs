@@ -101,6 +101,7 @@ import {createController} from "../engine/controller.mjs";
 import {createMatchStore} from "../engine/storage.mjs";
 import {housePilot, meetRequirements, manaColors} from "../engine/pilots/house-pilot.mjs";
 import {scoredPilot, SETTINGS} from "../engine/pilots/scored-pilot.mjs";
+import {combatMemoryFor, rememberDamage} from "../engine/pilots/provocation.mjs";
 import {personaOf, dispositionFor} from "../engine/pilots/roster.mjs";
 import {flagsOf, commanderClassOf} from "../engine/pilots/roles.mjs";
 import {agentPilot} from "../engine/pilots/agent-pilot.mjs";
@@ -356,9 +357,15 @@ export function offerDetails(state, seat, actions) {
     }
     /* "Without paying its mana cost", beside the paid cast of the same card (rules/actions.mjs). */
     if (a.free) parts.push("without paying its mana cost");
+    /* An equip ability for {0} rather than its equip cost, the turn's first (CR 118.9, 702.6a; ROB-600: Bruenor Battlehammer). */
+    if (a.freeEquip) parts.push("for {0} instead of its equip cost");
+    /* Cast using teamwork, the creatures it taps named (ROB-593: We Say Thee Nay!). */
+    if (Array.isArray(a.teamwork)) parts.push(`teamwork, tapping ${a.teamwork.map((x) => object(x, plain)).join(" and ")}`);
     /* An additional cost's mana, beside its other choice ("blight 1 or pay {3}"). A harmonize cast's reduction ("{-N}", Roamer's Routine)
        is no mana paid: the creature it taps is said instead. */
     if (a.harmonize !== undefined) parts.push(`tapping ${object(a.harmonize, plain)}`);
+    /* Cards spliced onto it (CR 702.47a; Desperate Ritual): revealed from the hand, their splice costs among the mana paid more. */
+    if ((a.spliced ?? []).length) parts.push(`splicing ${a.spliced.map((x) => object(x, plain)).join(" and ")}`);
     const paidMore = String(a.extraMana ?? "").replace(/\{-\d+\}/g, "");
     if (paidMore) parts.push(`paying ${paidMore} more`);
     /* A gift promised (CR 702.174a): to whom, the caster's choice of opponent. */
@@ -515,10 +522,11 @@ export function triggerRun(stack) {
  * WHAT ANSWERS FOR AN AI SEAT: L1 at its setting, handed its own deck list (which its player knows) and the match's seed
  * (easy's chance); without a setting, L0. Both see only the seat's projection. `picks`: the match's `pilotPicks`.
  */
-export function seatPilot({seat, cards, deck = [], level = null, persona = null, seed = "", picks = false}) {
+export function seatPilot({seat, cards, deck = [], level = null, persona = null, seed = "", picks = false, provocation = true}) {
   /* A PERSONA'S OVERRIDES (roster.mjs `dispositionFor`): the pilot is made with them, so the seat plays its difficulty as that persona
      would; a seat without one plays the plain difficulty, as every table has. */
-  const disposition = persona && level ? dispositionFor(level, persona) : null;
+  const given = persona && level ? dispositionFor(level, persona) : null;
+  const disposition = given && !provocation ? {...given, grudge: 0} : given;
   if (level === LLM) return agentPilot({seat, cards, deck, seed, picks, disposition});
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition}) : housePilot({seat, cards, picks});
 }
@@ -644,7 +652,12 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   let matchSeed = "";
   /* And whether they take what a choice they may answer with none is for (`pilotPicks`), as the match was launched. */
   let pilotPicks = false;
-  const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks});
+  let pilotProvocation = false;
+  /* Match-scoped public damage only, persisted independently of the trimmed display history. A recreated pilot sees
+     its public pressure summary; it never receives another player's cards or an unfiltered journal. */
+  let pilotCombatMemory = null;
+  const pilotView = (seat) => ({...projectFor(state, seat), ...(pilotProvocation ? {pilotCombat: combatMemoryFor(pilotCombatMemory, seat, state.turn, seats.length)} : {})});
+  const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation});
   const pilotFor = (seat) => pilots[seat] || (pilots[seat] = pilotMade(seat));
   /* Whether the LLM seat asks for this decision (agent-pilot.mjs `consult`): never a seat that has left. */
   const consults = (seat, view, offer) => seats[seat].level === LLM && !leaving.includes(seat) && pilotFor(seat).consult?.(view, offer) === true;
@@ -654,6 +667,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     const names = seats.map((s) => s.name);
     for (const e of events) {
       const id = journal.write(e.kind, e.data);
+      if (pilotProvocation) pilotCombatMemory = rememberDamage(pilotCombatMemory, e, id, seats.length);
       nextSeq = Number(id.slice("event:".length)) + 1;
       addToHistory(history, e, names, {keep: Infinity});
       const said = tableEvent(e, id);
@@ -709,7 +723,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (state.awaiting) {
         const seat = state.awaiting.player, choice = awaitingChoice(state);
         if (seats[seat].pilot === "house" || leaving.includes(seat)) {
-          const seen = projectFor(state, seat);
+          const seen = pilotView(seat);
           /* The LLM seat's close call: offered to the seat as to a person, for the table to answer through its model. */
           if (consults(seat, seen, {choice})) {controller.offer(choice); pendingSeat = seat; pendingActions = null; driven = 0; return;}
           const a = pilotFor(seat).answer(seen, choice);
@@ -764,18 +778,26 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         if (run.left > 0 && runKey(state.stack[state.stack.length - 1]) === run.key) {run.left -= 1; driven = 0; apply(seat, {kind: "pass"}, "standing"); continue;}
         delete standing[seat];
       }
-      const actions = legalActions(state, seat);
       /* The house pilot passes whatever it sees when nothing it would take is on offer (house-pilot.mjs, `passes`):
          its view of the board is not worked out for that, which on a big board is most of an AI seat's pass. */
       /* Whose turn and which step go with it, which everyone sees: L1 uses an ability only in its own main phase. */
-      if (seats[seat].pilot === "house") {
-        if (pilots[seat].passes?.(actions, state.stack.length, {ownTurn: state.activePlayer === seat, phase: state.phase})) {apply(seat, actions.find((a) => a.kind === "pass"), "pilot"); continue;}
-        const seen = projectFor(state, seat);
+      /* ONE LOOK AT THE BOARD FOR AN AI SEAT'S STEP (ROB-574): its offers and its view are both read from this one game, which
+         nothing changes between them, so every object is derived once for the two (rules/layers.mjs, deriving) -- each in a
+         question of its own derived the whole board twice. And the action it picks is checked against these same offers
+         (rules/actions.mjs, applyAction's `offered`), not against the offers worked out a third time. */
+      const house = seats[seat].pilot === "house";
+      const [actions, seen] = deriving(state, () => {
+        const offered = legalActions(state, seat);
+        if (!house || pilots[seat].passes?.(offered, state.stack.length, {ownTurn: state.activePlayer === seat, phase: state.phase})) return [offered, null];
+        return [offered, pilotView(seat)];
+      });
+      if (house) {
+        if (seen === null) {apply(seat, actions.find((a) => a.kind === "pass"), "pilot"); continue;}
         if (consults(seat, seen, {actions})) {
           controller.offer(priorityChoice(`priority:${state.turn}:${state.stepIndex}:${controller.revision}`, actions, state, seat));
           pendingSeat = seat; pendingActions = actions; driven = 0; return;
         }
-        apply(seat, pilots[seat].choose(seen, actions), "pilot"); continue;
+        apply(seat, pilots[seat].choose(seen, actions), "pilot", false, actions); continue;
       }
       /* A PERSON'S OWN TURN ENDS ONLY WHEN THEY SAY SO (Rob, 2026-10-11: "passing the turn to the next player should always
          require player confirmation, never happen automatically"): their end step is asked, with nothing to do or not, its
@@ -881,11 +903,13 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     landBackSaved = landBack !== null;
     if (landBack) landBack.saved = true;
     tableEvents = record.events || []; eventsMark = record.eventsMark ?? 0; eventsFloor = record.eventsFloor ?? -1;
+    pilotCombatMemory = record.pilotCombatMemory ?? null;
     seats = record.seats; pendingSeat = record.pendingSeat; pendingActions = record.pendingActions; receipts = record.receipts || []; leaving = record.leaving || []; departures = record.departures || {}; ended = record.ended || null; outs = record.outs || []; sealed = record.historySealed || 0; history = (record.history || []).map((l, i) => (l.seq === undefined ? {...l, seq: sealed * HISTORY_SEGMENT + i} : l));
     refusals = record.refusals || {total: 0, since: point.sequence, first: []};
     continuing = record.continuing === true; driven = record.driven || 0; endWhenNoPerson = record.endWhenNoPerson === true;
     seated = record.candidates === true;
     pilotPicks = record.pilotPicks === true;
+    pilotProvocation = record.pilotProvocation === true;
     state = structuredClone(point.state);
     rng = createRng(point.seed, point.rng);
     journal = createJournal({matchId, seed: point.seed}, point);
@@ -930,8 +954,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   }
   /* `by`: a person, the house pilot, the room passing for a person with nothing to do (item 11), for one who chose
      Resolve all ("standing"), for one whose cast passes (`passAfterCast`, "cast"), or for one who yielded the turn
-     ("yield"); `hold`, a person casting who holds priority. */
-  function apply(seat, action, by = "person", hold = false) {
+     ("yield"); `hold`, a person casting who holds priority; `offered`, the offers the action was picked from on this same
+     game (an AI seat's, drive), for the rules to check it against. */
+  function apply(seat, action, by = "person", hold = false, offered = null) {
     if (action.kind === "undo-play") {
       const previous = playBack;
       state = undoPlay(state, previous, seat, rng.checkpoint());
@@ -985,7 +1010,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const before = takeBackLand && by === "person" && action.kind === "play-land" ? structuredClone(state) : null;
       const play = undoLastPlay && by === "person" ? beforePlay(state, seat, action, rng.checkpoint(), run) : null;
       if (play) {play.autoPass = passAfterCast && !hold && action.kind === "cast"; playBack = play;}
-      const events = applyAction(state, seat, action);
+      const events = applyAction(state, seat, action, {offered});
       write(events);
       if (playBack) playBack = finishPlay(state, playBack, rng.checkpoint());
       taken = was ? tapTaken(state, seat, action, was.mark, events, was.run) : null;
@@ -1020,7 +1045,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       history.splice(0, HISTORY_SEGMENT);
       sealed += 1;
     }
-    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
+    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
   const api = {
@@ -1074,6 +1099,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...((pod?.houseRules?.undoLastPlay === true || pod?.undoLastPlay === true) ? {houseRules: {undoLastPlay: true}} : {}),
         /* And whether its AI seats take what a choice they may answer with none is for (`pilotPicks`), kept the same way. */
         ...(pod && pod.pilotPicks === true ? {pilotPicks: true} : {}),
+        ...(pod?.pilotProvocation === true ? {pilotProvocation: true} : {}),
         ...(pod && pod.passStack === true ? {passStack: true} : {}), ...(pod && pod.yieldTurn === true ? {yieldTurn: true} : {}),
         ...(pod && pod.blocksNone === true ? {blocksNone: true} : {}),
         ...(pod && pod.keepStepMana === true ? {keepStepMana: true} : {}),
@@ -1088,8 +1114,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const keepMana = beats.keepStepMana === true ? {keepStepMana: seats.flatMap((s, seat) => (s.pilot !== "house" ? [seat] : []))} : {};
       /* And whether a cast tapped for tops up floating mana and taps a source for all it makes (`pooledTaps`, rules/actions.mjs):
          a match launched before it lacks the key, and so offers what it offered then. */
-      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {})};
+      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {})};
       pilotPicks = beats.pilotPicks === true;
+      pilotProvocation = beats.pilotProvocation === true;
       try {state = createState({matchId, seed, players: seats.map((s) => ({name: s.name})), ...rules, ...(beats.drawBeat ? {drawBeat: true} : {}), ...pooled, ...anyStep, ...keepMana});}
       catch (error) {throw new RoomError(400, error.message);}
       seats.forEach((s, seat) => {
@@ -1196,6 +1223,22 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (!api.continuing) return api;
       begin();
       drive();
+      await persist();
+      return api;
+    },
+
+    /**
+     * THE AI SEATS STOPPED WHERE THEY CANNOT GO ON (ROB-575): a slice that failed again and again at the same step
+     * (cloud/game-room.mjs, alarm), the room reopened from its last save each time. The game stays as it was saved; the AI
+     * seats no longer play on, so leaving and ending -- refused while they do (`continuing`) -- are open to the people at
+     * the table, and the history says why in `why`. Nothing of the game changes, and nothing goes on the tape: a replay of
+     * the tape plays on where this one stopped.
+     */
+    async halt(why) {
+      if (!api.continuing) return api;
+      begin();
+      continuing = false; driven = 0;
+      note(why);
       await persist();
       return api;
     },
@@ -1382,7 +1425,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const seat = seatIndex(seatId);
       if (seat < 0 || seats[seat].pilot !== "house") throw new RoomError(403, "That is not an AI seat at this table.");
       if (pendingSeat !== seat || !controller.pending) throw new RoomError(409, "That seat is not being asked anything.");
-      const pilot = pilotFor(seat), seen = projectFor(state, seat);
+      const pilot = pilotFor(seat), seen = pilotView(seat);
       if (pendingActions) {
         const chosen = pilot.choose(seen, pendingActions);
         return {indices: [Math.max(0, pendingActions.indexOf(chosen))]};
@@ -1402,7 +1445,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (pendingSeat !== seat || !controller.pending) throw new RoomError(409, "That seat is not being asked anything.");
       const pilot = pilotFor(seat);
       if (typeof pilot.explain !== "function") return null;
-      const seen = projectFor(state, seat);
+      const seen = pilotView(seat);
       const explained = pilot.explain(seen, pendingActions ? {actions: pendingActions} : {choice: awaitingChoice(state)});
       const p = personaOf(seats[seat].persona);
       return {...explained, persona: p ? {name: p.name, blurb: p.blurb, ...p.disposition} : null};

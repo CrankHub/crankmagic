@@ -111,6 +111,9 @@ export const LAYER_AFFECTS_KEYS = Object.freeze(["anyOf", "what", "ids", "types"
   "owner",
   /* SOULBOND (CR 702.95; Mirage Phalanx): "each of those creatures" -- the source and the creature it is paired with. */
   "pairedWithSource"]);
+/* An attachment of that printed subtype on it (Halvar): read as printed, as isModified reads them -- what the layers derive is
+   the permanent, not them. */
+const attachedOfSubtype = (state, id, subtype) => (state.objects[id]?.attachments ?? []).some((a) => (state.objects[a]?.subtypes ?? []).includes(subtype));
 /* MODIFIED (CR 700.15; Kodama of the West Tree, wave 4d L3): a permanent with a counter on it, one that is equipped, or one
    enchanted by an Aura its controller controls. Its attachments read as printed (an Equipment or an Aura subtype, its
    controller) -- what the layers are deriving is the permanent, not them -- so the layer matcher and the selector grammar
@@ -191,6 +194,9 @@ function affects(state, effect, current, sourceController) {
     : ((current.counters ?? {})[rule.counters] ?? 0) > 0)) return false;
   /* "Other tapped legendary creatures you control have indestructible" (The Seriema): tapped as it is, which no layer changes. */
   if (rule.tapped !== undefined && (state.objects[current.id]?.tapped === true) !== rule.tapped) return false;
+  /* "Enchanted or equipped" (Halvar, God of Battle; CR 303.4, 301.5): an Aura, or an Equipment, attached to it. */
+  if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;
+  if (rule.enchanted === true && !attachedOfSubtype(state, current.id, "Aura")) return false;
   /* "Modified creatures you control have trample" (Kodama of the West Tree; CR 700.15). */
   if (rule.modified !== undefined && isModified(state, current.id, current.counters, current.controller) !== rule.modified) return false;
   /* "Ruric Thar has hexproof as long as they haven't dealt combat damage yet": whether this object has dealt damage, or
@@ -218,6 +224,9 @@ function applyEffect(current, effect) {
   /* And subtypes "in addition to its other types" (CR 205.1b; effects/permanents.mjs, animate's `subtypes`). */
   if (change.addSubtypes) for (const subtype of change.addSubtypes) if (!current.subtypes.includes(subtype)) current.subtypes.push(subtype);
   if (change.setTypes) current.types = [...change.setTypes];
+  /* "It's not a creature" (impending, CR 702.176a): that type taken away, the rest kept -- before the subtypes that go with
+     it: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b, 205.3d), `correspondingSubtypes`. */
+  if (change.removeTypes) current.types = current.types.filter((type) => !change.removeTypes.includes(type));
   /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): an object has only the subtypes of the card types it
      has (CR 205.3d) -- a land's, a planeswalker's or an enchantment's subtypes go with that type (a Dryad Arbor's Forest, an
      animated Gideon's Gideon), a creature's go once it is no creature (and no kindred); any other kept, an Equipment's among
@@ -239,8 +248,6 @@ function applyEffect(current, effect) {
   }
   /* "It loses all land types" (Ultima, Origin of Oblivion; CR 205.3i): every land type taken away, the other subtypes kept. */
   if (change.removeLandTypes === true) current.subtypes = current.subtypes.filter((subtype) => !isLandType(subtype));
-  /* "It's not a creature" (impending, CR 702.176a): that type taken away, the rest kept. */
-  if (change.removeTypes) current.types = current.types.filter((type) => !change.removeTypes.includes(type));
   if (change.setColors) current.colors = [...change.setColors];
   /* "Gain all creature types" (Mirror Entity, batch 74): a type change, layer 4 (CR 613.1d). */
   if (change.allCreatureTypes === true) current.everyCreatureType = true;
@@ -331,6 +338,19 @@ function graveyardGrant(state, holder, ability) {
     .filter((a) => a.kind === "activated" || a.kind === "mana").map((a) => ({...a, id: `${id}:${a.id}`})))}};
 }
 
+/* "NICOL BOLAS HAS ALL LOYALTY ABILITIES OF ALL OTHER PLANESWALKERS ON THE BATTLEFIELD" (Nicol Bolas, Dragon-God; card load 1128
+   W2-S03; CR 613.1f, layer 6; 606.2): `apply.loyaltyAbilitiesOf: true` -- each other planeswalker's own loyalty abilities, whoever
+   controls it, read from the battlefield as it now is, so they come and go with those permanents. Given as granted abilities
+   are, each named by its permanent as well, so two planeswalkers' alike abilities are two; activated, they are the holder's,
+   their loyalty cost paid from the holder (CR 606.4) and once each turn among its own (606.3). A planeswalker's own abilities
+   only, never what another effect gave it: two such holders would each give the other's again, which nothing ends. */
+function loyaltyGrant(state, holderId, ability) {
+  const others = state.zones.battlefield.filter((id) => id !== holderId && (state.objects[id]?.types ?? []).includes("Planeswalker"));
+  const {loyaltyAbilitiesOf: _of, ...rest} = ability.apply;
+  return {...ability, apply: {...rest, addAbilities: others.flatMap((id) => (state.objects[id].abilities ?? [])
+    .filter((a) => a.kind === "activated" && a.loyalty !== undefined).map((a) => ({...a, id: `${id}:${a.id}`})))}};
+}
+
 /* "AS LONG AS A CARD EXILED WITH THIS CREATURE IS A CREATURE CARD, THIS CREATURE HAS THE POWER, TOUGHNESS, AND CREATURE TYPES
    OF THE LAST CREATURE CARD EXILED WITH IT. IT'S STILL A SHAPESHIFTER." (Duplicant; precons B, CR 607.2a, 613.1d, 613.4b):
    `apply.linkedCreature`, read from what the holder's linked ability exiled (effects/zones.mjs, `link`) as it now is -- the
@@ -379,6 +399,7 @@ function gatherEffects(state) {
       if (!holdsNow(state, ability.condition, {controller: holder.controller, source: id})) continue;
       const given = ability.apply?.topCardAbilities !== undefined ? topCardGrant(state, holder, ability)
         : ability.apply?.graveyardAbilities !== undefined ? graveyardGrant(state, holder, ability)
+        : ability.apply?.loyaltyAbilitiesOf !== undefined ? loyaltyGrant(state, id, ability)
         : ability.apply?.linkedCreature !== undefined ? linkedCreatureGrant(state, id, ability) : ability;
       if (given === null) continue;
       found.push({
@@ -878,7 +899,7 @@ const heldAbilities = (object, current) => [...(current.lostAbilities ? [] : obj
    be derived to read them. */
 function abilitiesChange(state) {
   /* And a basic land type given, which brings its mana ability (CR 305.7, intrinsicMana). */
-  const changes = (apply) => Boolean(apply && (apply.addAbilities || apply.removeAllAbilities || apply.topCardAbilities || apply.graveyardAbilities
+  const changes = (apply) => Boolean(apply && (apply.addAbilities || apply.removeAllAbilities || apply.topCardAbilities || apply.graveyardAbilities || apply.loyaltyAbilitiesOf
     || [...(apply.addSubtypes ?? []), ...(apply.setSubtypes ?? [])].some((type) => BASIC_LAND_MANA[type])));
   if ((state.effects ?? []).some((effect) => changes(effect.apply))) return true;
   const holders = [...state.zones.battlefield, ...(state.zones.graveyard ?? []).flat(), ...emblemsIn(state)];

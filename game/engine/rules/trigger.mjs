@@ -52,10 +52,10 @@
 
 import {conditionHolds, hasMostLife} from "../script/condition.mjs";
 import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
-import {objectsAfterMove, cardsIn, usesThisTurn, recordUse} from "../state/index.mjs";
+import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
 import {playerStatics, ruleChanged} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
-import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf} from "./layers.mjs";
+import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf, deriving} from "./layers.mjs";
 import {chosenFor, CHOSEN_COLOR_LETTER} from "../script/chosen.mjs";
 import {COLORS} from "./mana.mjs";
 import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, countedChoice, modalScript, differentControllersProblem, shareProblem} from "../script/bind.mjs";
@@ -67,6 +67,9 @@ import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, coun
    from your graveyard to your hand" (Squee, Goblin Nabob; `zone: "graveyard"`) moves its card out of
    the graveyard, so it functions there and only there (CR 113.6b, 113.6m). */
 import {isRingBearer} from "../keywords/ring.mjs";
+/* A total divided among a trigger's targets as it is put on the stack (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d). */
+import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionQuestion, divisionWrong} from "./division.mjs";
+import {amountOf} from "../script/amount.mjs";
 
 const WATCHING_ZONES = ["battlefield"];
 
@@ -81,6 +84,18 @@ function fits(state, id, condition, sourceId, controller) {
   if (condition.filter && !(state.objects[id] && matchesSelector(condition.filter, state, id, {controller, source: sourceId}))) return false;
   return true;
 }
+
+/* The source of an activated ability (ROB-613), fitting a card selector: as it last existed when the activation's cost
+   moved it (rules/actions.mjs keeps it on the stack entry), or as it is where it is. */
+function activatedFrom(state, fields, selector, sourceId, controller) {
+  const kept = state.stack.find((e) => e.stackId === fields.sa?.stackId)?.lastKnown;
+  if (kept) return matchesLastKnown({what: "card", ...selector}, kept, {controller, source: sourceId});
+  const id = fields.card?.cardId;
+  return state.objects[id] !== undefined && matchesSelector({...selector, what: "card", zone: state.objects[id].zone}, state, id, {controller, source: sourceId});
+}
+
+/* A battle's protector (CR 310.9d): the player who blocks for it. */
+const battleProtector = (state, id) => state.objects[id]?.protector;
 
 /* "If that spell is a Lesson" (Toph), "if it's a permanent spell" (Nalfeshnee): the spell as it is now, kept with the
    trigger, so a condition about it can still be answered once it has left the stack -- countered in response -- as it
@@ -168,9 +183,13 @@ function subjects(state, event, condition, sourceId, controller) {
      any permanent as well, a creature's too -- about that permanent's controller. */
   const toAnything = condition.to === "anything";
   const toPermanent = (condition.planeswalkers === true || toAnything) && condition.on === "GameEventPlayerDamaged" && event.kind === "GameEventCardDamaged";
+  /* "Deals combat damage to a player or battle" (Deeproot Wayfinder; rules wave RW-1, ROB-583; CR 510.1c, 310.6): damage dealt to
+     a battle is watched too -- about its protector, the player it was attacked through (CR 310.9d). */
+  const toBattle = condition.battles === true && condition.on === "GameEventPlayerDamaged" && event.kind === "GameEventCardDamaged"
+    && state.objects[event.data?.fields?.card?.cardId] !== undefined && characteristicsOf(state, event.data.fields.card.cardId).types.includes("Battle");
   /* "Whenever you cast or copy an instant or sorcery spell" (magecraft; `orCopy`): a spell copied is watched too. */
   const copied = condition.orCopy === true && condition.on === "GameEventSpellAbilityCast" && event.kind === "GameEventSpellCopied";
-  if (event.kind !== condition.on && !toPermanent && !copied) return [];
+  if (event.kind !== condition.on && !toPermanent && !toBattle && !copied) return [];
   const fields = event.data?.fields ?? {};
   if (condition.on === "GameEventMutates") return fits(state, fields.card?.cardId, condition, sourceId, controller)
     ? [{card: fields.card.cardId}] : [];
@@ -202,6 +221,14 @@ function subjects(state, event, condition, sourceId, controller) {
     const criminal = fields.player?.playerId;
     return whoseIs(condition.criminal ?? "you", criminal, controller) ? [{player: criminal}] : [];
   }
+  /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance; CR 701.6a, 603.2): a spell --
+     not an ability (CR 701.6b) -- countered by an effect of one `by` controls: only a counter names who countered it
+     (effects/zones.mjs, counterSpell). A spell that resolves, one that can't be countered, and one that fails to resolve for
+     want of a legal target (CR 608.2b) were not countered. */
+  if (condition.on === "GameEventSpellResolved") {
+    if (fields.kind !== "spell") return [];
+    return whoseIs(condition.by ?? "you", fields.counteredBy, controller) ? [{}] : [];
+  }
   /* "Whenever you proliferate" (CR 701.34a): who did. */
   if (condition.on === "GameEventProliferate") {
     const proliferator = fields.player?.playerId;
@@ -232,6 +259,9 @@ function subjects(state, event, condition, sourceId, controller) {
     const activator = fields.si?.actor?.playerId;
     if (!whoseIs(condition.activator ?? "you", activator, controller)) return [];
     if (condition.of === "equipped" && state.objects[sourceId]?.attachedTo !== fields.card?.cardId) return [];
+    /* "An ability of a creature or land" (Runic Armasaur; rules wave RW-1, ROB-613; CR 602.2, 113.7a): its source as it was
+       activated -- as it last existed when its cost moved it (a sacrifice, a cycled card discarded), else where it is now. */
+    if (condition.source && !activatedFrom(state, fields, condition.source, sourceId, controller)) return [];
     return [{card: fields.card?.cardId, player: activator, stackId: fields.sa.stackId}];
   }
   if (condition.on === "GameEventSpellAbilityCast") {
@@ -255,7 +285,9 @@ function subjects(state, event, condition, sourceId, controller) {
     const aimedAt = (t, selector) => (selector.what === "player" ? t?.kind === "player" : t?.kind === "object" && Boolean(state.objects[t.id]))
       && matchesSelector(selector, state, t.id, {controller, source: sourceId});
     const fitsCast = (one) => (!one.filter || (state.objects[spell] && matchesSelector({...one.filter, what: "spell"}, state, spell, {controller, source: sourceId})))
-      && (!one.targets || aimed().some((t) => aimedAt(t, one.targets)));
+      && (!one.targets || aimed().some((t) => aimedAt(t, one.targets)))
+      /* "That targets only Zada" (Zada, Hedron Grinder; card load 1128 W2-S05): one target at least, and every one of them it. */
+      && (!one.targetsOnly || (aimed().length > 0 && aimed().every((t) => aimedAt(t, one.targetsOnly))));
     if (!fitsCast(condition)) return [];
     /* "Whenever you cast an Equipment spell or a spell that targets a creature you control" (Danitha, Sword of Hope): one of
        these, each a filter of the spell or of what it targets, or both. */
@@ -271,7 +303,15 @@ function subjects(state, event, condition, sourceId, controller) {
       if (condition.nthThisTurn && fitted.length !== condition.nthThisTurn) return [];
       if (condition.countBefore) return [{card: spell, player: caster, castBefore: Math.max(0, fitted.length - 1), ...spellWas(state, spell)}];
     }
-    return [{card: spell, player: caster, ...spellWas(state, spell)}];
+    /* "When you cast this spell, you gain half X life and draw half X cards" (Hydroid Krasis; card load 1128 W2-S06; CR 107.3,
+       603.2): its own cast, X the value chosen for it as it was cast (CR 601.2b), carried to the trigger -- a spell cast in
+       response, or this one countered first, does not change it. */
+    const own = condition.who === "self" ? {x: xOnStack(state, spell)} : {};
+    /* "Gain control of THOSE permanents" (Dack Fayden's emblem; card load 1128 W2-S03; CR 601.2c): the objects the spell targets
+       as it was cast, for `targets: "those targets"` (script/bind.mjs) -- kept where the trigger asks what it targets; gainControl
+       takes only those still on the battlefield (effects/permanents.mjs). */
+    const aimedObjects = () => [...new Set(aimed().filter((t) => t?.kind === "object").map((t) => t.id))];
+    return [{card: spell, player: caster, ...spellWas(state, spell), ...own, ...(condition.targets ? {aimed: aimedObjects()} : {})}];
   }
   /* "WHENEVER THIS CREATURE BECOMES BLOCKED BY A CREATURE" (CR 509.3d): once for each creature that blocks it, about the
      blocker -- flanking's "by a creature without flanking" (CR 702.25a), the blocker as it is as blockers
@@ -319,7 +359,10 @@ function subjects(state, event, condition, sourceId, controller) {
     if (condition.notAttacking === "you" && attacks.some((a) => a.defender?.playerId === controller && atPlayer(a))) return [];
     /* Each player attacked, "that player"; the attacking player is `attacker` ("that attacking player creates ..."). One of
        this ability's controller's opponents only, when it says so (CR 508.3e). */
-    if (condition.eachDefender) return [...new Set(attacks.filter(atPlayer).map((a) => a.defender?.playerId))]
+    /* "Whenever you attack a player with one or more equipped creatures" (Akiri, Fearless Voyager; rules wave RW-1, ROB-603; CR
+       508.3e): once for each player attacked by an attacker the filter fits -- not each player attacked, nor each attacker. */
+    const fitting = those ? attacks.filter((a) => those.includes(a.card?.cardId)) : attacks;
+    if (condition.eachDefender) return [...new Set(fitting.filter(atPlayer).map((a) => a.defender?.playerId))]
       .filter((player) => condition.defender !== "opponent" || player !== controller).map((player) => ({player, attacker}));
     return [{player: attacker, ...(those ? {cards: those} : {})}];
   }
@@ -367,6 +410,12 @@ function subjects(state, event, condition, sourceId, controller) {
     return [...new Set(blocks.map((b) => b.card.cardId))].map((card) => ({card, player: attacking}));
   }
   /* "When this creature becomes monstrous" (CR 701.37b): this permanent given that designation (effects/attributes.mjs). */
+  /* "When you exert it" (Glorybringer; CR 701.43a): this permanent, exerted -- about it and the player who exerted it. */
+  if (condition.on === "GameEventCardExerted") return fields.card?.cardId === sourceId ? [{card: sourceId, player: fields.player?.playerId}] : [];
+  /* "Whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; CR 701.3d): this one moved off what it
+     was attached to (`from`), about that permanent -- "sacrifice that permanent". Its own departure is read below, looking back. */
+  if (condition.on === "GameEventCardAttachment" && condition.unattached)
+    return fields.card?.cardId === sourceId && fields.from?.cardId !== undefined ? [{card: fields.from.cardId}] : [];
   if (condition.on === "GameEventCardAttribute") {
     if (fields.attribute !== condition.attribute || fields.value !== true) return [];
     if (condition.who === "self" && fields.card?.cardId !== sourceId) return [];
@@ -381,9 +430,9 @@ function subjects(state, event, condition, sourceId, controller) {
     /* "A source you control" -- a permanent or a spell: its controller as the damage was dealt. */
     if (condition.sourceYours && fields.source?.controller !== controller) return [];
     /* A planeswalker dealt it, still there as triggers are collected (before state-based actions): about its controller. */
-    const damaged = toPermanent ? fields.card?.cardId : undefined;
+    const damaged = toPermanent || toBattle ? fields.card?.cardId : undefined;
     if (toPermanent && !toAnything && !(state.objects[damaged] && characteristicsOf(state, damaged).types.includes("Planeswalker"))) return [];
-    const to = toPermanent ? state.objects[damaged]?.controller : fields.target?.playerId, source = fields.source?.cardId;
+    const to = toBattle ? battleProtector(state, damaged) : toPermanent ? state.objects[damaged]?.controller : fields.target?.playerId, source = fields.source?.cardId;
     if (condition.to === "opponent" && to === controller) return [];
     /* "Whenever a creature deals combat damage to you" (Strixhaven Stadium): this ability's controller, and no one else. */
     if (condition.to === "you" && to !== controller) return [];
@@ -399,6 +448,10 @@ function subjects(state, event, condition, sourceId, controller) {
   if (condition.on === "GameEventCardDamaged") {
     if (condition.to === "self" && fields.card?.cardId !== sourceId) return [];
     if (condition.combat && fields.combat !== true) return [];
+    /* "Whenever THIS CREATURE deals combat damage to a creature" (Kaldra Compleat's grant; rules wave RW-1, ROB-610; CR 510.2,
+       603.2): the damage's source is the ability's holder -- the equipped creature a granted ability is on, never the
+       Equipment that gave it -- and the trigger is about the creature dealt it. */
+    if (condition.dealtBy === "self" && fields.source?.cardId !== sourceId) return [];
     /* "Whenever a Dragon you control is dealt damage, it deals that much damage" (Wrathful Red Dragon), "this enchantment
        deals that much damage to that creature's controller" (Repercussion): about the creature dealt the damage, read as
        the damage is dealt (triggers are collected before state-based actions, so a creature dealt lethal damage is still
@@ -476,6 +529,8 @@ function subjects(state, event, condition, sourceId, controller) {
     if (fields.drawn !== true) return [];
     /* Faerie Mastermind: the second draw itself, even if several draws resolve together. */
     if (condition.nthThisTurn !== undefined && fields.drawNumber !== condition.nthThisTurn) return [];
+    /* "Your first or second card each turn" (Lady Octopus, Inspired Inventor; rules wave RW-1, ROB-591): one of a set. */
+    if (Array.isArray(condition.nthAmong) && !condition.nthAmong.includes(fields.drawNumber)) return [];
     /* "Except the first one they draw in each of their draw steps" (Orcish Bowmasters, wave 4b): not that one (state/index.mjs,
        recordDrawStepDraw) -- the step's own draw, or an effect's when that was skipped -- and every other. */
     if (condition.exceptFirstInDrawStep && fields.drawStepNumber === 1) return [];
@@ -501,6 +556,9 @@ function subjects(state, event, condition, sourceId, controller) {
        lastKnown): "create a token that's a copy of that creature" (Hofri Ghostforge). */
     const copied = fields.from?.zoneType === "Battlefield" ? fields.leftBehind?.copiable : undefined;
     return [{card: fields.becomes, ...(!fields.componentArrival && fields.from?.zoneType === "Battlefield" && objectsAfterMove(state, fields.becomes).length > 1 ? {cards: objectsAfterMove(state, fields.becomes)} : {}), ...(Number.isInteger(player) ? {player} : {}), ...(came ? {cameFrom: {...came}} : {}), ...(copied ? {copiedAs: structuredClone(copied)} : {}),
+      /* And the ability it was put onto the battlefield with, kept for when it is gone before the trigger resolves (Kodama of
+         the East Tree; ROB-612; CR 603.4, 608.2h; script/condition.mjs, `enteredWithThisAbility`). */
+      ...(fields.to?.zoneType === "Battlefield" && state.objects[fields.becomes]?.enteredWith ? {enteredWith: {...state.objects[fields.becomes].enteredWith}} : {}),
       ...leftAs(fields)}];
   }
   /* Gone from the battlefield to a hidden zone -- returned to its owner's hand, put on top of a library -- the card it became
@@ -822,6 +880,15 @@ export function collectTriggers(state, events) {
   recordArrivals(state, events);
   recordCounters(state, events);
   recordTaps(state, events);
+  /* ONE LOOK AT THE BOARD (ROB-574): from here on this only reads the game's objects -- what it writes is the triggers waiting
+     (pendingTriggers), the delayed ones used up, what a trigger is about, and a trigger's own once-a-turn and once-ever marks
+     (`trigger:` uses, triggeredOnce), none of which a derivation reads -- so every object is derived once for all of it
+     (rules/layers.mjs, deriving). Each permanent's abilities, a condition, a trigger's subjects each opened a question of its
+     own, and each derived the board again: a tenth of a game's CPU. */
+  return deriving(state, () => collectFrom(state, events));
+}
+
+function collectFrom(state, events) {
   /* Triggers that trigger again (triggersAgain): copied once this action is read, so a "one or more" trigger is copied
      with everything it came to be about. */
   const again = [];
@@ -862,6 +929,11 @@ export function collectTriggers(state, events) {
   /* And the emblems in the command zone, whose abilities function there (CR 114.4; "whenever you draw a card, exile target
      permanent an opponent controls", Teferi, Hero of Dominaria's): its controller the player who got it (114.2). */
   const emblems = (state.zones.command ?? []).flat().filter((id) => state.objects[id]?.emblem === true);
+  /* And a commander's eminence (Inalla, Archmage Ritualist: "Eminence -- whenever another nontoken Wizard you control enters, if
+     Inalla is in the command zone or on the battlefield, ..."): a triggered ability that functions from its owner's command zone
+     too (`eminence`, CR 113.6, 903.3), its controller there its owner. Its others do not (CR 113.6). */
+  const eminent = (state.zones.command ?? []).flat().filter((id) => state.objects[id]?.emblem !== true
+    && (state.objects[id]?.abilities ?? []).some((a) => a.kind === "triggered" && a.eminence === true));
   /* What each delayed trigger that names no recipient has fired for in this action, by source (below). */
   const dealtOnce = new Map();
   for (const event of events ?? []) {
@@ -878,9 +950,13 @@ export function collectTriggers(state, events) {
     /* And a spell just cast, on the stack: its own "when you cast this spell" alone (CR 603.2). */
     const castSpell = event.kind === "GameEventSpellAbilityCast" && event.data?.fields?.sa?.isSpell ? state.stack.find((e) => e.stackId === event.data.fields.sa.stackId)?.objectId : undefined;
     const justCast = castSpell !== undefined && state.objects[castSpell] ? [castSpell] : [];
-    for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "emblem"]) {
-      for (const id of zone === "cycled" ? wentTo : zone === "discarded" ? discardedTo : zone === "cast" ? justCast : zone === "graveyard" ? inGraveyards()
-        : zone === "emblem" ? emblems : state.zones[zone]) {
+    /* And a card just drawn, in the hand it went to: its own miracle trigger alone (CR 702.94a; Entreat the Angels, card load
+       1128 W2-S09), which works from the hand, the zone the card is drawn into (CR 113.6). */
+    const drew = event.kind === "GameEventCardChangeZone" && event.data?.fields?.drawn === true ? event.data.fields.drewAs : undefined;
+    const justDrawn = drew !== undefined && state.objects[drew]?.zone === "hand" ? [drew] : [];
+    for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "drawn", "emblem", "eminence"]) {
+      for (const id of zone === "cycled" ? wentTo : zone === "discarded" ? discardedTo : zone === "cast" ? justCast : zone === "drawn" ? justDrawn : zone === "graveyard" ? inGraveyards()
+        : zone === "emblem" ? emblems : zone === "eminence" ? eminent : state.zones[zone]) {
         const object = state.objects[id];
         /* A permanent's abilities now, the ones given it included (layers.mjs); a card's elsewhere. */
         for (const own of abilitiesNow(id)) {
@@ -890,6 +966,8 @@ export function collectTriggers(state, events) {
           if (ability.kind !== "triggered" || !ability.trigger || ability.trigger.manaAbility) continue;
           /* One that works from a graveyard works from there alone; the rest never do (WATCHING_ZONES). */
           if ((zone === "graveyard") !== (ability.zone === "graveyard")) continue;
+          /* From the command zone, its eminence alone (above). */
+          if (zone === "eminence" && ability.eminence !== true) continue;
           /* An ability of a Class level its permanent has not reached, it does not have (CR 716.2a, 716.2d). */
           if (Number.isInteger(ability.level) && (object.level ?? 1) < ability.level) continue;
           /* An ∞ ability of a permanent not harnessed is not active (The Mind Stone: "Once harnessed, its ∞ ability is active";
@@ -902,9 +980,12 @@ export function collectTriggers(state, events) {
           if (zone === "cycled" && !(ability.trigger.cycled && ability.trigger.who === "self")) continue;
           if (zone === "discarded" && !(ability.trigger.discarded && ability.trigger.who === "self")) continue;
           if (zone === "cast" && !(ability.trigger.on === "GameEventSpellAbilityCast" && ability.trigger.who === "self")) continue;
+          if (zone === "drawn" && ability.miracle !== true) continue;
           for (const about of subjects(state, event, ability.trigger, id, object.controller)) {
           /* "If it isn't that player's turn" asks about the player the event is about. */
-          if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about})) continue;
+          if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about,
+            /* "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree; ROB-612): this ability, as rules/stack.mjs says it. */
+            ability: {cardId: id, abilityId: ability.id}})) continue;
           /* Damage to players, "one or more" at once: once for each player dealt it; damage to "a Dragon you control", once
              for each creature dealt it. "Whenever a player discards one or more cards" (Tinybones, Pocket Nuisance): once for
              each player who discarded (CR 603.2c). */
@@ -932,6 +1013,9 @@ export function collectTriggers(state, events) {
                longer anywhere, and `card` carries only enough to name it. */
             cause: event.data?.fields?.leftBehind ?? event.data?.fields?.card ?? null,
             optional: ability.optional === true,
+            /* Miracle's reveal (CR 702.94a): the card is revealed as it is drawn, or the trigger never is -- asked of its owner before
+               it goes on the stack (openTriggers), so a card not revealed tells nobody it was drawn. */
+            ...(ability.miracle === true ? {reveal: "miracle"} : {}),
             /* "Create an X/X Shark": the X paid for the cycling that triggered it (CR 702.29c). */
             ...(about.x !== undefined ? {x: about.x} : {}),
             /* The mana spent to cast its source (rules/actions.mjs), as it triggers: "if {W}{W} was spent to cast it" is asked
@@ -993,8 +1077,11 @@ export function collectTriggers(state, events) {
        step on your next turn" (Meandering Towershell): that step's beginning, read once attackers are declared (rules/turn.mjs). */
     /* "At the beginning of your next main phase" (Mana Drain, `at: "your next main"`; CR 505.1): either main phase, the next of
        its controller's turns' -- one made in a precombat main phase waits for that turn's postcombat one. */
-    const moment = event.kind === "GameEventTurnPhase" ? {END_OF_TURN: "end step", UPKEEP: "upkeep", MAIN1: "precombat main", MAIN2: "postcombat main", COMBAT_END: "end of combat",
+    let moment = event.kind === "GameEventTurnPhase" ? {END_OF_TURN: "end step", UPKEEP: "upkeep", MAIN1: "precombat main", MAIN2: "postcombat main", COMBAT_END: "end of combat",
       COMBAT_DECLARE_ATTACKERS: "declare attackers", COMBAT_BEGIN: "beginning of combat"}[event.data?.fields?.phase] : undefined;
+    /* "At the beginning of the next cleanup step" (Necromancy; rules wave RW-6, ROB-597; CR 514.3a): its triggers put on the stack,
+       and another cleanup step after (rules/turn.mjs). */
+    if (event.kind === "GameEventTurnPhase" && event.data?.fields?.phase === "CLEANUP") moment = "cleanup";
     /* SUSPEND (CR 702.62a): at the beginning of its owner's upkeep, a suspended card in exile with a time counter on it has
        one removed -- and when the last is, its owner may cast it without paying its mana cost (a creature so cast has haste,
        rules/actions.mjs). One triggered ability does both, in order. */
@@ -1062,6 +1149,9 @@ export function collectTriggers(state, events) {
           if (done.has(about.card)) continue;
           done.add(about.card);
         }
+        /* "Whenever one or more nontoken creatures attack this turn" (Basri Ket's -2; `batch`, CR 603.2c): once for all this
+           action did, about all of them -- "that many" counts them (script/amount.mjs, thoseCards). */
+        if (d.on.batch === true && joined(d, about)) continue;
         state.pendingTriggers.push({
           abilityId: "delayed", text: d.text ?? "A delayed trigger", controller: d.controller,
           source: {cardId: d.source, name: d.source !== null ? state.objects[d.source]?.card ?? null : null}, cause: null, optional: false,
@@ -1069,6 +1159,7 @@ export function collectTriggers(state, events) {
           ...(about.card !== undefined || about.player !== undefined ? {about} : {}),
           script: {targets: [], effects: d.effects},
         });
+        if (d.on.batch === true) opened(d, about);
         /* Once, unless it is "whenever ... this turn"; "your next ... this turn" (`once`) is once, and gone at the turn's end. */
         if ((!d.thisTurn && !d.untilYourNextTurn) || d.once) { state.delayedTriggers = state.delayedTriggers.filter((other) => other !== d); break; }
       }
@@ -1082,11 +1173,17 @@ export function collectTriggers(state, events) {
         if (ability.kind !== "triggered" || !ability.trigger) continue;
         /* At its Class level as it last was (CR 716.2a, 603.10a). */
         if (Number.isInteger(ability.level) && (gone.level ?? 1) < ability.level) continue;
-        if (!matches(state, event, ability.trigger, gone.cardId, gone.controller)) continue;
+        /* "Whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; CR 603.10a, 701.3d): an Equipment
+           leaving the battlefield attached to something becomes unattached from it, and its own departure, looked back on, is
+           that -- about what it was attached to, as it last existed. */
+        const unattachedByLeaving = ability.trigger.unattached === true && event.data.fields.leftBehind?.cardId === gone.cardId
+          && gone.attachedTo !== null && gone.attachedTo !== undefined;
+        if (!unattachedByLeaving && !matches(state, event, ability.trigger, gone.cardId, gone.controller)) continue;
         /* Its condition as it last was, too (CR 603.10a; script/condition.mjs): the mode a Siege chose; "when this creature
            dies, if it had a -1/-1 counter on it" (Retched Wretch), its intervening "if" asked as it triggers (CR 603.4) -- the
            object is gone, and only the snapshot knows -- and about what left, as that last existed too (leftAs). */
-        const about = {...(event.data?.fields?.becomes !== undefined ? {card: event.data.fields.becomes} : {}), ...leftAs(event.data?.fields ?? {})};
+        const about = unattachedByLeaving ? {card: gone.attachedTo}
+          : {...(event.data?.fields?.becomes !== undefined ? {card: event.data.fields.becomes} : {}), ...leftAs(event.data?.fields ?? {})};
         if (!conditionHolds(state, ability.condition, {controller: gone.controller, source: gone.cardId, about, lastKnown: gone})) continue;
         /* Dying with the rest, it sees them all (CR 603.10a) -- once, for "one or more". */
         if (ability.trigger.batch && joined(`${gone.cardId}:${ability.id}`, about)) continue;
@@ -1136,7 +1233,9 @@ export function collectTriggers(state, events) {
    or not its source is still there (CR 113.7a). */
 const stackCondition = ({chosen: _mode, ...rest}) => (Object.keys(rest).length ? {condition: rest} : {});
 const scriptOf = (ability) => ((ability.effects ?? []).length || ability.modal ? {script: {targets: ability.targets ?? [], effects: ability.effects ?? [],
-  ...(ability.condition ? stackCondition(ability.condition) : {}), ...(ability.modal ? {modal: ability.modal} : {})}} : {});
+  ...(ability.condition ? stackCondition(ability.condition) : {}), ...(ability.modal ? {modal: ability.modal} : {}),
+  /* Its total divided among its targets (Dragonlord Atarka; ROB-598; putOnStack). */
+  ...(ability.divided ? {divided: ability.divided} : {})}} : {});
 
 /** How many triggers are waiting to go on the stack. */
 export const pendingCount = (state) => (state.pendingTriggers ?? []).length;
@@ -1169,6 +1268,7 @@ const nextToOrder = (state) => {
  */
 export function openTriggers(state) {
   if (pendingCount(state) === 0) return false;
+  if (askReveal(state)) return true;
   const player = nextToOrder(state);
   if (player === null) return false;
   const mine = state.pendingTriggers.filter((t) => t.controller === player);
@@ -1180,6 +1280,48 @@ export function openTriggers(state) {
   /* The next player's, and the one after — each in turn, so one call settles the whole round
      unless somebody has an ordering to make. Then whatever went on the stack wanting targets asks for them. */
   return openTriggers(state) || askTriggerTargets(state);
+}
+
+/* MIRACLE'S REVEAL (CR 702.94a-b; Entreat the Angels, card load 1128 W2-S09): "you may reveal this card from your hand as you
+   draw it if it's the first card you've drawn this turn. When you reveal this card this way, you may cast it ...". Whether
+   to reveal is its owner's choice, asked before its trigger goes on the stack -- in APNAP order, the triggers' controllers
+   each in turn (CR 603.3b) -- and only of them (the question is theirs alone, game/room/decision.mjs). Not revealed, the
+   trigger never was. A card that has left the hand since it was drawn is no longer there to reveal (CR 400.7): nothing is
+   asked, and nothing triggers. */
+function askReveal(state) {
+  for (const player of apnapOrder(state)) {
+    const trigger = state.pendingTriggers.find((t) => t.controller === player && t.reveal === "miracle");
+    if (!trigger) continue;
+    if (state.objects[trigger.source.cardId]?.zone !== "hand") {
+      state.pendingTriggers.splice(state.pendingTriggers.indexOf(trigger), 1);
+      return askReveal(state);
+    }
+    state.awaiting = {kind: "reveal-miracle", player, cardId: trigger.source.cardId};
+    return true;
+  }
+  return false;
+}
+
+/** The reveal question (§12.1): reveal the card drawn, for its miracle, or not. */
+export function revealChoice(state, awaiting) {
+  const name = state.objects[awaiting.cardId]?.card ?? "this card";
+  return {id: `reveal-miracle:${state.turn}:${awaiting.cardId}`, title: `Miracle: reveal ${name} as you draw it?`, mode: "one", min: 1, max: 1,
+    options: [{index: 0, label: `Reveal ${name}`, cardId: awaiting.cardId}, {index: 1, label: "Don't reveal"}]};
+}
+
+/** The reveal answered: revealed, its trigger goes on the stack with the rest; not, it is gone. Then the round goes on. */
+export function resolveReveal(state, awaiting, indices) {
+  const [index] = indices ?? [];
+  if (!Array.isArray(indices) || indices.length !== 1 || ![0, 1].includes(index)) throw new Error("Invalid selection");
+  const trigger = state.pendingTriggers.find((t) => t.controller === awaiting.player && t.reveal === "miracle" && t.source.cardId === awaiting.cardId);
+  state.awaiting = null;
+  const events = [];
+  if (trigger && index === 0) {
+    delete trigger.reveal;
+    events.push({kind: "GameEventCardRevealed", data: {turn: state.turn, phase: state.phase, fields: {card: eventCard(state, awaiting.cardId), player: {playerId: awaiting.player}, miracle: true}}});
+  } else if (trigger) state.pendingTriggers.splice(state.pendingTriggers.indexOf(trigger), 1);
+  if (!openTriggers(state)) askTriggerTargets(state);
+  return events;
 }
 
 /* The stack entry a trigger-targets question is about, and the context its targets are chosen in. */
@@ -1208,6 +1350,8 @@ function targeting(state, stackId) {
 export function askTriggerTargets(state) {
   if (state.awaiting) return true;
   for (const entry of [...state.stack]) {
+    /* Its targets chosen and its division still to announce (ROB-598; askDivision): asked again. */
+    if (entry.stage === "dividing") { state.awaiting = {kind: "trigger-targets", player: entry.playerId, stackId: entry.stackId}; return true; }
     if (entry.stage !== "targeting") continue;
     const {context} = targeting(state, entry.stackId);
     /* A modal trigger (CR 603.3c): its modes and their targets, asked together. With no legal way, it is removed -- also
@@ -1246,8 +1390,41 @@ function askCounted(state, entry) {
     }
     entry.targets[index] = [];
   }
+  if (askDivision(state, entry)) return true;
   entry.stage = "waiting";
   return false;
+}
+
+/* ITS TOTAL DIVIDED AMONG ITS TARGETS (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d; rules/division.mjs): announced once its targets
+   are chosen, its controller asked how with two or more of them ("trigger-targets" while it is `dividing`); with one, all of it is
+   that one's, and with none there is nothing to divide -- nobody asked. Returns whether it asked. */
+function askDivision(state, entry) {
+  if (!entry.divided) return false;
+  const among = divisionAmong(entry.targets, entry.divided);
+  if (among.length > 1) {
+    entry.stage = "dividing";
+    state.awaiting = {kind: "trigger-targets", player: entry.playerId, stackId: entry.stackId};
+    return true;
+  }
+  entry.division = divisionKept(entry.divided, among, among.length ? [entry.divided.total] : []);
+  return false;
+}
+
+/** Whether a trigger-targets question is its division (askDivision). */
+export const triggerDividing = (state, awaiting) => state.stack.find((e) => e.stackId === awaiting.stackId)?.stage === "dividing";
+
+/** The division answered: checked (at least 1 to each, all of it), kept, and the trigger aimed -- what it is aimed at becomes its
+    target then (ward, CR 702.21a), as a trigger's counted targets do (resolveTriggerCounted). */
+export function resolveTriggerDivision(state, awaiting, amounts) {
+  const entry = state.stack.find((e) => e.stackId === awaiting.stackId);
+  const among = divisionAmong(entry.targets, entry.divided);
+  const wrong = divisionWrong(entry.name ?? "That ability", entry.divided.total, among, amounts, divisionWords(entry.script.effects, entry.divided));
+  if (wrong) throw new Error(wrong);
+  entry.division = divisionKept(entry.divided, among, amounts);
+  entry.stage = "waiting";
+  state.awaiting = null;
+  askTriggerTargets(state);
+  return [...becameTarget(state, entry), ...crimeCommitted(state, entry)];
 }
 
 /** The question for a trigger's counted target (CR 603.3d, 601.2c): a pick-several of its legal choices (script/bind.mjs). */
@@ -1325,6 +1502,10 @@ function modesChosenBy(state, object, abilityId, unchosen) {
 /** The choice (§12.1): each legal way to aim the trigger, with what it is aimed at. */
 export function triggerTargetsChoice(state, awaiting) {
   const {entry, context} = targeting(state, awaiting.stackId);
+  /* Its division (ROB-598; askDivision): an amount for each target. */
+  if (entry.stage === "dividing")
+    return divisionQuestion(state, {id: `trigger-divide:${entry.stackId}`, name: entry.name ?? "A triggered ability", total: entry.divided.total,
+      among: divisionAmong(entry.targets, entry.divided), words: divisionWords(entry.script.effects, entry.divided)});
   /* A modal trigger: each way to choose its modes and their targets -- "Inkling → Maya; draws a card → Rob" -- and, when it
      may choose none, that too. */
   if (entry.script.modal) {
@@ -1428,6 +1609,13 @@ function putOnStack(state, triggers) {
     /* Its targets are asked for once every trigger of the round is on the stack (askTriggerTargets) -- and a modal one's
        modes with them (CR 603.3c). */
     if ((entry.script?.targets ?? []).length || entry.script?.modal) entry.stage = "targeting";
+    /* A total divided among its targets (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d): counted as it goes on the stack, and no
+       more targets than it (rules/division.mjs); how it is divided is announced once they are chosen (askDivision). */
+    if (trigger.script?.divided && entry.script) {
+      const total = Math.max(0, amountOf(state, trigger.script.divided.total, {controller: entry.playerId, source: entry.cardId}));
+      entry.divided = {target: trigger.script.divided.target, total};
+      entry.script.targets = divisionSpecs(entry.script.targets, entry.divided, total);
+    }
     if (trigger.modesChosen) entry.modesChosenWas = [...trigger.modesChosen];
     /* Its source gone before it reached the stack, an ability that names "this card" keeps which object that was, for the card
        it became (Angelic Destiny: the Aura put into the graveyard after its creature died, CR 400.7, 704.5m; script/bind.mjs). */

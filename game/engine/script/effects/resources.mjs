@@ -35,7 +35,11 @@ export function addMana(state, params, context) {
   if (Object.values(mana).every((n) => !n)) return [];
   /* "Spend this mana only to cast instant and sorcery spells" (Abstract Paintmage; CR 106.6): beside the pool, what it may
      pay for read as it is added, as a mana ability's is (rules/restricted-mana.mjs). */
-  if (params.spendOnly) addRestricted(state, context.controller, mana, params.spendOnly, context.source);
+  if (params.spendOnly) addRestricted(state, context.controller, mana, params.spendOnly, context.source,
+    /* "Spend this mana only to cast spells. Until end of turn, you don't lose this mana as steps and phases end" (Klauth,
+       Unrivaled Ancient; rules wave RW-5, ROB-604; CR 106.4, 500.4): restricted mana kept for the turn is kept beside the pool,
+       each of its entries marked with the turn it lasts (rules/restricted-mana.mjs, `untilTurn`) -- never as the pool's. */
+    params.untilEndOfTurn === true ? state.turn : undefined);
   /* "This mana can't be spent to cast spells from your hand": in the pool, remembered beside it. */
   else addPoolMana(state, context.controller, mana, params.cantSpend, context.source);
   /* "Until end of combat, you don't lose this mana as steps and phases end" (firebending, CR 702.189a): how much of the pool
@@ -49,7 +53,8 @@ export function addMana(state, params, context) {
   if (params.untilEndOfTurn === true) {
     const player = state.players[context.controller];
     if (player.turnMana?.turn !== state.turn) player.turnMana = {turn: state.turn, mana: {}};
-    for (const [color, n] of Object.entries(mana)) player.turnMana.mana[color] = (player.turnMana.mana[color] ?? 0) + n;
+    /* Restricted mana kept so is not the pool's (above, ROB-604): none of it counted as plain mana kept. */
+    for (const [color, n] of Object.entries(params.spendOnly ? {} : mana)) player.turnMana.mana[color] = (player.turnMana.mana[color] ?? 0) + n;
   }
   return [event("GameEventManaPool", state, {
     player: {playerId: context.controller, name: state.players[context.controller].name},
@@ -112,6 +117,13 @@ export function untapOne(state, id, events) {
 /** `untapAll` — everything a selector matches. */
 export function untapAll(state, params, context) {
   return untap(state, {targets: selectMatching(state, params.selector ?? {what: "permanent"}, context)}, context);
+}
+
+/** `tapAll` — its opposite: "tap all untapped permanents of the chosen type target player controls" (Turnabout; card load
+ *  1128 R4, ROB-563; CR 701.26a). Every untapped permanent the selector matches as it resolves becomes tapped, each once;
+ *  one already tapped is left as it is and not reported (tap). */
+export function tapAll(state, params, context) {
+  return tap(state, {targets: selectMatching(state, params.selector ?? {what: "permanent"}, context)}, context);
 }
 
 /** Whether a source deals its damage with infect (CR 702.90): the keyword, as the layers have it now. */
@@ -189,6 +201,9 @@ function damageHits(state, params, context) {
   if (params.divided !== undefined) {
     const division = context.division?.[params.divided] ?? {};
     const hits = (params.targets ?? []).map((id) => ({toCard: id, amount: division[id] ?? 0}));
+    /* And each player among them still legal, dealt its share (Magma Opus's "among any number of targets"; ROB-598, CR 601.2d):
+       kept as `p<id>` (rules/division.mjs). */
+    for (const player of params.who !== undefined ? playersFor(state, params.who, context.controller) : []) hits.push({toPlayer: player, amount: division[`p${player}`] ?? 0});
     const named = Array.isArray(params.from) ? params.from[0] ?? null : context.source ?? null;
     return {source: named !== null && state.objects[named] ? named : null, amount: Math.max(0, ...hits.map((h) => h.amount)), hits};
   }
@@ -262,7 +277,7 @@ export function dealDamage(state, params, context) {
       if (infect) events.push(...givePoison(state, toPlayer, proposal.amount, putter));
       else changeLife(state, toPlayer, -proposal.amount, events);
       events.push(event("GameEventPlayerDamaged", state, {
-        source: source === null ? null : cardRef(state, source),
+        source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},
         target: {playerId: toPlayer, name: state.players[toPlayer].name},
         amount: proposal.amount, combat: false, infect,
       }));
@@ -270,12 +285,15 @@ export function dealDamage(state, params, context) {
       /* EXCESS DAMAGE (CR 120.4a): "if excess damage was dealt to that permanent this way" (Violent Echoes) -- past lethal
          to a creature (its damage marked counted; from deathtouch, anything past 1, 702.2c), past its loyalty to a
          planeswalker, the greater for one that is both -- read before it is dealt, and kept for the effects after it. */
-      context.excessDamage = (context.excessDamage ?? 0) + excessOf(state, toCard, proposal.amount, source);
+      const excess = excessOf(state, toCard, proposal.amount, source);
+      context.excessDamage = (context.excessDamage ?? 0) + excess;
+      /* And for the turn, whoever controls it (Rith, Liberated Primeval; recordExcess). */
+      recordExcess(state, toCard, excess);
       if (source !== null) state.objects[source].hasDealtDamage = true;
       damagePermanent(state, toCard, proposal.amount, events, {infect, by: putter});
       events.push(event("GameEventCardDamaged", state, {
         card: cardRef(state, toCard),
-        source: source === null ? null : cardRef(state, source),
+        source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},
         amount: proposal.amount, combat: false,
       }));
       /* CR 702.2b: deathtouch is any damage from the source, not only combat damage. */
@@ -288,8 +306,21 @@ export function dealDamage(state, params, context) {
   return events;
 }
 
+/**
+ * EXCESS DAMAGE THIS TURN (CR 120.4a, 120.10): "if a creature or planeswalker an opponent controlled was dealt excess damage
+ * this turn" (Rith, Liberated Primeval; card load 1128 R4, ROB-564). Excess damage dealt to a creature or planeswalker, from
+ * any source -- a spell's, an ability's, combat's (rules/combat.mjs) -- is kept for the turn on the player who controlled it
+ * as it was dealt, so the permanent dying or changing control afterwards changes nothing (script/condition.mjs,
+ * opponentExcessDamaged). rules/turn.mjs clears it as a turn begins. None, and nothing is kept.
+ */
+export function recordExcess(state, id, excess) {
+  if (!(excess > 0) || !state.objects[id]) return;
+  const player = state.players[controllerOf(state, id)];
+  if (player) player.excessDamagedThisTurn = true;
+}
+
 /* How much of `amount` dealt to this permanent now would be excess damage (CR 120.4a). */
-function excessOf(state, id, amount, source) {
+export function excessOf(state, id, amount, source) {
   const types = typesOf(state, id), object = state.objects[id];
   let excess = 0;
   if (types.includes("Creature")) {
@@ -606,6 +637,10 @@ function counterPlacements(state, params, context, all) {
   const ids = all ? selectMatching(state, params.selector ?? {what: "permanent"}, context) : params.targets ?? [];
   /* "Put this creature's counters on that token" (Ambitious Augmenter's dies trigger): each kind its source had as it last
      existed, as many (CR 608.2h) -- put on as counters are, so what changes counters put on changes these too. */
+  /* "Distribute three +1/+1 counters among one, two, or three target creatures you control" (Ajani, Mentor of Heroes; ROB-588,
+     CR 601.2d): `divided`, the target they were divided among -- each still legal given what its controller announced as it was
+     activated (rules/division.mjs), an illegal one's share put on nothing (CR 608.2b). */
+  if (params.divided !== undefined) return ids.map((id) => ({id, kind, count: context.division?.[params.divided]?.[id] ?? 0})).filter((placed) => placed.count > 0);
   if (params.countersOf === "self")
     return ids.flatMap((id) => Object.entries(context.lastKnown?.counters ?? {}).map(([had, n]) => ({id, kind: had, count: n})));
   /* "Whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on The Ozolith"

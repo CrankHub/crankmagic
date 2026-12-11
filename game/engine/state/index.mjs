@@ -144,6 +144,8 @@ export function createState(pod) {
     ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
     ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}),
+    /* And a flashback cast tapped for, as a cast from the hand is (rules/actions.mjs, `flashbackTaps`; ROB-630). Only a pod that asks carries the key. */
+    ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}),
     /* And the players who may play their land in any step of their own turn, not only a main phase (rules/actions.mjs,
        `landAnyStep`; Rob, 2026-10-21: "When I am on any step of my turn, I should be able to play a land"): a house rule,
        for the people at a table, never its AI seats. Only a pod that names them carries the key, as above. */
@@ -306,7 +308,8 @@ export const COPY_KEYS = Object.freeze(["card", "manaCost", "types", "subtypes",
 /* An adventurer card's two sets of characteristics (`adventurer`, CR 715.2) are the card's too: kept beside it face down, so a
    card exiled face down and played from there may still be cast as its Adventure (715.3), and one manifested leaves the
    battlefield as the card it is (708.9). */
-const CARD_KEYS = ["card", "types", "subtypes", "supertypes", "manaCost", "colors", "power", "toughness", "loyalty", "keywords", "abilities", "spell", "enchant", "mdfc", "preparation", "adventurer"];
+/* And a split card's halves and its whole (`split`, CR 709): the card's wherever it goes. */
+const CARD_KEYS = ["split", "card", "types", "subtypes", "supertypes", "manaCost", "colors", "power", "toughness", "loyalty", "keywords", "abilities", "spell", "enchant", "mdfc", "preparation", "adventurer"];
 
 /**
  * TO TURN A FACE-DOWN PERMANENT FACE UP (CR 708.8): its copiable values go back to the card's own -- a double-faced card's
@@ -392,6 +395,25 @@ export function showAdventure(state, id, shown) {
   if (shown) object.face = "adventure"; else delete object.face;
 }
 
+/* A SPLIT CARD (CR 709; Expansion // Explosion, ROB-560): the characteristics of the half cast (`half`, "left" or "right")
+   while it is cast as that half and on the stack (709.3, 709.3b), and both halves' combined (`whole`) everywhere else
+   (709.4). */
+const SPLIT_HALVES = ["left", "right"];
+const splitSide = (split, half) => Object.fromEntries(FACE_KEYS.map((key) => [key, (SPLIT_HALVES.includes(half) ? split[half] : split.whole)[key]]));
+
+/** Show a split card as one half (`half`), or as its whole again (null): what is weighed as that half is cast (CR 709.3a) --
+    rules/actions.mjs shows it for the offer and the cast, and puts it back unless the cast moved it. What the side shown
+    lacks, the object lacks too, so a look leaves it as it was (showAdventure). */
+export function showHalf(state, id, half) {
+  const object = state.objects[id];
+  if (!object?.split) return;
+  for (const [key, value] of Object.entries(splitSide(object.split, half))) {
+    if (value === undefined || (PRESENT_ONLY.includes(key) && Array.isArray(value) && !value.length)) delete object[key];
+    else object[key] = value;
+  }
+  if (SPLIT_HALVES.includes(half)) object.half = half; else delete object.half;
+}
+
 export function addObject(state, object, zone, player = null) {
   assertZone(state, zone, player);
   /* A MODAL DOUBLE-FACED CARD (CR 712.8): the characteristics of the face that is up -- its front, unless it was played
@@ -401,6 +423,10 @@ export function addObject(state, object, zone, player = null) {
      moveObject keeps the face for the stack alone) -- and its own everywhere else (715.4). */
   const adventuring = Boolean(object.adventurer) && object.face === "adventure";
   if (object.adventurer) object = {...object, ...adventureSide(object.adventurer, adventuring), adventurer: object.adventurer, face: adventuring ? "adventure" : undefined};
+  /* A split card: the half's characteristics when it arrives cast as that half -- on the stack (CR 709.3b; moveCard keeps the
+     half for the stack alone) -- and its whole's everywhere else (709.4). */
+  const half = object.split && SPLIT_HALVES.includes(object.half) ? object.half : null;
+  if (object.split) object = {...object, ...splitSide(object.split, half), split: object.split};
   const id = state.nextObjectId;
   state.nextObjectId += 1;
   const owner = Number.isInteger(object.owner) ? object.owner : player;
@@ -482,6 +508,7 @@ export function addObject(state, object, zone, player = null) {
     ...(Array.isArray(object.colors) && object.colors.length ? {colors: [...object.colors]} : {}),
     ...(object.mdfc ? {mdfc: structuredClone(object.mdfc), ...(object.face === "back" ? {face: "back"} : {})} : {}),
     ...(object.adventurer ? {adventurer: structuredClone(object.adventurer), ...(adventuring ? {face: "adventure"} : {})} : {}),
+    ...(object.split ? {split: structuredClone(object.split)} : {}),
     /* A preparation card's prepare spell (CR 722.2): alternative characteristics it has in every zone and never uses there
        (722.4) -- the characteristics of the copy it makes in exile as it becomes prepared (722.3c; effects/attributes.mjs). */
     ...(object.preparation ? {preparation: structuredClone(object.preparation)} : {}),
@@ -684,6 +711,10 @@ function moveCard(state, from, zone, player, {faceDown, transformed, disguised})
     /* An adventurer card goes to the stack as its Adventure when it was shown as one to be cast (CR 715.3b), and leaves it --
        countered, resolved, wherever it goes -- as itself (715.4). */
     ...(from.adventurer ? {adventurer: from.adventurer, face: zone === "stack" && from.face === "adventure" ? "adventure" : undefined} : {}),
+    /* A split card goes to the stack as the half it was shown as to be cast (CR 709.3b; only a card so shown has one, and
+       it is going there), and leaves it -- countered, resolved, wherever it goes -- as its whole (709.4): a spell on the
+       stack keeps no half (addObject). */
+    ...(from.split ? {split: from.split, half: from.half} : {}),
     /* A prepare spell is part of the card wherever it goes (CR 722.2a); being prepared is not -- a designation of the
        permanent, gone with it (CR 400.7). */
     ...(from.preparation ? {preparation: from.preparation} : {}),

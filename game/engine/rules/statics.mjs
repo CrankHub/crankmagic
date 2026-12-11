@@ -110,11 +110,30 @@ export const STATIC_RULES = Object.freeze({
       a tapped creature" (Magnificent End): `targeting`, a selector one of its chosen targets must fit -- its targets are
       chosen before its total cost is determined (CR 601.2c, 601.2f), so each way to choose them is costed on its own. */
   "this-costs-less": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "Strive -- This spell costs {2}{R} more to cast for each target
+      beyond the first" (Twinflame; strive is an ability word, CR 207.2c). `cost`, the mana added for each target beyond the first;
+      the card compiler makes it an additional cost of the spell's (`atom: "strive"`, cards/index.mjs), each number of targets
+      beyond the first a cast of its own (actions.mjs, additionalVariants), its counted target's count then exact (`strive`,
+      script/bind.mjs countOf). */
+  "strive": "rules/actions.mjs",
+  /** CR 702.47a-b, the card's own: "Splice onto Arcane {1}{R}" (Desperate Ritual; card load 1128 W1-S03). `onto`, the subtype
+      the spell spliced onto must have; `mana`, the splice cost. The compiler makes it from the keyword (cards/index.mjs); each set
+      of splice cards in hand is a cast variant of that spell, its costs added (rules/actions.mjs), and their effects ride on
+      the stack entry (rules/stack.mjs). */
+  "splice": "rules/actions.mjs",
   /** CR 602.2b, 601.2f: "Equip abilities you activate that target this creature cost {2} less to activate" (Dwarven
       Mauler): `affects`, what one of the ability's chosen targets must be ("this creature", `self`), `amount` generic mana,
       for its controller's equip abilities (CR 702.6a). actions.mjs, as each way to choose an equip ability's target is costed
       (equipCostReduction, below). */
   "equip-costs-less": "rules/actions.mjs",
+  /** CR 702.6a, 602.5d (ROB-601; Forge Anew): "During your turn, you may activate equip abilities any time you could cast an
+      instant" -- `affects` the Equipment whose equip abilities may be (yours), `condition` when ("during your turn",
+      `yourTurn`). Read where a permanent's abilities are offered (rules/actions.mjs). */
+  "equip-as-flash": "rules/actions.mjs",
+  /** CR 118.9, 702.6a (ROB-600; Bruenor Battlehammer, Forge Anew): "You may pay {0} rather than pay the equip cost of the first
+      equip ability you activate each turn" -- `affects` the player (`who: "you"`), `condition` when ("during each of your
+      turns", `yourTurn`). The first equip each turn counted whether or not it was paid so (rules/actions.mjs, freeEquip). */
+  "first-equip-free": "rules/actions.mjs",
   /** CR 509.1b: "Target creature can't be blocked this turn" (Rogue's Passage), "creatures with power 2 or less can't be
       blocked". keywords/combat.mjs, as each blocker is checked. */
   "cant-be-blocked": "keywords/combat.mjs",
@@ -149,6 +168,17 @@ export const STATIC_RULES = Object.freeze({
   /** "You may cast this spell as though it had flash if it targets a commander" (Timely Ward; library load L2): the card's own,
       `targeting` what one of its targets must be, its targets then chosen as it is offered. rules/actions.mjs, flashAims. */
   "flash-if-targets": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash if you pay {2} more to cast it" (Harbinger of the Tides; card load 1128
+      W1-S02; CR 601.3, 601.2f): the card's own, `amount` the mana added, paid only by a cast at a time only it allows.
+      rules/actions.mjs, flashForMore. */
+  "flash-for-more": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash" (Necromancy; rules wave RW-6, ROB-597; CR 702.8a by permission): the card's
+      own, wherever it is cast from. flashGranted, below. */
+  "this-as-though-flash": "rules/statics.mjs",
+  /** "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the
+      beginning of the next cleanup step" (Necromancy; rules wave RW-6, ROB-597; CR 307.1, 514.3a, 603.7): the card's own, read
+      as the spell becomes a permanent. rules/stack.mjs. */
+  "cleanup-sacrifice-unless-sorcery-time": "rules/stack.mjs",
   /** "This token crews Vehicles as though its power were 2 greater" (Shorikai's Pilot): `amount` added as it crews.
       rules/actions.mjs, crewChoices. */
   "crews-with-more": "rules/actions.mjs",
@@ -215,6 +245,18 @@ export const STATIC_RULES = Object.freeze({
       says nothing). triggerRemovalBlocked, read where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) or
       exiled (moveZone, moveZoneAll) while a triggered ability of its controller's is resolving -- one of an opponent's still can. */
   "triggers-cant-remove": "script/effects/zones.mjs",
+  /** "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents" (Tamiyo, Collector of
+      Tales; ROB-587, CR 101.2, 701.9, 701.21): `how` the ways ("discard", "sacrifice"), from its controller's side.
+      opponentCantCause, read where a player would discard or sacrifice as an effect resolves (script/effects/asking.mjs, the
+      discard and sacrifice effects and an "unless" payment; script/effects/zones.mjs, sacrificeOne). */
+  "opponents-cant-cause": "script/effects/asking.mjs",
+  /** "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest
+      into your graveyard" (Underrealm Lich; ROB-602, CR 614.1a, 614.11, 121.6): `affects` the players whose draws it replaces,
+      from its controller's side, `instead` what is done in each one's place -- `{look, put, rest}`, the top `look` cards seen,
+      `put` of them, the drawing player's choice, into their hand, the rest into `rest` -- and `optional`, a "you may instead".
+      drawReplacements, read as each single draw is made: an effect's (script/resolution.mjs; effects/asking.mjs, replacedDraw)
+      and the draw step's (rules/turn.mjs, "replaced-draw"). */
+  "draw-replaced": "script/effects/zones.mjs",
   /** "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
       flying are created instead" (Draconic Visitor): `affects` the tokens it replaces, `token` what is made instead.
       tokensCreated (script/effects/permanents.mjs). */
@@ -276,6 +318,10 @@ export const STATIC_RULES = Object.freeze({
   /** A restriction on blocking (CR 509.1b): "This token can't block" (White Sun's Twilight's Mites), "target creature
       can't block this turn" given until end of turn: `affects` what can't. rules/combat.mjs, canBlock. */
   "cant-block": "rules/combat.mjs",
+  /** "You may exert this creature as it attacks" (Glorybringer; CR 701.43d): the permanent's own (`affects` itself), and "if this
+      creature hasn't been exerted this turn" (Combat Celebrant; `notExertedThisTurn`). mayExert, read as attackers are
+      declared, where the attacking player is asked which to exert. rules/combat.mjs. */
+  "exert-as-attacks": "rules/combat.mjs",
   /** "Each creature you control can block an additional creature each combat" (Brave the Sands; CR 509.1a): `affects` the
       creatures that may each block one more attacker, every instance one more (blocksAllowed, below). rules/combat.mjs, as
       blockers are declared. */
@@ -348,6 +394,12 @@ export const STATIC_RULES = Object.freeze({
   /** "If that creature would die this turn, exile it instead" (Essence Burn, Combustion Technique): an effect with a
       duration only (effectUntil), about its `targets`; rules/replacement.mjs, applicable. */
   "exile-if-dies": "rules/replacement.mjs",
+  /** "Exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
+      beginning of the next end step" (Feather, the Redeemed; CR 608.2n, 614.1a, 603.7; card load 1128 W2-S01): an effect with
+      a duration only (effectUntil), about the spell it names (`targets`); rules/stack.mjs, finishTop -- a spell that resolves
+      is exiled instead of put into its owner's graveyard, and returned at the next end step; one countered, or with every
+      target illegal, goes where any spell would. */
+  "exile-as-it-resolves": "rules/stack.mjs",
   /** CR 509.1b: "Slivers can't be blocked except by Slivers", "can't be blocked by creatures with power 2 or less" (`by`, the
       blockers it can't be blocked by), "creatures with power less than this creature's power can't block creatures you
       control" (`byPowerBelowSource`), "this creature can't be blocked by creatures with greater power" (`byPowerAboveSource`,
@@ -798,6 +850,19 @@ export function triggerRemovalBlocked(state, id, how, context = state.resolving?
 }
 
 /**
+ * "SPELLS AND ABILITIES YOUR OPPONENTS CONTROL CAN'T CAUSE YOU TO DISCARD CARDS OR SACRIFICE PERMANENTS" (Tamiyo, Collector of Tales;
+ * ROB-587, CR 101.2): whether `player` is kept from `how` ("discard" or "sacrifice") by the spell or ability now resolving
+ * (`context`, rules/stack.mjs) -- an `opponents-cant-cause` static of theirs says so, and that spell or ability is another
+ * player's (in a game without teams every other player is an opponent, CR 102.3). Their own spell or ability still can, and so
+ * can a cost they pay as they cast or activate (nothing is resolving then) and a state-based action (none is a spell or ability).
+ */
+export function opponentCantCause(state, player, how, context = state.resolving?.context) {
+  const by = context?.controller;
+  if (by === undefined || by === null || by === player || !state.players[player]) return false;
+  return playerStatics(state, "opponents-cant-cause", player).some(({ability}) => [].concat(ability.how ?? ["discard", "sacrifice"]).includes(how));
+}
+
+/**
  * "EACH OPPONENT CAN'T DRAW MORE THAN ONE CARD EACH TURN" (Narset, Parter of Veils; CR 121.2b, 101.2): whether `player` may not
  * draw `count` more cards now -- a `cant-draw-more-than-one` static's `affects` names them, from its controller's side, and
  * this turn's draws (state/index.mjs, recordDraw: those before the static was there among them, its ruling) and these would
@@ -838,6 +903,26 @@ export function drawsMore(state, player) {
       if (ability.exceptFirstInDrawStep === true && first) continue;
       if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
         found.push({key: `${holderId}:${ability.id}`, count: ability.count});
+    }
+  }
+  return found;
+}
+
+/**
+ * A DRAW REPLACED BY WHAT ITS PLAYER IS ASKED (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6): each `draw-replaced`
+ * static whose `affects` names `player`, "you" its controller -- `{key, source, controller, ability}` -- for one draw. Each
+ * card drawn is its own draw (CR 121.2), so each is replaced, or not, as it is made; a player who has left draws nothing.
+ */
+export function drawReplacements(state, player) {
+  if (!state.players[player] || state.players[player].lost) return [];
+  const found = [];
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "draw-replaced") continue;
+      if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
+        found.push({key: `${holderId}:${ability.id}`, source: holderId, controller: holder.controller, ability});
     }
   }
   return found;
@@ -1360,6 +1445,8 @@ export function untapsDuringOthers(state, id) {
 export function flashGranted(state, player, id) {
   const object = state.objects[id];
   if (!object) return false;
+  /* "You may cast this spell as though it had flash" (Necromancy; rules wave RW-6, ROB-597): the card's own permission. */
+  if ((object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "this-as-though-flash")) return true;
   /* Or an effect with a duration, for the players it names: "Until your next turn, you may cast sorcery spells as though they
      had flash" (Teferi, Time Raveler's +1; effects/permanents.mjs, effectUntil's `players`). */
   if ((state.effects ?? []).some((effect) => effect.rule === "cast-as-though-flash" && (effect.players ?? []).includes(player)
@@ -1455,6 +1542,13 @@ export function costReduction(state, player, cardId, targets = null) {
       total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
     }
   }
+  /* A RESOLVED EFFECT'S (Ral, Leyline Prodigy's +1: "until your next turn, instant and sorcery spells you cast cost {1} less";
+     CR 601.2f, 611.2a): its player's spells the selector fits, for as long as it lasts (script/effects/permanents.mjs, effectUntil). */
+  for (const effect of state.effects ?? []) {
+    if (effect.rule !== "spells-cost-less" || !(effect.players ?? []).includes(player)) continue;
+    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: player, source: null})) continue;
+    total += effect.amount ?? 1;
+  }
   for (const ability of object.abilities ?? []) {
     if (ability.kind !== "static" || ability.rule !== "this-costs-less") continue;
     /* "This spell costs {3} less to cast if it targets a tapped creature" (Magnificent End): only for targets that fit. */
@@ -1501,6 +1595,8 @@ export function equipCostReduction(state, player, targets) {
     for (const ability of abilitiesOf(state, holderId)) {
       if (ability.kind !== "static" || ability.rule !== "equip-costs-less") continue;
       const context = {controller: player, source: holderId};
+      /* At a Class level (Fighter Class's level 2, CR 716.2a; ROB-590's card): had only once the Class is that level. */
+      if (!conditionHolds(state, ability.condition, context)) continue;
       if (targetsFit(state, ability.affects, targets, context)) total += amountOf(state, ability.amount ?? 0, context);
     }
   }

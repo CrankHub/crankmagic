@@ -236,7 +236,8 @@ async function adminRead(path, url, env, now) {
   return reply(404,{error:'No such administration endpoint.'});
 }
 
-/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}. */
+/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}, and for the new table's id
+   (newTableId), whose match is dealt from it: a suite that needs one game every run names it (ROB-538). */
 export async function handle(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const ms = () => deps.now ?? Date.now();
@@ -282,7 +283,7 @@ export async function handle(request, env, deps = {}) {
     const origin = request.headers.get("origin");
     if (method !== "GET" && !fromTheApp(request, url, "play")) return reply(403, {error: "That request did not come from CrankMagic."});
     if (request.headers.get("upgrade") === "websocket" && origin !== url.origin) return reply(403, {error: "That request did not come from CrankMagic."});
-    return tables(request, env, who, {fetchImpl: deps.fetchImpl, invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
+    return tables(request, env, who, {fetchImpl: deps.fetchImpl, ...(deps.newTableId ? {newId: deps.newTableId} : {}), invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
   }
   /* FEEDBACK (the feedback loop, PR 1; cloud/feedback.mjs): any signed-in person, from the app's own sheet. The reporter
      is who Access named, never a name in the report; a screenshot is not kept until R2 is on. */
@@ -540,7 +541,11 @@ export async function serve(request, env, options = {}, log = console) {
   try {response = await handle(request, env, options);}
   catch (error) {
     failure = error;
-    response = reply(500, {error: "The cloud library had a problem, and nothing was changed. Try again in a moment."});
+    /* Whose problem it was, in the words of what the person was using (ROB-575): a table's call that threw -- its object reset
+       or out of CPU, or the rules engine -- is the table's, never "the cloud library". */
+    const table = new URL(request.url).pathname.startsWith("/api/tables");
+    response = reply(500, {error: table ? "The game table had a problem, and nothing was changed. Try again in a moment."
+      : "The cloud library had a problem, and nothing was changed. Try again in a moment."});
   }
   const line = opsLine(request, response.status, failure);
   if (line) log[line.status >= 500 ? "error" : "log"](line);

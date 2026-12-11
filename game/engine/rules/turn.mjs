@@ -41,19 +41,23 @@ import {attackers, blockers, combatDamage, endCombat} from "./combat.mjs";
 import {combatNeedsFirstStrike} from "../keywords/combat.mjs";
 import {checkStateBasedActions, gameOver, finishCommanderReplacement, legendChoice, finishLegendRule, finishDestructionChoice} from "./sba.mjs";
 import {destructionChoice, dredgers, dredgeInstead, dredgeWords} from "../script/effects/zones.mjs";
+import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "../script/effects/zones.mjs";
 import {commanderChoice} from "./commander.mjs";
 import {damageOrderChoice, graveyardBound, placeReplacedCounters} from "./replacement.mjs";
 import {mulliganChoice, resolveMulligan} from "./mulligan.mjs";
 import {answerResolution, answerDeparted, resolutionChoice, runResolution} from "../script/resolution.mjs";
 import {finishResolving} from "./stack.mjs";
 import {priorityOrder} from "./priority.mjs";
-import {playerRuleChanged, untapsDuringOthers, ruleChanged, drawForbidden, emptyDrawWins, playerStatics} from "./statics.mjs";
+import {playerRuleChanged, untapsDuringOthers, ruleChanged, drawForbidden, emptyDrawWins, playerStatics, drawsMore} from "./statics.mjs";
 import {emptyRestricted, colorlessPool} from "./restricted-mana.mjs";
+import {lastingRestricted} from "./restricted-mana.mjs";
 import {endCopies, phaseIn, endControlChange, nextRecord} from "../script/effects/permanents.mjs";
 import {untapOne, winGame} from "../script/effects/resources.mjs";
 import {runEffect} from "../script/effects/index.mjs";
 import {askEntering, enteringChoice, resolveEnteringChoice} from "./entering.mjs";
-import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted} from "./trigger.mjs";
+import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted, revealChoice, resolveReveal} from "./trigger.mjs";
+/* A trigger's division (ROB-598). */
+import {triggerDividing, resolveTriggerDivision} from "./trigger.mjs";
 import {chooseTargetsChoice, resolveChooseTargets, castCostChoice, resolveCastCost} from "./actions.mjs";
 import {deriving} from "./layers.mjs";
 
@@ -187,7 +191,7 @@ function untap(state, events) {
   if ((state.phasedOut ?? []).length) phaseIn(state, state.activePlayer);
   for (const id of state.zones.battlefield) {
     const o = state.objects[id];
-    /* Exerted (Arena of Glory; CR 701.43a): it doesn't untap during its exerting player's next untap step -- this one, used up
+    /* Exerted (Arena of Glory; Glorybringer as it attacks, rules/combat.mjs; CR 701.43a): it doesn't untap during its exerting player's next untap step -- this one, used up
        whether or not it is tapped. */
     if (o.exerted === state.activePlayer) { delete o.exerted; continue; }
     /* "They don't untap during their controller's next untap step" (Tamiyo, Field Researcher; CR 502.3; effects/resources.mjs, tap's
@@ -205,10 +209,32 @@ function untap(state, events) {
 /* CR 121.1 and 104.3c. A draw takes the top card of the library. Drawing from an empty library does
    not throw and does not lose the game here: the player is marked, and state-based actions turn the
    mark into a loss in 1.5. Throwing would make an ordinary, legal game position into a crash. */
-export function draw(state, player, events) {
+/* Whether the draw step's draw of `player`'s is replaced (ROB-602): asked, or done at once with nothing to look at. */
+function stepDrawReplaced(state, player, events) {
+  if (state.awaiting) return false;
+  const ways = drawReplacedWays(state, player);
+  if (!ways.length) return false;
+  const next = beginReplacedDraw(state, player, ways, events);
+  if (next) state.awaiting = {kind: "replaced-draw", ...next};
+  return true;
+}
+export function draw(state, player, events, replaced = []) {
   /* A draw the player can't make (Narset, Parter of Veils: one drawn already this turn; rules/statics.mjs) is not made --
      nor is it a draw from an empty library (CR 101.2, 121.2b). */
   if (drawForbidden(state, player)) return null;
+  /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): the draw held for its player's answer, as the
+     beat holds it (`replaced-draw`; script/effects/zones.mjs, beginReplacedDraw) -- one at a time: a second draw while a
+     question is open is drawn. */
+  if (stepDrawReplaced(state, player, events)) return null;
+  /* "IF YOU WOULD DRAW A CARD, DRAW TWO CARDS INSTEAD" (Thought Reflection; ROB-629; CR 614.11a, 614.5): the draw step's draw
+     is replaced as an effect's is (script/effects/zones.mjs, drawOne) -- each `draws-more` not yet applied to this draw makes
+     it that many, each of them a draw the others may still replace. Teferi's Ageless Insight's `exceptFirstInDrawStep` is
+     read by drawsMore itself, so the step's first card stays one card for it. */
+  const more = drawsMore(state, player).find((m) => !replaced.includes(m.key));
+  if (more) {
+    for (let i = 0; i < more.count; i += 1) draw(state, player, events, [...replaced, more.key]);
+    return null;
+  }
   const library = cardsIn(state, "library", player);
   if (library.length === 0) {
     /* "You win the game instead" (Laboratory Maniac; CR 614.11, 121.6a): replaced, and no draw from an empty library
@@ -287,7 +313,11 @@ function emptyManaPools(state, events) {
       continue;
     }
     /* And the mana that could be spent only on some things (rules/restricted-mana.mjs). */
+    /* All but what lasts until end of turn (Klauth, Unrivaled Ancient; ROB-604; CR 500.4): kept as each step of its turn ends but
+       the cleanup step, in which "until end of turn" ends (CR 514.2). */
+    const lastingTurn = lastingRestricted(player, state.phase === "CLEANUP" ? null : state.turn);
     emptyRestricted(player, redKept ? ["R"] : []);
+    if (lastingTurn.length) player.restrictedMana = [...(player.restrictedMana ?? []), ...lastingTurn];
     const had = Object.fromEntries(Object.entries(player.manaPool).map(([color, n]) => [color, n - (kept[color] ?? 0)]));
     const total = Object.values(had).reduce((a, b) => a + b, 0);
     if (total === 0) continue;
@@ -367,6 +397,8 @@ function choiceFor(state) {
   /* CR 616.1: which effect replaces a creature's destruction by lethal damage, when several would (rules/sba.mjs). */
   if (awaiting.kind === "destruction-replacement") return destructionChoice(state, awaiting);
   if (awaiting.kind === "order-triggers") return triggerChoice(state, awaiting);
+  /* Miracle's reveal, as the card is drawn (CR 702.94a; rules/trigger.mjs). */
+  if (awaiting.kind === "reveal-miracle") return revealChoice(state, awaiting);
   if (awaiting.kind === "trigger-targets") return triggerTargetsChoice(state, awaiting);
   /* A counted target ("up to two target creatures"), a trigger's or an offer's (CR 601.2c; script/bind.mjs). */
   if (awaiting.kind === "choose-targets") return awaiting.stackId !== undefined ? triggerCountedChoice(state, awaiting) : chooseTargetsChoice(state, awaiting);
@@ -375,6 +407,8 @@ function choiceFor(state) {
   if (awaiting.kind === "choose-cost") return castCostChoice(state, awaiting);
   if (awaiting.kind === "entering-choice") return enteringChoice(state, awaiting);
   if (awaiting.kind === "declare-attackers") return attackers.choice(state, awaiting);
+  /* Which attackers are exerted as they attack (CR 701.43d; Glorybringer, rules/combat.mjs). */
+  if (awaiting.kind === "exert-attackers") return attackers.exertChoice(state, awaiting);
   if (awaiting.kind === "attack-tax") return attackers.taxChoice(state, awaiting);
   if (awaiting.kind === "declare-blockers") return blockers.choice(state, awaiting);
   if (awaiting.kind === "block-tax") return blockers.taxChoice(state, awaiting);
@@ -384,6 +418,8 @@ function choiceFor(state) {
   /* The held draw (item 13): one thing to do, and nothing else happens until it is done. */
   if (awaiting.kind === "draw-card")
     return {id: `draw:${state.turn}`, title: "Draw a card", kind: "draw", mode: "one", min: 1, max: 1, options: [{index: 0, label: "Draw a card"}]};
+  /* A draw replaced by a choice (ROB-602; Underrealm Lich; script/effects/zones.mjs). */
+  if (awaiting.kind === "replaced-draw") return replacedDrawQuestion(state, awaiting);
   /* The draw step's draw, or a dredge in its place (CR 702.52a): a question like any other, never the beat's one button. */
   if (awaiting.kind === "dredge-draw")
     return {id: `dredge-draw:${state.turn}`, title: "Your draw step: draw a card, or dredge instead", mode: "one", min: 1, max: 1,
@@ -469,8 +505,10 @@ const NO_CANCEL = {
   "mulligan-bottom": "Your mulligan can't be canceled: choose the cards to put on the bottom of your library.",
   "discard-to-hand-size": "Discarding to your maximum hand size can't be canceled (CR 514.1): choose the cards to discard.",
   "order-triggers": "Your triggers need an order to go on the stack (CR 603.3b): put them in order.",
+  "reveal-miracle": "The card is drawn either way: reveal it for its miracle, or don't reveal it, to go on (CR 702.94a).",
   "draw-card": "Your draw can't be canceled: draw a card to go on.",
   "dredge-draw": "Your draw can't be canceled: draw a card, or dredge instead.",
+  "replaced-draw": "Your draw is replaced, and that can't be canceled: choose how.",
   "assign-combat-damage": "Combat damage can't be canceled: assign it to go on.",
   "order-damage": "Combat damage can't be canceled: choose the order to go on.",
   "legend-rule": "The legend rule can't be canceled (CR 704.5j): choose the legend to keep.",
@@ -584,6 +622,19 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     grantStepPriority(state, events);
     return events;
   }
+  if (awaiting.kind === "reveal-miracle") {
+    const events = resolveReveal(state, awaiting, indices);
+    grantStepPriority(state, events);
+    return events;
+  }
+  /* A trigger's total divided among its targets, announced with an amount for each (Dragonlord Atarka; ROB-598; rules/trigger.mjs). */
+  if (awaiting.kind === "trigger-targets" && triggerDividing(state, awaiting)) {
+    const events = resolveTriggerDivision(state, awaiting, amounts);
+    collectTriggers(state, events);
+    const after = [];
+    grantStepPriority(state, after);
+    return [...events, ...after];
+  }
   if (awaiting.kind === "trigger-targets") {
     const events = resolveTriggerTargets(state, awaiting, indices, rng);
     /* What the trigger is now aimed at triggers at once (ward), even while another trigger still asks for its targets
@@ -614,6 +665,12 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
   }
   if (awaiting.kind === "declare-attackers") {
     const events = attackers.resolve(state, awaiting, indices);
+    grantStepPriority(state, events);
+    return events;
+  }
+  /* Which attackers are exerted, chosen by the attacking player (CR 701.43d); then the attack goes on to be paid for and declared. */
+  if (awaiting.kind === "exert-attackers") {
+    const events = attackers.exert(state, awaiting, indices);
     grantStepPriority(state, events);
     return events;
   }
@@ -655,6 +712,14 @@ export function resolveAwaiting(state, indices, amounts = null, rng = null, extr
     if (index === 0) draw(state, awaiting.player, events);
     else dredgeInstead(state, awaiting.player, could[index - 1].id, events);
     grantStepPriority(state, events);
+    return events;
+  }
+  /* A draw replaced (ROB-602; Underrealm Lich): which way, then what it asks; done, and the step's priority given. */
+  if (awaiting.kind === "replaced-draw") {
+    const events = [];
+    const next = answerReplacedDraw(state, awaiting, indices, events);
+    state.awaiting = next ? {kind: "replaced-draw", ...next} : null;
+    if (!next) grantStepPriority(state, events);
     return events;
   }
   if (awaiting.kind === "assign-combat-damage") {
@@ -746,6 +811,10 @@ function arrive(state, events) {
     /* DREDGE (CR 702.52a; Life from the Loam, wave 4c k2): a dredge card in their graveyard could replace that draw --
        whether, and with which, is theirs to choose (CR 616.1), asked as the draw is made, and the draw held for it as the
        beat holds it (script/effects/zones.mjs, dredgers). */
+    /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 616.1): asked as the draw is made (draw, above), a
+       dredge among its ways -- so not the dredge's question of "draw, or dredge", which a draw that must be replaced isn't. */
+    if (drawReplacedWays(state, state.activePlayer).length) draw(state, state.activePlayer, events);
+    else
     if (dredgers(state, state.activePlayer).length) state.awaiting = {kind: "dredge-draw", player: state.activePlayer};
     else if (state.drawBeat) state.awaiting = {kind: "draw-card", player: state.activePlayer};
     else draw(state, state.activePlayer, events);
@@ -761,6 +830,8 @@ function arrive(state, events) {
      `open` returns false when there is nothing to decide, and the step just proceeds. */
   /* "If it's the first combat phase of the turn" (Genji Glove): each combat phase counted as it begins. */
   if (state.phase === "COMBAT_BEGIN") state.combatsThisTurn = (state.combatsThisTurn ?? 0) + 1;
+  /* "After the second main phase this turn" (World at War; CR 505.1, 500.8): each main phase counted as it begins. */
+  if (state.phase === "MAIN1" || state.phase === "MAIN2") state.mainsThisTurn = (state.mainsThisTurn ?? 0) + 1;
   if (state.phase === "COMBAT_DECLARE_ATTACKERS") attackers.open(state);
   if (state.phase === "COMBAT_DECLARE_BLOCKERS") blockers.open(state);
   /* CR 510.4: the first-strike step deals its own damage, and then the regular step deals the rest.
@@ -965,6 +1036,10 @@ export function advance(state) {
        effect lets somebody play a land on another player's turn: resetting only the active
        player's would carry that use forward and deny them their own land drop. */
     for (const player of state.players) player.landsPlayed = 0;
+    /* What each player cast in the turn that ended, kept as the turn changes: "if no spells were cast last turn" and "if a
+       player cast two or more spells last turn" (Duskwatch Recruiter // Krallenhorde Howler, the werewolves' transform; card
+       load 1128 W2-S02; script/condition.mjs, spellsCastLastTurn). "Last turn" is the turn before this one, whoever's it was. */
+    state.spellsLastTurn = state.players.map((player) => (player.castThisTurn ?? []).length);
     /* And what each has cast this turn (rules/actions.mjs), counted afresh. */
     for (const player of state.players) if (player.castThisTurn) player.castThisTurn = [];
     /* Phases added to the turn that ended went with it; the combats of this one are counted from none. */
@@ -974,6 +1049,7 @@ export function advance(state) {
     state.stepQueue = [];
     state.resumeAfter = null;
     state.combatsThisTurn = 0;
+    if (state.mainsThisTurn) state.mainsThisTurn = 0;
     if (state.endStepsThisTurn) state.endStepsThisTurn = 0;
     /* And the nonland permanents that left the battlefield (state/index.mjs, recordDeath; void). */
     if (state.nonlandLeftThisTurn) state.nonlandLeftThisTurn = 0;
@@ -1008,6 +1084,9 @@ export function advance(state) {
          damage (effects/resources.mjs), and the times each scried or surveilled (effects/asking.mjs): script/amount.mjs. */
       if (player.diedThisTurn) player.diedThisTurn = 0;
       if (player.noncombatDamagedThisTurn) player.noncombatDamagedThisTurn = false;
+      /* And whether a creature or planeswalker each controlled was dealt excess damage (effects/resources.mjs, recordExcess;
+         Rith, Liberated Primeval, CR 120.4a). */
+      if (player.excessDamagedThisTurn) player.excessDamagedThisTurn = false;
       if (player.scriedThisTurn) player.scriedThisTurn = 0;
       /* And the nontoken permanents each sacrificed (script/effects/zones.mjs, sacrificeOne; Evendo Brushrazer). */
       if (player.sacrificedNontokenThisTurn) player.sacrificedNontokenThisTurn = 0;

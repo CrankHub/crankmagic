@@ -53,6 +53,10 @@ export const KEYWORD_FAMILIES = Object.freeze({
       of times as it is cast, and a copy for each time -- an additional cost and a triggered ability of the spell (cards/
       index.mjs, rules/actions.mjs; Lose Focus, Train E). */
   cast: Object.freeze(["Storm", "Replicate"]),
+  /** What is added to a spell as it is cast: Splice onto Arcane (CR 702.47a; Desperate Ritual), from its owner's hand as an Arcane
+      spell is cast -- revealed, its splice cost paid besides, and its effects added to that spell's (cards/index.mjs,
+      rules/actions.mjs, rules/stack.mjs). */
+  spliced: Object.freeze(["Splice"]),
   /** How a spell may be paid for: Convoke (CR 702.51a), each creature its caster taps paying {1} or one mana of its color --
       offered beside the cast the pool pays, the creatures picked once it is taken (rules/actions.mjs, rules/mana.mjs).
       Evoke (CR 702.74a), its evoke cost rather than its mana cost -- an alternative cost (rules/actions.mjs) -- and, if it
@@ -98,6 +102,19 @@ export function summoningSick(state, id) {
   const object = state.objects[id];
   if (!object || !typesOf(state, id).includes("Creature")) return false;
   if (keywordsOf(state, id).includes("Haste")) return false;
+  return newToController(state, id);
+}
+
+/**
+ * CR 302.6's test itself, of any permanent: whether its controller has NOT controlled it continuously since their most recent
+ * turn began -- it came under their control (entering, or a change of control: state/index.mjs, controlledSinceTurn) during
+ * that turn or after. Summoning sickness is this test of a creature without haste (above); "activate only if you've controlled
+ * this artifact continuously since the beginning of your most recent turn" (Rocket Launcher; ROB-607) is it of any permanent,
+ * by its words, haste or none (rules/actions.mjs, `sinceTurnBegan`).
+ */
+export function newToController(state, id) {
+  const object = state.objects[id];
+  if (!object) return false;
   const turnBegan = state.players[controllerOf(state, id)]?.turnBegan ?? 0;
   return object.controlledSinceTurn >= turnBegan;
 }

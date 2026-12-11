@@ -284,6 +284,12 @@ function toTarget(selector, targets) {
 /* What a counted selector matches: one selector, or a choice of them, each thing once -- its target players those of the
    spell or ability counting it (`who.targets`). */
 function matching(state, selector, who) {
+  /* "Choose any number of target opponents ... the number of creatures those opponents control" (Call the Coppercoats, strive;
+     card load 1128 W2-S10; CR 601.2c, 608.2h): a counted target of players, counted for each one chosen and still legal --
+     distinct players (CR 115.3), so nothing is counted twice; none chosen, and nothing is counted. */
+  const chosen = Number.isInteger(selector?.controller?.target) ? (who.targets ?? [])[selector.controller.target] : undefined;
+  if (Array.isArray(chosen))
+    return chosen.filter((t) => t?.kind === "player").flatMap((t) => matching(state, {...selector, controller: t.id}, who));
   const {anyOf, ...shared} = toTarget(selector ?? {}, who.targets);
   if (!Array.isArray(anyOf)) return selectMatching(state, shared, who);
   return [...new Set(anyOf.flatMap((one) => selectMatching(state, toTarget({...shared, ...one}, who.targets), who)))];
@@ -709,7 +715,9 @@ export function amountOf(state, value, context = {}) {
   else if ("manaValueOf" in value) {
     const id = objectOf(value.manaValueOf, context);
     /* A transformed permanent's is its front face's (CR 202.3b); a spell's on the stack, with X its chosen value (CR 202.3e). */
-    n = id !== null && valueCostOf(state.objects[id]) ? manaValue(parseManaCost(valueCostOf(state.objects[id])), {x: xOnStack(state, id)}) : 0;
+    n = id !== null && valueCostOf(state.objects[id]) ? manaValue(parseManaCost(valueCostOf(state.objects[id])), {x: xOnStack(state, id)})
+      /* Its own source gone since -- a card its cost discarded (transmute, Muddle the Mixture; CR 608.2h): as it last was. */
+      : id === null && value.manaValueOf === "self" ? context.lastKnown?.manaValue ?? 0 : 0;
   }
   /* "Scry X, where X is the number of times it's been cast from the command zone this game" (Study Hall; CR 903.8): the
      commander a trigger is about, by the key its casts are kept under (rules/commander.mjs) -- taken as it triggered, so

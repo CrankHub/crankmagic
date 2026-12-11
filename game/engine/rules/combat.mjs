@@ -51,12 +51,12 @@
  * file marks damage and destroys nothing.
  */
 
-import {cardsIn, recordUse, shownName, eventCard} from "../state/index.mjs";
+import {cardsIn, recordUse, usesThisTurn, shownName, eventCard} from "../state/index.mjs";
 import {applyReplacements, hitKey, damageChoicesPossible} from "./replacement.mjs";
 import {runFollowUps} from "../script/effects/index.mjs";
 import {powerOf, toughnessOf, typesOf, keywordsOf, controllerOf, abilitiesOf, deriving, subtypesOf, everyCreatureTypeOf, characteristicsOf} from "./layers.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
-import {givePoison, changeLife, infects, addCounters, damagePermanent} from "../script/effects/resources.mjs";
+import {givePoison, changeLife, infects, addCounters, damagePermanent, recordExcess, excessOf} from "../script/effects/resources.mjs";
 import {summoningSick} from "../keywords/timing.mjs";
 import {combatDamageOf, ruleChanged, attackTax, blockTax, goadersOf, mustAttackOf, mustAttackPlaneswalkers, cantAttack as restricted, cantGainLife, lifeGained, attackerCaps, defenderLifted, attacksEachCombat, blocksAllowed} from "./statics.mjs";
 import {paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits} from "./mana.mjs";
@@ -387,8 +387,15 @@ export const attackers = {
     return picked;
   },
 
-  /* The attack made: what it costs paid, then the attackers declared. */
+  /* The attack made: which attackers are exerted, what it costs paid, then the attackers declared. */
   payAndAttack(state, awaiting, picked, events) {
+    /* "YOU MAY EXERT THIS CREATURE AS IT ATTACKS" (Glorybringer, Combat Celebrant; CR 701.43a, 701.43d, 508.1): chosen by the
+       attacking player as the attack is declared -- each attacker that may be exerted, exerted or not, their choice and never
+       the engine's (AGENTS.md, "Decisions inside the game belong to the players"). Asked once; the answer rides on `picked`. */
+    if (picked.some((o) => o.exert === undefined && mayExert(state, o.cardId))) {
+      state.awaiting = {kind: "exert-attackers", player: awaiting.player, picked: picked.map(attackRecord)};
+      return events;
+    }
     /* CR 508.1h-j: what attacking costs (Propaganda), paid now -- from the pool and the player's plain mana sources, as an
        "unless" cost is -- or this is not an attack that can be declared. The attackers are tapped first (508.1f), so none
        of them pays unless it has vigilance. Which mana pays is the player's when the ways to pay differ (CR 508.1i). */
@@ -397,12 +404,30 @@ export const attackers = {
       const units = taxUnits(state, awaiting.player, picked);
       if (units.length < tax) throw new Error(`Those attackers cost {${tax}} to attack with, more than can be paid`);
       if (paymentIsAChoice(units, tax)) {
-        state.awaiting = {kind: "attack-tax", player: awaiting.player, tax, picked: picked.map(({cardId, defenderId, planeswalkerId}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {})}))};
+        state.awaiting = {kind: "attack-tax", player: awaiting.player, tax, picked: picked.map(({cardId, defenderId, planeswalkerId, exert}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {}),
+          /* And whether it is exerted (above), answered before the tax is asked. */
+          ...(exert === true ? {exert: true} : {})}))};
         return events;
       }
       events.push(...payWithUnits(state, awaiting.player, units, units.slice(0, tax).map((_, i) => i), tax));
     }
     return declareAttacks(state, awaiting.player, picked, events);
+  },
+
+  /* The exert question (payAndAttack): which of the attackers that may be exerted are -- none, some or all of them. */
+  exertChoice(state, awaiting) {
+    const options = awaiting.picked.filter((o) => o.exert === undefined && mayExert(state, o.cardId))
+      .map((o, index) => ({index, label: `Exert ${shownName(state.objects[o.cardId])}`, cardId: o.cardId}));
+    return {id: `exert-attackers:${state.turn}:${awaiting.player}`, title: "Exert as it attacks? An exerted creature won't untap during your next untap step",
+      mode: "many", min: 0, max: options.length, options};
+  },
+  /* Answered: those chosen are exerted, the rest are not, and the attack goes on. */
+  exert(state, awaiting, indices) {
+    const choice = attackers.exertChoice(state, awaiting);
+    if (indices.some((i) => !choice.options[i]) || new Set(indices).size !== indices.length) throw new Error("Invalid selection");
+    const chosen = new Set(indices.map((i) => choice.options[i].cardId));
+    const picked = awaiting.picked.map((o) => ({...o, exert: chosen.has(o.cardId)}));
+    return attackers.payAndAttack(state, awaiting, picked, []);
   },
 
   /* The attack tax's question, when the ways to pay it differ: which mana pays. */
@@ -415,6 +440,19 @@ export const attackers = {
     return declareAttacks(state, awaiting.player, awaiting.picked, events);
   },
 };
+
+/* What a declared attack is, kept while the exert question waits: the creature, and whom or what it attacks. */
+const attackRecord = ({cardId, defenderId, planeswalkerId, battleId}) => ({cardId, defenderId, ...(planeswalkerId !== undefined ? {planeswalkerId} : {}),
+  ...(battleId !== undefined ? {battleId} : {})});
+
+/* WHETHER THIS CREATURE MAY BE EXERTED AS IT ATTACKS (Glorybringer, Combat Celebrant; CR 701.43d): a static `exert-as-attacks`
+   of its own, as it now is (rules/layers.mjs: one that has lost its abilities can't). "If this creature hasn't been exerted
+   this turn" (Combat Celebrant; `notExertedThisTurn`): not once it has been, in an earlier combat this turn (declareAttacks
+   counts it). An object can be exerted only on the battlefield (CR 701.43c); an attacker is. */
+export function mayExert(state, id) {
+  return abilitiesOf(state, id).some((a) => a.kind === "static" && a.rule === "exert-as-attacks"
+    && !(a.notExertedThisTurn === true && usesThisTurn(state, id, "exerted") > 0));
+}
 
 /* What can pay an attack tax: the player's pool and plain sources, less the attackers, which are tapped by attacking --
    all but one with vigilance (CR 508.1f, 702.20b). */
@@ -477,6 +515,16 @@ function declareAttacks(state, player, picked, events) {
     events.push(event("GameEventCardTapped", state, {card: cardRef(state, attack.attacker), tapped: true}));
   }
 
+  /* EXERTED AS IT ATTACKS (CR 701.43a; payAndAttack): it won't untap during its controller's next untap step -- the land's
+     exert's term (`exerted`, Arena of Glory; rules/turn.mjs) -- counted for "if this creature hasn't been exerted this turn"
+     (mayExert), and said, for "when you do" (GameEventCardExerted; cards/index.mjs `exerted`, rules/trigger.mjs). */
+  for (const o of picked) {
+    if (o.exert !== true) continue;
+    state.objects[o.cardId].exerted = player;
+    recordUse(state, o.cardId, "exerted");
+    events.push(event("GameEventCardExerted", state, {card: cardRef(state, o.cardId), player: {playerId: player}}));
+  }
+
   events.push(event("GameEventAttackersDeclared", state, {
     player: {playerId: player, name: state.players[player].name},
     attackers: state.combat.attacks.map((a) => ({
@@ -535,6 +583,48 @@ function blockRequirements(state, options) {
   return [{by: "attackerId", values: required, least: most, ...(twice.length ? {per: Object.fromEntries(twice.map((id) => [id, 2]))} : {}), why}];
 }
 
+/* "UP TO ONE TARGET CREATURE BLOCKS IT THIS COMBAT IF ABLE" (Fighter Class; rules wave RW-1, ROB-590; CR 509.1c): a requirement
+   on a blocker to block one attacker -- an effect's (effectUntil's `must-block`: its creatures, `blocking` the attackers, and
+   `combat`, this combat alone when it says so). Only a block this declaration offers can be required: a tapped creature, or
+   one evasion stops, can't block and is not required to; one whose block would cost mana is not required to pay it. Of the
+   rest, the most that can be obeyed at once without breaking a restriction is how many must be (509.1c): each blocker blocks
+   as many attackers as it may (509.1a), a menace attacker has another creature to block it beside (702.111b), and one that
+   can't be blocked by more than one creature by one alone. Which, when not all can be, is the player's. Said in the record's
+   `requires` by each option's own index, with what to do instead; a menace attacker's second blocker, when every one must be
+   obeyed, by `attackerId` with `per` (blockRequirements' form). */
+const PAIRS_MOST = 12;
+function blockerRequirements(state, options) {
+  const owed = (state.effects ?? []).filter((e) => e.rule === "must-block" && (e.combat === undefined || e.combat === (state.combatsThisTurn ?? 0)));
+  const pairs = options.filter((o) => owed.some((e) => (e.affects?.ids ?? []).includes(o.cardId) && (e.blocking ?? []).includes(o.attackerId))
+    && blockTax(state, [o]) === 0).slice(0, PAIRS_MOST);
+  const obeyable = (chosen) => {
+    const uses = new Map(), on = new Map();
+    for (const o of chosen) { uses.set(o.cardId, (uses.get(o.cardId) ?? 0) + 1); on.set(o.attackerId, [...(on.get(o.attackerId) ?? []), o.cardId]); }
+    if ([...uses].some(([id, n]) => n > blocksAllowed(state, id))) return false;
+    for (const [attacker, blockers] of on) {
+      if (blockers.length > 1 && ruleChanged(state, "blocked-by-one-at-most", attacker)) return false;
+      /* Menace (CR 702.111b): a second creature that could still block it, beside the required one. */
+      if (hasNow(state, attacker, "Menace") && blockers.length < 2 && (ruleChanged(state, "blocked-by-one-at-most", attacker)
+        || !options.some((o) => o.attackerId === attacker && !blockers.includes(o.cardId) && (uses.get(o.cardId) ?? 0) < blocksAllowed(state, o.cardId)))) return false;
+    }
+    return true;
+  };
+  let most = 0;
+  for (let mask = 1; mask < 1 << pairs.length; mask += 1) {
+    const chosen = pairs.filter((_, i) => mask & (1 << i));
+    if (chosen.length > most && obeyable(chosen)) most = chosen.length;
+  }
+  if (most === 0) return [];
+  const words = pairs.map((o) => `${shownName(state.objects[o.cardId])} must block ${shownName(state.objects[o.attackerId])}`);
+  const why = most === pairs.length
+    ? `${named(words)} if able. Declare ${pairs.length === 1 ? "that block" : "those blocks"}.`
+    : `${named(words)} if able, and ${most === 1 ? "one" : most} of those blocks can be declared at once. Declare ${most === 1 ? "one of them" : `${most} of them`}.`;
+  const menace = most === pairs.length ? [...new Set(pairs.map((o) => o.attackerId))].filter((id) => hasNow(state, id, "Menace")) : [];
+  return [{by: "index", values: pairs.map((o) => o.index), least: most, why},
+    ...menace.map((id) => ({by: "attackerId", values: [id], least: 1, per: {[id]: 2},
+      why: `${shownName(state.objects[id])} has menace and must be blocked by two or more creatures. Declare a second blocker for it.`}))];
+}
+
 export const blockers = {
   /* `after`: a defending player who left the game while asked (rules/turn.mjs, goOnWithout) -- the next one is asked. */
   open(state, after = null) {
@@ -579,7 +669,7 @@ export const blockers = {
     const many = [...allowed.values()].some((n) => n > 1);
     const capped = one.length ? {by: "attackerId", most: Object.fromEntries(one.map((id) => [id, 1])), why: Object.fromEntries(one.map((id) => [id, oneBlockerWords(state, id)]))}
       : many ? {by: "cardId", most: Object.fromEntries(allowed), why: Object.fromEntries([...allowed].map(([id, n]) => [id, blockLimitWords(state, id, n)]))} : null;
-    const requires = blockRequirements(state, options);
+    const requires = [...blockRequirements(state, options), ...blockerRequirements(state, options)];
     /* WHAT BLOCKING COSTS (Archangel of Tithes; CR 509.1d, 509.1f): each option's tax, and every unit of mana the player could pay
        with, said in the record as an attack tax's are (taxBudget) -- so every answerer declares only what can be paid for. */
     const taxes = options.map((o) => blockTax(state, [o]));
@@ -604,6 +694,8 @@ export const blockers = {
         ...(hasNow(state, attacker, "Flying") ? ["Flying: needs flying or reach"] : []),
         ...(hasNow(state, attacker, "Shadow") ? ["Shadow: needs shadow"] : []),
         ...(hasNow(state, attacker, "Fear") ? ["Fear: needs a black or artifact creature"] : []),
+        /* Intimidate (CR 702.13b; Mikaeus, the Unhallowed, card load 1128 W2-S01). */
+        ...(hasNow(state, attacker, "Intimidate") ? ["Intimidate: needs an artifact creature or one that shares a color"] : []),
         ...(hasNow(state, attacker, "Skulk") ? ["Skulk: can't be blocked by a creature with greater power"] : []),
         ...(ruleChanged(state, "cant-be-blocked", attacker) ? ["Can't be blocked"] : []),
         ...(ruleChanged(state, "blocked-by-one-at-most", attacker) ? ["At most one blocker"] : []),
@@ -682,10 +774,12 @@ export const blockers = {
     }
     /* "Must be blocked if able" (CR 509.1c): as many of them blocked as can be at once -- each by as many as it needs. */
     for (const need of choice.requires ?? []) {
-      const met = need.values.filter((id) => (bySeat.get(id) ?? []).length >= (need.per?.[id] ?? 1)).length;
+      /* A blocker's requirement names an option (`by: "index"`; ROB-590): that very block among those declared. */
+      const blocksOf = (id) => (need.by === "index" ? picked.filter((o) => o.index === id).map((o) => o.cardId) : bySeat.get(id) ?? []);
+      const met = need.values.filter((id) => blocksOf(id).length >= (need.per?.[id] ?? 1)).length;
       if (met < need.least) {
         reasons.push(need.why);
-        for (const id of need.values.filter(id => (bySeat.get(id) ?? []).length < (need.per?.[id] ?? 1))) add(id, need.why);
+        for (const id of need.values.filter(id => blocksOf(id).length < (need.per?.[id] ?? 1))) add(need.by === "index" ? choice.options[id].attackerId : id, need.why);
       }
     }
     /* What these blocks cost (Archangel of Tithes; CR 509.1d): more than the player can pay, and they cannot be declared. */
@@ -945,7 +1039,7 @@ export const combatDamage = {
       const infect = infects(state, hit.source);
       if (hit.toPlayer !== undefined && hit.toPlayer !== null) {
         events.push(event("GameEventPlayerDamaged", state, {
-          source: cardRef(state, hit.source),
+          source: {...cardRef(state, hit.source), controller: controllerOf(state, hit.source)},
           target: {playerId: hit.toPlayer, name: state.players[hit.toPlayer].name},
           amount: hit.amount, combat: true, infect,
         }));
@@ -993,12 +1087,16 @@ export const combatDamage = {
         const toxic = abilitiesOf(state, hit.source).filter((a) => a.kind === "static" && a.rule === "toxic").reduce((n, a) => n + (a.amount ?? 0), 0);
         if (toxic > 0) events.push(...givePoison(state, hit.toPlayer, toxic, putter));
       } else {
+        /* Excess damage to a creature or planeswalker, kept for the turn on its controller (Rith, Liberated Primeval; CR 120.4a,
+           120.10; effects/resources.mjs, recordExcess): read before it is dealt, as a spell's is -- all of this step's combat
+           damage is dealt at once (CR 510.2), so what one hit marked counts toward lethal for the next to the same creature. */
+        recordExcess(state, hit.toCard, excessOf(state, hit.toCard, hit.amount, state.objects[hit.source] ? hit.source : null));
         damagePermanent(state, hit.toCard, hit.amount, events, {infect, by: state.objects[hit.source] ? controllerOf(state, hit.source) : null});
         /* CR 704.5h: the mark that makes state-based actions destroy it whatever its toughness. */
         markDeathtouch(state, hit.source, hit.toCard);
         /* Combat damage, as damage to a player says (Grateful Apparition's "to a player or planeswalker", rules/trigger.mjs). */
         events.push(event("GameEventCardDamaged", state, {
-          card: cardRef(state, hit.toCard), source: cardRef(state, hit.source), amount: hit.amount, combat: true,
+          card: cardRef(state, hit.toCard), source: {...cardRef(state, hit.source), controller: controllerOf(state, hit.source)}, amount: hit.amount, combat: true,
         }));
       }
 

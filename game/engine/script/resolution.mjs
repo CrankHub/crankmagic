@@ -25,6 +25,7 @@ import {ASKING, commandersGoingHome} from "./effects/asking.mjs";
 import {damageQuestion, addCounters, counterQuestion} from "./effects/resources.mjs";
 import {controllerOf} from "../rules/layers.mjs";
 import {destructionQuestion, drawQuestion, dredgers, singleDraws} from "./effects/zones.mjs";
+import {drawReplacedWays} from "./effects/zones.mjs";
 import {tokenQuestion} from "./effects/permanents.mjs";
 import {bindEffect} from "./bind.mjs";
 import {countEffect, amountOf} from "./amount.mjs";
@@ -59,10 +60,15 @@ export function beginResolution(state, effects, context = {}, rng = null) {
       ...(context.paidFor ? {paidFor: context.paidFor} : {}),
       /* How many times its source had transformed as the ability went on the stack (CR 701.27f; rules/stack.mjs). */
       ...(context.sourceTransforms !== undefined ? {sourceTransforms: context.sourceTransforms} : {}),
+      /* The ability resolving, for what it puts onto the battlefield (Kodama of the East Tree; ROB-612; effects/zones.mjs). */
+      ...(context.ability ? {ability: context.ability} : {}),
       /* Its source, gone before it reached the stack, for "this card" (Angelic Destiny; rules/stack.mjs, script/bind.mjs). */
       ...(context.sourceWas !== undefined ? {sourceWas: context.sourceWas} : {}),
       /* What the cost sacrificed, as it last existed ("the sacrificed creature's power"; script/amount.mjs). */
       ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}),
+      /* Its source kicked, as its trigger recorded it (CR 702.33d; rules/stack.mjs): "if this creature was kicked, copy that spell
+         twice instead" (Sea Gate Stormcaller; card load 1128 W1-S02), an effect's own condition. */
+      ...(context.kicked ? {kicked: context.kicked} : {}),
       /* Its targets as they were chosen: what a total was divided among (CR 601.2d; script/amount.mjs, dividedAmong). */
       ...(context.targetsChosen ? {targetsChosen: context.targetsChosen} : {}),
       /* And the division its caster announced, target by target (CR 601.2d; effects/resources.mjs, damageHits' `divided`). */
@@ -115,6 +121,8 @@ export function runResolution(state, rng = null) {
          last was (CR 113.7a): what this resolution remembers of what its effects did. */
       movedWas: resolving.context.movedWas, searched: resolving.context.searched, lastKnown: resolving.context.lastKnown,
       /* "If this is the first time this ability has resolved this turn" (rules/stack.mjs counts them). */
+      /* "If this creature was kicked, copy that spell twice instead" (Sea Gate Stormcaller; rules/stack.mjs). */
+      kicked: resolving.context.kicked,
       resolvedBefore: resolving.context.resolvedBefore, gift: resolving.context.gift})) {
       resolving.queue.shift();
       continue;
@@ -127,6 +135,8 @@ export function runResolution(state, rng = null) {
          (CR 608.2h; rules/stack.mjs). */
       const holds = conditionHolds(state, effect.if, {controller: resolving.context.controller, source: resolving.context.source, about: resolving.context.about, paidFor: resolving.context.paidFor,
         remembered: resolving.context.remembered, targets: resolving.context.targets, cast: resolving.context.cast, rolled: resolving.context.rolled,
+        /* The coin it flipped (Ral, Monsoon Mage; CR 705.2): whether the flip was won or lost, which way it goes. */
+        flipsWon: resolving.context.flipsWon,
         movedWas: resolving.context.movedWas, searched: resolving.context.searched, lastKnown: resolving.context.lastKnown, resolvedBefore: resolving.context.resolvedBefore,
         gift: resolving.context.gift});
       resolving.queue.shift();
@@ -157,7 +167,7 @@ export function runResolution(state, rng = null) {
     if (effect?.effect === "repeatFor" && (effect.effects ?? []).some((inner) => ASKING[inner?.effect] || inner?.effect === "connive")) {
       resolving.queue.shift();
       const before = resolving.context.about;
-      const round = eachOf(state, effect.each, resolving.context).flatMap((about) => [{effect: "__about", about: {...(before ?? {}), ...about}}, ...structuredClone(effect.effects ?? [])]);
+      const round = eachOf(state, effect.each, resolving.context, effect).flatMap((about) => [{effect: "__about", about: {...(before ?? {}), ...about}}, ...structuredClone(effect.effects ?? [])]);
       /* "REPEAT THE FOLLOWING PROCESS X TIMES. EACH OPPONENT LOSES 3 LIFE UNLESS ..." (Torment of Hailfire; CR 608.2c, its
          instructions in order): `times`, counted as it reaches the head (CR 608.2h) -- the whole round, each of what it ranges
          over in turn, that many times over; none, and nothing is done. */
@@ -194,10 +204,25 @@ export function runResolution(state, rng = null) {
         ...(effect.spendOnly ? {spendOnly: effect.spendOnly} : {})};
       continue;
     }
+    /* "ADD FOUR MANA IN ANY COMBINATION OF COLORS. SPEND THIS MANA ONLY TO CAST DRAGON SPELLS" as a spell resolves (Desolation
+       of Smaug; card load 1128 R4, ROB-565; CR 106.1, 106.4): `anyCombination`, that many mana, the color of each its
+       controller's to say mana by mana (effects/asking.mjs, manaColors) -- of the five, or of the colors it lists ("any
+       combination of {U} and/or {R}") -- and what it may pay for (`spendOnly`) carried to the question, so it is restricted
+       mana as a mana ability's is (rules/restricted-mana.mjs). A mana ability's combination is chosen as it is activated
+       (rules/actions.mjs), never here; one of different colors (`distinct`) is refused by the compiler outside a mana ability. */
+    if (effect?.effect === "addMana" && effect.anyCombination !== undefined && effect.mana === undefined && effect.distinct === undefined) {
+      resolving.queue[0] = {effect: "manaColors", count: Number.isInteger(effect.count) ? effect.count : 1,
+        /* And kept until end of turn (Klauth, Unrivaled Ancient, as its attack trigger resolves; ROB-604; CR 106.4, 500.4). */
+        ...(effect.untilEndOfTurn === true ? {untilEndOfTurn: true} : {}),
+        ...(Array.isArray(effect.anyCombination) ? {colors: [...effect.anyCombination]} : {}), ...(effect.spendOnly ? {spendOnly: effect.spendOnly} : {})};
+      continue;
+    }
     /* "LOOK AT TARGET PLAYER'S HAND" (Gitaxian Probe; CR 701.20e): a look at a hand is shown to its looker while they look,
        and asked of them so they may (effects/asking.mjs, handLook). */
     if (effect?.effect === "peekAndReveal" && effect.zone === "hand") {
       resolving.queue[0] = {effect: "handLook", who: effect.who};
+      /* "Look at a card at random in target player's hand" (Urza's Bauble; ROB-609): one card of it, picked by the game's stream. */
+      if (effect.random === true) resolving.queue[0].random = true;
       continue;
     }
     /* "ADD {B} OR {G} FOR EACH PERMANENT DESTROYED THIS WAY" (Culling Ritual; CR 106.1a): one of `colors` for each mana, its
@@ -308,6 +333,11 @@ export function runResolution(state, rng = null) {
        drawn (effects/asking.mjs, orderDraws). */
     else if ((asked = drawQuestion(state, effect, resolving.context, effect?.drawOrders ?? {})))
       resolving.queue[0] = {effect: "orderDraws", draw: effect, answers: effect.drawOrders ?? {}, question: asked};
+    /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): a draw a `draw-replaced` static names a drawing
+       player of -- rewritten, as dredge's is below, into its single draws, each replaced or not as it is made, a dredge among
+       the ways (effects/asking.mjs, replacedDraw). */
+    else if (effect?.effect === "draw" && singleDraws(state, effect, resolving.context).some((player) => drawReplacedWays(state, player).length))
+      resolving.queue.splice(0, 1, ...singleDraws(state, effect, resolving.context).map((player) => ({effect: "replacedDraw", player})));
     /* DREDGE (CR 702.52a; Life from the Loam, wave 4c k2): a draw a dredge card in a drawing player's graveyard could replace --
        each card drawn its own draw (CR 121.2) -- rewritten as it reaches the head into its single draws (effects/zones.mjs,
        singleDraws: Alms Collector's, asked above, among them), each the drawing player's question when a dredge could replace
@@ -430,6 +460,8 @@ function carryOn(state, outcome, rng) {
      its controller chose" (Selective Obliteration) -- each player's own, for a selector's `onlyChosenColor` (script/filter.mjs). */
   if (!Array.isArray(outcome) && typeof outcome.chosenColor === "string" && Number.isInteger(outcome.colorChooser))
     state.resolving.context.chosenColors = {...(state.resolving.context.chosenColors ?? {}), [outcome.colorChooser]: outcome.chosenColor};
+  /* "Choose a nonland card name" (ROB-586, CR 201.3): the name, for the effects after it ("$chosenName", script/chosen.mjs). */
+  if (!Array.isArray(outcome) && typeof outcome.chosenName === "string") state.resolving.context.chosenName = outcome.chosenName;
   /* "Choose an opponent": the player, for the effects after it ("the chosen player", script/bind.mjs; a delayed trigger's
      `player`, effects/permanents.mjs). */
   if (!Array.isArray(outcome) && Number.isInteger(outcome.chosenPlayer)) state.resolving.context.chosenPlayer = outcome.chosenPlayer;
@@ -440,6 +472,8 @@ function carryOn(state, outcome, rng) {
   if (!Array.isArray(outcome) && Number.isInteger(outcome.did)) state.resolving.context.whoDid = [...(state.resolving.context.whoDid ?? []), outcome.did];
   /* A vote's count, by choice (effects/asking.mjs, vote; CR 701.38), for "for each past vote". */
   if (!Array.isArray(outcome) && outcome.votes && typeof outcome.votes === "object") state.resolving.context.votes = {...outcome.votes};
+  /* And its voters, by choice: "for each money vote, choose a permanent owned by the voter" (Expropriate; CR 701.38). */
+  if (!Array.isArray(outcome) && outcome.voters && typeof outcome.voters === "object") state.resolving.context.voters = structuredClone(outcome.voters);
 
   /* The effect that asked is finished. A modal hands back the chosen modes' effects, which go in
      front of whatever was already queued. */
