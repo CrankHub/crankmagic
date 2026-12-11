@@ -96,6 +96,7 @@ reads the 9-30 Master; moving it to the 10-21 library is ROB-186 (Rob's call).
 | Delve with {X}; dice | Delve not offered for an X spell; no die modifiers, no "whenever you roll" trigger | handoff 10-12 |
 | Cards cast face down from exile (Gandalf) | CR 708.4 and unlookable face-down cards (406.4) are not built | #707 |
 | Casts from exile, or with alternative costs | Offered only with the mana already in the pool | #628, #657 |
+| Flashback (Faithless Looting in D6, Sevinne's Reclamation in D8) | **Fixed** (ROB-630, 2026-12-11): a flashback cast is tapped for from untapped lands in a table's new matches (`flashbackTaps`). A flashback cost that taps or sacrifices permanents (Battle Screech, Dread Return) is still offered only once its mana floats: those permanents are picked after the cast is taken. | `tests/engine-flashback-taps.mjs` |
 | {X} cards, or cards with an additional cost, cast by an effect's "pay mana" | Not offered | `asking.mjs`:2143 |
 | "Up to N targets" spells cast free or by an effect | Left out of what may be cast | `actions.mjs`:2053 |
 | Tokens and copies of prepare cards | Never prepared | `attributes.mjs`:23 |
