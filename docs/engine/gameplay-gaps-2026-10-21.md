@@ -145,6 +145,8 @@ reads the 9-30 Master; moving it to the 10-21 library is ROB-186 (Rob's call).
 | Swarm Intelligence | **An ignore.** Its copy is made only while the copied spell is still on the stack; a spell that has left it (countered, or resolved first) is copied by nothing. | Handoff load, Wave 2a, 2026-11-28 (ROB-570) |
 | Beorn's Hospitality | **An ignore.** Its set power and toughness is a lasting `effectUntil` on itself, as a granted static has no layer effect of its own; the numbers are right, the effect is shown as one that lasts. | Handoff load, Wave 2b, 2026-11-28 |
 | Wooded Bastion and the filter lands | **An ignore, older than Wave 2.** A filter land offers only {C} until another land is tapped for the {hybrid} it filters; tap by hand. | Handoff load, Wave 2b, 2026-11-28 |
+| Every flashback card (Self-Reflection, Snapcaster Mage's targets, Think Twice...) | **An ignore, older than this load.** A flashback cast is offered only once its mana is floating; from untapped lands with an empty pool it is not offered, so a player taps by hand first. Self-Reflection is held out of the Chains wave for it. | Chains load, wave 1, 2026-12-09 (ROB-630) |
+| Thought Reflection beside a dredge card (Life from the Loam) | **Untested edge, named.** The draw step asks "draw, or dredge" once, for the step's one draw; chosen to draw, the two draws Thought Reflection makes of it are not each asked again (CR 614.5 would let each be dredged). No deck has both yet. | Chains load, wave 1, 2026-12-09 (ROB-629) |
 | Reiterate (buyback) | **An ignore.** Buyback paid on a spell another rule exiles as it resolves (flashback, rebound): the exile wins, and it does not return to its owner's hand. No card yet has both. | Handoff load, Wave 1, 2026-11-28 (ROB-557) |
 | Desperate Ritual (splice); Twinflame (strive) | **Untested edge, named.** Both add cast-offer fields side by side in `rules/actions.mjs` castOffers; no card has both, and they are not run together. | Handoff load, Wave 1, 2026-11-28 (ROB-557) |
 
@@ -272,5 +274,7 @@ breaking the room's save; Mystic Forge with disguise cards; Song of the Dryads o
 quarter of targets); Canopy Gargantuan's trigger after its source left (ROB-175); Lethal Scheme through Bolas's Citadel
 (ROB-177); the AI choosing nothing on every "up to" (ROB-164); same-named Goblins in a Krenko swarm (ROB-168); X spells
 needing lands tapped by hand (#819 for new matches; ROB-74's payment draft still open).
+
+The draw step's draw replaced by "draw two instead" (Thought Reflection; ROB-629): `rules/turn.mjs` drew the step's card past every `draws-more` static, so only an effect's draw was doubled. Teferi's Ageless Insight and Alhammarret's Archive never showed it, as both leave the step's first card alone. Now the step's draw is replaced as an effect's is.
 
 **Never found:** the card in Luke's game that did one effect and not its "draw two" (ROB-17, ROB-70).

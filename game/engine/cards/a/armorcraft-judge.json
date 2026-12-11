@@ -1,0 +1,50 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Armorcraft Judge",
+    "oracleId": "d7f49243-a96e-499f-b2d7-8e9842432420",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Artificer"
+    ],
+    "manaCost": "{3}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "When this creature enters, draw a card for each creature you control with a +1/+1 counter on it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, draw a card for each creature you control with a +1/+1 counter on it.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "draw",
+          "count": {
+            "count": {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ],
+              "controller": "you",
+              "counters": "+1/+1"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

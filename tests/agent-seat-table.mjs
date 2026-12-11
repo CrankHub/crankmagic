@@ -48,11 +48,12 @@ const [robDeck, aiDeck] = decksFromBackup(backup, ["D6 Krenko Goblins", "D2 Chul
 let clock = Date.parse("2026-10-10T20:00:00Z");
 
 /* The model, stood in for: what it is sent, and what it answers (`answerWith(body)` -> the {indices, why} it says). */
-let sent = [], answerWith = () => ({indices: [0], why: "First."}), status = 200;
+let sent = [], answerWith = () => ({indices: [0], why: "First."}), status = 200, hold = null;
 const fetchImpl = async (url, init = {}) => {
   if (url !== "https://api.anthropic.com/v1/messages") return new Response("no", {status: 404});
   const body = JSON.parse(init.body);
   sent.push(body);
+  if (hold) await hold;  /* a slow model, for section 6: the object takes other events while it waits */
   if (status !== 200) return new Response(JSON.stringify({error: {type: "api_error"}}), {status});
   return new Response(JSON.stringify({id: "msg", type: "message", model: "claude-haiku-5-5", stop_reason: "end_turn",
     content: [{type: "text", text: JSON.stringify(answerWith(body))}], usage: {input_tokens: 900, output_tokens: 40}}), {status: 200});
@@ -189,6 +190,46 @@ const pilotCalls = () => DB.raw.prepare("SELECT email, feature, model, outcome, 
   ok(capped.room.status === "finished" && sent.length === 0 && pilotCalls().length === 0,
     "the host's whole 300 cents spent a minute before the table's clock: the model is not asked, and the seat's own pilot plays to the end");
   DB.raw.prepare("DELETE FROM ai_calls WHERE id = 'day'").run();
+}
+
+/* ---- 6. The lag stamps while the model is asked (ROB-617; cloud/game-room.mjs, wake) ----
+   The object takes another event while one waits on the network. Here the alarm asks the model for the LLM seat's answer,
+   and a ping arrives before the model answers: the pong is the message's, and every view the alarm then sends is still the
+   alarm's, not the ping's. */
+{
+  DB.raw.prepare("DELETE FROM ai_calls").run();
+  sent = []; answerWith = () => ({indices: [0], why: "First."});
+  const {ctx, table, call, made} = await tableWith(OPEN, "llmtablef1");
+  assert.equal(made.status, 201, JSON.stringify(made.json));
+  await call("POST", "/table/deck", ROB, {seatId: 0, deck: robDeck});
+  await call("POST", "/table/deck", ROB, {seatId: 1, deck: aiDeck});
+  await call("POST", "/table/ready", ROB, {ready: true});
+  await call("POST", "/table/start", ROB);
+  clock += 11000;
+  await table.alarm();
+  const rob = person("llmtablef1-rob");
+  let room = await table.table.currentRoom();
+  for (let i = 0; i < 400 && room && room.waitingOn !== "s1"; i += 1) {
+    const view = room.view("s0");
+    if (room.waitingOn === "s0") await room.act("s0", {actionId: randomUUID(), revision: view.revision, ...rob(view.decision, view.state.turn, view)});
+    else await table.alarm();
+    room = await table.table.currentRoom();
+  }
+  eq(room?.waitingOn, "s1", "the LLM seat is being asked");
+  const sock = {frames: [], send(f) {this.frames.push(JSON.parse(f));}, close() {}};
+  ctx.acceptWebSocket(sock, ["s0"]);
+  let release;
+  hold = new Promise((r) => {release = r;});
+  sent = [];
+  const alarm = table.alarm();
+  for (let i = 0; i < 2000 && sent.length === 0; i += 1) await new Promise((r) => setTimeout(r, 1));
+  ok(sent.length > 0, "the alarm is waiting on the model");
+  await table.webSocketMessage(sock, JSON.stringify({type: "ping", id: "mid"}));
+  release(); hold = null;
+  await alarm;
+  const pong = sock.frames.find((f) => f.type === "pong"), views = sock.frames.filter((f) => f.type === "view");
+  eq([pong?.id, pong?.t?.by], ["mid", "message"], "the ping that arrived meanwhile is answered as a message");
+  ok(views.length > 0 && views.every((f) => f.t?.by === "alarm"), `every view the alarm sent after the model answered is the alarm's (${views.map((f) => f.t?.by).join(", ")})`);
 }
 
 console.log(`agent-seat-table: ${checks} checks passed — an AI on Claude is seated only through the AI door, its close calls go to the model on the table's alarm with no person's name, logged under the host on the table's clock and held to the game's cap and the day's, and anything it cannot answer the seat's own pilot does.`);

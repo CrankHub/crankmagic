@@ -236,7 +236,8 @@ async function adminRead(path, url, env, now) {
   return reply(404,{error:'No such administration endpoint.'});
 }
 
-/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}. */
+/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}, and for the new table's id
+   (newTableId), whose match is dealt from it: a suite that needs one game every run names it (ROB-538). */
 export async function handle(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const ms = () => deps.now ?? Date.now();
@@ -282,7 +283,7 @@ export async function handle(request, env, deps = {}) {
     const origin = request.headers.get("origin");
     if (method !== "GET" && !fromTheApp(request, url, "play")) return reply(403, {error: "That request did not come from CrankMagic."});
     if (request.headers.get("upgrade") === "websocket" && origin !== url.origin) return reply(403, {error: "That request did not come from CrankMagic."});
-    return tables(request, env, who, {fetchImpl: deps.fetchImpl, invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
+    return tables(request, env, who, {fetchImpl: deps.fetchImpl, ...(deps.newTableId ? {newId: deps.newTableId} : {}), invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
   }
   /* FEEDBACK (the feedback loop, PR 1; cloud/feedback.mjs): any signed-in person, from the app's own sheet. The reporter
      is who Access named, never a name in the report; a screenshot is not kept until R2 is on. */
