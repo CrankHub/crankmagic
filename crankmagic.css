@@ -1635,6 +1635,8 @@ button.cm-pill:hover{filter:brightness(1.15)}
 .cm-chains-mode .cm-graph-box>.cm-graph,.cm-chains-mode .cm-graph-reach,.cm-chains-mode .cm-graph-legend{display:none!important}
 .cm-chain-host{height:var(--cm-graph-h,550px);min-height:320px}
 .cm-chain-host[hidden]{display:none}
+/* The Library's Chains view (ROB-632): the canvas takes the height the window leaves under the tabs. */
+.cm-lib-chains .cm-chain-host{height:max(520px,calc(100vh - 290px))}
 .cm-chains{position:relative;height:100%;overflow:hidden;font-family:var(--font-body)}
 .cm-chains-bar{position:absolute;z-index:4;top:14px;right:14px;display:flex;align-items:center;gap:8px;padding:6px;border-radius:var(--v-radius);border:1px solid var(--v-line);background:color-mix(in srgb,var(--v-bg) 80%,transparent);backdrop-filter:blur(8px)}
 #matrix-v2 .cm-chains-pick{min-height:32px;max-width:min(360px,52vw);padding:4px 8px;font-size:13px;background:var(--v-panel);color:var(--v-ink);border:1px solid var(--v-line);border-radius:var(--v-radius)}

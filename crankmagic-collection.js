@@ -177,10 +177,11 @@ const TABS=[['library','Library'],['buy','To buy'],['orders','Orders']];
 const tabOf=()=>{const r=C.route();return r.view==='cards'?(r.params.get('tab')||'library'):r.view==='shop'?'buy':'library';},buyTab=()=>tabOf()==='buy';
 const goCards=(tab,extra={})=>C.go('cards',{...extra,tab:tab==='library'?'':tab});
 function tabCounts(){const all=M.projection(C.state);return {library:all.length,buy:all.filter(r=>r.kind==='need').reduce((n,r)=>n+r.quantity,0)+(C.state.groups.find(g=>g.id===M.WANT_LIST)?.entries||[]).reduce((n,r)=>n+r.quantity,0),orders:M.orders(C.state).length};}
-/* THE THREE VIEWS, Rob's words: List (the rows), Sheet (the Master sheet), Table (the tabletop). They sit on the
-   tab row under More, so every view can reach every other. A view a tab does not have is shown disabled and says why. */
-const viewSwitch=(view,tab='library')=>{const has={table:true,sheet:tab==='library',tabletop:tab!=='orders'};const why={sheet:'The sheet reads the library',tabletop:'Orders have one view'};
-  return `<div class="cm-seg cm-view-switch" role="group" aria-label="View">${[['table','List','open-roster'],['sheet','Sheet','open-sheet'],['tabletop','Table','open-tabletop']].map(([id,label,action])=>`<button type="button" aria-pressed="${view===id}"${view===id?'':has[id]?` data-action="${action}"`:` disabled title="${why[id]||''}"`}>${label}</button>`).join('')}</div>`;};
+/* THE FOUR VIEWS, Rob's words: List (the rows), Sheet (the Master sheet), Table (the tabletop), and Chains (Rob,
+   2026-12-11, ROB-632: the chain canvas for a deck). They sit on the tab row under More, so every view can reach every
+   other. A view a tab does not have is shown disabled and says why. */
+const viewSwitch=(view,tab='library')=>{const has={table:true,sheet:tab==='library',tabletop:tab!=='orders',chains:tab==='library'};const why={sheet:'The sheet reads the library',tabletop:'Orders have one view',chains:'Chains read a deck in the library'};
+  return `<div class="cm-seg cm-view-switch" role="group" aria-label="View">${[['table','List','open-roster'],['sheet','Sheet','open-sheet'],['tabletop','Table','open-tabletop'],['chains','Chains','open-chains']].map(([id,label,action])=>`<button type="button" aria-pressed="${view===id}"${view===id?'':has[id]?` data-action="${action}"`:` disabled title="${why[id]||''}"`}>${label}</button>`).join('')}</div>`;};
 /* The head is the same on every tab -- Add cards, Import, one button for the tab's own work,
    More -- and the tabs under it say where you are. The phone's To buy layout keeps the tabs
    and drops the head, as it dropped the head before. */
@@ -299,8 +300,8 @@ const bandPage=(params,tab,shop)=>`<div class="cm-band">${bandRow1(params,tab)}<
   +(params.get('card')?`<div class="cm-actions"><span class="cm-chip cm-scope-chip">Card: ${e((C.card(params.get('card'))||C.catalog.get(params.get('card')))?.name||'Card')}<button type="button" class="cm-chip-x" data-action="clear-scope" data-key="card" aria-label="Remove the Card filter" title="Remove this filter">×</button></span></div>`:'')
   +`<div id="cm-filter-chips"></div>${shop?'<div id="cm-shop-strip"></div>':''}<div id="cm-roster-table"></div>`;
 C.cardsHead=cardsHead;
-C.SUBNAV.cards=()=>{const n=tabCounts(),r=C.route(),tab=r.view==='cards'?(r.params.get('tab')||'library'):tabOf(),sheet=r.view==='cards'&&r.params.get('view')==='sheet';
-  return [{label:'Library',hash:'#cards',count:n.library,current:tab==='library'&&!sheet},{label:'To buy',hash:'#cards?tab=buy',count:n.buy,current:tab==='buy'},{label:'Orders',hash:'#cards?tab=orders',count:n.orders,current:tab==='orders'},{label:'Sheet',hash:'#cards?view=sheet',current:sheet},{label:'Groups',hash:'#cards',count:moveChoices().length-1,action:'library-groups'},{label:'Upload cards',hash:'#cards',action:'import-list'},
+C.SUBNAV.cards=()=>{const n=tabCounts(),r=C.route(),tab=r.view==='cards'?(r.params.get('tab')||'library'):tabOf(),sheet=r.view==='cards'&&r.params.get('view')==='sheet',chains=r.view==='cards'&&r.params.get('view')==='chains';
+  return [{label:'Library',hash:'#cards',count:n.library,current:tab==='library'&&!sheet&&!chains},{label:'To buy',hash:'#cards?tab=buy',count:n.buy,current:tab==='buy'},{label:'Orders',hash:'#cards?tab=orders',count:n.orders,current:tab==='orders'},{label:'Sheet',hash:'#cards?view=sheet',current:sheet},{label:'Groups',hash:'#cards',count:moveChoices().length-1,action:'library-groups'},{label:'Upload cards',hash:'#cards',action:'import-list'},
     /* SHARED LIBRARIES live under Library (the Decks requirements' Q9): the Decks nav's Shared is decks only. */
     ...(C.sharingAvailable?.()?[{label:'Shared Libraries',hash:'#shared?kind=library',current:r.view==='shared'&&r.params.get('kind')==='library'}]:[])];};
 /* GROUPS UNDER LIBRARY (Rob, 2026-11-24, ROB-547: "I don't see 'Groups' in the left side under Library"). The rail's entry
@@ -313,7 +314,7 @@ actions['library-group-open']=el=>{actions.close();C.go('cards',{group:el.datase
 /* UPLOAD CARDS (Rob, 2026-09-28): every card you have, straight into the library, without going through a deck.
    It is the same reviewed import as everywhere else, reached from the Library's own menu. */
 /* Library and To buy each have a List and a Table; the Sheet reads the library only; Orders has its list. */
-views.cards=params=>params.get('view')==='tabletop'&&params.get('tab')!=='orders'?tabletop(params,params.get('tab')==='buy'):params.get('tab')==='buy'?show(params,true):params.get('view')==='sheet'?sheet(params):show(params,false);
+views.cards=params=>(params.get('view')==='chains'||dropChains(),params.get('view')==='tabletop'&&params.get('tab')!=='orders'?tabletop(params,params.get('tab')==='buy'):params.get('tab')==='buy'?show(params,true):params.get('view')==='sheet'?sheet(params):params.get('view')==='chains'&&!params.get('tab')?chainsView(params):show(params,false));
 views.collection=params=>{const extra=Object.fromEntries(params);delete extra.sheet;goCards('library',params.get('sheet')?{...extra,view:'sheet'}:extra);};
 views.shop=params=>{const extra=Object.fromEntries(params);delete extra.tab;goCards(params.get('tab')==='orders'?'orders':'buy',extra);};
 actions['cards-tab']=el=>goCards(el.dataset.tab);
@@ -390,7 +391,8 @@ C.HELP.cards={title:'Library',body:()=>`<div class="cm-help cm-help-wide">`
   +`<li><b>To buy</b> — the same table cut to what your locked decks still need, priced, with the cap the rules allow. <b>Bought</b> and <b>Arrived</b> are one tap on the row; the strip above says what finishing costs.</li>`
   +`<li><b>Orders</b> — one row per order: what was paid and what has landed, with <b>Arrived → bench</b> and <b>Paste receipt</b>.</li>`
   +`<li><b>Sheet</b> — the Master spreadsheet, read from the library rather than kept beside it. <b>T</b> is what a deck’s list claims, <b>A</b> what is physically in its box; click a number and type.</li>`
-  +`</ul><p class="cm-help-aside"><b>List</b>, <b>Table</b> and <b>Sheet</b> beside the tabs are three ways of looking at the same records, never a separate copy of them.</p>`
+  +`<li><b>Chains</b> — one deck’s chains: the cards that start, multiply and pay off what it does, read start to end from the game engine’s card scripts. The same view as Chains in Explore.</li>`
+  +`</ul><p class="cm-help-aside"><b>List</b>, <b>Table</b>, <b>Sheet</b> and <b>Chains</b> beside the tabs are four ways of looking at the same records, never a separate copy of them.</p>`
   +`<h3>How a card moves through the library</h3>`+helpFlow()
   +`<h3>What each state means</h3><div class="cm-help-defs">`+helpDefs()+`</div>`
   +`<h3>Moving cards, on any lens</h3><ul>`+`<li>A move on the table — a drop, or <b>Move to…</b> — is a <b>proposal</b>, not a save. It joins your <b>sitting</b>, and the bar at the top of every tab says how many are pending.</li>`+`<li>Every lens reads the sitting: the list, the sheet and the table all show the cards where you have put them, with <b>Staged</b> beside the readings that are yours and not written down yet.</li>`+`<li><b>Step back</b> undoes the last staged move and costs nothing, because nothing was written. <b>Discard</b> drops the whole sitting.</li>`+`<li><b>Review and confirm</b> writes it — one receipt, one change in the library, and one <b>Undo</b> that takes every move back together. A move the library has overtaken is named there and left out.</li>`+`<li>A sitting is kept in this browser, so it survives a reload; corrections you type into a cell — a price, a quantity, a paid amount — are saved at once and are not part of it.</li>`+`</ul>`  +`<h3>The counts row</h3><ul>`
@@ -941,6 +943,32 @@ function fileInGroup(rows,g,tray){
     ?{action:'plan',arg:g.id,to:g.name,toStatus:'Watching',tray}
     :{action:'group',arg:g.id,to:g.name,toStatus:'',tray});
 }
+/* CHAINS (ROB-632; Rob, 2026-12-11: "a fourth view option within the library"). The chain canvas for one deck, the
+   same as Explore's Chains mode: crankmagic-chains-view.js mounts both, so a deck's chains, readings and saved state
+   match. The card graph loads the first time Chains opens; the other views load nothing new. */
+let libChains=null,libChainsCards=-1,libCanvas=null;
+/* Leaving Chains lets the canvas go: its listeners and observers with it. */
+const dropChains=()=>{libCanvas?.destroy();libCanvas=null;};
+function chainsView(params){
+  const decks=C.state.decks.filter(d=>!d.archived&&(C.showLobbyDecks||!M.isLobbyDeck(d)));
+  const g=bandGroup(params),id=params.get('deck')||(g&&(decks.find(d=>d.groupId===g.id)||{}).id)||'';
+  const deck=decks.find(d=>d.id===id)||null;
+  libCanvas?.destroy();libCanvas=null;
+  C.main.innerHTML=cardsHead(params,'library','chains')
+   +`<div class="cm-toolbar">${s('Deck','chainsDeck',[['','Pick a deck'],...decks.map(d=>[d.id,d.name])],deck?deck.id:'')}</div>`
+   +(deck?`<p class="cm-status-line" id="cm-lib-chains-status">Loading the card graph…</p><div class="cm-graph-box cm-lib-chains"><div class="cm-chain-host" id="cm-lib-chain-host"></div></div>`
+     :`<p class="cm-muted cm-lib-chains-pick">Pick a deck to see its chains: the cards that start, multiply and pay off what it does.</p>`);
+  $('[name=chainsDeck]').addEventListener('change',ev=>{const p=C.route().params,keep={};if(p.get('group'))keep.group=p.get('group');if(ev.target.value)keep.deck=ev.target.value;goCards('library',{...keep,view:'chains'});});
+  if(!deck)return;
+  const here=location.hash;
+  (async()=>{
+    const n=C.cards().length;
+    if(!libChains||libChainsCards!==n){libChains=CrankChainsView.create(C,CrankChainsView.world(await C.catalog.loadGraph(),C));libChainsCards=n;}
+    const host=$('#cm-lib-chain-host');if(location.hash!==here||!host)return;
+    $('#cm-lib-chains-status')?.remove();
+    libCanvas=libChains.mount(host,deck,{purposeOf:c=>globalThis.MtgCardClassify?MtgCardClassify.purposeOf(c):null});
+  })().catch(err=>{const st=$('#cm-lib-chains-status');if(st)st.textContent=`The card graph did not load: ${err.message}`;});
+}
 function sheet(params){
   const m=M.matrix(lens()),decks=m.decks;
   C.main.innerHTML=cardsHead(params,'library','sheet')
@@ -997,6 +1025,8 @@ const tabHere=()=>{const r=C.route();return r.view==='cards'&&['library','buy','
 actions['open-sheet']=()=>goCards('library',{view:'sheet'});
 actions['open-tabletop']=()=>goCards(tabHere()==='orders'?'library':tabHere(),{view:'tabletop'});
 actions['open-roster']=()=>goCards(tabHere());
+/* Chains keeps the deck or group the Library is showing. */
+actions['open-chains']=()=>{const p=C.route().params,keep={};for(const k of ['deck','group'])if(p.get(k))keep[k]=p.get(k);goCards('library',{...keep,view:'chains'});};
 actions['sheet-add']=()=>C.cardPicker('Add a card row to the spreadsheet',c=>{$('#cm-dialog').close();sheetExtras.set(c.id,c);sheetQ=c.name;sheetOnly='';sheetDeck='';sheetFocus=cellKey(c.id,'own','');C.render();C.notice(`${c.name} has a row. Type a number into it to record copies or list it in a deck.`);});
 /* The Master's column order, so the file drops straight back into the workbook. */
 actions['sheet-csv']=()=>{const m=M.matrix(lens()),rows=sheetRows(m),decks=m.decks,cell=v=>/[",\r\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
