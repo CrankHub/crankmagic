@@ -154,8 +154,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 794,
-      "sha": "cf1530a8e39e7a8c"
+      "version": 799,
+      "sha": "cc1586b9356a84f9"
     },
     "crankmagic-assets.js": {
       "version": 44,
@@ -176,6 +176,22 @@
     "crankmagic-card-client.js": {
       "version": 1,
       "sha": "4c937886d914b612"
+    },
+    "crankmagic-chain-canvas.js": {
+      "version": 7,
+      "sha": "0ac7c83da5e5c06d"
+    },
+    "crankmagic-chain-engine.js": {
+      "version": 3,
+      "sha": "d4b863905e96d656"
+    },
+    "crankmagic-chain-steps.js": {
+      "version": 2,
+      "sha": "b31fa77d02823f23"
+    },
+    "crankmagic-chains.js": {
+      "version": 6,
+      "sha": "f7b08f9f1e9ed025"
     },
     "crankmagic-change-ui.js": {
       "version": 3,
@@ -210,8 +226,8 @@
       "sha": "18ed40eacd82dfe3"
     },
     "crankmagic-discover.js": {
-      "version": 82,
-      "sha": "fa4fc8951d409e43"
+      "version": 87,
+      "sha": "0f4a9c1cae8ba29c"
     },
     "crankmagic-evidence.js": {
       "version": 4,
@@ -242,8 +258,8 @@
       "sha": "d77245bd485ce9b7"
     },
     "crankmagic-graph.js": {
-      "version": 25,
-      "sha": "a7347d44277b03d8"
+      "version": 26,
+      "sha": "04008610f6338ce5"
     },
     "crankmagic-groupings.js": {
       "version": 2,
@@ -366,8 +382,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 777,
-      "sha": "e684a056e5355e19"
+      "version": 782,
+      "sha": "3c61e4a0a8cb9e9a"
     },
     "crankmagic-table.js": {
       "version": 60,
@@ -390,8 +406,8 @@
       "sha": "ca657a27caa9093d"
     },
     "crankmagic.css": {
-      "version": 320,
-      "sha": "ab862539de228baf"
+      "version": 324,
+      "sha": "6269a8d9664561ae"
     },
     "custom-model.js": {
       "version": 3,
