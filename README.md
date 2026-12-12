@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 749 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 750 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1241,6 +1241,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `lounge-registry` — `tests/lounge-registry.mjs` (the Pre-lobby's lists: `live` and `mine` from the registry object, private tables kept to their seats, the organizer and the owner; the new create fields; `users/search`; `ai-seat`'s levels; no address anywhere)
 - `lounge-lobby` — `tests/lounge-lobby.mjs` (the Lobby's seat operations, an AI seat's mat chosen for it, AI decks by anyone seated, requests to join seen by the organizer alone, quit, the log)
 - `lounge-watch` — `tests/lounge-watch.mjs` (`connect?watch=1`: a spectator is sent the public view alone, none of a seat's hand, and its action frames are refused)
+- `lag-probe` — `tests/lag-probe.mjs` (ROB-619: `tools/lag-probe.mjs` against a local table in Chromium; every action's receipt, the room's time, the board's draw and its paint, pings, and a Chrome trace per view; eight breaks)
 - `lounge-chat` — `tests/lounge-chat.mjs` (chat in the lobby and the game: rate limit, push to every connection, the last 50 in the view)
 - `lounge-ui` — `tests/lounge-ui.mjs` (the Pre-lobby, the New game pop-up and the Lobby with its tour, in Chromium against a stood-in server: each control asks the server what docs/ui-lane/lounge-contract.md says)
 - `lounge-board` — `tests/lounge-board.mjs` (the board for a watcher: Watching, no actions or hand, no hidden card in a frame; the table's chat in the Chat module, Chat a default module, its unread count)
