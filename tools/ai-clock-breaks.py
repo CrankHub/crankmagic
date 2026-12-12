@@ -12,5 +12,5 @@ BREAKS = [
     ("the AI routes' log on the machine's clock", WORKER, 'createAi(env.DB, {now: () => new Date(ms()).toISOString(), ', 'createAi(env.DB, {'),
     ("the LLM seat's log on the machine's clock", ROOM, 'createAi(this.env.DB, {now: () => new Date(this.now()).toISOString(), env: this.env,', 'createAi(this.env.DB, {env: this.env,'),
     ("the day's window ends at the machine's clock", AI, 'Date.parse(now()) - 24 * 3600 * 1000', 'Date.now() - 24 * 3600 * 1000'),
-    ("a call logged at the machine's clock", AI, 'row.outcome, now()).run()', 'row.outcome, new Date().toISOString()).run()'),
+    ("a call logged at the machine's clock", AI, 'row.outcome, now()];', 'row.outcome, new Date().toISOString()];'),
 ]

@@ -135,9 +135,21 @@ export function createAi(db, {now = () => new Date().toISOString(), newId = () =
       const on = feature ? await db.prepare("SELECT COALESCE(SUM(cost_micros), 0) AS micros FROM ai_calls WHERE feature = ? AND at >= ?").bind(feature, since()).first() : null;
       return {mine: Number(mine.micros) || 0, all: Number(all.micros) || 0, feature: on ? Number(on.micros) || 0 : 0};
     },
+    /* One call, logged. `latency` is how long the provider took (ROB-618): written to latency_ms where migration 0013 has
+       made the column, and left out where it has not. Each write tries the column first, so 0013 applied while the Worker
+       runs is used from the next call; until then the extra refused write is one small query beside a call of seconds. */
     async log(row) {
+      const values = [newId(), row.email, row.feature, row.model, row.input, row.output, row.micros, row.outcome, now()];
+      const latency = Number.isFinite(row.latency) ? Math.max(0, Math.round(row.latency)) : null;
+      try {
+        await db.prepare("INSERT INTO ai_calls (id, email, feature, model, input_tokens, output_tokens, cost_micros, outcome, at, latency_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(...values, latency).run();
+        return;
+      } catch (error) {
+        if (!/no column named latency_ms|no such column: latency_ms/.test(String(error?.message))) throw error;
+      }
       await db.prepare("INSERT INTO ai_calls (id, email, feature, model, input_tokens, output_tokens, cost_micros, outcome, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(newId(), row.email, row.feature, row.model, row.input, row.output, row.micros, row.outcome, now()).run();
+        .bind(...values).run();
     },
   };
 }
@@ -174,23 +186,27 @@ async function ask({ai, who, feature, body, maxTokens, config, fetchImpl, declin
   const featureCap = config.capFeature?.[feature];
   if (featureCap && spent.feature + worst > featureCap) throw new Closed(`${FEATURE_NAME[feature] ?? "This AI feature"} has reached its spend cap for the last 24 hours. Try again tomorrow.`, 429);
 
+  /* How long the provider took (ROB-618): the request sent to the answer read in full. Network I/O both ways, so Date.now
+     moves across it on Workers too (it stands still only while code computes). */
+  const started = Date.now(), took = () => Date.now() - started;
   let response;
   try {
     response = await fetchImpl(API, {method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {"content-type": "application/json", "x-api-key": config.key, "anthropic-version": VERSION},
       body: JSON.stringify(body)});
   } catch {
-    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error"});
+    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error", latency: took()});
     throw new Closed("The AI service did not answer in time. Nothing was spent. Try again in a moment.", 504);
   }
   const json = await response.json().catch(() => null);
+  const latency = took();
   if (!response.ok || !json) {
     /* The provider's own error text is not passed on: it is not the reader's, and it can name account details. */
-    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error"});
+    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error", latency});
     throw new Closed(response.status === 429 || response.status === 529 ? "The AI service is busy. Nothing was spent. Try again in a minute." : "The AI service had a problem. Nothing was spent.", 502);
   }
   const spend = spendOf(json, config.model);
-  const done = async (outcome) => ai.log({email: who.email, feature, model: spend.model, input: spend.input, output: spend.output, micros: spend.micros, outcome});
+  const done = async (outcome) => ai.log({email: who.email, feature, model: spend.model, input: spend.input, output: spend.output, micros: spend.micros, outcome, latency});
   if (json.stop_reason === "refusal") {await done("refused"); throw new Closed(declined, 422);}
   const text = (Array.isArray(json.content) ? json.content : []).filter((b) => b && b.type === "text").map((b) => b.text).join("");
   let answer = null;
