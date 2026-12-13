@@ -1670,9 +1670,15 @@ const cut = (name, other, min = 3) => {
   while (n < a.length && a[n].toLowerCase() === (b[n] ?? "").toLowerCase()) n += 1;
   return a.slice(0, Math.min(a.length, Math.max(min, n + 1))).trimEnd();
 };
-/* The ranges a list of names splits into: [lo, hi) index pairs, at most NAMES_PER_STEP of them, sizes differing by one at most. */
+/* The ranges a list of names splits into: [lo, hi) index pairs, sizes differing by one at most. As many as make the steps
+   down to the names even -- the fewest steps that fit (`depth`), each offering about the same number -- so 979 names are
+   three steps of about ten, not thirty ranges of 33 and then a step of two. Never more than NAMES_PER_STEP. */
 export function nameRanges(count) {
-  const parts = Math.min(NAMES_PER_STEP, Math.ceil(count / NAMES_PER_STEP));
+  let depth = 1;
+  while (NAMES_PER_STEP ** depth < count) depth += 1;
+  let parts = Math.max(2, Math.ceil(count ** (1 / depth)));
+  while (parts ** depth < count) parts += 1;
+  parts = Math.min(NAMES_PER_STEP, parts);
   const size = Math.floor(count / parts), extra = count % parts;
   const out = [];
   for (let i = 0, lo = 0; i < parts; i += 1) { const hi = lo + size + (i < extra ? 1 : 0); out.push([lo, hi]); lo = hi; }
@@ -1700,7 +1706,6 @@ function nameStep(awaiting) {
 export function stepTowardName(awaiting, name) {
   if (awaiting.letter === null) return lettersOf(cardNamesAllowed(awaiting.selector)).indexOf(nameLetter(name));
   const at = namesUnder(awaiting.selector, awaiting.letter).indexOf(name);
-  if (at < 0) return -1;
   const step = nameStep(awaiting);
   if (!step.ranges) return step.names.indexOf(name);
   return step.ranges.findIndex(({range: [lo, hi]}) => at >= lo && at < hi);

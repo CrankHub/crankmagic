@@ -18,7 +18,9 @@ BREAKS = [
     ('635: names that fit are offered, more are ranged', ASKING,
      '  if (names.length <= NAMES_PER_STEP) return {lo, names, ranges: null};\n', '  return {lo, names, ranges: null};\n'),
     ('635: at most the bound of ranges', ASKING,
-     '  const parts = Math.min(NAMES_PER_STEP, Math.ceil(count / NAMES_PER_STEP));\n', '  const parts = Math.ceil(count / NAMES_PER_STEP);\n'),
+     '  parts = Math.min(NAMES_PER_STEP, parts);\n', ''),
+    ('635: the steps down to the names even', ASKING,
+     '  while (NAMES_PER_STEP ** depth < count) depth += 1;\n', ''),
     ('635: ranges of nearly equal size', ASKING,
      '  for (let i = 0, lo = 0; i < parts; i += 1) { const hi = lo + size + (i < extra ? 1 : 0); out.push([lo, hi]); lo = hi; }\n',
      '  for (let i = 0, lo = 0; i < parts; i += 1) { const hi = i === parts - 1 ? count : lo + size; out.push([lo, hi]); lo = hi; }\n'),
@@ -44,5 +46,4 @@ BREAKS = [
     # ---- the scenario runner's way to a name ----
     ('635: stepTowardName finds the range', ASKING,
      '  return step.ranges.findIndex(({range: [lo, hi]}) => at >= lo && at < hi);\n', '  return 0;\n'),
-    ('635: stepTowardName refuses a name not allowed', ASKING, '  if (at < 0) return -1;\n', ''),
 ]

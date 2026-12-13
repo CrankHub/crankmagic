@@ -36,6 +36,9 @@ for (const n of [31, 60, 61, 979, 900, 901, 5000]) {
   ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `${n} names: the ranges differ by one name at most`);
 }
 
+eq(nameRanges(979).length, 10, "979 names (L): ten ranges of about 98, then ten of about ten, then the names -- three even steps");
+eq(nameRanges(33).length, 6, "33 names: six ranges of five or six, not two of sixteen");
+
 /* ---- every step bounded; every name reached once; labels and ids sound ---- */
 for (const selector of [{nonTypes: ["Land"]}, {}]) {
   const allowed = cardNamesAllowed(selector);
@@ -55,6 +58,9 @@ for (const selector of [{nonTypes: ["Land"]}, {}]) {
     if (awaiting.letter !== null && labels.at(-1) !== "Back") assert.fail(`each step under a letter ends with Back: ${d.title}`);
     const choices = awaiting.letter === null ? d.options : d.options.slice(0, -1);
     if (choices.length > (awaiting.letter === null ? 27 : NAMES_PER_STEP)) assert.fail(`${d.title} offers ${choices.length}`);
+    /* The steps down to the names are even: a step of ranges is never a step of two (ROB-635, nameRanges). */
+    if (awaiting.letter !== null && choices.length < 3 && (() => { const t = {...s, awaiting: structuredClone(awaiting)}; return Q.apply(t, t.awaiting, [0]).chosenName === undefined; })())
+      assert.fail(`${d.title} offers only ${choices.length} ranges`);
     for (const option of choices) {
       s.awaiting = structuredClone(awaiting);
       const out = Q.apply(s, s.awaiting, [option.index]);
@@ -86,13 +92,18 @@ for (const selector of [{nonTypes: ["Land"]}, {}]) {
   const pick = (label) => { const d = Q.choice(s, s.awaiting); const o = d.options.find((x) => x.label === label); assert.ok(o, `${label} offered`); Q.apply(s, s.awaiting, [o.index]); return d; };
   pick("L");
   const first = Q.choice(s, s.awaiting);
-  ok(first.options.length === NAMES_PER_STEP + 1 && first.title.endsWith("(L)"), `under L, ${NAMES_PER_STEP} ranges and Back: ${first.title}`);
+  ok(first.options.length === 11 && first.title.endsWith("(L)"), `under L, ten ranges and Back: ${first.title}`);
   const range = first.options[3].label;
   pick(range);
   const inside = Q.choice(s, s.awaiting);
-  ok(inside.title.endsWith(`(${range})`) && !inside.options.some((o) => o.label === range), `a range chosen, its names: ${inside.title}`);
+  ok(inside.title.endsWith(`(${range})`) && !inside.options.some((o) => o.label === range), `a range chosen, its own ranges: ${inside.title}`);
+  pick(inside.options[2].label);
+  const deeper = Q.choice(s, s.awaiting);
+  ok(deeper.options.length >= 3 && deeper.options.every((o) => o.label !== inside.options[2].label), `and a range in it, its names: ${deeper.title}`);
   pick("Back");
-  eq(Q.choice(s, s.awaiting).options.map((o) => o.label), first.options.map((o) => o.label), "Back out of a range: the letter's ranges again");
+  eq(Q.choice(s, s.awaiting).options.map((o) => o.label), inside.options.map((o) => o.label), "Back out of a range: up one step, the range it was in");
+  pick("Back");
+  eq(Q.choice(s, s.awaiting).options.map((o) => o.label), first.options.map((o) => o.label), "Back again: the letter's ranges");
   pick("Back");
   ok(s.awaiting.letter === null && Q.choice(s, s.awaiting).options.some((o) => o.label === "L"), "Back from the letter's first step: the letters");
   const q = stateFor();
