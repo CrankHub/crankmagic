@@ -1,0 +1,152 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ugin, Eye of the Storms",
+    "oracleId": "5c58353a-fd60-4528-bf0d-669626cda0b2",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Ugin"
+    ],
+    "manaCost": "{7}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": null,
+    "toughness": null,
+    "loyalty": 7
+  },
+  "oracleText": "When you cast this spell, exile up to one target permanent that's one or more colors.\nWhenever you cast a colorless spell, exile up to one target permanent that's one or more colors.\n+2: You gain 3 life and draw a card.\n0: Add {C}{C}{C}.\n−11: Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When you cast this spell, exile up to one target permanent that's one or more colors.",
+      "trigger": {
+        "on": "spell cast",
+        "who": "self"
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "colorless": false,
+          "count": {
+            "max": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "exile"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever you cast a colorless spell, exile up to one target permanent that's one or more colors.",
+      "trigger": {
+        "on": "spell cast",
+        "filter": {
+          "colorless": true
+        }
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "colorless": false,
+          "count": {
+            "max": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "exile"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+2: You gain 3 life and draw a card.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "gainLife",
+          "amount": 3
+        },
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "0: Add {C}{C}{C}.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "C": 3
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−11: Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -11
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "colorless": true,
+            "nonTypes": [
+              "Land"
+            ]
+          },
+          "count": 99,
+          "upTo": true,
+          "to": "exile",
+          "remember": true,
+          "shuffle": true
+        },
+        {
+          "effect": "mayPlay",
+          "targets": "remembered",
+          "free": true,
+          "spellsOnly": true,
+          "until": "end-of-turn"
+        }
+      ]
+    }
+  ]
+}
