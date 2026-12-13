@@ -54,7 +54,10 @@ BREAKS = [
     ('586: no name, no question', ASKING, '    if (!cardNamesAllowed(params.selector).length) return false;\n', ''),
     ('586: a letter, then the names', ASKING, '      state.awaiting = {...awaiting, letter};\n      return {events: [], again: true};',
      '      return {events: [], chosenName: letter};'),
-    ('586: another letter', ASKING, '    if (index === names.length) { state.awaiting = {...awaiting, letter: null}; return {events: [], again: true}; }\n', ''),
+    # Re-anchored by ROB-635: "Another letter" became "Back", one step up, from a letter's first step to the letters.
+    ('586: back to the letters', ASKING,
+     "      state.awaiting = (awaiting.ranges ?? []).length ? {...awaiting, ranges, rangeLabels} : {...awaiting, letter: null, ranges: [], rangeLabels: []};\n",
+     "      state.awaiting = (awaiting.ranges ?? []).length ? {...awaiting, ranges, rangeLabels} : {...awaiting, ranges: [], rangeLabels: []};\n"),
     ('586: the name kept for the effects after', RESOLUTION,
      '  if (!Array.isArray(outcome) && typeof outcome.chosenName === "string") state.resolving.context.chosenName = outcome.chosenName;\n', ''),
     ('586: "$chosenName" bound', BIND, '  const bound = namesChosenName(effect) ? withChosenName(colored, context.chosenName) : colored;',

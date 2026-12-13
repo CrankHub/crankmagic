@@ -196,9 +196,7 @@
           ]
         },
         {
-          "choose": [
-            "Lightning Bolt"
-          ]
+          "name": "Lightning Bolt"
         }
       ],
       "expect": [
@@ -268,9 +266,7 @@
           ]
         },
         {
-          "choose": [
-            "Sol Ring"
-          ]
+          "name": "Sol Ring"
         }
       ],
       "expect": [
@@ -292,7 +288,7 @@
       ]
     },
     {
-      "name": "+1: a letter chosen by mistake is not the end -- \"Another letter\" asks the letters again",
+      "name": "+1: a letter chosen by mistake is not the end -- \"Back\" asks the letters again",
       "library": [
         "Lightning Bolt",
         "Counterspell",
@@ -324,7 +320,7 @@
         },
         {
           "choose": [
-            "Another letter"
+            "Back"
           ]
         },
         {
@@ -333,9 +329,7 @@
           ]
         },
         {
-          "choose": [
-            "Counterspell"
-          ]
+          "name": "Counterspell"
         }
       ],
       "expect": [

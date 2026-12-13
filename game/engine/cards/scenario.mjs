@@ -20,7 +20,7 @@
  *     setup: [{seat, zone, cards, sick?}]   (a card put in the command zone is that seat's commander),
  *     steps: [ {play|tap|cast|activate|turnFaceUp|suspend|plot: name, seat?, targets?: [{card, seat?} | {player} | {ability}] | "any", ability?, mana?, x?, optional?, gift?, splice?}
  *            | {resolve: true} | {settle: true} | {pass: n} | {to: {turn, phase}} | {answer: [indices], amounts?: [n]} | {expect: [...]}
- *            | {attack: [names], at?, offered?} | {block: [[blocker, attacker], ...]} | {choose: [labels]} ],
+ *            | {attack: [names], at?, offered?} | {block: [[blocker, attacker], ...]} | {choose: [labels]} | {name: cardName} ],
  *   (`targets: "any"` takes the first legal aim; `optional` skips a move the rules do not offer; `settle` answers every
  *   question with its first legal answer and resolves the stack until it is empty -- the card loader's smoke test.)
  *     expect: [ {seat, of?, zone, cards?, count?, faceDown?} | {seat, life} | {seat, poison} | {stack} | {seat, tapped, is}
@@ -38,7 +38,7 @@ import {projectFor} from "../projection.mjs";
 import {createRng} from "../rng.mjs";
 import {targetName, isChoosing} from "../script/bind.mjs";
 import {meetRequirements} from "../pilots/house-pilot.mjs";
-import {loadCardNames} from "../script/effects/asking.mjs";
+import {loadCardNames, stepTowardName} from "../script/effects/asking.mjs";
 
 /* The card names, for a scenario of a card that names a card (ROB-634): the runner is synchronous and the tools are not the
    table, so it loads them once, as it is imported (effects/asking.mjs, loadCardNames). */
@@ -459,6 +459,15 @@ export function runScenario(scenario, cards, fixtures = {}) {
       if (!choice) fail("nothing is being asked");
       const indices = step.choose.map((label) => { const o = choice.options.find((x) => x.label === label); if (!o) fail(`no option ${label}: ${choice.options.map((x) => x.label).join(", ")}`); return o.index; });
       record(resolveAwaiting(state, indices, null, rng, step.extra ?? {}));
+    } else if (step.name) {
+      /* A card name chosen (CR 201.3; ROB-635): the question walked to it -- its letter, the range holding it, the name --
+         answered as a player would, without the ranges the card data decides spelled out in the scenario. */
+      for (let n = 0; n < 12 && state.awaiting?.effect === "chooseCardName"; n += 1) {
+        const index = stepTowardName(state.awaiting, step.name);
+        if (index < 0) fail(`${step.name} is not a name this question allows`);
+        record(resolveAwaiting(state, [index], null, rng));
+      }
+      if (state.awaiting?.effect === "chooseCardName") fail(`${step.name} was not reached`);
     }
     /* An amount for each option (`amounts`): a division (CR 601.2d), answered as the room answers one. */
     else if (step.answer) record(resolveAwaiting(state, step.answer, step.amounts ?? null, rng, step.extra ?? {}));
