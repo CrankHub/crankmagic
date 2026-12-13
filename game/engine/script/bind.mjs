@@ -409,11 +409,23 @@ const FROM_NOW = ["powerOf", "toughnessOf"];
 function factValue(value, context, state = null) {
   const key = factRef(value);
   if (!key) return undefined;
+  return scaledFact(value, readFact(key, value, context, state), context);
+}
+function readFact(key, value, context, state) {
   const fact = (context.facts ?? [])[value[key].target]?.[key];
   if (fact === undefined || state === null || !FROM_NOW.includes(key)) return fact;
   const id = (context.targets ?? [])[value[key].target]?.id;
   if (!state.objects[id]) return fact;
   return key === "powerOf" ? powerOf(state, id) : toughnessOf(state, id);
+}
+/* "Damage equal to TWICE ITS POWER" (Animist's Might; CR 107.1, 608.2h): a fact about a target with `times` and `plus` beside
+   it is that number scaled as an amount's count is (script/amount.mjs) -- at least 0 unless `signed` or a negative `times`
+   says otherwise. Without either, the fact as it is, as before. */
+function scaledFact(value, fact, context) {
+  if (!Number.isFinite(fact) || !("times" in value || "plus" in value)) return fact;
+  const times = value.times === "X" ? Math.max(0, context.x ?? 0) : value.times ?? 1;
+  const total = fact * times + (value.plus ?? 0);
+  return times < 0 || value.signed === true ? total : Math.max(0, total);
 }
 
 function thisCardInGraveyard(state, source) {
