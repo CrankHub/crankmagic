@@ -1678,7 +1678,6 @@ export function nameRanges(count) {
   while (NAMES_PER_STEP ** depth < count) depth += 1;
   let parts = Math.max(2, Math.ceil(count ** (1 / depth)));
   while (parts ** depth < count) parts += 1;
-  parts = Math.min(NAMES_PER_STEP, parts);
   const size = Math.floor(count / parts), extra = count % parts;
   const out = [];
   for (let i = 0, lo = 0; i < parts; i += 1) { const hi = lo + size + (i < extra ? 1 : 0); out.push([lo, hi]); lo = hi; }

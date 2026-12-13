@@ -17,8 +17,6 @@ BREAKS = [
     # ---- the bound ----
     ('635: names that fit are offered, more are ranged', ASKING,
      '  if (names.length <= NAMES_PER_STEP) return {lo, names, ranges: null};\n', '  return {lo, names, ranges: null};\n'),
-    ('635: at most the bound of ranges', ASKING,
-     '  parts = Math.min(NAMES_PER_STEP, parts);\n', ''),
     ('635: the steps down to the names even', ASKING,
      '  while (NAMES_PER_STEP ** depth < count) depth += 1;\n', ''),
     ('635: ranges of nearly equal size', ASKING,
