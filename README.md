@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 751 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 752 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1734,6 +1734,8 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 - `engine-rules-rw-6` - `tests/engine-rules-rw-6.mjs`: the rules wave's lane RW-6 (ROB-614; Necromancy, ROB-597) -- "you may cast this spell as though it had flash" as the card's own static (`this-as-though-flash`), a cast at a time a sorcery couldn't have been cast remembered and the permanent it becomes sacrificed by its controller at the beginning of the next cleanup step (`cleanup-sacrifice-unless-sorcery-time`, a delayed trigger at "cleanup", CR 514.3a), and an enchantment that becomes an Aura enchanting only the creature it put onto the battlefield (CR 303.4, 704.5m, 701.3b); a second card with the same rules, a real game at the table's flags
 
 - `engine-decision-facts` — `tests/engine-decision-facts.mjs`
+
+- `engine-lazy-card-names` - `tests/engine-lazy-card-names.mjs`: the card names a player may choose (`game/engine/cards/card-names.mjs`, 642 KB) loaded for a game that holds a card naming a card, and for no other (ROB-634): nothing the table runs imports them statically; the engine and a room without such a card never load them; a room holding Tamiyo loads them as it starts and as it is restored in a fresh process; a game that needs them and begins without them is refused as it begins, saying what to do
 
 - `room-undo-play` — `tests/room-undo-play.mjs`
 

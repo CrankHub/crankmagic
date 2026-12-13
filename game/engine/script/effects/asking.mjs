@@ -49,8 +49,27 @@ import {castNow, castChoicesNow, landChoicesNow, withFaceUp} from "../../rules/a
 import {mergedOrderToAsk, mergedOrderChoice, finishMergedOrder} from "../../state/index.mjs";
 import {mergePermanent} from "../../keywords/mutate.mjs";
 import {ringTempts} from "../../keywords/ring.mjs";
-/* Every card name a player may choose (CR 201.3), from the oracle data (game/tools/engine-card-names.mjs). */
-import {CARD_NAMES} from "../../cards/card-names.mjs";
+/* Every card name a player may choose (CR 201.3), from the oracle data (game/tools/engine-card-names.mjs): 32,642 names
+   (642 KB) that only a card naming a card reads, so they are loaded for a game that holds one and for no other (ROB-634).
+   The engine is synchronous, so its host loads them before the game -- the room as it starts and as it is restored
+   (game/room/room.mjs), the scenario runner for the tools (cards/scenario.mjs) -- and a game that needs them and begins
+   without them is refused as it begins (`requireCardNames`, rules/mulligan.mjs, rules/turn.mjs), never as the ability
+   resolves. */
+let CARD_NAMES = null;
+export async function loadCardNames() {
+  CARD_NAMES ??= (await import("../../cards/card-names.mjs")).CARD_NAMES;
+  return CARD_NAMES;
+}
+export const cardNamesLoaded = () => CARD_NAMES !== null;
+/* Whether a game holds a card that names a card: any object whose characteristics carry the effect, on any face. */
+export const namesACard = (object) => JSON.stringify(object ?? null).includes('"effect":"chooseCardName"');
+export const needsCardNames = (state) => Object.values(state.objects ?? {}).some(namesACard);
+/* The refusal, with what to do: as a game holding such a card begins (rules/mulligan.mjs, rules/turn.mjs). */
+export function requireCardNames(state) {
+  if (CARD_NAMES === null && needsCardNames(state))
+    throw new Error("This game holds a card that names a card (CR 201.3), and the card names are not loaded: await loadCardNames() "
+      + "(game/engine/script/effects/asking.mjs) before the game begins, as the room does.");
+}
 
 const cardOptions = (state, ids) => ids.map((id, index) => ({index, label: state.objects[id].card, cardId: id}));
 
@@ -1618,6 +1637,7 @@ const namesKept = new Map();
 export function cardNamesAllowed(selector = {}) {
   const key = JSON.stringify([selector.types ?? null, selector.nonTypes ?? null]);
   if (namesKept.has(key)) return namesKept.get(key);
+  if (CARD_NAMES === null) throw new Error("The card names are not loaded: await loadCardNames() before a game that names a card");
   const fits = (types) => (!selector.types || selector.types.some((t) => types.includes(t))) && !(selector.nonTypes ?? []).some((t) => types.includes(t));
   const names = Object.entries(CARD_NAMES).filter(([group]) => fits(group ? group.split(" ") : [])).flatMap(([, list]) => list).sort();
   namesKept.set(key, names);

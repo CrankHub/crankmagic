@@ -54,6 +54,7 @@ import {lastingRestricted} from "./restricted-mana.mjs";
 import {endCopies, phaseIn, endControlChange, nextRecord} from "../script/effects/permanents.mjs";
 import {untapOne, winGame} from "../script/effects/resources.mjs";
 import {runEffect} from "../script/effects/index.mjs";
+import {requireCardNames} from "../script/effects/asking.mjs";
 import {askEntering, enteringChoice, resolveEnteringChoice} from "./entering.mjs";
 import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolveTriggerOrder, triggerTargetsChoice, resolveTriggerTargets, triggerCountedChoice, resolveTriggerCounted, revealChoice, resolveReveal} from "./trigger.mjs";
 /* A trigger's division (ROB-598). */
@@ -913,6 +914,8 @@ function grantStepPriority(state, events = [], triggering = events) {
 export function beginGame(state, startingPlayer = 0) {
   if (!Number.isInteger(startingPlayer) || !state.players[startingPlayer])
     throw new Error("The starting player must be a seat at the table");
+  /* A game holding a card that names a card needs the card names before it begins (ROB-634, effects/asking.mjs). */
+  requireCardNames(state);
   state.startingPlayer = startingPlayer;
   state.turn = 1;
   /* The first round, and its first turn (`nextRound`). */

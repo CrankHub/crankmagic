@@ -28,6 +28,7 @@
 
 import {cardsIn, moveObject, eventCard} from "../state/index.mjs";
 import {runEffects} from "../script/effects/index.mjs";
+import {requireCardNames} from "../script/effects/asking.mjs";
 
 /** CR 103.2, and the Commander rules do not change it. */
 const STARTING_HAND = 7;
@@ -126,6 +127,8 @@ function closeRound(state, rng, events) {
  */
 export function beginMulligans(state, rng, startingPlayer = 0) {
   if (state.mulligan) throw new Error("The mulligans are already under way");
+  /* A game holding a card that names a card needs the card names before it begins (ROB-634, effects/asking.mjs). */
+  requireCardNames(state);
   const events = [];
   state.mulligan = {
     startingPlayer,

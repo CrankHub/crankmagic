@@ -38,6 +38,11 @@ import {projectFor} from "../projection.mjs";
 import {createRng} from "../rng.mjs";
 import {targetName, isChoosing} from "../script/bind.mjs";
 import {meetRequirements} from "../pilots/house-pilot.mjs";
+import {loadCardNames} from "../script/effects/asking.mjs";
+
+/* The card names, for a scenario of a card that names a card (ROB-634): the runner is synchronous and the tools are not the
+   table, so it loads them once, as it is imported (effects/asking.mjs, loadCardNames). */
+await loadCardNames();
 
 export const SCENARIOS_SCHEMA = "CrankCardScenarios@1";
 
