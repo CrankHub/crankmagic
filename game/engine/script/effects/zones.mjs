@@ -1186,8 +1186,13 @@ export function counterSpell(state, params, context) {
      cards they became (CR 400.7), for the effects after it (`remember`). */
   const moved = [];
   const fromSpells = (params.spells ?? []).map((id) => state.stack.find((entry) => entry.objectId === id)?.stackId).filter((id) => id !== undefined);
+  /* "Counter all abilities" (Summary Dismissal; ROB-636): `selector`, every ability on the stack it matches as this resolves,
+     untargeted, by its own stack id (script/filter.mjs, `what: "ability"`) -- activated and triggered alike (CR 405.1, 602.2a,
+     603.3), a mana ability never there to be countered (CR 605.3b). Each is removed from the stack, and none of its effects
+     happen (CR 701.6a). */
+  const fromSelector = params.selector === undefined ? [] : selectMatching(state, params.selector, context);
   /* `stack`: the entries a trigger is about (ward's "counter it"), bound to their stack ids (script/bind.mjs). */
-  for (const stackId of [...(params.targets ?? []), ...(Array.isArray(params.stack) ? params.stack : []), ...fromSpells]) {
+  for (const stackId of [...(params.targets ?? []), ...(Array.isArray(params.stack) ? params.stack : []), ...fromSpells, ...fromSelector]) {
     const at = state.stack.findIndex((entry) => entry.stackId === stackId);
     if (at < 0) continue;
     /* "This spell can't be countered": the counter effect does nothing to it -- it was still a legal target (CR 101.2). */

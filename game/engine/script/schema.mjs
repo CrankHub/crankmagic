@@ -303,6 +303,10 @@ function checkEffect(effect, path, errors) {
   /* "If a permanent spell is countered this way, exile it instead" (Thranduil's Decree): a permanent spell's place instead. */
   if (name === "counterSpell" && effect.permanentTo !== undefined && effect.permanentTo !== "exile")
     errors.push({path: `${path}.permanentTo`, message: "A countered permanent spell goes to exile instead: `permanentTo: \"exile\"`"});
+  /* "Counter all abilities" (Summary Dismissal; effects/zones.mjs, counterSpell): what it counters untargeted, a selector of the
+     stack's abilities (CR 701.6a). "Exile all other spells" is moveZoneAll's, of spells. */
+  if (name === "counterSpell" && effect.selector !== undefined && effect.selector?.what !== "ability")
+    errors.push({path: `${path}.selector`, message: "What counterSpell counters untargeted is a selector of the stack's abilities: `selector: {what: \"ability\"}`"});
   /* A vote (CR 701.38): two or more choices, each words of their own. */
   if (name === "vote" && !(Array.isArray(effect.choices) && effect.choices.length >= 2 && effect.choices.every((c) => typeof c === "string" && c.length) && new Set(effect.choices).size === effect.choices.length))
     errors.push({path: `${path}.choices`, message: "A vote is among two or more choices, each its own words"});
