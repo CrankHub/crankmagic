@@ -18,8 +18,8 @@
    "tally": {
     "built": 91,
     "partial": 0,
-    "named": 18,
-    "missing": 85
+    "named": 19,
+    "missing": 84
    },
    "entries": [
     {
@@ -1107,7 +1107,7 @@
      "rule": "702.110",
      "name": "Exploit",
      "engine": null,
-     "status": "missing",
+     "status": "named",
      "forge": "Exploit",
      "top": 1,
      "all": 25,

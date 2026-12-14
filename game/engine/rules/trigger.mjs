@@ -585,6 +585,10 @@ function matches(state, event, condition, sourceId, controller) {
   if (Number.isInteger(condition.chapter) && (state.objects[sourceId]?.readAhead ?? 0) > condition.chapter) return false;
 
   if (condition.on === "GameEventCardChangeZone") {
+    /* "When this creature exploits a creature" (CR 702.110; cards/index.mjs, `exploits`): a creature sacrificed for this
+       creature's own exploit ability as it resolved (effects/asking.mjs, `exploitedBy`) -- another's, or its own, whose
+       departure is read looking back (CR 603.10a; collectFrom). A sacrifice made any other way is not one. */
+    if (condition.exploits) return fields.sacrificed === true && fields.exploitedBy !== undefined && fields.exploitedBy === sourceId;
     /* A sacrifice (effects/zones.mjs sacrificeOne): by whom, and not this one if it says "another". Asked here, where a
        permanent's own departure is read too, so a creature destroyed does not trigger "whenever you sacrifice". */
     if (condition.sacrificed) {
