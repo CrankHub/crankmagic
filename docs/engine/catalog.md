@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,171 defined and playable today; 2,972 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,172 defined and playable today; 2,973 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -417,7 +417,7 @@ The things that alone hold back the most of the most-played cards.
 | TapOrUntap | — | missing | 3 | 48 | 2 | 2 |
 | Manifest | manifest | built | 3 | 32 | 0 | 0 |
 | RearrangeTopOfLibrary | rearrangeTop | built | 3 | 32 | 0 | 0 |
-| ReplaceMana | — | missing | 3 | 22 | 3 | 0 |
+| ReplaceMana | — | missing | 3 | 22 | 2 | 0 |
 | Reveal | — | missing | 2 | 84 | 1 | 0 |
 | RevealHand | peekAndReveal | built | 2 | 80 | 0 | 0 |
 | TapAll | tapAll | built | 2 | 73 | 0 | 0 |
@@ -760,7 +760,7 @@ The things that alone hold back the most of the most-played cards.
 | Draw | — | missing | 7 | 37 | 2 | 2 |
 | GainLife | — | missing | 6 | 21 | 2 | 1 |
 | Untap | rules/turn | partial | 5 | 157 | 0 | 0 |
-| ProduceMana | — | missing | 2 | 11 | 2 | 0 |
+| ProduceMana | — | missing | 2 | 11 | 1 | 0 |
 | Mill | — | missing | 2 | 2 | 2 | 0 |
 | BeginPhase | — | missing | 1 | 21 | 0 | 0 |
 | GameLoss | — | missing | 1 | 18 | 0 | 0 |

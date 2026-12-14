@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2171,
+  "defined": 2172,
   "provisional": 0,
-  "everyRule": 2972
+  "everyRule": 2973
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -4267,7 +4267,7 @@
      "forge": "ReplaceMana",
      "top": 3,
      "all": 22,
-     "blocks": 3,
+     "blocks": 2,
      "alone": 0
     },
     {
@@ -8233,7 +8233,7 @@
      "forge": "ProduceMana",
      "top": 2,
      "all": 11,
-     "blocks": 2,
+     "blocks": 1,
      "alone": 0
     },
     {

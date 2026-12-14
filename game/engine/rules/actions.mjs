@@ -68,7 +68,7 @@ import {runEffects} from "../script/effects/index.mjs";
 import {changeLife} from "../script/effects/resources.mjs";
 import {unprepare, preparedCopyStays} from "../script/effects/attributes.mjs";
 import {checkStateBasedActions, gameOver} from "./sba.mjs";
-import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain} from "./statics.mjs";
+import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
 import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderless} from "../script/amount.mjs";
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
@@ -184,7 +184,7 @@ export const flashbackTappers = (state, player, tap) => state.zones.battlefield.
   && compileSelector({...(tap?.selector ?? {}), what: "permanent"})(state, id, {controller: player, source: null}));
 /* Whether a flashback cost can be paid in full but for its mana: the life, enough creatures to tap, and enough permanents to
    sacrifice (CR 118.3). */
-const flashbackPayable = (state, player, back) => back.life <= state.players[player].life
+const flashbackPayable = (state, player, back) => back.life <= payableLife(state, player)
   && (!back.tap || flashbackTappers(state, player, back.tap).length >= back.tap.count)
   && (!back.sacrifice || sacrificeChoices(state, player, null, back.sacrifice.selector).length >= back.sacrifice.count);
 const COLOR_WORDS = {W: "white", U: "blue", B: "black", R: "red", G: "green"};
@@ -273,7 +273,7 @@ function convokeWays(state, player, action, cost = convokeCost(state, player, ac
   const fitting = new Map(convokers(state, player, action.objectId).map((c) => [c.id, c]));
   if (!Array.isArray(list) || new Set(list).size !== list.length || !list.every((id) => fitting.has(id)))
     throw new Error(`Those are not untapped creatures you control: pick the creatures to tap for ${name} again`);
-  return convokePayments(poolFor(state, player, {spell: action.objectId}), cost, list.map((id) => fitting.get(id)), {life: state.players[player].life});
+  return convokePayments(poolFor(state, player, {spell: action.objectId}), cost, list.map((id) => fitting.get(id)), {life: payableLife(state, player)});
 }
 /* The creatures a convoke picked, and what the pool pays besides: the one way there is, or -- the pool paying the rest
    more than one way -- the way its caster chose (`payWith`, X8b; asked once the creatures are picked, performOffered),
@@ -301,7 +301,7 @@ function delveCost(state, player, action) {
   const {tax, free, back, way, fled, permission, lifeCost, manaInstead} = castTerms(state, player, action);
   const reckoned = castCost(state, player, action.objectId, tax, Boolean(free), lifeCost !== null ? "" : back ? back.mana : fled ? fled.mana : way ? way.mana : manaInstead, action.extraMana ?? "", action.targets);
   return {cost: anyTypeCost(reckoned.cost, permission), extra: reckoned.x,
-    life: state.players[player].life - (back?.life ?? 0) - (way?.life ?? 0) - (lifeCost ?? 0) - lifeOwed(state, player, action)};
+    life: payableLife(state, player) - (back?.life ?? 0) - (way?.life ?? 0) - (lifeCost ?? 0) - lifeOwed(state, player, action)};
 }
 /* How many cards it may exile: from the fewest that leave the pool able to pay the rest -- one at least, the cast the pool pays
    alone being an offer of its own -- to as many as its generic mana, or as the graveyard holds. Null when no number pays. */
@@ -404,7 +404,7 @@ function castPayments(state, player, action) {
   const reckoned = castCost(state, player, action.objectId, tax, Boolean(free), lifeCost !== null ? "" : back ? back.mana : fled ? fled.mana : way ? way.mana : manaInstead, action.extraMana ?? "", action.targets, action.x);
   const {x} = reckoned, cost = anyTypeCost(reckoned.cost, permission);
   return paymentOptions(poolFor(state, player, {spell: action.objectId}), cost,
-    {life: state.players[player].life - (back?.life ?? 0) - (way?.life ?? 0) - (lifeCost ?? 0) - (action.extraLife ?? 0), x: x + (action.x ?? 0) * cost.variable}, PAY_CHOICES);
+    {life: payableLife(state, player) - (back?.life ?? 0) - (way?.life ?? 0) - (lifeCost ?? 0) - (action.extraLife ?? 0), x: x + (action.x ?? 0) * cost.variable}, PAY_CHOICES);
 }
 /* The life a cast owes beyond its mana, its alternative cost's and the Citadel's: an increase for what it targets (Terror of the
    Peaks; rules/statics.mjs, lifeIncrease) and an additional cost of X life (Toxic Deluge; lifeXAtom). */
@@ -521,7 +521,7 @@ function costChoice(state, awaiting) {
     }
     const cost = convokeCost(state, player, action), creatures = convokers(state, player, action.objectId);
     const symbols = cost.generic + cost.symbols.filter((s) => (s.kind === "colored" && s.color !== "C") || s.kind === "hybrid").length;
-    const alone = automaticPayment(poolFor(state, player, {spell: action.objectId}), cost, {life: state.players[player].life}) !== null;
+    const alone = automaticPayment(poolFor(state, player, {spell: action.objectId}), cost, {life: payableLife(state, player)}) !== null;
     return {id: `choose-cost:${action.objectId}`, title: hasConvoke(state, action.objectId) ? `${name}: tap creatures to convoke it` : `${name}: tap artifacts to improvise it`, mode: "many", min: alone ? 0 : 1, max: Math.min(creatures.length, symbols),
       cost: "convoke", options: named(creatures.map((c) => c.id))};
   }
@@ -896,7 +896,7 @@ const teamworkSets = (state, player, spellId, power) => crewChoices(state, playe
 const sacrificeAnyAtom = (costs) => (costs ?? []).find((a) => a?.atom === "sacrifice" && a.count === "any");
 const sacrificeAnyChoices = (state, player, atom) => {
   const fits = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});
-  return state.zones.battlefield.filter((id) => fits(state, id, {controller: player}) && !cantBeSacrificed(state, id));
+  return state.zones.battlefield.filter((id) => fits(state, id, {controller: player}) && costSacrificable(state, player, id));
 };
 /* The permanents its caster picked: none twice, each still one the cost may sacrifice. Refused before anything is paid. */
 function sacrificeAnyPicked(state, player, action) {
@@ -926,7 +926,7 @@ function additionalChoices(state, player, spellId, costs) {
     if (atom.atom === "sacrifice") {
       const alternatives = Array.isArray(atom.selector?.anyOf) ? atom.selector.anyOf : [atom.selector ?? {}];
       const matchers = alternatives.map((one) => compileSelector({...one, what: "permanent", controller: "you"}));
-      options = state.zones.battlefield.filter((id) => matchers.some((m) => m(state, id, {controller: player})) && !cantBeSacrificed(state, id)).map((id) => ({sacrifice: id}));
+      options = state.zones.battlefield.filter((id) => matchers.some((m) => m(state, id, {controller: player})) && costSacrificable(state, player, id)).map((id) => ({sacrifice: id}));
     }
     /* "Returning an unblocked creature you control to its owner's hand" (sneak, CR 702.190a): each such creature its own offer. */
     if (atom.atom === "returnToHand") {
@@ -1200,6 +1200,16 @@ function countersPicked(state, player, sourceId, atom, picked) {
    (CR 602.2b, 601.2h), so each permanent they could sacrifice is its own offer, as with a spell's additional cost. Only
    their own (CR 701.21a); "another" leaves out the source itself. */
 function sacrificeChoices(state, player, sourceId, given) {
+  /* Nor one a static says no cost of theirs may sacrifice: "nonland permanents" (Yasharn, Implacable Earth; costSacrificeForbidden). */
+  return yoursFitting(state, player, sourceId, given).filter((id) => !costSacrificeForbidden(state, player, id));
+}
+/* A permanent a player may sacrifice to cast a spell or activate an ability (CR 701.21a, 118.3): one that can be sacrificed at all
+   (Alexios; rules/statics.mjs, cantBeSacrificed), and not one "players can't sacrifice ... to cast spells or activate abilities"
+   names (Yasharn, Implacable Earth: a nonland permanent; costSacrificeForbidden) -- a land still. */
+const costSacrificable = (state, player, id) => !cantBeSacrificed(state, id) && !costSacrificeForbidden(state, player, id);
+/* The permanents of the player's own the selector describes, none that can't be sacrificed (Alexios) -- what a cost's sacrifice,
+   or its return to the hand (Multani), chooses among. */
+function yoursFitting(state, player, sourceId, given) {
   /* "Sacrifice a creature of the chosen type" (Etchings of the Chosen): its source's choice. */
   const selector = namesChosen(given) ? withChosen(given, state.objects[sourceId]?.chosen) : given;
   /* A choice, with what its alternatives share (script/filter.mjs): "Sacrifice another Vampire or Zombie" (Kalitas, Traitor of
@@ -1268,6 +1278,8 @@ function costPayment(state, player, id, cost, x = 0, less = 0, key = undefined, 
   for (const atom of cost ?? []) {
     if (!costAtomBuilt(atom)) return null;
     if (atom.atom === "discard" && atom.self === true && object.zone !== "hand") return null;
+    /* "Sacrifice this creature" (Sakura-Tribe Elder): not while no cost may sacrifice it (Yasharn's nonland permanent; CR 118.3). */
+    if (atom.atom === "sacrifice" && atom.self === true && object.zone === "battlefield" && !costSacrificable(state, player, id)) return null;
     if (atom.atom === "{T}") {
       if (object.tapped) return null;
       /* CR 302.6: a creature's {T} ability waits until it has been yours since your turn began -- unless it may be
@@ -1293,7 +1305,7 @@ function costPayment(state, player, id, cost, x = 0, less = 0, key = undefined, 
       }
       /* {X} in an ability's cost: X generic for each X symbol (CR 107.3, 602.2b). */
       /* The pool, and mana that may be spent only on an ability of this source (rules/restricted-mana.mjs). */
-      mana = pay(printed, {life: state.players[player].life, x: x * printed.variable});
+      mana = pay(printed, {life: payableLife(state, player), x: x * printed.variable});
       if (mana === undefined) return null;
     }
     /* CR 119.4: a player can pay life only if their life total is at least the amount. "Pay life equal to the number of
@@ -1317,10 +1329,10 @@ function costPayment(state, player, id, cost, x = 0, less = 0, key = undefined, 
   if (!printedMana && more > 0) {
     const increase = parseManaCost(`{${more}}`);
     increase.generic -= Math.min(increase.generic, Math.max(0, less));
-    mana = pay(increase, {life: state.players[player].life});
+    mana = pay(increase, {life: payableLife(state, player)});
     if (mana === undefined) return null;
   }
-  if (life + (mana?.life ?? 0) > state.players[player].life) return null;
+  if (life + (mana?.life ?? 0) > payableLife(state, player)) return null;
   return {mana, life, ...(owed ? {payWays: true, owed} : {})};
 }
 
@@ -1363,7 +1375,16 @@ export const COLOR_CHOICES = Object.freeze(["White", "Blue", "Black", "Red", "Gr
 const CHOSEN_COLOR = Object.freeze({White: "W", Blue: "U", Black: "B", Red: "R", Green: "G"});
 
 /** What a mana ability can add, one entry per alternative (2.4b); a counted amount counted now ("{G} for each creature you control"). */
+/* TAPPED FOR MANA, TWICE AS MUCH (Mana Reflection; CR 106.12, 614.1a; rules/statics.mjs, manaTimes): an ability with {T} in its
+   cost is its permanent "tapped for mana", and each alternative is that many times what it says -- every reader sees it so, the
+   offer, the tap's mana added to the pool, the board's Mana Pool and the sources a cast taps for (tapUnits). An ability without
+   {T} (a Lotus Petal's sacrifice, a card in a hand) is not tapped for mana and makes what it says. */
 export function manaAlternatives(state, player, given, source = null) {
+  const made = printedAlternatives(state, player, given, source);
+  const times = given?.tapSelf === true ? manaTimes(state, player) : 1;
+  return times === 1 ? made : made.map((mana) => Object.fromEntries(Object.entries(mana).map(([k, n]) => [k, n * times])));
+}
+function printedAlternatives(state, player, given, source) {
   /* "An amount of mana of that color equal to the number of creatures you control of the chosen type" (Three Tree City):
      its own choice. */
   /* "Instead add one mana of any color" while its permanent has a luck counter (Gemstone Caverns; rules/mana.mjs). */
@@ -1404,12 +1425,17 @@ export function manaAlternatives(state, player, given, source = null) {
   return [];
 }
 
+/* THE LIFE A PLAYER MAY PAY NOW, to cast a spell or activate an ability (CR 119.4): their life total -- or none while "players
+   can't pay life ... to cast spells or activate abilities" binds them (Yasharn, Implacable Earth; rules/statics.mjs,
+   lifePaymentForbidden). Every cost's life is held to it: a fixed amount, a Phyrexian symbol's (CR 107.4f), X life, an
+   alternative cost's, the Citadel's -- so none above 0 is ever offered. Life paid as an effect resolves is not read here. */
+const payableLife = (state, player) => (lifePaymentForbidden(state, player) ? 0 : state.players[player].life);
 /* Whether a mana ability's cost beyond {T} can be paid now: mana from the pool (unambiguously, as a cast's), and life. */
 function manaAbilityPayment(state, player, ability) {
   const pool = state.players[player].manaPool;
-  const mana = ability.cost ? automaticPayment(pool, parseManaCost(ability.cost), {life: state.players[player].life}) : {mana: {}, life: 0};
+  const mana = ability.cost ? automaticPayment(pool, parseManaCost(ability.cost), {life: payableLife(state, player)}) : {mana: {}, life: 0};
   if (!mana) return null;
-  if ((ability.payLife ?? 0) + mana.life > state.players[player].life) return null;
+  if ((ability.payLife ?? 0) + mana.life > payableLife(state, player)) return null;
   return mana;
 }
 
@@ -1744,6 +1770,9 @@ function manaOffers(state, player) {
       /* "Activate only if you control a Swamp" (CR 602.5b): asked as it would be offered. */
       if (!conditionHolds(state, ability.condition, {controller: player, source: id})) continue;
       if (!manaAbilityPayment(state, player, ability)) continue;
+      /* "{T}, Sacrifice this artifact" (Lotus Petal, a Treasure): not while no cost may sacrifice it -- a mana ability is an
+         activated ability (CR 605.1a), and Yasharn's nonland permanent can't be sacrificed to activate one. */
+      if (ability.sacrificeSelf && !costSacrificable(state, player, id)) continue;
       /* "Activate only once each turn" (Wall of Roots), and counters it cannot remove (Ramos). */
       if (!withinLimit(state, id, ability) || !countersPayable(state, id, ability.counterCost)) continue;
       /* "Mill a card" (Millikin): a cost paid only with the cards to mill (CR 118.3) -- an empty library pays nothing. */
@@ -1814,7 +1843,7 @@ export function manaSources(state, player) {
       } catch { continue; }
       for (const mana of manaAlternatives(state, player, ability, id)) {
         const made = Object.fromEntries(Object.entries(mana ?? {}).filter(([k, n]) => MANA_KEYS.includes(k) && n > 0));
-        if (Object.keys(made).length) ways.push({mana: made, ...(pay ? {pay} : {}), ...(Object.keys(payColors).length ? {payColors} : {}), ...((ability.payLife || 0) > state.players[player].life ? {ready: false} : {})});
+        if (Object.keys(made).length) ways.push({mana: made, ...(pay ? {pay} : {}), ...(Object.keys(payColors).length ? {payColors} : {}), ...((ability.payLife || 0) > payableLife(state, player) ? {ready: false} : {})});
       }
     }
     if (ways.length) out.push({cardId: id, name: object.card, tapped: object.tapped === true, ready: !object.tapped && !blocked && ways.some((w) => w.ready !== false), ways});
@@ -1913,7 +1942,7 @@ function abilityFunding(state, player, id, ability, X, aim, limit, costChoice = 
   bill.generic -= Math.min(bill.generic, Math.max(0, abilityLess(state, player, id, ability, aim)));
   const busy = new Set([id, costChoice?.tap, ...(costChoice?.tapAll ?? []), ...(costChoice?.crew ?? [])].filter((v) => v !== undefined));
   const units = tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !busy.has(u.id));
-  return fundingPlans(state, player, id, bill, limit, units, state.players[player].life);
+  return fundingPlans(state, player, id, bill, limit, units, payableLife(state, player));
 }
 /** The ways to tap for this activation (`action.autoTap`), up to `limit`. */
 function abilityTapPlans(state, player, action, limit = 2) {
@@ -2034,7 +2063,7 @@ export function castTapPlans(state, player, action, limit = 2) {
   const paying = anyTypeCost(xs, null);
   /* Not with the creatures teamwork taps (ROB-593): tapped for it, they make no mana for it. */
   const units = Array.isArray(action.teamwork) ? tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !action.teamwork.includes(u.id)) : undefined;
-  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, units, state.players[player].life - lifeOwed(state, player, action));
+  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, units, payableLife(state, player) - lifeOwed(state, player, action));
 }
 
 /* AN ADVENTURER CARD WEIGHED AS ITS ADVENTURE (CR 715.3a): shown as one for the length of `fn` -- its cost, its timing, its
@@ -2157,7 +2186,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   if (disguise && (lifeCost !== null || permit?.ability.free)) return actions;
   if (manaInstead !== null && !disguise) { /* airbended, with no mana cost or with one: for that mana (CR 118.6a) */ }
   else if (!object.manaCost && lifeCost === null && !disguise && !(permit?.ability.free || freeCast(state, player, id))) return actions;
-  if (lifeCost !== null && lifeCost > state.players[player].life) return actions;
+  if (lifeCost !== null && lifeCost > payableLife(state, player)) return actions;
   /* "Can't cast" (castForbidden): from a graveyard, during its controller's turn, more than one each turn. */
   if (castForbidden(state, player, id)) return actions;
   /* A LEGENDARY INSTANT OR SORCERY (ROB-608; CR 205.4e): cast only while its caster controls a legendary creature or planeswalker. */
@@ -2194,7 +2223,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   const cast = {from, mainPhase: player === state.activePlayer && MAIN_PHASES.includes(state.phase)};
   /* Cast from the graveyard by its own alternative cost, that cost alone; otherwise the mana cost and every other one. */
   for (const way of graveyardCost ? alternatives.filter((w) => w.fromGraveyard) : disguise ? alternatives : [null, ...alternatives.filter((w) => !w.fromGraveyard)]) {
-  if (way && way.life > state.players[player].life) continue;
+  if (way && way.life > payableLife(state, player)) continue;
   if (sneaking && !way?.sneak) continue;
   /* The flashback cost's discard (Twinned Vision) is chosen with the cast, as an alternative cost's card exiled from the hand is. */
   /* And what the permission it is cast through asks besides: "by sacrificing a land in addition to paying its other costs"
@@ -2253,7 +2282,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     : aimsFor(state, object, way?.overload ?? object.spell, {controller: player, source: id, cast})) {
   /* The life it costs: the Citadel's, or -- cast without paying its mana cost by a cost of life (freeLife) -- that. */
   const paidLife = freely ? freeLife(object, free) : lifeCost;
-  if (paidLife !== null && paidLife > state.players[player].life) continue;
+  if (paidLife !== null && paidLife > payableLife(state, player)) continue;
   const reckoned = castCost(state, player, id, tax, freely, paidLife !== null ? "" : back ? back.mana : fled ? fled.mana : way ? way.mana : manaInstead, variant.mana, aim);
   const {x} = reckoned, cost = anyTypeCost(reckoned.cost, permit);
   /* The life left to pay with once its other life costs are counted: the alternative cost's, the Citadel's, and what it
@@ -2263,7 +2292,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   /* An additional cost's fixed life (Redirect Lightning; CR 119.4): off what is left, so a way it leaves less than none is no
      way to cast it (`affordable`, below). */
   const extraLife = variant.life ?? 0;
-  const lifeLeft = state.players[player].life - extraLife - (back?.life ?? 0) - (way?.life ?? 0) - (paidLife ?? 0) - aimLife;
+  const lifeLeft = payableLife(state, player) - extraLife - (back?.life ?? 0) - (way?.life ?? 0) - (paidLife ?? 0) - aimLife;
   /* {X} (CR 107.3, 601.2b): one offer per value the pool can pay, from nothing up; a spell without X, one. And X life
      (lifeX): one per value that life can pay. */
   /* The pool, and mana that may be spent only on this spell (rules/restricted-mana.mjs). */
@@ -2669,7 +2698,7 @@ function abilityOffers(state, player, id, ability) {
     const fodder = later ? [null] : atom?.count === 0 ? [{sacrifice: []}] : atom ? discardSets(sacrificeChoices(state, player, id, atom.selector), atom.count ?? 1).map((s) => ({sacrifice: s}))
       /* "Return two lands you control to their owner's hand" (Multani, Yavimaya's Avatar; card load 1128 W2-S03; CR 602.2b):
          each set of `count` of them, one offer each, as "sacrifice two" is; fewer, and it can't be activated (CR 118.3). */
-      : back ? discardSets(sacrificeChoices(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))
+      : back ? discardSets(yoursFitting(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))
       /* "Discard a creature card" (Fauna Shaman): only a card its selector describes. */
       : toss ? discardSets(cardsIn(state, "hand", player).filter((c) => c !== id && (!toss.selector || compileSelector({...toss.selector, what: "card", zone: "hand"})(state, c, {controller: player, source: id}))),
         toss.count ?? 1).map((d) => ({discard: d}))
@@ -3539,13 +3568,13 @@ function performOffered(state, player, action, during) {
       tappedFor = tapped.payment;
     }
     if (action.via !== undefined && !permission) throw new Error(`${object.card} cannot be cast that way now`);
-    if (lifeCost !== null && lifeCost > state.players[player].life) throw new Error(`${object.card} costs ${lifeCost} life, and ${state.players[player].name} has ${state.players[player].life}`);
+    if (lifeCost !== null && lifeCost > payableLife(state, player)) throw new Error(`${object.card} costs ${lifeCost} life, and ${state.players[player].name} has ${state.players[player].life}`);
     const reckoned = castCost(state, player, action.objectId, tax, Boolean(free), lifeCost !== null ? "" : back ? back.mana : fled ? fled.mana : way ? way.mana : manaInstead, action.extraMana ?? "", action.targets, action.x);
     const {x} = reckoned, cost = anyTypeCost(reckoned.cost, permission);
     /* The life it owes besides (lifeOwed): for its targets as they are now chosen -- a counted one's too (Terror of the Peaks)
        -- and X life (Toxic Deluge). More than there is, and it is refused, saying so (CR 119.4). */
     const owedLife = lifeOwed(state, player, action);
-    if (owedLife > 0 && (lifeCost ?? 0) + (back?.life ?? 0) + (way?.life ?? 0) + owedLife > state.players[player].life)
+    if (owedLife > 0 && (lifeCost ?? 0) + (back?.life ?? 0) + (way?.life ?? 0) + owedLife > payableLife(state, player))
       throw new Error(`${object.card} costs ${owedLife} more life to cast this way, and ${state.players[player].name} has ${state.players[player].life}: choose other targets, or a smaller X`);
     /* Mana added beyond what was tapped for -- a Swamp's extra {B} beside Nirkana Revenant -- can leave the pool more than
        the cost, and more than one way to spend it: then what the sources were tapped for pays, and the rest stays in the
@@ -3558,9 +3587,9 @@ function performOffered(state, player, action, during) {
     const delve = action.delve === true && !during ? delved(state, player, action) : null;
     /* The pool's one way to pay, or the way its caster chose (`payWith`, X8b) -- still a way now, or refused. */
     const fromPool = during ? {mana: {}, life: 0} : convoke ? convoke.payment : delve ? delve.payment
-      : chosenPayment(spending, cost, {life: state.players[player].life - (back?.life ?? 0) - (way?.life ?? 0) - (lifeCost ?? 0) - owedLife, x: x + (action.x ?? 0) * cost.variable}, action.payWith);
+      : chosenPayment(spending, cost, {life: payableLife(state, player) - (back?.life ?? 0) - (way?.life ?? 0) - (lifeCost ?? 0) - owedLife, x: x + (action.x ?? 0) * cost.variable}, action.payWith);
     const payment = fromPool ?? (tappedFor && covered(spending, tappedFor.mana) ? tappedFor : null);
-    if (!payment || (back && back.life > state.players[player].life) || (way && way.life > state.players[player].life)) throw new Error(`${object.card} cannot be paid for from this pool`);
+    if (!payment || (back && back.life > payableLife(state, player)) || (way && way.life > payableLife(state, player))) throw new Error(`${object.card} cannot be paid for from this pool`);
     const card = cardRef(state, action.objectId);
     /* The rider mana chosen with the offer (`riders`), or with the way the pool pays it (`payRiders`, costChoice). */
     const paid = spendFor(state, player, {spell: action.objectId}, payment.mana, action.riders ?? action.payRiders ?? null);

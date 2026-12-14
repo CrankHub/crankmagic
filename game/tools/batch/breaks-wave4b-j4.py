@@ -46,7 +46,7 @@ OF_CONDITION = '''      if (!conditionHolds(state, ability.condition, context)) 
       if (compileSelector({...ability.of, what: "permanent"})(state, id, context)) return true;'''
 OF_MATCH = '      if (compileSelector({...ability.of, what: "permanent"})(state, id, context)) return true;'
 TARGETING = '      if (ability.targeting !== undefined && !targetsFit(state, ability.targeting, (targets ?? []).flat(), context)) continue;\n'
-OWED_CHECK = 'if (owedLife > 0 && (lifeCost ?? 0) + (back?.life ?? 0) + (way?.life ?? 0) + owedLife > state.players[player].life)'
+OWED_CHECK = 'if (owedLife > 0 && (lifeCost ?? 0) + (back?.life ?? 0) + (way?.life ?? 0) + owedLife > payableLife(state, player))'
 CAST_WAS = '      ...(castFrom === "graveyard" ? {wasCard: {types: [...(object.types ?? [])], subtypes: [...(object.subtypes ?? [])], supertypes: [...(object.supertypes ?? [])]}} : {}),\n'
 MOVE_WAS = '    ...(from === "graveyard" ? {wasCard: {types: [...(object.types ?? [])], subtypes: [...(object.subtypes ?? [])], supertypes: [...(object.supertypes ?? [])]}} : {}),\n'
 ATTACKED_PUSH = '  for (const attack of state.combat.attacks) if (!attackedWith.ids.includes(attack.attacker)) attackedWith.ids.push(attack.attacker);\n'
