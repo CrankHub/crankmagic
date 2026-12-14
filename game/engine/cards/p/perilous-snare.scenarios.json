@@ -79,6 +79,43 @@
           }
         ]
       }
+    },
+    "Self Cut": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{1}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "You lose 1 life.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "loseLife",
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "Gift": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{1}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Each opponent gains 1 life.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "gainLife",
+            "who": "opponent",
+            "amount": 1
+          }
+        ]
+      }
     }
   },
   "scenarios": [
@@ -211,13 +248,15 @@
       ]
     },
     {
-      "name": "Rob's turn: Maya loses life, and his speed rises from 1 to 2 by its own trigger; she loses life again that turn and it does not trigger again; a second Snare entering leaves his speed at 2",
+      "name": "Rob's turn: he loses life, and Maya gains some -- no rise; Maya loses life, and his speed rises from 1 to 2 by its own trigger; she loses life again that turn and it does not trigger again; a second Snare entering leaves his speed at 2",
       "setup": [
         {
           "seat": 0,
           "zone": "battlefield",
           "cards": [
             "Perilous Snare",
+            "Wastes",
+            "Wastes",
             "Wastes",
             "Wastes",
             "Plains",
@@ -229,6 +268,8 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
+            "Self Cut",
+            "Gift",
             "Drain",
             "Drain",
             "Perilous Snare"
@@ -255,6 +296,54 @@
           "tap": "Wastes"
         },
         {
+          "cast": "Self Cut"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "life": 39
+            },
+            {
+              "stack": 0
+            },
+            {
+              "seat": 0,
+              "speed": 1
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Gift"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 1,
+              "life": 41
+            },
+            {
+              "stack": 0
+            },
+            {
+              "seat": 0,
+              "speed": 1
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
           "cast": "Drain"
         },
         {
@@ -264,7 +353,7 @@
           "expect": [
             {
               "seat": 1,
-              "life": 39
+              "life": 40
             },
             {
               "stack": 1
@@ -302,7 +391,7 @@
           "expect": [
             {
               "seat": 1,
-              "life": 38
+              "life": 39
             },
             {
               "stack": 0
