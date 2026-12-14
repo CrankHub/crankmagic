@@ -43,11 +43,13 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
   ok(asking.includes('await import("../../cards/card-names.mjs")'), "effects/asking.mjs loads them when asked (loadCardNames)");
 }
 
-/* A fresh process: `body` runs as a module with `R(p)`, the URL of a repository file, in scope; its stdout, as JSON. */
+/* A fresh process: `body` runs as a module with `R(p)`, the URL of a repository file, in scope; its stdout, as JSON. The
+   repository's URL reaches it in the environment, never spliced into the code it runs. */
+const REPO_URL = pathToFileURL(REPO + "/").href;
+const PRELUDE = "const R = (p) => new URL(p, process.env.REPO_URL).href;\n";
 function fresh(body, input = "") {
-  const prelude = `const R = (p) => new URL(p, ${JSON.stringify(pathToFileURL(REPO + "/").href)}).href;\n`;
-  const out = execFileSync(process.execPath, ["--stack-size=4000", "--input-type=module", "-e", prelude + body],
-    {cwd: REPO, input, encoding: "utf8", maxBuffer: 256 * 1024 * 1024});
+  const out = execFileSync(process.execPath, ["--stack-size=4000", "--input-type=module", "-e", PRELUDE + body],
+    {cwd: REPO, input, encoding: "utf8", env: {...process.env, REPO_URL}, maxBuffer: 256 * 1024 * 1024});
   return JSON.parse(out.trim().split("\n").at(-1));
 }
 
@@ -89,12 +91,12 @@ console.log(JSON.stringify({loaded: asking.cardNamesLoaded(), waiting: room.wait
   ok(typeof started.waiting === "string", "and its game is under way");
   const saved = JSON.stringify(started.saved);
   const restored = JSON.parse(execFileSync(process.execPath, ["--stack-size=4000", "--input-type=module", "-e",
-    `const R = (p) => new URL(p, ${JSON.stringify(pathToFileURL(REPO + "/").href)}).href;\n${STORAGE}
+    `${PRELUDE}${STORAGE}
 const before = asking.cardNamesLoaded();
 const {openRoom} = await import(R("game/room/room.mjs"));
 const room = await openRoom({storage, matchId: "lazy-tamiyo", cards});
 console.log(JSON.stringify({before, after: asking.cardNamesLoaded(), waiting: room.waitingOn}));`],
-  {cwd: REPO, encoding: "utf8", env: {...process.env, SAVED: saved}, maxBuffer: 256 * 1024 * 1024}).trim().split("\n").at(-1));
+  {cwd: REPO, encoding: "utf8", env: {...process.env, REPO_URL, SAVED: saved}, maxBuffer: 256 * 1024 * 1024}).trim().split("\n").at(-1));
   eq(restored.before, false, "the restoring process starts without the card names");
   eq(restored.after, true, "restored, the room whose game holds Tamiyo loads them again");
   eq(restored.waiting, started.waiting, "and the same seat is asked as when it was saved");
