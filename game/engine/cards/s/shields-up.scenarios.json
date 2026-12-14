@@ -1,0 +1,120 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Shields Up!",
+  "fixtures": {
+    "Bear": {"types": ["Creature"], "subtypes": ["Bear"], "manaCost": "{1}{G}", "colors": ["G"], "power": 2, "toughness": 2},
+    "Relic": {"types": ["Artifact"], "manaCost": "{1}", "colors": []},
+    "Construct": {"types": ["Artifact", "Creature"], "subtypes": ["Construct"], "manaCost": "{2}", "colors": [], "power": 1, "toughness": 1},
+    "Charm": {"types": ["Enchantment"], "manaCost": "{W}", "colors": ["W"]},
+    "Doom": {"types": ["Instant"], "manaCost": "{B}", "colors": ["B"], "spell": {"id": "s", "text": "Destroy target creature.",
+      "targets": [{"what": "permanent", "types": ["Creature"]}], "effects": [{"effect": "destroy", "targets": {"target": 0}}]}},
+    "Wreck": {"types": ["Instant"], "manaCost": "{R}", "colors": ["R"], "spell": {"id": "s", "text": "Destroy target artifact.",
+      "targets": [{"what": "permanent", "types": ["Artifact"]}], "effects": [{"effect": "destroy", "targets": {"target": 0}}]}}
+  },
+  "scenarios": [
+    {
+      "name": "A creature: in answer to Maya's Doom, Rob's Bear gains hexproof and indestructible and a +1/+1 counter; the Doom is countered on resolution",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear"]},
+        {"seat": 0, "zone": "hand", "cards": ["Shields Up!"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Swamp"]},
+        {"seat": 1, "zone": "hand", "cards": ["Doom"]}
+      ],
+      "steps": [
+        {"to": {"turn": 2, "phase": "MAIN1"}},
+        {"tap": "Swamp", "seat": 1},
+        {"cast": "Doom", "seat": 1, "targets": [{"card": "Bear"}]},
+        {"pass": 1},
+        {"tap": "Plains", "seat": 0}, {"tap": "Plains", "seat": 0},
+        {"cast": "Shields Up!", "seat": 0, "targets": [{"card": "Bear"}]},
+        {"resolve": true},
+        {"expect": [
+          {"seat": 0, "keywords": {"card": "Bear", "has": ["Hexproof", "Indestructible"]}},
+          {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}},
+          {"seat": 0, "stats": {"card": "Bear", "power": 3, "toughness": 3}}
+        ]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "controls": ["Plains", "Plains", "Bear"]},
+        {"seat": 1, "zone": "graveyard", "cards": ["Doom"]},
+        {"stack": 0}
+      ]
+    },
+    {
+      "name": "An artifact: Rob's Relic gains hexproof and indestructible, gets no counter, and survives a Wreck of his own",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Mountain", "Relic"]},
+        {"seat": 0, "zone": "hand", "cards": ["Shields Up!", "Wreck"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Shields Up!", "targets": [{"card": "Relic"}]},
+        {"resolve": true},
+        {"expect": [
+          {"seat": 0, "keywords": {"card": "Relic", "has": ["Hexproof", "Indestructible"]}},
+          {"seat": 0, "counters": {"card": "Relic", "counter": "+1/+1", "count": 0}}
+        ]},
+        {"tap": "Mountain"},
+        {"cast": "Wreck", "targets": [{"card": "Relic"}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "controls": ["Plains", "Plains", "Mountain", "Relic"]},
+        {"seat": 0, "counters": {"card": "Relic", "counter": "+1/+1", "count": 0}}
+      ]
+    },
+    {
+      "name": "An artifact creature is a creature: Rob's Construct gets the counter too",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Construct"]},
+        {"seat": 0, "zone": "hand", "cards": ["Shields Up!"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Shields Up!", "targets": [{"card": "Construct"}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "keywords": {"card": "Construct", "has": ["Hexproof", "Indestructible"]}},
+        {"seat": 0, "counters": {"card": "Construct", "counter": "+1/+1", "count": 1}},
+        {"seat": 0, "stats": {"card": "Construct", "power": 2, "toughness": 2}}
+      ]
+    },
+    {
+      "name": "Until end of turn: on Rob's next turn the Bear has neither keyword, and keeps its counter",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear"]},
+        {"seat": 0, "zone": "hand", "cards": ["Shields Up!"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Shields Up!", "targets": [{"card": "Bear"}]},
+        {"resolve": true},
+        {"to": {"turn": 3, "phase": "MAIN1"}}
+      ],
+      "expect": [
+        {"seat": 0, "keywords": {"card": "Bear", "lacks": ["Hexproof", "Indestructible"]}},
+        {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}}
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered at Rob's own artifact and creature only, not his land or enchantment, nor Maya's creature or artifact",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear", "Relic", "Charm"]},
+        {"seat": 0, "zone": "hand", "cards": ["Shields Up!"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Construct"]}
+      ],
+      "steps": [
+        {"expect": [{"offers": {"kind": "cast", "card": "Shields Up!"}, "count": 2, "targets": [["Bear"], ["Relic"]]}]},
+        {"cast": "Shields Up!", "targets": [{"card": "Bear"}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}},
+        {"seat": 0, "tapped": "Plains"}
+      ],
+      "pooledTaps": true, "xTaps": true, "phyrexianTaps": true, "preparedTaps": true, "permittedTaps": true, "abilityTaps": true, "hybridTaps": true
+    }
+  ]
+}
