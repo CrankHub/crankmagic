@@ -155,6 +155,8 @@ export const TRIGGER_EVENTS = Object.freeze([
   "becomes unattached",
   /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
   "becomes untapped",
+  /* "When this creature exploits a creature" (CR 702.110; Fell Stinger, ROB-636): this creature's own exploit ability's sacrifice. */
+  "exploits",
 ]);
 
 /** The cost atoms of §12.2. The two symbolic ones are named; the rest are structural. */
@@ -332,6 +334,9 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
 /* Rules wave RW-2 (ROB-593): teamwork (We Say Thee Nay!), an optional additional cost of creatures tapped with total power N or
    more, its sets offered as crew's are, and "if this spell was cast using teamwork" (cards/index.mjs, rules/actions.mjs). */
 BEYOND_TIER0.push("teamwork");
+/* ROB-636 (Fell Stinger): exploit (CR 702.110), a triggered ability as it enters -- "you may sacrifice a creature" -- and the
+   creature "exploits" the one its controller sacrifices as it resolves (cards/index.mjs, script/effects/asking.mjs). */
+BEYOND_TIER0.push("exploit");
 
 /** Every keyword the engine will accept in a card script. */
 export const KEYWORDS = Object.freeze([...TIER0_KEYWORDS, ...BEYOND_TIER0]);
