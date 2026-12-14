@@ -33,7 +33,7 @@ import {moveZone, moveZoneAll, draw, destroy, destroyAll, mill, counterSpell, sa
 import {
   addMana, tap, untap, untapAll, tapAll, gainLife, loseLife, dealDamage,
   putCounter, putCounterAll, removeCounter, proliferate, damageAll, fight, poison, winGame, loseGame, multiplyCounters,
-  exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin,
+  exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin, increaseSpeed,
 } from "./resources.mjs";
 import {
   createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup, attach, unattach, copyPermanent, regenerate, addPhase, gainControl,
@@ -240,6 +240,8 @@ export const EFFECTS = Object.freeze({
   flipCoin,
   /* And soulbond (CR 702.95; Mirage Phalanx): two creatures paired. */
   pair,
+  /* Speed's rise (CR 702.179; Perilous Snare, ROB-636): the game's own trigger of a player with speed (rules/trigger.mjs). */
+  increaseSpeed,
 });
 
 /** Whether the engine can perform this primitive at all, by either route. */

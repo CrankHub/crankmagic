@@ -54,7 +54,7 @@ import {changeLife, crown} from "../script/effects/resources.mjs";
 import {runFollowUps} from "../script/effects/index.mjs";
 import {mergedOrderToAsk} from "../state/index.mjs";
 import {checkRingBearers} from "../keywords/ring.mjs";
-import {enduringStories, citysBlessings} from "../keywords/designations.mjs";
+import {enduringStories, citysBlessings, startEngines} from "../keywords/designations.mjs";
 import {preparedCopyStays} from "../script/effects/attributes.mjs";
 import {endControlChange, nextRecord, endCounterDurations, controlByAuras, controlWhileControlled} from "../script/effects/permanents.mjs";
 import {protectedFrom} from "./protection.mjs";
@@ -259,8 +259,9 @@ export function checkStateBasedActions(state) {
     rememberExileLooker(state, source, controllerOf(state, source));
   /* Storied (CR 702.195a): "any time" its controller has three artifacts, Sagas or legendaries -- read as the game is
      checked, before the actions, which never add a permanent (keywords/designations.mjs). Ascend (CR 702.131b) the same
-     way: ten permanents, and the city's blessing for the rest of the game. Both in one question, every object derived once. */
-  const events = deriving(state, () => [...enduringStories(state), ...citysBlessings(state)]);
+     way: ten permanents, and the city's blessing for the rest of the game. Start your engines! (CR 702.179) the same way: a
+     player with none has speed 1, and keeps speed for the rest of the game. All in one question, every object derived once. */
+  const events = deriving(state, () => [...enduringStories(state), ...citysBlessings(state), ...startEngines(state)]);
   /* "You control enchanted permanent" (Tractor Beam; CR 613.1b): an Aura's control change made or ended as it now applies,
      before any action reads who controls what (effects/permanents.mjs). */
   controlByAuras(state, events);

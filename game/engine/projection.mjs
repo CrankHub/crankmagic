@@ -250,6 +250,8 @@ function playerFor(state, player, viewer) {
     landsPlayed: player.landsPlayed,
     /* The monarch (CR 725): a designation of the game's, public, one player's at most (725.3) -- said only of that player. */
     ...(state.monarch === player.id ? {monarch: true} : {}),
+    /* Speed (CR 702.179): a player's, public -- said only of a player who has it. */
+    ...(Number.isInteger(player.speed) ? {speed: player.speed} : {}),
     zones,
   };
 }
