@@ -91,6 +91,7 @@ import {beforePlay, observePlay, finishPlay, mayUndoPlay, undoPlay} from "../eng
 import {passPriority} from "../engine/rules/priority.mjs";
 import {gameOver, concede} from "../engine/rules/sba.mjs";
 import {beginMulligans} from "../engine/rules/mulligan.mjs";
+import {loadCardNames, needsCardNames} from "../engine/script/effects/asking.mjs";
 import {projectFor} from "../engine/projection.mjs";
 import {controllerOf, characteristicsOf, deriving} from "../engine/rules/layers.mjs";
 import {blockers} from "../engine/rules/combat.mjs";
@@ -911,6 +912,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     pilotPicks = record.pilotPicks === true;
     pilotProvocation = record.pilotProvocation === true;
     state = structuredClone(point.state);
+    /* A game holding a card that names a card has the card names loaded before it goes on (ROB-634, effects/asking.mjs). */
+    if (needsCardNames(state)) await loadCardNames();
     rng = createRng(point.seed, point.rng);
     journal = createJournal({matchId, seed: point.seed}, point);
     nextSeq = point.sequence;
@@ -1129,6 +1132,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       matchSeed = seed;
       pilots = seats.map((s, seat) => (s.pilot === "house" ? pilotMade(seat) : null));
       await store.saveMatch({pod: {seats, ...rules, ...beats, ...pooled, ...(seated ? {candidates: true} : {})}, seed});
+      /* The card names, for a game holding a card that names a card, and for no other (ROB-634, effects/asking.mjs). */
+      if (needsCardNames(state)) await loadCardNames();
       write(beginMulligans(state, rng));
       drive();
       await persist();

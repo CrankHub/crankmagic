@@ -12,6 +12,11 @@ import {readdirSync, readFileSync, statSync, existsSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createCardIndex, foldName} from "../engine/cards/index.mjs";
+import {loadCardNames} from "../engine/script/effects/asking.mjs";
+
+/* The card names, for a game of the card directory that holds a card naming a card (ROB-634): the tools and suites that read
+   the directory are not the table, so they have them loaded once, as this is imported (effects/asking.mjs). */
+await loadCardNames();
 
 export const CARDS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "engine", "cards");
 
