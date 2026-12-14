@@ -17,7 +17,7 @@
  *   node tests/engine-name-question.mjs */
 
 import assert from "node:assert/strict";
-import {ASKING, NAMES_PER_STEP, cardNamesAllowed, loadCardNames, nameRanges, stepTowardName} from "../game/engine/script/effects/asking.mjs";
+import {ASKING, NAMES_PER_STEP, cardNamesAllowed, loadCardNames, nameCut, nameRanges, stepTowardName} from "../game/engine/script/effects/asking.mjs";
 
 await loadCardNames();
 let checks = 0;
@@ -38,6 +38,12 @@ for (const n of [31, 60, 61, 979, 900, 901, 5000]) {
 
 eq(nameRanges(979).length, 10, "979 names (L): ten ranges of about 98, then ten of about ten, then the names -- three even steps");
 eq(nameRanges(33).length, 6, "33 names: six ranges of five or six, not two of sixteen");
+
+/* ---- a label's part: told from its neighbor without accents or case, shown in the name's own letters ---- */
+eq(nameCut("Lim-Dûl the Necromancer", "Lim-Dûl's Vault"), "Lim-Dûl", "a label keeps the name's accents (Lim-Dûl, not Lim-Dul)");
+eq(nameCut("Leonin Relic-Warder", "Leonin Lookout"), "Leonin R", "the shortest start that tells a name from its neighbor");
+eq(nameCut("Lava Axe", null), "Lav", "at least three letters");
+eq(nameCut("Éowyn, Fearless Knight", "Eowyn, Lady of Rohan"), "Éowyn, F", "an accent alone does not tell two names apart");
 
 /* ---- every step bounded; every name reached once; labels and ids sound ---- */
 for (const selector of [{nonTypes: ["Land"]}, {}]) {

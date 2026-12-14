@@ -1627,8 +1627,8 @@ export const chooseColor = {
    `nonTypes`, none it may have ("nonland"). Its controller's choice, and nothing in code picks it: asked in steps -- the
    name's first letter, then ranges of the names under it until they fit a step, then the name, with "Back" one step up
    (ROB-635) -- so no one question offers more than a screen of names. What is chosen, the effects after it name as "$chosenName" (script/chosen.mjs, script/bind.mjs): "put all cards with
-   the chosen name from among them into your hand" (a selector's `named`). Only the selector and the letter are kept in the
-   question; the names are read from the module each time it is asked, so no game state carries them. ---- */
+   the chosen name from among them into your hand" (a selector's `named`). Only the selector, the letter and the ranges
+   chosen are kept in the question; the names are read from the module each time it is asked, so no game state carries them. ---- */
 const nameLetter = (name) => {
   const first = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
   return first >= "A" && first <= "Z" ? first : "#";
@@ -1664,11 +1664,14 @@ const namesUnder = (selector, letter) => {
    exactly one path. */
 export const NAMES_PER_STEP = 30;
 const fold = (name) => name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-const cut = (name, other, min = 3) => {
+/* A label's part: the shortest start of `name` (at least `min` letters) that tells it from `other`, compared without accents
+   and case but shown in the name's own letters ("Lim-Dûl", not "Lim-Dul"). */
+export const nameCut = (name, other, min = 3) => {
   const a = fold(name), b = other === null ? "" : fold(other);
   let n = 0;
   while (n < a.length && a[n].toLowerCase() === (b[n] ?? "").toLowerCase()) n += 1;
-  return a.slice(0, Math.min(a.length, Math.max(min, n + 1))).trimEnd();
+  const k = Math.min(a.length, Math.max(min, n + 1));
+  return (a.length === name.length ? name : a).slice(0, k).trimEnd();
 };
 /* The ranges a list of names splits into: [lo, hi) index pairs, sizes differing by one at most. As many as make the steps
    down to the names even -- the fewest steps that fit (`depth`), each offering about the same number -- so 979 names are
@@ -1684,7 +1687,7 @@ export function nameRanges(count) {
   return out;
 }
 const rangeLabel = (names, [lo, hi], before, after) => {
-  const first = cut(names[lo], before), last = cut(names[hi - 1], after);
+  const first = nameCut(names[lo], before), last = nameCut(names[hi - 1], after);
   return first === last ? first : `${first}\u2013${last}`;
 };
 /* Where a question stands: the letter's names, the range it is in, and that range's names or its ranges. */

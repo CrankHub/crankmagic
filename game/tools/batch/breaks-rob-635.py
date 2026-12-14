@@ -29,7 +29,9 @@ BREAKS = [
      '    range: [lo + a, lo + b],\n', '    range: [a, b],\n'),
     # ---- the labels ----
     ('635: a label tells its range from the next', ASKING,
-     '  return a.slice(0, Math.min(a.length, Math.max(min, n + 1))).trimEnd();\n', '  return a.slice(0, min).trimEnd();\n'),
+     '  const k = Math.min(a.length, Math.max(min, n + 1));\n', '  const k = Math.min(a.length, min);\n'),
+    ('635: a label is shown in the name\'s own letters', ASKING,
+     '  return (a.length === name.length ? name : a).slice(0, k).trimEnd();\n', '  return a.slice(0, k).trimEnd();\n'),
     ('635: a label names its first and last names', ASKING,
      '  return first === last ? first : `${first}\\u2013${last}`;\n', '  return first;\n'),
     ('635: each step its own id', ASKING,
