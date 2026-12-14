@@ -153,10 +153,10 @@ export const TRIGGER_EVENTS = Object.freeze([
   "exerted",
   /* "Whenever this Equipment becomes unattached from a permanent" (CR 701.3d, 603.10a; Grafted Exoskeleton; ROB-566). */
   "becomes unattached",
-  /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
-  "becomes untapped",
   /* "When this creature exploits a creature" (CR 702.110; Fell Stinger, ROB-636): this creature's own exploit ability's sacrifice. */
   "exploits",
+  /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
+  "becomes untapped",
 ]);
 
 /** The cost atoms of §12.2. The two symbolic ones are named; the rest are structural. */
