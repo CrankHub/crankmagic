@@ -67,6 +67,7 @@ import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, coun
    from your graveyard to your hand" (Squee, Goblin Nabob; `zone: "graveyard"`) moves its card out of
    the graveyard, so it functions there and only there (CR 113.6b, 113.6m). */
 import {isRingBearer} from "../keywords/ring.mjs";
+import {SPEED_MAX} from "../keywords/designations.mjs";
 /* A total divided among a trigger's targets as it is put on the stack (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d). */
 import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionQuestion, divisionWrong} from "./division.mjs";
 import {amountOf} from "../script/amount.mjs";
@@ -882,6 +883,24 @@ function inherentTriggers(state, event) {
       cause: null, optional: false, inherent: true, about: {...about, ...(Number.isInteger(dealer) ? {controller: dealer} : {})},
       script: {targets: [], effects: structuredClone(ability.effects)}});
   }
+  speedTrigger(state, event);
+}
+
+/* SPEED'S RISE (CR 702.179; Perilous Snare, ROB-636): the game's own triggered ability of a player who has speed (keywords/
+   designations.mjs) -- "whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed
+   increases by 1. This ability triggers only once each turn." No source, as the monarch's (CR 113.8's exception); controlled
+   by the player whose turn it is, about the opponent who lost life. The "if" is asked as the life is lost (CR 603.4) and the
+   rise stops at 4 as it resolves (script/effects/resources.mjs, increaseSpeed). Once it has triggered this turn
+   (`speedTriggered`, the turn's number) it does not again, whether or not it then resolved. */
+export const SPEED_TEXT = "Whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed increases by 1. This ability triggers only once each turn.";
+function speedTrigger(state, event) {
+  if (event.kind !== "GameEventPlayerLivesChanged") return;
+  const fields = event.data?.fields ?? {}, racer = state.players[state.activePlayer], loser = fields.player?.playerId;
+  if (!racer || racer.lost || !Number.isInteger(racer.speed) || racer.speed >= SPEED_MAX || racer.speedTriggered === state.turn) return;
+  if (!((fields.newLives ?? 0) < (fields.oldLives ?? 0)) || !Number.isInteger(loser) || !whoseIs("opponent", loser, racer.id)) return;
+  racer.speedTriggered = state.turn;
+  state.pendingTriggers.push({abilityId: "speed", text: SPEED_TEXT, controller: racer.id, source: {cardId: null, name: "Speed"},
+    cause: null, optional: false, inherent: true, about: {player: loser}, script: {targets: [], effects: [{effect: "increaseSpeed"}]}});
 }
 
 export function collectTriggers(state, events) {

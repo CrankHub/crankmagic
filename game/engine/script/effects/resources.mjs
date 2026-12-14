@@ -25,6 +25,7 @@ import {typesOf, powerOf, toughnessOf, keywordsOf, isKeywordCounter, controllerO
 import {cantGainLife, lifeGained, lifeLost, countersPlaced, playerCountersPlaced, placeCounters, ruleChanged} from "../../rules/statics.mjs";
 import {playerRuled, leaveGame, monarchLeft} from "../../rules/sba.mjs";
 import {amountOf} from "../amount.mjs";
+import {SPEED_MAX, sped} from "../../keywords/designations.mjs";
 import {recordUse} from "../../state/index.mjs";
 
 /** `addMana` — into the controller's pool, which empties at the end of the step (CR 500.4). */
@@ -589,6 +590,17 @@ export function crown(state, player, events = []) {
 export function becomeMonarch(state, params, context) {
   const [player] = playersFor(state, params.who ?? "you", context.controller);
   return player === undefined ? [] : crown(state, player);
+}
+
+/**
+ * `increaseSpeed` -- "your speed increases by 1" (CR 702.179): the effect's controller's speed one more, never past 4. Speed's
+ * own rise (rules/trigger.mjs, speedTrigger) and nothing else so far. A player with no speed gets none from it.
+ */
+export function increaseSpeed(state, params, context) {
+  const player = state.players[context.controller];
+  if (!player || player.lost || !Number.isInteger(player.speed) || player.speed >= SPEED_MAX) return [];
+  player.speed += 1;
+  return [sped(state, player.id)];
 }
 
 /* Who puts them, for "if you would put" (rules/statics.mjs): the effect's controller -- or, "that player ... puts a +1/+1

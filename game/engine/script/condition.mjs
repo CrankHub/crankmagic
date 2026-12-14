@@ -40,6 +40,8 @@
  *                                      keeps it, CR 608.2h); never greater than a noncreature permanent (702.100c)
  *   {citysBlessing: true|false}        its controller has the city's blessing, or has not (CR 702.131c; ascend,
  *                                      keywords/designations.mjs): "unless you have the city's blessing" (Wayward Swordtooth)
+ *   {maxSpeed: true}                   its controller's speed is 4 (CR 702.178, 702.179; keywords/designations.mjs): "Max
+ *                                      speed -- [ability]" (Perilous Snare), the ability only while it is
  *   {prowl: true}                      prowl's "if a player was dealt combat damage this turn by a source that, at the time
  *                                      it dealt that damage, was under your control and had any of this spell's creature
  *                                      types" (CR 702.76a): its own object's creature types against what rules/combat.mjs
@@ -129,7 +131,7 @@ import {matchesSelector, compileSelector, matchesLastKnown} from "./filter.mjs";
 import {amountOf, amountProblems} from "./amount.mjs";
 import {characteristicsOf, subtypesOf, everyCreatureTypeOf} from "../rules/layers.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
-import {hasCitysBlessing, isSaddled} from "../keywords/designations.mjs";
+import {hasCitysBlessing, isSaddled, SPEED_MAX} from "../keywords/designations.mjs";
 import {isRingBearer} from "../keywords/ring.mjs";
 
 /* THE PLAYER WITH THE MOST LIFE OR TIED FOR MOST LIFE (dethrone, CR 702.105a): at least as much life as each other player still
@@ -145,6 +147,8 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
   "evolves", "prowl", "prowled",
   /* Ascend's city's blessing (CR 702.131). */
   "citysBlessing",
+  /* Max speed (CR 702.178): its controller's speed, 4 (702.179). */
+  "maxSpeed",
   /* A Mount's saddled designation (CR 702.171b). */
   "saddled",
   /* Surge (CR 702.117a) and freerunning (CR 702.173a), and the cost a spell was cast for. */
@@ -538,6 +542,8 @@ export function conditionHolds(state, condition, {controller, source = null, abo
   /* "Unless you have the city's blessing" (Wayward Swordtooth; CR 702.131c): its controller's designation, or theirs this
      moment by a permanent's ascend (keywords/designations.mjs). */
   if (condition.citysBlessing !== undefined && hasCitysBlessing(state, controller) !== condition.citysBlessing) return false;
+  /* "Max speed -- [ability]" (CR 702.178; Perilous Snare, ROB-636): its controller's speed is 4 now (CR 702.179). */
+  if (condition.maxSpeed === true && state.players[controller]?.speed !== SPEED_MAX) return false;
   /* "While saddled" (Bounding Felidar; CR 702.171b): the source, a Mount, saddled now (keywords/designations.mjs). */
   if (condition.saddled !== undefined && isSaddled(state, source) !== condition.saddled) return false;
   /* Prowl's cost may be paid (CR 702.76a): asked of the card as its cast is offered (rules/actions.mjs, alternativeCosts). */
@@ -704,6 +710,7 @@ export function conditionProblems(condition) {
   if ("enduringStory" in condition && typeof condition.enduringStory !== "boolean") problems.push("enduringStory is true or false");
   if ("activePlayerAttackedYou" in condition && typeof condition.activePlayerAttackedYou !== "boolean") problems.push("activePlayerAttackedYou is true or false: whether the player whose turn it is attacked the controller this turn");
   if ("citysBlessing" in condition && typeof condition.citysBlessing !== "boolean") problems.push("citysBlessing is true or false");
+  if ("maxSpeed" in condition && condition.maxSpeed !== true) problems.push("maxSpeed is true");
   if ("saddled" in condition && typeof condition.saddled !== "boolean") problems.push("saddled is true or false");
   if ("lifeAboveAnotherOpponent" in condition && condition.lifeAboveAnotherOpponent !== "that player") problems.push("lifeAboveAnotherOpponent is \"that player\": the player the trigger is about");
   if ("spentFrom" in condition) {

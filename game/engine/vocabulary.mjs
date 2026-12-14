@@ -77,6 +77,8 @@ export const PRIMITIVES = Object.freeze({
   counters: Object.freeze([
     "putCounter", "putCounterAll", "removeCounter", "proliferate", "multiplyCounters",
     "moveCounters", "replaceCounters", "amass", "poison", "winGame", "loseGame", "goad", "empowerJace", "becomeMonarch",
+    /* ROB-636: speed (CR 702.179; Perilous Snare), a player's, risen by 1 to at most 4 (keywords/designations.mjs). */
+    "increaseSpeed",
     /* Wave 4c: "roll a d20" (CR 706; Forge's RollDice; Ancient Copper Dragon), its result counted by what follows. */
     "rollDie",
     /* The Rakdos copy deck of 2026-11-05: "flip a coin until you lose a flip" (Mirror March; CR 705), the flips won counted by what follows. */
@@ -219,6 +221,8 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "commander ninjutsu",
   /* Rob's Priority Batch 10.3, its seventeenth slice: storied (CR 702.195), an enduring story (keywords/designations.mjs). */
   "storied",
+  /* ROB-636: start your engines! (CR 702.179; Perilous Snare), a player's speed (keywords/designations.mjs). */
+  "start your engines!",
   /* Its twentieth: fear (CR 702.36), printed (Shriekmaw). The blocking rule has been keywords/combat.mjs's since batch 59,
      reached only by a static granting it ("has fear"); a card printed with it could not say so. */
   "fear",
