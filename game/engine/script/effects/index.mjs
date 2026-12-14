@@ -169,6 +169,8 @@ function branch(state, params, context, rng = null) {
 
 /** Every primitive that can be called directly. A name here the catalog does not declare is a bug. */
 export const EFFECTS = Object.freeze({
+  /* Speed's rise (CR 702.179; Perilous Snare, ROB-636): the game's own trigger of a player with speed (rules/trigger.mjs). */
+  increaseSpeed,
   moveZone, moveZoneAll, draw, destroy, counterSpell,
   /* Past the twenty-five, by what blocks the seven decks next (docs/engine/coverage.md): a board wipe, and mill. */
   destroyAll, mill,
@@ -240,8 +242,6 @@ export const EFFECTS = Object.freeze({
   flipCoin,
   /* And soulbond (CR 702.95; Mirage Phalanx): two creatures paired. */
   pair,
-  /* Speed's rise (CR 702.179; Perilous Snare, ROB-636): the game's own trigger of a player with speed (rules/trigger.mjs). */
-  increaseSpeed,
 });
 
 /** Whether the engine can perform this primitive at all, by either route. */
