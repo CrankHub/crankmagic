@@ -53,7 +53,7 @@ BREAKS = [
      '    if (!cast && event.kind !== "GameEventSpellCopied") return false;\n', '    if (!cast) return false;\n'),
     ('cast or copy: an instant or sorcery', TRIGGER,
      '    return Boolean(state.objects[spell]) && matchesSelector({...(cause.filter ?? {}), what: "spell"}, state, spell, context);\n', '    return true;\n'),
-    ('cast or copy: a cause the schema takes', SCHEMA, '"attacks", "enters or leaves", "cast or copy"].includes(ability.cause?.event)', '"attacks", "enters or leaves"].includes(ability.cause?.event)'),
+    ('cast or copy: a cause the schema takes', SCHEMA, '"attacks", "enters or leaves", "cast or copy", "gains life"].includes(ability.cause?.event)', '"attacks", "enters or leaves", "gains life"].includes(ability.cause?.event)'),
 
     # ---- "you win the game instead" (CR 614.11, 121.6a; Laboratory Maniac) ----
     ('empty draw wins: an effect\'s draw', ZONES,
@@ -149,8 +149,8 @@ BREAKS = [
     ('life choice: the life a choice costs', ACTIONS,
      ',\n      ...(option.some(fixedLife) ? {life: (v.life ?? 0) + option.filter(fixedLife).reduce((n, a) => n + a.amount, 0)} : {})})));', '})));'),
     ('life choice: no cost to pick', ACTIONS, '...option.filter((a) => a.atom !== "mana" && !fixedLife(a))]', '...option.filter((a) => a.atom !== "mana")]'),
-    ('life choice: what it leaves for the rest', ACTIONS, 'life - extraLife - (back?.life ?? 0) - (way?.life ?? 0) - (paidLife ?? 0) - aimLife;',
-     'life - (back?.life ?? 0) - (way?.life ?? 0) - (paidLife ?? 0) - aimLife;'),
+    ('life choice: what it leaves for the rest', ACTIONS, 'payableLife(state, player) - extraLife - (back?.life ?? 0) - (way?.life ?? 0) - (paidLife ?? 0) - aimLife;',
+     'payableLife(state, player) - (back?.life ?? 0) - (way?.life ?? 0) - (paidLife ?? 0) - aimLife;'),
     ('life choice: on the offer', ACTIONS, ' ...(extraLife ? {extraLife} : {}),', ''),
     ('life choice: paid', ACTIONS, '  return (action.extraLife ?? 0) + lifeIncrease(', '  return lifeIncrease('),
     ('life choice: another action', ACTIONS, '  && (a.extraLife ?? 0) === (b.extraLife ?? 0)\n', ''),

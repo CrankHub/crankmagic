@@ -752,10 +752,11 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
         if (ability.lands) errors.push({path: `${path}.additionalCost`, message: "An additional cost is a spell's (CR 601.2b): a permission with one lets spells be cast, not lands be played"});
       }
     }
-    /* What causes a trigger to trigger again: an arrival, a death, an attack, an arrival or a departure, or its controller
-       casting or copying a spell (Veyran, Voice of Duality; rules/trigger.mjs). */
-    if (ability.rule === "triggers-again" && ability.cause !== undefined && !["enters", "dies", "attacks", "enters or leaves", "cast or copy"].includes(ability.cause?.event))
-      errors.push({path: `${path}.cause`, message: "What causes it to trigger again is an event: enters, dies, attacks, or enters or leaves; or a spell's, cast or copy"});
+    /* What causes a trigger to trigger again: an arrival, a death, an attack, an arrival or a departure, its controller
+       casting or copying a spell (Veyran, Voice of Duality), or its controller gaining life (Dr. Beverly Crusher;
+       rules/trigger.mjs). */
+    if (ability.rule === "triggers-again" && ability.cause !== undefined && !["enters", "dies", "attacks", "enters or leaves", "cast or copy", "gains life"].includes(ability.cause?.event))
+      errors.push({path: `${path}.cause`, message: "What causes it to trigger again is an event: enters, dies, attacks, or enters or leaves; a spell's, cast or copy; or its controller's, gains life"});
     /* A restriction on attacking (CR 508.1c): whom, in its words, and a condition under which it does not apply. */
     if (ability.rule === "cant-attack") {
       if (ability.defender !== undefined && !CANT_ATTACK_DEFENDERS.includes(ability.defender))
@@ -858,6 +859,15 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
       if (!ability.targeting || typeof ability.targeting !== "object") errors.push({path: `${path}.targeting`, message: "Flash if it targets something says what (`targeting`, a selector of a permanent)"});
       else checkSelector({...ability.targeting, what: "permanent"}, `${path}.targeting`, errors);
     }
+    /* "Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities" (Yasharn; rules/statics.mjs):
+       what is forbidden, life (`life: true`) and the permanents a cost can't sacrifice (`sacrifice`, a selector), one or both. */
+    if (ability.rule === "cant-pay-costs") {
+      const forbids = ability.forbids;
+      if (!forbids || typeof forbids !== "object" || (forbids.life !== true && forbids.sacrifice === undefined)
+        || Object.keys(forbids).some((k) => !["life", "sacrifice"].includes(k)))
+        errors.push({path: `${path}.forbids`, message: "What a cost can't pay is `forbids`: life (`life: true`), the permanents it can't sacrifice (`sacrifice`, a selector), or both"});
+      else if (forbids.sacrifice !== undefined) checkSelector(forbids.sacrifice, `${path}.forbids.sacrifice`, errors);
+    } else if (ability.forbids !== undefined) errors.push({path: `${path}.forbids`, message: "`forbids` is a cant-pay-costs static's"});
     /* "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Terror of the Peaks, wave 4b;
        rules/statics.mjs, increasesOn): what one of a spell's chosen targets must be, and the increase in life (`life`, a whole
        number, 1 or more) in place of mana -- never beside an amount of mana. */

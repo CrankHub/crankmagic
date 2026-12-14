@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,171 defined and playable today; 2,972 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,175 defined and playable today; 2,975 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -37,7 +37,7 @@ The things that alone hold back the most of the most-played cards.
 | Kind | Name | Engine | Status | Alone | Holds back |
 | --- | --- | --- | --- | ---: | ---: |
 | count | What entered or died this turn | — | missing | 8 | 8 |
-| option | Remembering an object ("the exiled card", "that creature" later) | — | missing | 7 | 39 |
+| option | Remembering an object ("the exiled card", "that creature" later) | — | missing | 7 | 38 |
 | effect | ChoosePlayer | — | missing | 5 | 7 |
 | count | Your life total | — | missing | 4 | 7 |
 | count | Amount | — | missing | 4 | 7 |
@@ -45,7 +45,7 @@ The things that alone hold back the most of the most-played cards.
 | static | RaiseCost | — | missing | 4 | 5 |
 | static | CantBeActivated | — | missing | 4 | 4 |
 | option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
-| option | Remembering what an effect moved | — | missing | 3 | 39 |
+| option | Remembering what an effect moved | — | missing | 3 | 38 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 5 |
 | count | How many things an effect remembered | — | missing | 3 | 5 |
 | keyword ability | Persist | — | missing | 3 | 4 |
@@ -417,7 +417,7 @@ The things that alone hold back the most of the most-played cards.
 | TapOrUntap | — | missing | 3 | 48 | 2 | 2 |
 | Manifest | manifest | built | 3 | 32 | 0 | 0 |
 | RearrangeTopOfLibrary | rearrangeTop | built | 3 | 32 | 0 | 0 |
-| ReplaceMana | — | missing | 3 | 22 | 3 | 0 |
+| ReplaceMana | — | missing | 3 | 22 | 2 | 0 |
 | Reveal | — | missing | 2 | 84 | 1 | 0 |
 | RevealHand | peekAndReveal | built | 2 | 80 | 0 | 0 |
 | TapAll | tapAll | built | 2 | 73 | 0 | 0 |
@@ -434,7 +434,7 @@ The things that alone hold back the most of the most-played cards.
 | RemoveFromCombat | — | missing | 1 | 28 | 0 | 0 |
 | MustBlock | — | missing | 1 | 26 | 0 | 0 |
 | ChangeText | — | missing | 1 | 12 | 1 | 1 |
-| Endure | — | missing | 1 | 12 | 1 | 1 |
+| Endure | — | missing | 1 | 12 | 0 | 0 |
 | GainControlVariant | — | missing | 1 | 10 | 1 | 1 |
 | ProtectionAll | — | missing | 1 | 10 | 1 | 1 |
 | ControlPlayer | — | missing | 1 | 9 | 1 | 0 |
@@ -760,7 +760,7 @@ The things that alone hold back the most of the most-played cards.
 | Draw | — | missing | 7 | 37 | 2 | 2 |
 | GainLife | — | missing | 6 | 21 | 2 | 1 |
 | Untap | rules/turn | partial | 5 | 157 | 0 | 0 |
-| ProduceMana | — | missing | 2 | 11 | 2 | 0 |
+| ProduceMana | — | missing | 2 | 11 | 1 | 0 |
 | Mill | — | missing | 2 | 2 | 2 | 0 |
 | BeginPhase | — | missing | 1 | 21 | 0 | 0 |
 | GameLoss | — | missing | 1 | 18 | 0 | 0 |
@@ -826,14 +826,14 @@ The things that alone hold back the most of the most-played cards.
 | You may, decided by a named player | modal (Yes / No) | partial | 176 | 1499 | 0 | 0 |
 | An effect's condition: if a permanent is present | an effect's condition {present ...} | built | 142 | 1292 | 0 | 0 |
 | Fewer targets than the most ("up to", "any number of") | a target's count {min, max} (script/bind.mjs), picked as a pick-several | built | 126 | 1672 | 0 | 0 |
-| Remembering what an effect moved | — | missing | 124 | 1168 | 39 | 3 |
+| Remembering what an effect moved | — | missing | 124 | 1168 | 38 | 3 |
 | More than one target of a kind ("up to N") | a target's count {min, max} (script/bind.mjs); a count that is X is not built | partial | 123 | 1664 | 0 | 0 |
-| Remembering an object ("the exiled card", "that creature" later) | — | missing | 123 | 1460 | 39 | 7 |
+| Remembering an object ("the exiled card", "that creature" later) | — | missing | 123 | 1460 | 38 | 7 |
 | An intervening "if" or "activate only if": a permanent present | condition {present: selector} | built | 114 | 1200 | 0 | 0 |
 | How long an effect lasts (until end of turn is built; others not) | — | partial | 111 | 1658 | 0 | 0 |
 | An effect's condition: a comparison | a count compared: an arrival's unless {min, max}; a condition's {atLeast, atMost} | built | 104 | 684 | 0 | 0 |
 | You may (an optional effect, CR 603.5) | modal (Yes / No) | built | 101 | 1094 | 0 | 0 |
-| You may play or cast a card from another zone | — | missing | 99 | 625 | 29 | 1 |
+| You may play or cast a card from another zone | — | missing | 99 | 625 | 28 | 1 |
 | An intervening "if" or "activate only if": a counted value | condition {compare} | built | 79 | 974 | 0 | 0 |
 | An effect's condition: a counted value | condition {compare: {count, atLeast / atMost / moreThan / fewerThan}} | built | 75 | 603 | 0 | 0 |
 | Unless a player pays | unlessPays, by kind | partial | 66 | 677 | 0 | 0 |

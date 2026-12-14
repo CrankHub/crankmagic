@@ -738,6 +738,11 @@ function causedBy(state, event, cause, context, departed = []) {
     const spell = cast ? state.stack.find((e) => e.stackId === fields.sa?.stackId)?.objectId ?? fields.card?.cardId : fields.card?.cardId;
     return Boolean(state.objects[spell]) && matchesSelector({...(cause.filter ?? {}), what: "spell"}, state, spell, context);
   }
+  /* "If you gaining life causes a triggered ability of a permanent you control to trigger" (Dr. Beverly Crusher; CR 603.2d,
+     119.9): a gain of this static's controller's own -- each gain its own event, a loss or another player's gain none. Her
+     own "whenever you gain life" triggers an additional time too. */
+  if (cause.event === "gains life") return event.kind === "GameEventPlayerLivesChanged" && fields.player?.playerId === context.controller
+    && (fields.newLives ?? 0) - (fields.oldLives ?? 0) > 0;
   return false;
 }
 

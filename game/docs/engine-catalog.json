@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2171,
+  "defined": 2175,
   "provisional": 0,
-  "everyRule": 2972
+  "everyRule": 2975
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -4267,7 +4267,7 @@
      "forge": "ReplaceMana",
      "top": 3,
      "all": 22,
-     "blocks": 3,
+     "blocks": 2,
      "alone": 0
     },
     {
@@ -4471,8 +4471,8 @@
      "forge": "Endure",
      "top": 1,
      "all": 12,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "effect",
@@ -8233,7 +8233,7 @@
      "forge": "ProduceMana",
      "top": 2,
      "all": 11,
-     "blocks": 2,
+     "blocks": 1,
      "alone": 0
     },
     {
@@ -8925,7 +8925,7 @@
      "forge": "RememberChanged",
      "top": 124,
      "all": 1168,
-     "blocks": 39,
+     "blocks": 38,
      "alone": 3
     },
     {
@@ -8949,7 +8949,7 @@
      "forge": "RememberObjects",
      "top": 123,
      "all": 1460,
-     "blocks": 39,
+     "blocks": 38,
      "alone": 7
     },
     {
@@ -9009,7 +9009,7 @@
      "forge": "MayPlay",
      "top": 99,
      "all": 625,
-     "blocks": 29,
+     "blocks": 28,
      "alone": 1
     },
     {
