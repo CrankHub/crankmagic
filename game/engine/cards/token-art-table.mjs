@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 204 tokens. */
+ * the second face of a two-sided token). 205 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -184,6 +184,7 @@ export const TOKEN_ART = Object.freeze({
   "Spirit|Creature|Spirit|W|1|1|flying": {"scryfallId":"06a96ac2-94a4-4b1c-a3c5-add1a3112cb2","oracleId":"dc4e2134-f0c2-49aa-9ea3-ebf83af1445c"},
   "Spirit|Creature|Spirit|W|2|2|": {"scryfallId":"b83a7343-9f5f-4b79-8929-c84011de401c","oracleId":"b246d202-fb4b-4ebd-8b8d-0969b079a9b0"},
   "Spirit|Creature|Spirit|W|3|3|": {"scryfallId":"997edcc4-6021-4443-9470-3fd7f7595cc6","oracleId":"493db94d-eb81-4f35-a2d5-3f43e6928db7"},
+  "Spirit|Creature|Spirit|W|X|X|": {"scryfallId":"8ea4fc2f-95a4-49d0-b06e-b88d19637737","oracleId":"e1bcaae8-7409-4af2-a3e3-f21510b51694"},
   "Spirit|Creature|Spirit||1|1|": {"scryfallId":"3e55bca3-43a3-44a8-b673-b1d0cf3f203f","oracleId":"6a7a9dff-ff9e-4005-a17f-6ea0c11c1d5a"},
   "Spirit|Creature|Spirit||2|2|": {"scryfallId":"3df8b9f6-f500-4bd5-b53e-c457c6cf0052","oracleId":"399bc553-11f7-413c-83c5-4b022fc6b3de"},
   "Squid|Creature|Squid|U|1|1|islandwalk": {"scryfallId":"660d8e43-13e1-464b-b251-c7c2d77732ca","oracleId":"dd85fcd6-9bfd-4deb-a56a-77c6bca8eb97"},
