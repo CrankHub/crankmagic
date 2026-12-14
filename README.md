@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 752 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 753 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1736,6 +1736,8 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 - `engine-decision-facts` — `tests/engine-decision-facts.mjs`
 
 - `engine-lazy-card-names` - `tests/engine-lazy-card-names.mjs`: the card names a player may choose (`game/engine/cards/card-names.mjs`, 642 KB) loaded for a game that holds a card naming a card, and for no other (ROB-634): nothing the table runs imports them statically; the engine and a room without such a card never load them; a room holding Tamiyo loads them as it starts and as it is restored in a fresh process; a game that needs them and begins without them is refused as it begins, saying what to do
+
+- `engine-name-question` - `tests/engine-name-question.mjs`: naming a card (CR 201.3; Tamiyo, Collector of Tales) never offers hundreds of names in one question (ROB-635): under a letter, ranges of names until they fit a step (at most 30 and Back), labeled by their first and last names; for the nonland and every-name selectors, every name reached by exactly one path, every step bounded, each with its own question id, Back one step up, and the scenario runner's `name` step walking the same answers
 
 - `room-undo-play` — `tests/room-undo-play.mjs`
 
