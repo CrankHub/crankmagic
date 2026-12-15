@@ -103,7 +103,7 @@ const lives = (s) => s.players.map((p) => p.life);
   eq(compileScript(script).problems.some((p) => /repeatFor: replaceCounters is not something that repeats/.test(p)), true, "something not built inside it is refused");
   script.abilities[0].effects[0].effects = [{effect: "discard", count: 1, who: "that player"}];
   script.abilities[0].effects[0].each = "land";
-  eq(compileScript(script).problems.some((p) => /repeatFor: each of player, opponent, creature/.test(p)), true, "and each land is not (yet) a thing it ranges over");
+  eq(compileScript(script).problems.some((p) => /repeatFor: each of player, opponent, first target, creature/.test(p)), true, "and each land is not (yet) a thing it ranges over (the ranges named, \"first target\" among them: Common Goal, CR 608.2c)");
 }
 
 console.log(`engine-repeat: ${checks} checks passed — the same for each player in turn order, each opponent, each creature as the source; amounts counted for each; half a life rounded down; life lost this turn; a target player's own cards, seat 0 too.`);
