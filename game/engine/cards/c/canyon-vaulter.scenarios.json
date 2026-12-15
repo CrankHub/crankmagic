@@ -15,6 +15,32 @@
       ],
       "power": 2,
       "toughness": 2
+    },
+    "Smoke Tap": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "spell": {
+        "id": "s",
+        "text": "Tap target creature.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "tap",
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
     }
   },
   "scenarios": [
@@ -246,6 +272,61 @@
           "seat": 0,
           "tapped": "Canyon Vaulter",
           "is": false
+        }
+      ]
+    },
+    {
+      "name": "Tapped in Rob's main phase by something else (a Smoke Tap of his own), it crews nothing: nothing triggers",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Canyon Vaulter",
+            "Thundering Chariot"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Tap"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Tap",
+          "targets": [
+            {
+              "card": "Canyon Vaulter"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Canyon Vaulter"
+            },
+            {
+              "stack": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Thundering Chariot",
+            "lacks": [
+              "Flying"
+            ]
+          }
         }
       ]
     }
