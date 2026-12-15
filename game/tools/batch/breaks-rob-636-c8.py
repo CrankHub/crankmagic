@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 # ROB-636 lane c8: one break per rule its cards needed, each caught by their scenarios in tests/engine-cards.mjs.
 # Cut Short: "target planeswalker that was activated this turn" -- a loyalty ability of it activated this turn (CR 606.3).
-# Common Goal: each object chosen for its first, counted target, in turn ("first target", CR 608.2b, 608.2c).
+# Common Goal: each object chosen for its first, counted target, in turn ("first target", CR 608.2c) -- those illegal as
+# it resolves already dropped by script/bind.mjs, recheckTargets (CR 608.2b), which its scenarios prove.
 # Aggressive Negotiations, Traumatic Revelation: a card chosen from a revealed hand by the effect's controller, up to one
 # and exiled rather than discarded (CR 701.9a, 406.3), remembered for what follows.
 # Cruel Alliance: a teamworked spell's own targets and effects, the additional cost decided before targets (CR 601.2b-c).
@@ -22,9 +23,6 @@ BREAKS = [
     ('common goal: each first target in turn', E,
      '  if (each === "first target") return [].concat((context.targets ?? [])[0] ?? []).filter((t) => t?.kind === "object" && state.objects[t.id])\n',
      '  if (each === "first target") return [].concat((context.targets ?? [])[1] ?? []).filter((t) => t?.kind === "object" && state.objects[t.id])\n'),
-    ('common goal: a first target gone is skipped', E,
-     '.filter((t) => t?.kind === "object" && state.objects[t.id])\n    .map((t) => ({card: t.id, player: state.objects[t.id].zone',
-     '.filter((t) => t?.kind === "object")\n    .map((t) => ({card: t.id, player: state.objects[t.id]?.zone'),
     ('revealed hand: the card chosen is exiled, not discarded', A,
      '    const gone = ids.map((id) => (awaiting.exile === true ? exileFromHand(state, id, player, events) : discardOne(state, id, player, events)));\n',
      '    const gone = ids.map((id) => discardOne(state, id, player, events));\n'),
@@ -40,9 +38,6 @@ BREAKS = [
     ('teamwork: its own targets offered', ACT,
      '          : variant.teamworkSet && object.spell?.teamworked ? object.spell.teamworked\n',
      ''),
-    ('teamwork: its own targets asked', ACT,
-     '    const ofCast = Array.isArray(action.teamwork) && object.spell?.teamworked ? object.spell.teamworked : spell;\n',
-     '    const ofCast = spell;\n'),
     ('teamwork: compiled', I,
      '        ...(ability.teamworked ? {teamworked: {targets: ability.teamworked.targets ?? [], effects: ability.teamworked.effects ?? []}} : {}),\n',
      ''),

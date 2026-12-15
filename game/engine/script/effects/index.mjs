@@ -107,7 +107,7 @@ export function eachOf(state, each, context, params = {}) {
   if (each === "creature") return state.zones.battlefield.filter((id) => typesOf(state, id).includes("Creature")).map((card) => ({card, player: controllerOf(state, card)}));
   /* "One or two target creatures you control EACH deal damage equal to their power to target creature an opponent controls"
      (Common Goal; ROB-636, CR 608.2b, 608.2c): each object chosen for the first target that is still legal as the resolution began
-     (script/resolution.mjs: an illegal one is null), as "that card" -- its controller, or its owner off the battlefield, "that
+     (script/bind.mjs, recheckTargets, drops a counted target's illegal ones), as "that card" -- its controller, or its owner off the battlefield, "that
      player" -- each doing it in turn. */
   if (each === "first target") return [].concat((context.targets ?? [])[0] ?? []).filter((t) => t?.kind === "object" && state.objects[t.id])
     .map((t) => ({card: t.id, player: state.objects[t.id].zone === "battlefield" ? controllerOf(state, t.id) : state.objects[t.id].owner}));

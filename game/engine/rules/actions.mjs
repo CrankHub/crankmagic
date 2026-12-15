@@ -3120,9 +3120,7 @@ export function offerSpecs(state, player, action) {
     /* A gift promised changes what it targets (Consumed by Greed's second target; Dewdrop Cure's "up to three" for "up to two";
        CR 601.2c, 702.174a): the promised cast's own, as aimsFor takes them (castOffers) -- a counted one is asked here. */
     const spell = action.gift !== undefined && object.spell?.promised ? object.spell.promised : object.spell;
-    /* Cast using teamwork, the teamworked cast's own (Cruel Alliance; ROB-636, CR 601.2b-c). */
-    const ofCast = Array.isArray(action.teamwork) && object.spell?.teamworked ? object.spell.teamworked : spell;
-    const specs = ofCast?.modal && Array.isArray(action.modes) ? modalScript(ofCast.modal, action.modes).targets : ofCast?.targets ?? [];
+    const specs = spell?.modal && Array.isArray(action.modes) ? modalScript(spell.modal, action.modes).targets : spell?.targets ?? [];
     /* A total divided among "any number of target creatures" (Monstrous Onslaught; CR 601.2d): each target gets at least 1,
        so there are no more of them than the total -- and at least one, unless there is nothing to divide. */
     const divided = dividedOf(object);
