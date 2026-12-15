@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 207 tokens. */
+ * the second face of a two-sided token). 208 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -100,6 +100,7 @@ export const TOKEN_ART = Object.freeze({
   "Heartwood|Artifact||GR|||": {"scryfallId":"eb4bf635-04d7-4994-9f70-4ff573a767e7","oracleId":"ed1d8118-b182-413b-99ba-52844d35a35b"},
   "Hero|Creature|Hero|W|3|2|vigilance": {"scryfallId":"e4a64831-eec5-4fc9-8904-19523af3ca42","oracleId":"24141a1f-a678-4daf-b9c6-328504b530f6"},
   "Horse|Creature|Horse|W|5|5|": {"scryfallId":"f3dd4d92-6471-4f4b-9c70-cbd2196e8c7b","oracleId":"e8ca1b87-27c4-41a7-ba45-ee1873712019"},
+  "Human Citizen|Creature|Citizen Human|GW|1|1|": {"scryfallId":"398fbcd8-fac7-4396-9c69-5c72695121a9","oracleId":"2e7ce95b-007b-479b-8a25-eaf5f7c3c559"},
   "Human Knight|Creature|Human Knight|R|2|2|haste,trample": {"scryfallId":"491fc1c3-a46e-4cfd-a749-57f4c96f6aea","oracleId":"1ee82580-9d1d-4908-8d58-99f7781b08f4"},
   "Human Soldier|Creature|Human Soldier|W|1|1|": {"scryfallId":"6007af81-4541-4b55-90ea-03d365362ae5","oracleId":"a4095286-d51b-4527-b6ce-23aa539fc23a"},
   "Human Wizard|Creature|Human Wizard|U|1|1|": {"scryfallId":"547ba2bc-2520-4d79-b9c9-a17f921df1bd","oracleId":"9a84c6f8-537c-430d-95b6-f19a86f74f45"},
