@@ -957,6 +957,11 @@ export function advance(state) {
 
   /* CR 500.4, on the way out of the step that is ending. */
   emptyManaPools(state, events);
+  /* "THIS CREATURE CAN'T BLOCK THIS COMBAT" (Flummoxed Cyclops; ROB-636): an effect that lasts until end of combat
+     (effectUntil's `until: "end-of-combat"`) ends as the end of combat step ends and the combat phase with it (CR 511.3,
+     500.5a) -- so a second combat phase this turn has it no more, where "until end of turn" would keep it (CR 514.2). */
+  if (state.phase === "COMBAT_END" && (state.effects ?? []).some((e) => e.until === "end-of-combat"))
+    state.effects = state.effects.filter((e) => e.until !== "end-of-combat");
 
   /* CR 514.3a: a cleanup step that gave priority is followed by another. */
   if (state.phase === "CLEANUP" && state.cleanupAgain === true) {

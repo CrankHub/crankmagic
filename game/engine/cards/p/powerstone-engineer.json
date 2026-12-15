@@ -1,0 +1,70 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Powerstone Engineer",
+    "oracleId": "f2ffc999-609f-4424-8d40-ebc042357a40",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Artificer"
+    ],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "When this creature dies, create a tapped Powerstone token. (It's an artifact with \"{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.\")",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature dies, create a tapped Powerstone token. (It's an artifact with \"{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.\")",
+      "trigger": {
+        "on": "dies",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "tapped": true,
+          "token": {
+            "name": "Powerstone",
+            "types": [
+              "Artifact"
+            ],
+            "subtypes": [
+              "Powerstone"
+            ],
+            "colors": [],
+            "abilities": [
+              {
+                "id": "powerstone",
+                "kind": "mana",
+                "tapSelf": true,
+                "produces": {
+                  "C": 1
+                },
+                "cantSpend": {
+                  "spell": {
+                    "nonTypes": [
+                      "Artifact"
+                    ]
+                  }
+                },
+                "text": "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
