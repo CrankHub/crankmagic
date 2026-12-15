@@ -23,7 +23,7 @@
  *            | {attack: [names], at?, offered?} | {block: [[blocker, attacker], ...]} | {choose: [labels]} | {name: cardName} ],
  *   (`targets: "any"` takes the first legal aim; `optional` skips a move the rules do not offer; `settle` answers every
  *   question with its first legal answer and resolves the stack until it is empty -- the card loader's smoke test.)
- *     expect: [ {seat, of?, zone, cards?, count?, faceDown?} | {seat, life} | {seat, poison} | {stack} | {seat, tapped, is}
+ *     expect: [ {seat, of?, zone, cards?, count?, faceDown?} | {seat, life} | {seat, speed} | {seat, poison} | {stack} | {seat, tapped, is}
  *             | {seat, pool} | {seat, counters: {card, counter, count}} | {offers: {kind, card, seat?}, count, targets?} | {event, where}
  *             | {monarch: seat | null} ] }]}
  */
@@ -308,6 +308,11 @@ export function runScenario(scenario, cards, fixtures = {}) {
         const life = projectFor(state, e.seat).players[e.seat].life;
         if (life !== e.life) fail(`${names[e.seat]} is at ${life} life, not ${e.life}`);
         passed.push(`${names[e.seat]} at ${e.life} life`);
+      } else if (e.speed !== undefined) {
+        /* A player's speed (CR 702.179), as the board shows it: null for none. */
+        const speed = projectFor(state, e.seat).players[e.seat].speed ?? null;
+        if (speed !== e.speed) fail(`${names[e.seat]}'s speed is ${speed ?? "none"}, not ${e.speed ?? "none"}`);
+        passed.push(`${names[e.seat]} at speed ${e.speed ?? "none"}`);
       } else if (e.poison !== undefined) {
         /* Poison counters, as the board shows them. */
         const poison = projectFor(state, e.seat).players[e.seat].health?.poison ?? 0;

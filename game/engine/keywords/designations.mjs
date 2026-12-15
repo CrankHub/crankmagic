@@ -32,7 +32,7 @@ import {matchesSelector} from "../script/filter.mjs";
 /** The family of §3.1, so `engine-coverage` counts these as behavior and not as words. */
 export const KEYWORD_FAMILIES = Object.freeze({
   /** What a player comes to have: Storied's enduring story (CR 702.195), ascend's city's blessing (CR 702.131). */
-  designations: Object.freeze(["Storied", "Ascend", "Saddle"]),
+  designations: Object.freeze(["Storied", "Ascend", "Saddle", "Start Your Engines!"]),
 });
 
 /* An artifact, a Saga or a legendary permanent, as it is now (layers 4 and its supertypes). */
@@ -109,3 +109,29 @@ export function ascendAsItResolves(state, player) {
   state.players[player].citysBlessing = true;
   return [blessed(state, player)];
 }
+
+/* ---- speed (CR 702.179) ---- */
+
+/** The most speed a player can have (CR 702.179): "Max speed is 4." */
+export const SPEED_MAX = 4;
+
+/**
+ * CR 702.179: each player who controls a permanent with start your engines! and has no speed has speed 1 now. Asked inside
+ * the check's one question (rules/sba.mjs), as storied's is.
+ *
+ * @returns {Array} an event for each player whose speed began
+ */
+export function startEngines(state) {
+  const engines = state.zones.battlefield.filter((id) => keywordsOf(state, id).includes("Start Your Engines!"));
+  const events = [];
+  for (const player of state.players) {
+    if (Number.isInteger(player.speed) || player.lost || !engines.some((id) => controllerOf(state, id) === player.id)) continue;
+    player.speed = 1;
+    events.push(sped(state, player.id));
+  }
+  return events;
+}
+
+/** A player's speed changed: who, and what it is now. */
+export const sped = (state, player) => ({kind: "GameEventSpeed", data: {turn: state.turn, phase: state.phase,
+  fields: {player: {playerId: player}, speed: state.players[player].speed}}});

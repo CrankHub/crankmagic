@@ -1,0 +1,102 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Aunt May",
+  "fixtures": {
+    "Bear": {"types": ["Creature"], "subtypes": ["Bear"], "manaCost": "{1}{G}", "colors": ["G"], "power": 2, "toughness": 2},
+    "Jumping Spider": {"types": ["Creature"], "subtypes": ["Spider"], "manaCost": "{1}{G}", "colors": ["G"], "power": 1, "toughness": 2},
+    "Relic": {"types": ["Artifact"], "manaCost": "{1}", "colors": []}
+  },
+  "scenarios": [
+    {
+      "name": "Aunt May entering does not trigger herself; Rob's Bear entering is a life, and no counter: it is no Spider",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Forest", "Wastes"]},
+        {"seat": 0, "zone": "hand", "cards": ["Aunt May", "Bear"]}
+      ],
+      "steps": [
+        {"tap": "Plains"},
+        {"cast": "Aunt May"},
+        {"resolve": true},
+        {"expect": [{"stack": 0}, {"seat": 0, "life": 40}]},
+        {"tap": "Forest"}, {"tap": "Wastes"},
+        {"cast": "Bear"},
+        {"resolve": true},
+        {"expect": [{"stack": 1}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 41},
+        {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 0}},
+        {"seat": 0, "stats": {"card": "Bear", "power": 2, "toughness": 2}}
+      ]
+    },
+    {
+      "name": "A Spider of Rob's enters: a life, and a +1/+1 counter on the Spider",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Aunt May", "Forest", "Wastes"]},
+        {"seat": 0, "zone": "hand", "cards": ["Jumping Spider"]}
+      ],
+      "steps": [
+        {"tap": "Forest"}, {"tap": "Wastes"},
+        {"cast": "Jumping Spider"},
+        {"resolve": true},
+        {"expect": [{"stack": 1}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 41},
+        {"seat": 0, "counters": {"card": "Jumping Spider", "counter": "+1/+1", "count": 1}},
+        {"seat": 0, "stats": {"card": "Jumping Spider", "power": 2, "toughness": 3}},
+        {"seat": 0, "counters": {"card": "Aunt May", "counter": "+1/+1", "count": 0}}
+      ]
+    },
+    {
+      "name": "Only Rob's creatures: Maya's Spider entering is no life and no counter, and an artifact of Rob's is no creature",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Aunt May", "Wastes"]},
+        {"seat": 0, "zone": "hand", "cards": ["Relic"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Forest", "Forest"]},
+        {"seat": 1, "zone": "hand", "cards": ["Jumping Spider"]}
+      ],
+      "steps": [
+        {"tap": "Wastes"},
+        {"cast": "Relic"},
+        {"resolve": true},
+        {"expect": [{"stack": 0}, {"seat": 0, "life": 40}]},
+        {"to": {"turn": 2, "phase": "MAIN1"}},
+        {"tap": "Forest", "seat": 1}, {"tap": "Forest", "seat": 1},
+        {"cast": "Jumping Spider", "seat": 1},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 40},
+        {"seat": 1, "life": 40},
+        {"seat": 1, "counters": {"card": "Jumping Spider", "counter": "+1/+1", "count": 0}}
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered once, and the Spider after it triggers her",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Forest", "Forest"]},
+        {"seat": 0, "zone": "hand", "cards": ["Aunt May", "Jumping Spider"]}
+      ],
+      "steps": [
+        {"expect": [{"offers": {"kind": "cast", "card": "Aunt May"}, "count": 1}]},
+        {"cast": "Aunt May"},
+        {"resolve": true},
+        {"expect": [{"offers": {"kind": "cast", "card": "Jumping Spider"}, "count": 1}]},
+        {"cast": "Jumping Spider"},
+        {"resolve": true},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "life": 41},
+        {"seat": 0, "counters": {"card": "Jumping Spider", "counter": "+1/+1", "count": 1}}
+      ],
+      "pooledTaps": true, "xTaps": true, "phyrexianTaps": true, "preparedTaps": true, "permittedTaps": true, "abilityTaps": true, "hybridTaps": true
+    }
+  ]
+}

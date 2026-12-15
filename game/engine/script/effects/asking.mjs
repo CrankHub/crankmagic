@@ -984,7 +984,12 @@ export const sacrifice = {
     const seats = state.players.length, apnap = (p) => (p - state.activePlayer + seats) % seats;
     const asked = {selector: params.selector ?? {}, source: context.source ?? null, ...(params.keep !== undefined ? {keep: params.keep} : {}), ...(params.greatest ? {greatest: params.greatest} : {}),
       ...(params.keepExactly === true ? {keepExactly: true} : {}), ...(params.keptCounter !== undefined ? {keptCounter: params.keptCounter} : {}),
-      ...(params.rememberKept === true ? {rememberKept: true} : {})};
+      ...(params.rememberKept === true ? {rememberKept: true} : {}),
+      /* EXPLOIT (CR 702.110; cards/index.mjs): what its controller sacrifices as the ability resolves, this creature -- the
+         ability's source -- exploits; the sacrifice says so (`exploitedBy`, zones.mjs sacrificeOne) for "when this creature
+         exploits a creature" (rules/trigger.mjs). Gone before it resolves, it exploits nothing, and nothing of it is there
+         to trigger. */
+      ...(params.exploit === true && context.source !== null && context.source !== undefined ? {exploit: context.source} : {})};
     /* "If you sacrificed a creature this way" (Rise of the Witch-king, batch 70): what this effect's controller sacrificed,
        remembered for the effects after it -- nothing, until they do. */
     if (params.remember || params.rememberKept) context.remembered = [];
@@ -1104,7 +1109,7 @@ export const sacrifice = {
       const gone = [], theirs = awaiting.remember === player || awaiting.remember === "each";
       for (const id of ids) {
         const was = theirs ? lastKnown(state, id) : null;
-        const moved = sacrificeOne(state, id, events);
+        const moved = sacrificeOne(state, id, events, awaiting.exploit !== undefined ? {exploitedBy: awaiting.exploit} : {});
         if (moved !== null) { gone.push(moved); if (was) movedWas.push(was); }
       }
       if (theirs) remembering = [...remembering, ...gone];

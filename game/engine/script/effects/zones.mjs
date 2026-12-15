@@ -326,7 +326,9 @@ const inRandomOrder = (list, rng) => {
  *
  * @returns {?number} what it became, or null
  */
-export function sacrificeOne(state, id, events) {
+/* `mark`: what else the move says -- `exploitedBy`, the creature whose exploit ability this sacrifice is made for (CR 702.110;
+   effects/asking.mjs), read by its "when this creature exploits a creature" (rules/trigger.mjs). */
+export function sacrificeOne(state, id, events, mark = {}) {
   const object = state.objects[id];
   /* "Can't be sacrificed" (Alexios; rules/statics.mjs): told to, nothing happens to it. */
   if (!object || cantBeSacrificed(state, id)) return null;
@@ -340,7 +342,7 @@ export function sacrificeOne(state, id, events) {
   const sacrificer = object.controller;
   const before = events.length;
   const moved = moveOne(state, id, "graveyard", events, {owner: object.owner});
-  if (moved !== null && events.length > before) Object.assign(events[events.length - 1].data.fields, {sacrificed: true, sacrificer});
+  if (moved !== null && events.length > before) Object.assign(events[events.length - 1].data.fields, {...mark, sacrificed: true, sacrificer});
   /* "As long as you've sacrificed a nontoken permanent this turn" (Evendo Brushrazer; script/condition.mjs): counted for its
      sacrificer, whatever replaced where it went -- it was sacrificed all the same (CR 701.21a) -- and cleared as a turn begins
      (rules/turn.mjs). */

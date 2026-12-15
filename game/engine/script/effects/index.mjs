@@ -33,7 +33,7 @@ import {moveZone, moveZoneAll, draw, destroy, destroyAll, mill, counterSpell, sa
 import {
   addMana, tap, untap, untapAll, tapAll, gainLife, loseLife, dealDamage,
   putCounter, putCounterAll, removeCounter, proliferate, damageAll, fight, poison, winGame, loseGame, multiplyCounters,
-  exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin,
+  exchangeLife, damageEach, moveCounters, becomeMonarch, rollDie, flipCoin, increaseSpeed,
 } from "./resources.mjs";
 import {
   createToken, animate, animateAll, pump, pumpAll, effectUntil, delayedTrigger, cleanup, attach, unattach, copyPermanent, regenerate, addPhase, gainControl,
@@ -118,11 +118,16 @@ export function eachOf(state, each, context, params = {}) {
   /* "For each money vote, choose a permanent owned by the voter and gain control of it" (Expropriate; CR 701.38): each player who
      voted for `voted` in this resolution's vote (effects/asking.mjs) -- one vote each -- in turn order, still in the game. */
   if (each === "voter") return players.filter((player) => (context.voters?.[params.voted] ?? []).includes(player)).map((player) => ({player}));
+  /* "Choose an opponent. You and that player each create ..." (Benevolent Offering; ROB-636): the opponent the choosePlayer before
+     it chose in this resolution (effects/asking.mjs; CR 608.2c, a player chosen, never targeted, CR 115.1), as "that player" --
+     each later choosePlayer choosing anew, so two "choose an opponent"s may name two players. None chosen, or one who has left
+     the game since (CR 800.4a), and it is done for nobody. */
+  if (each === "chosen player") return players.filter((player) => player === context.chosenPlayer).map((player) => ({player}));
   return [];
 }
 /* The most passes a process repeated "again" makes: more than any library holds, so only a library run out ends it. */
 const REPEAT_LIMIT = 1000;
-const RANGES = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did"]);
+const RANGES = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did", "chosen player"]);
 /** What `repeatFor` may range over: and the voters for a choice (Expropriate; card load 1128 W2-S05). */
 export const REPEAT_EACH = Object.freeze([...RANGES, "voter"]);
 
@@ -169,6 +174,8 @@ function branch(state, params, context, rng = null) {
 
 /** Every primitive that can be called directly. A name here the catalog does not declare is a bug. */
 export const EFFECTS = Object.freeze({
+  /* Speed's rise (CR 702.179; Perilous Snare, ROB-636): the game's own trigger of a player with speed (rules/trigger.mjs). */
+  increaseSpeed,
   moveZone, moveZoneAll, draw, destroy, counterSpell,
   /* Past the twenty-five, by what blocks the seven decks next (docs/engine/coverage.md): a board wipe, and mill. */
   destroyAll, mill,

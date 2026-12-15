@@ -16,10 +16,10 @@
  "sections": {
   "Keyword abilities (CR 702)": {
    "tally": {
-    "built": 91,
+    "built": 92,
     "partial": 0,
-    "named": 18,
-    "missing": 85
+    "named": 19,
+    "missing": 83
    },
    "entries": [
     {
@@ -1107,7 +1107,7 @@
      "rule": "702.110",
      "name": "Exploit",
      "engine": null,
-     "status": "missing",
+     "status": "named",
      "forge": "Exploit",
      "top": 1,
      "all": 25,
@@ -2330,8 +2330,8 @@
      "kind": "keyword ability",
      "rule": "702.179",
      "name": "Start Your Engines!",
-     "engine": null,
-     "status": "missing",
+     "engine": "Start Your Engines!",
+     "status": "built",
      "forge": null,
      "top": 0,
      "all": 0,

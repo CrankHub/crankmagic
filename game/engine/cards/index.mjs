@@ -427,6 +427,11 @@ const TRIGGERS = {
   /* "You may exert this creature as it attacks. When you do, ..." (Glorybringer, Combat Celebrant; CR 701.43a, 603.2): this
      permanent exerted as it attacks (rules/combat.mjs, declareAttacks) -- its own alone. */
   exerted: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardExerted", who: "self"} : null),
+  /* "When this creature exploits a creature" (Fell Stinger; CR 702.110): a creature sacrificed by the controller of this
+     creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
+     `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its
+     own alone. */
+  exploits: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardChangeZone", exploits: true, who: "self"} : null),
   /* "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton; CR 701.3d,
      603.10a): this permanent attached to something and then not -- moved onto another, unattached by a cost or a state-based
      action (CR 704.5n), or itself gone from the battlefield, which looks back (rules/trigger.mjs) -- about what it was
@@ -1062,6 +1067,17 @@ export function compileScript(script) {
       abilities.push({id, kind: "triggered", text: ability.text, trigger: TRIGGERS.attacks({who: "self", defenderMostLife: true}),
         effects: [{effect: "putCounter", targets: "self", counter: "+1/+1", count: 1}]});
       keywords.push("Dethrone");
+      return;
+    }
+    /* EXPLOIT (CR 702.110; Fell Stinger, ROB-636): "When this creature enters, you may sacrifice a creature" -- the keyword IS
+       that triggered ability, the creature any of its controller's, this one included. The sacrifice it makes is marked as
+       this creature's exploit (`exploit`, effects/asking.mjs), for "when this creature exploits a creature" (`exploits`,
+       above; rules/trigger.mjs). Only on a card that enters as a permanent. */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "exploit") {
+      if ((identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: exploit on a card that never enters the battlefield`);
+      abilities.push({id, kind: "triggered", text: ability.text, trigger: TRIGGERS.enters({who: "self"}),
+        effects: [{effect: "sacrifice", count: 1, optional: true, exploit: true, selector: {what: "permanent", types: ["Creature"]}}]});
+      keywords.push("Exploit");
       return;
     }
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "exalted") {

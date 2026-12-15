@@ -1,0 +1,119 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Benevolent Offering",
+    "oracleId": "3db8466c-864f-48ba-b617-f2c863dfdcbd",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose an opponent. You and that player each create three 1/1 white Spirit creature tokens with flying.\nChoose an opponent. You gain 2 life for each creature you control and that player gains 2 life for each creature they control.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose an opponent. You and that player each create three 1/1 white Spirit creature tokens with flying.\nChoose an opponent. You gain 2 life for each creature you control and that player gains 2 life for each creature they control.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "choosePlayer"
+        },
+        {
+          "effect": "createToken",
+          "count": 3,
+          "token": {
+            "name": "Spirit",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Spirit"
+            ],
+            "colors": [
+              "W"
+            ],
+            "power": 1,
+            "toughness": 1,
+            "keywords": [
+              "Flying"
+            ]
+          }
+        },
+        {
+          "effect": "repeatFor",
+          "each": "chosen player",
+          "effects": [
+            {
+              "effect": "createToken",
+              "count": 3,
+              "controller": "that player",
+              "token": {
+                "name": "Spirit",
+                "types": [
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Spirit"
+                ],
+                "colors": [
+                  "W"
+                ],
+                "power": 1,
+                "toughness": 1,
+                "keywords": [
+                  "Flying"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "effect": "choosePlayer"
+        },
+        {
+          "effect": "gainLife",
+          "amount": {
+            "count": {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ],
+              "controller": "you"
+            },
+            "times": 2
+          }
+        },
+        {
+          "effect": "repeatFor",
+          "each": "chosen player",
+          "effects": [
+            {
+              "effect": "gainLife",
+              "who": "that player",
+              "amount": {
+                "count": {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ],
+                  "controller": "that player"
+                },
+                "times": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
