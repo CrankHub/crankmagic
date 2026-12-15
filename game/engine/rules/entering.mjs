@@ -67,9 +67,13 @@ export function enteredWith(state, id, entering) {
     data: {turn: state.turn, phase: state.phase, fields: {card: eventCard(state, id), type: counter, oldValue: 0, newValue: object.counters[counter] ?? 0, by: object.controller}}}));
 }
 
-/* What it may enter as a copy of: each other permanent the selector matches, "you" its controller. */
-const copyChoices = (state, q, object) => state.zones.battlefield.filter((id) => id !== q.objectId
-  && matchesSelector({...q.copyOf, what: "permanent"}, state, id, {controller: object.controller, source: q.objectId}));
+/* What it may enter as a copy of: each other permanent the selector matches, "you" its controller. "Any creature card in a
+   graveyard" (Lazotep Convert; CR 707.2, 614.1c): `zone: "graveyard"`, each card the selector matches in every player's
+   graveyard, its copiable values the card's as it is there (CR 707.2). */
+const copyChoices = (state, q, object) => (q.copyOf.zone === "graveyard"
+  ? state.players.flatMap((player) => cardsIn(state, "graveyard", player.id)).filter((id) => matchesSelector({...q.copyOf, what: "card"}, state, id, {controller: object.controller, source: q.objectId}))
+  : state.zones.battlefield.filter((id) => id !== q.objectId
+    && matchesSelector({...q.copyOf, what: "permanent"}, state, id, {controller: object.controller, source: q.objectId})));
 /* Its arrival, waiting for that answer, triggers now. */
 function arrived(state, q) {
   if (!q?.arrival) return;
