@@ -17,8 +17,8 @@ PERMANENTS = 'game/engine/script/effects/permanents.mjs'
 BREAKS = [
     # Multani: "return two lands" -- each set of `count` of them its own offer, not one land each.
     ('returnToHand sets', ACTIONS,
-     ': back ? discardSets(sacrificeChoices(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))',
-     ': back ? sacrificeChoices(state, player, id, back.selector).map((r) => ({returnToHand: r}))'),
+     ': back ? discardSets(yoursFitting(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))',
+     ': back ? yoursFitting(state, player, id, back.selector).map((r) => ({returnToHand: r}))'),
     # The offer names every land of its set.
     ('returnToHand cost names', ACTIONS,
      '          : Array.isArray(costChoice.returnToHand) ? costChoice.returnToHand.map((c) => state.objects[c].card)\n',

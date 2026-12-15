@@ -211,6 +211,10 @@ export const STATIC_RULES = Object.freeze({
       614.1a): `affects` the players, from its controller's side, `times`, and `duringYourTurn`. lifeLost, read in changeLife
       (script/effects/resources.mjs) -- every loss, life paid too (its rulings), never the damage dealt. */
   "more-life-loss": "script/effects/resources.mjs",
+  /** "If you tap a permanent for mana, it produces twice as much of that mana instead" (Mana Reflection; CR 614.1a, 106.12):
+      `affects` the players, from its controller's side -- the player who taps it -- `times`. manaTimes, read where a mana
+      ability's mana is reckoned: rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost (CR 106.12). */
+  "more-mana": "rules/actions.mjs",
   /** "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead"
       (Anointed Procession; CR 614.1a): `affects` the player whose tokens they are -- "you", or anyone's (Primal Vigor) --
       `times`. tokensCreated, read where tokens are made (script/effects/permanents.mjs). */
@@ -232,6 +236,12 @@ export const STATIC_RULES = Object.freeze({
       instead, `exceptFirstInDrawStep`. drawsMore, read where an effect's card is drawn (script/effects/zones.mjs); the draw
       step's own draw is always the first of that step (CR 504.1, 504.2), so rules/turn.mjs never asks. */
   "draws-more": "script/effects/zones.mjs",
+  /** "Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities" (Yasharn, Implacable Earth;
+      CR 118.3, 119.4, 601.2h, 602.2b, 701.21a): `affects` the players it binds, from its controller's side; `forbids`, what
+      they can't pay -- `life` (any amount above none, CR 119.4b), and `sacrifice`, a selector of the permanents they can't
+      sacrifice. Only a cost of a spell cast or an ability activated, mana abilities too (CR 605.1a): never what a
+      resolving effect asks. rules/actions.mjs, payableLife and the cost sacrifices (sacrificeChoices). */
+  "cant-pay-costs": "rules/actions.mjs",
   /** "Alexios ... can't be sacrificed" (Alexios, Deimos of Kosmos; CR 701.21a): `affects` what can't. cantBeSacrificed, read
       where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) and where one is chosen to be: the
       sacrifice effect and an "unless" cost (script/effects/asking.mjs), a cost (rules/actions.mjs). */
@@ -371,8 +381,9 @@ export const STATIC_RULES = Object.freeze({
       trigger made the first time a spell of its name resolves for its controller, and the spell exiled. rules/stack.mjs. */
   "paradigm": "rules/stack.mjs",
   /** "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability
-      triggers an additional time" (Panharmonicon, CR 603.2d): `affects` whose abilities, `cause` {event: enters, dies or
-      attacks, filter} what caused it, if the card says. rules/trigger.mjs, as triggers are collected. */
+      triggers an additional time" (Panharmonicon, CR 603.2d): `affects` whose abilities, `cause` {event: enters, dies,
+      attacks, enters or leaves, cast or copy, or gains life (Dr. Beverly Crusher), filter} what caused it, if the card says.
+      rules/trigger.mjs, as triggers are collected. */
   "triggers-again": "rules/trigger.mjs",
   /** CR 118.9, the card's own: "you may pay 1 life and exile a blue card from your hand rather than pay this spell's mana
       cost" -- `condition` ("if you control a commander"), `cost` atoms (mana or none, payLife, exileFromHand, sacrifice).
@@ -813,6 +824,32 @@ export function cantBeSacrificed(state, id) {
 }
 
 /**
+ * WHAT A COST CAN'T PAY (`cant-pay-costs`; CR 118.3, 101.2): "players can't pay life or sacrifice nonland permanents to cast
+ * spells or activate abilities" (Yasharn, Implacable Earth). Each such static whose `affects` names the paying player says what,
+ * in `forbids`: life -- a cost of more than none can't be paid (CR 119.4, 119.4b), so a spell or ability that asks it is not
+ * offered, a Phyrexian symbol is paid with mana alone and X life is only 0 -- and `sacrifice`, the permanents no cost of theirs
+ * may sacrifice (CR 701.21a), a land still may. Read for a cost of a spell cast or an ability activated, a mana ability's too
+ * (CR 605.1a); a resolving effect that asks a player to pay life or sacrifice is no such cost (rules/actions.mjs).
+ */
+function costForbids(state, player, check) {
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "cant-pay-costs") continue;
+      const context = {controller: holder.controller, source: holderId};
+      if (compileSelector({what: "player", ...(ability.affects ?? {})})(state, player, context) && check(ability.forbids ?? {}, context)) return true;
+    }
+  }
+  return false;
+}
+/** Whether this player can't pay life to cast a spell or activate an ability now. */
+export const lifePaymentForbidden = (state, player) => costForbids(state, player, (forbids) => forbids.life === true);
+/** Whether this player can't sacrifice this permanent to cast a spell or activate an ability now. */
+export const costSacrificeForbidden = (state, player, id) => costForbids(state, player, (forbids, context) => forbids.sacrifice !== undefined
+  && matchesSelector({...forbids.sacrifice, what: "permanent"}, state, id, context));
+
+/**
  * WHETHER THE LEGEND RULE DOES NOT APPLY TO A PERMANENT (CR 704.5j, 101.2): a `legend-rule-off` static's `affects` names it
  * ("the legend rule doesn't apply to permanents you control", Mirror Box; "to creature tokens you control", The Master,
  * Multiplied). Such a permanent is in no group of one name, so it is never one of "two or more". A permanent of another player's, or
@@ -972,6 +1009,26 @@ export function lifeGained(state, player, amount) {
     }
   }
   return (amount + plus) * times;
+}
+
+/**
+ * HOW MUCH MANA A PERMANENT TAPPED FOR MANA PRODUCES (`more-mana`; CR 614.1a, 106.12): "if you tap a permanent for mana, it
+ * produces twice as much of that mana instead" (Mana Reflection) -- each such static whose `affects` names the player who taps
+ * it, "you" its controller, multiplies what the ability makes by its `times`; two are four times, each applied once (CR 614.5),
+ * and multipliers alone end the same in any order (CR 616.1). The caller asks it only for a mana ability with {T} in its cost
+ * (CR 106.12): a triggered mana ability's mana (Zendikar Resurgent) is no permanent tapped for mana, and is never multiplied.
+ */
+export function manaTimes(state, player) {
+  let times = 1;
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "more-mana") continue;
+      if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId})) times *= ability.times ?? 2;
+    }
+  }
+  return times;
 }
 
 /** How much life a player loses (`more-life-loss`; CR 614.1a): each static that affects them, during its controller's turn

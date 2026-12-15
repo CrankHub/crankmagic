@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Summary Dismissal",
+    "oracleId": "f69d65e0-4d8a-4e27-b4dd-dd8c50acb8eb",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Exile all other spells and counter all abilities.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Exile all other spells and counter all abilities.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "spell",
+            "another": true
+          },
+          "to": "exile"
+        },
+        {
+          "effect": "counterSpell",
+          "selector": {
+            "what": "ability"
+          }
+        }
+      ]
+    }
+  ]
+}
