@@ -4047,7 +4047,8 @@ function performOffered(state, player, action, during) {
       if (atom.atom === "crew") for (const id of action.costChoice?.crew ?? []) {
         if (!state.objects[id] || state.objects[id].tapped) throw new Error("That creature can no longer crew");
         state.objects[id].tapped = true;
-        events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
+        /* It crews that Vehicle, or saddles that Mount, tapped to pay the cost (CR 702.122d, 702.171c; Canyon Vaulter). */
+        events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true, crewing: cardRef(state, action.objectId)}));
       }
     }
     if (ability.limit) recordUse(state, action.objectId, ability.id);

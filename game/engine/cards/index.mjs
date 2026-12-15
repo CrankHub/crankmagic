@@ -427,6 +427,10 @@ const TRIGGERS = {
   /* "You may exert this creature as it attacks. When you do, ..." (Glorybringer, Combat Celebrant; CR 701.43a, 603.2): this
      permanent exerted as it attacks (rules/combat.mjs, declareAttacks) -- its own alone. */
   exerted: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardExerted", who: "self"} : null),
+  /* "Whenever this creature saddles a Mount or crews a Vehicle" (Canyon Vaulter; ROB-636, CR 702.122d, 702.171c): this
+     creature tapped to pay a crew or saddle cost (rules/actions.mjs marks the tap `crewing`) -- about that Mount or Vehicle,
+     "that card" (rules/trigger.mjs). Its own alone. */
+  crews: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardTapped", crews: true, who: "self"} : null),
   /* "When this creature exploits a creature" (Fell Stinger; CR 702.110): a creature sacrificed by the controller of this
      creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
      `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its
