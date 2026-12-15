@@ -954,7 +954,8 @@ export function effectUntil(state, params, context) {
        protection over the permanents it names, fixed as it resolves (`selector`, `targets`), and no player's
        (rules/protection.mjs, protectedFrom). And "you gain hexproof until end of turn" (Dawn's Truce; CR 702.11c): its
        players, read where a target is chosen (script/filter.mjs, playerHasHexproof). */
-    ...(params.until === "their-next-turn" || params.until === "their-next-end" || (["protection", "life-cant-change", "no-maximum-hand-size", "damage-doubled", "look-at-top", "player-hexproof", "cant-get-counters"].includes(params.rule)
+    /* And "you can't get counters" (Suncleanser; CR 101.2, 611.2b): its players, read where a counter is placed. */
+    ...(params.rule === "cant-get-counters" || params.until === "their-next-turn" || params.until === "their-next-end" || (["protection", "life-cant-change", "no-maximum-hand-size", "damage-doubled", "look-at-top", "player-hexproof"].includes(params.rule)
       && !(params.rule === "protection" && (params.targets || params.selector))) ? {players: Array.isArray(params.who) ? [...params.who] : [context.controller]} : {}),
     /* And "you ... gain hexproof from blue and from black until end of turn" (Veil of Summer; CR 702.11d): a hexproof from over
        players (rules/protection.mjs, playerHexproofFrom) -- with no targets and no selector, where Skrelv's is over the

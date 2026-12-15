@@ -126,12 +126,12 @@ export const SELECTOR_KEYS = Object.freeze([
      B, CR 510.2): a permanent controlled by a player this source dealt combat damage to this turn (rules/combat.mjs keeps
      the source's record), the source as it last was if it has left the battlefield since (CR 113.7a). */
   "controllerDealtCombatDamageBy",
-  /* "Unless ... it's only the color its controller chose" (Selective Obliteration; CR 105.2): the one color its controller chose
-     as this resolution did (effects/asking.mjs, chooseColor's `chooser`), and no other. */
-  "onlyChosenColor",
   /* "If an opponent protects it" (Etched Host Doombringer; ROB-636): a battle whose protector (CR 310.9a; chosen as it
      entered, rules/entering.mjs) is an opponent of this selector's controller ("opponent"). Only a battle has one. */
   "protector",
+  /* "Unless ... it's only the color its controller chose" (Selective Obliteration; CR 105.2): the one color its controller chose
+     as this resolution did (effects/asking.mjs, chooseColor's `chooser`), and no other. */
+  "onlyChosenColor",
 ]);
 
 /** The card types (CR 205.2a). */

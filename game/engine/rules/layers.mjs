@@ -109,10 +109,10 @@ export const LAYER_AFFECTS_KEYS = Object.freeze(["anyOf", "what", "ids", "types"
   "keywords", "hasDealtDamage", "hasDealtCombatDamage", "attacking", "zone", "modified", "nonTypes", "nonSubtypes", "continued", "nonSupertypes", "commander",
   /* "Commander creatures you OWN have ..." (Agent of the Iron Throne, a Background; Rob's lists P2). */
   "owner",
-  /* SOULBOND (CR 702.95; Mirage Phalanx): "each of those creatures" -- the source and the creature it is paired with. */
-  "pairedWithSource",
   /* "Other transformed permanents you control have trample and ward {2}" (Gargantuan Slabhorn; CR 701.27a, 712.14a). */
-  "transformed"]);
+  "transformed",
+  /* SOULBOND (CR 702.95; Mirage Phalanx): "each of those creatures" -- the source and the creature it is paired with. */
+  "pairedWithSource"]);
 /* An attachment of that printed subtype on it (Halvar): read as printed, as isModified reads them -- what the layers derive is
    the permanent, not them. */
 const attachedOfSubtype = (state, id, subtype) => (state.objects[id]?.attachments ?? []).some((a) => (state.objects[a]?.subtypes ?? []).includes(subtype));
