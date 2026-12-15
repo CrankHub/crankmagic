@@ -1,0 +1,63 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Stampeding Scurryfoot",
+    "oracleId": "7b860806-0118-40f8-861b-225a7c1cf151",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Mouse"
+    ],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Exhaust — {3}{G}: Put a +1/+1 counter on this creature. Create a 3/3 green Elephant creature token. (Activate each exhaust ability only once.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Exhaust — {3}{G}: Put a +1/+1 counter on this creature. Create a 3/3 green Elephant creature token.",
+      "exhaust": true,
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "+1/+1",
+          "count": 1
+        },
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Elephant",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Elephant"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 3,
+            "toughness": 3
+          }
+        }
+      ]
+    }
+  ]
+}
