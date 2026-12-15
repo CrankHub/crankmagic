@@ -49,8 +49,27 @@ import {castNow, castChoicesNow, landChoicesNow, withFaceUp} from "../../rules/a
 import {mergedOrderToAsk, mergedOrderChoice, finishMergedOrder} from "../../state/index.mjs";
 import {mergePermanent} from "../../keywords/mutate.mjs";
 import {ringTempts} from "../../keywords/ring.mjs";
-/* Every card name a player may choose (CR 201.3), from the oracle data (game/tools/engine-card-names.mjs). */
-import {CARD_NAMES} from "../../cards/card-names.mjs";
+/* Every card name a player may choose (CR 201.3), from the oracle data (game/tools/engine-card-names.mjs): 32,642 names
+   (642 KB) that only a card naming a card reads, so they are loaded for a game that holds one and for no other (ROB-634).
+   The engine is synchronous, so its host loads them before the game -- the room as it starts and as it is restored
+   (game/room/room.mjs), the scenario runner for the tools (cards/scenario.mjs) -- and a game that needs them and begins
+   without them is refused as it begins (`requireCardNames`, rules/mulligan.mjs, rules/turn.mjs), never as the ability
+   resolves. */
+let CARD_NAMES = null;
+export async function loadCardNames() {
+  CARD_NAMES ??= (await import("../../cards/card-names.mjs")).CARD_NAMES;
+  return CARD_NAMES;
+}
+export const cardNamesLoaded = () => CARD_NAMES !== null;
+/* Whether a game holds a card that names a card: any object whose characteristics carry the effect, on any face. */
+export const namesACard = (object) => JSON.stringify(object ?? null).includes('"effect":"chooseCardName"');
+export const needsCardNames = (state) => Object.values(state.objects ?? {}).some(namesACard);
+/* The refusal, with what to do: as a game holding such a card begins (rules/mulligan.mjs, rules/turn.mjs). */
+export function requireCardNames(state) {
+  if (CARD_NAMES === null && needsCardNames(state))
+    throw new Error("This game holds a card that names a card (CR 201.3), and the card names are not loaded: await loadCardNames() "
+      + "(game/engine/script/effects/asking.mjs) before the game begins, as the room does.");
+}
 
 const cardOptions = (state, ids) => ids.map((id, index) => ({index, label: state.objects[id].card, cardId: id}));
 
@@ -1610,11 +1629,11 @@ export const chooseColor = {
 /* ---- chooseCardName (CR 201.3; ROB-586, Tamiyo, Collector of Tales): "choose a nonland card name" as an effect resolves -- any
    card's name, not only one in the game (offering those would tell the chooser what another player's hidden library holds), so
    every name in the oracle data that its `selector` allows (cards/card-names.mjs): `types`, a card type it has one of;
-   `nonTypes`, none it may have ("nonland"). Its controller's choice, and nothing in code picks it: asked in two steps -- the
-   name's first letter, then the name among those, with a way back to the letters -- so no one question offers thirty thousand
-   names. What is chosen, the effects after it name as "$chosenName" (script/chosen.mjs, script/bind.mjs): "put all cards with
-   the chosen name from among them into your hand" (a selector's `named`). Only the selector and the letter are kept in the
-   question; the names are read from the module each time it is asked, so no game state carries them. ---- */
+   `nonTypes`, none it may have ("nonland"). Its controller's choice, and nothing in code picks it: asked in steps -- the
+   name's first letter, then ranges of the names under it until they fit a step, then the name, with "Back" one step up
+   (ROB-635) -- so no one question offers more than a screen of names. What is chosen, the effects after it name as "$chosenName" (script/chosen.mjs, script/bind.mjs): "put all cards with
+   the chosen name from among them into your hand" (a selector's `named`). Only the selector, the letter and the ranges
+   chosen are kept in the question; the names are read from the module each time it is asked, so no game state carries them. ---- */
 const nameLetter = (name) => {
   const first = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
   return first >= "A" && first <= "Z" ? first : "#";
@@ -1623,18 +1642,86 @@ const namesKept = new Map();
 export function cardNamesAllowed(selector = {}) {
   const key = JSON.stringify([selector.types ?? null, selector.nonTypes ?? null]);
   if (namesKept.has(key)) return namesKept.get(key);
+  if (CARD_NAMES === null) throw new Error("The card names are not loaded: await loadCardNames() before a game that names a card");
   const fits = (types) => (!selector.types || selector.types.some((t) => types.includes(t))) && !(selector.nonTypes ?? []).some((t) => types.includes(t));
   const names = Object.entries(CARD_NAMES).filter(([group]) => fits(group ? group.split(" ") : [])).flatMap(([, list]) => list).sort();
   namesKept.set(key, names);
   return names;
 }
 const lettersOf = (names) => [...new Set(names.map(nameLetter))].sort((a, b) => (a === "#") - (b === "#") || a.localeCompare(b));
-const namesUnder = (selector, letter) => cardNamesAllowed(selector).filter((name) => nameLetter(name) === letter);
+/* A letter's names, kept as the selector's are: each step of the question reads them again. */
+const lettersKept = new Map();
+const namesUnder = (selector, letter) => {
+  const all = cardNamesAllowed(selector);
+  if (!lettersKept.has(all)) {
+    const by = new Map();
+    for (const name of all) { const l = nameLetter(name); if (!by.has(l)) by.set(l, []); by.get(l).push(name); }
+    lettersKept.set(all, by);
+  }
+  return lettersKept.get(all).get(letter) ?? [];
+};
+/* NO QUESTION OFFERS MORE THAN A SCREEN OF NAMES (ROB-635): the board asks a one-choice question as one button per option,
+   and a letter can hold a thousand names (L: about 980). So under a letter, while more than NAMES_PER_STEP names remain, the
+   question offers ranges of them instead -- at most NAMES_PER_STEP ranges of nearly equal size, in order, each labeled by its
+   first and last names cut to the shortest start that tells it from the next range ("Laby–Lash") -- and a range chosen is
+   asked again the same way, until its names fit. Each step keeps only the range (`ranges`, the indices into the letter's
+   names, a stack), so "Back" goes up one step, and from the letter's first step to the letters; every name is reached by
+   exactly one path. */
+export const NAMES_PER_STEP = 30;
+const fold = (name) => name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+/* A label's part: the shortest start of `name` (at least `min` letters) that tells it from `other`, compared without accents
+   and case but shown in the name's own letters ("Lim-Dûl", not "Lim-Dul"). */
+export const nameCut = (name, other, min = 3) => {
+  const a = fold(name), b = other === null ? "" : fold(other);
+  let n = 0;
+  while (n < a.length && a[n].toLowerCase() === (b[n] ?? "").toLowerCase()) n += 1;
+  const k = Math.min(a.length, Math.max(min, n + 1));
+  return (a.length === name.length ? name : a).slice(0, k).trimEnd();
+};
+/* The ranges a list of names splits into: [lo, hi) index pairs, sizes differing by one at most. As many as make the steps
+   down to the names even -- the fewest steps that fit (`depth`), each offering about the same number -- so 979 names are
+   three steps of about ten, not thirty ranges of 33 and then a step of two. Never more than NAMES_PER_STEP. */
+export function nameRanges(count) {
+  let depth = 1;
+  while (NAMES_PER_STEP ** depth < count) depth += 1;
+  let parts = Math.max(2, Math.ceil(count ** (1 / depth)));
+  while (parts ** depth < count) parts += 1;
+  const size = Math.floor(count / parts), extra = count % parts;
+  const out = [];
+  for (let i = 0, lo = 0; i < parts; i += 1) { const hi = lo + size + (i < extra ? 1 : 0); out.push([lo, hi]); lo = hi; }
+  return out;
+}
+const rangeLabel = (names, [lo, hi], before, after) => {
+  const first = nameCut(names[lo], before), last = nameCut(names[hi - 1], after);
+  return first === last ? first : `${first}\u2013${last}`;
+};
+/* Where a question stands: the letter's names, the range it is in, and that range's names or its ranges. */
+function nameStep(awaiting) {
+  const all = namesUnder(awaiting.selector, awaiting.letter);
+  const [lo, hi] = (awaiting.ranges ?? []).at(-1) ?? [0, all.length];
+  const names = all.slice(lo, hi);
+  if (names.length <= NAMES_PER_STEP) return {lo, names, ranges: null};
+  const ranges = nameRanges(names.length).map(([a, b], i, list) => ({
+    range: [lo + a, lo + b],
+    label: rangeLabel(names, [a, b], i > 0 ? names[list[i - 1][1] - 1] : null, i < list.length - 1 ? names[list[i + 1][0]] : null),
+  }));
+  return {lo, names, ranges};
+}
+/* The answer that takes the question one step toward `name` (the letter, the range holding it, the name), or -1 when the
+   selector does not allow it: for a scenario that names a card without spelling out ranges the card data decides
+   (cards/scenario.mjs, a `name` step), and for the suite that walks every name. */
+export function stepTowardName(awaiting, name) {
+  if (awaiting.letter === null) return lettersOf(cardNamesAllowed(awaiting.selector)).indexOf(nameLetter(name));
+  const at = namesUnder(awaiting.selector, awaiting.letter).indexOf(name);
+  const step = nameStep(awaiting);
+  if (!step.ranges) return step.names.indexOf(name);
+  return step.ranges.findIndex(({range: [lo, hi]}) => at >= lo && at < hi);
+}
 export const chooseCardName = {
   open(state, params, context) {
     if (!cardNamesAllowed(params.selector).length) return false;
     state.awaiting = {kind: "effect-choice", effect: "chooseCardName", player: context.controller, source: context.source ?? null,
-      selector: structuredClone(params.selector ?? {}), letter: null};
+      selector: structuredClone(params.selector ?? {}), letter: null, ranges: []};
     return true;
   },
   choice(state, awaiting) {
@@ -1643,9 +1730,13 @@ export const chooseCardName = {
     const head = `${name ? `${name}: c` : "C"}hoose a ${what}card name`;
     if (awaiting.letter === null) return {id: `chooseCardName:${awaiting.player}:${state.turn}`, title: `${head}: its first letter`, mode: "one", min: 1, max: 1,
       options: lettersOf(cardNamesAllowed(awaiting.selector)).map((label, index) => ({index, label}))};
-    const names = namesUnder(awaiting.selector, awaiting.letter);
-    return {id: `chooseCardName:${awaiting.player}:${state.turn}:${awaiting.letter}`, title: `${head} (${awaiting.letter})`, mode: "one", min: 1, max: 1,
-      options: [...names.map((label, index) => ({index, label})), {index: names.length, label: "Another letter"}]};
+    const step = nameStep(awaiting);
+    const top = (awaiting.ranges ?? []).at(-1);
+    const where = top ? awaiting.rangeLabels?.at(-1) ?? awaiting.letter : awaiting.letter;
+    const id = `chooseCardName:${awaiting.player}:${state.turn}:${awaiting.letter}${top ? `:${top[0]}-${top[1]}` : ""}`;
+    const offered = step.ranges ? step.ranges.map((r) => r.label) : step.names;
+    return {id, title: `${head} (${where})`, mode: "one", min: 1, max: 1,
+      options: [...offered.map((label, index) => ({index, label})), {index: offered.length, label: "Back"}]};
   },
   apply(state, awaiting, indices) {
     const [index] = indices ?? [];
@@ -1656,10 +1747,21 @@ export const chooseCardName = {
       state.awaiting = {...awaiting, letter};
       return {events: [], again: true};
     }
-    const names = namesUnder(awaiting.selector, awaiting.letter);
-    /* "Another letter": back to the first question. */
-    if (index === names.length) { state.awaiting = {...awaiting, letter: null}; return {events: [], again: true}; }
-    const chosen = names[index];
+    const step = nameStep(awaiting);
+    const offered = step.ranges ?? step.names;
+    /* "Back": up one step -- out of a range, or from the letter's first step to the letters. */
+    if (index === offered.length) {
+      const ranges = (awaiting.ranges ?? []).slice(0, -1), rangeLabels = (awaiting.rangeLabels ?? []).slice(0, -1);
+      state.awaiting = (awaiting.ranges ?? []).length ? {...awaiting, ranges, rangeLabels} : {...awaiting, letter: null, ranges: [], rangeLabels: []};
+      return {events: [], again: true};
+    }
+    if (step.ranges) {
+      const picked = step.ranges[index];
+      if (picked === undefined) throw new Error("Invalid selection");
+      state.awaiting = {...awaiting, ranges: [...(awaiting.ranges ?? []), picked.range], rangeLabels: [...(awaiting.rangeLabels ?? []), picked.label]};
+      return {events: [], again: true};
+    }
+    const chosen = step.names[index];
     if (chosen === undefined) throw new Error("Invalid selection");
     return {events: [], chosenName: chosen};
   },
