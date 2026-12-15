@@ -200,8 +200,8 @@ function affects(state, effect, current, sourceController) {
   if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;
   if (rule.enchanted === true && !attachedOfSubtype(state, current.id, "Aura")) return false;
   /* "Other transformed permanents you control" (Gargantuan Slabhorn; CR 701.27a, 712.14a): a transforming double-faced
-     permanent with its back face up, as the selector grammar reads it (script/filter.mjs) -- which face is up is the object's,
-     and no layer changes it. A modal one played with its back face up never transformed (CR 712.12). */
+     permanent with its back face up, by transforming or by entering transformed (CR 712.14a) -- which face is up is the
+     object's, and no layer changes it. A modal one played with its back face up never transformed (CR 712.12). */
   if (rule.transformed === true && !(state.objects[current.id]?.mdfc?.transforming === true && state.objects[current.id]?.face === "back")) return false;
   /* "Modified creatures you control have trample" (Kodama of the West Tree; CR 700.15). */
   if (rule.modified !== undefined && isModified(state, current.id, current.counters, current.controller) !== rule.modified) return false;
