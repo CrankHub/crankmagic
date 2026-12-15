@@ -1,0 +1,235 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Sinkhole Surveyor",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Attacks: Rob loses 1 life, and it endures 1 with a counter -- a 2/4 flier that hits Maya for 2",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sinkhole Surveyor"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Sinkhole Surveyor"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Put a +1/+1 counter on it"
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 39
+        },
+        {
+          "seat": 1,
+          "life": 38
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Sinkhole Surveyor",
+            "power": 2,
+            "toughness": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "Or a 1/1 Spirit: Rob at 39, the Spirit his, and Maya takes 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sinkhole Surveyor"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Sinkhole Surveyor"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Create a 1/1 white Spirit creature token"
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 39
+        },
+        {
+          "seat": 1,
+          "life": 39
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Sinkhole Surveyor",
+            "Spirit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Flying: Maya's Bear may not block it",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Sinkhole Surveyor"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Sinkhole Surveyor"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Put a +1/+1 counter on it"
+          ]
+        },
+        {
+          "block": [],
+          "blockers": []
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 38
+        }
+      ]
+    },
+    {
+      "name": "Offered from untapped lands with an empty pool, as the table plays: cast for {1}{B}",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Swamp",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Sinkhole Surveyor"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Sinkhole Surveyor"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Sinkhole Surveyor"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Swamp",
+            "Wastes",
+            "Sinkhole Surveyor"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Swamp",
+          "is": true
+        }
+      ]
+    }
+  ]
+}
