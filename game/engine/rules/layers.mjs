@@ -110,7 +110,9 @@ export const LAYER_AFFECTS_KEYS = Object.freeze(["anyOf", "what", "ids", "types"
   /* "Commander creatures you OWN have ..." (Agent of the Iron Throne, a Background; Rob's lists P2). */
   "owner",
   /* SOULBOND (CR 702.95; Mirage Phalanx): "each of those creatures" -- the source and the creature it is paired with. */
-  "pairedWithSource"]);
+  "pairedWithSource",
+  /* "Other transformed permanents you control have trample and ward {2}" (Gargantuan Slabhorn; CR 701.27a, 712.14a). */
+  "transformed"]);
 /* An attachment of that printed subtype on it (Halvar): read as printed, as isModified reads them -- what the layers derive is
    the permanent, not them. */
 const attachedOfSubtype = (state, id, subtype) => (state.objects[id]?.attachments ?? []).some((a) => (state.objects[a]?.subtypes ?? []).includes(subtype));
@@ -197,6 +199,10 @@ function affects(state, effect, current, sourceController) {
   /* "Enchanted or equipped" (Halvar, God of Battle; CR 303.4, 301.5): an Aura, or an Equipment, attached to it. */
   if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;
   if (rule.enchanted === true && !attachedOfSubtype(state, current.id, "Aura")) return false;
+  /* "Other transformed permanents you control" (Gargantuan Slabhorn; CR 701.27a, 712.14a): a transforming double-faced
+     permanent with its back face up, by transforming or by entering transformed (CR 712.14a) -- which face is up is the
+     object's, and no layer changes it. A modal one played with its back face up never transformed (CR 712.12). */
+  if (rule.transformed === true && !(state.objects[current.id]?.mdfc?.transforming === true && state.objects[current.id]?.face === "back")) return false;
   /* "Modified creatures you control have trample" (Kodama of the West Tree; CR 700.15). */
   if (rule.modified !== undefined && isModified(state, current.id, current.counters, current.controller) !== rule.modified) return false;
   /* "Ruric Thar has hexproof as long as they haven't dealt combat damage yet": whether this object has dealt damage, or

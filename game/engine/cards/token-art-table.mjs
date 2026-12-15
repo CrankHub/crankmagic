@@ -173,6 +173,7 @@ export const TOKEN_ART = Object.freeze({
   "Soldier|Artifact Creature|Soldier||1|1|": {"scryfallId":"a35d32fd-8dd5-41eb-a75f-3c9bc45b23bb","oracleId":"0410f6f6-88f6-48e2-b301-7660c86317a1"},
   "Soldier|Creature|Soldier|W|1|1|": {"scryfallId":"a58c2fc3-c07f-4f06-a9d5-1d0fe3dbde1f","oracleId":"eac25f12-6459-438c-a09e-93e23d2cf80d"},
   "Soldier|Creature|Soldier|W|1|1|lifelink": {"scryfallId":"20a9bda0-5673-4071-9201-83670a317f8a","oracleId":"a5ab7f2d-a434-4342-a178-754bdd0181b6"},
+  "Soldier|Creature|Soldier|W|2|2|": {"scryfallId":"7ddd5153-2d16-4a4e-b9bc-f20313d322da","oracleId":"c807a96d-edb0-4072-9635-28c918ae5c45"},
   "Soldier|Creature|Soldier|W|2|2|vigilance": {"scryfallId":"f1684175-6e03-4934-92e3-e2a32725f7f9","oracleId":"01e023e5-38bc-4203-aecb-6b2de54b03ea"},
   "Spider|Creature|Spider|G|1|2|reach": {"scryfallId":"5547973c-b0df-4103-a657-ac20611bd600","oracleId":"bd386399-69f0-4653-96a1-fd05b8fd148c"},
   "Spider|Creature|Spider|G|2|2|reach": {"scryfallId":"4f8852eb-1318-40c2-aa2a-8c0e830cca71","oracleId":"0c60a894-a724-4653-8f94-ff150466b1de"},

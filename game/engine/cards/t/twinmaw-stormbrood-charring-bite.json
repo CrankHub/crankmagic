@@ -1,0 +1,90 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Twinmaw Stormbrood // Charring Bite",
+    "oracleId": "ff812a78-3fe7-47bc-9984-1c2380cff5b1",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dragon"
+    ],
+    "manaCost": "{5}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": 5,
+    "toughness": 4
+  },
+  "oracleText": "Flying\nWhen this creature enters, you gain 5 life.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you gain 5 life.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "gainLife",
+          "amount": 5
+        }
+      ]
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Charring Bite",
+      "types": [
+        "Sorcery"
+      ],
+      "subtypes": [
+        "Omen"
+      ],
+      "manaCost": "{1}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Charring Bite deals 5 damage to target creature without flying. (Then shuffle this card into its owner's library.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "Charring Bite deals 5 damage to target creature without flying.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "nonKeywords": [
+              "Flying"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "dealDamage",
+            "amount": 5,
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
