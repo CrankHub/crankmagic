@@ -1,6 +1,6 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-15T15:25:11.324Z",
+ "generatedAt": "2026-12-15T15:31:18.657Z",
  "generator": "tools/data-manifest.mjs",
  "count": 27,
  "files": [
@@ -139,10 +139,10 @@
   {
    "file": "data/commander-banned.json",
    "schema": "commander-banned@1",
-   "stamp": "2026-10-18T05:51:47.134Z",
+   "stamp": "2026-12-15T15:25:34.221Z",
    "generator": "tools/commander-banned.mjs",
-   "bytes": 1923,
-   "sha256": "8cd9ef86680ead8db24e43bbf941b575ce0c8796d98c079049fc1d105f4e23e8",
+   "bytes": 1883,
+   "sha256": "c8cf953d1852d51cf33009a4fed2d1570e5a810448db8fd4f8cf59abcb6b0afe",
    "version": null,
    "served": false,
    "cache": "not served"
