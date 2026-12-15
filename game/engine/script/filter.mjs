@@ -48,7 +48,7 @@ const BLOCKERS_DECLARED = ["COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAG
 export const SELECTOR_KEYS = Object.freeze([
   "what", "types", "subtypes", "supertypes", "nonTypes", "nonSubtypes", "zone", "controller", "who", "another", "target", "token", "manaValue", "named",
   "attachedBy", "colors", "tapped", "counters", "power", "self", "keywords", "nonSupertypes", "colorless", "attacking", "toughness", "countersAtLeast", "attackedThisTurn", "commander", "nonColors", "owner", "enteredThisTurn", "toughnessOverPower",
-  "unblocked", "singleTarget", "abilityKind", "fromSource", "goaded", "uniqueName", "sharesCreatureType", "multicolored", "monocolored", "sharesColor",
+  "unblocked", "singleTarget", "abilityKind", "fromSource", "goaded", "uniqueName", "sharesNameWith", "sharesCreatureType", "multicolored", "monocolored", "sharesColor",
   /* "Whenever a modified creature you control deals combat damage" (Kodama of the West Tree; CR 700.15, rules/layers.mjs). */
   "modified",
   /* Bludgeon Brawl (wave 4d L3): "attached to it", the object a layer-7 amount is counted for (rules/layers.mjs, counted's
@@ -272,6 +272,12 @@ function assertGrammar(selector) {
     if (selector[key] !== undefined && !Array.isArray(selector[key])) throw new Error(`A selector's ${key} are a list`);
   /* What it shares a creature type with: a selector of permanents, held to the same grammar. */
   if (selector.sharesCreatureType !== undefined) compileSelector({...selector.sharesCreatureType, what: "permanent"});
+  /* What it shares a name with: a selector of permanents, held to the same grammar (Key to the Side-Door). */
+  if (selector.sharesNameWith !== undefined) {
+    if (!selector.sharesNameWith || typeof selector.sharesNameWith !== "object" || Array.isArray(selector.sharesNameWith))
+      throw new Error("A selector's sharesNameWith is a selector of permanents: one of them has its name");
+    compileSelector({...selector.sharesNameWith, what: "permanent"});
+  }
   if (selector.multicolored !== undefined && selector.multicolored !== true) throw new Error("A selector's multicolored is true: two or more colors");
   if (selector.otherThanRemembered !== undefined && selector.otherThanRemembered !== true) throw new Error("A selector's otherThanRemembered is true: not what the effect before it remembered");
   if (selector.paired !== undefined && typeof selector.paired !== "boolean") throw new Error("A selector's paired is true or false: a creature paired with another, or not (soulbond)");
@@ -645,6 +651,14 @@ export function compileSelector(selector) {
       const holder = controllerOf(state, id);
       /* Nameless -- face down (CR 708.2a) -- it shares a name with nothing. */
       if (object.card !== null && state.zones.battlefield.some((other) => other !== id && state.objects[other].card === object.card && controllerOf(state, other) === holder)) return false;
+    }
+    /* "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door; CR 201.2): a
+       permanent the selector describes, itself aside, has its name -- a face-down one has none (CR 708.2a), and a nameless card
+       shares a name with nothing. */
+    if (selector.sharesNameWith) {
+      if (object.card === null || object.faceDown === true) return false;
+      if (!selectMatching(state, {what: "permanent", ...selector.sharesNameWith}, context)
+        .some((other) => other !== id && state.objects[other].faceDown !== true && state.objects[other].card === object.card)) return false;
     }
     /* "A creature card that shares a creature type with a creature you control" (Descendants' Path, batch 73): one of its
        subtypes is one of a permanent's the selector describes, itself aside -- a creature's subtypes are creature types

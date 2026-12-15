@@ -81,14 +81,18 @@
           "expect": [
             {
               "asks": {
-                "seat": 0
+                "seat": 0,
+                "options": [
+                  "Yes",
+                  "No"
+                ]
               }
             }
           ]
         },
         {
-          "answer": [
-            0
+          "choose": [
+            "Yes"
           ]
         },
         {
@@ -177,7 +181,16 @@
           "resolve": true
         },
         {
-          "answer": []
+          "choose": [
+            "No"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
         }
       ],
       "expect": [
@@ -200,7 +213,7 @@
       ]
     },
     {
-      "name": "One card in his graveyard: he cannot exile two -- nothing exiled, no counter",
+      "name": "One card in his graveyard: he says yes, but cannot exile two -- nothing exiled, nothing more asked, no counter",
       "setup": [
         {
           "seat": 0,
@@ -229,7 +242,16 @@
           "resolve": true
         },
         {
-          "settle": true
+          "choose": [
+            "Yes"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
         }
       ],
       "expect": [
