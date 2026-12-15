@@ -44,7 +44,7 @@
       "power": 4,
       "toughness": 4
     },
-    "Glint": {
+    "Smoke Glint": {
       "types": [
         "Instant"
       ],
@@ -67,7 +67,7 @@
   },
   "scenarios": [
     {
-      "name": "Costs {2} less after another spell: not offered from two untapped Plains, then offered three ways (Monks, the pump, the Ogre destroyed) once Glint is cast -- Maya's Ogre destroyed, her Bear no target",
+      "name": "Costs {2} less after another spell: not offered from two untapped Plains, then offered three ways (Monks, the pump, the Ogre destroyed) once Smoke Glint is cast -- Maya's Ogre destroyed, her Bear no target",
       "pooledTaps": true,
       "preparedTaps": true,
       "xTaps": true,
@@ -91,7 +91,7 @@
           "zone": "hand",
           "cards": [
             "Rally the Monastery",
-            "Glint"
+            "Smoke Glint"
           ]
         },
         {
@@ -117,7 +117,7 @@
           ]
         },
         {
-          "cast": "Glint"
+          "cast": "Smoke Glint"
         },
         {
           "resolve": true
@@ -170,7 +170,7 @@
       ]
     },
     {
-      "name": "The first mode at full cost: two 1/1 white Monks with prowess -- Glint cast after makes each a 2/2",
+      "name": "The first mode at full cost: two 1/1 white Monks with prowess -- Smoke Glint cast after makes each a 2/2",
       "setup": [
         {
           "seat": 0,
@@ -188,7 +188,7 @@
           "zone": "hand",
           "cards": [
             "Rally the Monastery",
-            "Glint"
+            "Smoke Glint"
           ]
         }
       ],
@@ -240,7 +240,7 @@
           "tap": "Plains"
         },
         {
-          "cast": "Glint"
+          "cast": "Smoke Glint"
         },
         {
           "settle": true
