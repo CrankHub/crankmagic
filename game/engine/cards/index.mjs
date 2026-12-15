@@ -2050,8 +2050,12 @@ export function compileScript(script) {
          hand revealed (`reveal: true`, CR 701.20a) -- the two together, and one card or more of it; "any number" is the
          discarder's own choice. */
       if (effect.effect === "discard" && (effect.chooser !== undefined || effect.reveal !== undefined)
-        && !(effect.chooser === "you" && effect.reveal === true && effect.anyNumber === undefined && effect.upTo === undefined && effect.random === undefined && effect.all === undefined))
-        problems.push("discard: a card chosen by this effect's controller (`chooser: \"you\"`) from a hand revealed (`reveal: true`), the two together -- never up to, any number, at random or all");
+        && !(effect.chooser === "you" && effect.reveal === true && effect.anyNumber === undefined && effect.random === undefined && effect.all === undefined
+          /* "You may choose" (Traumatic Revelation): up to that many; "and exile that card" (Aggressive Negotiations): exiled, not discarded. */
+          && (effect.upTo === undefined || effect.upTo === true) && (effect.exile === undefined || effect.exile === true)))
+        problems.push("discard: a card chosen by this effect's controller (`chooser: \"you\"`) from a hand revealed (`reveal: true`), the two together -- up to (`upTo`) or exiled (`exile`) at most, never any number, at random or all");
+      if (effect.effect === "discard" && effect.exile !== undefined && effect.chooser !== "you")
+        problems.push("discard: exile is a card chosen from a revealed hand by this effect's controller (`chooser: \"you\"`) and exiled");
       if (effect.effect === "discard" && effect.anyNumber !== undefined && !(effect.anyNumber === true && effect.count === undefined && effect.upTo === undefined))
         problems.push("discard: anyNumber is true, from none to every card in that hand -- with no count of its own");
     }
