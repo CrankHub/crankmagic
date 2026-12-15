@@ -1,8 +1,8 @@
 {
  "schema": "commander-banned@1",
- "generatedAt": "2026-10-18T05:51:47.134Z",
+ "generatedAt": "2026-12-15T15:25:34.221Z",
  "generator": "tools/commander-banned.mjs",
- "count": 83,
+ "count": 81,
  "source": "Scryfall /cards/search q=banned:commander unique=cards",
  "cards": [
   "Adriana's Valor",
@@ -32,7 +32,6 @@
   "Fastbond",
   "Flash",
   "Golos, Tireless Pilgrim",
-  "Griselbrand",
   "Hired Heist",
   "Hold the Perimeter",
   "Hullbreacher",
@@ -75,7 +74,6 @@
   "Stone-Throwing Devils",
   "Summoner's Bond",
   "Sundering Titan",
-  "Sylvan Primordial",
   "Tempest Efreet",
   "Time Vault",
   "Time Walk",
