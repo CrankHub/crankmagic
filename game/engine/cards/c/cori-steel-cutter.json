@@ -1,0 +1,150 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Cori-Steel Cutter",
+    "oracleId": "46b1a169-bc32-47bf-b379-fa0c3d13878f",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [
+      "Equipment"
+    ],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Equipped creature gets +1/+1 and has trample and haste.\nFlurry — Whenever you cast your second spell each turn, create a 1/1 white Monk creature token with prowess. You may attach this Equipment to it. (Whenever you cast a noncreature spell, the token gets +1/+1 until end of turn.)\nEquip {1}{R}",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      },
+      "apply": {
+        "power": 1,
+        "toughness": 1
+      },
+      "text": "Equipped creature gets +1/+1 and has trample and haste."
+    },
+    {
+      "kind": "static",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      },
+      "apply": {
+        "addKeywords": [
+          "Trample",
+          "Haste"
+        ]
+      },
+      "text": "Equipped creature gets +1/+1 and has trample and haste."
+    },
+    {
+      "kind": "triggered",
+      "text": "Flurry — Whenever you cast your second spell each turn, create a 1/1 white Monk creature token with prowess. You may attach this Equipment to it. (Whenever you cast a noncreature spell, the token gets +1/+1 until end of turn.)",
+      "trigger": {
+        "on": "spell cast",
+        "caster": "you",
+        "nthThisTurn": 2
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "remember": true,
+          "token": {
+            "name": "Monk",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Monk"
+            ],
+            "colors": [
+              "W"
+            ],
+            "power": 1,
+            "toughness": 1,
+            "keywords": [
+              "Prowess"
+            ],
+            "abilities": [
+              {
+                "id": "prowess",
+                "kind": "triggered",
+                "text": "Prowess",
+                "trigger": {
+                  "on": "GameEventSpellAbilityCast",
+                  "caster": "you",
+                  "filter": {
+                    "nonTypes": [
+                      "Creature"
+                    ]
+                  }
+                },
+                "effects": [
+                  {
+                    "effect": "pump",
+                    "targets": "self",
+                    "power": 1,
+                    "toughness": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "battlefield",
+          "among": "remembered",
+          "selector": {},
+          "count": 1,
+          "upTo": true,
+          "to": "stay",
+          "attach": "self"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{R}"
+        }
+      ],
+      "timing": "sorcery",
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "attach",
+          "targets": {
+            "target": 0
+          }
+        }
+      ],
+      "text": "Equip {1}{R}"
+    }
+  ]
+}

@@ -17,8 +17,8 @@ table until a played game or Rob confirms it. They are not counted as defined.
 | Scope | Cards | Defined | Provisional | Every rule | Share |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Rob's seven decks | 477 | 477 | 0 | 477 | 100.0% |
-| the card library | 2365 | 1650 | 0 | 2180 | 92.2% |
-| the most-played 80% of Commander cards | 3238 | 2176 | 0 | 2976 | 91.9% |
+| the card library | 2365 | 1651 | 0 | 2180 | 92.2% |
+| the most-played 80% of Commander cards | 3238 | 2177 | 0 | 2977 | 91.9% |
 
 ## What blocks the rest — Rob's seven decks
 
@@ -66,7 +66,6 @@ table until a played game or Rob confirms it. They are not counted as defined.
 | `Repeat` | api | 5 | unmapped |
 | `RememberedSize` | count | 5 | not built |
 | `RaiseCost` | static | 5 | no engine support yet |
-| `UnlessCostSac` | option | 4 | not built |
 | `Foretell` | keyword | 4 | not declared |
 | `RollDice` | api | 4 | unmapped |
 | `StoreSVar` | api | 4 | unmapped |
@@ -74,4 +73,5 @@ table until a played game or Rob confirms it. They are not counted as defined.
 | `Persist` | keyword | 4 | not declared |
 | `Protection` | keyword | 4 | declared, no behavior |
 | `Radiation` | api | 4 | unmapped |
+| `Offspring` | keyword | 3 | declared, no behavior |
 
