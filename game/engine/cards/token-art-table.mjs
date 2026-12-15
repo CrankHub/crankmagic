@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 205 tokens. */
+ * the second face of a two-sided token). 206 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -156,6 +156,7 @@ export const TOKEN_ART = Object.freeze({
   "Replicated Ring|Artifact|||||": {"scryfallId":"092bc98e-cca1-4d8e-bcde-074621280fed","oracleId":"23ee9957-a9b7-4c2e-8bf6-95e89a0dac7d"},
   "Rhino Warrior|Creature|Rhino Warrior|G|4|4|": {"scryfallId":"8f4188d4-a371-49be-ad33-ad87801ba99d","oracleId":"b21d35b6-1250-4716-bc65-817f875caf64"},
   "Robot Villain|Artifact Creature|Robot Villain||2|2|": {"scryfallId":"957221ab-3614-446c-b436-f4f620d91a9c","oracleId":"38176df1-77f3-4cc9-b7b3-d576c71af14e"},
+  "Robot|Artifact Creature|Robot||1|1|": {"scryfallId":"08497fc5-1c0e-4c3c-a356-bf4b34bd4c45","oracleId":"278c4086-7273-4401-a1d6-5e43e14d057d"},
   "Rogue|Creature|Rogue|B|2|2|": {"scryfallId":"0526330e-40eb-4c5f-b0f5-5489839e5f44","oracleId":"9acbc363-827c-4146-a004-81be179a8c28"},
   "Salamander Warrior|Creature|Salamander Warrior|U|4|3|": {"scryfallId":"e83a33d7-b5ff-4a9e-8be4-10a46771f44b","oracleId":"0e23b3a3-e210-439b-a4f1-3bc880b4b39e"},
   "Samurai|Creature|Samurai|W|2|2|double strike": {"scryfallId":"b1e1ea88-94c9-4eff-aee0-07ff1d7d2d02","oracleId":"237fd4cb-7551-4f6e-98e1-3471fe7caea5"},
