@@ -1,0 +1,64 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "A Good Day to Die",
+    "oracleId": "4c4559a5-a7a4-4a40-8a8f-e7375c741748",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Target creature gets +2/+0 until end of turn. When that creature dies this turn, you draw a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Target creature gets +2/+0 until end of turn. When that creature dies this turn, you draw a card.",
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": {
+            "target": 0
+          },
+          "power": 2,
+          "toughness": 0
+        },
+        {
+          "effect": "delayedTrigger",
+          "when": {
+            "on": "dies",
+            "who": {
+              "target": 0
+            }
+          },
+          "thisTurn": true,
+          "once": true,
+          "text": "When that creature dies this turn, you draw a card.",
+          "effects": [
+            {
+              "effect": "draw",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
