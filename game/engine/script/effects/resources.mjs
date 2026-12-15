@@ -732,6 +732,14 @@ export function removeCounter(state, params, context) {
       }));
     }
   }
+  /* "Target opponent loses all counters" (Suncleanser; CR 122.1): every counter a player `who` names has -- poison, kept apart
+     (CR 122.1f; givePoison), and the rest (state/index.mjs `counters`) -- `counter: "all"`. */
+  for (const id of params.who !== undefined && params.counter === "all" ? playersFor(state, params.who, context?.controller) : []) {
+    const player = state.players[id];
+    removed += (player.poison ?? 0) + Object.values(player.counters ?? {}).reduce((sum, n) => sum + n, 0);
+    player.poison = 0;
+    player.counters = {};
+  }
   if (context) context.countersRemoved = removed;
   return events;
 }

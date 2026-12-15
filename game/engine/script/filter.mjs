@@ -125,6 +125,9 @@ export const SELECTOR_KEYS = Object.freeze([
   /* "Unless ... it's only the color its controller chose" (Selective Obliteration; CR 105.2): the one color its controller chose
      as this resolution did (effects/asking.mjs, chooseColor's `chooser`), and no other. */
   "onlyChosenColor",
+  /* "If an opponent protects it" (Etched Host Doombringer; ROB-636): a battle whose protector (CR 310.9a; chosen as it
+     entered, rules/entering.mjs) is an opponent of this selector's controller ("opponent"). Only a battle has one. */
+  "protector",
 ]);
 
 /** The card types (CR 205.2a). */
@@ -304,6 +307,7 @@ function assertGrammar(selector) {
   if (selector.xInManaCost !== undefined && selector.xInManaCost !== true) throw new Error("A selector's xInManaCost is true: {X} among the symbols of its mana cost");
   if (selector.onlyChosenColor !== undefined && typeof selector.onlyChosenColor !== "boolean") throw new Error("A selector's onlyChosenColor is true or false: only the color its controller chose");
   if (selector.monarch !== undefined && typeof selector.monarch !== "boolean") throw new Error("A selector's monarch is true or false: whether its controller is the monarch (CR 725)");
+  if (selector.protector !== undefined && selector.protector !== "opponent") throw new Error("A selector's protector is \"opponent\": a battle an opponent protects (CR 310.9a)");
   if (selector.controllerDealtCombatDamageBy !== undefined && selector.controllerDealtCombatDamageBy !== "self")
     throw new Error("A selector's controllerDealtCombatDamageBy is \"self\": its controller was dealt combat damage by this source this turn");
   /* What a spell targets (Rebuff the Wicked): a permanent, by a selector of its own -- only a spell's, the one thing that has
@@ -548,6 +552,13 @@ export function compileSelector(selector) {
       }
       /* A player itself, bound from a target ("exile target player's graveyard", script/bind.mjs). */
       if (Number.isInteger(selector.controller) && holder !== selector.controller) return false;
+    }
+    /* "If an opponent protects it" (Etched Host Doombringer; CR 310.9a): the battle's protector, set as it entered
+       (rules/entering.mjs), is one of the selector's controller's opponents -- not its controller, which may be a third
+       player. A permanent with none -- anything but a battle -- is protected by nobody. */
+    if (selector.protector === "opponent") {
+      const protector = state.objects[id].protector;
+      if (!Number.isInteger(protector) || protector === chooser) return false;
     }
     /* "Unless that player is the monarch" (Fall from Favor; CR 725): its controller holds the designation now, or not. */
     if (selector.monarch !== undefined && ((state.monarch ?? null) === controllerOf(state, id)) !== selector.monarch) return false;
