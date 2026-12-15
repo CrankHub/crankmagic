@@ -165,7 +165,8 @@ export const AMOUNT_KINDS = Object.freeze(["x", "attacksThisTurn", "count", "cou
 /* `still` (Dragonhawk, Fate's Tempest; precon load lane C): "for each of those cards that are still exiled" -- a delayed
    trigger's count of what the resolution that made it remembered, counted as the delayed trigger resolves, not as it is made
    (script/bind.mjs, thisWayNow): those of them that are still the objects they were (CR 400.7), so still where they were put. */
-const AMOUNT_EXTRAS = ["still", "counter", "times", "plus", "atMost", "then", "else", "half", "per", "filter", "controlledBy", "named", "another", "signed"];
+/* `rounded: "up"` beside `per` (Dire Fleet Ravager, ROB-636 c5): "a third of their life, rounded up" (CR 107.1a). */
+const AMOUNT_EXTRAS = ["still", "counter", "times", "plus", "atMost", "then", "else", "half", "per", "rounded", "filter", "controlledBy", "named", "another", "signed"];
 const COLORS = ["W", "U", "B", "R", "G"];
 
 /** Whether an amount is undefined for its player (CR 903.4f): one of the colors in their commanders' color identity, for a
@@ -219,6 +220,7 @@ export function amountProblems(value) {
   if ("colorsSpent" in value && value.colorsSpent !== "self") problems.push('colorsSpent is "self": the colors of mana spent to cast its own object');
   if ("half" in value && value.half !== true && value.half !== "up") problems.push("An amount's half is true (halved, rounded down) or \"up\" (rounded up)");
   if ("per" in value && !(Number.isInteger(value.per) && value.per > 1)) problems.push("An amount's per is a whole number above 1: \"for every seven\" is per 7");
+  if ("rounded" in value && !(value.rounded === "up" && "per" in value)) problems.push("An amount's rounded is \"up\", beside per: \"a third of their life, rounded up\" is per 3, rounded up");
   if ("countersRemovedThisWay" in value && value.countersRemovedThisWay !== true) problems.push("countersRemovedThisWay is true");
   if ("still" in value && !(value.still === true && "rememberedCount" in value)) problems.push("still is true, beside rememberedCount: those of them still there as a delayed trigger resolves");
   if ("dieRolled" in value && value.dieRolled !== true) problems.push("dieRolled is true: the result of the die rolled before it");
@@ -753,7 +755,8 @@ export function amountOf(state, value, context = {}) {
   if (value.half === true) n = Math.floor(n / 2);
   /* "Loses half their life, rounded up" (Shredder, Shadow Master): the same halving, up. */
   if (value.half === "up") n = Math.ceil(n / 2);
-  if (Number.isInteger(value.per)) n = Math.floor(n / value.per);
+  /* "Each player loses a third of their life, rounded up" (Dire Fleet Ravager): divided, rounded up as the card says (CR 107.1a). */
+  if (Number.isInteger(value.per)) n = value.rounded === "up" ? Math.ceil(n / value.per) : Math.floor(n / value.per);
   /* `atMost`: "{1} less if you control a creature with flying" is the count of them, at most 1. */
   /* `times: "X"`: X for each ("X ... tokens for each opponent who does"), X chosen as it was cast (CR 107.3a). */
   const times = value.times === "X" ? Math.max(0, context.x ?? 0) : value.times ?? 1;

@@ -1,0 +1,63 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Dire Fleet Ravager",
+    "oracleId": "b83080af-9616-4dc3-bc47-6ef84b9ccc1b",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Orc",
+      "Pirate",
+      "Wizard"
+    ],
+    "manaCost": "{3}{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "Menace, deathtouch\nWhen this creature enters, each player loses a third of their life, rounded up.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "menace",
+      "text": "Menace"
+    },
+    {
+      "kind": "keyword",
+      "keyword": "deathtouch",
+      "text": "deathtouch"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, each player loses a third of their life, rounded up.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "repeatFor",
+          "each": "player",
+          "effects": [
+            {
+              "effect": "loseLife",
+              "who": "that player",
+              "amount": {
+                "lifeTotal": "that player",
+                "per": 3,
+                "rounded": "up"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

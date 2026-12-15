@@ -16,7 +16,7 @@
       "power": 2,
       "toughness": 2
     },
-    "Murder": {
+    "Smoke Murder": {
       "types": [
         "Instant"
       ],
@@ -67,7 +67,7 @@
           "zone": "hand",
           "cards": [
             "Alabaster Host Intercessor",
-            "Murder"
+            "Smoke Murder"
           ]
         },
         {
@@ -127,7 +127,7 @@
           ]
         },
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": [
             {
               "card": "Alabaster Host Intercessor"
@@ -155,7 +155,7 @@
           "zone": "graveyard",
           "cards": [
             "Alabaster Host Intercessor",
-            "Murder"
+            "Smoke Murder"
           ]
         }
       ]

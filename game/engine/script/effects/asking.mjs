@@ -2498,6 +2498,10 @@ export const chooseCard = {
        after -- and what is found there goes to exile, playable by them (apply, below). */
     const agent = zone === "library" || zones?.includes("library") ? searchController(state, player) : null;
     if (agent !== null) Object.assign(awaiting, {searcher: player, player: state.objects[agent].controller, opposition: state.objects[agent].card});
+    /* "LOOK AT TARGET OPPONENT'S HAND. YOU MAY CHOOSE A NONLAND CARD FROM IT" (Salt Vampire, ROB-636 c5; CR 608.2d): the cards are
+       that player's (`who`), the choice the ability's controller's (`chooser: "you"`) -- kept as Opposition Agent's search is
+       (`searcher`, whose cards they are), so the card chosen goes where the effect puts it as that player's own. */
+    else if (params.chooser === "you" && player !== context.controller) Object.assign(awaiting, {searcher: player, player: context.controller});
     if (Array.isArray(params.searches) || params.sharing === "land type") {
       state.awaiting = {...awaiting, cards: pool, steps: {searches: params.searches ?? null, sharing: params.sharing ?? null, selector: params.selector ?? null, pool,
         step: 0, total: params.searches ? params.searches.length : count, found: [], source: context.source ?? null}};
@@ -2535,6 +2539,8 @@ export const chooseCard = {
         : awaiting.zone === "exile" ? (awaiting.max > 1 ? "Choose cards in exile" : "Choose a card in exile")
         /* Your commander, from the command zone (Command Beacon): chosen there, not searched for. */
         : awaiting.zone === "command" ? "Choose a card in your command zone"
+        /* Another player's hand, chosen from by this one (Salt Vampire): theirs, not "your". */
+        : awaiting.zone === "hand" && awaiting.searcher !== undefined && awaiting.opposition === undefined ? "Choose a card in that player's hand"
         /* Among cards wherever they went (Spirit of Resilience): chosen, not searched for. */
         : awaiting.zone === "any" ? (awaiting.max > 1 ? "Choose cards from among them" : "Choose a card from among them")
         /* Two zones searched as one (Finale of Devastation): both named. */

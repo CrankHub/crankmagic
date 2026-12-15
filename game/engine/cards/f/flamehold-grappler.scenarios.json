@@ -2,7 +2,7 @@
   "schema": "CrankCardScenarios@1",
   "card": "Flamehold Grappler",
   "fixtures": {
-    "Shock": {
+    "Smoke Shock": {
       "types": [
         "Instant"
       ],
@@ -76,7 +76,7 @@
           "zone": "hand",
           "cards": [
             "Flamehold Grappler",
-            "Shock"
+            "Smoke Shock"
           ]
         }
       ],
@@ -103,7 +103,7 @@
           "tap": "Mountain"
         },
         {
-          "cast": "Shock",
+          "cast": "Smoke Shock",
           "targets": [
             {
               "player": 1
@@ -221,8 +221,8 @@
           "zone": "hand",
           "cards": [
             "Flamehold Grappler",
-            "Shock",
-            "Shock"
+            "Smoke Shock",
+            "Smoke Shock"
           ]
         }
       ],
@@ -249,7 +249,7 @@
           "tap": "Mountain"
         },
         {
-          "cast": "Shock",
+          "cast": "Smoke Shock",
           "targets": [
             {
               "player": 1
@@ -263,7 +263,7 @@
           "tap": "Mountain"
         },
         {
-          "cast": "Shock",
+          "cast": "Smoke Shock",
           "targets": [
             {
               "player": 1
@@ -306,7 +306,7 @@
           "zone": "hand",
           "cards": [
             "Flamehold Grappler",
-            "Shock"
+            "Smoke Shock"
           ]
         }
       ],
@@ -339,7 +339,7 @@
           "tap": "Mountain"
         },
         {
-          "cast": "Shock",
+          "cast": "Smoke Shock",
           "targets": [
             {
               "player": 1
