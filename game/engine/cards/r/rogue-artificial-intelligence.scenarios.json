@@ -15,6 +15,20 @@
       ],
       "power": 2,
       "toughness": 2
+    },
+    "Big Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{3}{G}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
     }
   },
   "scenarios": [
@@ -111,9 +125,10 @@
       ]
     },
     {
-      "name": "It enters, second mode: surveil 2, the Bear to the graveyard and the Forest kept on top, then drawn",
+      "name": "It enters, second mode: surveil 2, both Bears to the graveyard and the Forest under them drawn",
       "library": [
         "Bear",
+        "Big Bear",
         "Forest"
       ],
       "setup": [
@@ -171,8 +186,23 @@
           "resolve": true
         },
         {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Bear",
+                  "Big Bear"
+                ],
+                "min": 0
+              }
+            }
+          ]
+        },
+        {
           "choose": [
-            "Bear"
+            "Bear",
+            "Big Bear"
           ]
         },
         {
@@ -187,7 +217,8 @@
           "seat": 0,
           "zone": "graveyard",
           "cards": [
-            "Bear"
+            "Bear",
+            "Big Bear"
           ]
         },
         {
