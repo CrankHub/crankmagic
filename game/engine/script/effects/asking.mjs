@@ -602,6 +602,16 @@ export function discardOne(state, id, player, events) {
   return discarded;
 }
 
+/* One card from a revealed hand to exile, chosen by another player (Aggressive Negotiations; ROB-636): a zone change, not a
+   discard (CR 701.9a, 406.3) -- nothing that reads "whenever you discard" sees it. */
+function exileFromHand(state, id, player, events) {
+  const card = cardRef(state, id);
+  const exiled = moveObject(state, id, "exile", null);
+  events.push(event("GameEventCardChangeZone", state, {card, becomes: exiled, from: {zoneType: "Hand", player: {playerId: player}},
+    to: {zoneType: "Exile", player: {playerId: state.objects[exiled]?.owner ?? player}}}));
+  return exiled;
+}
+
 export const discard = {
   open(state, params, context, rng = null) {
     /* "Each player ... discards half the cards in their hand" (Pox Plague; `perPlayer`): how many, for each player (countsFor)
@@ -647,8 +657,12 @@ export const discard = {
     /* "TARGET OPPONENT REVEALS THEIR HAND. YOU CHOOSE A NONLAND CARD FROM IT. THAT PLAYER DISCARDS THAT CARD" (Render
        Speechless): the card chosen by this effect's controller (`chooser: "you"`, CR 701.9b) -- from that hand, revealed. */
     if (params.chooser === "you") {
+      /* "You MAY choose a creature or battle card from it. If you do ... If you don't" (Traumatic Revelation; ROB-636): `upTo`,
+         none chosen allowed, and `remember` what was chosen for the branch after it. "You choose a nonland card from it and
+         EXILE that card" (Aggressive Negotiations; CR 406.3, not a discard, 701.9a): `exile`. */
       const outcome = chosenFromHand(state, {player: context.controller, count: params.count ?? 1, ...(params.selector ? {selector: params.selector} : {}),
-        source: context.source ?? null, decided: []}, asked);
+        source: context.source ?? null, decided: [], ...(params.upTo === true ? {upTo: true} : {}), ...(params.exile === true ? {exile: true} : {}),
+        ...(params.remember ? {remembering: [], rememberAll: true} : {})}, asked);
       if (!outcome.asked) return {events: outcome.events};
       state.resolving?.events.push(...outcome.events);
       return true;
@@ -722,7 +736,7 @@ export const discard = {
 function discardDecided(state, awaiting, decided, events) {
   let remembering = awaiting.remembering;
   for (const {player, ids} of decided.filter((d) => !state.players[d.player].lost)) {
-    const gone = ids.map((id) => discardOne(state, id, player, events));
+    const gone = ids.map((id) => (awaiting.exile === true ? exileFromHand(state, id, player, events) : discardOne(state, id, player, events)));
     if (remembering && (player === awaiting.controller || awaiting.rememberAll === true)) remembering = [...remembering, ...gone];
   }
   return remembering ? {events, remembered: remembering} : events;
@@ -745,24 +759,27 @@ function chosenFromHand(state, base, hands) {
     state.awaiting = {kind: "effect-choice", effect: "discard", ...base, from, cards, offered, remaining: hands.slice(n + 1), handRevealed: true};
     return {asked: true, events};
   }
-  discardDecided(state, base, base.decided, events);
-  return {events};
+  const done = discardDecided(state, base, base.decided, events);
+  return Array.isArray(done) ? {events} : {events, remembered: done.remembered};
 }
 function chosenFromHandChoice(state, awaiting) {
   const count = Math.min(awaiting.count, awaiting.offered.length);
+  const upTo = awaiting.upTo === true;
   return {
     id: `discard-from:${awaiting.from}:${state.turn}`,
-    title: `${state.players[awaiting.from].name} revealed their hand: choose ${count === 1 ? "a card" : `${count} cards`} for them to discard`,
-    mode: count === 1 ? "one" : "many", min: count, max: count,
+    title: `${state.players[awaiting.from].name} revealed their hand: choose ${upTo ? "up to " : ""}${count === 1 ? "a card" : `${count} cards`} ${awaiting.exile === true ? "to exile" : "for them to discard"}`,
+    mode: count === 1 && !upTo ? "one" : "many", min: upTo ? 0 : count, max: count,
     options: cardOptions(state, awaiting.offered),
   };
 }
 function chosenFromHandApply(state, awaiting, indices) {
   const chosen = (indices ?? []).map((index) => awaiting.offered[index]);
-  if (chosen.some((id) => id === undefined) || new Set(chosen).size !== chosen.length || chosen.length !== Math.min(awaiting.count, awaiting.offered.length)) throw new Error("Invalid selection");
+  const most = Math.min(awaiting.count, awaiting.offered.length);
+  if (chosen.some((id) => id === undefined) || new Set(chosen).size !== chosen.length || chosen.length > most || (awaiting.upTo !== true && chosen.length < most)) throw new Error("Invalid selection");
   const {from: _from, cards: _cards, offered: _offered, remaining, kind: _kind, effect: _effect, resolution: _resolution, handRevealed: _shown, ...base} = awaiting;
   const outcome = chosenFromHand(state, {...base, decided: [...awaiting.decided, {player: awaiting.from, ids: chosen}]}, remaining);
-  return outcome.asked ? {events: outcome.events, again: true} : outcome.events;
+  if (outcome.asked) return {events: outcome.events, again: true};
+  return outcome.remembered ? {events: outcome.events, remembered: outcome.remembered} : outcome.events;
 }
 
 /* ---- modal ---- */
@@ -2498,6 +2515,10 @@ export const chooseCard = {
        after -- and what is found there goes to exile, playable by them (apply, below). */
     const agent = zone === "library" || zones?.includes("library") ? searchController(state, player) : null;
     if (agent !== null) Object.assign(awaiting, {searcher: player, player: state.objects[agent].controller, opposition: state.objects[agent].card});
+    /* "LOOK AT TARGET OPPONENT'S HAND. YOU MAY CHOOSE A NONLAND CARD FROM IT" (Salt Vampire, ROB-636 c5; CR 608.2d): the cards are
+       that player's (`who`), the choice the ability's controller's (`chooser: "you"`) -- kept as Opposition Agent's search is
+       (`searcher`, whose cards they are), so the card chosen goes where the effect puts it as that player's own. */
+    else if (params.chooser === "you" && player !== context.controller) Object.assign(awaiting, {searcher: player, player: context.controller});
     if (Array.isArray(params.searches) || params.sharing === "land type") {
       state.awaiting = {...awaiting, cards: pool, steps: {searches: params.searches ?? null, sharing: params.sharing ?? null, selector: params.selector ?? null, pool,
         step: 0, total: params.searches ? params.searches.length : count, found: [], source: context.source ?? null}};
@@ -2535,6 +2556,8 @@ export const chooseCard = {
         : awaiting.zone === "exile" ? (awaiting.max > 1 ? "Choose cards in exile" : "Choose a card in exile")
         /* Your commander, from the command zone (Command Beacon): chosen there, not searched for. */
         : awaiting.zone === "command" ? "Choose a card in your command zone"
+        /* Another player's hand, chosen from by this one (Salt Vampire): theirs, not "your". */
+        : awaiting.zone === "hand" && awaiting.searcher !== undefined && awaiting.opposition === undefined ? "Choose a card in that player's hand"
         /* Among cards wherever they went (Spirit of Resilience): chosen, not searched for. */
         : awaiting.zone === "any" ? (awaiting.max > 1 ? "Choose cards from among them" : "Choose a card from among them")
         /* Two zones searched as one (Finale of Devastation): both named. */

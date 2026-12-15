@@ -98,6 +98,21 @@ for (const card of LANE) {
 /* Splice is a built keyword (keywords/timing.mjs, the cast family), so the coverage tools count it. */
 ok(keywordBuilt("Splice"), "Splice is built");
 
+/* ---- behold as an optional additional cost: two offers, two decision paths ---- */
+{
+  /* Dispelling Exhale with a Dragon to behold, a spell to counter and {U}{C} floating: one cast beholding and one not, at
+     the same mana (CR 701.4a). Their decision paths differ, so the choice flow can tell them apart (the choice-cards suite
+     found them sharing one). */
+  const entry = JSON.parse(fs.readFileSync(path.resolve("game/engine/cards/d/dispelling-exhale.scenarios.json"), "utf8"));
+  const scenario = entry.scenarios[0];
+  const {state: s} = runScenario({...scenario, steps: scenario.steps.filter((st) => !st.expect), expect: []}, index.definition, entry.fixtures);
+  const casts = legalActions(s, 0).filter((a) => a.kind === "cast" && s.objects[a.objectId].card === "Dispelling Exhale");
+  eq(casts.map((a) => a.behold ?? 0), [0, 1], "one cast beholding nothing, one beholding a Dragon");
+  const paths = casts.map((a) => decisionPath(s, null, {}, a, null));
+  ok(paths[1].some((p) => p.key === "cost:behold" && p.value === 1 && p.kind === "cost") && !paths[0].some((p) => p.key === "cost:behold"),
+    "the decision path says which cast beholds");
+  ok(JSON.stringify(paths[0]) !== JSON.stringify(paths[1]), "the two casts have distinct decision paths");
+}
 /* ---- behold as a land enters ---- */
 {
   /* Theorist's Sanctum beholding the Jace token Rob controls: the land enters untapped, and nothing is revealed. */

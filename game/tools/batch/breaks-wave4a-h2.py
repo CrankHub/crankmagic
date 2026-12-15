@@ -21,7 +21,7 @@ BREAKS = [
     # A token that has left the battlefield stays where it is (CR 111.8): Ghostly Flicker's Treasure.
     ('token stays in exile', ZONES, '  if (object.token === true && object.zone !== "battlefield") return null;\n', ''),
     # An Aura entering beside other permanents enchants none of them (CR 303.4f): Brago's Aura and Bear.
-    ('aura not onto what enters with it', ZONES, '.filter((host) => !(notOnto ?? []).includes(host))', ''),
+    ('aura not onto what enters with it', ZONES, '.filter((host) => !(notOnto ?? []).includes(host) && (onto', '.filter((host) => (onto'),
     ('notOnto handed to the move', ZONES, '...(to === "battlefield" && together.length ? {notOnto: together} : {}),', ''),
     ('what this move put there kept', ZONES, '{ arrived.push(moved); together.push(moved); }', 'arrived.push(moved);'),
     ('what a flicker returned kept', ZONES, '    together.push(landed);\n', ''),

@@ -1,0 +1,49 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Thunderhead Gunner",
+    "oracleId": "d9b6656d-d71f-4359-bf6f-b76089741e29",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Shark",
+      "Pirate"
+    ],
+    "manaCost": "{4}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 4,
+    "toughness": 5
+  },
+  "oracleText": "Reach\nDiscard a card: Draw a card. Activate only as a sorcery and only once each turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "reach",
+      "text": "Reach"
+    },
+    {
+      "kind": "activated",
+      "text": "Discard a card: Draw a card. Activate only as a sorcery and only once each turn.",
+      "timing": "sorcery",
+      "limit": 1,
+      "cost": [
+        {
+          "atom": "discard"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

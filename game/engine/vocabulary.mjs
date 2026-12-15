@@ -153,6 +153,8 @@ export const TRIGGER_EVENTS = Object.freeze([
   "countered",
   /* "You may exert this creature as it attacks. When you do, ..." (CR 701.43a; Glorybringer, Combat Celebrant; ROB-559). */
   "exerted",
+  /* "Whenever this creature saddles a Mount or crews a Vehicle" (CR 702.122d, 702.171c; Canyon Vaulter, ROB-636). */
+  "crews",
   /* "Whenever this Equipment becomes unattached from a permanent" (CR 701.3d, 603.10a; Grafted Exoskeleton; ROB-566). */
   "becomes unattached",
   /* "When this creature exploits a creature" (CR 702.110; Fell Stinger, ROB-636): this creature's own exploit ability's sacrifice. */

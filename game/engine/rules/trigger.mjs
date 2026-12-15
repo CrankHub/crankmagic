@@ -500,6 +500,9 @@ function subjects(state, event, condition, sourceId, controller) {
     const id = fields.card?.cardId;
     /* "Whenever a permanent becomes untapped" (Mesmeric Orb; CR 701.26b): `untapped`, the untap events -- the untap step, an
        untap effect, a {Q} or untap cost (effects/resources.mjs untapOne, rules/actions.mjs). */
+    /* "Whenever this creature saddles a Mount or crews a Vehicle" (Canyon Vaulter; ROB-636, CR 702.122d, 702.171c): tapped to pay
+       a crew or saddle cost (rules/actions.mjs, `crewing`) -- about that Mount or Vehicle. */
+    if (condition.crews === true) return fields.crewing?.cardId !== undefined && fits(state, id, condition, sourceId, controller) ? [{card: fields.crewing.cardId}] : [];
     return fields.tapped === (condition.untapped !== true) && fits(state, id, condition, sourceId, controller) ? [{card: id}] : [];
   }
   if (condition.on === "GameEventBecomesTarget") {

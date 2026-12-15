@@ -1313,7 +1313,9 @@ function costPayment(state, player, id, cost, x = 0, less = 0, key = undefined, 
        no commander (CR 903.4f) -- one with a colorless commander pays 0 life, which a player always can (119.4b). */
     if (atom.atom === "payLife") {
       if (commanderless(state, atom.amount, {controller: player})) return null;
-      life += amountOf(state, atom.amount ?? 0, {controller: player, source: id});
+      /* "{X}{B}, {T}, Pay X life" (Krumar Initiate; CR 107.3, 602.2b): the X announced for the ability's mana is the X of its
+         life, the same value everywhere in the cost. */
+      life += amountOf(state, atom.amount ?? 0, {controller: player, source: id, x});
     }
     /* A −X loyalty cost is offered only for the X it can pay (abilityXValues). */
     if (atom.atom === "removeCounters" && atom.count !== "X" && (object.counters?.[atom.counter] ?? 0) < (atom.count ?? 1)) return null;
@@ -2417,6 +2419,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
       const affordable = (offer) => lifeIncrease(state, player, id, offer.targets) <= lifeLeft + aimLife;
       actions.push(...(object.spell?.modal && !way?.overload ? withModes(state, base, object.spell.modal, {controller: player, source: id}, variant.escalate !== undefined ? variant.escalate + 1 : null, variant.spree ?? variant.tier ?? null)
         : withTargets(state, base, way?.overload ?? (variant.kicked && object.spell?.kicked ? object.spell.kicked
+          /* Cast using teamwork, what it targets then (Cruel Alliance; ROB-636, CR 601.2b-c; rules/stack.mjs, scriptOf). */
+          : variant.teamworkSet && object.spell?.teamworked ? object.spell.teamworked
           /* Its gift promised, what it targets then (Consumed by Greed; CR 601.2c, 702.174a; rules/stack.mjs, scriptOf). */
           : gift !== undefined && object.spell?.promised ? object.spell.promised : object.spell), {controller: player, source: id, cast, ...(Number.isInteger(X) && !lifeX ? {x: X} : {})}, aim)).filter(affordable));
     }
@@ -3953,8 +3957,9 @@ function performOffered(state, player, action, during) {
           events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
         }
       }
-      /* Life paid is life lost (CR 119.4), counted as it is paid (War Room). */
-      if (atom.atom === "payLife") changeLife(state, player, -amountOf(state, atom.amount ?? 0, {controller: player, source: action.objectId}), events);
+      /* Life paid is life lost (CR 119.4), counted as it is paid (War Room) -- "Pay X life" the X announced (Krumar Initiate;
+         CR 107.3, costPayment). */
+      if (atom.atom === "payLife") changeLife(state, player, -amountOf(state, atom.amount ?? 0, {controller: player, source: action.objectId, x: action.x ?? 0}), events);
       if (atom.atom === "addCounters" || atom.atom === "removeCounters")
         payCounters(state, action.objectId, [{counter: atom.counter, count: atom.count === "X" ? action.x ?? 0 : atom.count ?? 1, put: atom.atom === "addCounters"}], player, events);
       /* "Return a Forest you control to its owner's hand": the one chosen with the offer. */
@@ -4043,7 +4048,8 @@ function performOffered(state, player, action, during) {
       if (atom.atom === "crew") for (const id of action.costChoice?.crew ?? []) {
         if (!state.objects[id] || state.objects[id].tapped) throw new Error("That creature can no longer crew");
         state.objects[id].tapped = true;
-        events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
+        /* It crews that Vehicle, or saddles that Mount, tapped to pay the cost (CR 702.122d, 702.171c; Canyon Vaulter). */
+        events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true, crewing: cardRef(state, action.objectId)}));
       }
     }
     if (ability.limit) recordUse(state, action.objectId, ability.id);

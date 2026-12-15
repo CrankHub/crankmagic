@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,176 defined and playable today; 2,976 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,179 defined and playable today; 2,977 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -44,13 +44,13 @@ The things that alone hold back the most of the most-played cards.
 | count | Times this resolved this turn | — | missing | 4 | 6 |
 | static | RaiseCost | — | missing | 4 | 5 |
 | static | CantBeActivated | — | missing | 4 | 4 |
-| option | Unless a player sacrifices a permanent | — | missing | 4 | 4 |
 | option | Remembering what an effect moved | — | missing | 3 | 38 |
 | option | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 3 | 5 |
 | count | How many things an effect remembered | — | missing | 3 | 5 |
 | keyword ability | Persist | — | missing | 3 | 4 |
 | keyword ability | Offspring | — | named | 3 | 3 |
 | trigger | AttackerBlocked | — | missing | 3 | 3 |
+| option | Unless a player sacrifices a permanent | — | missing | 3 | 3 |
 
 ## Keyword abilities (CR 702)
 
@@ -853,7 +853,7 @@ The things that alone hold back the most of the most-played cards.
 | Except it isn't legendary (a copy) | except.nonLegendary | built | 10 | 43 | 0 | 0 |
 | Unless a player reveals a card ("reveal an Island or Swamp card") | unlessReveal, as it enters | built | 10 | 22 | 0 | 0 |
 | Present in a zone other than the battlefield ("as long as this card is in your graveyard") | — | missing | 9 | 160 | 5 | 3 |
-| Unless a player sacrifices a permanent | — | missing | 7 | 89 | 4 | 4 |
+| Unless a player sacrifices a permanent | — | missing | 7 | 89 | 3 | 3 |
 | Unless a player discards a card | unlessPays's discard: each card in the payer's hand an option; the discarded card remembered ("this way") | built | 5 | 83 | 0 | 0 |
 | Populate (copy a creature token you control) | populate | built | 5 | 27 | 0 | 0 |
 | Unless a player pays some other cost (taps, exiles, ...) | — | missing | 3 | 162 | 1 | 1 |

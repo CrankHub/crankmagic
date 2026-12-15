@@ -1,0 +1,67 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Double Down",
+    "oracleId": "60dd4233-ee50-42b8-88f5-ac5d105d83cd",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Whenever you cast an outlaw spell, copy that spell. (Assassins, Mercenaries, Pirates, Rogues, and Warlocks are outlaws. Copies of permanent spells become tokens.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you cast an outlaw spell, copy that spell. (Assassins, Mercenaries, Pirates, Rogues, and Warlocks are outlaws. Copies of permanent spells become tokens.)",
+      "trigger": {
+        "on": "spell cast",
+        "caster": "you",
+        "filter": {
+          "anyOf": [
+            {
+              "subtypes": [
+                "Assassin"
+              ]
+            },
+            {
+              "subtypes": [
+                "Mercenary"
+              ]
+            },
+            {
+              "subtypes": [
+                "Pirate"
+              ]
+            },
+            {
+              "subtypes": [
+                "Rogue"
+              ]
+            },
+            {
+              "subtypes": [
+                "Warlock"
+              ]
+            }
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "copySpell",
+          "spells": "that card"
+        }
+      ]
+    }
+  ]
+}

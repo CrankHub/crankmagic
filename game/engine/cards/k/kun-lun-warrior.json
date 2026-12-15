@@ -1,0 +1,82 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "K'un-Lun Warrior",
+    "oracleId": "0618a217-2a6e-4fa1-bfe6-89c6612a594d",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Warrior",
+      "Hero"
+    ],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "When this creature enters, you may sacrifice an artifact or discard a card. If you do, draw a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may sacrifice an artifact or discard a card. If you do, draw a card.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Sacrifice an artifact.",
+              "effects": [
+                {
+                  "effect": "sacrifice",
+                  "count": 1,
+                  "selector": {
+                    "what": "permanent",
+                    "types": [
+                      "Artifact"
+                    ]
+                  },
+                  "remember": true
+                }
+              ]
+            },
+            {
+              "text": "Discard a card.",
+              "effects": [
+                {
+                  "effect": "discard",
+                  "count": 1,
+                  "remember": true
+                }
+              ]
+            },
+            {
+              "text": "Neither.",
+              "effects": []
+            }
+          ]
+        },
+        {
+          "effect": "draw",
+          "count": 1,
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          }
+        }
+      ]
+    }
+  ]
+}

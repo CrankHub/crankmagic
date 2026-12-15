@@ -48,7 +48,7 @@ const BLOCKERS_DECLARED = ["COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAG
 export const SELECTOR_KEYS = Object.freeze([
   "what", "types", "subtypes", "supertypes", "nonTypes", "nonSubtypes", "zone", "controller", "who", "another", "target", "token", "manaValue", "named",
   "attachedBy", "colors", "tapped", "counters", "power", "self", "keywords", "nonSupertypes", "colorless", "attacking", "toughness", "countersAtLeast", "attackedThisTurn", "commander", "nonColors", "owner", "enteredThisTurn", "toughnessOverPower",
-  "unblocked", "singleTarget", "abilityKind", "fromSource", "goaded", "uniqueName", "sharesCreatureType", "multicolored", "monocolored", "sharesColor",
+  "unblocked", "singleTarget", "abilityKind", "fromSource", "goaded", "uniqueName", "sharesNameWith", "sharesCreatureType", "multicolored", "monocolored", "sharesColor",
   /* "Whenever a modified creature you control deals combat damage" (Kodama of the West Tree; CR 700.15, rules/layers.mjs). */
   "modified",
   /* Bludgeon Brawl (wave 4d L3): "attached to it", the object a layer-7 amount is counted for (rules/layers.mjs, counted's
@@ -72,6 +72,9 @@ export const SELECTOR_KEYS = Object.freeze([
   "exiledWith", "exiledThisTurn", "unequalPowerToughness",
   /* "Target creature that was dealt damage this turn" (Mirrodin Avenged; CR 120.3). */
   "dealtDamageThisTurn",
+  /* "Target planeswalker that was activated this turn" (Cut Short; ROB-636, CR 606.3): a loyalty ability of it activated this
+     turn, as this object (rules/actions.mjs records it, CR 400.7). */
+  "loyaltyActivatedThisTurn",
   /* "Each other attacking creature that shares a creature type with it" (Shared Animosity): relative to the creature a
      trigger is about -- not it, and sharing one of its creature types. */
   "otherThan", "sharesCreatureTypeWith",
@@ -272,6 +275,12 @@ function assertGrammar(selector) {
     if (selector[key] !== undefined && !Array.isArray(selector[key])) throw new Error(`A selector's ${key} are a list`);
   /* What it shares a creature type with: a selector of permanents, held to the same grammar. */
   if (selector.sharesCreatureType !== undefined) compileSelector({...selector.sharesCreatureType, what: "permanent"});
+  /* What it shares a name with: a selector of permanents, held to the same grammar (Key to the Side-Door). */
+  if (selector.sharesNameWith !== undefined) {
+    if (!selector.sharesNameWith || typeof selector.sharesNameWith !== "object" || Array.isArray(selector.sharesNameWith))
+      throw new Error("A selector's sharesNameWith is a selector of permanents: one of them has its name");
+    compileSelector({...selector.sharesNameWith, what: "permanent"});
+  }
   if (selector.multicolored !== undefined && selector.multicolored !== true) throw new Error("A selector's multicolored is true: two or more colors");
   if (selector.otherThanRemembered !== undefined && selector.otherThanRemembered !== true) throw new Error("A selector's otherThanRemembered is true: not what the effect before it remembered");
   if (selector.paired !== undefined && typeof selector.paired !== "boolean") throw new Error("A selector's paired is true or false: a creature paired with another, or not (soulbond)");
@@ -307,6 +316,7 @@ function assertGrammar(selector) {
   if (selector.exiledThisTurn !== undefined && selector.exiledThisTurn !== true) throw new Error("exiledThisTurn is true");
   if (selector.exiledWith !== undefined && selector.exiledWith !== "self") throw new Error("A selector's exiledWith is \"self\": a card this source's linked ability exiled");
   if (selector.dealtDamageThisTurn !== undefined && typeof selector.dealtDamageThisTurn !== "boolean") throw new Error("A selector's dealtDamageThisTurn is true or false");
+  if (selector.loyaltyActivatedThisTurn !== undefined && selector.loyaltyActivatedThisTurn !== true) throw new Error("A selector's loyaltyActivatedThisTurn is true: a loyalty ability of it activated this turn");
   for (const key of ["hasDealtDamage", "hasDealtCombatDamage"])
     if (selector[key] !== undefined && typeof selector[key] !== "boolean") throw new Error(`A selector's ${key} is true or false`);
   if (selector.fromBattlefieldThisTurn !== undefined && selector.fromBattlefieldThisTurn !== true) throw new Error("A selector's fromBattlefieldThisTurn is true: a graveyard card put there from the battlefield this turn");
@@ -646,6 +656,14 @@ export function compileSelector(selector) {
       /* Nameless -- face down (CR 708.2a) -- it shares a name with nothing. */
       if (object.card !== null && state.zones.battlefield.some((other) => other !== id && state.objects[other].card === object.card && controllerOf(state, other) === holder)) return false;
     }
+    /* "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door; CR 201.2): a
+       permanent the selector describes, itself aside, has its name -- a face-down one has none (CR 708.2a), and a nameless card
+       shares a name with nothing. */
+    if (selector.sharesNameWith) {
+      if (object.card === null || object.faceDown === true) return false;
+      if (!selectMatching(state, {what: "permanent", ...selector.sharesNameWith}, context)
+        .some((other) => other !== id && state.objects[other].faceDown !== true && state.objects[other].card === object.card)) return false;
+    }
     /* "A creature card that shares a creature type with a creature you control" (Descendants' Path, batch 73): one of its
        subtypes is one of a permanent's the selector describes, itself aside -- a creature's subtypes are creature types
        (CR 205.3m), the layers' included. */
@@ -724,6 +742,9 @@ export function compileSelector(selector) {
        turn began -- still so once the damage is gone (regenerated, CR 701.19a), never so for damage before this object was
        (CR 400.7) or before this turn (effects/resources.mjs, damagePermanent). */
     if (selector.dealtDamageThisTurn !== undefined && (usesThisTurn(state, id, "dealt damage") > 0) !== selector.dealtDamageThisTurn) return false;
+    /* "A planeswalker that was activated this turn" (Cut Short): one of its loyalty abilities activated this turn (CR 606.3; the
+       use rules/actions.mjs records as it is activated) -- a new object has none (CR 400.7). */
+    if (selector.loyaltyActivatedThisTurn === true && usesThisTurn(state, id, "loyalty") === 0) return false;
     /* "Hasn't dealt damage yet" (Ratonhnhaké꞉ton), "haven't dealt combat damage yet" (Ruric Thar): any damage it dealt, or
        combat damage (CR 510.2), as this object -- effects/resources.mjs and rules/combat.mjs mark it as it is dealt; a new
        object has dealt none (CR 400.7). */

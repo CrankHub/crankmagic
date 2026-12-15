@@ -1,0 +1,60 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Fecundity",
+    "oracleId": "ffa64ac6-fe55-48b8-b015-849982cd7ad8",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Whenever a creature dies, that creature's controller may draw a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever a creature dies, that creature's controller may draw a card.",
+      "trigger": {
+        "on": "dies",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Creature"
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "chooser": "that card's controller",
+          "title": "Draw a card?",
+          "modes": [
+            {
+              "text": "Draw a card",
+              "effects": [
+                {
+                  "effect": "draw",
+                  "count": 1,
+                  "who": "that card's controller"
+                }
+              ]
+            },
+            {
+              "text": "Don't draw",
+              "effects": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
