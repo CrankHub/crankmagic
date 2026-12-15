@@ -103,6 +103,10 @@ export const SELECTOR_KEYS = Object.freeze([
   "arrivedThisTurn",
   /* "Counter target spell with {X} in its mana cost" (Frontline Medic; CR 107.3, 202.1). */
   "xInManaCost",
+  /* "If it's a land or double-faced card" (Invasion of Pyrulea; CR 712.1): a card with a face on each side, modal or
+     transforming, whichever is up. "Other transformed permanents you control" (Gargantuan Slabhorn; CR 701.27a): a
+     transforming double-faced permanent with its back face up, by transforming or by entering transformed (CR 712.14a). */
+  "doubleFaced", "transformed",
   /* "A permanent of their choice that shares a card type with it" (Braids, Arisen Nightmare; CR 205.2a): with what an effect
      before it moved, as it last existed. */
   "sharesCardTypeWith",
@@ -273,6 +277,8 @@ function assertGrammar(selector) {
   if (selector.sharesCreatureTypeWithIt !== undefined && selector.sharesCreatureTypeWithIt !== true)
     throw new Error("A selector's sharesCreatureTypeWithIt is true: another sharing a creature type with the object a layer-7 amount is counted for");
   if (selector.monocolored !== undefined && selector.monocolored !== true) throw new Error("A selector's monocolored is true: exactly one color");
+  if (selector.doubleFaced !== undefined && selector.doubleFaced !== true) throw new Error("A selector's doubleFaced is true: a card with a face on each side");
+  if (selector.transformed !== undefined && selector.transformed !== true) throw new Error("A selector's transformed is true: a transforming double-faced permanent with its back face up");
   /* A color of its source's ("self"), or of a permanent a selector describes ("a card that shares a color with a legendary creature
      you control", Ringsight): held to the same grammar as what a creature type is shared with. */
   if (selector.sharesColor !== undefined && selector.sharesColor !== "self") {
@@ -722,6 +728,12 @@ export function compileSelector(selector) {
        107.3, 202.1) -- a spell's on the stack, its X chosen or not; an Adventure cast as one, the Adventure's (CR 715.3b); a
        copy, the one it copied (CR 707.2). No mana cost, no {X}. */
     if (selector.xInManaCost === true && !parseManaCost(object.manaCost).symbols.some((symbol) => symbol.kind === "variable" && symbol.name === "X")) return false;
+    /* A double-faced card (CR 712.1; `doubleFaced`): both faces kept with the object (`mdfc`, state/index.mjs), whichever is up --
+       an adventurer or a split card has one face (CR 715.1, 709.1) and is none. */
+    if (selector.doubleFaced === true && !object.mdfc) return false;
+    /* A transformed permanent (CR 701.27a, 712.14a; `transformed`): a transforming double-faced one (CR 712.2) with its back face up. A
+       modal one played with its back face up never transformed (CR 712.12), and is none. */
+    if (selector.transformed === true && !(object.mdfc?.transforming === true && object.face === "back")) return false;
     /* "That shares a card type with it" (Braids, Arisen Nightmare; CR 205.2a): one of the card types of what the effect before
        it moved, as each last existed there (CR 608.2h) -- bound to that list as the effect reaches the head of its resolution
        (script/bind.mjs) -- through the layers now. Unbound ("moved", no card type), it matches nothing. */
