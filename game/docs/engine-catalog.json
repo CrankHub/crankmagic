@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2175,
+  "defined": 2176,
   "provisional": 0,
-  "everyRule": 2975
+  "everyRule": 2976
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -727,8 +727,8 @@
      "forge": "Mobilize",
      "top": 3,
      "all": 15,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 1,
+     "alone": 1
     },
     {
      "kind": "keyword ability",
