@@ -63,24 +63,11 @@
         "U"
       ],
       "loyalty": 5
-    },
-    "Fort": {
-      "types": [
-        "Battle"
-      ],
-      "subtypes": [
-        "Siege"
-      ],
-      "manaCost": "{2}{R}",
-      "colors": [
-        "R"
-      ],
-      "defense": 7
     }
   },
   "scenarios": [
     {
-      "name": "From untapped lands, offered four ways (6 damage at the Ogre, Jace or the Fort; the Rock destroyed): 6 damage to the Ogre",
+      "name": "From untapped lands, offered three ways (6 damage at the Ogre or Jace; the Rock destroyed): 6 damage to the Ogre",
       "pooledTaps": true,
       "preparedTaps": true,
       "xTaps": true,
@@ -115,7 +102,6 @@
           "cards": [
             "Ogre",
             "Jace",
-            "Fort",
             "Rock"
           ]
         }
@@ -129,7 +115,7 @@
                 "card": "Shatter the Source",
                 "seat": 0
               },
-              "count": 4
+              "count": 3
             }
           ]
         },
@@ -160,26 +146,19 @@
           "seat": 1,
           "controls": [
             "Jace",
-            "Fort",
             "Rock"
           ]
         }
       ]
     },
     {
-      "name": "6 damage to a planeswalker, and to a battle: Jace's five loyalty gone; the Fort from 7 defense to 1",
+      "name": "6 damage to a planeswalker: Jace's five loyalty gone",
       "setup": [
         {
           "seat": 0,
           "zone": "battlefield",
           "cards": [
             "Mountain",
-            "Mountain",
-            "Wastes",
-            "Wastes",
-            "Wastes",
-            "Wastes",
-            "Wastes",
             "Wastes",
             "Wastes",
             "Wastes",
@@ -191,7 +170,6 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Shatter the Source",
             "Shatter the Source"
           ]
         },
@@ -199,8 +177,7 @@
           "seat": 1,
           "zone": "battlefield",
           "cards": [
-            "Jace",
-            "Fort"
+            "Jace"
           ]
         }
       ],
@@ -236,6 +213,75 @@
         },
         {
           "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Jace"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 damage to a battle: Rob's Invasion of Dominaria, Maya protecting it, has its 5 defense counters removed and is defeated; Rob declines to cast it transformed",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Wastes",
+            "Mountain",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Invasion of Dominaria // Serra Faithkeeper",
+            "Shatter the Source"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Invasion of Dominaria"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Invasion of Dominaria",
+                "counter": "defense",
+                "count": 5
+              }
+            }
+          ]
         },
         {
           "tap": "Mountain"
@@ -262,29 +308,49 @@
           ],
           "targets": [
             {
-              "card": "Fort"
+              "card": "Invasion of Dominaria"
             }
           ]
         },
         {
           "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Serra Faithkeeper",
+                  "Don't cast"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Don't cast"
+          ]
         }
       ],
       "expect": [
         {
-          "seat": 1,
-          "zone": "graveyard",
+          "seat": 0,
+          "zone": "exile",
           "cards": [
-            "Jace"
+            "Invasion of Dominaria"
           ]
         },
         {
-          "seat": 1,
-          "counters": {
-            "card": "Fort",
-            "counter": "defense",
-            "count": 1
-          }
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Shatter the Source"
+          ]
         }
       ]
     },
