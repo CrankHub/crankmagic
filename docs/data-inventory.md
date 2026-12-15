@@ -13,9 +13,9 @@ names the file and writes; **tests** are the suites that read it.
 
 | | |
 |---|---|
-| Artifacts | 62 (50 JSON, 12 workbooks and documents) · 84.6 MB |
+| Artifacts | 60 (48 JSON, 12 workbooks and documents) · 84.6 MB |
 | Served to the app | 23 · 48.3 MB (7.3 MB precached by the worker, 40.3 MB cached on demand) |
-| Tool inputs | 16 |
+| Tool inputs | 14 |
 | Source workbooks and documents | 12 |
 | Archive (already, or should be) | 10 |
 | Review: no reader found | 0 |
@@ -67,9 +67,7 @@ names the file and writes; **tests** are the suites that read it.
 | `data/lenses.json` | 281 KB | {generatedAt, lenses} · lenses 10 | — | 2026-12-09 | (a past sweep wrote it for the retired Copilot lenses; no tool writes it today) | — |  | — | — | — | **archive candidate** | its reader, sim-lenses.js, was swept with the retired pages; nothing reads it today |
 | `data/live-load.json` | 788 KB | {schema, format, version, generator, count, savedAt, …} · metadata 1,132, prints 917 | format crankmagic-live-load, version 1, schema live-load@1 | 2026-09-30 | tools/build-live-load.mjs, tools/scryfall-cache.mjs | — |  | board-fixture.mjs, build-card-records.mjs, build-live-load.mjs +8 | card-records.mjs, crankmagic-trace.mjs, fuzz-library.mjs +2 | live-load.yml | **tool input** |  |
 | `data/live-state.json` | 1.2 MB | {schema, format, version, generator, createdAt, checksum, …} | format crankmagic-backup, version 1, schema live-state@1 | 2026-09-30 | tools/pilot-bench.mjs, tools/playtest-decks.mjs, tools/render-routes.mjs +2 | — |  | build-live-state.mjs, migrate-dry-run.mjs, pilot-bench.mjs +7 | advise-brief.mjs, advisor-page.mjs, advisor.mjs +38 | live-load.yml | **tool input** | Rob's library as a backup, which the browser walks restore through Menu → Restore; never served -- Load Live went on 2026-09-24 and tools/release-pages.mjs keeps it off the site |
-| `data/manifest.json` | 9 KB | {schema, generatedAt, generator, count, files} · files 27 | schema manifest@1 | 2026-12-15 | tools/data-manifest.mjs | — |  | data-manifest.mjs, refresh.mjs | data-manifest.mjs, refresh.mjs | — | **tool input** |  |
-| `data/manifest.json` | 9 KB | {schema, generatedAt, generator, count, files} · files 27 | schema manifest@1 | 2026-12-15 | tools/data-manifest.mjs | — |  | data-manifest.mjs, refresh.mjs | data-manifest.mjs, refresh.mjs | — | **tool input** |  |
-| `data/manifest.json` | 9 KB | {schema, generatedAt, generator, count, files} · files 27 | schema manifest@1 | 2026-12-15 | tools/data-manifest.mjs | — |  | data-manifest.mjs, refresh.mjs | data-manifest.mjs, refresh.mjs | — | **tool input** |  |
+| `data/manifest.json` | 9 KB | {schema, generatedAt, generator, count, files} · files 27 | schema manifest@1 | 2026-12-15 | tools/data-manifest.mjs | — |  | data-manifest.mjs, refresh.mjs | data-manifest.mjs, engine-runtime.mjs, refresh.mjs | — | **tool input** |  |
 | `data/precons-latest.json` | 3 KB | {schema, generatedAt, generator, count, source, releaseDate, …} | schema precons-latest@1 | 2026-12-09 | tools/build-precons.mjs | crankmagic-assets.js, crankmagic-decks.js, crankmagic-table.js | on demand | build-card-records.mjs, build-precons.mjs, refresh.mjs | card-records.mjs, precons.mjs, refresh.mjs +2 | — | **serve** |  |
 | `data/precons.json` | 419 KB | {schema, generatedAt, generator, count, source, decks} · decks 206 | schema precons@1 | 2026-12-09 | tools/build-precons.mjs | crankmagic-assets.js, crankmagic-decks.js, crankmagic-table.js | on demand | build-precons.mjs, refresh.mjs, reasonableness.mjs | precons.mjs, table-lobby.mjs, solo-vs-ai.mjs | — | **serve** |  |
 | `data/simulation-summary.json` | 171 KB | {schema, generator, schemaVersion, generatedAt, engine, table, …} · builds 50, altCommanderCases 47 | schemaVersion 3, schema simulation-summary@3, engine v2.8 | 2026-09-08 | tools/sim/rate-decks.mjs (declared), tools/import_summary_metrics.py (declared) | crankmagic-sim.js |  | import_summary_metrics.py, refresh.mjs, bake-sweep.mjs +6 | crankmagic-sim.mjs, data-integrity.mjs, generators.mjs +2 | — | **serve** |  |
