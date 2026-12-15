@@ -1,0 +1,63 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Flamehold Grappler",
+    "oracleId": "e2d21635-182f-4ebf-a6f5-d4c1fd7f9705",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Monk"
+    ],
+    "manaCost": "{U}{R}{W}",
+    "colors": [
+      "R",
+      "U",
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "U",
+      "W"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "First strike\nWhen this creature enters, copy the next spell you cast this turn when you cast it. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "first strike",
+      "text": "First strike"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, copy the next spell you cast this turn when you cast it. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "delayedTrigger",
+          "when": {
+            "on": "spell cast",
+            "caster": "you"
+          },
+          "thisTurn": true,
+          "once": true,
+          "text": "Copy the next spell you cast this turn when you cast it. You may choose new targets for the copy.",
+          "effects": [
+            {
+              "effect": "copySpell",
+              "spells": "that card",
+              "newTargets": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

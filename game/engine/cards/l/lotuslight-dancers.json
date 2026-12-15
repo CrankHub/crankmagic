@@ -1,0 +1,69 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Lotuslight Dancers",
+    "oracleId": "83c8f1ca-194e-4cb6-9d5f-029133c1edbc",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Zombie",
+      "Bard"
+    ],
+    "manaCost": "{2}{B}{G}{U}",
+    "colors": [
+      "B",
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "B",
+      "G",
+      "U"
+    ],
+    "power": 3,
+    "toughness": 6
+  },
+  "oracleText": "Lifelink\nWhen this creature enters, search your library for a black card, a green card, and a blue card. Put those cards into your graveyard, then shuffle.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "lifelink",
+      "text": "Lifelink"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, search your library for a black card, a green card, and a blue card. Put those cards into your graveyard, then shuffle.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "searches": [
+            {
+              "colors": [
+                "B"
+              ]
+            },
+            {
+              "colors": [
+                "G"
+              ]
+            },
+            {
+              "colors": [
+                "U"
+              ]
+            }
+          ],
+          "to": "graveyard",
+          "shuffle": true
+        }
+      ]
+    }
+  ]
+}

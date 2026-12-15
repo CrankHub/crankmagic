@@ -1,0 +1,88 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Kishla Trawlers",
+    "oracleId": "09277185-fccd-4747-aa79-f569c581022a",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Citizen"
+    ],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 3,
+    "toughness": 2
+  },
+  "oracleText": "When this creature enters, you may exile a creature card from your graveyard. When you do, return target instant or sorcery card from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may exile a creature card from your graveyard. When you do, return target instant or sorcery card from your graveyard to your hand.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "graveyard",
+          "selector": {
+            "types": [
+              "Creature"
+            ]
+          },
+          "upTo": true,
+          "to": "exile",
+          "remember": true
+        },
+        {
+          "effect": "immediateTrigger",
+          "text": "When you do, return target instant or sorcery card from your graveyard to your hand.",
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          },
+          "targets": [
+            {
+              "anyOf": [
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "types": [
+                    "Instant"
+                  ]
+                },
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "types": [
+                    "Sorcery"
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "effect": "moveZone",
+              "targets": {
+                "target": 0
+              },
+              "to": "hand"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
