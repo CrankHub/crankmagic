@@ -77,7 +77,7 @@ const PERMANENT_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Land"
 /* `notOnto`: permanents entering the battlefield at the same time as this one (effects/zones.mjs, moveZone's `together`) --
    an Aura among them enchants none of them (CR 303.4f: what it will enchant is chosen as it enters, and they are not yet
    there to be chosen). */
-export function moveOne(state, id, to, events, {owner = null, controller = null, tapped = false, faceDown = false, lookers = null, exiledBy = null, transformed = false, counters = null, notOnto = null, nonCommanderTo = null, commanderKeys = [], orderingPlayer = null} = {}) {
+export function moveOne(state, id, to, events, {owner = null, controller = null, tapped = false, faceDown = false, lookers = null, exiledBy = null, transformed = false, counters = null, notOnto = null, onto = null, nonCommanderTo = null, commanderKeys = [], orderingPlayer = null} = {}) {
   const object = state.objects[id];
   if (!object) return null;
   /* A TOKEN THAT HAS LEFT THE BATTLEFIELD STAYS WHERE IT IS (CR 111.8): it can't move to another zone or come back onto the
@@ -126,7 +126,11 @@ export function moveOne(state, id, to, events, {owner = null, controller = null,
   /* An Aura put onto the battlefield by an effect, not resolving as a spell (CR 303.4f; Sun Titan returning one): it
      enchants what its controller chooses as it enters, and with nothing to enchant it stays where it is -- or, from the
      stack, goes to its owner's graveyard (CR 303.4g). */
-  const hosts = destination === "battlefield" && object.enchant && !asDown ? enchantable(state, object.enchant, enteringController).filter((host) => !(notOnto ?? []).includes(host)) : null;
+  /* "Return this card from your graveyard to the battlefield attached to target creature you control" (Eagle's Rescue; CR 303.4f):
+     the effect says what it enchants (`onto`) -- that one, if its Enchant allows it, and nothing else: it can't enchant that,
+     and it stays where it is (CR 303.4g). */
+  const hosts = destination === "battlefield" && object.enchant && !asDown ? enchantable(state, object.enchant, enteringController)
+    .filter((host) => !(notOnto ?? []).includes(host) && (onto === null || onto.includes(host))) : null;
   if (hosts && !hosts.length) {
     if (from !== "stack") return null;
     return moveOne(state, id, "graveyard", events, {owner: object.owner});
@@ -463,6 +467,8 @@ export function moveZone(state, params, context, rng = null) {
        exile it face down ... that player may continue to look at that card"; projection.mjs, `lookers`). */
     const firstMoved = params.sacrifice === true ? sacrificeOne(state, id, events) : moveOne(state, id, to, events, {orderingPlayer: context.controller, commanderKeys: params.commanderKeys ?? [], nonCommanderTo: params.to, tapped: params.tapped === true, transformed: params.transformed === true,
       ...(params.withCounters ? {counters: params.withCounters} : {}), ...(to === "battlefield" && together.length ? {notOnto: together} : {}),
+      /* An Aura put there attached to what the effect names (`attachedTo`, bound as a target is; moveOne's `onto`). */
+      ...(to === "battlefield" && Array.isArray(params.attachedTo) ? {onto: params.attachedTo} : {}),
       ...(params.faceDown === true ? {faceDown: true, lookers: params.look === true ? [context.controller] : []} : {})});
     for (const moved of objectsAfterMove(state, firstMoved)) {
     if (before && moved === firstMoved && moved !== null && state.objects[moved]?.zone === (params.sacrifice === true ? "graveyard" : to)) movedWas.push(before);
