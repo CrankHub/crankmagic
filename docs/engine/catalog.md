@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,175 defined and playable today; 2,975 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,176 defined and playable today; 2,976 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -114,7 +114,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.151 | Reconfigure | — | missing | 3 | 21 | 2 | 1 |
 | 702.92 | Living Weapon | Living Weapon | built | 3 | 19 | 0 | 0 |
 | 702.94 | Miracle | Miracle | built | 3 | 17 | 0 | 0 |
-| 702.181 | Mobilize | — | named | 3 | 15 | 2 | 2 |
+| 702.181 | Mobilize | — | named | 3 | 15 | 1 | 1 |
 | 702.89 | Umbra Armor | Umbra Armor | built | 3 | 15 | 0 | 0 |
 | 702.52 | Dredge | Dredge | built | 3 | 14 | 0 | 0 |
 | 702.37 | Morph | Morph | built | 2 | 153 | 0 | 0 |

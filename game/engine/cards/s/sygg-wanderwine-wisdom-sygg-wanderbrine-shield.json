@@ -1,0 +1,244 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sygg, Wanderwine Wisdom // Sygg, Wanderbrine Shield",
+    "oracleId": "9cc91ac5-6f2b-4fc0-b810-cdc92eebe6de",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Merfolk",
+      "Wizard"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U",
+      "W"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Sygg can't be blocked.\nWhenever this creature enters or transforms into Sygg, Wanderwine Wisdom, target creature gains \"Whenever this creature deals combat damage to a player or planeswalker, draw a card\" until end of turn.\nAt the beginning of your first main phase, you may pay {W}. If you do, transform Sygg.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Sygg can't be blocked.",
+      "rule": "cant-be-blocked",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever this creature enters or transforms into Sygg, Wanderwine Wisdom, target creature gains \"Whenever this creature deals combat damage to a player or planeswalker, draw a card\" until end of turn.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": {
+            "target": 0
+          },
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "Whenever this creature deals combat damage to a player or planeswalker, draw a card",
+              "trigger": {
+                "on": "damage dealt",
+                "who": "self",
+                "to": "player",
+                "combat": true,
+                "planeswalkers": true
+              },
+              "effects": [
+                {
+                  "effect": "draw",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever this creature enters or transforms into Sygg, Wanderwine Wisdom, target creature gains \"Whenever this creature deals combat damage to a player or planeswalker, draw a card\" until end of turn.",
+      "trigger": {
+        "on": "transformed",
+        "who": "self",
+        "into": "Sygg, Wanderwine Wisdom"
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": {
+            "target": 0
+          },
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "Whenever this creature deals combat damage to a player or planeswalker, draw a card",
+              "trigger": {
+                "on": "damage dealt",
+                "who": "self",
+                "to": "player",
+                "combat": true,
+                "planeswalkers": true
+              },
+              "effects": [
+                {
+                  "effect": "draw",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of your first main phase, you may pay {W}. If you do, transform Sygg.",
+      "trigger": {
+        "on": "step",
+        "step": "MAIN1"
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "you",
+          "mana": "{W}",
+          "ifPaid": true,
+          "effects": [
+            {
+              "effect": "setState",
+              "targets": "self",
+              "transform": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Sygg, Wanderbrine Shield",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Merfolk",
+        "Rogue"
+      ],
+      "manaCost": null,
+      "colors": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "oracleText": "Sygg can't be blocked.\nWhenever this creature transforms into Sygg, Wanderbrine Shield, target creature you control gains protection from each color until your next turn.\nAt the beginning of your first main phase, you may pay {U}. If you do, transform Sygg.",
+    "abilities": [
+      {
+        "kind": "static",
+        "text": "Sygg can't be blocked.",
+        "rule": "cant-be-blocked",
+        "affects": {
+          "what": "permanent",
+          "self": true
+        }
+      },
+      {
+        "kind": "triggered",
+        "text": "Whenever this creature transforms into Sygg, Wanderbrine Shield, target creature you control gains protection from each color until your next turn.",
+        "trigger": {
+          "on": "transformed",
+          "who": "self",
+          "into": "Sygg, Wanderbrine Shield"
+        },
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "controller": "you"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "effectUntil",
+            "rule": "protection",
+            "from": {
+              "colors": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ]
+            },
+            "targets": {
+              "target": 0
+            },
+            "until": "your-next-turn"
+          }
+        ]
+      },
+      {
+        "kind": "triggered",
+        "text": "At the beginning of your first main phase, you may pay {U}. If you do, transform Sygg.",
+        "trigger": {
+          "on": "step",
+          "step": "MAIN1"
+        },
+        "effects": [
+          {
+            "effect": "unlessPays",
+            "who": "you",
+            "mana": "{U}",
+            "ifPaid": true,
+            "effects": [
+              {
+                "effect": "setState",
+                "targets": "self",
+                "transform": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Riverwalk Technique",
+    "oracleId": "a123aab8-3f3a-4187-abcb-21a99dcf13bb",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose one —\n• The owner of target nonland permanent puts it on their choice of the top or bottom of their library.\n• Counter target noncreature spell.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose one —\n• The owner of target nonland permanent puts it on their choice of the top or bottom of their library.\n• Counter target noncreature spell.",
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "The owner of target nonland permanent puts it on their choice of the top or bottom of their library.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "nonTypes": [
+                    "Land"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "modal",
+                  "chooser": {
+                    "ownerOf": {
+                      "target": 0
+                    }
+                  },
+                  "choose": 1,
+                  "modes": [
+                    {
+                      "text": "On the top",
+                      "effects": [
+                        {
+                          "effect": "moveZone",
+                          "targets": {
+                            "target": 0
+                          },
+                          "to": "library",
+                          "top": true
+                        }
+                      ]
+                    },
+                    {
+                      "text": "On the bottom",
+                      "effects": [
+                        {
+                          "effect": "moveZone",
+                          "targets": {
+                            "target": 0
+                          },
+                          "to": "library"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Counter target noncreature spell.",
+              "targets": [
+                {
+                  "what": "spell",
+                  "nonTypes": [
+                    "Creature"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "counterSpell",
+                  "spells": {
+                    "target": 0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

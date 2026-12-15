@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 205 tokens. */
+ * the second face of a two-sided token). 207 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -156,6 +156,7 @@ export const TOKEN_ART = Object.freeze({
   "Replicated Ring|Artifact|||||": {"scryfallId":"092bc98e-cca1-4d8e-bcde-074621280fed","oracleId":"23ee9957-a9b7-4c2e-8bf6-95e89a0dac7d"},
   "Rhino Warrior|Creature|Rhino Warrior|G|4|4|": {"scryfallId":"8f4188d4-a371-49be-ad33-ad87801ba99d","oracleId":"b21d35b6-1250-4716-bc65-817f875caf64"},
   "Robot Villain|Artifact Creature|Robot Villain||2|2|": {"scryfallId":"957221ab-3614-446c-b436-f4f620d91a9c","oracleId":"38176df1-77f3-4cc9-b7b3-d576c71af14e"},
+  "Robot|Artifact Creature|Robot||1|1|": {"scryfallId":"08497fc5-1c0e-4c3c-a356-bf4b34bd4c45","oracleId":"278c4086-7273-4401-a1d6-5e43e14d057d"},
   "Rogue|Creature|Rogue|B|2|2|": {"scryfallId":"0526330e-40eb-4c5f-b0f5-5489839e5f44","oracleId":"9acbc363-827c-4146-a004-81be179a8c28"},
   "Salamander Warrior|Creature|Salamander Warrior|U|4|3|": {"scryfallId":"e83a33d7-b5ff-4a9e-8be4-10a46771f44b","oracleId":"0e23b3a3-e210-439b-a4f1-3bc880b4b39e"},
   "Samurai|Creature|Samurai|W|2|2|double strike": {"scryfallId":"b1e1ea88-94c9-4eff-aee0-07ff1d7d2d02","oracleId":"237fd4cb-7551-4f6e-98e1-3471fe7caea5"},
@@ -172,6 +173,7 @@ export const TOKEN_ART = Object.freeze({
   "Soldier|Artifact Creature|Soldier||1|1|": {"scryfallId":"a35d32fd-8dd5-41eb-a75f-3c9bc45b23bb","oracleId":"0410f6f6-88f6-48e2-b301-7660c86317a1"},
   "Soldier|Creature|Soldier|W|1|1|": {"scryfallId":"a58c2fc3-c07f-4f06-a9d5-1d0fe3dbde1f","oracleId":"eac25f12-6459-438c-a09e-93e23d2cf80d"},
   "Soldier|Creature|Soldier|W|1|1|lifelink": {"scryfallId":"20a9bda0-5673-4071-9201-83670a317f8a","oracleId":"a5ab7f2d-a434-4342-a178-754bdd0181b6"},
+  "Soldier|Creature|Soldier|W|2|2|": {"scryfallId":"7ddd5153-2d16-4a4e-b9bc-f20313d322da","oracleId":"c807a96d-edb0-4072-9635-28c918ae5c45"},
   "Soldier|Creature|Soldier|W|2|2|vigilance": {"scryfallId":"f1684175-6e03-4934-92e3-e2a32725f7f9","oracleId":"01e023e5-38bc-4203-aecb-6b2de54b03ea"},
   "Spider|Creature|Spider|G|1|2|reach": {"scryfallId":"5547973c-b0df-4103-a657-ac20611bd600","oracleId":"bd386399-69f0-4653-96a1-fd05b8fd148c"},
   "Spider|Creature|Spider|G|2|2|reach": {"scryfallId":"4f8852eb-1318-40c2-aa2a-8c0e830cca71","oracleId":"0c60a894-a724-4653-8f94-ff150466b1de"},

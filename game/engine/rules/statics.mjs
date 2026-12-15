@@ -304,6 +304,13 @@ export const STATIC_RULES = Object.freeze({
       the permanents. removeCounter, wherever a stun counter would be removed -- the untap it replaces too, so one of those
       permanents with a stun counter doesn't untap (script/effects/resources.mjs). */
   "stun-counters-stay": "script/effects/resources.mjs",
+  /** "It can't have counters put on it for as long as this creature remains on the battlefield" (Suncleanser; ROB-636, CR
+      101.2, 611.2b): an effect with a duration only (effectUntil), about the permanents it `targets` -- no counter of any kind
+      is put on them, by an effect, a cost or damage (placeCounters, below). */
+  "cant-have-counters": "rules/statics.mjs",
+  /** "That player can't get counters for as long as this creature remains on the battlefield" (Suncleanser; CR 101.2,
+      611.2b, 122.1): the same for players (effectUntil's `players`) -- poison counters too (placeCounters, below). */
+  "cant-get-counters": "rules/statics.mjs",
   /** "Permanents entering don't cause abilities of permanents your opponents control to trigger" (Elesh Norn, Mother of
       Machines; CR 603.2, 603.6a): `affects` the permanents whose abilities don't trigger on an arrival. rules/trigger.mjs. */
   "entering-doesnt-trigger": "rules/trigger.mjs",
@@ -1125,6 +1132,9 @@ export const counterEffectKey = ({holderId, ability}) => `${holderId}:${ability.
  */
 export function placeCounters(state, {id = null, player = null}, kind, count, by = null, {orders = [], askable = false, cost = false, entering = false} = {}) {
   if (!(count > 0) || (player !== null ? !state.players[player] : !state.objects[id])) return {count};
+  /* "Can't have counters put on it" / "can't get counters" (Suncleanser; CR 101.2, a "can't" beats what would put them): none
+     put, whatever would have changed how many. */
+  if (player !== null ? playerRuleChanged(state, "cant-get-counters", player) : ruleChanged(state, "cant-have-counters", id)) return {count: 0};
   const affected = player !== null ? player : controllerOf(state, id);
   let rest = counterCandidates(state, {id, player}, kind, by, {cost, entering}), n = count, used = 0;
   while (rest.length && n > 0) {
