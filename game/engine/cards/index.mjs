@@ -2148,9 +2148,13 @@ export function compileScript(script) {
         ...(ability.divided ? {divided: structuredClone(ability.divided)} : {}),
         /* "If this spell was kicked, exile target nonland permanent instead" (Tear Asunder): its targets and effects then. */
         ...(ability.kicked ? {kicked: {targets: ability.kicked.targets ?? [], effects: ability.kicked.effects ?? []}} : {}),
+        /* "If this spell was cast using teamwork, instead exile target creature and you gain 3 life" (Cruel Alliance; ROB-636): its
+           targets and effects cast so -- the additional cost decided before its targets are (CR 601.2b, 601.2c). */
+        ...(ability.teamworked ? {teamworked: {targets: ability.teamworked.targets ?? [], effects: ability.teamworked.effects ?? []}} : {}),
         /* "If the gift was promised, return target creature card from your graveyard to your hand" (Consumed by Greed): its targets
            and effects when the gift is promised -- a target only that needs is chosen only then (CR 601.2c, 702.174a). */
         ...(ability.promised ? {promised: {targets: ability.promised.targets ?? [], effects: ability.promised.effects ?? []}} : {})};
+      if (ability.teamworked && (modal || !(ability.teamworked.effects ?? []).length)) problems.push("a teamworked spell's script says its effects, on a spell that is not modal");
       if (ability.kicked && (modal || !(ability.kicked.effects ?? []).length)) problems.push("a kicked spell's script says its effects, on a spell that is not modal");
       if (ability.promised && (modal || !(ability.promised.effects ?? []).length)) problems.push("a promised spell's script says its effects, on a spell that is not modal");
       return;
@@ -2577,6 +2581,7 @@ export function compileScript(script) {
   if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");
   if (spell?.promised && gift === null) problems.push("a promised spell's script is a card with gift's");
+  if (spell?.teamworked && teamwork === null) problems.push("a teamworked spell's script is a card with teamwork's");
   /* Offspring's additional cost, on the spell -- a creature's, whose spell does nothing else (CR 608.3) -- and its trigger as
      the permanent enters, its "if" an intervening one (CR 603.4; script/condition.mjs, `offspringPaid`): a token copy of it,
      its copiable values with a base power and toughness of 1/1 (CR 707.9b), and of it as it last existed should it be gone

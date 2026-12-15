@@ -2417,6 +2417,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
       const affordable = (offer) => lifeIncrease(state, player, id, offer.targets) <= lifeLeft + aimLife;
       actions.push(...(object.spell?.modal && !way?.overload ? withModes(state, base, object.spell.modal, {controller: player, source: id}, variant.escalate !== undefined ? variant.escalate + 1 : null, variant.spree ?? variant.tier ?? null)
         : withTargets(state, base, way?.overload ?? (variant.kicked && object.spell?.kicked ? object.spell.kicked
+          /* Cast using teamwork, what it targets then (Cruel Alliance; ROB-636, CR 601.2b-c; rules/stack.mjs, scriptOf). */
+          : variant.teamworkSet && object.spell?.teamworked ? object.spell.teamworked
           /* Its gift promised, what it targets then (Consumed by Greed; CR 601.2c, 702.174a; rules/stack.mjs, scriptOf). */
           : gift !== undefined && object.spell?.promised ? object.spell.promised : object.spell), {controller: player, source: id, cast, ...(Number.isInteger(X) && !lifeX ? {x: X} : {})}, aim)).filter(affordable));
     }
@@ -3118,7 +3120,9 @@ export function offerSpecs(state, player, action) {
     /* A gift promised changes what it targets (Consumed by Greed's second target; Dewdrop Cure's "up to three" for "up to two";
        CR 601.2c, 702.174a): the promised cast's own, as aimsFor takes them (castOffers) -- a counted one is asked here. */
     const spell = action.gift !== undefined && object.spell?.promised ? object.spell.promised : object.spell;
-    const specs = spell?.modal && Array.isArray(action.modes) ? modalScript(spell.modal, action.modes).targets : spell?.targets ?? [];
+    /* Cast using teamwork, the teamworked cast's own (Cruel Alliance; ROB-636, CR 601.2b-c). */
+    const ofCast = Array.isArray(action.teamwork) && object.spell?.teamworked ? object.spell.teamworked : spell;
+    const specs = ofCast?.modal && Array.isArray(action.modes) ? modalScript(ofCast.modal, action.modes).targets : ofCast?.targets ?? [];
     /* A total divided among "any number of target creatures" (Monstrous Onslaught; CR 601.2d): each target gets at least 1,
        so there are no more of them than the total -- and at least one, unless there is nothing to divide. */
     const divided = dividedOf(object);

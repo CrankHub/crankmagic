@@ -261,6 +261,9 @@ function ownScriptOf(state, entry) {
     if (entry.kicked && spell?.kicked) return spell.kicked;
     /* Its gift promised, when the card says what it does then (CR 702.174a; Consumed by Greed): its targets and effects so. */
     if (entry.gift !== undefined && spell?.promised) return spell.promised;
+    /* Cast using teamwork, when the card says what it does then (Cruel Alliance; ROB-636, CR 601.2b): teamwork is its only
+       additional cost (cards/index.mjs), so "cast using teamwork" is that cost paid (rules/actions.mjs). */
+    if (entry.cast?.additionalPaid === true && spell?.teamworked) return spell.teamworked;
     /* Its modes, chosen as it was cast (CR 700.2): their targets in order, their effects aimed at them. */
     if (spell?.modal && Array.isArray(entry.modes)) return modalScript(spell.modal, entry.modes);
     return spell && (spell.effects ?? []).length ? spell : null;
