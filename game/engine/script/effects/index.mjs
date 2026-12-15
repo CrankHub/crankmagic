@@ -105,6 +105,12 @@ export function eachOf(state, each, context, params = {}) {
   if (each === "player") return players.map((player) => ({player}));
   if (each === "opponent") return players.filter((player) => player !== context.controller).map((player) => ({player}));
   if (each === "creature") return state.zones.battlefield.filter((id) => typesOf(state, id).includes("Creature")).map((card) => ({card, player: controllerOf(state, card)}));
+  /* "One or two target creatures you control EACH deal damage equal to their power to target creature an opponent controls"
+     (Common Goal; ROB-636, CR 608.2b, 608.2c): each object chosen for the first target that is still legal as the resolution began
+     (script/bind.mjs, recheckTargets, drops a counted target's illegal ones), as "that card" -- its controller, or its owner off the battlefield, "that
+     player" -- each doing it in turn. */
+  if (each === "first target") return [].concat((context.targets ?? [])[0] ?? []).filter((t) => t?.kind === "object" && state.objects[t.id])
+    .map((t) => ({card: t.id, player: state.objects[t.id].zone === "battlefield" ? controllerOf(state, t.id) : state.objects[t.id].owner}));
   /* "For each of those cards, pay 4 life or put the card on top of your library" (Sylvan Library): each card an earlier effect
      remembered, still there, in the order it was chosen, as "that card" -- its owner "that player". */
   if (each === "remembered") return (context.remembered ?? []).filter((id) => state.objects[id]).map((card) => ({card, player: state.objects[card].owner}));
@@ -127,7 +133,7 @@ export function eachOf(state, each, context, params = {}) {
 }
 /* The most passes a process repeated "again" makes: more than any library holds, so only a library run out ends it. */
 const REPEAT_LIMIT = 1000;
-const RANGES = Object.freeze(["player", "opponent", "creature", "remembered", "other opponent", "who did", "chosen player"]);
+const RANGES = Object.freeze(["player", "opponent", "first target", "creature", "remembered", "other opponent", "who did", "chosen player"]);
 /** What `repeatFor` may range over: and the voters for a choice (Expropriate; card load 1128 W2-S05). */
 export const REPEAT_EACH = Object.freeze([...RANGES, "voter"]);
 

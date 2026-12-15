@@ -69,11 +69,13 @@ const handOf = (name) => scripts.find((s) => s.identity.name === name);
      line (Urza's Ruinous Blast; ROB-608). ROB-636's library wave added a split card neither half of which a smoke game
      can cast: Repudiate's only target is an activated or triggered ability on the stack, and Replicate's a creature its
      caster controls (Repudiate // Replicate; its scenarios cast each half). Its lane c6 added two whose only target is an
-     attacking or blocking creature (Elspeth's Smite, Helicarrier Strike; their scenarios cast them in combat). Named, so a card that stops being played in its
-     smoke game is found, not counted. */
+     attacking or blocking creature (Elspeth's Smite, Helicarrier Strike; their scenarios cast them in combat), and its lane
+     c8 two whose only target is a tapped creature, which a smoke game never has (Deadly Riposte; and Cut Short, whose other
+     choice is a planeswalker of which a loyalty ability was activated this turn); their scenarios cast each at one. Named,
+     so a card that stops being played in its smoke game is found, not counted. */
   const unplayed = smoked.filter((r) => !r.played).map((r) => r.name).sort();
   eq(unplayed, ["Argivian Restoration", "Artifact Blast", "Assassinate", "Blue Elemental Blast", "Bright Reprisal",
-    "Cloud's Limit Break", "Condemn", "Death Stroke", "Devout Decree", "Elspeth's Smite", "Eriette's Lullaby", "Explosive Derailment",
+    "Cloud's Limit Break", "Condemn", "Cut Short", "Deadly Riposte", "Death Stroke", "Devout Decree", "Elspeth's Smite", "Eriette's Lullaby", "Explosive Derailment",
     "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Helicarrier Strike", "Immolating Glare", "Increasing Vengeance", "Jaya's Immolating Inferno", "Keep Safe", "Kill Shot",
     "Mental Misstep", "Mirrodin Avenged", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
     "Rebuke", "Reconstruction", "Refurbish", "Repudiate // Replicate", "Return the Favor", "Ritual of Restoration", "Serra Avenger", "Silverstrike",

@@ -2419,6 +2419,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
       const affordable = (offer) => lifeIncrease(state, player, id, offer.targets) <= lifeLeft + aimLife;
       actions.push(...(object.spell?.modal && !way?.overload ? withModes(state, base, object.spell.modal, {controller: player, source: id}, variant.escalate !== undefined ? variant.escalate + 1 : null, variant.spree ?? variant.tier ?? null)
         : withTargets(state, base, way?.overload ?? (variant.kicked && object.spell?.kicked ? object.spell.kicked
+          /* Cast using teamwork, what it targets then (Cruel Alliance; ROB-636, CR 601.2b-c; rules/stack.mjs, scriptOf). */
+          : variant.teamworkSet && object.spell?.teamworked ? object.spell.teamworked
           /* Its gift promised, what it targets then (Consumed by Greed; CR 601.2c, 702.174a; rules/stack.mjs, scriptOf). */
           : gift !== undefined && object.spell?.promised ? object.spell.promised : object.spell), {controller: player, source: id, cast, ...(Number.isInteger(X) && !lifeX ? {x: X} : {})}, aim)).filter(affordable));
     }
@@ -4046,7 +4048,8 @@ function performOffered(state, player, action, during) {
       if (atom.atom === "crew") for (const id of action.costChoice?.crew ?? []) {
         if (!state.objects[id] || state.objects[id].tapped) throw new Error("That creature can no longer crew");
         state.objects[id].tapped = true;
-        events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true}));
+        /* It crews that Vehicle, or saddles that Mount, tapped to pay the cost (CR 702.122d, 702.171c; Canyon Vaulter). */
+        events.push(event("GameEventCardTapped", state, {card: cardRef(state, id), tapped: true, crewing: cardRef(state, action.objectId)}));
       }
     }
     if (ability.limit) recordUse(state, action.objectId, ability.id);

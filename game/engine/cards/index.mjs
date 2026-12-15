@@ -427,6 +427,10 @@ const TRIGGERS = {
   /* "You may exert this creature as it attacks. When you do, ..." (Glorybringer, Combat Celebrant; CR 701.43a, 603.2): this
      permanent exerted as it attacks (rules/combat.mjs, declareAttacks) -- its own alone. */
   exerted: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardExerted", who: "self"} : null),
+  /* "Whenever this creature saddles a Mount or crews a Vehicle" (Canyon Vaulter; ROB-636, CR 702.122d, 702.171c): this
+     creature tapped to pay a crew or saddle cost (rules/actions.mjs marks the tap `crewing`) -- about that Mount or Vehicle,
+     "that card" (rules/trigger.mjs). Its own alone. */
+  crews: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardTapped", crews: true, who: "self"} : null),
   /* "When this creature exploits a creature" (Fell Stinger; CR 702.110): a creature sacrificed by the controller of this
      creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
      `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its
@@ -2050,8 +2054,12 @@ export function compileScript(script) {
          hand revealed (`reveal: true`, CR 701.20a) -- the two together, and one card or more of it; "any number" is the
          discarder's own choice. */
       if (effect.effect === "discard" && (effect.chooser !== undefined || effect.reveal !== undefined)
-        && !(effect.chooser === "you" && effect.reveal === true && effect.anyNumber === undefined && effect.upTo === undefined && effect.random === undefined && effect.all === undefined))
-        problems.push("discard: a card chosen by this effect's controller (`chooser: \"you\"`) from a hand revealed (`reveal: true`), the two together -- never up to, any number, at random or all");
+        && !(effect.chooser === "you" && effect.reveal === true && effect.anyNumber === undefined && effect.random === undefined && effect.all === undefined
+          /* "You may choose" (Traumatic Revelation): up to that many; "and exile that card" (Aggressive Negotiations): exiled, not discarded. */
+          && (effect.upTo === undefined || effect.upTo === true) && (effect.exile === undefined || effect.exile === true)))
+        problems.push("discard: a card chosen by this effect's controller (`chooser: \"you\"`) from a hand revealed (`reveal: true`), the two together -- up to (`upTo`) or exiled (`exile`) at most, never any number, at random or all");
+      if (effect.effect === "discard" && effect.exile !== undefined && effect.chooser !== "you")
+        problems.push("discard: exile is a card chosen from a revealed hand by this effect's controller (`chooser: \"you\"`) and exiled");
       if (effect.effect === "discard" && effect.anyNumber !== undefined && !(effect.anyNumber === true && effect.count === undefined && effect.upTo === undefined))
         problems.push("discard: anyNumber is true, from none to every card in that hand -- with no count of its own");
     }
@@ -2144,9 +2152,13 @@ export function compileScript(script) {
         ...(ability.divided ? {divided: structuredClone(ability.divided)} : {}),
         /* "If this spell was kicked, exile target nonland permanent instead" (Tear Asunder): its targets and effects then. */
         ...(ability.kicked ? {kicked: {targets: ability.kicked.targets ?? [], effects: ability.kicked.effects ?? []}} : {}),
+        /* "If this spell was cast using teamwork, instead exile target creature and you gain 3 life" (Cruel Alliance; ROB-636): its
+           targets and effects cast so -- the additional cost decided before its targets are (CR 601.2b, 601.2c). */
+        ...(ability.teamworked ? {teamworked: {targets: ability.teamworked.targets ?? [], effects: ability.teamworked.effects ?? []}} : {}),
         /* "If the gift was promised, return target creature card from your graveyard to your hand" (Consumed by Greed): its targets
            and effects when the gift is promised -- a target only that needs is chosen only then (CR 601.2c, 702.174a). */
         ...(ability.promised ? {promised: {targets: ability.promised.targets ?? [], effects: ability.promised.effects ?? []}} : {})};
+      if (ability.teamworked && (modal || !(ability.teamworked.effects ?? []).length)) problems.push("a teamworked spell's script says its effects, on a spell that is not modal");
       if (ability.kicked && (modal || !(ability.kicked.effects ?? []).length)) problems.push("a kicked spell's script says its effects, on a spell that is not modal");
       if (ability.promised && (modal || !(ability.promised.effects ?? []).length)) problems.push("a promised spell's script says its effects, on a spell that is not modal");
       return;
@@ -2573,6 +2585,7 @@ export function compileScript(script) {
   if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");
   if (spell?.promised && gift === null) problems.push("a promised spell's script is a card with gift's");
+  if (spell?.teamworked && teamwork === null) problems.push("a teamworked spell's script is a card with teamwork's");
   /* Offspring's additional cost, on the spell -- a creature's, whose spell does nothing else (CR 608.3) -- and its trigger as
      the permanent enters, its "if" an intervening one (CR 603.4; script/condition.mjs, `offspringPaid`): a token copy of it,
      its copiable values with a base power and toughness of 1/1 (CR 707.9b), and of it as it last existed should it be gone

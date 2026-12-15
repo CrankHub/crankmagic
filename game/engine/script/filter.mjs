@@ -72,6 +72,9 @@ export const SELECTOR_KEYS = Object.freeze([
   "exiledWith", "exiledThisTurn", "unequalPowerToughness",
   /* "Target creature that was dealt damage this turn" (Mirrodin Avenged; CR 120.3). */
   "dealtDamageThisTurn",
+  /* "Target planeswalker that was activated this turn" (Cut Short; ROB-636, CR 606.3): a loyalty ability of it activated this
+     turn, as this object (rules/actions.mjs records it, CR 400.7). */
+  "loyaltyActivatedThisTurn",
   /* "Each other attacking creature that shares a creature type with it" (Shared Animosity): relative to the creature a
      trigger is about -- not it, and sharing one of its creature types. */
   "otherThan", "sharesCreatureTypeWith",
@@ -313,6 +316,7 @@ function assertGrammar(selector) {
   if (selector.exiledThisTurn !== undefined && selector.exiledThisTurn !== true) throw new Error("exiledThisTurn is true");
   if (selector.exiledWith !== undefined && selector.exiledWith !== "self") throw new Error("A selector's exiledWith is \"self\": a card this source's linked ability exiled");
   if (selector.dealtDamageThisTurn !== undefined && typeof selector.dealtDamageThisTurn !== "boolean") throw new Error("A selector's dealtDamageThisTurn is true or false");
+  if (selector.loyaltyActivatedThisTurn !== undefined && selector.loyaltyActivatedThisTurn !== true) throw new Error("A selector's loyaltyActivatedThisTurn is true: a loyalty ability of it activated this turn");
   for (const key of ["hasDealtDamage", "hasDealtCombatDamage"])
     if (selector[key] !== undefined && typeof selector[key] !== "boolean") throw new Error(`A selector's ${key} is true or false`);
   if (selector.fromBattlefieldThisTurn !== undefined && selector.fromBattlefieldThisTurn !== true) throw new Error("A selector's fromBattlefieldThisTurn is true: a graveyard card put there from the battlefield this turn");
@@ -738,6 +742,9 @@ export function compileSelector(selector) {
        turn began -- still so once the damage is gone (regenerated, CR 701.19a), never so for damage before this object was
        (CR 400.7) or before this turn (effects/resources.mjs, damagePermanent). */
     if (selector.dealtDamageThisTurn !== undefined && (usesThisTurn(state, id, "dealt damage") > 0) !== selector.dealtDamageThisTurn) return false;
+    /* "A planeswalker that was activated this turn" (Cut Short): one of its loyalty abilities activated this turn (CR 606.3; the
+       use rules/actions.mjs records as it is activated) -- a new object has none (CR 400.7). */
+    if (selector.loyaltyActivatedThisTurn === true && usesThisTurn(state, id, "loyalty") === 0) return false;
     /* "Hasn't dealt damage yet" (Ratonhnhaké꞉ton), "haven't dealt combat damage yet" (Ruric Thar): any damage it dealt, or
        combat damage (CR 510.2), as this object -- effects/resources.mjs and rules/combat.mjs mark it as it is dealt; a new
        object has dealt none (CR 400.7). */
