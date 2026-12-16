@@ -1966,11 +1966,13 @@ const graveSneakTap = (state, from, way) => from === "graveyard" && way?.fromGra
    only once floating mana already paid its flashback cost, so a person with the lands untapped and an empty pool was not offered
    it at all (Faithless Looting and Sevinne's Reclamation in Rob's D6 and D8). Now the flashback cost's mana is tapped for as a
    cast from the hand is (CR 702.34a: the flashback cost is paid instead of the mana cost) -- except a flashback cost that taps or
-   sacrifices permanents, or harmonize's tap, whose permanents are picked once the cast is taken and could be the very sources
-   tapped (those are paid as before). Only a match whose pod asks carries the key, so every game launched before offers, and
-   replays, what it did. */
+   sacrifices permanents, whose permanents are picked once the cast is taken and could be the very sources tapped (those are paid
+   as before). Only a match whose pod asks carries the key, so every game launched before offers, and replays, what it did. */
+/* And harmonize's (CR 702.180a; ROB-636, found loading Wild Ride): its cost is paid from the graveyard as flashback's is, so it is
+   tapped for the same way -- the creature a harmonize cast taps for its power (CR 702.180) named on its offer, not picked once
+   it is taken, so it is kept out of the sources tapped for the rest (`harmonize`, below and castTapPlans). */
 const flashbackTaps = (state) => state.flashbackTaps === true && pooledTaps(state);
-const backTapped = (state, from, back) => from === "graveyard" && !!back && !back.tap && !back.sacrifice && back.harmonize !== true && flashbackTaps(state);
+const backTapped = (state, from, back) => from === "graveyard" && !!back && !back.tap && !back.sacrifice && flashbackTaps(state);
 const flashbackAutoTap = (state, player, action) => action.flashback === true && backTapped(state, action.from, flashbackCost(state, player, action.objectId));
 const tapCastable = (state, player, action) => (tapZone(state, player, action.from, action.objectId, action.via ?? null) || graveSneakTap(state, action.from, sneakWay(state, player, action))
   || flashbackAutoTap(state, player, action)) && !action.free && (!action.flashback || flashbackAutoTap(state, player, action))
@@ -2063,8 +2065,10 @@ export function castTapPlans(state, player, action, limit = 2) {
   const xs = xTaps(state) && cost.variable > 0 ? xCounted(cost, action.x ?? 0) : cost;
   /* And what the offer priced for mana that may be spent as any color (anyTypeCost), the colored symbols paid as generic ones are. */
   const paying = anyTypeCost(xs, null);
-  /* Not with the creatures teamwork taps (ROB-593): tapped for it, they make no mana for it. */
-  const units = Array.isArray(action.teamwork) ? tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !action.teamwork.includes(u.id)) : undefined;
+  /* Not with the creatures teamwork taps (ROB-593): tapped for it, they make no mana for it. Nor the one a harmonize cast taps
+     (CR 702.180). */
+  const busy = [...(Array.isArray(action.teamwork) ? action.teamwork : []), ...(action.harmonize !== undefined ? [action.harmonize] : [])];
+  const units = busy.length ? tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !busy.includes(u.id)) : undefined;
   return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, units, payableLife(state, player) - lifeOwed(state, player, action));
 }
 
@@ -2260,7 +2264,9 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   const tappableAll = tappable;
   for (const variant of variants) {
   /* The creatures teamwork taps are tapped for it, never for its mana (CR 601.2g-h): no source this cast taps (castTapPlans too). */
-  const tappable = variant.teamworkSet ? () => tappableAll().filter((u) => !variant.teamworkSet.includes(u.id)) : tappableAll;
+  /* And the creature a harmonize cast taps (CR 702.180): tapped for its power, so never for mana besides. */
+  const busy = [...(variant.teamworkSet ?? []), ...(variant.harmonize !== undefined ? [variant.harmonize] : [])];
+  const tappable = busy.length ? () => tappableAll().filter((u) => !busy.includes(u.id)) : tappableAll;
   /* The times this variant kicks it, for what its targets count ("another target for each time this spell was kicked"; script/bind.mjs). */
   cast.kicked = variant.kicked ?? 0;
   /* And the targets beyond the first it pays strive for (Twinflame; script/bind.mjs countOf). */
