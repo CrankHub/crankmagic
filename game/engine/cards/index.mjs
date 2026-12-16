@@ -1722,6 +1722,16 @@ export function compileScript(script) {
        and with it (rules/actions.mjs, additionalVariants); the spell kicked (`kicked`, 1), and what it does then, when the
        card says it differs, its spell ability's `kicked` script (Tear Asunder; rules/stack.mjs, scriptOf). */
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "kicker") {
+      /* "Kicker--Sacrifice an artifact or creature" (Stomped by the Foot; ROB-636 c13): a kicker cost need not be mana (CR
+         702.33a, "[cost]"; 118.1) -- a sacrifice, its permanent picked as any additional cost's is (rules/actions.mjs,
+         additionalVariants: kicked, its `atoms` added). A cost of any other kind is not built. */
+      if (Array.isArray(ability.cost)) {
+        if (!ability.cost.length || !ability.cost.every((atom) => atom?.atom === "sacrifice" && atom.selector && typeof atom.selector === "object"))
+          problems.push(`${ability.text}: a kicker cost that is not mana is a sacrifice`);
+        kicker = {atoms: structuredClone(ability.cost)};
+        keywords.push("Kicker");
+        return;
+      }
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
       if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: kicker is a mana cost`);
@@ -2578,7 +2588,7 @@ export function compileScript(script) {
   }
   if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
-  if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", ...(typeof kicker === "string" ? {cost: kicker} : kicker)}]};
   /* Teamwork's, the same way (ROB-593) -- alone: "cast using teamwork" is its additional cost paid. */
   if (teamwork !== null) {
     if ((spell?.additionalCost ?? []).length || kicker !== null || buyback !== null || multikicker !== null)
