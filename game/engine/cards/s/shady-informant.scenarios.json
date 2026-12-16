@@ -16,7 +16,7 @@
       "power": 2,
       "toughness": 2
     },
-    "Murder": {
+    "Smoke Murder": {
       "types": [
         "Instant"
       ],
@@ -58,7 +58,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Smoke Murder"
           ]
         },
         {
@@ -71,7 +71,7 @@
       ],
       "steps": [
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": [
             {
               "card": "Shady Informant"
@@ -114,7 +114,7 @@
           "seat": 0,
           "zone": "graveyard",
           "cards": [
-            "Murder",
+            "Smoke Murder",
             "Shady Informant"
           ]
         }
@@ -134,7 +134,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder"
+            "Smoke Murder"
           ]
         },
         {
@@ -147,7 +147,7 @@
       ],
       "steps": [
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": [
             {
               "card": "Shady Informant"
@@ -296,7 +296,7 @@
           "zone": "hand",
           "cards": [
             "Shady Informant",
-            "Murder"
+            "Smoke Murder"
           ]
         }
       ],
@@ -318,7 +318,7 @@
           "resolve": true
         },
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": "any"
         },
         {
@@ -341,7 +341,7 @@
           "seat": 0,
           "zone": "graveyard",
           "cards": [
-            "Murder",
+            "Smoke Murder",
             "Shady Informant"
           ]
         }

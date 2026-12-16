@@ -66,6 +66,32 @@
       "power": 2,
       "toughness": 2
     },
+    "Smoke Key": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "abilities": [
+        {
+          "id": "a0",
+          "kind": "activated",
+          "text": "Untap a tapped creature you control: You gain 1 life.",
+          "cost": [
+            {
+              "atom": "untapCreature",
+              "count": 1
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "effect": "gainLife",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
     "Shatter Aura": {
       "types": [
         "Instant"
@@ -292,6 +318,70 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Not an untap cost either: with only the frozen Bear tapped, Smoke Key's \"untap a tapped creature you control\" is not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Wastes",
+            "Wastes",
+            "Smoke Bear",
+            "Smoke Key"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Frozen in Ice"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Frozen in Ice",
+          "targets": [
+            {
+              "card": "Smoke Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Smoke Bear"
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Smoke Key"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
     },
     {
       "name": "The Aura gone, the Drake has flying again and untaps in Maya's untap step",

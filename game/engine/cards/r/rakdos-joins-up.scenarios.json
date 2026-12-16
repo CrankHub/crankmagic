@@ -47,7 +47,7 @@
       "power": 3,
       "toughness": 3
     },
-    "Murder": {
+    "Smoke Murder": {
       "types": [
         "Instant"
       ],
@@ -201,7 +201,7 @@
           "zone": "hand",
           "cards": [
             "Rakdos Joins Up",
-            "Murder"
+            "Smoke Murder"
           ]
         },
         {
@@ -255,7 +255,7 @@
           ]
         },
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": [
             {
               "card": "Smoke Legend"
@@ -318,8 +318,8 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Murder",
-            "Murder"
+            "Smoke Murder",
+            "Smoke Murder"
           ]
         },
         {
@@ -332,7 +332,7 @@
       ],
       "steps": [
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": [
             {
               "card": "Smoke Bear"
@@ -350,7 +350,7 @@
           ]
         },
         {
-          "cast": "Murder",
+          "cast": "Smoke Murder",
           "targets": [
             {
               "card": "Smoke Legend"

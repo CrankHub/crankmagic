@@ -22,7 +22,7 @@
       ],
       "manaCost": "{2}"
     },
-    "Quick Study": {
+    "Smoke Study": {
       "types": [
         "Instant"
       ],
@@ -287,7 +287,7 @@
       ]
     },
     {
-      "name": "Flash: cast in Maya's upkeep; the Giant shrinks as her graveyard grows -- her Quick Study, an instant gone to her graveyard, makes it 2/5",
+      "name": "Flash: cast in Maya's upkeep; the Giant shrinks as her graveyard grows -- her Smoke Study, an instant gone to her graveyard, makes it 2/5",
       "setup": [
         {
           "seat": 0,
@@ -315,7 +315,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Quick Study"
+            "Smoke Study"
           ]
         }
       ],
@@ -368,7 +368,7 @@
           }
         },
         {
-          "cast": "Quick Study",
+          "cast": "Smoke Study",
           "seat": 1
         },
         {
