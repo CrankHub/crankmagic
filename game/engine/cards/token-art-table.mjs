@@ -70,6 +70,7 @@ export const TOKEN_ART = Object.freeze({
   "Elemental|Creature|Elemental|R|1|1|haste": {"scryfallId":"686d9c3d-41dc-476d-93b7-75857b48b1b6","oracleId":"c1210422-355f-4923-ab04-817d57f9d13d"},
   "Elemental|Creature|Elemental|R|X|1|haste,trample": {"scryfallId":"60466c78-155e-442b-8022-795e1e9de8df","oracleId":"8b611a6f-4595-40fd-b180-e6a46c89b2da"},
   "Elephant|Creature|Elephant|G|3|3|": {"scryfallId":"e96f22c0-b9c8-418a-8224-e7d0b2841bd2","oracleId":"079c46cc-feb0-4998-8593-c8b739afdb82"},
+  "Elephant|Creature|Elephant|G|5|5|": {"scryfallId":"243bcfa9-0310-4d68-9864-df46069906fa","oracleId":"e543bedd-4667-4467-8e8b-161a5a82f7ac"},
   "Elf Druid|Creature|Druid Elf|G|1|1|": {"scryfallId":"348b9211-e189-4c62-abdd-9778cfb84e16","oracleId":"c89c4a71-3178-4243-a9fb-5eda544591ea"},
   "Elf Warrior|Creature|Elf Warrior|GW|1|1|": {"scryfallId":"cee23d72-2cd6-4133-98d1-c7b8da839408","oracleId":"86f88b6a-762c-4cbd-8ea2-d30ee16c7f99"},
   "Elf Warrior|Creature|Elf Warrior|G|1|1|": {"scryfallId":"72ac66e9-4b4b-4540-b310-e7b3dc04c305","oracleId":"dac8a765-6845-4b57-bb79-4ec463436f92"},

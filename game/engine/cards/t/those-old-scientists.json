@@ -1,0 +1,128 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Those Old Scientists",
+    "oracleId": "5ca4e8c4-8358-49be-bafb-85849bf9bd01",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Saga"
+    ],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "(As this Saga enters and after your draw\nstep, add a lore counter. Sacrifice after III.)\nI — Draw two cards, then discard two cards.\nII — Return up to one target artifact, instant, or sorcery card from your graveyard to your hand.\nIII — Choose up to two target cards in graveyards. The owners of those cards shuffle them into their libraries.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "saga",
+      "text": "(As this Saga enters and after your draw\nstep, add a lore counter. Sacrifice after III.)"
+    },
+    {
+      "kind": "triggered",
+      "text": "I — Draw two cards, then discard two cards.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 1
+      },
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 2
+        },
+        {
+          "effect": "discard",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "II — Return up to one target artifact, instant, or sorcery card from your graveyard to your hand.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 2
+      },
+      "targets": [
+        {
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "anyOf": [
+            {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Artifact"
+              ]
+            },
+            {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Instant"
+              ]
+            },
+            {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Sorcery"
+              ]
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "hand"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "III — Choose up to two target cards in graveyards. The owners of those cards shuffle them into their libraries.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 3
+      },
+      "targets": [
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "count": {
+            "min": 0,
+            "max": 2
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "library",
+          "shuffle": true
+        }
+      ]
+    }
+  ]
+}

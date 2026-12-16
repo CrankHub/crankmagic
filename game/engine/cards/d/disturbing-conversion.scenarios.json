@@ -1,0 +1,390 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Disturbing Conversion",
+  "fixtures": {
+    "Smoke Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    },
+    "Smoke Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}"
+    },
+    "Smoke Study": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "spell": {
+        "id": "s",
+        "text": "Draw a card.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "draw",
+            "count": 1
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from two untapped lands on Maya's Giant: offered; each player mills two, so Maya's two cards make it 3/5",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Disturbing Conversion"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Smoke Giant"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Disturbing Conversion"
+              },
+              "count": 1,
+              "targets": [
+                [
+                  "Smoke Giant"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "cast": "Disturbing Conversion",
+          "targets": [
+            {
+              "card": "Smoke Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "count": 2
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "count": 2
+        },
+        {
+          "seat": 1,
+          "stats": {
+            "card": "Smoke Giant",
+            "power": 3,
+            "toughness": 5
+          }
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true
+    },
+    {
+      "name": "X is its controller's graveyard, not the Aura's controller's: Maya's three cards and two milled make her Giant 0/5, Rob's four cards counting for nothing",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Disturbing Conversion"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Smoke Giant"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Smoke Relic",
+            "Smoke Relic",
+            "Smoke Relic"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Smoke Relic",
+            "Smoke Relic",
+            "Smoke Relic",
+            "Smoke Relic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Disturbing Conversion",
+          "targets": [
+            {
+              "card": "Smoke Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "stats": {
+            "card": "Smoke Giant",
+            "power": 0,
+            "toughness": 5
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "name": "On Rob's own Giant, Rob's graveyard is counted: four cards and two milled, 5 minus 6, a -1/5",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Wastes",
+            "Smoke Giant"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Disturbing Conversion"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Smoke Relic",
+            "Smoke Relic",
+            "Smoke Relic",
+            "Smoke Relic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Disturbing Conversion",
+          "targets": [
+            {
+              "card": "Smoke Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Smoke Giant",
+            "power": -1,
+            "toughness": 5
+          }
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Flash: cast in Maya's upkeep; the Giant shrinks as her graveyard grows -- her Smoke Study, an instant gone to her graveyard, makes it 2/5",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Disturbing Conversion"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Smoke Giant"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Study"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 2,
+            "phase": "UPKEEP"
+          }
+        },
+        {
+          "pass": 1
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Disturbing Conversion",
+          "targets": [
+            {
+              "card": "Smoke Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 1,
+              "stats": {
+                "card": "Smoke Giant",
+                "power": 3,
+                "toughness": 5
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "cast": "Smoke Study",
+          "seat": 1
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "stats": {
+            "card": "Smoke Giant",
+            "power": 2,
+            "toughness": 5
+          }
+        }
+      ]
+    }
+  ]
+}

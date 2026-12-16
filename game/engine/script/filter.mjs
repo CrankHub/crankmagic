@@ -568,6 +568,13 @@ export function compileSelector(selector) {
         const defender = (state.combat?.attacks ?? []).find((attack) => attack.attacker === attacker)?.defender;
         if (defender === undefined || holder !== defender) return false;
       }
+      /* "The number of cards in its controller's graveyard" (Disturbing Conversion; ROB-636, CR 613.4c, 404.2): the player who
+         controls the permanent a layer-7 amount is counted for (`affected`, rules/layers.mjs), as it now is -- a card in a
+         graveyard its owner's (CR 108.4a). Counted for nothing, it is no one's. */
+      if (selector.controller === "its controller") {
+        const it = context.affected;
+        if (it === undefined || it === null || !state.objects[it] || holder !== controllerOf(state, it)) return false;
+      }
       /* A player itself, bound from a target ("exile target player's graveyard", script/bind.mjs). */
       if (Number.isInteger(selector.controller) && holder !== selector.controller) return false;
     }

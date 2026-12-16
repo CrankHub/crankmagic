@@ -1,0 +1,128 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Awaken the Honored Dead",
+    "oracleId": "5f694917-f434-4459-bc86-caf9ac1c80e7",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Saga"
+    ],
+    "manaCost": "{B}{G}{U}",
+    "colors": [
+      "B",
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "B",
+      "G",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy target nonland permanent.\nII — Mill three cards.\nIII — You may discard a card. When you do, return target creature or land card from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "saga",
+      "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)"
+    },
+    {
+      "kind": "triggered",
+      "text": "I — Destroy target nonland permanent.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 1
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "nonTypes": [
+            "Land"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "II — Mill three cards.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 2
+      },
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "III — You may discard a card. When you do, return target creature or land card from your graveyard to your hand.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 3
+      },
+      "effects": [
+        {
+          "effect": "discard",
+          "count": 1,
+          "remember": true
+        },
+        {
+          "effect": "immediateTrigger",
+          "text": "When you do, return target creature or land card from your graveyard to your hand.",
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          },
+          "targets": [
+            {
+              "anyOf": [
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "types": [
+                    "Land"
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "effect": "moveZone",
+              "targets": {
+                "target": 0
+              },
+              "to": "hand"
+            }
+          ]
+        }
+      ],
+      "optional": true
+    }
+  ]
+}

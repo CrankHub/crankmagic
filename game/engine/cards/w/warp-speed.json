@@ -1,0 +1,97 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Warp Speed",
+    "oracleId": "5a824931-2b65-42b1-8653-d4313a6693d2",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Lands you control enter untapped.\nWhen this enchantment enters, search your library for a basic land card or Planet card, reveal it, put it into your hand, then shuffle.\nStrange new worlds — {7}{U}{U}, Sacrifice this enchantment: Draw two cards. This ability costs {X} less to activate, where X is the number of differently named lands you control.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "rule": "lands-enter-untapped",
+      "affects": {
+        "what": "player",
+        "who": "you"
+      },
+      "text": "Lands you control enter untapped."
+    },
+    {
+      "kind": "triggered",
+      "text": "When this enchantment enters, search your library for a basic land card or Planet card, reveal it, put it into your hand, then shuffle.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "anyOf": [
+              {
+                "types": [
+                  "Land"
+                ],
+                "supertypes": [
+                  "Basic"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Planet"
+                ]
+              }
+            ]
+          },
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "Strange new worlds — {7}{U}{U}, Sacrifice this enchantment: Draw two cards. This ability costs {X} less to activate, where X is the number of differently named lands you control.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{7}{U}{U}"
+        },
+        {
+          "atom": "sacrifice",
+          "self": true
+        }
+      ],
+      "costLess": {
+        "differentNames": {
+          "what": "permanent",
+          "types": [
+            "Land"
+          ],
+          "controller": "you"
+        }
+      },
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

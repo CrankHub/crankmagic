@@ -1,0 +1,130 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Roar of Endless Song",
+    "oracleId": "a3570093-3c16-42e7-a83d-2ff611a891b5",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Saga"
+    ],
+    "manaCost": "{2}{G}{U}{R}",
+    "colors": [
+      "G",
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "G",
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Create a 5/5 green Elephant creature token.\nIII — Double the power and toughness of each creature you control until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "saga",
+      "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)"
+    },
+    {
+      "kind": "triggered",
+      "text": "I, II — Create a 5/5 green Elephant creature token.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 1
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Elephant",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Elephant"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 5,
+            "toughness": 5
+          }
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "I, II — Create a 5/5 green Elephant creature token.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 2
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Elephant",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Elephant"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 5,
+            "toughness": 5
+          }
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "III — Double the power and toughness of each creature you control until end of turn.",
+      "trigger": {
+        "on": "chapter",
+        "chapter": 3
+      },
+      "effects": [
+        {
+          "effect": "repeatFor",
+          "each": "creature",
+          "effects": [
+            {
+              "effect": "branch",
+              "if": {
+                "about": "that card",
+                "is": {
+                  "controller": "you"
+                }
+              },
+              "then": [
+                {
+                  "effect": "pump",
+                  "targets": "that card",
+                  "power": {
+                    "powerOf": "that card",
+                    "signed": true
+                  },
+                  "toughness": {
+                    "toughnessOf": "that card",
+                    "signed": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
