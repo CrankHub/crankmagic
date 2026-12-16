@@ -592,7 +592,12 @@ function matches(state, event, condition, sourceId, controller) {
     /* "When this creature exploits a creature" (CR 702.110; cards/index.mjs, `exploits`): a creature sacrificed for this
        creature's own exploit ability as it resolved (effects/asking.mjs, `exploitedBy`) -- another's, or its own, whose
        departure is read looking back (CR 603.10a; collectFrom). A sacrifice made any other way is not one. */
-    if (condition.exploits) return fields.sacrificed === true && fields.exploitedBy !== undefined && fields.exploitedBy === sourceId;
+    if (condition.exploits && condition.by === undefined) return fields.sacrificed === true && fields.exploitedBy !== undefined && fields.exploitedBy === sourceId;
+    /* "Whenever a creature you control exploits a nontoken creature" (Skull Skaab; ROB-636, CR 702.110a): any creature's exploit
+       ability -- its sacrifice made by that ability's controller, the creature's, so this ability's controller's -- itself
+       included, which looks back (CR 603.10a); the creature sacrificed as it last existed fitting `filter`. */
+    if (condition.exploits) return fields.sacrificed === true && fields.exploitedBy !== undefined && whoseIs(condition.by, fields.sacrificer, controller)
+      && (!condition.filter || matchesLastKnown(condition.filter, fields.leftBehind ?? {}, {controller, source: sourceId}));
     /* A sacrifice (effects/zones.mjs sacrificeOne): by whom, and not this one if it says "another". Asked here, where a
        permanent's own departure is read too, so a creature destroyed does not trigger "whenever you sacrifice". */
     if (condition.sacrificed) {

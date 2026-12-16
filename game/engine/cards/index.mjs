@@ -435,7 +435,10 @@ const TRIGGERS = {
      creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
      `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its
      own alone. */
-  exploits: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardChangeZone", exploits: true, who: "self"} : null),
+  exploits: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardChangeZone", exploits: true, who: "self"}
+    /* "Whenever a creature you control exploits a nontoken creature" (Skull Skaab; ROB-636, CR 702.110a): any exploit ability
+       whose sacrifice its controller makes (`by: "you"`), the creature sacrificed `filter`, as it last existed (CR 603.10a). */
+    : t.who === "any" && t.by === "you" ? {on: "GameEventCardChangeZone", exploits: true, who: "any", by: "you", ...(t.filter ? {filter: t.filter} : {})} : null),
   /* "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton; CR 701.3d,
      603.10a): this permanent attached to something and then not -- moved onto another, unattached by a cost or a state-based
      action (CR 704.5n), or itself gone from the battlefield, which looks back (rules/trigger.mjs) -- about what it was
