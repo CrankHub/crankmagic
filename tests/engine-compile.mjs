@@ -71,7 +71,9 @@ const handOf = (name) => scripts.find((s) => s.identity.name === name);
      caster controls (Repudiate // Replicate; its scenarios cast each half). Its lane c6 added two whose only target is an
      attacking or blocking creature (Elspeth's Smite, Helicarrier Strike; their scenarios cast them in combat), and its lane
      c8 two whose only target is a tapped creature, which a smoke game never has (Deadly Riposte; and Cut Short, whose other
-     choice is a planeswalker of which a loyalty ability was activated this turn); their scenarios cast each at one. Named,
+     choice is a planeswalker of which a loyalty ability was activated this turn); their scenarios cast each at one. Its lane
+     c9 one whose only target is a blue or red creature or planeswalker, which its smoke game never has (Terminal Criticism;
+     its scenarios cast it at one). Named,
      so a card that stops being played in its smoke game is found, not counted. */
   const unplayed = smoked.filter((r) => !r.played).map((r) => r.name).sort();
   eq(unplayed, ["Argivian Restoration", "Artifact Blast", "Assassinate", "Blue Elemental Blast", "Bright Reprisal",
@@ -79,7 +81,7 @@ const handOf = (name) => scripts.find((s) => s.identity.name === name);
     "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Helicarrier Strike", "Immolating Glare", "Increasing Vengeance", "Jaya's Immolating Inferno", "Keep Safe", "Kill Shot",
     "Mental Misstep", "Mirrodin Avenged", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
     "Rebuke", "Reconstruction", "Refurbish", "Repudiate // Replicate", "Return the Favor", "Ritual of Restoration", "Serra Avenger", "Silverstrike",
-    "Spell Snare", "Swift Response", "Take Vengeance", "Turn Aside", "Urza's Ruinous Blast", "Vengeance", "You Are Already Dead"], `and the other ${scripts.length - unplayed.length} of ${scripts.length} were actually played or cast in it`);
+    "Spell Snare", "Swift Response", "Take Vengeance", "Terminal Criticism", "Turn Aside", "Urza's Ruinous Blast", "Vengeance", "You Are Already Dead"], `and the other ${scripts.length - unplayed.length} of ${scripts.length} were actually played or cast in it`);
   /* Batch 30: a card aimed at its controller's own creature spell answers the Smoke Whelp its player casts first. */
   ok(smoked.find((r) => r.name === "Double Major")?.played === true, "Double Major (\"copy target creature spell you control\") is cast in its smoke game, at its player's own creature spell");
   /* A creature whose ACTIVATED ability copies its controller's spells is cast as any creature is: no spell of its own put on
