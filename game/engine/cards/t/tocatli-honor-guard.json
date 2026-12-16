@@ -1,0 +1,40 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Tocatli Honor Guard",
+    "oracleId": "ac946047-4933-4b55-a4eb-85abde1839bb",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Soldier"
+    ],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 1,
+    "toughness": 3
+  },
+  "oracleText": "Creatures entering don't cause abilities to trigger.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Creatures entering don't cause abilities to trigger.",
+      "rule": "entering-doesnt-trigger",
+      "affects": {
+        "what": "permanent"
+      },
+      "entering": {
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

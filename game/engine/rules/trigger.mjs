@@ -53,7 +53,7 @@
 import {conditionHolds, hasMostLife} from "../script/condition.mjs";
 import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
 import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
-import {playerStatics, ruleChanged} from "./statics.mjs";
+import {playerStatics} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf, deriving} from "./layers.mjs";
 import {chosenFor, CHOSEN_COLOR_LETTER} from "../script/chosen.mjs";
@@ -719,8 +719,21 @@ function triggersAgain(state, event, controller, sourceId, lastSeen = null, depa
 }
 /* "Permanents entering don't cause abilities of permanents your opponents control to trigger" (Elesh Norn, Mother of Machines),
    for a permanent that entered and is gone again in the same action: as it last existed (CR 603.10a). */
+/* "CREATURES entering don't cause abilities to trigger" (Tocatli Honor Guard; ROB-636, CR 603.2, 603.6d): `entering`, what must
+   have entered for the static to stop it -- read where it now is, or, gone again, as it last existed (CR 603.10a). Without it,
+   any permanent (Elesh Norn). */
+const enteringFits = (state, a, arrived, gone, context) => a.entering === undefined
+  || (gone ? matchesLastKnown(a.entering, gone, context) : state.objects[arrived]?.zone === "battlefield" && matchesSelector({what: "permanent", ...a.entering}, state, arrived, context));
 const enteringSuppressedGone = (state, gone) => state.zones.battlefield.some((holderId) => abilitiesOf(state, holderId).some((a) => a.kind === "static" && a.rule === "entering-doesnt-trigger"
-  && matchesLastKnown(a.affects ?? {}, gone, {controller: state.objects[holderId].controller, source: holderId})));
+  && matchesLastKnown(a.affects ?? {}, gone, {controller: state.objects[holderId].controller, source: holderId})
+  && enteringFits(state, a, gone.cardId, gone, {controller: state.objects[holderId].controller, source: holderId})));
+/* An arrival that a static stops from triggering this permanent's abilities (Elesh Norn: abilities of permanents its `affects`
+   names; Tocatli Honor Guard: what entered the creature its `entering` names), while the static's condition holds. */
+const enteringSuppressed = (state, id, arrived) => state.zones.battlefield.some((holderId) => abilitiesOf(state, holderId).some((a) => {
+  if (a.kind !== "static" || a.rule !== "entering-doesnt-trigger") return false;
+  const context = {controller: controllerOf(state, holderId), source: holderId};
+  return conditionHolds(state, a.condition, context) && matchesSelector(a.affects ?? {what: "permanent"}, state, id, context) && enteringFits(state, a, arrived, null, context);
+}));
 /* The event a trigger triggered on, as a `triggers-again` names it: something entering (what arrived, where it is now),
    dying (as it last was), or attacking. */
 /* "If a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability ... to trigger"
@@ -1012,7 +1025,7 @@ function collectFrom(state, events) {
           /* "Permanents entering don't cause abilities of permanents your opponents control to trigger" (Elesh Norn, Mother of
              Machines; CR 603.2, 603.6a): an arrival, and an ability of a permanent the static's `affects` names. */
           if (zone === "battlefield" && event.kind === "GameEventCardChangeZone" && event.data?.fields?.to?.zoneType === "Battlefield"
-            && ruleChanged(state, "entering-doesnt-trigger", id)) continue;
+            && enteringSuppressed(state, id, event.data.fields.enteredAs ?? event.data.fields.card?.cardId)) continue;
           if (zone === "cycled" && !(ability.trigger.cycled && ability.trigger.who === "self")) continue;
           if (zone === "discarded" && !(ability.trigger.discarded && ability.trigger.who === "self")) continue;
           if (zone === "cast" && !(ability.trigger.on === "GameEventSpellAbilityCast" && ability.trigger.who === "self")) continue;
