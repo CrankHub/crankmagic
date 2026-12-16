@@ -1,0 +1,37 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Stony Silence",
+    "oracleId": "12c63a45-7eb2-4262-b571-3358182f5610",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Activated abilities of artifacts can't be activated.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Activated abilities of artifacts can't be activated.",
+      "rule": "cant-activate",
+      "affects": {
+        "what": "player"
+      },
+      "of": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

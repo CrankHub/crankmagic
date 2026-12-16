@@ -431,6 +431,10 @@ const TRIGGERS = {
      creature tapped to pay a crew or saddle cost (rules/actions.mjs marks the tap `crewing`) -- about that Mount or Vehicle,
      "that card" (rules/trigger.mjs). Its own alone. */
   crews: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardTapped", crews: true, who: "self"} : null),
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): this Mount made
+     saddled by its saddle ability's effect (effects/permanents.mjs, effectUntil) -- `firstTime`, only its first this turn
+     (rules/trigger.mjs). Its own alone. */
+  "becomes saddled": (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardSaddled", who: "self", ...(t.firstTime === true ? {firstTime: true} : {})} : null),
   /* "When this creature exploits a creature" (Fell Stinger; CR 702.110): a creature sacrificed by the controller of this
      creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
      `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its

@@ -1933,14 +1933,17 @@ function abilityFunding(state, player, id, ability, X, aim, limit, costChoice = 
   if (!abilityTaps(state) || !ability) return [];
   const cost = costOf(state, player, ability, X, id) ?? [];
   const printed = cost.filter((a) => a?.atom === "mana");
-  if (printed.length !== 1 || cost.some((a) => a?.atom === "waterbend")) return [];
-  let bill = parseManaCost(printed[0].cost);
+  /* "Activated abilities cost {2} more to activate" (Suppression Field; CR 601.2f, 602.2b): the increase is mana to pay, so
+     tapped for as printed mana is -- on an ability that prints none ("{T}: ..." , a loyalty ability) too, as costPayment pays it. */
+  const more = abilityCostIncrease(state, player);
+  if (printed.length > 1 || (printed.length === 0 && more === 0) || cost.some((a) => a?.atom === "waterbend")) return [];
+  let bill = parseManaCost(printed.length ? printed[0].cost : "");
   /* Its X counted in, in a match that taps for one (`xTaps`), as an {X} spell's is. */
   if (bill.variable > 0) {
     if (!xTaps(state)) return [];
     bill = xCounted(bill, X ?? 0);
   }
-  bill.generic += abilityCostIncrease(state, player);
+  bill.generic += more;
   bill.generic -= Math.min(bill.generic, Math.max(0, abilityLess(state, player, id, ability, aim)));
   const busy = new Set([id, costChoice?.tap, ...(costChoice?.tapAll ?? []), ...(costChoice?.crew ?? [])].filter((v) => v !== undefined));
   const units = tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !busy.has(u.id));
@@ -2684,7 +2687,9 @@ function abilityOffers(state, player, id, ability) {
     /* Not from the pool, but by tapping for it (`abilityTaps`): the rest of its cost payable as it is, and its mana by untapped
        sources -- one offer, the sources tapped as it is activated, which ones asked when more than one way taps. */
     const rest = !plain && !bends && abilityTaps(state) ? (costOf(state, player, ability, X ?? 0, id) ?? []).filter((a) => a?.atom !== "mana") : null;
-    const tapsFor = rest !== null && costPayment(state, player, id, rest, X ?? 0, 0) !== null && abilityFunding(state, player, id, ability, X ?? 0, aim, 1).length > 0;
+    /* The rest asked without the increase (CR 601.2f): that is mana, tapped for with the printed mana (abilityFunding), never owed
+       from an empty pool here (Suppression Field). */
+    const tapsFor = rest !== null && costPayment(state, player, id, rest, X ?? 0, abilityCostIncrease(state, player)) !== null && abilityFunding(state, player, id, ability, X ?? 0, aim, 1).length > 0;
     if (!plain && !bends && !tapsFor) continue;
     /* A sacrifice of X (Chatterfang): the X of this offer, as a number of permanents. */
     const printedAtom = sacrificeAtom(ability.cost), atom = printedAtom?.count === "X" ? {...printedAtom, count: sacrificeCount(printedAtom, X)} : printedAtom;
