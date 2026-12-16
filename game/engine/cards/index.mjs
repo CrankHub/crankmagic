@@ -1926,8 +1926,9 @@ export function compileScript(script) {
          (CR 701.40a) -- and "look at ... and exile them face down" (`look`) only beside it. */
       if (effect.effect === "moveZone" && effect.faceDown !== undefined && !(effect.faceDown === true && effect.to === "exile"))
         problems.push("moveZone: faceDown is true, into exile (to: \"exile\"); face down onto the battlefield is manifest");
-      if (effect.effect === "moveZone" && effect.look !== undefined && !(effect.look === true && effect.faceDown === true))
-        problems.push("moveZone: look is true, beside faceDown: the cards looked at, then exiled face down");
+      /* Or a target player looks (Vulcan Mind-Meld; ROB-636): `look: {target: n}`. */
+      if (effect.effect === "moveZone" && effect.look !== undefined && !((effect.look === true || Number.isInteger(effect.look?.target)) && effect.faceDown === true))
+        problems.push("moveZone: look is true, or a target player {target: n}, beside faceDown: the cards looked at, then exiled face down");
       /* "Return ... to the battlefield with a finality counter on it" (Excava, the Risen Past): onto the battlefield only, each
          kind of counter a whole number, 1 or more (effects/zones.mjs, moveOne's `counters`). */
       /* Or that it is exiled with ("exile it ... with a stash counter on it", Tinybones, Bauble Burglar; effects/zones.mjs). */

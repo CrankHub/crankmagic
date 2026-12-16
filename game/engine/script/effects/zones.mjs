@@ -469,7 +469,7 @@ export function moveZone(state, params, context, rng = null) {
       ...(params.withCounters ? {counters: params.withCounters} : {}), ...(to === "battlefield" && together.length ? {notOnto: together} : {}),
       /* An Aura put there attached to what the effect names (`attachedTo`, bound as a target is; moveOne's `onto`). */
       ...(to === "battlefield" && Array.isArray(params.attachedTo) ? {onto: params.attachedTo} : {}),
-      ...(params.faceDown === true ? {faceDown: true, lookers: params.look === true ? [context.controller] : []} : {})});
+      ...(params.faceDown === true ? {faceDown: true, lookers: lookersOf(params.look, context)} : {})});
     for (const moved of objectsAfterMove(state, firstMoved)) {
     if (before && moved === firstMoved && moved !== null && state.objects[moved]?.zone === (params.sacrifice === true ? "graveyard" : to)) movedWas.push(before);
     /* What it is now, for `remember`: what it became -- or, exiled and returned at once, the permanent that came back
@@ -659,6 +659,11 @@ export function mayPlay(state, params, context) {
     until: params.until ?? "end-of-turn", madeOnTurn: state.turn, sourceController: player});
   return [];
 }
+
+/* Who looked at the cards a face-down exile moves, and may go on looking (CR 406.3): this effect's controller (`look: true`), a
+   target player bound to theirs ("target opponent looks at the top card of your library, then exiles it face down", Vulcan
+   Mind-Meld; ROB-636; script/bind.mjs), or nobody. */
+const lookersOf = (look, context) => (look === true ? [context.controller] : Number.isInteger(look) && look >= 0 ? [look] : []);
 
 export function moveZoneAll(state, params, context, rng = null) {
   const events = [];
