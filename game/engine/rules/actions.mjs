@@ -2734,6 +2734,9 @@ function abilityOffers(state, player, id, ability) {
       /* "Return two lands you control to their owner's hand" (Multani, Yavimaya's Avatar; card load 1128 W2-S03; CR 602.2b):
          each set of `count` of them, one offer each, as "sacrifice two" is; fewer, and it can't be activated (CR 118.3). */
       : back ? discardSets(yoursFitting(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))
+      /* "Discard your hand" (Reverberating Summons; ROB-636, CR 701.9a, 602.2b): every card in it, one offer -- an empty hand
+         discarded too, the cost paid with nothing (CR 118.3 asks only that it can be done; discarding no cards is). */
+      : toss?.all === true ? [{discard: cardsIn(state, "hand", player).filter((c) => c !== id)}]
       /* "Discard a creature card" (Fauna Shaman): only a card its selector describes. */
       : toss ? discardSets(cardsIn(state, "hand", player).filter((c) => c !== id && (!toss.selector || compileSelector({...toss.selector, what: "card", zone: "hand"})(state, c, {controller: player, source: id}))),
         toss.count ?? 1).map((d) => ({discard: d}))
