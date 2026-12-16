@@ -51,7 +51,7 @@
  */
 
 import {conditionHolds, hasMostLife} from "../script/condition.mjs";
-import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
+import {pushAbility, becameTarget, crimeCommitted, dilemmaFaced} from "./stack.mjs";
 import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
 import {playerStatics} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
@@ -221,6 +221,11 @@ function subjects(state, event, condition, sourceId, controller) {
   if (condition.on === "GameEventCrimeCommitted") {
     const criminal = fields.player?.playerId;
     return whoseIs(condition.criminal ?? "you", criminal, controller) ? [{player: criminal}] : [];
+  }
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636, CR 700.2a): who chose the modes (rules/stack.mjs). */
+  if (condition.on === "GameEventDilemmaFaced") {
+    const chooser = fields.player?.playerId;
+    return whoseIs(condition.chooser ?? "you", chooser, controller) ? [{player: chooser}] : [];
   }
   /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance; CR 701.6a, 603.2): a spell --
      not an ability (CR 701.6b) -- countered by an effect of one `by` controls: only a counter names who countered it
@@ -1623,13 +1628,15 @@ export function resolveTriggerTargets(state, awaiting, indices, rng = null) {
     entry.script = {...rest, ...modalScript(modal, option.modes)};
     entry.modes = [...option.modes];
   }
+  /* Its modes chosen as it is put on the stack (CR 603.3c): a dilemma faced (Melkotian Adjudicator; ROB-636). */
+  const faced = dilemmaFaced(state, entry);
   entry.targets = structuredClone(option.targets);
   /* Its counted targets, if it has any, picked next. */
-  if (entry.targets.some(isChoosing) && askCounted(state, entry)) return [];
+  if (entry.targets.some(isChoosing) && askCounted(state, entry)) return faced;
   entry.stage = "waiting";
   askTriggerTargets(state);
   /* What it is aimed at becomes its target (ward, CR 702.21a); and aimed at an opponent or what is theirs, a crime (CR 700.13). */
-  return [...becameTarget(state, entry), ...crimeCommitted(state, entry)];
+  return [...faced, ...becameTarget(state, entry), ...crimeCommitted(state, entry)];
 }
 
 function putOnStack(state, triggers) {

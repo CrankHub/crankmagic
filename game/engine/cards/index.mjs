@@ -360,6 +360,8 @@ const TRIGGERS = {
   /* "Whenever you commit a crime" (Bandit's Haul; CR 700.13): a spell, an activated ability or a triggered ability of
      `criminal`'s -- you, opponent or any -- aimed at an opponent of theirs or what is that opponent's (rules/stack.mjs). */
   "crime committed": (t) => ({on: "GameEventCrimeCommitted", criminal: t.criminal ?? "you"}),
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636, CR 700.2a): modes you choose for a spell or ability. */
+  "dilemma faced": (t) => ((t.chooser ?? "you") === "you" ? {on: "GameEventDilemmaFaced", chooser: "you"} : null),
   /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance, Lullmage Mentor; CR 701.6a,
      603.2): a spell -- a copy too (CR 707.10) -- countered by the effect of a spell or ability `by` you control (rules/
      trigger.mjs). An opponent's counter is not yours; only "you" is built. */
