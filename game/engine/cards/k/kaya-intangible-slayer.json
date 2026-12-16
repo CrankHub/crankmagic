@@ -1,0 +1,167 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Kaya, Intangible Slayer",
+    "oracleId": "9260ae3d-59bf-4e46-a13e-930754c3f0d2",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Kaya"
+    ],
+    "manaCost": "{3}{W}{W}{B}{B}",
+    "colors": [
+      "B",
+      "W"
+    ],
+    "colorIdentity": [
+      "B",
+      "W"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 6
+  },
+  "oracleText": "Hexproof\n+2: Each opponent loses 3 life and you gain 3 life.\n0: You draw two cards. Then each opponent may scry 1.\n−3: Exile target creature or enchantment. If it wasn't an Aura, create a token that's a copy of it, except it's a 1/1 white Spirit creature with flying in addition to its other types.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "hexproof",
+      "text": "Hexproof"
+    },
+    {
+      "kind": "activated",
+      "text": "+2: Each opponent loses 3 life and you gain 3 life.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "loseLife",
+          "amount": 3,
+          "who": "opponent"
+        },
+        {
+          "effect": "gainLife",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "0: You draw two cards. Then each opponent may scry 1.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 2
+        },
+        {
+          "effect": "repeatFor",
+          "each": "opponent",
+          "effects": [
+            {
+              "effect": "modal",
+              "chooser": "that player",
+              "title": "You may scry 1.",
+              "modes": [
+                {
+                  "text": "Scry 1",
+                  "effects": [
+                    {
+                      "effect": "scry",
+                      "count": 1,
+                      "chooser": "that player"
+                    }
+                  ]
+                },
+                {
+                  "text": "Don't",
+                  "effects": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Exile target creature or enchantment. If it wasn't an Aura, create a token that's a copy of it, except it's a 1/1 white Spirit creature with flying in addition to its other types.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Enchantment"
+              ]
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "exile",
+          "remember": true
+        },
+        {
+          "effect": "copyPermanent",
+          "targets": "remembered",
+          "condition": {
+            "about": "remembered",
+            "is": {
+              "nonSubtypes": [
+                "Aura"
+              ]
+            }
+          },
+          "except": {
+            "setPower": 1,
+            "setToughness": 1,
+            "setColors": [
+              "W"
+            ],
+            "addTypes": [
+              "Creature"
+            ],
+            "addSubtypes": [
+              "Spirit"
+            ],
+            "addKeywords": [
+              "Flying"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

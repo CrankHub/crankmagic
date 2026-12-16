@@ -126,11 +126,15 @@ export const scry = {
     /* "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
        the Mind Sculptor's +2; CR 701.22a is scry of your own library, this the same choice of another's): `who` the player
        whose library, bound from the target; its controller still the one who looks and chooses. */
-    const [owner] = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
+    /* "Then each opponent may scry 1" (Kaya, Intangible Slayer; CR 701.22a): a scry by another player -- `chooser`, bound to
+       them ("that player", a repetition's; script/bind.mjs) -- of their own library, their choice, and their scry to "whenever
+       you scry" (finishScry). */
+    const scrier = Number.isInteger(params.chooser) ? params.chooser : context.controller;
+    const [owner] = params.who === undefined ? [scrier] : playersFor(state, params.who, context.controller);
     if (owner === undefined) return false;
     const looked = cardsIn(state, "library", owner).slice(0, params.count ?? 1);
     if (looked.length === 0) return false;
-    state.awaiting = {kind: "effect-choice", effect: "scry", player: context.controller, ...(owner !== context.controller ? {owner} : {}), cards: looked, step: "bottom", count: looked.length};
+    state.awaiting = {kind: "effect-choice", effect: "scry", player: scrier, ...(owner !== scrier ? {owner} : {}), cards: looked, step: "bottom", count: looked.length};
     return true;
   },
 
