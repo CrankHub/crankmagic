@@ -107,6 +107,8 @@ function printed(state, id) {
    the card compiler refuses it (cards/index.mjs). */
 export const LAYER_AFFECTS_KEYS = Object.freeze(["anyOf", "what", "ids", "types", "subtypes", "supertypes", "controller", "token", "another", "self", "attachedBy", "colors", "colorless", "countersAtLeast", "tapped", "counters",
   "keywords", "hasDealtDamage", "hasDealtCombatDamage", "attacking", "zone", "modified", "nonTypes", "nonSubtypes", "continued", "nonSupertypes", "commander",
+  /* "Creatures you control with mana value 3 or less get +1/+0" (Hero of the Dunes; CR 202.3): a number at most. */
+  "manaValue",
   /* "Commander creatures you OWN have ..." (Agent of the Iron Throne, a Background; Rob's lists P2). */
   "owner",
   /* "Other transformed permanents you control have trample and ward {2}" (Gargantuan Slabhorn; CR 701.27a, 712.14a). */
@@ -212,6 +214,13 @@ function affects(state, effect, current, sourceController) {
   /* "Attacking creatures you control get +1/+0" (Goblin Oriflamme): in this combat's attacks, declared or put onto the
      battlefield attacking (CR 508.4) -- read off the combat, which no layer changes; over at the end of combat (CR 511.3). */
   if (rule.attacking === true && !(state.combat?.attacks ?? []).some((attack) => attack.attacker === current.id)) return false;
+  /* "Creatures you control with mana value 3 or less get +1/+0" (Hero of the Dunes; ROB-636 c13): its mana value, from its mana
+     cost (CR 202.3; a transformed permanent's its front face's, valueCostOf, as script/filter.mjs reads it) -- `max`, a number,
+     as the selector grammar says it. A permanent's X is 0 (CR 202.3e). */
+  if (rule.manaValue !== undefined) {
+    const cost = valueCostOf(state.objects[current.id]);
+    if ((cost ? manaValue(parseManaCost(cost)) : 0) > rule.manaValue.max) return false;
+  }
   /* "Creatures you control with toxic have lifelink" (Skrelv's Hive): its keywords as the derivation has them so far -- an
      effect that gives or takes the keyword is one this depends on (CR 613.8a; dependsOn asks, and orders them). */
   if (rule.keywords && !rule.keywords.every((word) => (current.keywords ?? []).includes(word))) return false;

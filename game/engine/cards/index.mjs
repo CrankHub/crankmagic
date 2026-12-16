@@ -2420,6 +2420,10 @@ export function compileScript(script) {
     /* "Attacking creatures you control" (rules/layers.mjs): attacking, never "not attacking", which the layers do not read. */
     if (ability.kind === "static" && ability.layer !== undefined && ability.affects?.attacking !== undefined && ability.affects.attacking !== true)
       problems.push(`${ability.text}: a layer static's affects says attacking: true, or nothing of attacking`);
+    /* "With mana value 3 or less" (Hero of the Dunes; rules/layers.mjs): a number at most, and nothing else the layers read. */
+    if (ability.kind === "static" && ability.layer !== undefined && ability.affects?.manaValue !== undefined
+      && (Object.keys(ability.affects.manaValue).join() !== "max" || !Number.isInteger(ability.affects.manaValue.max)))
+      problems.push(`${ability.text}: a layer static's affects says manaValue as {max: a number}`);
     /* Escape given ("each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus
        exile three other cards from your graveyard", Underworld Breach): to the cards `affects` describes (the schema asks
        for it), its cost the cards to exile. */

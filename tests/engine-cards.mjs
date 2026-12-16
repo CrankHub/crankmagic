@@ -187,6 +187,12 @@ const files = loadCardScenarios();
     /dies \(opponent\)/, "a death named some other way than this, another or any is refused by name");
   problem(base([{kind: "triggered", text: "Whenever another creature enters, gain 1.", trigger: {on: "enters", who: "another", filter: {kind: "creature"}},
     effects: [{effect: "gainLife", amount: 1}]}], ["Creature"]), /no key "kind"/, "an arrival filter the selector grammar refuses");
+  /* "Creatures you control with mana value 3 or less get +1/+0" (Hero of the Dunes; ROB-636 c13): the layers read a mana value
+     at most, and a layer static that says it another way is refused, never read as no limit at all. */
+  const anthem = (manaValue) => base([{kind: "static", text: "Creatures you control get +1/+0.", layer: 7, sublayer: "c",
+    affects: {what: "permanent", types: ["Creature"], controller: "you", manaValue}, apply: {power: 1, toughness: 0}}], ["Enchantment"]);
+  eq(compileScript(anthem({max: 3})).problems, [], "a layer static's affects may say manaValue {max: 3}");
+  problem(anthem({min: 3}), /manaValue as \{max: a number\}/, "and is refused manaValue {min: 3}, which the layers do not read");
   /* Batch 7 built a mana ability that sacrifices another permanent (Skirk Prospector, Ashnod's Altar): it compiles, the
      sacrifice its own choice. The rules wave's RW-2 built one whose cost discards a card (Skirge Familiar; ROB-611); one that
      discards two is still refused. */
