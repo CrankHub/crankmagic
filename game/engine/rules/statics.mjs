@@ -172,6 +172,10 @@ export const STATIC_RULES = Object.freeze({
   /** "You may cast this spell as though it had flash if it targets a commander" (Timely Ward; library load L2): the card's own,
       `targeting` what one of its targets must be, its targets then chosen as it is offered. rules/actions.mjs, flashAims. */
   "flash-if-targets": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash if you behold a Dragon as an additional cost to cast it" (Molten Exhale;
+      CR 601.2b, 701.4a): the card's own, `selector` what it beholds (and `count`, one if unsaid), beheld only by a cast at a
+      time only it allows. rules/actions.mjs, flashIfBehold. */
+  "flash-if-behold": "rules/actions.mjs",
   /** "You may cast this spell as though it had flash if you pay {2} more to cast it" (Harbinger of the Tides; card load 1128
       W1-S02; CR 601.3, 601.2f): the card's own, `amount` the mana added, paid only by a cast at a time only it allows.
       rules/actions.mjs, flashForMore. */

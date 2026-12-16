@@ -2553,6 +2553,10 @@ export function compileScript(script) {
      as it is offered, so none counted, and no modes. */
   if (abilities.some((a) => a.kind === "static" && a.rule === "flash-if-targets") && (!spell || spell.modal || !(spell.targets ?? []).length || spell.targets.some(countedTarget)))
     problems.push("a spell with flash for what it targets has targets chosen as it is offered: none counted, and no modes");
+  /* "As though it had flash if you behold a Dragon" (Molten Exhale; rules/actions.mjs, flashIfBehold): a spell's one behold, so
+     not one that beholds as an additional cost besides. */
+  if (abilities.some((a) => a.kind === "static" && a.rule === "flash-if-behold") && (spell?.additionalCost ?? []).some((a) => a?.atom === "behold"))
+    problems.push("a spell with flash if it beholds beholds nothing else as it is cast");
   /* Escalate's (CR 702.120a), on a spell whose modes are chosen as it is cast, "choose one or more": its cost once for each mode
      beyond the first, as many as the spell allows (rules/actions.mjs, additionalVariants and withModes). */
   const oneOrMore = Boolean(spell?.modal) && (spell.modal.choose ?? 1) === 1 && (spell.modal.upTo ?? 1) > 1;

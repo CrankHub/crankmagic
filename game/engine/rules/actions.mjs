@@ -632,7 +632,7 @@ function flashbackTapped(state, player, action, tap, forWhat = "for its flashbac
 const beholdAtom = (atoms) => (atoms ?? []).find((a) => a?.atom === "behold");
 /* The behold of the cast an offer takes: its flashback cost's, or its additional cost's, a choice's looked into. */
 const beholdOf = (state, player, action) => (action.flashback ? beholdAtom(flashbackCost(state, player, action.objectId)?.extra)
-  : additionalAtom(state.objects[action.objectId]?.spell?.additionalCost, "behold"));
+  : additionalAtom(state.objects[action.objectId]?.spell?.additionalCost, "behold") ?? flashIfBehold(state.objects[action.objectId]));
 /* A card's splice ability onto a subtype (CR 702.47a; Desperate Ritual), compiled by cards/index.mjs as a static ability of the
    card in its owner's hand: `{rule: "splice", onto, mana}`, or undefined. */
 function spliceOnto(object, onto) {
@@ -998,6 +998,12 @@ const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).som
    time only that permission allows, never at a time the card could be cast anyway. Null when it has none. */
 const flashForMore = (object) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-for-more")?.amount ?? null;
 const flashIfTargets = (object) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-if-targets")?.targeting ?? null;
+/* "You may cast this spell as though it had flash if you behold a Dragon as an additional cost to cast it" (Molten Exhale;
+   CR 601.2b, 701.4a): the behold atom that buys the flash, or null. */
+const flashIfBehold = (object) => {
+  const ability = (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-if-behold");
+  return ability ? {atom: "behold", count: ability.count ?? 1, selector: ability.selector} : null;
+};
 const flashAims = (state, spell, context, targeting) => targetChoices(state, spell?.targets ?? [], context)
   .filter((aim) => aim.flat().some((t) => t?.kind === "object" && matchesSelector({...targeting, what: "permanent"}, state, t.id, context)));
 /* "AS AN ADDITIONAL COST TO CAST THIS SPELL, PAY X LIFE" (Toxic Deluge, wave 4b; CR 601.2b, 107.3a): X announced as it is
@@ -2207,6 +2213,9 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   const flashIf = timely ? null : flashIfTargets(object);
   /* Or as though it had flash for more mana (Harbinger of the Tides; flashForMore): every cast then pays it, below. */
   const flashMore = timely ? null : flashForMore(object);
+  /* Or as though it had flash if it beholds besides (Molten Exhale; flashIfBehold): every cast then beholds, below. */
+  const flashBehold = timely ? null : flashIfBehold(object);
+  if (!flashBehold)
   if (!timely && !sneaking && !flashIf && !flashMore) return actions;
   const tax = from === "command" ? commanderTax(state, player, id) : 0;
   /* Derive free-cast grants only after timing rejects spells that cannot be cast now. */
@@ -2243,6 +2252,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
   if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
+  if (flashBehold) variants = variants.map((v) => ({...v, atoms: [...v.atoms, flashBehold]}));
   /* HARMONIZE (Roamer's Routine): the cast from the graveyard for its cost, and for each untapped creature its caster controls that
      has power, the cast that taps it to take that power off the cost's generic mana (`{-N}`, castCost; CR 601.2f). Which creature
      is the caster's choice, so each is an offer of its own, as a sacrifice's are -- never one taken for them. */
@@ -2896,7 +2906,10 @@ function idle(state, player, actions, stack = false) {
     if (alternativeCosts(state, player, id).some((way) => ((way.paidFor === "warp" && object.zone === "hand" && timelyHere) || way.sneak === true)
       && manaValue(parseManaCost(way.mana)) <= mana)) return true;
     /* Or as though it had flash for more (Harbinger of the Tides; flashForMore): something to do when the mana pays that too. */
-    const slow = sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow;
+    /* Or as though it had flash if it beholds (Molten Exhale; flashIfBehold): not slow while there is that to behold. */
+    const beholdsFor = flashIfBehold(object);
+    const slow = sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow
+      && !(beholdsFor && beholdChoices(state, player, id, beholdsFor).length >= beholdsFor.count);
     const more = slow && flashForMore(object) ? manaValue(parseManaCost(flashForMore(object))) : 0;
     if (!object.manaCost || (slow && !flashForMore(object))) return false;
     const tax = object.zone === "command" ? commanderTax(state, player, id) : 0;
