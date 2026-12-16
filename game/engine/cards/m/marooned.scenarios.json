@@ -561,6 +561,106 @@
       ]
     },
     {
+      "name": "Only beam me up: sneak still returns the Marooned Bear -- Leonardo sneaked in for {W}, the unblocked Bear back to Rob's hand (the {3} out of reach, so nothing asked)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Plains",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Marooned",
+            "Leonardo, Big Brother"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Marooned",
+          "targets": [
+            {
+              "card": "Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "attack": [
+            "Bear"
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "COMBAT_DECLARE_BLOCKERS"
+          }
+        },
+        {
+          "tap": "Plains"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Leonardo, Big Brother"
+              },
+              "count": 1,
+              "costs": [
+                [
+                  "Bear"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "cast": "Leonardo, Big Brother",
+          "alternative": 0,
+          "return": "Bear"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Marooned"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Leonardo, Big Brother",
+          "is": true
+        }
+      ]
+    },
+    {
       "name": "From untapped lands with an empty pool: cast for {U}, and the {3} paid from the untapped Wastes",
       "setup": [
         {
