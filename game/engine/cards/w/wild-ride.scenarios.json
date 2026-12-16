@@ -788,6 +788,114 @@
       "abilityTaps": true,
       "hybridTaps": true,
       "flashbackTaps": true
+    },
+    {
+      "name": "From untapped lands: a harmonize the mana creature it taps would have to help pay is not offered -- three lands and the Elf can't pay {3}{R}; tapping the Ogre, {1}{R}, can",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Wastes",
+            "Wastes",
+            "Smoke Elf",
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Wild Ride"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Wild Ride"
+              },
+              "count": 2,
+              "costs": [
+                [
+                  "Ogre"
+                ],
+                [
+                  "Ogre"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "cast": "Wild Ride",
+          "harmonize": "Ogre",
+          "targets": [
+            {
+              "card": "Smoke Elf"
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "options": [
+                  "Mountain, Wastes",
+                  "Mountain, Smoke Elf"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Mountain, Wastes"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Smoke Elf",
+            "power": 4,
+            "toughness": 1
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Ogre",
+          "is": true
+        },
+        {
+          "seat": 0,
+          "tapped": "Smoke Elf",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "zone": "exile",
+          "cards": [
+            "Wild Ride"
+          ]
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true
     }
   ]
 }
