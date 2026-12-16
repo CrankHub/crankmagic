@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
-# ROB-636 lane c12 (Tier C): one break per rule its cards needed, each caught by their scenarios in tests/engine-cards.mjs.
+# ROB-636 lane c12 (Tier C): one break per rule its cards needed, each caught by their scenarios in tests/engine-cards.mjs
+# or by tests/engine-compile.mjs.
 # Those Old Scientists: a line break inside reminder text breaks no paragraph (CR 113.2c, 207.2a; cards/compile.mjs linesOf).
 # Shady Informant, Undercover Crocodelf: disguise's face-down cast (CR 702.168a) and turning a face-down permanent face up
 # (CR 116.2b, 702.168d, 701.40b) tapped for from untapped sources, as a cast or an ability that taps for itself is.
@@ -7,7 +8,9 @@
 # Frozen in Ice: "can't become untapped" (cant-untap; CR 101.2, 701.26b), in an untap and as an untap cost (CR 118.3).
 # Disturbing Conversion: a count of "its controller's" cards, the permanent a layer-7 amount is counted for (CR 613.4c).
 # Reverberating Summons: "Discard your hand" as an activated ability's cost (CR 701.9a, 602.2b).
-SUITES = ['tests/engine-cards.mjs']
+# The reminder-text break is caught by tests/engine-compile.mjs (every hand definition passes fidelity), not by the
+# scenarios: Those Old Scientists' definition is what it was, only the check that reads it against the oracle changed.
+SUITES = ['tests/engine-cards.mjs', 'tests/engine-compile.mjs']
 COMPILE = 'game/engine/cards/compile.mjs'
 A = 'game/engine/rules/actions.mjs'
 S = 'game/engine/rules/statics.mjs'
