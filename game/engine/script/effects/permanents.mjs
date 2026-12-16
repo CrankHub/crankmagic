@@ -17,7 +17,7 @@
  * true` and nothing else here treats it specially.
  */
 
-import {addObject, transformObject, rememberExileLooker, COPY_KEYS} from "../../state/index.mjs";
+import {addObject, transformObject, rememberExileLooker, COPY_KEYS, recordUse, usesThisTurn} from "../../state/index.mjs";
 import {selectMatching, compileSelector} from "../filter.mjs";
 import {bindEffect, rememberNow, countThisWay} from "../bind.mjs";
 import {amountOf} from "../amount.mjs";
@@ -1017,6 +1017,14 @@ export function effectUntil(state, params, context) {
     ...(whileHere ? {source: context.source} : {}),
     sourceController: context.controller,
   });
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): saddle's effect
+     making a Mount saddled is an event, each time -- counted this turn on that object (recordUse), `time` the count, read by
+     its trigger (cards/index.mjs `becomes saddled`, rules/trigger.mjs). */
+  if (params.rule === "saddled" && Array.isArray(params.targets))
+    return params.targets.filter((id) => state.objects[id]?.zone === "battlefield").map((id) => {
+      recordUse(state, id, "saddled");
+      return event("GameEventCardSaddled", state, {card: cardRef(state, id), time: usesThisTurn(state, id, "saddled")});
+    });
   return [];
 }
 

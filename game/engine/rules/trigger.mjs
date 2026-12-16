@@ -413,6 +413,10 @@ function subjects(state, event, condition, sourceId, controller) {
   /* "When this creature becomes monstrous" (CR 701.37b): this permanent given that designation (effects/attributes.mjs). */
   /* "When you exert it" (Glorybringer; CR 701.43a): this permanent, exerted -- about it and the player who exerted it. */
   if (condition.on === "GameEventCardExerted") return fields.card?.cardId === sourceId ? [{card: sourceId, player: fields.player?.playerId}] : [];
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): this Mount made
+     saddled -- with `firstTime`, the first time this turn (the event's `time`, effects/permanents.mjs). */
+  if (condition.on === "GameEventCardSaddled")
+    return fields.card?.cardId === sourceId && (condition.firstTime !== true || fields.time === 1) ? [{card: sourceId}] : [];
   /* "Whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; CR 701.3d): this one moved off what it
      was attached to (`from`), about that permanent -- "sacrifice that permanent". Its own departure is read below, looking back. */
   if (condition.on === "GameEventCardAttachment" && condition.unattached)
