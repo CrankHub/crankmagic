@@ -11,7 +11,7 @@
   "cards": 3238,
   "defined": 2180,
   "provisional": 0,
-  "everyRule": 2977
+  "everyRule": 2978
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -4555,8 +4555,8 @@
      "forge": "Blight",
      "top": 1,
      "all": 6,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "effect",

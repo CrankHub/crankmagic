@@ -286,6 +286,7 @@ export function dealDamage(state, params, context) {
         amount: proposal.amount, combat: false, infect,
       }));
     } else if (state.objects[toCard]) {
+      healOther(state, proposal);
       /* EXCESS DAMAGE (CR 120.4a): "if excess damage was dealt to that permanent this way" (Violent Echoes) -- past lethal
          to a creature (its damage marked counted; from deathtouch, anything past 1, 702.2c), past its loyalty to a
          planeswalker, the greater for one that is both -- read before it is dealt, and kept for the effects after it. */
@@ -354,6 +355,22 @@ function damageAllCall(state, params, context) {
 export function damageAll(state, params, context) {
   const [deal, from] = damageAllCall(state, params, context);
   return dealDamage(state, deal, from);
+}
+
+/**
+ * DAMAGE THAT HEALS THE REST (Wolverine, Fierce Fighter; CR 614.1a, 120.6): a damage event a replacement marked `healOther`
+ * removes the damage already marked on the permanent it is dealt to, as it is dealt -- what was marked before this event,
+ * never what this event's own hits marked: all of a combat damage step's damage is dealt at once (CR 510.2, its `batch`), so
+ * the second of two blockers' hits heals nothing the first marked.
+ */
+export function healOther(state, proposal) {
+  const object = proposal.healOther === true && proposal.toCard !== undefined && proposal.toCard !== null ? state.objects[proposal.toCard] : null;
+  if (!object) return;
+  if (proposal.batch !== undefined) {
+    if (object.healBatch === proposal.batch) return;
+    object.healBatch = proposal.batch;
+  }
+  object.damage = 0;
 }
 
 /**

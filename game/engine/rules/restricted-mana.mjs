@@ -55,7 +55,7 @@ import {spend, addMana, MANA_KEYS} from "./mana.mjs";
 import {lastKnown, controllerOf} from "./layers.mjs";
 
 /** The keys a mana ability's `spendOnly` may carry. */
-export const SPEND_ONLY_KEYS = Object.freeze(["spell", "ability", "abilitySource", "uncounterable"]);
+export const SPEND_ONLY_KEYS = Object.freeze(["spell", "ability", "abilitySource", "equipAbility", "uncounterable"]);
 
 const restricted = (state, player) => state.players[player].restrictedMana ?? [];
 
@@ -65,7 +65,7 @@ export function addRestricted(state, player, mana, spendOnly, source, untilTurn 
   const list = (state.players[player].restrictedMana ??= []);
   for (const [key, n] of Object.entries(mana)) for (let i = 0; i < n; i += 1)
     list.push({key, source, ...(only.spell ? {spell: only.spell} : {}), ...(only.ability ? {ability: only.ability} : {}),
-      ...(only.abilitySource ? {abilitySource: only.abilitySource} : {}), ...(only.uncounterable === true ? {uncounterable: true} : {}),
+      ...(only.abilitySource ? {abilitySource: only.abilitySource} : {}), ...(only.equipAbility === true ? {equipAbility: true} : {}), ...(only.uncounterable === true ? {uncounterable: true} : {}),
       /* Kept as this turn's steps and phases end (Klauth, Unrivaled Ancient; ROB-604): the turn it lasts (lastingRestricted). */
       ...(Number.isInteger(untilTurn) ? {untilTurn} : {})});
 }
@@ -89,7 +89,9 @@ export function lastingRestricted(player, turn) {
 function admits(state, player, entry, use) {
   const context = {controller: player, source: entry.source};
   if (use.spell !== undefined) return Boolean(entry.spell) && compileSelector({...entry.spell, what: "card", zone: state.objects[use.spell]?.zone})(state, use.spell, context);
-  if (use.ability !== undefined) return (Boolean(entry.ability) && compileSelector({...entry.ability, what: "permanent"})(state, use.ability, context))
+  /* By `equipAbility`, an equip ability, whatever it is of: "or activate equip abilities" (Ronin, Shadow Stalker; CR 106.6,
+     702.6a) -- the use says it is one (rules/actions.mjs, abilityUse). */
+  if (use.ability !== undefined) return (entry.equipAbility === true && use.equip === true) || (Boolean(entry.ability) && compileSelector({...entry.ability, what: "permanent"})(state, use.ability, context))
     || (Boolean(entry.abilitySource) && compileSelector({...entry.abilitySource, what: "card", zone: state.objects[use.ability]?.zone})(state, use.ability, context));
   return false;
 }

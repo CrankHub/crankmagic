@@ -73,14 +73,15 @@ const handOf = (name) => scripts.find((s) => s.identity.name === name);
      c8 two whose only target is a tapped creature, which a smoke game never has (Deadly Riposte; and Cut Short, whose other
      choice is a planeswalker of which a loyalty ability was activated this turn); their scenarios cast each at one. Its lane
      c9 one whose only target is a blue or red creature or planeswalker, which its smoke game never has (Terminal Criticism;
-     its scenarios cast it at one); and c13 one whose only target is an activated ability on the stack, which a smoke game
+     its scenarios cast it at one); c11 one more whose only target is an attacking or blocking creature (Osseous Exhale; its
+     scenarios cast it in combat); and c13 one whose only target is an activated ability on the stack, which a smoke game
      never has (Squelch; its scenarios cast it at one, and not at a triggered ability). Named,
      so a card that stops being played in its smoke game is found, not counted. */
   const unplayed = smoked.filter((r) => !r.played).map((r) => r.name).sort();
   eq(unplayed, ["Argivian Restoration", "Artifact Blast", "Assassinate", "Blue Elemental Blast", "Bright Reprisal",
     "Cloud's Limit Break", "Condemn", "Cut Short", "Deadly Riposte", "Death Stroke", "Devout Decree", "Elspeth's Smite", "Eriette's Lullaby", "Explosive Derailment",
     "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Helicarrier Strike", "Immolating Glare", "Increasing Vengeance", "Jaya's Immolating Inferno", "Keep Safe", "Kill Shot",
-    "Mental Misstep", "Mirrodin Avenged", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
+    "Mental Misstep", "Mirrodin Avenged", "Osseous Exhale", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
     "Rebuke", "Reconstruction", "Refurbish", "Repudiate // Replicate", "Return the Favor", "Ritual of Restoration", "Serra Avenger", "Silverstrike",
     "Spell Snare", "Squelch", "Swift Response", "Take Vengeance", "Terminal Criticism", "Turn Aside", "Urza's Ruinous Blast", "Vengeance", "You Are Already Dead"], `and the other ${scripts.length - unplayed.length} of ${scripts.length} were actually played or cast in it`);
   /* Batch 30: a card aimed at its controller's own creature spell answers the Smoke Whelp its player casts first. */
