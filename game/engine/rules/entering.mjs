@@ -256,6 +256,12 @@ export function resolveEnteringChoice(state, awaiting, indices) {
       for (const extra of awaiting.copy?.except?.entersWithCounters ?? [])
         if (matchesSelector({...(extra.if ?? {}), what: "permanent"}, state, awaiting.objectId, {controller: object.controller, source: awaiting.objectId}))
           counters[extra.counter] = (counters[extra.counter] ?? 0) + extra.count;
+      /* "If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent
+         has on it" (Dominion Saboteur; CR 707.9a, 614.1c): `except.copiedCounters`, the counters on the permanent copied, as it
+         is now -- counters are never copiable values (CR 707.2), so only this exception brings them. */
+      if (awaiting.copy?.except?.copiedCounters === true)
+        for (const [counter, count] of Object.entries(state.objects[option.copyOf]?.counters ?? {}))
+          if (count > 0) counters[counter] = (counters[counter] ?? 0) + count;
       /* Put on it as it enters (CR 122.6), by its controller (122.6a): "twice that many instead" sees them, but not its own
          replacement (614.12; enteringCountersPlaced) -- and said, as an entering counter is (enteredWith), with who put them:
          "whenever a +1/+1 counter is put on" sees them too, and "whenever you put" (Exemplar of Light). */
