@@ -413,12 +413,16 @@ function lifeOwed(state, player, action) {
   const object = state.objects[action.objectId];
   return (action.extraLife ?? 0) + lifeIncrease(state, player, action.objectId, action.targets) + (lifeXAtom(object?.spell?.additionalCost) ? action.x ?? 0 : 0);
 }
+/* What an ability's mana is spent on (rules/restricted-mana.mjs): the permanent or the source it is of -- and, an equip ability,
+   that it is one: "Spend this mana only to cast Equipment spells or activate equip abilities" (Ronin, Shadow Stalker; CR 106.6,
+   702.6a -- an equip ability is a kind of activated ability, not a kind of source, so it is the ability that is asked after). */
+const abilityUse = (id, ability) => ({ability: id, ...(ability?.equip === true ? {equip: true} : {})});
 /* The ways the pool pays an ability taken with `payWays`: its mana, as costPayment reckons it. */
 function abilityPayments(state, player, action) {
   const object = state.objects[action.objectId];
   const ability = chosenFor(abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId), object);
-  const found = ability ? costPayment(state, player, action.objectId, costOf(state, player, ability, action.x ?? 0, action.objectId), action.x ?? 0, abilityLess(state, player, action.objectId, ability, action.targets), undefined, bentFor(action)) : null;
-  return found?.owed ? paymentOptions(poolFor(state, player, {ability: action.objectId}), found.owed.cost, found.owed.options, PAY_CHOICES) : [];
+  const found = ability ? costPayment(state, player, action.objectId, costOf(state, player, ability, action.x ?? 0, action.objectId), action.x ?? 0, abilityLess(state, player, action.objectId, ability, action.targets), undefined, bentFor(action), ability) : null;
+  return found?.owed ? paymentOptions(poolFor(state, player, abilityUse(action.objectId, ability)), found.owed.cost, found.owed.options, PAY_CHOICES) : [];
 }
 
 export function castCostChoice(state, awaiting) {
@@ -1265,13 +1269,14 @@ function discardSets(cards, count) {
 
 /* `taps`: how many artifacts and creatures its waterbend cost is paid with (CR 701.67a) -- never more than that cost's generic
    mana, nor than is left to pay, or it is not paid at all. */
-function costPayment(state, player, id, cost, x = 0, less = 0, key = undefined, taps = 0) {
+/* `ability`: the ability paid for, when the mana it may spend asks which -- "activate equip abilities" (abilityUse). */
+function costPayment(state, player, id, cost, x = 0, less = 0, key = undefined, taps = 0, ability = undefined) {
   const object = state.objects[id];
   let mana = null, life = 0, owed = null;
   /* The pool's one way to pay this mana, or the way `key` names (X8b); more than one way and none named, and the ability is
      offered all the same, its way asked once it is taken (`owed`, the mana and how it is asked of the pool). */
   const pay = (bill, options) => {
-    const pool = poolFor(state, player, {ability: id});
+    const pool = poolFor(state, player, abilityUse(id, ability));
     const one = chosenPayment(pool, bill, options, key);
     if (one) return one;
     if ((key === undefined || key === null) && canPay(pool, bill, options)) { owed = {cost: bill, options}; return null; }
@@ -1357,7 +1362,7 @@ function waterbendRange(state, player, id, ability, x, less) {
   if (!atom) return null;
   const payable = [];
   for (let k = 0; k <= Math.min(waterbenders(state, player).length, parseManaCost(atom.cost).generic); k += 1)
-    if (costPayment(state, player, id, ability.cost, x, less, undefined, k)) payable.push(k);
+    if (costPayment(state, player, id, ability.cost, x, less, undefined, k, ability)) payable.push(k);
   return payable.length ? {least: payable[0], most: payable.at(-1)} : null;
 }
 /* How many a waterbend offer taps, as its player picked them; none for any other. */
@@ -1519,7 +1524,7 @@ function abilityXValues(state, player, ability, id) {
   if (discardX) return Array.from({length: cardsIn(state, "hand", player).filter((c) => c !== id).length + 1}, (_, n) => n);
   const atom = (ability.cost ?? []).find((a) => a?.atom === "mana");
   if (!atom) return [null];
-  const pool = poolFor(state, player, {ability: id}), printed = parseManaCost(atom.cost), fromPool = xValues(pool, printed);
+  const pool = poolFor(state, player, abilityUse(id, ability)), printed = parseManaCost(atom.cost), fromPool = xValues(pool, printed);
   /* And each X the pool and the untapped sources pay together (`abilityTaps` with `xTaps`; ROB-441: Shark Typhoon's cycling
      {X}{1}{U}, Kessig Wolf Run's {X}{R}{G}), as an {X} spell's are: each its own offer, its sources tapped as it is activated. */
   if (printed.variable === 0 || !abilityTaps(state) || !xTaps(state)) return fromPool;
@@ -2689,7 +2694,7 @@ function abilityOffers(state, player, id, ability) {
   const actions = [];
   /* Its targets first, when its cost reads them (abilityAims): each way to choose them costed, and offered, on its own. */
   for (const X of abilityXValues(state, player, ability, id)) for (const aim of abilityAims(state, ability, {controller: player, source: id, ...(X !== null ? {x: X} : {})})) {
-    const plain = costPayment(state, player, id, costOf(state, player, ability, X ?? 0, id), X ?? 0, abilityLess(state, player, id, ability, aim));
+    const plain = costPayment(state, player, id, costOf(state, player, ability, X ?? 0, id), X ?? 0, abilityLess(state, player, id, ability, aim), undefined, 0, ability);
     /* Waterbend (CR 701.67a): beside the pool's payment, one offer that taps artifacts and creatures for part of it, when
        some may be -- which ones, and the mana for the rest, asked once it is taken. */
     const bends = (waterbendRange(state, player, id, ability, X ?? 0, abilityLess(state, player, id, ability, aim))?.most ?? 0) > 0;
@@ -2733,7 +2738,7 @@ function abilityOffers(state, player, id, ability) {
     /* What rider mana it spends, when it must spend some (rules/restricted-mana.mjs, riderChoices). Not a waterbend offer's:
        its mana is known only once the permanents it taps are picked, so the rest is paid as anything but a spell is, the
        plain mana first and the rider mana after (spendFor). */
-    for (const riders of (payment.payWays || payment.waterbend || payment.autoTap ? null : riderChoices(state, player, {ability: id}, payment.mana?.mana ?? {})) ?? [undefined])
+    for (const riders of (payment.payWays || payment.waterbend || payment.autoTap ? null : riderChoices(state, player, abilityUse(id, ability), payment.mana?.mana ?? {})) ?? [undefined])
       actions.push(...withModesOrTargets(state, {kind: "activate", objectId: id, abilityId: ability.id, label: object.card, text: ability.text,
         ...(payment.waterbend ? {payment: null, waterbend: true} : payment.autoTap ? {payment: null, autoTap: true} : offeredPayment(payment)), ...(X !== null ? {x: X} : {}), ...ridersOffer(state, riders),
         /* A loyalty ability says its loyalty cost (CR 606.4), for a pilot to weigh. */
@@ -3894,7 +3899,7 @@ function performOffered(state, player, action, during) {
     }
     /* Recomputed, as a cast's payment is: the pool may have moved since the offer. */
     /* With the way its player chose (`payWith`, X8b), when the pool pays it more than one way. */
-    const payment = costPayment(state, player, action.objectId, costOf(state, player, ability, action.x ?? 0, action.objectId), action.x ?? 0, abilityLess(state, player, action.objectId, ability, action.targets), action.payWith ?? tappedWay, bentFor(action));
+    const payment = costPayment(state, player, action.objectId, costOf(state, player, ability, action.x ?? 0, action.objectId), action.x ?? 0, abilityLess(state, player, action.objectId, ability, action.targets), action.payWith ?? tappedWay, bentFor(action), ability);
     if (!payment || payment.payWays || !withinLimit(state, action.objectId, ability)) throw new Error(`${object.card}'s ability cannot be paid for now`);
     /* The artifacts and creatures its waterbend cost taps, as its player picked them (waterbendPicked). */
     const bent = action.waterbend === true ? waterbendPicked(state, player, action) : [];
@@ -3945,7 +3950,7 @@ function performOffered(state, player, action, during) {
     if (ability.equip === true) state.players[player].equips = {turn: state.turn, count: equipsThisTurn(state, player) + 1};
     /* The mana, once: its own atom's, or what an increase added to a cost that printed none (costPayment). */
     const payMana = () => {
-      spendFor(state, player, {ability: action.objectId}, payment.mana.mana, action.riders ?? null);
+      spendFor(state, player, abilityUse(action.objectId, ability), payment.mana.mana, action.riders ?? null);
       if (payment.mana.life > 0) changeLife(state, player, -payment.mana.life, events);
     };
     if (payment.mana && !(ability.cost ?? []).some((a) => a.atom === "mana" || a.atom === "waterbend")) payMana();
