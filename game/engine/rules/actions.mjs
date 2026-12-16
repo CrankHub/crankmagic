@@ -449,6 +449,15 @@ function costChoice(state, awaiting) {
     return {id: `choose-cost:${action.objectId}${action.kind === "activate" ? `:${action.abilityId}` : ""}`, title: `${name}: which mana pays for it`,
       mode: "one", min: 1, max: 1, cost: "pool", options};
   }
+  /* Turned face up tapped for (faceUpTapPlans), more than one way: which sources, asked as an ability's are. */
+  if (action.kind === "turn-face-up" && action.autoTap === true && action.tapPlan === undefined) {
+    const options = faceUpTapPlans(state, player, action, TAP_CHOICES).map((plan, index) => ({index, label: planWords(state, plan), taps: plan.taps, payment: plan.payment}));
+    for (const option of options) {
+      const alike = options.filter((o) => o.label === option.label);
+      if (alike.length > 1) alike.forEach((o, k) => { o.label = `${o.label} (${k + 1})`; });
+    }
+    return {id: `choose-cost:${action.objectId}:face-up`, title: `${state.objects[action.objectId]?.faceDownCard?.card ?? "That permanent"}: what to tap to turn it face up`, mode: "one", min: 1, max: 1, cost: "mana", options};
+  }
   /* Tapped for it (`abilityTaps`), more than one way: which sources -- as a cast is asked, below. */
   if (action.kind === "activate" && action.autoTap === true && action.tapPlan === undefined) {
     const options = abilityTapPlans(state, player, action, TAP_CHOICES).map((plan, index) => ({index, label: planWords(state, plan), taps: plan.taps, payment: plan.payment}));
@@ -588,7 +597,8 @@ export function resolveCastCost(state, awaiting, indices, amounts = null) {
   /* The ways to tap, read as the question read them: as the card is cast (asCast) -- an Adventure as itself (CR 715.3a), so
      mana in the pool that would pay the creature but not its Adventure (Smaug, the Great Calamity's Spew Flame) is not read
      as paying it, which would leave no way to tap. */
-  const way = choice.cost === "mana" ? (awaiting.action.kind === "activate" ? abilityTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)
+  const way = choice.cost === "mana" ? (awaiting.action.kind === "turn-face-up" ? faceUpTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)
+    : awaiting.action.kind === "activate" ? abilityTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)
     : asCast(state, awaiting.action, () => castTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)))[picked[0]] : null;
   const action = {...structuredClone(awaiting.action), ...(choice.cost === "pool" ? {payWith: choice.options[picked[0]].key, ...(choice.options[picked[0]].riders ? {payRiders: choice.options[picked[0]].riders} : {})} : way ? {tapPlan: way.key} : choice.cost === "tap" ? {flashbackTap: ids}
     : choice.cost === "flashbackSacrifice" ? {flashbackSacrifice: ids} : choice.cost === "delve" ? {delveExile: ids} : choice.cost === "convoke" ? {convokeTap: ids} : choice.cost === "waterbend" ? {waterbendTap: ids} : choice.cost === "tapAny" ? {tapChosen: ids} : choice.cost === "sacrificeAny" ? {sacrificeChosen: ids} : choice.cost === "behold" ? {beheld: ids} : choice.cost === "exileOthers" ? {othersExiled: ids} : choice.cost === "sacrifice" ? {sacrificeSet: ids} : choice.cost === "escalate" ? {escalateTapped: ids}
@@ -1956,7 +1966,10 @@ function abilityTapPlans(state, player, action, limit = 2) {
    cost, rather than tapped by hand first. The one alternative cost tapped for: the way, or null. */
 /* And beam me up's (Federation Resupply, card load 1128 W2-S07): mana and a creature returned, from the graveyard -- tapped for as
    sneak's is, so it is offered from untapped lands. */
-const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true;
+/* And disguise's (CR 702.168a, 601.2g-h; ROB-636, found loading Shady Informant): face down for {3}, which its caster's untapped
+   sources are tapped for as the cast is made, as for its mana cost -- it was offered only once the pool held {3}, so a player with
+   the lands untapped and an empty pool was offered the card's own cast alone. */
+const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true || w.disguise === true;
 const sneakWay = (state, player, action) => (action.alternative === undefined ? null
   : alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative && tappedWay(w)) ?? null);
 /* And a graveyard card cast by a sneak way there (Ninja Teen's level 3; alternativeCosts, `fromGraveyard`): tapped for as a card a
@@ -2057,7 +2070,9 @@ export function castTapPlans(state, player, action, limit = 2) {
   const tax = action.from === "command" ? commanderTax(state, player, action.objectId) : 0;
   /* An Adventure's cost, cast as one (CR 715.3a); a sneak cast's, its sneak cost's mana (CR 702.190a, 118.9). */
   /* A flashback cast's, its flashback cost's mana instead of the mana cost (CR 702.34a; `flashbackTaps`, ROB-630). */
-  const instead = action.flashback === true ? flashbackCost(state, player, action.objectId)?.mana ?? null : sneakWay(state, player, action)?.mana ?? null;
+  /* A disguise cast's, the {3} it is cast face down for (CR 702.168a; tappedWay). */
+  const instead = action.flashback === true ? flashbackCost(state, player, action.objectId)?.mana ?? null
+    : action.disguise === true ? DISGUISE_WAY.mana : sneakWay(state, player, action)?.mana ?? null;
   const {cost, x} = asCast(state, action, () => castCost(state, player, action.objectId, tax, false, instead, action.extraMana ?? "", action.targets, action.x));
   /* Its X, in a match that taps for one (`xTaps`): counted in, as the offer priced it. */
   const xs = xTaps(state) && cost.variable > 0 ? xCounted(cost, action.x ?? 0) : cost;
@@ -2439,13 +2454,26 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
 /* AND FOR ITS DISGUISE COST (CR 702.168d): a face-down permanent whose card has disguise, any time its controller has
    priority -- `disguise`, that cost paid. One cast face down with disguise is turned face up that way alone; a manifested one
    either way (CR 701.40b). */
-function faceUpCost(state, player, id, disguise = false) {
+function faceUpMana(state, id, disguise = false) {
   if (state.objects[id].merged?.some(p => p.faceDown && (p.physical.types ?? []).some(t => t === "Instant" || t === "Sorcery"))) return null;
   const real = state.objects[id].faceDownCard;
-  const cost = disguise ? disguiseOf(real)?.cost.find((a) => a.atom === "mana")?.cost ?? null
-    : state.objects[id].disguised !== true && (real.types ?? []).includes("Creature") ? real.manaCost : null;
+  return (disguise ? disguiseOf(real)?.cost.find((a) => a.atom === "mana")?.cost ?? null
+    : state.objects[id].disguised !== true && (real.types ?? []).includes("Creature") ? real.manaCost : null) || null;
+}
+function faceUpCost(state, player, id, disguise = false) {
+  const cost = faceUpMana(state, id, disguise);
   if (!cost) return null;
   return automaticPayment({...state.players[player].manaPool}, parseManaCost(cost), {life: state.players[player].life, x: 0});
+}
+/* TAPPED FOR (`abilityTaps`; ROB-636, found loading Shady Informant and Undercover Crocodelf): the cost of turning it face up is
+   paid as an activated ability's is (CR 116.2b, 702.168d, 701.40b; 601.2g-h): its controller's untapped sources tapped for it as
+   the action is taken, as for an ability that taps for itself -- it was offered only once the pool already held the cost, so a
+   player with the lands untapped and an empty pool was not offered it at all. Its X is 0 (CR 107.3), so none is counted in. */
+function faceUpTapPlans(state, player, action, limit = 2) {
+  if (!abilityTaps(state)) return [];
+  const cost = faceUpMana(state, action.objectId, action.disguise === true);
+  if (!cost) return [];
+  return fundingPlans(state, player, action.objectId, xCounted(parseManaCost(cost), 0), limit, undefined, payableLife(state, player));
 }
 function faceUpOffers(state, player) {
   const offers = [];
@@ -2453,7 +2481,9 @@ function faceUpOffers(state, player) {
     if (state.objects[id].faceDown !== true || characteristicsOf(state, id).controller !== player) continue;
     for (const disguise of [false, true]) {
       const payment = faceUpCost(state, player, id, disguise);
-      if (payment) offers.push({kind: "turn-face-up", objectId: id, label: state.objects[id].faceDownCard.card, text: "Turn face up", payment, ...(disguise ? {disguise: true} : {})});
+      const base = {kind: "turn-face-up", objectId: id, label: state.objects[id].faceDownCard.card, text: "Turn face up", ...(disguise ? {disguise: true} : {})};
+      if (payment) offers.push({...base, payment});
+      else if (faceUpTapPlans(state, player, base, 1).length) offers.push({...base, autoTap: true});
     }
   }
   return offers;
@@ -3377,6 +3407,11 @@ function performOffered(state, player, action, during) {
       state.awaiting = {kind: "choose-cost", player, action: structuredClone(action)};
       return [];
     }
+    /* TURNED FACE UP TAPPED FOR (faceUpTapPlans), more than one way: which sources, asked the same way. */
+    if (action.kind === "turn-face-up" && action.autoTap === true && action.tapPlan === undefined && faceUpTapPlans(state, player, action, 2).length > 1) {
+      state.awaiting = {kind: "choose-cost", player, action: structuredClone(action)};
+      return [];
+    }
     /* AN ABILITY THAT TAPS FOR ITSELF (`abilityTaps`), more than one way: which sources, asked the same way. */
     if (action.kind === "activate" && action.autoTap === true && action.tapPlan === undefined && abilityTapPlans(state, player, action, 2).length > 1) {
       state.awaiting = {kind: "choose-cost", player, action: structuredClone(action)};
@@ -4108,8 +4143,18 @@ function performOffered(state, player, action, during) {
      player receives priority afterward (CR 116.3; applyAction). */
   if (action.kind === "turn-face-up") {
     const events = [];
+    /* Tapped for (faceUpTapPlans): the way picked, or the one there is -- each source's mana ability activated, as an ability
+       that taps for itself has them (CR 602.2b, 601.2g), before the cost is paid from the pool. */
+    if (action.autoTap === true) {
+      const ways = faceUpTapPlans(state, player, action, TAP_CHOICES);
+      const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
+      if (!tapped) throw new Error(`${state.objects[action.objectId].faceDownCard.card} cannot be tapped for that way now`);
+      const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
+      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...units.get(tap.id).via[tap.color]}));
+    }
     /* Recomputed, as a cast's payment is: what pays it, now. */
     const payment = faceUpCost(state, player, action.objectId, action.disguise === true);
+    if (!payment) throw new Error(`${state.objects[action.objectId].faceDownCard.card} cannot be turned face up now`);
     spend(state.players[player].manaPool, payment.mana);
     if (payment.life > 0) changeLife(state, player, -payment.life, events);
     turnFaceUp(state, action.objectId);
