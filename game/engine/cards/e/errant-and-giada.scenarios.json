@@ -33,7 +33,7 @@
         "Flying"
       ]
     },
-    "Snap": {
+    "Quick Snap": {
       "types": [
         "Instant"
       ],
@@ -239,7 +239,7 @@
     {
       "name": "An instant has no flash keyword: not cast from the top",
       "library": [
-        "Snap"
+        "Quick Snap"
       ],
       "setup": [
         {
@@ -257,7 +257,7 @@
             {
               "offers": {
                 "kind": "cast",
-                "card": "Snap"
+                "card": "Quick Snap"
               },
               "count": 0
             }
@@ -269,7 +269,7 @@
           "seat": 0,
           "zone": "library",
           "cards": [
-            "Snap"
+            "Quick Snap"
           ]
         }
       ],

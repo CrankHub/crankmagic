@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 212 tokens. */
+ * the second face of a two-sided token). 213 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -155,6 +155,7 @@ export const TOKEN_ART = Object.freeze({
   "Powerstone|Artifact|Powerstone||||": {"scryfallId":"d45fe4b6-aeaf-4f84-b660-c7b482ed8512","oracleId":"91da73fe-d028-43d7-bf75-f7ef30b45664"},
   "Primo, the Indivisible|Creature|Fractal|GU|0|0|": {"scryfallId":"c990db6b-e1f2-4802-b8b1-80a8b768be0e","oracleId":"19d20151-ecb4-4627-aa80-3086ad77b4a5"},
   "Rabbit|Creature|Rabbit|W|1|1|": {"scryfallId":"63ae4f9c-ad6e-4d6a-89f1-653916bf5373","oracleId":"fee35fc4-a5b5-4c2c-8c6a-62dad166ea72"},
+  "Rat|Creature|Rat|B|1|1|": {"scryfallId":"3b69ac36-617d-4e55-a625-0e6f0d0dfbd3","oracleId":"7c753b68-b519-43ba-9c58-4902f4850626"},
   "Rebel|Creature|Rebel|R|2|2|": {"scryfallId":"6afbbdad-aeed-428a-b840-c33f59a18d0b","oracleId":"a10bb51d-a921-4f22-bb2f-677aedd2a062"},
   "Replicated Ring|Artifact|||||": {"scryfallId":"092bc98e-cca1-4d8e-bcde-074621280fed","oracleId":"23ee9957-a9b7-4c2e-8bf6-95e89a0dac7d"},
   "Rhino Warrior|Creature|Rhino Warrior|G|4|4|": {"scryfallId":"8f4188d4-a371-49be-ad33-ad87801ba99d","oracleId":"b21d35b6-1250-4716-bc65-817f875caf64"},

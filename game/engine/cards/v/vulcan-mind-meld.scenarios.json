@@ -44,7 +44,7 @@
       "power": 5,
       "toughness": 5
     },
-    "Omen": {
+    "Little Omen": {
       "types": [
         "Sorcery"
       ],
@@ -300,8 +300,8 @@
           "zone": "hand",
           "cards": [
             "Vulcan Mind-Meld",
-            "Omen",
-            "Omen"
+            "Little Omen",
+            "Little Omen"
           ]
         },
         {
@@ -314,13 +314,13 @@
       ],
       "steps": [
         {
-          "cast": "Omen"
+          "cast": "Little Omen"
         },
         {
           "resolve": true
         },
         {
-          "cast": "Omen"
+          "cast": "Little Omen"
         },
         {
           "resolve": true
@@ -427,8 +427,8 @@
           "cards": [
             "Balm",
             "Vulcan Mind-Meld",
-            "Omen",
-            "Omen"
+            "Little Omen",
+            "Little Omen"
           ]
         }
       ]

@@ -16,7 +16,7 @@
       "power": 3,
       "toughness": 3
     },
-    "Omen": {
+    "Little Omen": {
       "types": [
         "Instant"
       ],
@@ -117,7 +117,7 @@
           "zone": "hand",
           "cards": [
             "Thunder Salvo",
-            "Omen"
+            "Little Omen"
           ]
         },
         {
@@ -130,7 +130,7 @@
       ],
       "steps": [
         {
-          "cast": "Omen"
+          "cast": "Little Omen"
         },
         {
           "resolve": true
@@ -180,8 +180,8 @@
           "zone": "hand",
           "cards": [
             "Thunder Salvo",
-            "Omen",
-            "Omen"
+            "Little Omen",
+            "Little Omen"
           ]
         },
         {
@@ -194,13 +194,13 @@
       ],
       "steps": [
         {
-          "cast": "Omen"
+          "cast": "Little Omen"
         },
         {
           "resolve": true
         },
         {
-          "cast": "Omen"
+          "cast": "Little Omen"
         },
         {
           "resolve": true
@@ -250,7 +250,7 @@
           "zone": "hand",
           "cards": [
             "Thunder Salvo",
-            "Omen"
+            "Little Omen"
           ]
         },
         {
@@ -264,7 +264,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Omen"
+            "Little Omen"
           ]
         }
       ],
@@ -276,7 +276,7 @@
           }
         },
         {
-          "cast": "Omen",
+          "cast": "Little Omen",
           "seat": 1
         },
         {
@@ -286,7 +286,7 @@
           "pass": 1
         },
         {
-          "cast": "Omen",
+          "cast": "Little Omen",
           "seat": 0
         },
         {

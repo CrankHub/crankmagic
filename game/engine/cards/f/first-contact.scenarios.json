@@ -16,7 +16,7 @@
       "power": 2,
       "toughness": 2
     },
-    "Omen": {
+    "Little Omen": {
       "types": [
         "Instant"
       ],
@@ -39,7 +39,7 @@
       "name": "His first spell this game: four milled, the Bear put into his hand (never the instant), and 2 life",
       "library": [
         "Bear",
-        "Omen",
+        "Little Omen",
         "Forest",
         "Wastes",
         "Bear"
@@ -107,7 +107,7 @@
           "seat": 0,
           "zone": "graveyard",
           "cards": [
-            "Omen",
+            "Little Omen",
             "Forest",
             "Wastes",
             "First Contact"
@@ -128,7 +128,7 @@
       "name": "Another spell cast before it this game, two turns back: no life",
       "library": [
         "Bear",
-        "Omen",
+        "Little Omen",
         "Forest",
         "Wastes"
       ],
@@ -146,13 +146,13 @@
           "zone": "hand",
           "cards": [
             "First Contact",
-            "Omen"
+            "Little Omen"
           ]
         }
       ],
       "steps": [
         {
-          "cast": "Omen"
+          "cast": "Little Omen"
         },
         {
           "resolve": true
@@ -221,7 +221,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Omen"
+            "Little Omen"
           ]
         }
       ],
@@ -233,7 +233,7 @@
           }
         },
         {
-          "cast": "Omen",
+          "cast": "Little Omen",
           "seat": 1
         },
         {
