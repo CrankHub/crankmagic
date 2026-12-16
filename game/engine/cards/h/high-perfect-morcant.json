@@ -1,0 +1,101 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "High Perfect Morcant",
+    "oracleId": "dd27c5fa-4355-4e5c-8219-b74cfe209da0",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Noble"
+    ],
+    "manaCost": "{2}{B}{G}",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "colorIdentity": [
+      "B",
+      "G"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "Whenever High Perfect Morcant or another Elf you control enters, each opponent blights 1. (They each put a -1/-1 counter on a creature they control.)\nTap three untapped Elves you control: Proliferate. Activate only as a sorcery. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever High Perfect Morcant or another Elf you control enters, each opponent blights 1. (They each put a -1/-1 counter on a creature they control.)",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "controller": "you",
+          "anyOf": [
+            {
+              "self": true
+            },
+            {
+              "subtypes": [
+                "Elf"
+              ]
+            }
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "repeatFor",
+          "each": "opponent",
+          "effects": [
+            {
+              "effect": "chooseCard",
+              "who": "that player",
+              "zone": "battlefield",
+              "selector": {
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you"
+              },
+              "to": "stay",
+              "remember": true
+            },
+            {
+              "effect": "putCounter",
+              "targets": "remembered",
+              "counter": "-1/-1",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "Tap three untapped Elves you control: Proliferate. Activate only as a sorcery. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "count": 3,
+          "selector": {
+            "subtypes": [
+              "Elf"
+            ]
+          }
+        }
+      ],
+      "timing": "sorcery",
+      "effects": [
+        {
+          "effect": "proliferate"
+        }
+      ]
+    }
+  ]
+}
