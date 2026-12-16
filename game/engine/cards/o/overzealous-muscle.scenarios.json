@@ -16,7 +16,7 @@
         "Bear"
       ]
     },
-    "Zap": {
+    "Pinprick": {
       "types": [
         "Instant"
       ],
@@ -24,7 +24,7 @@
       "colors": [],
       "spell": {
         "id": "s",
-        "text": "Zap deals 1 damage to any target.",
+        "text": "Pinprick deals 1 damage to any target.",
         "targets": [
           {
             "anyOf": [
@@ -57,7 +57,7 @@
   },
   "scenarios": [
     {
-      "name": "From untapped lands with an empty pool: offered for {4}{B}; then Rob's Zap at Maya is a crime on his turn, and it gains indestructible until end of turn",
+      "name": "From untapped lands with an empty pool: offered for {4}{B}; then Rob's Pinprick at Maya is a crime on his turn, and it gains indestructible until end of turn",
       "pooledTaps": true,
       "xTaps": true,
       "phyrexianTaps": true,
@@ -83,7 +83,7 @@
           "zone": "hand",
           "cards": [
             "Overzealous Muscle",
-            "Zap"
+            "Pinprick"
           ]
         }
       ],
@@ -106,7 +106,7 @@
           "resolve": true
         },
         {
-          "cast": "Zap",
+          "cast": "Pinprick",
           "targets": [
             {
               "player": 1
@@ -163,7 +163,7 @@
       ]
     },
     {
-      "name": "Not a crime: Rob's Zap at his own Bear triggers nothing",
+      "name": "Not a crime: Rob's Pinprick at his own Bear triggers nothing",
       "setup": [
         {
           "seat": 0,
@@ -177,13 +177,13 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Zap"
+            "Pinprick"
           ]
         }
       ],
       "steps": [
         {
-          "cast": "Zap",
+          "cast": "Pinprick",
           "targets": [
             {
               "card": "Bear"
@@ -230,7 +230,7 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Zap"
+            "Pinprick"
           ]
         }
       ],
@@ -245,7 +245,7 @@
           "pass": 1
         },
         {
-          "cast": "Zap",
+          "cast": "Pinprick",
           "seat": 0,
           "targets": [
             {
