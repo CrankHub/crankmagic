@@ -63,7 +63,8 @@
  *   {scriedOrSurveilledThisTurn: who}    the times that player scried or surveilled this turn
  *   {spellsCastThisTurn: who, filter?}   that player's spells cast this turn, as each was cast; "an opponent", the most
  *                                        any one opponent cast; `another: true` ("you" only), this spell's own cast left out
- *   {spellsCastThisGame: who, named}     that player's spells of a name cast this game
+ *   {spellsCastThisGame: who, named}     that player's spells of a name cast this game; with no name, every spell they
+ *                                        have cast this game (First Contact)
  *   {playersDealtNoncombatDamage: "opponent"|"any"}  the players noncombat damage reached this turn
  *   {lifeLostThisTurn: "opponents"}      the life every opponent lost this turn, together
  *   {creaturesAttackedWithThisTurn: "you"}  the creatures that player declared as attackers this turn, each once (Minas Tirith)
@@ -197,7 +198,8 @@ export function amountProblems(value) {
   if ("creaturesDiedThisTurn" in value && !["you", "that player", "any"].includes(value.creaturesDiedThisTurn)) problems.push('creaturesDiedThisTurn is "you", "that player" or "any"');
   if ("playersDealtNoncombatDamage" in value && !["opponent", "any"].includes(value.playersDealtNoncombatDamage)) problems.push('playersDealtNoncombatDamage is "opponent" or "any"');
   /* Spells cast this game are kept by name, and counted by it ("another spell named Approach of the Second Sun"). */
-  if ("spellsCastThisGame" in value && !(typeof value.named === "string" && value.named.length)) problems.push("spellsCastThisGame counts the spells of a name: {spellsCastThisGame, named}");
+  /* Or, with no name, every spell (First Contact's "if this spell is the first spell you've cast this game"; ROB-636). */
+  if ("spellsCastThisGame" in value && "named" in value && !(typeof value.named === "string" && value.named.length)) problems.push("spellsCastThisGame counts the spells of a name, {spellsCastThisGame, named}, or every spell, with no name");
   if ("named" in value && !("spellsCastThisGame" in value)) problems.push("Only spellsCastThisGame takes a name");
   /* What entered, as it was (rules/trigger.mjs keeps it), and the spells cast this turn, as each was cast (rules/actions.mjs):
      a filter of what a last known snapshot answers, and only there. */
@@ -625,7 +627,10 @@ export function amountOf(state, value, context = {}) {
      one included once it is cast (rules/actions.mjs). */
   else if ("spellsCastThisGame" in value) {
     const player = playerOf(value.spellsCastThisGame, context);
-    n = player !== null ? state.players[player]?.castNames?.[value.named] ?? 0 : 0;
+    /* With no name, every spell that player has cast this game (First Contact, "if this spell is the first spell you've cast this
+       game"; ROB-636, CR 601.2i): each name's count, added up. */
+    const names = player !== null ? state.players[player]?.castNames ?? {} : {};
+    n = value.named === undefined ? Object.values(names).reduce((sum, k) => sum + k, 0) : names[value.named] ?? 0;
   }
   /* "If an opponent was dealt noncombat damage this turn" (Grim Repriser, Whiplash Wordsmith): the players still in the game
      noncombat damage reached this turn (effects/resources.mjs) -- the controller's opponents, or anyone -- as the combat
