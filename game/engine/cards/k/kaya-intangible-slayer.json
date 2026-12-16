@@ -83,6 +83,7 @@
                     {
                       "effect": "scry",
                       "count": 1,
+                      "who": "that player",
                       "chooser": "that player"
                     }
                   ]
