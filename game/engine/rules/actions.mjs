@@ -68,7 +68,7 @@ import {runEffects} from "../script/effects/index.mjs";
 import {changeLife} from "../script/effects/resources.mjs";
 import {unprepare, preparedCopyStays} from "../script/effects/attributes.mjs";
 import {checkStateBasedActions, gameOver} from "./sba.mjs";
-import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
+import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, landManaDamped, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
 import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderless} from "../script/amount.mjs";
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
@@ -1391,7 +1391,12 @@ const CHOSEN_COLOR = Object.freeze({White: "W", Blue: "U", Black: "B", Red: "R",
    offer, the tap's mana added to the pool, the board's Mana Pool and the sources a cast taps for (tapUnits). An ability without
    {T} (a Lotus Petal's sacrifice, a card in a hand) is not tapped for mana and makes what it says. */
 export function manaAlternatives(state, player, given, source = null) {
-  const made = printedAlternatives(state, player, given, source);
+  /* A LAND TAPPED FOR TWO OR MORE (Damping Sphere; rules/statics.mjs, landManaDamped): one {C} instead, each alternative that
+     makes two or more -- before twice as much (Mana Reflection), the order its controller chooses (CR 616.1) that leaves them
+     the most. */
+  const printed = printedAlternatives(state, player, given, source);
+  const made = given?.tapSelf === true && source !== null && landManaDamped(state, source)
+    ? printed.map((mana) => (Object.values(mana).reduce((sum, n) => sum + n, 0) >= 2 ? {C: 1} : mana)) : printed;
   const times = given?.tapSelf === true ? manaTimes(state, player) : 1;
   return times === 1 ? made : made.map((mana) => Object.fromEntries(Object.entries(mana).map(([k, n]) => [k, n * times])));
 }

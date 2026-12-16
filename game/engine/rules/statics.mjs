@@ -22,7 +22,7 @@
  */
 
 import {conditionHolds} from "../script/condition.mjs";
-import {staticAffects, powerOf, toughnessOf, abilitiesOf, controllerOf, staticAbilities} from "./layers.mjs";
+import {staticAffects, powerOf, toughnessOf, abilitiesOf, controllerOf, staticAbilities, characteristicsOf} from "./layers.mjs";
 import {compileSelector, matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {amountOf} from "../script/amount.mjs";
 import {usesThisTurn} from "../state/index.mjs";
@@ -223,6 +223,10 @@ export const STATIC_RULES = Object.freeze({
       `affects` the players, from its controller's side -- the player who taps it -- `times`. manaTimes, read where a mana
       ability's mana is reckoned: rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost (CR 106.12). */
   "more-mana": "rules/actions.mjs",
+  /** "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount" (Damping Sphere; CR
+      614.1a, 106.12): every land's, whoever controls it. landManaDamped, read where a mana ability's mana is reckoned:
+      rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost, as more-mana is. */
+  "land-mana-colorless": "rules/actions.mjs",
   /** "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead"
       (Anointed Procession; CR 614.1a): `affects` the player whose tokens they are -- "you", or anyone's (Primal Vigor) --
       `times`. tokensCreated, read where tokens are made (script/effects/permanents.mjs). */
@@ -1046,6 +1050,14 @@ export function manaTimes(state, player) {
   return times;
 }
 
+/** WHETHER A LAND TAPPED FOR MANA MAKES ONE {C} WHEN IT WOULD MAKE TWO OR MORE (`land-mana-colorless`; Damping Sphere, CR 614.1a,
+    106.12): any such static on the battlefield, and the source a land as it is now (CR 613.1d). */
+export function landManaDamped(state, source) {
+  if (!state.objects[source] || !(characteristicsOf(state, source).types ?? []).includes("Land")) return false;
+  const held = staticAbilities(state);
+  return state.zones.battlefield.some((holderId) => held(holderId).some((a) => a.kind === "static" && a.rule === "land-mana-colorless"));
+}
+
 /** How much life a player loses (`more-life-loss`; CR 614.1a): each static that affects them, during its controller's turn
     when it says so, multiplies it. */
 export function lifeLost(state, player, amount) {
@@ -1730,7 +1742,9 @@ export function costIncrease(state, player, cardId, targets = null) {
   for (const {ability, holderId, holder} of increasesOn(state, player, cardId, targets)) {
     /* One in life is paid in life (lifeIncrease, below), not in mana. */
     if (ability.life !== undefined) continue;
-    total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
+    /* "For each other spell THAT PLAYER has cast this turn" (Damping Sphere): the caster, bound as `that player` (CR 601.2f) --
+       this spell not yet among their casts, which are kept as each is cast (CR 601.2i). */
+    total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId, about: {player}});
   }
   /* The card's own (`this-costs-more`): "this spell costs {2} more to cast if it targets a Dragon" (Dragon's Prey) -- only for
      targets that fit, read wherever it is cast from (CR 601.2f). */
