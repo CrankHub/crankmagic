@@ -48,7 +48,7 @@
         ]
       }
     },
-    "Peek": {
+    "Smoke Draw": {
       "types": [
         "Instant"
       ],
@@ -250,7 +250,7 @@
       ]
     },
     {
-      "name": "Only Rob's draws: Maya drawing (Rob's Peek on her) does nothing; Maya's Hero is not Rob's",
+      "name": "Only Rob's draws: Maya drawing (Rob's Smoke Draw on her) does nothing; Maya's Hero is not Rob's",
       "setup": [
         {
           "seat": 0,
@@ -265,8 +265,8 @@
           "seat": 0,
           "zone": "hand",
           "cards": [
-            "Peek",
-            "Peek"
+            "Smoke Draw",
+            "Smoke Draw"
           ]
         },
         {
@@ -282,7 +282,7 @@
           "tap": "Wastes"
         },
         {
-          "cast": "Peek",
+          "cast": "Smoke Draw",
           "targets": [
             {
               "player": 1
@@ -308,7 +308,7 @@
           "tap": "Wastes"
         },
         {
-          "cast": "Peek",
+          "cast": "Smoke Draw",
           "targets": [
             {
               "player": 0

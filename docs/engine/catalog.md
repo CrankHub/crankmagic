@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,179 defined and playable today; 2,977 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,180 defined and playable today; 2,978 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -441,7 +441,7 @@ The things that alone hold back the most of the most-played cards.
 | EndTurn | — | missing | 1 | 9 | 1 | 1 |
 | Unattach | — | missing | 1 | 8 | 0 | 0 |
 | Meld | — | missing | 1 | 7 | 1 | 1 |
-| Blight | — | missing | 1 | 6 | 1 | 1 |
+| Blight | — | missing | 1 | 6 | 0 | 0 |
 | ControlSpell | — | missing | 1 | 6 | 1 | 1 |
 | UnlockDoor | — | missing | 1 | 4 | 1 | 0 |
 | ChangeX | — | missing | 1 | 2 | 1 | 0 |
