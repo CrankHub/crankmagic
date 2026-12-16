@@ -372,6 +372,74 @@
           }
         }
       ]
+    },
+    {
+      "name": "This creature only: the Burrowfiend itself taps to saddle Rob's Gila Courser, and triggers not -- nothing milled",
+      "library": [
+        "Bear",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Stubborn Burrowfiend",
+            "Gila Courser"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Gila Courser"
+              },
+              "count": 1,
+              "costs": [
+                [
+                  "Stubborn Burrowfiend"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Gila Courser"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": []
+        },
+        {
+          "seat": 0,
+          "tapped": "Stubborn Burrowfiend",
+          "is": true
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Stubborn Burrowfiend",
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ]
     }
   ]
 }
