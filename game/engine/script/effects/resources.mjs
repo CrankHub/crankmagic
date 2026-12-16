@@ -106,6 +106,9 @@ const onlyFits = (state, only, id, context) => matchesSelector({what: "permanent
  */
 export function untapOne(state, id, events) {
   const object = state.objects[id];
+  /* "Can't become untapped" (Frozen in Ice; rules/statics.mjs, cant-untap; CR 101.2): it stays tapped, and no stun counter is
+     removed, as it would not become untapped. */
+  if (ruleChanged(state, "cant-untap", id)) return false;
   if ((object.counters?.stun ?? 0) > 0) {
     events.push(...removeCounter(state, {targets: [id], counter: "stun", count: 1}, {}));
     return false;

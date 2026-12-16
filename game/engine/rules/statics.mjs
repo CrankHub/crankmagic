@@ -223,6 +223,10 @@ export const STATIC_RULES = Object.freeze({
       614.1a): `affects` the players whose draws it replaces, from its controller's side. drawsInstead, read by the draw
       effect (script/effects/zones.mjs). */
   "draws-instead": "script/effects/zones.mjs",
+  /** "Players can't draw cards" (Mornsong Aria; CR 101.2, 121.1; ROB-636): `affects` the players it binds, from its controller's
+      side. drawForbidden, as cant-draw-more-than-one is read: no card is drawn, the draw step's or an effect's, nor a "you may
+      draw" offered. */
+  "cant-draw": "script/effects/zones.mjs",
   /** "Each opponent can't draw more than one card each turn" (Narset, Parter of Veils; CR 121.2b): `affects` the players it
       binds, from its controller's side. drawForbidden, read where a card is drawn -- the draw step's (rules/turn.mjs), an
       effect's (script/effects/zones.mjs) -- and where a "you may draw" is offered (script/effects/asking.mjs, modal). */
@@ -295,6 +299,10 @@ export const STATIC_RULES = Object.freeze({
   /** "As long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those
       creatures" (Archangel of Tithes; CR 509.1d-f): blockTax, paid as blockers are declared. rules/combat.mjs. */
   "block-tax": "rules/combat.mjs",
+  /** "Enchanted creature ... can't become untapped" (Frozen in Ice; CR 101.2, 701.26b; ROB-636): `affects` what stays tapped --
+      in its controller's untap step and by an untap effect alike, read where a permanent becomes untapped (untapOne,
+      script/effects/resources.mjs; ruleChanged). A stun counter is not removed for it: it would not become untapped (CR 122.1d). */
+  "cant-untap": "script/effects/resources.mjs",
   /** "This artifact doesn't untap during your untap step", "creatures with power 3 or greater don't untap during their
       controllers' untap steps": `affects` what stays tapped, read in the untap step (ruleChanged). rules/turn.mjs. */
   "doesnt-untap": "rules/turn.mjs",
@@ -914,6 +922,8 @@ export function opponentCantCause(state, player, how, context = state.resolving?
  * choice to draw two is no choice the player may take (121.2b). A draw replaced was never made (CR 614.6), so is not counted.
  */
 export function drawForbidden(state, player, count = 1) {
+  /* "Players can't draw cards" (Mornsong Aria; CR 101.2: a can't beats any instruction to draw): not one, whatever was drawn. */
+  if (count > 0 && playerRuleChanged(state, "cant-draw", player)) return true;
   if ((state.players[player]?.drawnThisTurn ?? 0) + count <= 1) return false;
   return playerRuleChanged(state, "cant-draw-more-than-one", player);
 }

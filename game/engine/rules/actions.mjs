@@ -1106,8 +1106,9 @@ const crewAtom = (cost) => (cost ?? []).find((a) => a?.atom === "crew");
 const untapAtom = (cost) => (cost ?? []).find((a) => a?.atom === "untapCreature");
 /* "Untap a tapped creature you control", "untap fifteen tapped creatures you control": each set of that many tapped
    creatures the player controls, ids ascending, no more than CREW_OFFERS_MAX of them (as crew); too few, and none. */
+/* Not one that can't become untapped (Frozen in Ice; rules/statics.mjs, cant-untap): a cost no player can pay (CR 118.3, 101.2). */
 function untapChoices(state, player, count) {
-  const tapped = state.zones.battlefield.filter((id) => state.objects[id].tapped
+  const tapped = state.zones.battlefield.filter((id) => state.objects[id].tapped && !ruleChanged(state, "cant-untap", id)
     && characteristicsOf(state, id).controller === player && characteristicsOf(state, id).types.includes("Creature")).sort((a, b) => a - b);
   const sets = [];
   const walk = (from, chosen) => {
