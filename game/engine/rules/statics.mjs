@@ -246,6 +246,9 @@ export const STATIC_RULES = Object.freeze({
       where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) and where one is chosen to be: the
       sacrifice effect and an "unless" cost (script/effects/asking.mjs), a cost (rules/actions.mjs). */
   "cant-be-sacrificed": "script/effects/zones.mjs",
+  /** "Enchanted permanent ... can't be beamed up" (Marooned; ROB-636): `affects` what can't -- never the creature a beam me up
+      cost returns to its owner's hand. cantBeBeamedUp, read where that cost's creature is chosen (rules/actions.mjs). */
+  "cant-be-beamed-up": "rules/actions.mjs",
   /** "The legend rule doesn't apply to permanents you control" (Mirror Box) or "to creature tokens you control" (The Master,
       Multiplied; CR 704.5j, 101.2): `affects` the permanents it does not apply to, from its controller's side. A permanent it
       names is in no group of one name, so it is never one of two. legendRuleOff, read where the rule is checked (rules/sba.mjs). */
@@ -825,6 +828,22 @@ export function cantBeSacrificed(state, id) {
     const holder = state.objects[holderId];
     for (const ability of held(holderId))
       if (ability.kind === "static" && ability.rule === "cant-be-sacrificed"
+        && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})) return true;
+  }
+  return false;
+}
+
+/**
+ * WHETHER A PERMANENT CAN'T BE BEAMED UP (Marooned; ROB-636, CR 101.2): a `cant-be-beamed-up` static's `affects` names it. Beam me
+ * up's cost is "return a creature you control to its owner's hand" (its reminder text): a permanent named can't be the one returned
+ * -- "can't" beats "may" (CR 101.2) -- while any other cost that returns a creature to its owner's hand (sneak's) still may.
+ */
+export function cantBeBeamedUp(state, id) {
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId))
+      if (ability.kind === "static" && ability.rule === "cant-be-beamed-up"
         && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})) return true;
   }
   return false;

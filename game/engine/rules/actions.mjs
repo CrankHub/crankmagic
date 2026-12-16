@@ -68,7 +68,7 @@ import {runEffects} from "../script/effects/index.mjs";
 import {changeLife} from "../script/effects/resources.mjs";
 import {unprepare, preparedCopyStays} from "../script/effects/attributes.mjs";
 import {checkStateBasedActions, gameOver} from "./sba.mjs";
-import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
+import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, cantBeBeamedUp, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
 import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderless} from "../script/amount.mjs";
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
@@ -681,6 +681,11 @@ function escapeExiled(state, player, action, way) {
   return [...list];
 }
 
+/* BEAM ME UP'S CREATURE (Federation Resupply; ROB-636): its cost, "if you also return a creature you control to its owner's hand"
+   from the graveyard, the spell then exiled -- its return marked `beamUp`, so a permanent that "can't be beamed up" (Marooned) is
+   never the one returned (additionalChoices), while sneak's return, the same atom, still may be. */
+const beamedUp = (ability, cost) => (ability.zone === "graveyard" && ability.graveyardToExile === true
+  ? cost.map((a) => (a.atom === "returnToHand" ? {...a, beamUp: true} : a)) : cost);
 /**
  * ALTERNATIVE COSTS (CR 118.9): the card's own "rather than pay this spell's mana cost" statics whose condition holds now
  * for this player -- each as `{index, mana, life, extra, evoke}`: the mana paid instead ("" for none), the life, the atoms
@@ -708,7 +713,7 @@ export function alternativeCosts(state, player, id) {
     /* Sneak's "returning an unblocked creature you control to its owner's hand" (CR 702.190a): picked with the cast, as a
        sacrifice is (additionalChoices). */
     return [{index, mana: cost.find((a) => a.atom === "mana")?.cost ?? "", life: cost.filter((a) => a.atom === "payLife").reduce((n, a) => n + (a.amount ?? 0), 0),
-      extra: cost.filter((a) => a.atom === "exileFromHand" || a.atom === "sacrifice" || a.atom === "returnToHand"), evoke: ability.evoke === true,
+      extra: beamedUp(ability, cost).filter((a) => a.atom === "exileFromHand" || a.atom === "sacrifice" || a.atom === "returnToHand"), evoke: ability.evoke === true,
       /* Warp (CR 702.185a): "from your hand", and from nowhere else (castOffers). */
       ...(ability.fromHand === true ? {fromHand: true} : {}),
       /* Sneak (CR 702.190a): cast at an instant's timing, its condition saying when (castOffers). */
@@ -932,6 +937,8 @@ function additionalChoices(state, player, spellId, costs) {
     if (atom.atom === "returnToHand") {
       const matches = compileSelector({...(atom.selector ?? {}), what: "permanent", controller: "you"});
       options = state.zones.battlefield.filter((id) => matches(state, id, {controller: player})).map((id) => ({returnToHand: id}));
+      /* Beam me up's (beamedUp): never a permanent that "can't be beamed up" (Marooned; rules/statics.mjs, cantBeBeamedUp). */
+      if (atom.beamUp === true) options = options.filter((o) => !cantBeBeamedUp(state, o.returnToHand));
     }
     /* "Blight 1" (Cinder Strike): a creature of the caster's for the counters, one offer each -- and "you may" (`optional`),
        the offer that pays nothing too, first. */
@@ -2065,11 +2072,11 @@ export function castTapPlans(state, player, action, limit = 2) {
   const xs = xTaps(state) && cost.variable > 0 ? xCounted(cost, action.x ?? 0) : cost;
   /* And what the offer priced for mana that may be spent as any color (anyTypeCost), the colored symbols paid as generic ones are. */
   const paying = anyTypeCost(xs, null);
-  /* Not with the creatures teamwork taps (ROB-593): tapped for it, they make no mana for it. Nor the one a harmonize cast taps
-     (CR 702.180). */
-  const busy = [...(Array.isArray(action.teamwork) ? action.teamwork : []), ...(action.harmonize !== undefined ? [action.harmonize] : [])];
-  const units = busy.length ? tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !busy.includes(u.id)) : undefined;
-  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, units, payableLife(state, player) - lifeOwed(state, player, action));
+  /* Not with the creatures teamwork taps (ROB-593): tapped for it, they make no mana for it. */
+  const units = Array.isArray(action.teamwork) ? tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !action.teamwork.includes(u.id)) : undefined;
+  /* Nor the one a harmonize cast taps (CR 702.180). */
+  const free = action.harmonize === undefined ? units : (units ?? tapUnits(state, player, undefined, pooledTaps(state))).filter((u) => u.id !== action.harmonize);
+  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, free, payableLife(state, player) - lifeOwed(state, player, action));
 }
 
 /* AN ADVENTURER CARD WEIGHED AS ITS ADVENTURE (CR 715.3a): shown as one for the length of `fn` -- its cost, its timing, its
@@ -2264,9 +2271,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   const tappableAll = tappable;
   for (const variant of variants) {
   /* The creatures teamwork taps are tapped for it, never for its mana (CR 601.2g-h): no source this cast taps (castTapPlans too). */
-  /* And the creature a harmonize cast taps (CR 702.180): tapped for its power, so never for mana besides. */
-  const busy = [...(variant.teamworkSet ?? []), ...(variant.harmonize !== undefined ? [variant.harmonize] : [])];
-  const tappable = busy.length ? () => tappableAll().filter((u) => !busy.includes(u.id)) : tappableAll;
+  const tappable = variant.teamworkSet ? () => tappableAll().filter((u) => !variant.teamworkSet.includes(u.id)) : tappableAll;
   /* The times this variant kicks it, for what its targets count ("another target for each time this spell was kicked"; script/bind.mjs). */
   cast.kicked = variant.kicked ?? 0;
   /* And the targets beyond the first it pays strive for (Twinflame; script/bind.mjs countOf). */
@@ -2343,7 +2348,8 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     /* Of the alternative costs, sneak's alone (CR 702.190a; sneakWay). */
     if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && (!back || backTapped(state, from, back)) && !fled && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way) || backTapped(state, from, back))) {
       const paying = xMana === null ? cost : xCounted(cost, xMana);
-      const [plan] = fundingPlans(state, player, id, {...paying, generic: paying.generic + x}, 1, tappable(), lifeLeft);
+      /* Never the creature a harmonize cast taps (CR 702.180): tapped for its power, so not for mana besides (castTapPlans too). */
+      const [plan] = fundingPlans(state, player, id, {...paying, generic: paying.generic + x}, 1, tappable().filter((u) => u.id !== variant.harmonize), lifeLeft);
       if (plan) {
         autoTap = true;
         payment = plan.payment;
