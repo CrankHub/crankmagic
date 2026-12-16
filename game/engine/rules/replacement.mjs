@@ -520,6 +520,10 @@ function applyOne(state, {holderId, ability, effect = null}, proposal, dry = fal
     /* "Prevent half that damage, rounded up" (Gisela, Blade of Goldnight; wave 4d L3, CR 615.1a): of each damage event it
        applies to, as it now is, the greater half is prevented and the rest dealt. */
     if (ability.change.preventHalf === true) next.amount = Math.floor(next.amount / 2);
+    /* "If damage would be dealt to Wolverine, instead that damage is dealt, but all other damage already dealt to him is healed"
+       (Wolverine, Fierce Fighter; CR 614.1a, 120.3e, 120.6): the damage dealt as it is, and the damage already marked on the
+       permanent it is dealt to removed as it is dealt (`healOther`; effects/resources.mjs, healOther). */
+    if (ability.change.healOther === true) next.healOther = true;
     /* REDIRECTION (CR 614.9): "all damage that would be dealt to you is dealt to enchanted creature instead" (Pariah) -- the
        same damage, to the permanent its holder enchants, while it enchants one; the rest of the replacements then look
        at the damage as it now is. */
