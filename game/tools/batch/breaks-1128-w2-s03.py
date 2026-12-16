@@ -91,7 +91,7 @@ BREAKS = [
     ('selector enchanted', FILTER,
      '    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;\n', ''),
     ('selector enchanted checked', FILTER,
-     '  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error', '  if (false) throw new Error'),
+     '  if (selector.enchanted !== undefined && typeof selector.enchanted !== "boolean")', '  if (false)'),
     ('selector attachedTo a selector', FILTER,
      '        || !compileSelector({...selector.attachedTo, what: "permanent"})(state, host, context)) return false;',
      '        || false) return false;'),

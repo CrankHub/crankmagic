@@ -229,7 +229,8 @@ const WHAT = ["permanent", "card", "player", "spell", "ability"];
    controls it (`controller`), and "with a single target" (`singleTarget`, CR 115.9a: one object or player chosen in all).
    Nothing gives an ability hexproof or protection, so being a target asks nothing more (`target`). */
 /* `abilityKind`: "triggered" -- "copy target triggered ability you control" (Strionic Resonator; CR 113.3c, card load w4d
-   L1). */
+   L1). Or "activated" -- "counter target activated ability" (Squelch; CR 113.3b, 701.6b; ROB-636 c13): an activated ability's
+   entry (`kind: "ability"`, rules/actions.mjs), never a trigger's; a mana ability is never on the stack to target (CR 605.3b). */
 /* `fromSource`: "from another legendary source that's not a commander" (The Peregrine Dynamo; CR 113.7, 113.8, 903.3) -- a
    selector of the ability's source as it is now, wherever it is; an ability with no source object (an emblem's, the game's
    own) is from none. */
@@ -250,6 +251,7 @@ const abilityMatcher = (selector) => {
     if (selector.controller === "opponent" && entry.playerId === context.controller) return false;
     if (selector.singleTarget === true && (entry.targets ?? []).flat().filter(Boolean).length !== 1) return false;
     if (selector.abilityKind === "triggered" && entry.kind !== "trigger") return false;
+    if (selector.abilityKind === "activated" && entry.kind !== "ability") return false;
     return true;
   };
 };
@@ -351,7 +353,9 @@ function assertGrammar(selector) {
   for (const key of ["otherThan", "sharesCreatureTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
-  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error("A selector's enchanted is true: an Aura is attached to it");
+  /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+  if (selector.enchanted !== undefined && typeof selector.enchanted !== "boolean")
+    throw new Error("A selector's enchanted is true: an Aura is attached to it; or false: none is");
   /* "Target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): "it" (a layer-7 amount's object), or
      a selector of the permanent it is attached to. */
   if (selector.attachedTo !== undefined && selector.attachedTo !== "it") {
@@ -566,6 +570,13 @@ export function compileSelector(selector) {
         const defender = (state.combat?.attacks ?? []).find((attack) => attack.attacker === attacker)?.defender;
         if (defender === undefined || holder !== defender) return false;
       }
+      /* "The number of cards in its controller's graveyard" (Disturbing Conversion; ROB-636, CR 613.4c, 404.2): the player who
+         controls the permanent a layer-7 amount is counted for (`affected`, rules/layers.mjs), as it now is -- a card in a
+         graveyard its owner's (CR 108.4a). Counted for nothing, it is no one's. */
+      if (selector.controller === "its controller") {
+        const it = context.affected;
+        if (it === undefined || it === null || !state.objects[it] || holder !== controllerOf(state, it)) return false;
+      }
       /* A player itself, bound from a target ("exile target player's graveyard", script/bind.mjs). */
       if (Number.isInteger(selector.controller) && holder !== selector.controller) return false;
     }
@@ -730,6 +741,8 @@ export function compileSelector(selector) {
     if (selector.equipped === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Equipment"))) return false;
     /* "Enchanted" (Halvar, God of Battle; CR 303.4): an Aura attached to it, whoever controls the Aura. */
     if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
+    /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+    if (selector.enchanted === false && (object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
     /* "Permanents you don't own" (Agent of Treachery): whose it is, not who controls it (CR 108.3). */
     if (Number.isInteger(selector.owner) && object.owner !== selector.owner) return false;
     if (selector.owner === "you" && object.owner !== chooser) return false;

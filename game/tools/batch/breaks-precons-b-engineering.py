@@ -69,7 +69,7 @@ BREAKS = [
     # Misleading Signpost
     ('entering in any step triggers', CO, 'if (condition.duringStep !== undefined && state.phase !== condition.duringStep) return false;', ''),
     ('duringStep unchecked at compile', CO,
-     'if ("duringStep" in condition && condition.duringStep !== "COMBAT_DECLARE_ATTACKERS")', 'if (false)'),
+     'if ("duringStep" in condition && !["COMBAT_DECLARE_ATTACKERS", "END_OF_TURN"].includes(condition.duringStep))', 'if (false)'),
     ('no attack, reselected anyway', AS,
      'if (!attack) return false;\n    const places = attackPlaces', 'const places = attackPlaces'),
     ('what it attacks now offered again', AS,

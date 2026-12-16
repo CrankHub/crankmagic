@@ -383,8 +383,11 @@ function runScenarioSteps(s, steps) {
   resolveStack(s);
   eq([amount(s, {spellsCastThisGame: "you", named: APPROACH}, 0), s.players[0].won === true, s.players[0].life - before], [2, false, 7],
     "a second one cast this game, but from exile: \"cast from your hand\" fails -- no win, and 7 life");
-  ok(amountProblems({spellsCastThisGame: "you"}).length > 0 && amountProblems({cardsDrawnThisTurn: "you", named: APPROACH}).length > 0,
-    "spellsCastThisGame counts a name, and only it takes one");
+  eq(amount(s, {spellsCastThisGame: "you"}, 0), 2, "with no name, every spell Rob cast this game (First Contact; ROB-636)");
+  eq(amount(s, {spellsCastThisGame: "you"}, 1), 0, "and Maya has cast none");
+  eq(amountProblems({spellsCastThisGame: "you"}), [], "spellsCastThisGame with no name: every spell, no problem");
+  ok(amountProblems({spellsCastThisGame: "you", named: ""}).length > 0 && amountProblems({cardsDrawnThisTurn: "you", named: APPROACH}).length > 0,
+    "spellsCastThisGame's name is a name, and only it takes one");
 }
 {
   /* A library shorter than seven: the bottom (moveZone's position, the bottom of a shorter one). */

@@ -607,6 +607,10 @@ export function bindEffect(effect, context, state = null) {
   if (isRef(bound.controller) || ["that card's controller", "that player", "the chosen player"].includes(bound.controller)) { const [player] = playersOf(bound.controller, context, state); bound.controller = player ?? -1; }
   /* "That attacking player creates a ... token" (Combat Calligrapher): the player whose attack the trigger is about. */
   if (bound.controller === "attacking player") bound.controller = Number.isInteger(context.about?.attacker) ? context.about.attacker : -1;
+  /* "Target opponent looks at the top card of your library, then exiles it face down ... the player who exiled it may play
+     it" (Vulcan Mind-Meld; ROB-636, CR 406.3): who looks at the cards a face-down exile moves (`look`), and who may play
+     them (mayPlay's `player`), a target player -- or no one. */
+  for (const key of ["look", "player"]) if (isRef(bound[key])) { const [player] = playersOf(bound[key], context, state); bound[key] = player ?? -1; }
   /* "At the beginning of each player's upkeep, that player gains control of Alexios": the player the trigger is about. */
   if (isRef(bound.toPlayer) || bound.toPlayer === "that player") {
     const [player] = playersOf(bound.toPlayer, context);

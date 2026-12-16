@@ -89,6 +89,17 @@ export function crimeCommitted(state, entry) {
   return crime ? [event("GameEventCrimeCommitted", state, {player: {playerId: criminal, name: state.players[criminal]?.name}, stackId: entry.stackId})] : [];
 }
 
+/**
+ * A DILEMMA FACED (Melkotian Adjudicator; ROB-636): "you face a dilemma as you choose one or more modes for a spell or ability"
+ * -- a modal spell cast (CR 700.2a, 601.2b), a modal ability activated (602.2b) or a modal triggered ability put on the stack
+ * (603.3c), its modes chosen by its controller; one the game picks at random is chosen by no player (CR 700.2). Said once for
+ * the entry, as its modes are chosen (rules/actions.mjs, rules/trigger.mjs). `modes`: the modes chosen, the entry's by default.
+ */
+export function dilemmaFaced(state, entry, modes = entry?.modes) {
+  if (!Array.isArray(modes) || modes.length === 0 || Number.isInteger(entry?.randomMode)) return [];
+  return [event("GameEventDilemmaFaced", state, {player: {playerId: entry.playerId, name: state.players[entry.playerId]?.name}, stackId: entry.stackId})];
+}
+
 /** How many objects are on the stack. */
 export const stackSize = (state) => state.stack.length;
 

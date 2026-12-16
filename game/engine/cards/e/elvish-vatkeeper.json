@@ -1,0 +1,85 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Elvish Vatkeeper",
+    "oracleId": "b881d61c-d7cf-49af-bed7-3bc657ea1208",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Phyrexian",
+      "Elf"
+    ],
+    "manaCost": "{1}{B}{G}",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "colorIdentity": [
+      "B",
+      "G"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "When this creature enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\n{5}: Transform target Incubator token you control. Double the number of +1/+1 counters on it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "incubate",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{5}: Transform target Incubator token you control. Double the number of +1/+1 counters on it.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{5}"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "subtypes": [
+            "Incubator"
+          ],
+          "token": true,
+          "controller": "you"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": {
+            "target": 0
+          },
+          "transform": true
+        },
+        {
+          "effect": "putCounter",
+          "targets": {
+            "target": 0
+          },
+          "counter": "+1/+1",
+          "count": {
+            "countersOn": {
+              "target": 0
+            },
+            "counter": "+1/+1"
+          }
+        }
+      ]
+    }
+  ]
+}

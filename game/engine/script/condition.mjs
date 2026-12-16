@@ -71,7 +71,8 @@
  *   {sneak: true}                      sneak's "during your declare blockers step" (CR 702.190a): its controller's turn, that
  *                                      step (Leonardo, Leader in Blue)
  *   {duringStep: "COMBAT_DECLARE_ATTACKERS"}  the game is in that step, anyone's turn: "when this artifact enters during the
- *                                      declare attackers step" (Misleading Signpost; CR 508)
+ *                                      declare attackers step" (Misleading Signpost; CR 508); or "END_OF_TURN", the end step
+ *                                      (Zurgo, Thunder's Decree, with `yourTurn`; CR 513)
  *   {spellsCastLastTurn: "none"}       "if no spells were cast last turn": no player cast a spell in the turn before this one
  *                                      (rules/turn.mjs keeps each player's count as a turn ends) -- with no turn before it,
  *                                      none were (Duskwatch Recruiter's transform, CR 701.27a)
@@ -725,7 +726,9 @@ export function conditionProblems(condition) {
   if ("surge" in condition && condition.surge !== true) problems.push("surge is true");
   if ("void" in condition && condition.void !== true) problems.push("void is true");
   if ("sneak" in condition && condition.sneak !== true) problems.push("sneak is true");
-  if ("duringStep" in condition && condition.duringStep !== "COMBAT_DECLARE_ATTACKERS") problems.push("duringStep is \"COMBAT_DECLARE_ATTACKERS\": the step the game is in");
+  /* And the end step: "during your end step, Warrior tokens you control have ..." (Zurgo, Thunder's Decree; ROB-636, CR 513), beside
+     `yourTurn`. */
+  if ("duringStep" in condition && !["COMBAT_DECLARE_ATTACKERS", "END_OF_TURN"].includes(condition.duringStep)) problems.push("duringStep is \"COMBAT_DECLARE_ATTACKERS\" or \"END_OF_TURN\": the step the game is in");
   if ("spellsCastLastTurn" in condition && !["none", "two by a player"].includes(condition.spellsCastLastTurn)) problems.push("spellsCastLastTurn is \"none\" (no spells were cast last turn) or \"two by a player\" (a player cast two or more)");
   if ("monarch" in condition && !["you", "opponent"].includes(condition.monarch)) problems.push("monarch is \"you\" (its controller is the monarch) or \"opponent\" (another player is)");
   if ("descended" in condition && condition.descended !== true) problems.push("descended is true: its controller descended this turn");
