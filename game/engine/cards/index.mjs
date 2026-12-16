@@ -1734,6 +1734,16 @@ export function compileScript(script) {
        and with it (rules/actions.mjs, additionalVariants); the spell kicked (`kicked`, 1), and what it does then, when the
        card says it differs, its spell ability's `kicked` script (Tear Asunder; rules/stack.mjs, scriptOf). */
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "kicker") {
+      /* "Kicker--Sacrifice an artifact or creature" (Stomped by the Foot; ROB-636 c13): a kicker cost need not be mana (CR
+         702.33a, "[cost]"; 118.1) -- a sacrifice, its permanent picked as any additional cost's is (rules/actions.mjs,
+         additionalVariants: kicked, its `atoms` added). A cost of any other kind is not built. */
+      if (Array.isArray(ability.cost)) {
+        if (!ability.cost.length || !ability.cost.every((atom) => atom?.atom === "sacrifice" && atom.selector && typeof atom.selector === "object"))
+          problems.push(`${ability.text}: a kicker cost that is not mana is a sacrifice`);
+        kicker = {atoms: structuredClone(ability.cost)};
+        keywords.push("Kicker");
+        return;
+      }
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
       if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: kicker is a mana cost`);
@@ -2433,6 +2443,10 @@ export function compileScript(script) {
     /* "Attacking creatures you control" (rules/layers.mjs): attacking, never "not attacking", which the layers do not read. */
     if (ability.kind === "static" && ability.layer !== undefined && ability.affects?.attacking !== undefined && ability.affects.attacking !== true)
       problems.push(`${ability.text}: a layer static's affects says attacking: true, or nothing of attacking`);
+    /* "With mana value 3 or less" (Hero of the Dunes; rules/layers.mjs): a number at most, and nothing else the layers read. */
+    if (ability.kind === "static" && ability.layer !== undefined && ability.affects?.manaValue !== undefined
+      && (Object.keys(ability.affects.manaValue).join() !== "max" || !Number.isInteger(ability.affects.manaValue.max)))
+      problems.push(`${ability.text}: a layer static's affects says manaValue as {max: a number}`);
     /* Escape given ("each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus
        exile three other cards from your graveyard", Underworld Breach): to the cards `affects` describes (the schema asks
        for it), its cost the cards to exile. */
@@ -2544,13 +2558,18 @@ export function compileScript(script) {
   /* "This spell costs {1} less to cast if it targets a creature with flying" (Swampsnare Trap; CR 601.2c, then 601.2f): costed
      for each way to choose its targets (rules/actions.mjs, aimsFor) -- a spell with targets chosen as it is offered, never
      counted ones picked after, nor its modes' (a modal spell's targets are its modes', none of its own). */
-  if (abilities.some((a) => a.kind === "static" && a.rule === "this-costs-less" && a.targeting !== undefined)
+  /* And one that costs more for what it targets (Dragon's Prey; `this-costs-more`), the same way. */
+  if (abilities.some((a) => a.kind === "static" && (a.rule === "this-costs-less" || a.rule === "this-costs-more") && a.targeting !== undefined)
     && (!spell || !(spell.targets ?? []).length || spell.targets.some(countedTarget)))
     problems.push("a spell that costs less for what it targets has targets chosen as it is offered: none counted, and no modes");
   /* "As though it had flash if it targets a commander" (Timely Ward; rules/actions.mjs, flashAims): the same -- its targets chosen
      as it is offered, so none counted, and no modes. */
   if (abilities.some((a) => a.kind === "static" && a.rule === "flash-if-targets") && (!spell || spell.modal || !(spell.targets ?? []).length || spell.targets.some(countedTarget)))
     problems.push("a spell with flash for what it targets has targets chosen as it is offered: none counted, and no modes");
+  /* "As though it had flash if you behold a Dragon" (Molten Exhale; rules/actions.mjs, flashIfBehold): a spell's one behold, so
+     not one that beholds as an additional cost besides. */
+  if (abilities.some((a) => a.kind === "static" && a.rule === "flash-if-behold") && (spell?.additionalCost ?? []).some((a) => a?.atom === "behold"))
+    problems.push("a spell with flash if it beholds beholds nothing else as it is cast");
   /* Escalate's (CR 702.120a), on a spell whose modes are chosen as it is cast, "choose one or more": its cost once for each mode
      beyond the first, as many as the spell allows (rules/actions.mjs, additionalVariants and withModes). */
   const oneOrMore = Boolean(spell?.modal) && (spell.modal.choose ?? 1) === 1 && (spell.modal.upTo ?? 1) > 1;
@@ -2587,7 +2606,7 @@ export function compileScript(script) {
   }
   if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
-  if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", ...(typeof kicker === "string" ? {cost: kicker} : kicker)}]};
   /* Teamwork's, the same way (ROB-593) -- alone: "cast using teamwork" is its additional cost paid. */
   if (teamwork !== null) {
     if ((spell?.additionalCost ?? []).length || kicker !== null || buyback !== null || multikicker !== null)

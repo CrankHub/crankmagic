@@ -229,7 +229,8 @@ const WHAT = ["permanent", "card", "player", "spell", "ability"];
    controls it (`controller`), and "with a single target" (`singleTarget`, CR 115.9a: one object or player chosen in all).
    Nothing gives an ability hexproof or protection, so being a target asks nothing more (`target`). */
 /* `abilityKind`: "triggered" -- "copy target triggered ability you control" (Strionic Resonator; CR 113.3c, card load w4d
-   L1). */
+   L1). Or "activated" -- "counter target activated ability" (Squelch; CR 113.3b, 701.6b; ROB-636 c13): an activated ability's
+   entry (`kind: "ability"`, rules/actions.mjs), never a trigger's; a mana ability is never on the stack to target (CR 605.3b). */
 /* `fromSource`: "from another legendary source that's not a commander" (The Peregrine Dynamo; CR 113.7, 113.8, 903.3) -- a
    selector of the ability's source as it is now, wherever it is; an ability with no source object (an emblem's, the game's
    own) is from none. */
@@ -250,6 +251,7 @@ const abilityMatcher = (selector) => {
     if (selector.controller === "opponent" && entry.playerId === context.controller) return false;
     if (selector.singleTarget === true && (entry.targets ?? []).flat().filter(Boolean).length !== 1) return false;
     if (selector.abilityKind === "triggered" && entry.kind !== "trigger") return false;
+    if (selector.abilityKind === "activated" && entry.kind !== "ability") return false;
     return true;
   };
 };

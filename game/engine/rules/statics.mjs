@@ -22,7 +22,7 @@
  */
 
 import {conditionHolds} from "../script/condition.mjs";
-import {staticAffects, powerOf, toughnessOf, abilitiesOf, controllerOf, staticAbilities} from "./layers.mjs";
+import {staticAffects, powerOf, toughnessOf, abilitiesOf, controllerOf, staticAbilities, characteristicsOf} from "./layers.mjs";
 import {compileSelector, matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {amountOf} from "../script/amount.mjs";
 import {usesThisTurn} from "../state/index.mjs";
@@ -110,6 +110,10 @@ export const STATIC_RULES = Object.freeze({
       a tapped creature" (Magnificent End): `targeting`, a selector one of its chosen targets must fit -- its targets are
       chosen before its total cost is determined (CR 601.2c, 601.2f), so each way to choose them is costed on its own. */
   "this-costs-less": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "This spell costs {2} more to cast if it targets a Dragon"
+      (Dragon's Prey; ROB-636 c13): `amount` generic mana, `targeting` a selector one of its chosen targets must fit -- each way to
+      choose them costed on its own, as `this-costs-less`'s are (actions.mjs aimsFor; costIncrease below). */
+  "this-costs-more": "rules/actions.mjs",
   /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "Strive -- This spell costs {2}{R} more to cast for each target
       beyond the first" (Twinflame; strive is an ability word, CR 207.2c). `cost`, the mana added for each target beyond the first;
       the card compiler makes it an additional cost of the spell's (`atom: "strive"`, cards/index.mjs), each number of targets
@@ -168,6 +172,10 @@ export const STATIC_RULES = Object.freeze({
   /** "You may cast this spell as though it had flash if it targets a commander" (Timely Ward; library load L2): the card's own,
       `targeting` what one of its targets must be, its targets then chosen as it is offered. rules/actions.mjs, flashAims. */
   "flash-if-targets": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash if you behold a Dragon as an additional cost to cast it" (Molten Exhale;
+      CR 601.2b, 701.4a): the card's own, `selector` what it beholds (and `count`, one if unsaid), beheld only by a cast at a
+      time only it allows. rules/actions.mjs, flashIfBehold. */
+  "flash-if-behold": "rules/actions.mjs",
   /** "You may cast this spell as though it had flash if you pay {2} more to cast it" (Harbinger of the Tides; card load 1128
       W1-S02; CR 601.3, 601.2f): the card's own, `amount` the mana added, paid only by a cast at a time only it allows.
       rules/actions.mjs, flashForMore. */
@@ -215,6 +223,10 @@ export const STATIC_RULES = Object.freeze({
       `affects` the players, from its controller's side -- the player who taps it -- `times`. manaTimes, read where a mana
       ability's mana is reckoned: rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost (CR 106.12). */
   "more-mana": "rules/actions.mjs",
+  /** "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount" (Damping Sphere; CR
+      614.1a, 106.12): every land's, whoever controls it. landManaDamped, read where a mana ability's mana is reckoned:
+      rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost, as more-mana is. */
+  "land-mana-colorless": "rules/actions.mjs",
   /** "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead"
       (Anointed Procession; CR 614.1a): `affects` the player whose tokens they are -- "you", or anyone's (Primal Vigor) --
       `times`. tokensCreated, read where tokens are made (script/effects/permanents.mjs). */
@@ -1051,6 +1063,14 @@ export function manaTimes(state, player) {
   return times;
 }
 
+/** WHETHER A LAND TAPPED FOR MANA MAKES ONE {C} WHEN IT WOULD MAKE TWO OR MORE (`land-mana-colorless`; Damping Sphere, CR 614.1a,
+    106.12): any such static on the battlefield, and the source a land as it is now (CR 613.1d). */
+export function landManaDamped(state, source) {
+  if (!state.objects[source] || !(characteristicsOf(state, source).types ?? []).includes("Land")) return false;
+  const held = staticAbilities(state);
+  return state.zones.battlefield.some((holderId) => held(holderId).some((a) => a.kind === "static" && a.rule === "land-mana-colorless"));
+}
+
 /** How much life a player loses (`more-life-loss`; CR 614.1a): each static that affects them, during its controller's turn
     when it says so, multiplies it. */
 export function lifeLost(state, player, amount) {
@@ -1735,7 +1755,16 @@ export function costIncrease(state, player, cardId, targets = null) {
   for (const {ability, holderId, holder} of increasesOn(state, player, cardId, targets)) {
     /* One in life is paid in life (lifeIncrease, below), not in mana. */
     if (ability.life !== undefined) continue;
-    total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
+    /* "For each other spell THAT PLAYER has cast this turn" (Damping Sphere): the caster, bound as `that player` (CR 601.2f) --
+       this spell not yet among their casts, which are kept as each is cast (CR 601.2i). */
+    total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId, about: {player}});
+  }
+  /* The card's own (`this-costs-more`): "this spell costs {2} more to cast if it targets a Dragon" (Dragon's Prey) -- only for
+     targets that fit, read wherever it is cast from (CR 601.2f). */
+  for (const ability of object.abilities ?? []) {
+    if (ability.kind !== "static" || ability.rule !== "this-costs-more") continue;
+    if (ability.targeting && !targetsFit(state, ability.targeting, (targets ?? []).flat(1), {controller: player, source: cardId})) continue;
+    total += amountOf(state, ability.amount ?? 1, {controller: player, source: cardId}); /* this-costs-more */
   }
   /* And for a while (effects/permanents.mjs, effectUntil): "noncreature spells your opponents cast cost {2} more to cast
      until your next turn" (Elspeth Conquers Death, batch 79) -- the caster and the amount in what it applies, whose

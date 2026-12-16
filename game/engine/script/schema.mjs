@@ -852,12 +852,19 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     }
     /* What a chosen target must be for the spell to cost less (CR 601.2f): "if it targets an attacking creature" (Run Behind). */
     if (ability.rule === "this-costs-less" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
+    /* Or more (Dragon's Prey: "if it targets a Dragon"). */
+    if (ability.rule === "this-costs-more" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
     /* "Strive -- This spell costs {2}{R} more to cast for each target beyond the first" (Twinflame): that cost, said (`cost`). */
     if (ability.rule === "strive" && !isText(ability.cost)) errors.push({path: `${path}.cost`, message: "Strive says what each target beyond the first costs (`cost`, mana)"});
     /* "As though it had flash if it targets a commander" (Timely Ward): what it must target, a permanent, said. */
     /* "As though it had flash if you pay {2} more" (Harbinger of the Tides): how much more, a mana cost (`amount`). */
     if (ability.rule === "flash-for-more" && !(typeof ability.amount === "string" && /^(\{[^}]+\})+$/.test(ability.amount)))
       errors.push({path: `${path}.amount`, message: "Flash for more says how much more: `amount`, a mana cost such as \"{2}\""});
+    /* "As though it had flash if you behold a Dragon" (Molten Exhale): what it beholds, a selector (`selector`). */
+    if (ability.rule === "flash-if-behold") {
+      if (!ability.selector || typeof ability.selector !== "object") errors.push({path: `${path}.selector`, message: "Flash if it beholds says what (`selector`)"});
+      else checkSelector(ability.selector, `${path}.selector`, errors);
+    }
     if (ability.rule === "flash-if-targets") {
       if (!ability.targeting || typeof ability.targeting !== "object") errors.push({path: `${path}.targeting`, message: "Flash if it targets something says what (`targeting`, a selector of a permanent)"});
       else checkSelector({...ability.targeting, what: "permanent"}, `${path}.targeting`, errors);

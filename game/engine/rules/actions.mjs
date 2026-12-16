@@ -68,7 +68,7 @@ import {runEffects} from "../script/effects/index.mjs";
 import {changeLife} from "../script/effects/resources.mjs";
 import {unprepare, preparedCopyStays} from "../script/effects/attributes.mjs";
 import {checkStateBasedActions, gameOver} from "./sba.mjs";
-import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
+import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, landManaDamped, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
 import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderless} from "../script/amount.mjs";
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
@@ -642,7 +642,7 @@ function flashbackTapped(state, player, action, tap, forWhat = "for its flashbac
 const beholdAtom = (atoms) => (atoms ?? []).find((a) => a?.atom === "behold");
 /* The behold of the cast an offer takes: its flashback cost's, or its additional cost's, a choice's looked into. */
 const beholdOf = (state, player, action) => (action.flashback ? beholdAtom(flashbackCost(state, player, action.objectId)?.extra)
-  : additionalAtom(state.objects[action.objectId]?.spell?.additionalCost, "behold"));
+  : additionalAtom(state.objects[action.objectId]?.spell?.additionalCost, "behold") ?? flashIfBehold(state.objects[action.objectId]));
 /* A card's splice ability onto a subtype (CR 702.47a; Desperate Ritual), compiled by cards/index.mjs as a static ability of the
    card in its owner's hand: `{rule: "splice", onto, mana}`, or undefined. */
 function spliceOnto(object, onto) {
@@ -788,9 +788,12 @@ function additionalVariants(costs) {
         ...(atom.tap && k > 0 ? {escalateTap: {count: atom.tap.count * k, selector: atom.tap.selector}} : {})})));
       continue;
     }
-    /* KICKER (CR 702.33a): once at most -- without it, and with its mana added, kicked once. */
+    /* KICKER (CR 702.33a): once at most -- without it, and with its mana added, kicked once. A kicker cost that is a sacrifice
+       ("Kicker--Sacrifice an artifact or creature", Stomped by the Foot; ROB-636 c13): its `atoms`, picked as any additional
+       cost's are (additionalChoices). */
     if (atom?.atom === "kicker") {
       variants = variants.flatMap((v) => [v, {...v, mana: v.mana + (atom.cost ?? ""), kicked: 1}]);
+      if (atom.atoms) variants = variants.map((v) => (v.kicked ? {...v, atoms: [...v.atoms, ...atom.atoms]} : v));
       continue;
     }
     if (atom?.atom === "multikicker") {
@@ -994,7 +997,8 @@ const withModesOrTargets = (state, base, ability, context, aim = null) => (abili
    says what it reads (`targeting`); an activated ability's reads them through its `costLess`, or as an equip ability. */
 /* Or when a permanent's static makes spells cost more for what they target ("spells your opponents cast that target this
    creature cost an additional 3 life to cast", Terror of the Peaks; rules/statics.mjs, costsReadTargets). */
-const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "this-costs-less" && a.targeting)
+/* Or its own that costs more for what it targets ("this spell costs {2} more to cast if it targets a Dragon", Dragon's Prey). */
+const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).some((a) => a.kind === "static" && (a.rule === "this-costs-less" || a.rule === "this-costs-more") && a.targeting)
   || costsReadTargets(state) ? targetChoices(state, spell?.targets ?? [], context) : [null]);
 /* "YOU MAY CAST THIS SPELL AS THOUGH IT HAD FLASH IF IT TARGETS A COMMANDER" (Timely Ward; library load L2; CR 601.3, 601.2c):
    the card's own permission (`rule: "flash-if-targets"`), what it must target its `targeting` -- null when it has none. At a
@@ -1005,6 +1009,12 @@ const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).som
    time only that permission allows, never at a time the card could be cast anyway. Null when it has none. */
 const flashForMore = (object) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-for-more")?.amount ?? null;
 const flashIfTargets = (object) => (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-if-targets")?.targeting ?? null;
+/* "You may cast this spell as though it had flash if you behold a Dragon as an additional cost to cast it" (Molten Exhale;
+   CR 601.2b, 701.4a): the behold atom that buys the flash, or null. */
+const flashIfBehold = (object) => {
+  const ability = (object?.abilities ?? []).find((a) => a.kind === "static" && a.rule === "flash-if-behold");
+  return ability ? {atom: "behold", count: ability.count ?? 1, selector: ability.selector} : null;
+};
 const flashAims = (state, spell, context, targeting) => targetChoices(state, spell?.targets ?? [], context)
   .filter((aim) => aim.flat().some((t) => t?.kind === "object" && matchesSelector({...targeting, what: "permanent"}, state, t.id, context)));
 /* "AS AN ADDITIONAL COST TO CAST THIS SPELL, PAY X LIFE" (Toxic Deluge, wave 4b; CR 601.2b, 107.3a): X announced as it is
@@ -1393,7 +1403,12 @@ const CHOSEN_COLOR = Object.freeze({White: "W", Blue: "U", Black: "B", Red: "R",
    offer, the tap's mana added to the pool, the board's Mana Pool and the sources a cast taps for (tapUnits). An ability without
    {T} (a Lotus Petal's sacrifice, a card in a hand) is not tapped for mana and makes what it says. */
 export function manaAlternatives(state, player, given, source = null) {
-  const made = printedAlternatives(state, player, given, source);
+  /* A LAND TAPPED FOR TWO OR MORE (Damping Sphere; rules/statics.mjs, landManaDamped): one {C} instead, each alternative that
+     makes two or more -- before twice as much (Mana Reflection), the order its controller chooses (CR 616.1) that leaves them
+     the most. */
+  const printed = printedAlternatives(state, player, given, source);
+  const made = given?.tapSelf === true && source !== null && landManaDamped(state, source)
+    ? printed.map((mana) => (Object.values(mana).reduce((sum, n) => sum + n, 0) >= 2 ? {C: 1} : mana)) : printed;
   const times = given?.tapSelf === true ? manaTimes(state, player) : 1;
   return times === 1 ? made : made.map((mana) => Object.fromEntries(Object.entries(mana).map(([k, n]) => [k, n * times])));
 }
@@ -2223,6 +2238,9 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   const flashIf = timely ? null : flashIfTargets(object);
   /* Or as though it had flash for more mana (Harbinger of the Tides; flashForMore): every cast then pays it, below. */
   const flashMore = timely ? null : flashForMore(object);
+  /* Or as though it had flash if it beholds besides (Molten Exhale; flashIfBehold): every cast then beholds, below. */
+  const flashBehold = timely ? null : flashIfBehold(object);
+  if (!flashBehold)
   if (!timely && !sneaking && !flashIf && !flashMore) return actions;
   const tax = from === "command" ? commanderTax(state, player, id) : 0;
   /* Derive free-cast grants only after timing rejects spells that cannot be cast now. */
@@ -2259,6 +2277,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   for (const grant of lifeForLess(state, player, id))
     variants = variants.flatMap((v) => [v, {...v, life: (v.life ?? 0) + grant.life, mana: v.mana + grant.less.replace(/\{([WUBRG])\}/g, "{-$1}")}]);
   if (flashMore) variants = variants.map((v) => ({...v, mana: v.mana + flashMore}));
+  if (flashBehold) variants = variants.map((v) => ({...v, atoms: [...v.atoms, flashBehold]}));
   /* HARMONIZE (Roamer's Routine): the cast from the graveyard for its cost, and for each untapped creature its caster controls that
      has power, the cast that taps it to take that power off the cost's generic mana (`{-N}`, castCost; CR 601.2f). Which creature
      is the caster's choice, so each is an offer of its own, as a sacrifice's are -- never one taken for them. */
@@ -2932,7 +2951,10 @@ function idle(state, player, actions, stack = false) {
     if (alternativeCosts(state, player, id).some((way) => ((way.paidFor === "warp" && object.zone === "hand" && timelyHere) || way.sneak === true)
       && manaValue(parseManaCost(way.mana)) <= mana)) return true;
     /* Or as though it had flash for more (Harbinger of the Tides; flashForMore): something to do when the mana pays that too. */
-    const slow = sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow;
+    /* Or as though it had flash if it beholds (Molten Exhale; flashIfBehold): not slow while there is that to behold. */
+    const beholdsFor = flashIfBehold(object);
+    const slow = sorcerySpeed(object) && !hasFlash(state, id) && !flashGranted(state, player, id) && !mainNow
+      && !(beholdsFor && beholdChoices(state, player, id, beholdsFor).length >= beholdsFor.count);
     const more = slow && flashForMore(object) ? manaValue(parseManaCost(flashForMore(object))) : 0;
     if (!object.manaCost || (slow && !flashForMore(object))) return false;
     const tax = object.zone === "command" ? commanderTax(state, player, id) : 0;
