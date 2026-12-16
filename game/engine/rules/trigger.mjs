@@ -592,12 +592,12 @@ function matches(state, event, condition, sourceId, controller) {
     /* "When this creature exploits a creature" (CR 702.110; cards/index.mjs, `exploits`): a creature sacrificed for this
        creature's own exploit ability as it resolved (effects/asking.mjs, `exploitedBy`) -- another's, or its own, whose
        departure is read looking back (CR 603.10a; collectFrom). A sacrifice made any other way is not one. */
-    if (condition.exploits && condition.by === undefined) return fields.sacrificed === true && fields.exploitedBy !== undefined && fields.exploitedBy === sourceId;
     /* "Whenever a creature you control exploits a nontoken creature" (Skull Skaab; ROB-636, CR 702.110a): any creature's exploit
        ability -- its sacrifice made by that ability's controller, the creature's, so this ability's controller's -- itself
        included, which looks back (CR 603.10a); the creature sacrificed as it last existed fitting `filter`. */
-    if (condition.exploits) return fields.sacrificed === true && fields.exploitedBy !== undefined && whoseIs(condition.by, fields.sacrificer, controller)
+    if (condition.exploits && condition.by !== undefined) return fields.sacrificed === true && fields.exploitedBy !== undefined && whoseIs(condition.by, fields.sacrificer, controller)
       && (!condition.filter || matchesLastKnown(condition.filter, fields.leftBehind ?? {}, {controller, source: sourceId}));
+    if (condition.exploits) return fields.sacrificed === true && fields.exploitedBy !== undefined && fields.exploitedBy === sourceId;
     /* A sacrifice (effects/zones.mjs sacrificeOne): by whom, and not this one if it says "another". Asked here, where a
        permanent's own departure is read too, so a creature destroyed does not trigger "whenever you sacrifice". */
     if (condition.sacrificed) {
@@ -725,8 +725,8 @@ function triggersAgain(state, event, controller, sourceId, lastSeen = null, depa
 const enteringFits = (state, a, arrived, gone, context) => a.entering === undefined
   || (gone ? matchesLastKnown(a.entering, gone, context) : state.objects[arrived]?.zone === "battlefield" && matchesSelector({what: "permanent", ...a.entering}, state, arrived, context));
 const enteringSuppressedGone = (state, gone) => state.zones.battlefield.some((holderId) => abilitiesOf(state, holderId).some((a) => a.kind === "static" && a.rule === "entering-doesnt-trigger"
-  && matchesLastKnown(a.affects ?? {}, gone, {controller: state.objects[holderId].controller, source: holderId})
-  && enteringFits(state, a, gone.cardId, gone, {controller: state.objects[holderId].controller, source: holderId})));
+  && enteringFits(state, a, gone.cardId, gone, {controller: state.objects[holderId].controller, source: holderId})
+  && matchesLastKnown(a.affects ?? {}, gone, {controller: state.objects[holderId].controller, source: holderId})));
 /* An arrival that a static stops from triggering this permanent's abilities (Elesh Norn: abilities of permanents its `affects`
    names; Tocatli Honor Guard: what entered the creature its `entering` names), while the static's condition holds. */
 const enteringSuppressed = (state, id, arrived) => state.zones.battlefield.some((holderId) => abilitiesOf(state, holderId).some((a) => {

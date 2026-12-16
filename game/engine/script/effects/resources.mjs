@@ -716,7 +716,7 @@ export function removeCounter(state, params, context) {
   let removed = 0;
   /* "Remove all counters from all permanents" (Aether Snap; ROB-636, CR 122.1): every permanent a `selector` matches, as
      putCounterAll's. */
-  for (const id of params.selector !== undefined ? selectMatching(state, params.selector, context) : params.targets ?? []) {
+  for (const id of params.selector === undefined ? params.targets ?? [] : selectMatching(state, params.selector, context)) {
     const object = state.objects[id];
     if (!object) continue;
     const kinds = params.counter === "all" ? Object.keys(object.counters ?? {}) : params.counter === "any" ? Object.keys(params.removing) : [params.counter ?? "+1/+1"];

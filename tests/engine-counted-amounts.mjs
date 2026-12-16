@@ -37,6 +37,7 @@ import {countThisWay} from "../game/engine/script/bind.mjs";
 import {passPriority} from "../game/engine/rules/priority.mjs";
 import {PLANESWALKER_TYPES} from "../game/engine/keywords/planeswalker-types.mjs";
 import {isPlaneswalkerType} from "../game/engine/keywords/types.mjs";
+import {CREATURE_TYPES} from "../game/engine/keywords/creature-types.mjs";
 import {planeswalkerTypesFrom, planeswalkerModuleText} from "../game/tools/engine-creature-types.mjs";
 import {FORGE_COUNTS, missingFor} from "../game/tools/engine-constructs.mjs";
 import {createJournal} from "../game/engine/journal.mjs";
@@ -57,6 +58,8 @@ const FIX = {
   Ogre: {types: ["Creature"], subtypes: ["Ogre"], manaCost: "{3}{R}", colors: ["R"], power: 4, toughness: 4},
   Captain: {types: ["Creature"], supertypes: ["Legendary"], subtypes: ["Human"], manaCost: "{R}", colors: ["R"], power: 1, toughness: 1},
   Wisp: {types: ["Creature"], subtypes: ["Spirit"], manaCost: "{W}", colors: ["W"], power: 1, toughness: 1},
+  /* A changeling (CR 702.73a): every creature type. */
+  Shifter: {types: ["Creature"], subtypes: ["Shapeshifter"], manaCost: "{1}{U}", colors: ["U"], power: 1, toughness: 1, keywords: ["Changeling"]},
   /* Vanguard of the Restless's static, alone: "Spirits you control get +1/+1 for each time you've cast your commander from the
      command zone this game", on an enchantment: the card itself, with its graveyard trigger, is defined. */
   Banner: {types: ["Enchantment"], manaCost: "{1}{W}", colors: ["W"], abilities: [{id: "b", kind: "static", text: "Spirits you control get +1/+1 for each time you've cast your commander from the command zone this game.",
@@ -310,6 +313,21 @@ const castPox = [...SWAMPS.map((tap) => ({tap})), {cast: "Pox Plague"}, {resolve
   const t = table([at(0, "graveyard", "Jace Walker", "Gideon Walker", "Bear")], 2);
   eq(amountOf(t, {planeswalkerTypesAmong: {what: "card", zone: "graveyard", controller: "you"}}, {controller: 0}), 2, "and cards elsewhere, as printed: a Jace and a Gideon in a graveyard");
   ok(amountProblems({planeswalkerTypesAmong: {shade: ["W"]}}).length > 0, "and refuses a selector that is not one");
+}
+{
+  /* "The number of creature types among non-Borg creatures you control" (Hoshi Sato, Exolinguist; ROB-636, CR 205.3m). */
+  const s = table([at(0, "battlefield", "Bear", "Bear", "Captain", "Gideon Walker", "Rock"), at(1, "battlefield", "Elk", "Shifter")], 2);
+  const mine = {creatureTypesAmong: {what: "permanent", types: ["Creature"], controller: "you"}};
+  eq(amountOf(s, mine, {controller: 0}), 3, "Rob's two Bears, Human Captain and Human Soldier Gideon: Bear, Human, Soldier -- three, each once");
+  eq(amountOf(s, mine, {controller: 1}), CREATURE_TYPES.length, "Maya's changeling has every creature type (CR 702.73a): every one there is");
+  eq(amountOf(s, {creatureTypesAmong: {what: "permanent", types: ["Creature"], controller: "you", nonKeywords: ["Changeling"]}}, {controller: 1}), 1, "without the changeling: the Elk's one");
+  eq(amountOf(s, {creatureTypesAmong: {what: "permanent", types: ["Creature"], nonSubtypes: ["Borg"], controller: "you"}}, {controller: 1}), 1, "and a changeling is a Borg too: no non-Borg creature");
+  /* Through the layers (CR 613.1d): a creature type an effect gives counts. */
+  const elk = s.zones.battlefield.find((id) => s.objects[id].card === "Elk");
+  (s.effects ??= []).push({id: "probe-creature-types", layer: 4, affects: {ids: [elk]}, apply: {addSubtypes: ["Beast", "Jace"]}, until: null, sourceController: 1});
+  eq(amountOf(s, {creatureTypesAmong: {what: "permanent", types: ["Creature"], controller: "you", nonKeywords: ["Changeling"]}}, {controller: 1}), 2, "Maya's Elk given Beast (and Jace, no creature type): two");
+  eq(amountProblems(mine), [], "the grammar takes a selector");
+  ok(amountProblems({creatureTypesAmong: {shade: ["W"]}}).length > 0, "and refuses a selector that is not one");
 }
 {
   /* Tam with Tekuthal, Inquiry Dominus: one planeswalker type, so one proliferate -- which Tekuthal makes two (CR 614.1a). */

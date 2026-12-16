@@ -731,8 +731,9 @@ export function compileSelector(selector) {
        one that has left the battlefield is a new object, the old one gone (CR 400.7). */
     if (selector.equipped === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Equipment"))) return false;
     /* "Enchanted" (Halvar, God of Battle; CR 303.4): an Aura attached to it, whoever controls the Aura. */
-    if (typeof selector.enchanted === "boolean"
-      && (object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura")) !== selector.enchanted) return false;
+    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
+    /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+    if (selector.enchanted === false && (object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
     /* "Permanents you don't own" (Agent of Treachery): whose it is, not who controls it (CR 108.3). */
     if (Number.isInteger(selector.owner) && object.owner !== selector.owner) return false;
     if (selector.owner === "you" && object.owner !== chooser) return false;
