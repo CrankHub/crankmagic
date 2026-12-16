@@ -1,0 +1,41 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Rakshasa's Bargain",
+    "oracleId": "d87be8c6-7a1f-4db8-ada1-b1a030f03877",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{2/B}{2/G}{2/U}",
+    "colors": [
+      "B",
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "B",
+      "G",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Look at the top four cards of your library. Put two of them into your hand and the rest into your graveyard.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Look at the top four cards of your library. Put two of them into your hand and the rest into your graveyard.",
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 4,
+          "take": 2,
+          "to": "hand",
+          "rest": "graveyard"
+        }
+      ]
+    }
+  ]
+}

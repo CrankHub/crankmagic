@@ -1,0 +1,69 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Revenge of the Rats",
+    "oracleId": "29e3a3d9-4839-44d0-ad48-159c01645a6a",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Create a tapped 1/1 black Rat creature token for each creature card in your graveyard.\nFlashback {2}{B}{B} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Create a tapped 1/1 black Rat creature token for each creature card in your graveyard.",
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": {
+            "count": {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "tapped": true,
+          "token": {
+            "name": "Rat",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Rat"
+            ],
+            "colors": [
+              "B"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "keyword": "flashback",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{2}{B}{B}"
+        }
+      ],
+      "text": "Flashback {2}{B}{B} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+    }
+  ]
+}

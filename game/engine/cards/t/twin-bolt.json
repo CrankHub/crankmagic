@@ -1,0 +1,75 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Twin Bolt",
+    "oracleId": "970dc070-3668-4584-9904-2897b27bb806",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Twin Bolt deals 2 damage divided as you choose among one or two targets.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Twin Bolt deals 2 damage divided as you choose among one or two targets.",
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Battle"
+              ]
+            },
+            {
+              "what": "player"
+            }
+          ],
+          "count": {
+            "min": 1,
+            "max": 2
+          }
+        }
+      ],
+      "divided": {
+        "target": 0,
+        "total": 2
+      },
+      "effects": [
+        {
+          "effect": "dealDamage",
+          "targets": {
+            "target": 0
+          },
+          "who": {
+            "target": 0
+          },
+          "divided": 0
+        }
+      ]
+    }
+  ]
+}
