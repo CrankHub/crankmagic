@@ -671,10 +671,8 @@ function whenSpentProblems(effect) {
 }
 function spendOnlyValid(only) {
   if (!only || typeof only !== "object" || Array.isArray(only) || !Object.keys(only).every((k) => SPEND_ONLY_KEYS.includes(k))) return false;
-  if (!only.spell && !only.ability && !only.abilitySource && only.equipAbility !== true) return false;
+  if (!only.spell && !only.ability && !only.abilitySource) return false;
   if ("uncounterable" in only && only.uncounterable !== true) return false;
-  /* "Or activate equip abilities" (Ronin, Shadow Stalker; rules/restricted-mana.mjs): true, or not said. */
-  if ("equipAbility" in only && only.equipAbility !== true) return false;
   try {
     if (only.spell) compileSelector({...only.spell, what: "card"});
     if (only.ability) compileSelector({...only.ability, what: "permanent"});
