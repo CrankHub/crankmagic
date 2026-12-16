@@ -714,7 +714,9 @@ export function removeCounter(state, params, context) {
     throw new Error("removeCounter of any kinds asks its controller which counters: run it through resolution.mjs");
   const events = [];
   let removed = 0;
-  for (const id of params.targets ?? []) {
+  /* "Remove all counters from all permanents" (Aether Snap; ROB-636, CR 122.1): every permanent a `selector` matches, as
+     putCounterAll's. */
+  for (const id of params.selector === undefined ? params.targets ?? [] : selectMatching(state, params.selector, context)) {
     const object = state.objects[id];
     if (!object) continue;
     const kinds = params.counter === "all" ? Object.keys(object.counters ?? {}) : params.counter === "any" ? Object.keys(params.removing) : [params.counter ?? "+1/+1"];

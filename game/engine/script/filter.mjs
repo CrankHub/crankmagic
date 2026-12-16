@@ -351,7 +351,9 @@ function assertGrammar(selector) {
   for (const key of ["otherThan", "sharesCreatureTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
-  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error("A selector's enchanted is true: an Aura is attached to it");
+  /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+  if (selector.enchanted !== undefined && typeof selector.enchanted !== "boolean")
+    throw new Error("A selector's enchanted is true: an Aura is attached to it; or false: none is");
   /* "Target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): "it" (a layer-7 amount's object), or
      a selector of the permanent it is attached to. */
   if (selector.attachedTo !== undefined && selector.attachedTo !== "it") {
@@ -730,6 +732,8 @@ export function compileSelector(selector) {
     if (selector.equipped === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Equipment"))) return false;
     /* "Enchanted" (Halvar, God of Battle; CR 303.4): an Aura attached to it, whoever controls the Aura. */
     if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
+    /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+    if (selector.enchanted === false && (object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
     /* "Permanents you don't own" (Agent of Treachery): whose it is, not who controls it (CR 108.3). */
     if (Number.isInteger(selector.owner) && object.owner !== selector.owner) return false;
     if (selector.owner === "you" && object.owner !== chooser) return false;

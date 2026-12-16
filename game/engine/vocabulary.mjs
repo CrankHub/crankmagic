@@ -142,6 +142,8 @@ export const TRIGGER_EVENTS = Object.freeze([
   "proliferated",
   /* "Whenever you commit a crime" (CR 700.13; Train C, w2c-hands-triggers). */
   "crime committed",
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636): modes chosen for a spell or ability (CR 700.2a). */
+  "dilemma faced",
   /* A state trigger, "when this artifact has twenty or more charge counters on it" (CR 603.8; Train C, w2c-hands-triggers). */
   "state",
   /* "Whenever this creature transforms into Ashling, Rimebound" (CR 701.27e; Train C, w2c-hands-triggers). */

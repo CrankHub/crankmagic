@@ -1,0 +1,57 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Zurgo, Thunder's Decree",
+    "oracleId": "393d0bf8-5f2e-4eaa-91a1-9132429a7371",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Orc",
+      "Warrior"
+    ],
+    "manaCost": "{R}{W}{B}",
+    "colors": [
+      "B",
+      "R",
+      "W"
+    ],
+    "colorIdentity": [
+      "B",
+      "R",
+      "W"
+    ],
+    "power": 2,
+    "toughness": 4
+  },
+  "oracleText": "Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)\nDuring your end step, Warrior tokens you control have \"This token can't be sacrificed.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "mobilize",
+      "amount": 2,
+      "text": "Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)"
+    },
+    {
+      "kind": "static",
+      "text": "During your end step, Warrior tokens you control have \"This token can't be sacrificed.\"",
+      "rule": "cant-be-sacrificed",
+      "affects": {
+        "what": "permanent",
+        "subtypes": [
+          "Warrior"
+        ],
+        "token": true,
+        "controller": "you"
+      },
+      "condition": {
+        "yourTurn": true,
+        "duringStep": "END_OF_TURN"
+      }
+    }
+  ]
+}

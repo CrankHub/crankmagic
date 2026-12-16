@@ -63,7 +63,8 @@
  *   {scriedOrSurveilledThisTurn: who}    the times that player scried or surveilled this turn
  *   {spellsCastThisTurn: who, filter?}   that player's spells cast this turn, as each was cast; "an opponent", the most
  *                                        any one opponent cast; `another: true` ("you" only), this spell's own cast left out
- *   {spellsCastThisGame: who, named}     that player's spells of a name cast this game
+ *   {spellsCastThisGame: who, named}     that player's spells of a name cast this game; with no name, every spell they
+ *                                        have cast this game (First Contact)
  *   {playersDealtNoncombatDamage: "opponent"|"any"}  the players noncombat damage reached this turn
  *   {lifeLostThisTurn: "opponents"}      the life every opponent lost this turn, together
  *   {creaturesAttackedWithThisTurn: "you"}  the creatures that player declared as attackers this turn, each once (Minas Tirith)
@@ -87,6 +88,8 @@
  *   {colorsSpent: "self"}                converge: the colors of mana spent to cast its own object (Sundering Archaic)
  *   {planeswalkerTypesAmong: selector}   the different planeswalker types among what the selector matches (Tam, the
  *                                        Possibility; CR 205.3j)
+ *   {creatureTypesAmong: selector}       the different creature types among what the selector matches (Hoshi Sato,
+ *                                        Exolinguist; CR 205.3m), a changeling's every one (CR 702.73a)
  *   {commanderCasts: "you"}              every time you've cast your commanders from the command zone this game (Vanguard of
  *                                        the Restless; CR 903.8)
  *   {commanderManaValue: "you"}          the greatest mana value among your commanders, wherever each is (Tangleweave Armor;
@@ -116,7 +119,8 @@
 import {conditionHolds, conditionProblems} from "./condition.mjs";
 import {selectMatching, compileSelector, matchesLastKnown, matchesSelector} from "./filter.mjs";
 import {powerOf, toughnessOf, characteristicsOf, controllerOf, subtypesOf} from "../rules/layers.mjs";
-import {isPlaneswalkerType} from "../keywords/types.mjs";
+import {isPlaneswalkerType, isCreatureType, everyCreatureType} from "../keywords/types.mjs";
+import {CREATURE_TYPES} from "../keywords/creature-types.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {valueCostOf, commanderKeyOf, xOnStack, startingLifeOf, usesThisTurn} from "../state/index.mjs";
 import {commanderIdentity, hasCommander} from "../rules/commander.mjs";
@@ -131,6 +135,8 @@ export const AMOUNT_KINDS = Object.freeze(["x", "attacksThisTurn", "count", "cou
   "commanderColors", "playersWhoDid", "votes", "totalManaValue",
   /* Train C, phase 2 (w2b-amounts): converge, and the planeswalker types among a set. */
   "colorsSpent", "planeswalkerTypesAmong",
+  /* "The number of creature types among non-Borg creatures you control" (Hoshi Sato, Exolinguist; ROB-636, CR 205.3m). */
+  "creatureTypesAmong",
   /* Every player's, compared (Train C phase 2, w2a-selectors): the fewest among them, and the graveyards holding so many. */
   "fewestAmongPlayers", "graveyardsWithAtLeast",
   /* Train D: "put that many growth counters" (Simic Ascendancy), the counters a "counter added" trigger is about. */
@@ -197,7 +203,8 @@ export function amountProblems(value) {
   if ("creaturesDiedThisTurn" in value && !["you", "that player", "any"].includes(value.creaturesDiedThisTurn)) problems.push('creaturesDiedThisTurn is "you", "that player" or "any"');
   if ("playersDealtNoncombatDamage" in value && !["opponent", "any"].includes(value.playersDealtNoncombatDamage)) problems.push('playersDealtNoncombatDamage is "opponent" or "any"');
   /* Spells cast this game are kept by name, and counted by it ("another spell named Approach of the Second Sun"). */
-  if ("spellsCastThisGame" in value && !(typeof value.named === "string" && value.named.length)) problems.push("spellsCastThisGame counts the spells of a name: {spellsCastThisGame, named}");
+  /* Or, with no name, every spell (First Contact's "if this spell is the first spell you've cast this game"; ROB-636). */
+  if ("spellsCastThisGame" in value && "named" in value && !(typeof value.named === "string" && value.named.length)) problems.push("spellsCastThisGame counts the spells of a name, {spellsCastThisGame, named}, or every spell, with no name");
   if ("named" in value && !("spellsCastThisGame" in value)) problems.push("Only spellsCastThisGame takes a name");
   /* What entered, as it was (rules/trigger.mjs keeps it), and the spells cast this turn, as each was cast (rules/actions.mjs):
      a filter of what a last known snapshot answers, and only there. */
@@ -254,7 +261,7 @@ export function amountProblems(value) {
     for (const key of ["then", "else"]) if (key in value) problems.push(...amountProblems(value[key]));
   }
   /* What it counts is a selector, held to the selector grammar (script/filter.mjs), a choice of them included. */
-  for (const key of ["cardTypesAmong", "count", "greatestPower", "totalPower", "mostAmongOpponents", "differentPowers", "differentNames", "planeswalkerTypesAmong", "fewestAmongPlayers", "greatestManaValue"]) {
+  for (const key of ["cardTypesAmong", "count", "greatestPower", "totalPower", "creatureTypesAmong", "mostAmongOpponents", "differentPowers", "differentNames", "planeswalkerTypesAmong", "fewestAmongPlayers", "greatestManaValue"]) {
     if (!(key in value) || value[key] === "remembered") continue;
     const {anyOf, ...shared} = value[key] ?? {};
     try { for (const one of Array.isArray(anyOf) ? anyOf.map((a) => ({...shared, ...a})) : [value[key]]) compileSelector(one); }
@@ -422,6 +429,15 @@ export function amountOf(state, value, context = {}) {
      type, none (keywords/types.mjs). */
   else if ("planeswalkerTypesAmong" in value) n = new Set(matching(state, value.planeswalkerTypesAmong, who)
     .flatMap((id) => (state.objects[id].zone === "battlefield" ? subtypesOf(state, id) : state.objects[id].subtypes ?? [])).filter(isPlaneswalkerType)).size;
+  /* "The number of creature types among non-Borg creatures you control" (Hoshi Sato, Exolinguist; ROB-636, CR 205.3m): the
+     different creature types among what the selector matches, through the layers -- a changeling has every creature type
+     (CR 702.73a), so with one among them it is every one there is. */
+  else if ("creatureTypesAmong" in value) {
+    const among = matching(state, value.creatureTypesAmong, who);
+    n = among.some((id) => (state.objects[id].zone === "battlefield" ? characteristicsOf(state, id).everyCreatureType : everyCreatureType(state.objects[id].keywords)) === true)
+      ? CREATURE_TYPES.length
+      : new Set(among.flatMap((id) => (state.objects[id].zone === "battlefield" ? subtypesOf(state, id) : state.objects[id].subtypes ?? [])).filter(isCreatureType)).size;
+  }
   /* "Greater than this creature's power or toughness" (increment, Berta): the lesser of them. */
   else if ("lesserOf" in value) n = Math.min(...value.lesserOf.map((one) => amountOf(state, one, context)));
   else if ("count" in value) n = matching(state, value.count, who).length;
@@ -625,7 +641,10 @@ export function amountOf(state, value, context = {}) {
      one included once it is cast (rules/actions.mjs). */
   else if ("spellsCastThisGame" in value) {
     const player = playerOf(value.spellsCastThisGame, context);
-    n = player !== null ? state.players[player]?.castNames?.[value.named] ?? 0 : 0;
+    /* With no name, every spell that player has cast this game (First Contact, "if this spell is the first spell you've cast this
+       game"; ROB-636, CR 601.2i): each name's count, added up. */
+    const names = player !== null ? state.players[player]?.castNames ?? {} : {};
+    n = value.named === undefined ? Object.values(names).reduce((sum, k) => sum + k, 0) : names[value.named] ?? 0;
   }
   /* "If an opponent was dealt noncombat damage this turn" (Grim Repriser, Whiplash Wordsmith): the players still in the game
      noncombat damage reached this turn (effects/resources.mjs) -- the controller's opponents, or anyone -- as the combat

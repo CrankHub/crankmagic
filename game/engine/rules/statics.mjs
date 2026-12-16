@@ -825,7 +825,10 @@ export function cantBeSacrificed(state, id) {
     const holder = state.objects[holderId];
     for (const ability of held(holderId))
       if (ability.kind === "static" && ability.rule === "cant-be-sacrificed"
-        && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})) return true;
+        && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})
+        /* "During your end step, Warrior tokens you control have 'This token can't be sacrificed'" (Zurgo, Thunder's Decree; ROB-636,
+           CR 611.3a): only while its condition holds. */
+        && conditionHolds(state, ability.condition, {controller: holder.controller, source: holderId})) return true;
   }
   return false;
 }

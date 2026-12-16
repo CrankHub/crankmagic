@@ -54,7 +54,7 @@
 
 import {cardsIn, moveObject, usesThisTurn, recordUse, showFace, showAdventure, showHalf, shownFaceDown, shownFaceUp, turnFaceUp, eventCard, commanderKeyOf, recordDiscard, activationsForbidden, valueCostOf} from "../state/index.mjs";
 import {mayLookAt} from "../projection.mjs";
-import {pushSpell, pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
+import {pushSpell, pushAbility, becameTarget, crimeCommitted, dilemmaFaced} from "./stack.mjs";
 import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOptions, paymentKey, paymentWords, PAY_CHOICES, manaValue, poolSize, tapPlans, sourceTapPlans, quickTapPlan, phyrexianVariants, monohybridVariants, convokeCanPay, convokePayments, lessGeneric} from "./mana.mjs";
 import {commanderTax, recordCommanderCast, commanderIdentity} from "./commander.mjs";
 import {COLORS, MANA_KEYS, manaAbilityNow} from "./mana.mjs";
@@ -3818,6 +3818,8 @@ function performOffered(state, player, action, during) {
     for (const id of sacrificedAny) if (state.objects[id]?.zone === "battlefield") sacrificeOne(state, id, events);
     /* What it is aimed at becomes its target (ward, CR 702.21a); and aimed at an opponent or what is theirs, a crime (CR 700.13). */
     events.push(...becameTarget(state, entry), ...crimeCommitted(state, entry));
+    /* Its modes chosen as it was cast (CR 601.2b): a dilemma faced (Melkotian Adjudicator; ROB-636). */
+    events.push(...dilemmaFaced(state, entry));
     /* STORM (CR 702.40a): "when you cast this spell, copy it for each spell cast before it this turn. You may choose new
        targets for the copies" -- a triggered ability of the spell on the stack, waiting with the rest; every player's
        spells this turn counted, this one aside. */
@@ -3934,6 +3936,8 @@ function performOffered(state, player, action, during) {
       ...aimsOf(state, entry),
     }));
     events.push(...becameTarget(state, entry), ...crimeCommitted(state, entry));
+    /* Its modes chosen as it was activated (CR 602.2b): a dilemma faced (Melkotian Adjudicator; ROB-636). */
+    events.push(...dilemmaFaced(state, entry, ability.modal ? action.modes : undefined));
     /* An equip ability activated, however it is paid: the turn's first is used up (ROB-600; freeEquip). */
     if (ability.equip === true) state.players[player].equips = {turn: state.turn, count: equipsThisTurn(state, player) + 1};
     /* The mana, once: its own atom's, or what an increase added to a cost that printed none (costPayment). */

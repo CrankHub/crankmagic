@@ -66,11 +66,11 @@ BREAKS = [
     ('onlyIf not recorded', 'game/engine/script/effects/zones.mjs',
      ' ...(params.onlyIf !== undefined ? {onlyIf: structuredClone(params.onlyIf)} : {}),', ''),
     ('exiled face up', 'game/engine/script/effects/zones.mjs',
-     '\n      ...(params.faceDown === true ? {faceDown: true, lookers: params.look === true ? [context.controller] : []} : {})});', '});'),
+     '\n      ...(params.faceDown === true ? {faceDown: true, lookers: lookersOf(params.look, context)} : {})});', '});'),
     ('the look forgotten', 'game/engine/script/effects/zones.mjs',
-     'lookers: params.look === true ? [context.controller] : []', 'lookers: []'),
+     'lookers: lookersOf(params.look, context)', 'lookers: []'),
     ('a look nobody took', 'game/engine/script/effects/zones.mjs',
-     'lookers: params.look === true ? [context.controller] : []', 'lookers: [context.controller]'),
+     'const lookersOf = (look, context) => (look === true ? [context.controller] :', 'const lookersOf = (look, context) => (true ? [context.controller] :'),
     # The table's words for the offer (game/room/room.mjs, offerDetails).
     ('the table reads the face-down card', 'game/room/room.mjs',
      'return o?.faceDown === true && o.zone === "exile" ? shownFaceUp(o) : o; };', 'return o; };'),
@@ -84,7 +84,7 @@ BREAKS = [
     ('face down onto the battlefield compiles', 'game/engine/cards/index.mjs',
      'if (effect.effect === "moveZone" && effect.faceDown !== undefined && !(effect.faceDown === true && effect.to === "exile"))', 'if (false)'),
     ('a look without the exile compiles', 'game/engine/cards/index.mjs',
-     'if (effect.effect === "moveZone" && effect.look !== undefined && !(effect.look === true && effect.faceDown === true))', 'if (false)'),
+     'if (effect.effect === "moveZone" && effect.look !== undefined && !((effect.look === true || Number.isInteger(effect.look?.target)) && effect.faceDown === true))', 'if (false)'),
     ('onlyIf condition unchecked', 'game/engine/script/schema.mjs',
      'if (name === "mayPlay") for (const message of conditionProblems(effect.onlyIf))', 'if (false) for (const message of conditionProblems(effect.onlyIf))'),
     # The scenario runner's new expectations (cards/scenario.mjs).

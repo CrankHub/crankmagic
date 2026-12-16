@@ -83,6 +83,9 @@ const RULES_READING_A_CONDITION = ["alternative-cost", "spells-cost-less", "trig
   /* "This creature can't be blocked if an artifact entered the battlefield under your control this turn" (Fugitive Droid; CR
      509.1b): read as each blocker is checked (keywords/combat.mjs canBlock, through rules/statics.mjs ruleChanged). */
   "cant-be-blocked",
+  /* "During your end step, Warrior tokens you control have 'This token can't be sacrificed'" (Zurgo, Thunder's Decree; ROB-636):
+     asked as each permanent is weighed for a sacrifice (rules/statics.mjs, cantBeSacrificed). */
+  "cant-be-sacrificed",
   /* "As long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an
      instant" (CR 606.3's timing; rules/actions.mjs, through rules/statics.mjs ruleChanged, which asks every rule's condition). */
   "loyalty-at-instant-speed",
@@ -357,6 +360,8 @@ const TRIGGERS = {
   /* "Whenever you commit a crime" (Bandit's Haul; CR 700.13): a spell, an activated ability or a triggered ability of
      `criminal`'s -- you, opponent or any -- aimed at an opponent of theirs or what is that opponent's (rules/stack.mjs). */
   "crime committed": (t) => ({on: "GameEventCrimeCommitted", criminal: t.criminal ?? "you"}),
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636, CR 700.2a): modes you choose for a spell or ability. */
+  "dilemma faced": (t) => ((t.chooser ?? "you") === "you" ? {on: "GameEventDilemmaFaced", chooser: "you"} : null),
   /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance, Lullmage Mentor; CR 701.6a,
      603.2): a spell -- a copy too (CR 707.10) -- countered by the effect of a spell or ability `by` you control (rules/
      trigger.mjs). An opponent's counter is not yours; only "you" is built. */
@@ -439,7 +444,10 @@ const TRIGGERS = {
      creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
      `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its
      own alone. */
-  exploits: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardChangeZone", exploits: true, who: "self"} : null),
+  exploits: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardChangeZone", exploits: true, who: "self"}
+    /* "Whenever a creature you control exploits a nontoken creature" (Skull Skaab; ROB-636, CR 702.110a): any exploit ability
+       whose sacrifice its controller makes (`by: "you"`), the creature sacrificed `filter`, as it last existed (CR 603.10a). */
+    : t.who === "any" && t.by === "you" ? {on: "GameEventCardChangeZone", exploits: true, who: "any", by: "you", ...(t.filter ? {filter: t.filter} : {})} : null),
   /* "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton; CR 701.3d,
      603.10a): this permanent attached to something and then not -- moved onto another, unattached by a cost or a state-based
      action (CR 704.5n), or itself gone from the battlefield, which looks back (rules/trigger.mjs) -- about what it was
@@ -1922,8 +1930,9 @@ export function compileScript(script) {
          (CR 701.40a) -- and "look at ... and exile them face down" (`look`) only beside it. */
       if (effect.effect === "moveZone" && effect.faceDown !== undefined && !(effect.faceDown === true && effect.to === "exile"))
         problems.push("moveZone: faceDown is true, into exile (to: \"exile\"); face down onto the battlefield is manifest");
-      if (effect.effect === "moveZone" && effect.look !== undefined && !(effect.look === true && effect.faceDown === true))
-        problems.push("moveZone: look is true, beside faceDown: the cards looked at, then exiled face down");
+      /* Or a target player looks (Vulcan Mind-Meld; ROB-636): `look: {target: n}`. */
+      if (effect.effect === "moveZone" && effect.look !== undefined && !((effect.look === true || Number.isInteger(effect.look?.target)) && effect.faceDown === true))
+        problems.push("moveZone: look is true, or a target player {target: n}, beside faceDown: the cards looked at, then exiled face down");
       /* "Return ... to the battlefield with a finality counter on it" (Excava, the Risen Past): onto the battlefield only, each
          kind of counter a whole number, 1 or more (effects/zones.mjs, moveOne's `counters`). */
       /* Or that it is exiled with ("exile it ... with a stash counter on it", Tinybones, Bauble Burglar; effects/zones.mjs). */

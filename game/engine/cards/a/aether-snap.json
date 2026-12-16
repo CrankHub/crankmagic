@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Aether Snap",
+    "oracleId": "1a1a16e5-ce4f-42b8-a1c6-05dd635d83cc",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Remove all counters from all permanents and exile all tokens.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Remove all counters from all permanents and exile all tokens.",
+      "effects": [
+        {
+          "effect": "removeCounter",
+          "selector": {
+            "what": "permanent"
+          },
+          "counter": "all"
+        },
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "permanent",
+            "token": true
+          },
+          "to": "exile"
+        }
+      ]
+    }
+  ]
+}
