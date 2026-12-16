@@ -782,7 +782,8 @@ function additionalVariants(costs) {
        ("Kicker--Sacrifice an artifact or creature", Stomped by the Foot; ROB-636 c13): its `atoms`, picked as any additional
        cost's are (additionalChoices). */
     if (atom?.atom === "kicker") {
-      variants = variants.flatMap((v) => [v, {...v, mana: v.mana + (atom.cost ?? ""), atoms: [...v.atoms, ...(atom.atoms ?? [])], kicked: 1}]);
+      variants = variants.flatMap((v) => [v, {...v, mana: v.mana + (atom.cost ?? ""), kicked: 1}]);
+      if (atom.atoms) variants = variants.map((v) => (v.kicked ? {...v, atoms: [...v.atoms, ...atom.atoms]} : v));
       continue;
     }
     if (atom?.atom === "multikicker") {

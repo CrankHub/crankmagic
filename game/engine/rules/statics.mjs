@@ -1750,8 +1750,8 @@ export function costIncrease(state, player, cardId, targets = null) {
      targets that fit, read wherever it is cast from (CR 601.2f). */
   for (const ability of object.abilities ?? []) {
     if (ability.kind !== "static" || ability.rule !== "this-costs-more") continue;
-    if (ability.targeting && !targetsFit(state, ability.targeting, (targets ?? []).flat(), {controller: player, source: cardId})) continue;
-    total += amountOf(state, ability.amount ?? 1, {controller: player, source: cardId});
+    if (ability.targeting && !targetsFit(state, ability.targeting, (targets ?? []).flat(1), {controller: player, source: cardId})) continue;
+    total += amountOf(state, ability.amount ?? 1, {controller: player, source: cardId}); /* this-costs-more */
   }
   /* And for a while (effects/permanents.mjs, effectUntil): "noncreature spells your opponents cast cost {2} more to cast
      until your next turn" (Elspeth Conquers Death, batch 79) -- the caster and the amount in what it applies, whose
