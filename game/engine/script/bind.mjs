@@ -50,7 +50,7 @@
  */
 
 import {compileSelector, selectMatching, creatureTypesOf, shareCreatureType} from "./filter.mjs";
-import {powerOf, toughnessOf, controllerOf} from "../rules/layers.mjs";
+import {powerOf, toughnessOf, controllerOf, typesOf} from "../rules/layers.mjs";
 import {namesChosen, withChosen, namesChosenColor, withChosenColor, namesChosenName, withChosenName} from "./chosen.mjs";
 import {valueCostOf, shownName, xOnStack} from "../state/index.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
@@ -74,7 +74,9 @@ export const TARGET_CHOICES_MAX = 4096;
  *                               option's `manaValue` capped to one apiece (`capped`, as controllers are) and refused with what to do
  *   `share`                    a counted target's choices together: "graveyard", all from a single graveyard ("up to two
  *                               target cards from a single graveyard", Unlicensed Hearse); "creature type", a creature type
- *                               all of them have ("two target creature cards that share a creature type", Unbury)
+ *                               all of them have ("two target creature cards that share a creature type", Unbury); "card type",
+ *                               a card type all of them have ("two target nonland permanents that share a card type",
+ *                               Burglar's Plot; CR 205.2a)
  *   `forEach: "opponent"`      "for each opponent, destroy up to one target creature or planeswalker that player controls"
  *                               (Lich's Relic's reflexive trigger), with `count: {min: 0, max: 1}`, the count for each of them:
  *                               one instance of "target" for each opponent (CR 601.2c), so what an opponent controls, no more
@@ -88,7 +90,7 @@ export const TARGET_CHOICES_MAX = 4096;
  * None is part of what a target may be (the selector), so each is set aside beside `count`. */
 export const SPEC_KEYS = Object.freeze(["totalPowerAtMost", "count", "distinctFrom", "onlyIf", "differentControllers", "differentManaValues", "share", "forEach", "ownedByControllerOf"]);
 /** What a counted target's choices may share (`share`). */
-export const SHARES = Object.freeze(["graveyard", "creature type"]);
+export const SHARES = Object.freeze(["graveyard", "creature type", "card type"]);
 const selectorOf = (spec) => Object.fromEntries(Object.entries(spec && typeof spec === "object" ? spec : {}).filter(([key]) => !SPEC_KEYS.includes(key)));
 /* "For each opponent ... that player controls" (`forEach`): one of each opponent's, as "controlled by different players" is. */
 const forEachOpponent = (spec) => spec?.forEach === "opponent";
@@ -190,6 +192,13 @@ function shareGroups(state, spec, candidates) {
     return owners.map((owner) => ({key: `graveyard:${owner}`, label: `from ${state.players[owner]?.name ?? `Seat ${owner + 1}`}'s graveyard`,
       ids: objects.filter((id) => state.objects[id].owner === owner)}));
   }
+  /* "Two target nonland permanents that share a card type" (Burglar's Plot; CR 205.2a): a group for each card type a candidate
+     has now, through the layers -- an artifact creature in both its types' groups. */
+  if (spec.share === "card type") {
+    const cardTypes = new Map(objects.map((id) => [id, typesOf(state, id)]));
+    return [...new Set([...cardTypes.values()].flat())].sort().map((type) => ({key: `card type:${type}`, label: `that share a card type: ${type}`,
+      ids: objects.filter((id) => cardTypes.get(id).includes(type))}));
+  }
   const types = new Map(objects.map((id) => [id, creatureTypesOf(state, id)]));
   const named = [...new Set([...types.values()].flatMap((t) => t.types))].sort();
   const groups = named.map((type) => ({key: `creature type:${type}`, label: `that share a creature type: ${type}`,
@@ -213,6 +222,8 @@ export function shareProblem(state, spec, chosen, name) {
     return `${name}'s targets must be in a single graveyard: choose them all from one player's graveyard.`;
   if (spec?.share === "creature type" && objects.length > 1 && !shareCreatureType(state, objects))
     return `${name}'s targets must share a creature type: choose cards with a creature type in common.`;
+  if (spec?.share === "card type" && objects.length > 1 && !typesOf(state, objects[0]).some((type) => objects.every((id) => typesOf(state, id).includes(type))))
+    return `${name}'s targets must share a card type: choose permanents with a card type in common.`;
   return null;
 }
 
@@ -409,11 +420,23 @@ const FROM_NOW = ["powerOf", "toughnessOf"];
 function factValue(value, context, state = null) {
   const key = factRef(value);
   if (!key) return undefined;
+  return scaledFact(value, readFact(key, value, context, state), context);
+}
+function readFact(key, value, context, state) {
   const fact = (context.facts ?? [])[value[key].target]?.[key];
   if (fact === undefined || state === null || !FROM_NOW.includes(key)) return fact;
   const id = (context.targets ?? [])[value[key].target]?.id;
   if (!state.objects[id]) return fact;
   return key === "powerOf" ? powerOf(state, id) : toughnessOf(state, id);
+}
+/* "Damage equal to TWICE ITS POWER" (Animist's Might; CR 107.1, 608.2h): a fact about a target with `times` and `plus` beside
+   it is that number scaled as an amount's count is (script/amount.mjs) -- at least 0 unless `signed` or a negative `times`
+   says otherwise. Without either, the fact as it is, as before. */
+function scaledFact(value, fact, context) {
+  if (!Number.isFinite(fact) || !("times" in value || "plus" in value)) return fact;
+  const times = value.times === "X" ? Math.max(0, context.x ?? 0) : value.times ?? 1;
+  const total = fact * times + (value.plus ?? 0);
+  return times < 0 || value.signed === true ? total : Math.max(0, total);
 }
 
 function thisCardInGraveyard(state, source) {
@@ -584,6 +607,10 @@ export function bindEffect(effect, context, state = null) {
   if (isRef(bound.controller) || ["that card's controller", "that player", "the chosen player"].includes(bound.controller)) { const [player] = playersOf(bound.controller, context, state); bound.controller = player ?? -1; }
   /* "That attacking player creates a ... token" (Combat Calligrapher): the player whose attack the trigger is about. */
   if (bound.controller === "attacking player") bound.controller = Number.isInteger(context.about?.attacker) ? context.about.attacker : -1;
+  /* "Target opponent looks at the top card of your library, then exiles it face down ... the player who exiled it may play
+     it" (Vulcan Mind-Meld; ROB-636, CR 406.3): who looks at the cards a face-down exile moves (`look`), and who may play
+     them (mayPlay's `player`), a target player -- or no one. */
+  for (const key of ["look", "player"]) if (isRef(bound[key])) { const [player] = playersOf(bound[key], context, state); bound[key] = player ?? -1; }
   /* "At the beginning of each player's upkeep, that player gains control of Alexios": the player the trigger is about. */
   if (isRef(bound.toPlayer) || bound.toPlayer === "that player") {
     const [player] = playersOf(bound.toPlayer, context);

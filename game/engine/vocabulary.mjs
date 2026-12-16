@@ -77,6 +77,8 @@ export const PRIMITIVES = Object.freeze({
   counters: Object.freeze([
     "putCounter", "putCounterAll", "removeCounter", "proliferate", "multiplyCounters",
     "moveCounters", "replaceCounters", "amass", "poison", "winGame", "loseGame", "goad", "empowerJace", "becomeMonarch",
+    /* ROB-636: speed (CR 702.179; Perilous Snare), a player's, risen by 1 to at most 4 (keywords/designations.mjs). */
+    "increaseSpeed",
     /* Wave 4c: "roll a d20" (CR 706; Forge's RollDice; Ancient Copper Dragon), its result counted by what follows. */
     "rollDie",
     /* The Rakdos copy deck of 2026-11-05: "flip a coin until you lose a flip" (Mirror March; CR 705), the flips won counted by what follows. */
@@ -140,6 +142,8 @@ export const TRIGGER_EVENTS = Object.freeze([
   "proliferated",
   /* "Whenever you commit a crime" (CR 700.13; Train C, w2c-hands-triggers). */
   "crime committed",
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636): modes chosen for a spell or ability (CR 700.2a). */
+  "dilemma faced",
   /* A state trigger, "when this artifact has twenty or more charge counters on it" (CR 603.8; Train C, w2c-hands-triggers). */
   "state",
   /* "Whenever this creature transforms into Ashling, Rimebound" (CR 701.27e; Train C, w2c-hands-triggers). */
@@ -151,8 +155,14 @@ export const TRIGGER_EVENTS = Object.freeze([
   "countered",
   /* "You may exert this creature as it attacks. When you do, ..." (CR 701.43a; Glorybringer, Combat Celebrant; ROB-559). */
   "exerted",
+  /* "Whenever this creature saddles a Mount or crews a Vehicle" (CR 702.122d, 702.171c; Canyon Vaulter, ROB-636). */
+  "crews",
+  /* "Whenever this creature becomes saddled for the first time each turn" (CR 702.171b; Stubborn Burrowfiend, ROB-636). */
+  "becomes saddled",
   /* "Whenever this Equipment becomes unattached from a permanent" (CR 701.3d, 603.10a; Grafted Exoskeleton; ROB-566). */
   "becomes unattached",
+  /* "When this creature exploits a creature" (CR 702.110; Fell Stinger, ROB-636): this creature's own exploit ability's sacrifice. */
+  "exploits",
   /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
   "becomes untapped",
 ]);
@@ -217,6 +227,8 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "commander ninjutsu",
   /* Rob's Priority Batch 10.3, its seventeenth slice: storied (CR 702.195), an enduring story (keywords/designations.mjs). */
   "storied",
+  /* ROB-636: start your engines! (CR 702.179; Perilous Snare), a player's speed (keywords/designations.mjs). */
+  "start your engines!",
   /* Its twentieth: fear (CR 702.36), printed (Shriekmaw). The blocking rule has been keywords/combat.mjs's since batch 59,
      reached only by a static granting it ("has fear"); a card printed with it could not say so. */
   "fear",
@@ -332,6 +344,9 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
 /* Rules wave RW-2 (ROB-593): teamwork (We Say Thee Nay!), an optional additional cost of creatures tapped with total power N or
    more, its sets offered as crew's are, and "if this spell was cast using teamwork" (cards/index.mjs, rules/actions.mjs). */
 BEYOND_TIER0.push("teamwork");
+/* ROB-636 (Fell Stinger): exploit (CR 702.110), a triggered ability as it enters -- "you may sacrifice a creature" -- and the
+   creature "exploits" the one its controller sacrifices as it resolves (cards/index.mjs, script/effects/asking.mjs). */
+BEYOND_TIER0.push("exploit");
 
 /** Every keyword the engine will accept in a card script. */
 export const KEYWORDS = Object.freeze([...TIER0_KEYWORDS, ...BEYOND_TIER0]);

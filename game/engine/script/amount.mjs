@@ -63,7 +63,8 @@
  *   {scriedOrSurveilledThisTurn: who}    the times that player scried or surveilled this turn
  *   {spellsCastThisTurn: who, filter?}   that player's spells cast this turn, as each was cast; "an opponent", the most
  *                                        any one opponent cast; `another: true` ("you" only), this spell's own cast left out
- *   {spellsCastThisGame: who, named}     that player's spells of a name cast this game
+ *   {spellsCastThisGame: who, named}     that player's spells of a name cast this game; with no name, every spell they
+ *                                        have cast this game (First Contact)
  *   {playersDealtNoncombatDamage: "opponent"|"any"}  the players noncombat damage reached this turn
  *   {lifeLostThisTurn: "opponents"}      the life every opponent lost this turn, together
  *   {creaturesAttackedWithThisTurn: "you"}  the creatures that player declared as attackers this turn, each once (Minas Tirith)
@@ -87,6 +88,8 @@
  *   {colorsSpent: "self"}                converge: the colors of mana spent to cast its own object (Sundering Archaic)
  *   {planeswalkerTypesAmong: selector}   the different planeswalker types among what the selector matches (Tam, the
  *                                        Possibility; CR 205.3j)
+ *   {creatureTypesAmong: selector}       the different creature types among what the selector matches (Hoshi Sato,
+ *                                        Exolinguist; CR 205.3m), a changeling's every one (CR 702.73a)
  *   {commanderCasts: "you"}              every time you've cast your commanders from the command zone this game (Vanguard of
  *                                        the Restless; CR 903.8)
  *   {commanderManaValue: "you"}          the greatest mana value among your commanders, wherever each is (Tangleweave Armor;
@@ -116,7 +119,8 @@
 import {conditionHolds, conditionProblems} from "./condition.mjs";
 import {selectMatching, compileSelector, matchesLastKnown, matchesSelector} from "./filter.mjs";
 import {powerOf, toughnessOf, characteristicsOf, controllerOf, subtypesOf} from "../rules/layers.mjs";
-import {isPlaneswalkerType} from "../keywords/types.mjs";
+import {isPlaneswalkerType, isCreatureType, everyCreatureType} from "../keywords/types.mjs";
+import {CREATURE_TYPES} from "../keywords/creature-types.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {valueCostOf, commanderKeyOf, xOnStack, startingLifeOf, usesThisTurn} from "../state/index.mjs";
 import {commanderIdentity, hasCommander} from "../rules/commander.mjs";
@@ -131,6 +135,8 @@ export const AMOUNT_KINDS = Object.freeze(["x", "attacksThisTurn", "count", "cou
   "commanderColors", "playersWhoDid", "votes", "totalManaValue",
   /* Train C, phase 2 (w2b-amounts): converge, and the planeswalker types among a set. */
   "colorsSpent", "planeswalkerTypesAmong",
+  /* "The number of creature types among non-Borg creatures you control" (Hoshi Sato, Exolinguist; ROB-636, CR 205.3m). */
+  "creatureTypesAmong",
   /* Every player's, compared (Train C phase 2, w2a-selectors): the fewest among them, and the graveyards holding so many. */
   "fewestAmongPlayers", "graveyardsWithAtLeast",
   /* Train D: "put that many growth counters" (Simic Ascendancy), the counters a "counter added" trigger is about. */
@@ -165,7 +171,8 @@ export const AMOUNT_KINDS = Object.freeze(["x", "attacksThisTurn", "count", "cou
 /* `still` (Dragonhawk, Fate's Tempest; precon load lane C): "for each of those cards that are still exiled" -- a delayed
    trigger's count of what the resolution that made it remembered, counted as the delayed trigger resolves, not as it is made
    (script/bind.mjs, thisWayNow): those of them that are still the objects they were (CR 400.7), so still where they were put. */
-const AMOUNT_EXTRAS = ["still", "counter", "times", "plus", "atMost", "then", "else", "half", "per", "filter", "controlledBy", "named", "another", "signed"];
+/* `rounded: "up"` beside `per` (Dire Fleet Ravager, ROB-636 c5): "a third of their life, rounded up" (CR 107.1a). */
+const AMOUNT_EXTRAS = ["still", "counter", "times", "plus", "atMost", "then", "else", "half", "per", "rounded", "filter", "controlledBy", "named", "another", "signed"];
 const COLORS = ["W", "U", "B", "R", "G"];
 
 /** Whether an amount is undefined for its player (CR 903.4f): one of the colors in their commanders' color identity, for a
@@ -196,7 +203,8 @@ export function amountProblems(value) {
   if ("creaturesDiedThisTurn" in value && !["you", "that player", "any"].includes(value.creaturesDiedThisTurn)) problems.push('creaturesDiedThisTurn is "you", "that player" or "any"');
   if ("playersDealtNoncombatDamage" in value && !["opponent", "any"].includes(value.playersDealtNoncombatDamage)) problems.push('playersDealtNoncombatDamage is "opponent" or "any"');
   /* Spells cast this game are kept by name, and counted by it ("another spell named Approach of the Second Sun"). */
-  if ("spellsCastThisGame" in value && !(typeof value.named === "string" && value.named.length)) problems.push("spellsCastThisGame counts the spells of a name: {spellsCastThisGame, named}");
+  /* Or, with no name, every spell (First Contact's "if this spell is the first spell you've cast this game"; ROB-636). */
+  if ("spellsCastThisGame" in value && "named" in value && !(typeof value.named === "string" && value.named.length)) problems.push("spellsCastThisGame counts the spells of a name, {spellsCastThisGame, named}, or every spell, with no name");
   if ("named" in value && !("spellsCastThisGame" in value)) problems.push("Only spellsCastThisGame takes a name");
   /* What entered, as it was (rules/trigger.mjs keeps it), and the spells cast this turn, as each was cast (rules/actions.mjs):
      a filter of what a last known snapshot answers, and only there. */
@@ -219,6 +227,7 @@ export function amountProblems(value) {
   if ("colorsSpent" in value && value.colorsSpent !== "self") problems.push('colorsSpent is "self": the colors of mana spent to cast its own object');
   if ("half" in value && value.half !== true && value.half !== "up") problems.push("An amount's half is true (halved, rounded down) or \"up\" (rounded up)");
   if ("per" in value && !(Number.isInteger(value.per) && value.per > 1)) problems.push("An amount's per is a whole number above 1: \"for every seven\" is per 7");
+  if ("rounded" in value && !(value.rounded === "up" && "per" in value)) problems.push("An amount's rounded is \"up\", beside per: \"a third of their life, rounded up\" is per 3, rounded up");
   if ("countersRemovedThisWay" in value && value.countersRemovedThisWay !== true) problems.push("countersRemovedThisWay is true");
   if ("still" in value && !(value.still === true && "rememberedCount" in value)) problems.push("still is true, beside rememberedCount: those of them still there as a delayed trigger resolves");
   if ("dieRolled" in value && value.dieRolled !== true) problems.push("dieRolled is true: the result of the die rolled before it");
@@ -252,7 +261,7 @@ export function amountProblems(value) {
     for (const key of ["then", "else"]) if (key in value) problems.push(...amountProblems(value[key]));
   }
   /* What it counts is a selector, held to the selector grammar (script/filter.mjs), a choice of them included. */
-  for (const key of ["cardTypesAmong", "count", "greatestPower", "totalPower", "mostAmongOpponents", "differentPowers", "differentNames", "planeswalkerTypesAmong", "fewestAmongPlayers", "greatestManaValue"]) {
+  for (const key of ["cardTypesAmong", "count", "greatestPower", "totalPower", "creatureTypesAmong", "mostAmongOpponents", "differentPowers", "differentNames", "planeswalkerTypesAmong", "fewestAmongPlayers", "greatestManaValue"]) {
     if (!(key in value) || value[key] === "remembered") continue;
     const {anyOf, ...shared} = value[key] ?? {};
     try { for (const one of Array.isArray(anyOf) ? anyOf.map((a) => ({...shared, ...a})) : [value[key]]) compileSelector(one); }
@@ -420,6 +429,15 @@ export function amountOf(state, value, context = {}) {
      type, none (keywords/types.mjs). */
   else if ("planeswalkerTypesAmong" in value) n = new Set(matching(state, value.planeswalkerTypesAmong, who)
     .flatMap((id) => (state.objects[id].zone === "battlefield" ? subtypesOf(state, id) : state.objects[id].subtypes ?? [])).filter(isPlaneswalkerType)).size;
+  /* "The number of creature types among non-Borg creatures you control" (Hoshi Sato, Exolinguist; ROB-636, CR 205.3m): the
+     different creature types among what the selector matches, through the layers -- a changeling has every creature type
+     (CR 702.73a), so with one among them it is every one there is. */
+  else if ("creatureTypesAmong" in value) {
+    const among = matching(state, value.creatureTypesAmong, who);
+    n = among.some((id) => (state.objects[id].zone === "battlefield" ? characteristicsOf(state, id).everyCreatureType : everyCreatureType(state.objects[id].keywords)) === true)
+      ? CREATURE_TYPES.length
+      : new Set(among.flatMap((id) => (state.objects[id].zone === "battlefield" ? subtypesOf(state, id) : state.objects[id].subtypes ?? [])).filter(isCreatureType)).size;
+  }
   /* "Greater than this creature's power or toughness" (increment, Berta): the lesser of them. */
   else if ("lesserOf" in value) n = Math.min(...value.lesserOf.map((one) => amountOf(state, one, context)));
   else if ("count" in value) n = matching(state, value.count, who).length;
@@ -623,7 +641,10 @@ export function amountOf(state, value, context = {}) {
      one included once it is cast (rules/actions.mjs). */
   else if ("spellsCastThisGame" in value) {
     const player = playerOf(value.spellsCastThisGame, context);
-    n = player !== null ? state.players[player]?.castNames?.[value.named] ?? 0 : 0;
+    /* With no name, every spell that player has cast this game (First Contact, "if this spell is the first spell you've cast this
+       game"; ROB-636, CR 601.2i): each name's count, added up. */
+    const names = player !== null ? state.players[player]?.castNames ?? {} : {};
+    n = value.named === undefined ? Object.values(names).reduce((sum, k) => sum + k, 0) : names[value.named] ?? 0;
   }
   /* "If an opponent was dealt noncombat damage this turn" (Grim Repriser, Whiplash Wordsmith): the players still in the game
      noncombat damage reached this turn (effects/resources.mjs) -- the controller's opponents, or anyone -- as the combat
@@ -753,7 +774,8 @@ export function amountOf(state, value, context = {}) {
   if (value.half === true) n = Math.floor(n / 2);
   /* "Loses half their life, rounded up" (Shredder, Shadow Master): the same halving, up. */
   if (value.half === "up") n = Math.ceil(n / 2);
-  if (Number.isInteger(value.per)) n = Math.floor(n / value.per);
+  /* "Each player loses a third of their life, rounded up" (Dire Fleet Ravager): divided, rounded up as the card says (CR 107.1a). */
+  if (Number.isInteger(value.per)) n = value.rounded === "up" ? Math.ceil(n / value.per) : Math.floor(n / value.per);
   /* `atMost`: "{1} less if you control a creature with flying" is the count of them, at most 1. */
   /* `times: "X"`: X for each ("X ... tokens for each opponent who does"), X chosen as it was cast (CR 107.3a). */
   const times = value.times === "X" ? Math.max(0, context.x ?? 0) : value.times ?? 1;

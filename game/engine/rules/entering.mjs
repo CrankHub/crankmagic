@@ -67,9 +67,13 @@ export function enteredWith(state, id, entering) {
     data: {turn: state.turn, phase: state.phase, fields: {card: eventCard(state, id), type: counter, oldValue: 0, newValue: object.counters[counter] ?? 0, by: object.controller}}}));
 }
 
-/* What it may enter as a copy of: each other permanent the selector matches, "you" its controller. */
-const copyChoices = (state, q, object) => state.zones.battlefield.filter((id) => id !== q.objectId
-  && matchesSelector({...q.copyOf, what: "permanent"}, state, id, {controller: object.controller, source: q.objectId}));
+/* What it may enter as a copy of: each other permanent the selector matches, "you" its controller. "Any creature card in a
+   graveyard" (Lazotep Convert; CR 707.2, 614.1c): `zone: "graveyard"`, each card the selector matches in every player's
+   graveyard, its copiable values the card's as it is there (CR 707.2). */
+const copyChoices = (state, q, object) => (q.copyOf.zone === "graveyard"
+  ? state.players.flatMap((player) => cardsIn(state, "graveyard", player.id)).filter((id) => matchesSelector({...q.copyOf, what: "card"}, state, id, {controller: object.controller, source: q.objectId}))
+  : state.zones.battlefield.filter((id) => id !== q.objectId
+    && matchesSelector({...q.copyOf, what: "permanent"}, state, id, {controller: object.controller, source: q.objectId})));
 /* Its arrival, waiting for that answer, triggers now. */
 function arrived(state, q) {
   if (!q?.arrival) return;
@@ -252,6 +256,12 @@ export function resolveEnteringChoice(state, awaiting, indices) {
       for (const extra of awaiting.copy?.except?.entersWithCounters ?? [])
         if (matchesSelector({...(extra.if ?? {}), what: "permanent"}, state, awaiting.objectId, {controller: object.controller, source: awaiting.objectId}))
           counters[extra.counter] = (counters[extra.counter] ?? 0) + extra.count;
+      /* "If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent
+         has on it" (Dominion Saboteur; CR 707.9a, 614.1c): `except.copiedCounters`, the counters on the permanent copied, as it
+         is now -- counters are never copiable values (CR 707.2), so only this exception brings them. */
+      if (awaiting.copy?.except?.copiedCounters === true)
+        for (const [counter, count] of Object.entries(state.objects[option.copyOf]?.counters ?? {}))
+          if (count > 0) counters[counter] = (counters[counter] ?? 0) + count;
       /* Put on it as it enters (CR 122.6), by its controller (122.6a): "twice that many instead" sees them, but not its own
          replacement (614.12; enteringCountersPlaced) -- and said, as an entering counter is (enteredWith), with who put them:
          "whenever a +1/+1 counter is put on" sees them too, and "whenever you put" (Exemplar of Light). */

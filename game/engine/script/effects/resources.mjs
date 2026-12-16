@@ -25,6 +25,7 @@ import {typesOf, powerOf, toughnessOf, keywordsOf, isKeywordCounter, controllerO
 import {cantGainLife, lifeGained, lifeLost, countersPlaced, playerCountersPlaced, placeCounters, ruleChanged} from "../../rules/statics.mjs";
 import {playerRuled, leaveGame, monarchLeft} from "../../rules/sba.mjs";
 import {amountOf} from "../amount.mjs";
+import {SPEED_MAX, sped} from "../../keywords/designations.mjs";
 import {recordUse} from "../../state/index.mjs";
 
 /** `addMana` — into the controller's pool, which empties at the end of the step (CR 500.4). */
@@ -105,6 +106,9 @@ const onlyFits = (state, only, id, context) => matchesSelector({what: "permanent
  */
 export function untapOne(state, id, events) {
   const object = state.objects[id];
+  /* "Can't become untapped" (Frozen in Ice; rules/statics.mjs, cant-untap; CR 101.2): it stays tapped, and no stun counter is
+     removed, as it would not become untapped. */
+  if (ruleChanged(state, "cant-untap", id)) return false;
   if ((object.counters?.stun ?? 0) > 0) {
     events.push(...removeCounter(state, {targets: [id], counter: "stun", count: 1}, {}));
     return false;
@@ -282,6 +286,7 @@ export function dealDamage(state, params, context) {
         amount: proposal.amount, combat: false, infect,
       }));
     } else if (state.objects[toCard]) {
+      healOther(state, proposal);
       /* EXCESS DAMAGE (CR 120.4a): "if excess damage was dealt to that permanent this way" (Violent Echoes) -- past lethal
          to a creature (its damage marked counted; from deathtouch, anything past 1, 702.2c), past its loyalty to a
          planeswalker, the greater for one that is both -- read before it is dealt, and kept for the effects after it. */
@@ -350,6 +355,22 @@ function damageAllCall(state, params, context) {
 export function damageAll(state, params, context) {
   const [deal, from] = damageAllCall(state, params, context);
   return dealDamage(state, deal, from);
+}
+
+/**
+ * DAMAGE THAT HEALS THE REST (Wolverine, Fierce Fighter; CR 614.1a, 120.6): a damage event a replacement marked `healOther`
+ * removes the damage already marked on the permanent it is dealt to, as it is dealt -- what was marked before this event,
+ * never what this event's own hits marked: all of a combat damage step's damage is dealt at once (CR 510.2, its `batch`), so
+ * the second of two blockers' hits heals nothing the first marked.
+ */
+export function healOther(state, proposal) {
+  const object = proposal.healOther === true && proposal.toCard !== undefined && proposal.toCard !== null ? state.objects[proposal.toCard] : null;
+  if (!object) return;
+  if (proposal.batch !== undefined) {
+    if (object.healBatch === proposal.batch) return;
+    object.healBatch = proposal.batch;
+  }
+  object.damage = 0;
 }
 
 /**
@@ -591,6 +612,17 @@ export function becomeMonarch(state, params, context) {
   return player === undefined ? [] : crown(state, player);
 }
 
+/**
+ * `increaseSpeed` -- "your speed increases by 1" (CR 702.179): the effect's controller's speed one more, never past 4. Speed's
+ * own rise (rules/trigger.mjs, speedTrigger) and nothing else so far. A player with no speed gets none from it.
+ */
+export function increaseSpeed(state, params, context) {
+  const player = state.players[context.controller];
+  if (!player || player.lost || !Number.isInteger(player.speed) || player.speed >= SPEED_MAX) return [];
+  player.speed += 1;
+  return [sped(state, player.id)];
+}
+
 /* Who puts them, for "if you would put" (rules/statics.mjs): the effect's controller -- or, "that player ... puts a +1/+1
    counter on it" (Alexios, Deimos of Kosmos: `puts: "that player"`), the player the trigger is about. */
 const putterOf = (params, context) => (params.puts === "that player" ? context.about.player : context.controller);
@@ -702,7 +734,9 @@ export function removeCounter(state, params, context) {
     throw new Error("removeCounter of any kinds asks its controller which counters: run it through resolution.mjs");
   const events = [];
   let removed = 0;
-  for (const id of params.targets ?? []) {
+  /* "Remove all counters from all permanents" (Aether Snap; ROB-636, CR 122.1): every permanent a `selector` matches, as
+     putCounterAll's. */
+  for (const id of params.selector === undefined ? params.targets ?? [] : selectMatching(state, params.selector, context)) {
     const object = state.objects[id];
     if (!object) continue;
     const kinds = params.counter === "all" ? Object.keys(object.counters ?? {}) : params.counter === "any" ? Object.keys(params.removing) : [params.counter ?? "+1/+1"];
@@ -719,6 +753,14 @@ export function removeCounter(state, params, context) {
         card: cardRef(state, id), type: kind, oldValue: before, newValue: after,
       }));
     }
+  }
+  /* "Target opponent loses all counters" (Suncleanser; CR 122.1): every counter a player `who` names has -- poison, kept apart
+     (CR 122.1f; givePoison), and the rest (state/index.mjs `counters`) -- `counter: "all"`. */
+  for (const id of params.who !== undefined && params.counter === "all" ? playersFor(state, params.who, context?.controller) : []) {
+    const player = state.players[id];
+    removed += (player.poison ?? 0) + Object.values(player.counters ?? {}).reduce((sum, n) => sum + n, 0);
+    player.poison = 0;
+    player.counters = {};
   }
   if (context) context.countersRemoved = removed;
   return events;
