@@ -986,7 +986,8 @@ const withModesOrTargets = (state, base, ability, context, aim = null) => (abili
    says what it reads (`targeting`); an activated ability's reads them through its `costLess`, or as an equip ability. */
 /* Or when a permanent's static makes spells cost more for what they target ("spells your opponents cast that target this
    creature cost an additional 3 life to cast", Terror of the Peaks; rules/statics.mjs, costsReadTargets). */
-const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "this-costs-less" && a.targeting)
+/* Or its own that costs more for what it targets ("this spell costs {2} more to cast if it targets a Dragon", Dragon's Prey). */
+const aimsFor = (state, object, spell, context) => ((object.abilities ?? []).some((a) => a.kind === "static" && (a.rule === "this-costs-less" || a.rule === "this-costs-more") && a.targeting)
   || costsReadTargets(state) ? targetChoices(state, spell?.targets ?? [], context) : [null]);
 /* "YOU MAY CAST THIS SPELL AS THOUGH IT HAD FLASH IF IT TARGETS A COMMANDER" (Timely Ward; library load L2; CR 601.3, 601.2c):
    the card's own permission (`rule: "flash-if-targets"`), what it must target its `targeting` -- null when it has none. At a

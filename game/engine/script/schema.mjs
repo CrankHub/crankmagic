@@ -852,6 +852,8 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     }
     /* What a chosen target must be for the spell to cost less (CR 601.2f): "if it targets an attacking creature" (Run Behind). */
     if (ability.rule === "this-costs-less" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
+    /* Or more (Dragon's Prey: "if it targets a Dragon"). */
+    if (ability.rule === "this-costs-more" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
     /* "Strive -- This spell costs {2}{R} more to cast for each target beyond the first" (Twinflame): that cost, said (`cost`). */
     if (ability.rule === "strive" && !isText(ability.cost)) errors.push({path: `${path}.cost`, message: "Strive says what each target beyond the first costs (`cost`, mana)"});
     /* "As though it had flash if it targets a commander" (Timely Ward): what it must target, a permanent, said. */

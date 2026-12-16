@@ -110,6 +110,10 @@ export const STATIC_RULES = Object.freeze({
       a tapped creature" (Magnificent End): `targeting`, a selector one of its chosen targets must fit -- its targets are
       chosen before its total cost is determined (CR 601.2c, 601.2f), so each way to choose them is costed on its own. */
   "this-costs-less": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "This spell costs {2} more to cast if it targets a Dragon"
+      (Dragon's Prey; ROB-636 c13): `amount` generic mana, `targeting` a selector one of its chosen targets must fit -- each way to
+      choose them costed on its own, as `this-costs-less`'s are (actions.mjs aimsFor; costIncrease below). */
+  "this-costs-more": "rules/actions.mjs",
   /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "Strive -- This spell costs {2}{R} more to cast for each target
       beyond the first" (Twinflame; strive is an ability word, CR 207.2c). `cost`, the mana added for each target beyond the first;
       the card compiler makes it an additional cost of the spell's (`atom: "strive"`, cards/index.mjs), each number of targets
@@ -1723,6 +1727,13 @@ export function costIncrease(state, player, cardId, targets = null) {
     /* One in life is paid in life (lifeIncrease, below), not in mana. */
     if (ability.life !== undefined) continue;
     total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
+  }
+  /* The card's own (`this-costs-more`): "this spell costs {2} more to cast if it targets a Dragon" (Dragon's Prey) -- only for
+     targets that fit, read wherever it is cast from (CR 601.2f). */
+  for (const ability of object.abilities ?? []) {
+    if (ability.kind !== "static" || ability.rule !== "this-costs-more") continue;
+    if (ability.targeting && !targetsFit(state, ability.targeting, (targets ?? []).flat(), {controller: player, source: cardId})) continue;
+    total += amountOf(state, ability.amount ?? 1, {controller: player, source: cardId});
   }
   /* And for a while (effects/permanents.mjs, effectUntil): "noncreature spells your opponents cast cost {2} more to cast
      until your next turn" (Elspeth Conquers Death, batch 79) -- the caster and the amount in what it applies, whose
