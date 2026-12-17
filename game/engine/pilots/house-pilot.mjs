@@ -258,6 +258,13 @@ export function housePilot({seat, cards = () => null, picks = false} = {}) {
         : [...spellOrder(view, choice, others), ...landOrder(view, self, choice, lands)];
       return firstOf(choice, order, max);
     }
+    /* A search of another player's zones for cards to take from them (Ancient Vendetta's "search target opponent's graveyard,
+       hand, and library for up to four cards with that name and exile them"; ROB-655): every card it may, what they hold in
+       hand first -- the soonest they could cast -- then their library's, then their graveyard's. */
+    if (id.startsWith("chooseCard:") && /^Search that player's/.test(title)) {
+      const rank = (i) => ["hand", "library", "graveyard"].findIndex((z) => String(options[i].label ?? "").endsWith(`, in their ${z}`));
+      return firstOf(choice, [...all].sort((a, b) => (rank(a) < 0 ? 3 : rank(a)) - (rank(b) < 0 ? 3 : rank(b)) || a - b), max);
+    }
     /* Proliferate (CR 701.34a): each permanent and player whose counters are all of a kind it wants more of -- its own where
        each kind helps it (+1/+1, loyalty), another's where each kind hurts them (poison, -1/-1) -- so never an opponent's
        +1/+1 or loyalty, and never its own poison. */

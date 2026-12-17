@@ -22,6 +22,8 @@
  *   ws   {type:"yield", on}   Yield turn on, or Stop yielding -> every seat's view; refused as `prefer` is
  *   ws   {type:"cancel", choiceId}  the seat's pending question canceled (room.mjs, cancel) -> every seat's view; refused
  *                             (422, what to do instead; 409, no longer open) with the sender's view, `of: "cancel"`
+ *   ws   {type:"step-back", choiceId}  the seat's own Next step taken back (room.mjs, stepBack) -> every seat's view;
+ *                             refused as cancel is, `of: "step-back"`
  *   ws   {type:"check", choiceId, indices}  a draft checked, nothing changed -> {type:"checked", ok, open, reasons}
  *                             to the sender alone
  */
@@ -216,6 +218,14 @@ export class GameRoom {
     if (frame && frame.type === "cancel") {
       try {await room.cancel(seatId, {choiceId: typeof frame.choiceId === "string" ? frame.choiceId : undefined});}
       catch (error) {if (!(error instanceof RoomError)) throw error; return send({type: "refused", of: "cancel", status: error.status, error: error.message, view: room.view(seatId)});}
+      this.broadcast(w);
+      return this.schedule();
+    }
+    /* Go back a step (Rob, 2026-12-16; room.mjs, stepBack): the seat's own Next step taken back while nothing has happened
+       since. The game moves back, so every seat's view goes out, as after an act. */
+    if (frame && frame.type === "step-back") {
+      try {await room.stepBack(seatId, {choiceId: typeof frame.choiceId === "string" ? frame.choiceId : undefined});}
+      catch (error) {if (!(error instanceof RoomError)) throw error; return send({type: "refused", of: "step-back", status: error.status, error: error.message, view: room.view(seatId)});}
       this.broadcast(w);
       return this.schedule();
     }
