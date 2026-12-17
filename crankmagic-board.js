@@ -202,7 +202,7 @@ globalThis.CrankBoard = Object.seal({
     return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${e(source?.name || (d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
       ${source?.name?`<button class="cm-flow-inspect" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" aria-label="Inspect ${e(source.name)}"><img class="cm-flow-card" src="${e(pictureOf(source.name,source))}" alt="" data-fallback-name="${e(source.name)}"></button>`:''}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
-      <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+      <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
   /* DECLARING ATTACKERS, ONE POP-UP (ROB-545; Rob, 2026-11-24: "combine this screen and the next so that it is a nested outline
      view of each card underneath an expand and collapse header for each of the players. Then ... either me selecting the cards on
@@ -268,7 +268,7 @@ globalThis.CrankBoard = Object.seal({
     return `<section class="cm-board-decision cm-choice-flow is-attacking" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(d.title)}"><h2>${e(d.title)}</h2>${forRunNote(d)}
       <div class="cm-board-options cm-attack-outline" data-zone-scroll="attack-outline">${groups}</div>
       <div class="cm-attack-tray-wrap"><p class="cm-attack-tray-head">${free.length?`<span aria-hidden="true">⤳</span> ${e(targetName)}`:'Every creature is sent'}</p>${free.length?`<ul class="cm-attack-tray" aria-label="Creatures not yet sent; a press sends one at ${e(targetName)}" data-zone-scroll="attack-tray">${tiles}</ul>`:''}</div>
-      <div class="cm-board-decision-foot"><span class="cm-attack-tally">⚔ ${chosen.length}<span class="cm-sr-only"> attacking</span></span>${problem?`<span class="cm-attack-problem" role="status">${e(problem)}</span>`:''}${b('Confirm','board-confirm',{},true,{disabled:sending || !!problem})}${chosen.length?b('None','board-attack-none',{},false,{disabled:sending}):''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+      <div class="cm-board-decision-foot"><span class="cm-attack-tally">⚔ ${chosen.length}<span class="cm-sr-only"> attacking</span></span>${problem?`<span class="cm-attack-problem" role="status">${e(problem)}</span>`:''}${b('Confirm','board-confirm',{},true,{disabled:sending || !!problem})}${chosen.length?b('None','board-attack-none',{},false,{disabled:sending}):''}${stepBackButton()}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
   let stackSelected = null, stackFor = null, landsOpen = null;
   let selected = null, hover = null;   /* Full screen: the card shown large in the side column (picked, and under the pointer) */
@@ -806,22 +806,65 @@ globalThis.CrankBoard = Object.seal({
       ${vitals(p, {button:interactive})}${resources?`<span class="cm-seat-resources">${p.mana.reduce((n,m)=>n+m.amount,0)} mana open · land drop ${p.landsPlayed?'used':'available'}</span>`:''}<span class="cm-seat-hand">${p.zones.Hand.count} in hand</span>
       <span class="cm-seat-state${view.state.priorityPlayerId === p.playerId ? ' has-priority' : ''}" data-state="${seatStateKey(state)}"><span class="cm-state-word">${e(state)}</span></span></div>`;
   }
-  document.addEventListener('error', event => {if (event.target.matches?.('.cm-seat-portrait img')) event.target.remove();}, true);
+  document.addEventListener('error', event => {if (event.target.matches?.('.cm-seat-portrait img') && !askAgain(event.target)) event.target.remove();}, true);
   /* A card's picture, by its name; for a double-faced permanent whose BACK face is up (the view's `face: "back"`, ROB-207), the
      back of that card: a face's own name draws the front, and the catalog knows a double-faced card only by its front name. */
+  /* THE PICTURE MAP (ROB-660; Rob, 2026-12-17: "Some card images aren't loading in the game"). A card with no catalog record
+     was one request to Scryfall's API per card on the table; the API answered some of them with a 503, and that picture never
+     came. data/card-art.json (tools/build-card-art.mjs) holds, for every card the engine plays, its picture on
+     cards.scryfall.io, Scryfall's image host, so the API is off the play path. It is fetched once, as this script loads, long
+     before a table's first view; a view drawn before it arrives asks the API, as the board always did. */
+  const IMAGE_HOST = "https://cards.scryfall.io/normal/";
+  const SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  let cardArt = null;
+  (function loadCardArt() {
+    const url = globalThis.CrankAssets && globalThis.CrankAssets.cardArt;
+    if (!url || typeof fetch !== "function") return;
+    fetch(url, {cache: "default"}).then((r) => (r.ok ? r.json() : null)).then((file) => {
+      if (!file || file.schema !== "card-art@1" || !file.cards) return;
+      const backs = new Set(file.backs || []), map = new Map();
+      for (const [name, img] of Object.entries(file.cards)) map.set(name, {img, side: "front", two: backs.has(name)});
+      /* A card with two names is also found by each face's own: the front's draws the front, a double-faced card's back the back. */
+      for (const [name, img] of Object.entries(file.cards)) {
+        if (!name.includes(" // ")) continue;
+        const [front, back] = name.split(" // ");
+        if (!map.has(front)) map.set(front, {img, side: "front", two: backs.has(name)});
+        if (back && backs.has(name) && !map.has(back)) map.set(back, {img, side: "back", two: true});
+      }
+      cardArt = {base: file.base || IMAGE_HOST, map};
+    }).catch(() => {});
+  })();
+  /* "<id>?<ts>" to its picture on the image host: graph-payload.js's form, the back face under back/. */
+  const hostPicture = (base, img, side) => {
+    const [id, ts] = String(img).split("?");
+    return SCRYFALL_ID.test(id) ? `${base}${side}/${id[0]}/${id[1]}/${id}.jpg${ts ? `?${ts}` : ""}` : null;
+  };
+  const artOf = (name, back = false) => {
+    const a = cardArt && cardArt.map.get(name);
+    if (!a) return null;
+    const side = back || a.side === "back" ? "back" : "front";
+    return side === "back" && !a.two ? null : hostPicture(cardArt.base, a.img, side);
+  };
+  /* A picture drawn from the image host remembers the API address it stands in for, so one that does not come is asked
+     for there before the card gives up its picture (askAgain, below). */
+  const apiFallback = new Map();
+  const preferHost = (host, api) => {if (!host) return api; apiFallback.set(host, api); return host;};
   function pictureOf(name, card = null) {
     const url = (extra = "", of = name) => `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(of)}${extra}&format=image&version=normal`;
     /* WHAT IT LOOKS LIKE WHEN IT IS NOT ITS CARD (ROB-329, Oko's Elk; the view's `appearance`): the token's picture, by the token's name.
        The card's own name stays on the card; the card's own art is one press away (the card menu's Original). */
     /* WHICH TOKEN (ROB-542; the view's `tokenArt`, and a look's `appearance.art`): the Scryfall printing that is this token --
        a name alone drew a 1/1 Inkling for a 2/1, a colorless 4/4 for a red 5/5 Dragon, a Dinosaur for a Treasure. */
-    const printing = (art) => `https://api.scryfall.com/cards/${encodeURIComponent(art.scryfallId)}?format=image&version=normal${art.face === "back" ? "&face=back" : ""}`;
+    const printing = (art) => preferHost(hostPicture(IMAGE_HOST, art.scryfallId, art.face === "back" ? "back" : "front"),
+      `https://api.scryfall.com/cards/${encodeURIComponent(art.scryfallId)}?format=image&version=normal${art.face === "back" ? "&face=back" : ""}`);
     if (card && card.appearance && card.appearance.art && card.appearance.art.scryfallId) return printing(card.appearance.art);
     if (card && card.appearance && card.appearance.token) return url("", card.appearance.token);
     if (card && card.tokenArt && card.tokenArt.scryfallId) return printing(card.tokenArt);
-    if (card && card.face === "back") return url("&face=back");
+    if (card && card.face === "back") return preferHost(artOf(name, true), url("&face=back"));
+    /* The library's or the catalog's record first: it is the printing the reader holds, and already on the image host. */
     const r = recordOf(name);
-    return (r && r.image) || url();
+    if (r && r.image && !/^https:\/\/api\.scryfall\.com\//.test(r.image)) return r.image;
+    return preferHost(artOf(name), (r && r.image) || url());
   }
   /* ...and said in the card's label: "looks like a 3/3 green Elk" (the view's `appearance`). */
   const COLOR_NAMES = {W: "white", U: "blue", B: "black", R: "red", G: "green"};
@@ -1093,6 +1136,18 @@ globalThis.CrankBoard = Object.seal({
     if (!d || view.status === "finished" || !["draw","priority"].includes(d.kind)) return "";
     if (d && d.kind === "draw" && view.status !== "finished") return b("Draw card", "board-draw", {}, true, {cls, disabled: sending});
     return b(passLabel(), "board-pass", {}, !picked.length && actionCard === null, {cls, disabled: !canPass()});
+  }
+  /* GO BACK A STEP (Rob, 2026-12-16: "make it possible for a player to go back a step when in their turn, when they have not
+     taken the first action in the next step"). The room offers it on your own decision while nothing has happened since your
+     Next step (game/room/room.mjs, `decision.stepBack`: the step, by name); a press sends {type: "step-back"} and the game
+     goes back to that step, you holding priority there. Beside the pass, and in a question's pop-up (Declare attackers, the
+     draw), where your first action in the new step would be. */
+  function stepBackButton(cls = "compact") {
+    const d = view.decision, to = d?.stepBack?.to;
+    if (!to || view.status === "finished" || view.spectator === true) return "";
+    return b(`Back to ${to}`, "board-step-back", {choice: d.id}, false, {cls, disabled: sending})
+      .replace("<button ", `<button aria-label="Go back to ${e(to)}" title="Go back to ${e(to)}: nothing has happened since you moved on" `)
+      .replace(`>${e(`Back to ${to}`)}</button>`, `>${CHEV_LEFT}<span>${e(`Back to ${to}`)}</span></button>`);
   }
   /* RESOLVE ALL, beside the pass (Rob, 2026-10-09): a run of identical triggers on top of the stack -- a thousand
      Intruder Alarm triggers -- let resolve with one click rather than one each. The room offers it (game/room/room.mjs,
@@ -1590,7 +1645,7 @@ globalThis.CrankBoard = Object.seal({
     const live = !!view.decision && view.status !== "finished", key = live ? `${view.matchId}:${view.decision.id}` : null;
     const fresh = key !== null && key !== barSeen;
     barSeen = key;
-    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
+    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
   }
   /* Table and Focus have no caption over the table: the turn and the priority stay in their ribbon. Only 3D moves them (Rob, 2026-10-27). */
   function boardHeader() {
@@ -2398,7 +2453,7 @@ globalThis.CrankBoard = Object.seal({
       body = d.options.map((o, i) => `<label class="cm-board-amount">${e(o.label)}${o.lethal ? ` <span class="cm-muted">lethal ${o.lethal}</span>` : ""}<input type="number" min="0" max="${o.max ?? d.total}" step="1" value="${amounts[i] ?? 0}" data-board-amount="${i}"></label>`).join("");
       foot = `<span class="cm-muted">${total} of ${d.total}</span>${b("Confirm", "board-confirm", {}, true, {disabled: total !== d.total || sending})}`;
     } else body = `<p class="cm-muted">This board cannot answer a "${e(d.mode)}" choice yet.</p>`;
-    if(d.kind!=='priority')foot += b('Cancel','board-flow-cancel',{},false,{disabled:sending});
+    if(d.kind!=='priority')foot += stepBackButton() + b('Cancel','board-flow-cancel',{},false,{disabled:sending});
     if(!foot && targeting) {
       const decline=d.options.find(o=>o.decline && (d.optional || o.optional));
       foot=decline ? b(`Don't ${(d.options.find(o=>o.effect)?.effect || "continue").toLowerCase()}`,"board-decline",{index:String(decline.index)}) : "";
@@ -2773,7 +2828,7 @@ globalThis.CrankBoard = Object.seal({
       <span class="cm-board-tools">${stageProfile(me)}</span></nav>`;
     const pill = mine
       ? `<div class="cm-phone-pill"><b>T${s.turn}</b><span class="cm-board-step">${e(step)}</span>${next ? `<span class="cm-board-next">Next: ${e(next)}</span>` : ""}
-          ${passButton()}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`
+          ${stepBackButton()}${passButton()}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`
       : `<div class="cm-phone-pill"><span>Viewing ${e(p.name)}</span>${b("My board", "board-focus", {seat: String(view.seat)}, false, {cls: "compact"})}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`;
     const seats = [me, ...players().filter((x) => !isYou(x.playerId))];
     const strip = `<aside class="cm-phone-seats" aria-label="Seats">
@@ -4012,6 +4067,16 @@ globalThis.CrankBoard = Object.seal({
   };
   actions['board-flow-resume'] = () => {flowPaused=false;draw();};
   actions['board-cancel-confirm'] = el => {if(el?.dataset?.choice===view?.decision?.id && view.decision.cancel?.way==='confirm')cancelQuestion();};
+  /* Back a step (game/room/room.mjs, stepBack): every seat's view moves; a refusal comes back with why, as a cancel's does. */
+  actions['board-step-back'] = el => {
+    if (el?.dataset?.choice !== view?.decision?.id || !view.decision.stepBack) return;
+    if (!socket || socket.readyState !== 1) {C.notice("The board is reconnecting; try again in a moment.", true); return;}
+    if (sending) return;
+    choiceFlow=null;picked=[];amounts=[];draftRevision=null;actionCard=null;flowPaused=false;skipping=null;
+    sending = true;
+    socket.send(JSON.stringify({type: "step-back", choiceId: view.decision.id}));
+    draw();
+  };
   /* The question canceled at the table (game/room/room.mjs, cancel): every seat's view moves; a refusal comes back with why. */
   function cancelQuestion() {
     if (!socket || socket.readyState !== 1) {C.notice("The board is reconnecting; try again in a moment.", true); return;}
@@ -5566,6 +5631,27 @@ globalThis.CrankBoard = Object.seal({
     else if (el.dataset.drag === "rows") setRows(rowShare() - up * 0.02);
     else setScale("hand", scaleOf("hand") + up * 5);
   });
+  /* A PICTURE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660). Scryfall answers some requests with a 503 that it answers with the
+     picture a moment later, and a card that gave up at the first one stayed a bare frame until the page was reloaded. So a picture
+     from Scryfall is asked for twice more, a second and then three seconds on, hidden while it waits rather than a broken-image
+     icon; then once at the API address an image-host picture stands in for; only then does the card fall back to its frame. */
+  const SCRYFALL_PICTURE = /^https:\/\/(api\.scryfall\.com|cards\.scryfall\.io)\//;
+  function askAgain(img) {
+    const src = img.getAttribute("src") || "";
+    if (!SCRYFALL_PICTURE.test(src)) return false;
+    const tries = Number(img.dataset.pictureTries || 0);
+    if (tries < 2) {
+      img.dataset.pictureTries = String(tries + 1);
+      img.style.visibility = "hidden";
+      /* The same address set again asks again (the HTML standard's "update the image data"). */
+      setTimeout(() => {if (img.isConnected && img.getAttribute("src") === src) img.src = src;}, tries ? 3000 : 1000);
+      return true;
+    }
+    const api = apiFallback.get(src);
+    if (api) {img.dataset.pictureTries = "1"; img.src = api; return true;}
+    return false;
+  }
+  document.addEventListener("load", (event) => {const img = event.target; if (img?.dataset?.pictureTries) img.style.visibility = "";}, true);
   /* A picture that does not come leaves the card's own frame, which already names it. */
   // A loaded picture replaces the fallback name. Do not leave hidden text painted under a rotated image.
   document.addEventListener("load", event => {const img=event.target;if(img?.matches?.('.cm-bcard[data-card] img') && img.naturalWidth>0)img.dataset.cardLoaded='true';}, true);
@@ -5574,6 +5660,7 @@ globalThis.CrankBoard = Object.seal({
     /* The choice pop-up's art (ROB-341): no card frame behind it, so a picture that does not come is a card-shaped tile with the
        card's name, as a card on the board is, never the browser's broken-image icon. */
     if (t && t.matches && t.matches("img.cm-flow-card, img.cm-flow-thumb") && t.dataset.fallbackName) {
+      if (askAgain(t)) return;
       /* The name is drawn by the style sheet (`data-name`), not added as text: an option's own words stay what they were. A
          thumbnail's button already says its card, so the tile is hidden from a screen reader; the source art is an image. */
       const tile = document.createElement("span");
@@ -5588,6 +5675,7 @@ globalThis.CrankBoard = Object.seal({
     /* A token look with no picture of its own (a made-up creature type) is the card's own art, not nothing (ROB-329). */
     const fallback = t.dataset ? t.dataset.lookFallback : "";
     if (fallback) {delete t.dataset.lookFallback; t.src = fallback; return;}
+    if (askAgain(t)) return;
     t.remove();
   }, true);
 });

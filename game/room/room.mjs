@@ -88,6 +88,7 @@ import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, esca
 import {paymentWords} from "../engine/rules/mana.mjs";
 import {beforeTap, tapTaken, untappable, untapTaken} from "../engine/rules/untap-mana.mjs";
 import {beforePlay, observePlay, finishPlay, mayUndoPlay, undoPlay} from "../engine/rules/undo-play.mjs";
+import {beforeStep, observeStep, mayStepBack, stepBack as stepBackTo} from "./step-back.mjs";
 import {passPriority} from "../engine/rules/priority.mjs";
 import {gameOver, concede} from "../engine/rules/sba.mjs";
 import {beginMulligans} from "../engine/rules/mulligan.mjs";
@@ -539,6 +540,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   const ROOM_KEY = `room/${matchId}`;
   const LAND_KEY = `room/${matchId}/land-back`;
   const PLAY_KEY = `room/${matchId}/last-play`;
+  const STEP_KEY = `room/${matchId}/step-back`;
   /* The cards this match plays: `cards`, and for a pod that says `candidates`, a candidate where `cards` has none, marked. */
   const withCandidates = (name) => cards(name) ?? ((c) => (c ? {...c, candidate: true} : null))(candidates(name));
   let seated = false;
@@ -614,6 +616,11 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      {player, objectId, name, before, taken, after}, saved under its own key, LAND_KEY, as it is a whole game); and a person
      asked about a spell or ability aimed at them (`askAimed`). */
   let landAnyStep = false, takeBackLand = false, landBack = null, landBackSaved = false, askAimed = false;
+  /* Rob, 2026-12-16: a person may go back a step in their own turn while nothing has happened since they moved on
+     (`stepBack`; step-back.mjs): the copy of the game kept at their Next step (`stepSaved`, a whole game, so under its own
+     key, STEP_KEY), or null. And Cancel on their own cast or activation stopped for its targets or payment leaves them
+     holding priority, rather than passing for them as the cast would have (`backOutHolds`). New matches only. */
+  let stepBackOn = false, stepSaved = null, stepSavedStored = false, backOutHolds = false;
   /* A yield holds for the turn it was made in (the game's turn number: an extra turn is a new one), while that turn's player
      is in the game. One left over from a turn gone holds nothing, and the next yield of that seat replaces it. */
   const holds = (seatId) => {
@@ -665,6 +672,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
 
   const write = (events) => {
     observePlay(playBack, events);
+    stepSaved = observeStep(stepSaved, events);
     const names = seats.map((s) => s.name);
     for (const e of events) {
       const id = journal.write(e.kind, e.data);
@@ -728,7 +736,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           /* The LLM seat's close call: offered to the seat as to a person, for the table to answer through its model. */
           if (consults(seat, seen, {choice})) {controller.offer(choice); pendingSeat = seat; pendingActions = null; driven = 0; return;}
           const a = pilotFor(seat).answer(seen, choice);
-          step.acted = true;
+          step.acted = true; stepSaved = null;
           write(answerForPilot(seat, choice, a));
           continue;
         }
@@ -858,7 +866,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         pendingActions = null;
         apply(seat, action, "person", answer.hold === true);
       } else {
-        step.acted = true; write(resolveAwaiting(state, answer.indices, answer.amounts, rng, answer));
+        step.acted = true; stepSaved = null; write(resolveAwaiting(state, answer.indices, answer.amounts, rng, answer));
         if (playBack?.pending) {
           const previous = playBack;
           playBack = finishPlay(state, playBack, rng.checkpoint());
@@ -903,6 +911,10 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     landBack = takeBackLand && record.landBack === true ? JSON.parse(await storage.get(LAND_KEY) || "null") : null;
     landBackSaved = landBack !== null;
     if (landBack) landBack.saved = true;
+    stepBackOn = record.stepBack === true; backOutHolds = record.backOutHolds === true;
+    stepSaved = stepBackOn && record.stepSaved === true ? JSON.parse(await storage.get(STEP_KEY) || "null") : null;
+    stepSavedStored = stepSaved !== null;
+    if (stepSaved) stepSaved.saved = true;
     tableEvents = record.events || []; eventsMark = record.eventsMark ?? 0; eventsFloor = record.eventsFloor ?? -1;
     pilotCombatMemory = record.pilotCombatMemory ?? null;
     seats = record.seats; pendingSeat = record.pendingSeat; pendingActions = record.pendingActions; receipts = record.receipts || []; leaving = record.leaving || []; departures = record.departures || {}; ended = record.ended || null; outs = record.outs || []; sealed = record.historySealed || 0; history = (record.history || []).map((l, i) => (l.seq === undefined ? {...l, seq: sealed * HISTORY_SEGMENT + i} : l));
@@ -942,6 +954,13 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      `{way: "back-out"}` (its own cast or activation, ended at once), `{way: "confirm", ends}` (an answer the game owes, ended
      on a second press), or `{way: null, why}` (the rules need the answer; `why` says what to do). Holding priority has none:
      passing is how a person declines to act. */
+  /* WHERE GOING BACK A STEP GOES (`stepBack`; step-back.mjs), on the seat's own decision while it may: the step, by its engine
+     name and in words. The copy itself is never in a view. */
+  const mayGoBack = (seat) => !finished() && !continuing && mayStepBack(state, stepSaved, seat, rng.checkpoint(), pendingSeat === seat && Boolean(controller.pending));
+  function withStepBack(seat, decision) {
+    if (!decision || !mayGoBack(seat)) return decision;
+    return {...decision, stepBack: {phase: stepSaved.phase, to: QUIET_STEP[stepSaved.phase] ?? String(stepSaved.phase)}};
+  }
   function withCancel(decision) {
     if (!decision || pendingActions) return decision;
     const how = cancelWay(state);
@@ -960,6 +979,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      ("yield"); `hold`, a person casting who holds priority; `offered`, the offers the action was picked from on this same
      game (an AI seat's, drive), for the rules to check it against. */
   function apply(seat, action, by = "person", hold = false, offered = null) {
+    /* Any input of a person's ends a step-back window (their first action in the new step, or another person's answer); a
+       person's own Next step keeps a new copy, before anything of the pass is done. */
+    if (by === "person") stepSaved = stepBackOn && action.kind === "pass" && seats[seat].pilot === "human" ? beforeStep(state, seat, rng.checkpoint(), {taken, step}) : null;
     if (action.kind === "undo-play") {
       const previous = playBack;
       state = undoPlay(state, previous, seat, rng.checkpoint());
@@ -1034,6 +1056,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     /* The land that may go back (`landBack`): a whole game, so under its own key, written when there is one and gone when not. */
     if (landBack && landBack.saved !== true) {await storage.put(LAND_KEY, JSON.stringify(landBack)); landBack.saved = true; landBackSaved = true;}
     else if (!landBack && landBackSaved) {await storage.delete(LAND_KEY); landBackSaved = false;}
+    /* The copy a step-back goes back to, the same way: written once, and gone when the window is. */
+    if (stepSaved && stepSaved.saved !== true) {await storage.put(STEP_KEY, JSON.stringify(stepSaved)); stepSaved.saved = true; stepSavedStored = true;}
+    else if (!stepSaved && stepSavedStored) {await storage.delete(STEP_KEY); stepSavedStored = false;}
     const fresh = journal.events(saved);
     await store.appendEvents(fresh);
     saved += fresh.length;
@@ -1048,7 +1073,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       history.splice(0, HISTORY_SEGMENT);
       sealed += 1;
     }
-    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
+    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
   const api = {
@@ -1107,10 +1132,12 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...(pod && pod.blocksNone === true ? {blocksNone: true} : {}),
         ...(pod && pod.keepStepMana === true ? {keepStepMana: true} : {}),
         ...(pod && pod.landAnyStep === true ? {landAnyStep: true} : {}), ...(pod && pod.takeBackLand === true ? {takeBackLand: true} : {}),
-        ...(pod && pod.askAimed === true ? {askAimed: true} : {})};
+        ...(pod && pod.askAimed === true ? {askAimed: true} : {}),
+        ...(pod?.stepBack === true ? {stepBack: true} : {}), ...(pod?.backOutHolds === true ? {backOutHolds: true} : {})};
       passEmpty = beats.passEmpty === true; endWhenNoPerson = beats.endWhenNoPerson === true; resolveAll = beats.resolveAll === true; passAfterCast = beats.passAfterCast === true; endAsks = beats.endAsks === true; untapMana = beats.untapMana === true; undoLastPlay = beats.houseRules?.undoLastPlay === true; resultRecords = beats.resultRecords === true;
       passStack = beats.passStack === true; yieldable = beats.yieldTurn === true; blocksNone = beats.blocksNone === true;
       landAnyStep = beats.landAnyStep === true; takeBackLand = beats.takeBackLand === true; askAimed = beats.askAimed === true;
+      stepBackOn = beats.stepBack === true; backOutHolds = beats.backOutHolds === true;
       /* The people at the table, by seat, who may play a land in any step of their own turn (`landAnyStep`). */
       const anyStep = landAnyStep ? {landAnyStep: seats.flatMap((s, seat) => (s.pilot === "house" ? [] : [seat]))} : {};
       /* And the people whose mana made in their upkeep or draw step stays for the turn (`keepStepMana`, rules/turn.mjs; Rob, 2026-10-28): a house rule, for people. */
@@ -1169,7 +1196,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         departures: structuredClone(departures),
         seats: api.seats,
         waitingOn: pendingSeat === null ? null : seats[pendingSeat].seatId,
-        decision: mine ? withCancel(describeDecision(state, combatWords(state, structuredClone(controller.pending)), pendingActions, projected)) : null,
+        decision: mine ? withStepBack(seat, withCancel(describeDecision(state, combatWords(state, structuredClone(controller.pending)), pendingActions, projected))) : null,
         state: projected,
         /* What this seat's permanents could tap for (actions.mjs, manaSources): the board's Mana Pool. */
         manaSources: deriving(state, () => manaSources(state, seat)),
@@ -1268,7 +1295,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (entry.kind === "prefer") return api.prefer(entry.seat, entry);
       if (entry.kind === "yield") return api.yieldTurn(entry.seat, entry);
       if (entry.kind === "cancel") return api.cancel(entry.seat, entry);
-      if (entry.kind !== "answer") throw new RoomError(400, `Tape entry ${entry.n} is not an answer, a leave, an end, a way of playing, a yield or a cancel.`);
+      /* The question it went back from is the one open now; its id carries a revision a replay need not share. */
+      if (entry.kind === "step-back") return api.stepBack(entry.seat, {});
+      if (entry.kind !== "answer") throw new RoomError(400, `Tape entry ${entry.n} is not an answer, a leave, an end, a way of playing, a yield, a cancel or a step back.`);
       const seat = seatIndex(entry.seat);
       if (seat < 0 || pendingSeat !== seat) throw new RoomError(409, `The tape parts from the game at entry ${entry.n}: it answers for ${entry.seat}, and the game is waiting on ${pendingSeat === null ? "no one" : seats[pendingSeat].seatId}.`);
       const decisionId = controller.pending?.id ?? null;
@@ -1398,6 +1427,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       begin();
       withdraw();
       tape({kind: "cancel", seat: seatId, choiceId: decisionId});
+      stepSaved = null;
       let done;
       answering = decisionId;
       try {done = cancelAwaiting(state, rng);}
@@ -1406,11 +1436,47 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         write(done.events);
         step.acted = true;
         const who = seats[seat].name;
-        if (done.way === "back-out") playBack = null;
+        /* Backed out, the cast or activation never happened, so nothing passes for them: they hold priority (`backOutHolds`). */
+        if (done.way === "back-out") {playBack = null; if (backOutHolds) castBy = null;}
         else if (done.ends === "trigger") note(`${who} canceled the ${done.name ?? "triggered ability"} trigger · it left the stack`);
         else if (done.ends === "resolution") note(`${who} canceled the rest of ${done.name ?? "their spell or ability"}`);
         else note(`${who} canceled ${kind === "declare-attackers" ? "attacking · no attackers" : "blocking · no blockers"}`);
       } finally {answering = null;}
+      try {drive();} catch (error) {throw await undone(error);}
+      await persist();
+      return api;
+    },
+
+    /**
+     * GO BACK A STEP (Rob, 2026-12-16; `stepBack`, step-back.mjs): the seat's own Next step taken back while nothing has
+     * happened since -- the game exactly as it was when they pressed it, and they hold priority there again, asked whatever
+     * they have to do. On the tape, so a replay goes back where the game did. Said in the history for the table: the step
+     * changed in every seat's view, and changes back. Refused (422) once something has happened since; a question no
+     * longer open, or none, is 409.
+     */
+    async stepBack(seatId, {choiceId} = {}) {
+      const seat = seatIndex(seatId);
+      if (seat < 0) throw new RoomError(403, "That seat is not at this table.");
+      if (finished()) throw new RoomError(409, "This game is over.");
+      notWhileContinuing("You can go back a step");
+      const pending = controller.pending;
+      if (pendingSeat !== seat || !pending) throw new RoomError(409, "You are not being asked anything, so there is no step to go back from.");
+      if (choiceId !== undefined && choiceId !== null && choiceId !== pending.id) throw new RoomError(409, "That question is no longer open. Go back from the one your view shows now.");
+      if (!mayGoBack(seat)) throw new RoomError(422, "You can't go back a step now: something has happened since you moved on, or it is not your turn.", {refused: true});
+      const saved = stepSaved;
+      let before;
+      try {before = stepBackTo(state, saved, seat, rng.checkpoint(), true);}
+      catch (error) {throw new RoomError(422, error.message, {refused: true});}
+      begin();
+      withdraw();
+      tape({kind: "step-back", seat: seatId, choiceId: pending.id});
+      state = before;
+      taken = saved.taken ?? null; step = saved.step ?? step;
+      playBack = null; landBack = null; castBy = null; stepSaved = null;
+      delete standing[seat];
+      /* Held where they went back to, nothing to do there or not: the room does not pass for them straight on again. */
+      heldBy = seat;
+      note(`${seats[seat].name} went back to ${QUIET_STEP[saved.phase] ?? saved.phase}`);
       try {drive();} catch (error) {throw await undone(error);}
       await persist();
       return api;

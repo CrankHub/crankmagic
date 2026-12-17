@@ -527,6 +527,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          just played put back in the hand while nothing has happened since (`takeBackLand`), and a spell or ability aimed at
          a person asked of them before it resolves (`askAimed`). New matches only, so one launched before plays as it did. */
       landAnyStep: true, takeBackLand: true, askAimed: true,
+      /* And Rob's 2026-12-16 notes (room.mjs): a person may go back a step in their own turn while nothing has happened since
+         they moved on (`stepBack`), and Cancel on their own cast or activation stopped for its payment leaves them holding
+         priority in the same step (`backOutHolds`). New matches only, so one launched before plays and replays as it did. */
+      stepBack: true, backOutHolds: true,
       /* r4: a new match keeps its undo house rule, so older matches retain their original choices. */
       ...(rulesOf().houseRules === false ? {} : {houseRules: {undoLastPlay: true}, keepStepMana: true}),
       /* Its AI seats take what a choice they may answer with none is for -- the land Evolving Wilds finds, the counters
