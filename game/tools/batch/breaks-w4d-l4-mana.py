@@ -44,7 +44,7 @@ BREAKS = [
  ('the Agent found', STATICS, 'if (ability.kind !== "static" || ability.rule !== "controls-searches") continue;', 'if (true) continue;'),
  ('opponents only', STATICS, '      if (!compileSelector(ability.affects)(state, player, {controller: holder.controller, source: holderId})) continue;\n', ''),
  ('the latest controls', STATICS, 'if (found === null || holder.timestamp > state.objects[found].timestamp) found = holderId;', 'if (found === null) found = holderId;'),
- ('library searches only', ASKING, 'const agent = zone === "library" || zones?.includes("library") ? searchController(state, player) : null;', 'const agent = searchController(state, player);'),
+ ('library searches only', ASKING, 'const agent = !choosingTheirs && (zone === "library" || zones?.includes("library")) ? searchController(state, player) : null;', 'const agent = !choosingTheirs ? searchController(state, player) : null;'),
  ("put to the Agent's controller", ASKING, 'if (agent !== null) Object.assign(awaiting, {searcher: player, player: state.objects[agent].controller, opposition: state.objects[agent].card});', 'if (false) Object.assign(awaiting, {});'),
  ("the searcher's library shuffled", ASKING, 'const player = awaiting.searcher ?? awaiting.player;\n    const tops', 'const player = awaiting.player;\n    const tops'),
  ('its finds exiled', ASKING, 'const exiling = chosen.map((id) => awaiting.opposition !== undefined && state.objects[id]?.zone === "library");', 'const exiling = chosen.map(() => false);'),

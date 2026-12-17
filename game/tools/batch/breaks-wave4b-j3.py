@@ -171,8 +171,8 @@ BREAKS = [
     ('zones: both searched', ASKING, '    const pool = (zones ? zones.flatMap((z) => cardsIn(state, z, player)) : among', '    const pool = (zones ? cardsIn(state, zones[0], player) : among'),
     ('zones: each where it is', ASKING, '    const fits = (id) => (anywhere || zones ? alternatives', '    const fits = (id) => (anywhere ? alternatives'),
     ('zones: the library searched', ASKING, '    const zone = zones ? (zones.includes("library") ? "library" : zones[0]) : params.zone ?? "library";', '    const zone = zones ? "graveyard" : params.zone ?? "library";'),
-    ('zones: named', ASKING, '''        : awaiting.zones ? `Search your ${awaiting.zones.map((z) => ZONE_WORD[z]).join(" and ")}`\n''', ''),
-    ('zones: each card\'s said', ASKING, '''        if (awaiting.zones) return {...option, label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};\n''', ''),
+    ('zones: named', ASKING, '''        : awaiting.zones ? `Search ${theirs(awaiting) ? "that player's" : "your"} ${zoneWords(awaiting.zones)}`\n''', ''),
+    ('zones: each card\'s said', ASKING, '''        if (awaiting.zones) return {...option, label: `${option.label}, in ${theirs(awaiting) ? "their" : "your"} ${ZONE_WORD[object?.zone] ?? object?.zone}`};\n''', ''),
     ('zones: kept on the question', ASKING, ' ...(zones ? {zones: [...zones]} : {}), cards, min,', ' cards, min,'),
     ('search: the X of its spell', ASKING, ', ...(context.x !== undefined ? {x: context.x} : {})}));', '}));'),
     # The smoke game's graveyard: as many creature cards as a counted target takes (Victimize).
