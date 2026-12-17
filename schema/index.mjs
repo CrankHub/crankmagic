@@ -21,6 +21,9 @@ export const REGISTRY = [
   {file: "data/engine/support.json", id: "engine-support@1", generator: "tools/build-engine-cards.mjs", checkedBy: "tests/schemas.mjs", main: "cards"},
   {file: "data/cards.json", id: "cards@2", generator: "tools/build-card-records.mjs", checkedBy: "tools/build-card-records.mjs", main: "cards"},
   {file: "data/card-facts.json", id: "card-facts@1", generator: "tools/build-card-records.mjs", checkedBy: "tools/build-card-records.mjs", main: "cards"},
+  /* The picture on Scryfall's image host for every card the engine plays (ROB-660), from data/graph.json: the board draws from it
+     so a card is never a request to Scryfall's API. Its --check is offline and fails when a card load adds a card without one. */
+  {file: "data/card-art.json", id: "card-art@1", generator: "tools/build-card-art.mjs", checkedBy: "tools/build-card-art.mjs", main: "cards"},
   {file: "data/commander-universe.json", id: "commander-universe@1", generator: "tools/commander-universe.mjs", checkedBy: "tools/commander-universe.mjs", main: "cards"},
   {file: "data/commander-ranks.json", id: "commander-ranks@1", generator: "tools/commander-ranks.mjs", checkedBy: "tools/commander-ranks.mjs", main: "cards"},
   {file: "data/commander-strategies.json", id: "commander-strategies@1", generator: "tools/commander-strategies.mjs", checkedBy: "tools/commander-strategies.mjs", main: "commanders"},

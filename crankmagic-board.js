@@ -806,22 +806,65 @@ globalThis.CrankBoard = Object.seal({
       ${vitals(p, {button:interactive})}${resources?`<span class="cm-seat-resources">${p.mana.reduce((n,m)=>n+m.amount,0)} mana open · land drop ${p.landsPlayed?'used':'available'}</span>`:''}<span class="cm-seat-hand">${p.zones.Hand.count} in hand</span>
       <span class="cm-seat-state${view.state.priorityPlayerId === p.playerId ? ' has-priority' : ''}" data-state="${seatStateKey(state)}"><span class="cm-state-word">${e(state)}</span></span></div>`;
   }
-  document.addEventListener('error', event => {if (event.target.matches?.('.cm-seat-portrait img')) event.target.remove();}, true);
+  document.addEventListener('error', event => {if (event.target.matches?.('.cm-seat-portrait img') && !askAgain(event.target)) event.target.remove();}, true);
   /* A card's picture, by its name; for a double-faced permanent whose BACK face is up (the view's `face: "back"`, ROB-207), the
      back of that card: a face's own name draws the front, and the catalog knows a double-faced card only by its front name. */
+  /* THE PICTURE MAP (ROB-660; Rob, 2026-12-17: "Some card images aren't loading in the game"). A card with no catalog record
+     was one request to Scryfall's API per card on the table; the API answered some of them with a 503, and that picture never
+     came. data/card-art.json (tools/build-card-art.mjs) holds, for every card the engine plays, its picture on
+     cards.scryfall.io, Scryfall's image host, so the API is off the play path. It is fetched once, as this script loads, long
+     before a table's first view; a view drawn before it arrives asks the API, as the board always did. */
+  const IMAGE_HOST = "https://cards.scryfall.io/normal/";
+  const SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  let cardArt = null;
+  (function loadCardArt() {
+    const url = globalThis.CrankAssets && globalThis.CrankAssets.cardArt;
+    if (!url || typeof fetch !== "function") return;
+    fetch(url, {cache: "default"}).then((r) => (r.ok ? r.json() : null)).then((file) => {
+      if (!file || file.schema !== "card-art@1" || !file.cards) return;
+      const backs = new Set(file.backs || []), map = new Map();
+      for (const [name, img] of Object.entries(file.cards)) map.set(name, {img, side: "front", two: backs.has(name)});
+      /* A card with two names is also found by each face's own: the front's draws the front, a double-faced card's back the back. */
+      for (const [name, img] of Object.entries(file.cards)) {
+        if (!name.includes(" // ")) continue;
+        const [front, back] = name.split(" // ");
+        if (!map.has(front)) map.set(front, {img, side: "front", two: backs.has(name)});
+        if (back && backs.has(name) && !map.has(back)) map.set(back, {img, side: "back", two: true});
+      }
+      cardArt = {base: file.base || IMAGE_HOST, map};
+    }).catch(() => {});
+  })();
+  /* "<id>?<ts>" to its picture on the image host: graph-payload.js's form, the back face under back/. */
+  const hostPicture = (base, img, side) => {
+    const [id, ts] = String(img).split("?");
+    return SCRYFALL_ID.test(id) ? `${base}${side}/${id[0]}/${id[1]}/${id}.jpg${ts ? `?${ts}` : ""}` : null;
+  };
+  const artOf = (name, back = false) => {
+    const a = cardArt && cardArt.map.get(name);
+    if (!a) return null;
+    const side = back || a.side === "back" ? "back" : "front";
+    return side === "back" && !a.two ? null : hostPicture(cardArt.base, a.img, side);
+  };
+  /* A picture drawn from the image host remembers the API address it stands in for, so one that does not come is asked
+     for there before the card gives up its picture (askAgain, below). */
+  const apiFallback = new Map();
+  const preferHost = (host, api) => {if (!host) return api; apiFallback.set(host, api); return host;};
   function pictureOf(name, card = null) {
     const url = (extra = "", of = name) => `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(of)}${extra}&format=image&version=normal`;
     /* WHAT IT LOOKS LIKE WHEN IT IS NOT ITS CARD (ROB-329, Oko's Elk; the view's `appearance`): the token's picture, by the token's name.
        The card's own name stays on the card; the card's own art is one press away (the card menu's Original). */
     /* WHICH TOKEN (ROB-542; the view's `tokenArt`, and a look's `appearance.art`): the Scryfall printing that is this token --
        a name alone drew a 1/1 Inkling for a 2/1, a colorless 4/4 for a red 5/5 Dragon, a Dinosaur for a Treasure. */
-    const printing = (art) => `https://api.scryfall.com/cards/${encodeURIComponent(art.scryfallId)}?format=image&version=normal${art.face === "back" ? "&face=back" : ""}`;
+    const printing = (art) => preferHost(hostPicture(IMAGE_HOST, art.scryfallId, art.face === "back" ? "back" : "front"),
+      `https://api.scryfall.com/cards/${encodeURIComponent(art.scryfallId)}?format=image&version=normal${art.face === "back" ? "&face=back" : ""}`);
     if (card && card.appearance && card.appearance.art && card.appearance.art.scryfallId) return printing(card.appearance.art);
     if (card && card.appearance && card.appearance.token) return url("", card.appearance.token);
     if (card && card.tokenArt && card.tokenArt.scryfallId) return printing(card.tokenArt);
-    if (card && card.face === "back") return url("&face=back");
+    if (card && card.face === "back") return preferHost(artOf(name, true), url("&face=back"));
+    /* The library's or the catalog's record first: it is the printing the reader holds, and already on the image host. */
     const r = recordOf(name);
-    return (r && r.image) || url();
+    if (r && r.image && !/^https:\/\/api\.scryfall\.com\//.test(r.image)) return r.image;
+    return preferHost(artOf(name), (r && r.image) || url());
   }
   /* ...and said in the card's label: "looks like a 3/3 green Elk" (the view's `appearance`). */
   const COLOR_NAMES = {W: "white", U: "blue", B: "black", R: "red", G: "green"};
@@ -5566,6 +5609,27 @@ globalThis.CrankBoard = Object.seal({
     else if (el.dataset.drag === "rows") setRows(rowShare() - up * 0.02);
     else setScale("hand", scaleOf("hand") + up * 5);
   });
+  /* A PICTURE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660). Scryfall answers some requests with a 503 that it answers with the
+     picture a moment later, and a card that gave up at the first one stayed a bare frame until the page was reloaded. So a picture
+     from Scryfall is asked for twice more, a second and then three seconds on, hidden while it waits rather than a broken-image
+     icon; then once at the API address an image-host picture stands in for; only then does the card fall back to its frame. */
+  const SCRYFALL_PICTURE = /^https:\/\/(api\.scryfall\.com|cards\.scryfall\.io)\//;
+  function askAgain(img) {
+    const src = img.getAttribute("src") || "";
+    if (!SCRYFALL_PICTURE.test(src)) return false;
+    const tries = Number(img.dataset.pictureTries || 0);
+    if (tries < 2) {
+      img.dataset.pictureTries = String(tries + 1);
+      img.style.visibility = "hidden";
+      /* The same address set again asks again (the HTML standard's "update the image data"). */
+      setTimeout(() => {if (img.isConnected && img.getAttribute("src") === src) img.src = src;}, tries ? 3000 : 1000);
+      return true;
+    }
+    const api = apiFallback.get(src);
+    if (api) {img.dataset.pictureTries = "1"; img.src = api; return true;}
+    return false;
+  }
+  document.addEventListener("load", (event) => {const img = event.target; if (img?.dataset?.pictureTries) img.style.visibility = "";}, true);
   /* A picture that does not come leaves the card's own frame, which already names it. */
   // A loaded picture replaces the fallback name. Do not leave hidden text painted under a rotated image.
   document.addEventListener("load", event => {const img=event.target;if(img?.matches?.('.cm-bcard[data-card] img') && img.naturalWidth>0)img.dataset.cardLoaded='true';}, true);
@@ -5574,6 +5638,7 @@ globalThis.CrankBoard = Object.seal({
     /* The choice pop-up's art (ROB-341): no card frame behind it, so a picture that does not come is a card-shaped tile with the
        card's name, as a card on the board is, never the browser's broken-image icon. */
     if (t && t.matches && t.matches("img.cm-flow-card, img.cm-flow-thumb") && t.dataset.fallbackName) {
+      if (askAgain(t)) return;
       /* The name is drawn by the style sheet (`data-name`), not added as text: an option's own words stay what they were. A
          thumbnail's button already says its card, so the tile is hidden from a screen reader; the source art is an image. */
       const tile = document.createElement("span");
@@ -5588,6 +5653,7 @@ globalThis.CrankBoard = Object.seal({
     /* A token look with no picture of its own (a made-up creature type) is the card's own art, not nothing (ROB-329). */
     const fallback = t.dataset ? t.dataset.lookFallback : "";
     if (fallback) {delete t.dataset.lookFallback; t.src = fallback; return;}
+    if (askAgain(t)) return;
     t.remove();
   }, true);
 });

@@ -1,8 +1,8 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-17T02:05:41.529Z",
+ "generatedAt": "2026-12-17T05:17:54.174Z",
  "generator": "tools/data-manifest.mjs",
- "count": 27,
+ "count": 28,
  "files": [
   {
    "file": "data/engine/oracle.json",
@@ -58,6 +58,17 @@
    "version": 15,
    "served": true,
    "cache": "precached"
+  },
+  {
+   "file": "data/card-art.json",
+   "schema": "card-art@1",
+   "stamp": "2026-12-17T05:17:37.220Z",
+   "generator": "tools/build-card-art.mjs",
+   "bytes": 538686,
+   "sha256": "e804f74487a6bf5cd75a82dea8991441ce4ee1b3bba5b17052f0768997e4bc73",
+   "version": 2,
+   "served": true,
+   "cache": "on demand"
   },
   {
    "file": "data/commander-universe.json",
