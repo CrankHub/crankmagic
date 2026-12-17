@@ -391,9 +391,13 @@ function checkEffect(effect, path, errors) {
      type alone -- `types` one it has, `nonTypes` none it has -- and nothing else, since a name has no other characteristic. */
   if (name === "chooseCardName" && effect.selector !== undefined && !chooseNameSelector(effect.selector))
     errors.push({path: `${path}.selector`, message: "The names a card name is chosen from are `types` (one of them) and `nonTypes` (none of them), card types"});
-  /* "You may choose a nonland card from it" (Salt Vampire, ROB-636 c5): another player's hand, chosen from by "you". */
-  if (name === "chooseCard" && effect.chooser !== undefined && !(effect.chooser === "you" && effect.zone === "hand" && effect.who !== undefined))
-    errors.push({path: `${path}.chooser`, message: "A card chosen by \"you\" from another player's cards is `chooser: \"you\"`, with `zone: \"hand\"` and `who` the player whose hand it is"});
+  /* "You may choose a nonland card from it" (Salt Vampire, ROB-636 c5): another player's hand, chosen from by "you". Or "search
+     target opponent's graveyard, hand, and library" (Ancient Vendetta, ROB-655; CR 701.23): two or more of that player's
+     graveyard, hand and library (`zones`), searched as one by "you". */
+  const theirZones = Array.isArray(effect.zones) && effect.zones.length > 1 && effect.zones.every((z) => ["graveyard", "hand", "library"].includes(z))
+    && new Set(effect.zones).size === effect.zones.length;
+  if (name === "chooseCard" && effect.chooser !== undefined && !(effect.chooser === "you" && (effect.zone === "hand" || theirZones) && effect.who !== undefined))
+    errors.push({path: `${path}.chooser`, message: "A card chosen by \"you\" from another player's cards is `chooser: \"you\"`, with `who` the player whose cards they are and `zone: \"hand\"`, or `zones` two or more of their graveyard, hand and library"});
   /* Or the effect's own source, "attach this Aura to a creature you control" (Breath of Fury, card load 1128 W2-S09): `attach: "self"`. */
   if (name === "chooseCard" && effect.attach !== undefined && !(effect.attach === "remembered" && effect.to === "stay" && effect.zone === "battlefield"))
     if (!(effect.attach === "self" && effect.to === "stay" && effect.zone === "battlefield")) errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield, or this permanent itself, to a permanent chosen is `attach: \"remembered\"` or `attach: \"self\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
