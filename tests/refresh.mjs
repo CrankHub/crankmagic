@@ -40,8 +40,8 @@ for (const s of STEPS) {
 ok(STEPS.find((s) => s.id === "records").writes.includes("data/graph.json"), "the records step says it touches the graph's card block");
 
 /* The specification's order: 1 universe, 2 flavor names, 3 graph, 4 ranks; then the precons (held to the new universe), the record set, the strategies,
-   then what is derived from them (the advisor's cards, the commander index, the pilots' roles, the variants' prices), then the manifest. */
-eq(STEPS.map((s) => s.id), ["universe", "flavor", "graph", "ranks", "precons", "records", "strategies", "advise-cards", "commander-index", "pilot-roles", "variants", "manifest"], "the plan is the specification's order");
+   then what is derived from them (the advisor's cards, the commander index, the pilots' roles, the variants' prices, the card pictures), then the manifest. */
+eq(STEPS.map((s) => s.id), ["universe", "flavor", "graph", "ranks", "precons", "records", "strategies", "advise-cards", "commander-index", "pilot-roles", "variants", "card-art", "manifest"], "the plan is the specification's order");
 /* THE DERIVED FILES (the 2026-10-29 refresh's proof failed five suites until each was rebuilt by hand): each is a step, after what it reads. */
 const at = (id) => STEPS.findIndex((s) => s.id === id);
 for (const id of ["advise-cards", "commander-index", "pilot-roles", "variants"]) ok(STEPS.find((s) => s.id === id)?.derived, `${id} is a derived step`);

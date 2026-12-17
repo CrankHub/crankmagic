@@ -3,7 +3,7 @@
    A TOKEN IS DRAWN FROM THE PRINTING THE VIEW NAMES (ROB-542; Rob, 2026-11-24: "the artwork is correct for the type of token
    created"; docs/ui-lane/token-art-contract.md; crankmagic-board.js `pictureOf`; tests/engine-token-art.mjs for the view).
 
-     1. A token carrying `tokenArt` is drawn from that printing (Scryfall's /cards/<id>), not from a request by its name.
+     1. A token carrying `tokenArt` is drawn from that printing on Scryfall's image host (ROB-660: never its API), not by its name.
      2. The second face of a two-sided token asks for that face.
      3. A token with no `tokenArt` (one no Scryfall token is, or a copy of a card) is drawn by name, as before.
      4. A look's `appearance.art` wins over its name.
@@ -57,7 +57,8 @@ function viewWith({look = false} = {}) {
   }
   return v;
 }
-const printed = (a) => new RegExp(`/cards/${a.scryfallId}\\?format=image&version=normal${a.face === "back" ? "&face=back" : "(?!&face)"}`);
+/* The printing on the image host, its face's side (ROB-660; it was the API's /cards/<id>?format=image before). */
+const printed = (a) => new RegExp(`^https://cards\\.scryfall\\.io/normal/${a.face === "back" ? "back" : "front"}/${a.scryfallId[0]}/${a.scryfallId[1]}/${a.scryfallId}\\.jpg$`);
 
 try {
   for (const mode of ["table", "focus", "full"]) {

@@ -154,20 +154,20 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 794,
-      "sha": "cf1530a8e39e7a8c"
+      "version": 795,
+      "sha": "db72165e5b0db1bd"
     },
     "crankmagic-assets.js": {
-      "version": 44,
-      "sha": "63dae4357a6f3c41"
+      "version": 45,
+      "sha": "a8dce7f0db32139d"
     },
     "crankmagic-audio.js": {
       "version": 1,
       "sha": "ddab072cfc45df40"
     },
     "crankmagic-board.js": {
-      "version": 195,
-      "sha": "6c5e0e9419d20b6a"
+      "version": 196,
+      "sha": "56d476261b05f086"
     },
     "crankmagic-brand.js": {
       "version": 6,
@@ -366,8 +366,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 777,
-      "sha": "e684a056e5355e19"
+      "version": 778,
+      "sha": "df6f962de304dbca"
     },
     "crankmagic-table.js": {
       "version": 60,
@@ -396,6 +396,10 @@
     "custom-model.js": {
       "version": 3,
       "sha": "4c2b2793f05a10be"
+    },
+    "data/card-art.json": {
+      "version": 1,
+      "sha": "9a50bc04bf3f02e2"
     },
     "data/card-facts.json": {
       "version": 15,
