@@ -13,8 +13,8 @@ names the file and writes; **tests** are the suites that read it.
 
 | | |
 |---|---|
-| Artifacts | 60 (48 JSON, 12 workbooks and documents) · 84.6 MB |
-| Served to the app | 23 · 48.3 MB (7.3 MB precached by the worker, 40.3 MB cached on demand) |
+| Artifacts | 61 (49 JSON, 12 workbooks and documents) · 85.1 MB |
+| Served to the app | 24 · 48.8 MB (7.3 MB precached by the worker, 40.8 MB cached on demand) |
 | Tool inputs | 14 |
 | Source workbooks and documents | 12 |
 | Archive (already, or should be) | 10 |
@@ -39,6 +39,7 @@ names the file and writes; **tests** are the suites that read it.
 | `data/archive/pull-list.json` | 38 KB | {source, generatedBy, dated, revision, note, cards, …} · cards 68 | — | — | tools/import-pull-list.mjs, (the pull sheet before it was a page, frozen) | — |  | import-pull-list.mjs | data-integrity.mjs, slot-model.mjs | — | **archive** | already under data/archive; tools and tests read it there |
 | `data/archive/rung-lists.json` | 1.1 MB | {schemaVersion, generatedAt, note, variants} · variants 50 | schemaVersion 1 | 2026-09-04 | tools/reshell-basic-swap.mjs | — |  | claude-api-cost.mjs, generate-guides.mjs, reprice-variants.mjs +8 | data-integrity.mjs, generators.mjs, lineup-compliance.mjs +2 | — | **archive** | already under data/archive; tools and tests read it there |
 | `data/archive/variants.json` | 1.2 MB | {decks, variants} · variants 50, decks 10 | — | — | (frozen copy) | — |  | build-my-load.mjs, extract_data.py, refresh.mjs +6 | data-integrity.mjs | — | **archive** | already under data/archive; tools and tests read it there |
+| `data/card-art.json` | 526 KB | {schema, generatedAt, generator, count, source, base, …} · cards 7,322, backs 46 | schema card-art@1 | 2026-12-17 | tools/build-card-art.mjs | crankmagic-assets.js, crankmagic-board.js | on demand | build-card-art.mjs, refresh.mjs | board-card-art.mjs, board-modal-face.mjs | — | **serve** |  |
 | `data/card-facts.json` | 478 KB | {schema, generatedAt, generator, count, cards} · cards 669 | schema card-facts@1 | 2026-12-09 | tools/build-card-records.mjs (declared) | crankmagic-assets.js | yes | build-card-records.mjs, build_guide_shapes.py, generate-guides.mjs +5 | card-images.mjs, card-records.mjs, combat.mjs +8 | — | **serve** |  |
 | `data/cards.json` | 5.0 MB | {schema, generatedAt, generator, count, source, cards, …} · cards 2,548 | schema cards@2 | 2026-12-09 | tools/build-advise-cards.mjs, tools/build-pilot-roles.mjs, tools/build-card-records.mjs (declared) | crankmagic-assets.js, card-catalog.js | yes | add-salvage-cards.mjs, apply-actual-prices.mjs, apply-app-handoff.mjs +29 | advise-brief.mjs, advisor.mjs, run.mjs +39 | — | **serve** |  |
 | `data/commander-banned.json` | 2 KB | {schema, generatedAt, generator, count, source, cards} · cards 81 | schema commander-banned@1 | 2026-12-15 | tools/commander-banned.mjs | commander-legality.js, crankmagic-newdeck.js |  | commander-banned.mjs | card-compiler.mjs, commander-legality.mjs | — | **serve** |  |
