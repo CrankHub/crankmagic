@@ -2373,6 +2373,12 @@ export const replacedDraw = {
 
 /* What the search may find: the selector's cards, in the zone it searches, the searcher's own. */
 const ZONE_WORD = {library: "library", graveyard: "graveyard", hand: "hand"};
+/* "Graveyard and library"; three or more as a list, "graveyard, hand, and library" (Ancient Vendetta). */
+const zoneWords = (zones) => (zones.length < 3 ? zones.map((z) => ZONE_WORD[z]).join(" and ")
+  : `${zones.slice(0, -1).map((z) => ZONE_WORD[z]).join(", ")}, and ${ZONE_WORD[zones.at(-1)]}`);
+/* Whose cards a question offers: the asked player's own, or -- chosen by "you" from another player's (Salt Vampire, Ancient
+   Vendetta; `searcher`, not Opposition Agent's) -- that player's. */
+const theirs = (awaiting) => awaiting.searcher !== undefined && awaiting.opposition === undefined;
 const hasQuality = (selector) => Object.keys(selector ?? {}).some((k) => !["what", "zone"].includes(k));
 /* CR 701.23: what the search was for. */
 
@@ -2517,12 +2523,16 @@ export const chooseCard = {
        exile each card they find" (Opposition Agent; CR 722.1, 701.23): the search of this player's library is put to that
        permanent's controller, who chooses what it finds -- the searcher's still (`searcher`), from their library, shuffled
        after -- and what is found there goes to exile, playable by them (apply, below). */
-    const agent = zone === "library" || zones?.includes("library") ? searchController(state, player) : null;
+    /* "SEARCH TARGET OPPONENT'S GRAVEYARD, HAND, AND LIBRARY" (Ancient Vendetta, ROB-655): the ability's controller searches
+       another player's zones -- that player is not searching their own library, so Opposition Agent's control of it does not
+       apply (CR 701.23a), and what is found goes where the effect puts it. */
+    const choosingTheirs = params.chooser === "you" && player !== context.controller;
+    const agent = !choosingTheirs && (zone === "library" || zones?.includes("library")) ? searchController(state, player) : null;
     if (agent !== null) Object.assign(awaiting, {searcher: player, player: state.objects[agent].controller, opposition: state.objects[agent].card});
     /* "LOOK AT TARGET OPPONENT'S HAND. YOU MAY CHOOSE A NONLAND CARD FROM IT" (Salt Vampire, ROB-636 c5; CR 608.2d): the cards are
        that player's (`who`), the choice the ability's controller's (`chooser: "you"`) -- kept as Opposition Agent's search is
        (`searcher`, whose cards they are), so the card chosen goes where the effect puts it as that player's own. */
-    else if (params.chooser === "you" && player !== context.controller) Object.assign(awaiting, {searcher: player, player: context.controller});
+    else if (choosingTheirs) Object.assign(awaiting, {searcher: player, player: context.controller});
     if (Array.isArray(params.searches) || params.sharing === "land type") {
       state.awaiting = {...awaiting, cards: pool, steps: {searches: params.searches ?? null, sharing: params.sharing ?? null, selector: params.selector ?? null, pool,
         step: 0, total: params.searches ? params.searches.length : count, found: [], source: context.source ?? null}};
@@ -2561,11 +2571,12 @@ export const chooseCard = {
         /* Your commander, from the command zone (Command Beacon): chosen there, not searched for. */
         : awaiting.zone === "command" ? "Choose a card in your command zone"
         /* Another player's hand, chosen from by this one (Salt Vampire): theirs, not "your". */
-        : awaiting.zone === "hand" && awaiting.searcher !== undefined && awaiting.opposition === undefined ? "Choose a card in that player's hand"
+        : awaiting.zone === "hand" && !awaiting.zones && theirs(awaiting) ? "Choose a card in that player's hand"
         /* Among cards wherever they went (Spirit of Resilience): chosen, not searched for. */
         : awaiting.zone === "any" ? (awaiting.max > 1 ? "Choose cards from among them" : "Choose a card from among them")
         /* Two zones searched as one (Finale of Devastation): both named. */
-        : awaiting.zones ? `Search your ${awaiting.zones.map((z) => ZONE_WORD[z]).join(" and ")}`
+        /* Another player's, searched by "you" (Ancient Vendetta): theirs, not "your". */
+        : awaiting.zones ? `Search ${theirs(awaiting) ? "that player's" : "your"} ${zoneWords(awaiting.zones)}`
         : awaiting.max === 0 ? `Search your ${ZONE_WORD[awaiting.zone]}: nothing to find`
         /* A budget (Protean Hulk; ROB-594): said in the question, so the searcher knows the limit before choosing. */
         : awaiting.totalManaValue !== undefined ? `Search your ${ZONE_WORD[awaiting.zone]}: cards with total mana value ${awaiting.totalManaValue} or less`
@@ -2580,7 +2591,7 @@ export const chooseCard = {
         /* Searched in two zones at once: where each card is, said beside it ("Bear, in your graveyard"). */
         /* A permanent among them (Nicol Bolas, Dragon-God's "a card from their hand or a permanent they control"): "on the battlefield". */
         if (awaiting.zones && object?.zone === "battlefield") return {...option, label: `${option.label}, on the battlefield`};
-        if (awaiting.zones) return {...option, label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};
+        if (awaiting.zones) return {...option, label: `${option.label}, in ${theirs(awaiting) ? "their" : "your"} ${ZONE_WORD[object?.zone] ?? object?.zone}`};
         /* Beheld from the hand: said so, as a behold cost's is (rules/actions.mjs). */
         if (awaiting.behold && object?.zone === "hand") return {...option, label: `${option.label} (reveal it from your hand)`};
         return object?.faceDown === true && (object.lookers ?? []).includes(awaiting.player) ? {...option, label: object.faceDownCard?.card ?? option.label} : option;

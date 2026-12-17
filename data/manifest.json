@@ -1,8 +1,8 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-16T16:55:43.537Z",
+ "generatedAt": "2026-12-17T05:17:54.174Z",
  "generator": "tools/data-manifest.mjs",
- "count": 27,
+ "count": 28,
  "files": [
   {
    "file": "data/engine/oracle.json",
@@ -31,8 +31,8 @@
    "schema": "engine-support@1",
    "stamp": "2026-11-22T17:20:23.273Z",
    "generator": "tools/build-engine-cards.mjs",
-   "bytes": 3459791,
-   "sha256": "ea4cf23f4b73f2f2ee5ba774b1a4013601703d1286cfce05930a9255189ccbfe",
+   "bytes": 3459788,
+   "sha256": "a5e4e527647f97b828ffbc818bb0c296c1d74472dda961f0e924dee89aa7dd83",
    "version": null,
    "served": false,
    "cache": "not served"
@@ -58,6 +58,17 @@
    "version": 15,
    "served": true,
    "cache": "precached"
+  },
+  {
+   "file": "data/card-art.json",
+   "schema": "card-art@1",
+   "stamp": "2026-12-17T05:17:37.220Z",
+   "generator": "tools/build-card-art.mjs",
+   "bytes": 538686,
+   "sha256": "e804f74487a6bf5cd75a82dea8991441ce4ee1b3bba5b17052f0768997e4bc73",
+   "version": 2,
+   "served": true,
+   "cache": "on demand"
   },
   {
    "file": "data/commander-universe.json",

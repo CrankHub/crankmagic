@@ -15,7 +15,7 @@ BREAKS = [
      'n = value.rounded === "up" ? Math.ceil(n / value.per) : Math.floor(n / value.per);',
      'n = Math.floor(n / value.per);'),
     ('you choose from their hand', K,
-     '    else if (params.chooser === "you" && player !== context.controller) Object.assign(awaiting, {searcher: player, player: context.controller});\n',
+     '    else if (choosingTheirs) Object.assign(awaiting, {searcher: player, player: context.controller});\n',
      ''),
     ('salt vampire: the choice is yours', SALT,
      '          "chooser": "you",\n',
