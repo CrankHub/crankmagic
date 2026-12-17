@@ -18,5 +18,5 @@ BREAKS = [
  ('back-out passes', 'game/room/room.mjs',
   'if (backOutHolds) castBy = null;', ''),
  ('kept without the rule', 'game/room/room.mjs',
-  'stepSaved = stepBackOn && action.kind === "pass" ? beforeStep(', 'stepSaved = action.kind === "pass" ? beforeStep('),
+  'stepSaved = stepBackOn && action.kind === "pass" && seats[seat].pilot', 'stepSaved = action.kind === "pass" && seats[seat].pilot'),
 ]

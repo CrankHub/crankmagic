@@ -981,7 +981,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   function apply(seat, action, by = "person", hold = false, offered = null) {
     /* Any input of a person's ends a step-back window (their first action in the new step, or another person's answer); a
        person's own Next step keeps a new copy, before anything of the pass is done. */
-    if (by === "person") stepSaved = stepBackOn && action.kind === "pass" ? beforeStep(state, seat, rng.checkpoint(), {taken, step}) : null;
+    if (by === "person") stepSaved = stepBackOn && action.kind === "pass" && seats[seat].pilot === "human" ? beforeStep(state, seat, rng.checkpoint(), {taken, step}) : null;
     if (action.kind === "undo-play") {
       const previous = playBack;
       state = undoPlay(state, previous, seat, rng.checkpoint());
