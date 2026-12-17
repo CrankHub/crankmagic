@@ -155,7 +155,10 @@ try {
     reply(frames.filter(f=>f.type==='check').at(-1));await pause(page);release();await noBlocks(page);await enabled(page);
     const n=frames.filter(f=>f.type==='check').length;hold();drop();
     await page.waitForFunction(()=>document.querySelector('[data-action="board-send-blockers"]')?.disabled);
-    await page.waitForTimeout(1300);assert.ok(frames.filter(f=>f.type==='check').length>n,'reconnect requests fresh check');
+    /* The board reconnects 1 s after a drop (crankmagic-board.js connect(): 1000 * 2 ** retry), then is sent a view and asks for a
+       fresh check. A fixed 1.3 s left 0.3 s for all of that and missed on a loaded CI runner (PR #1079, suites (2)); wait for it, up to 5 s. */
+    for(const end=Date.now()+5000;frames.filter(f=>f.type==='check').length<=n&&Date.now()<end;)await pause(page);
+    assert.ok(frames.filter(f=>f.type==='check').length>n,'reconnect requests fresh check');
     assert.equal(await page.locator(send).isDisabled(),true,'old socket permission never survives reconnect');
     emit({type:'refused',of:'check',error:'The table could not check the draft.'});await pause(page);
     await show(page,72001);assert.match(await page.locator('.cm-block-status').innerText(),/could not check/,'transport refusal shown privately');
