@@ -171,6 +171,10 @@ globalThis.CrankBoard = Object.seal({
   /* Asked in a run you chose Resolve all for: this answer goes for the same question each time the run asks it (Rob, 2026-10-09:
      "Yes to all"; game/room/room.mjs). Said by the pane and the pop-up alike. */
   const forRunNote = d => d.forRun ? `<p class="cm-muted cm-board-for-run">Resolve all: your answer goes for this same question each time the run asks it.</p>` : "";
+  /* The legend rule, gone back from (Rob, 2026-12-17; game/room/answer-back.mjs): the room says Cancel goes back to the choice in
+     your own spell or ability that led to it (`cancel.way` "rewind", `cancel.to` the question in its words). Said above the
+     choices, so Cancel is not read as keeping neither legend. */
+  const rewindNote = d => d.cancel?.way==='rewind' ? `<p class="cm-muted cm-board-rewind">Cancel goes back to “${e(d.cancel.to || 'your choice')}”, so you can choose again.</p>` : "";
   function flowDecision(d) {
     /* CANCELED, AND WAITING ON THE PLAYER'S WORD (ROB-205; Rob, 2026-11-19: "The Resume pop-up would be ok if it included 'Confirm
        Cancel' button that canceled out of that loop entirely"). The room says how this question may be canceled (game/room/room.mjs,
@@ -198,7 +202,7 @@ globalThis.CrankBoard = Object.seal({
       const output=n.kind==='mana-source' && review[i+1]?.key.startsWith('mana-color:') ? review[++i] : null;
       reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${visual(n)}<span>${n.key==='mana-payment'?'Pay':label(n)}</span>${output?label(output):n.key==='mana-payment'?label({...n,label:n.reviewLabel ?? n.label}):''}</li>`);
     }
-    const forRun = forRunNote(d);
+    const forRun = forRunNote(d) + rewindNote(d);
     return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${e(source?.name || (d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
       ${source?.name?`<button class="cm-flow-inspect" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" aria-label="Inspect ${e(source.name)}"><img class="cm-flow-card" src="${e(pictureOf(source.name,source))}" alt="" data-fallback-name="${e(source.name)}"></button>`:''}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
@@ -2461,7 +2465,7 @@ globalThis.CrankBoard = Object.seal({
     /* A question in the card's own words ("When this creature enters, you may search ...") is a sentence to read, not a
        heading: it is set as one (Rob, 2026-10-01: a choice is a pop-up where the player selects). */
     const sentence = String(d.title || "").length > 48;
-    const forRun = forRunNote(d);
+    const forRun = forRunNote(d) + rewindNote(d);
     return `<section class="cm-board-decision${blocking() ? " is-blocking" : ""}${d.mode === "order" ? " is-order" : ""}" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(d.title)}">${decisionPick(d,d.options.find(o=>o.index===picked[0]))}${reviewReady(d) && targeting && choiceTargets(d.options.find(o=>o.index===picked[0])).length ? targetHeading(d,d.options.find(o=>o.index===picked[0])) : blocking() ? "" : `<h2>${e(d.title)}</h2>`}${forRun}${targeting && d.mode !== "many" ? `<ol class="cm-steps"><li class="${reviewReady(d) ? '' : 'is-now'}">Pick</li><li class="${reviewReady(d) ? 'is-now' : ''}">Review</li></ol>` : ""}${reviewReady(d) && targeting ? "" : deskCard()}
       <div class="cm-board-options">${body}</div>${foot ? `<div class="cm-board-decision-foot">${foot}</div>` : ""}</section>`;
   }
@@ -4062,6 +4066,8 @@ globalThis.CrankBoard = Object.seal({
     /* Your own cast or activation, stopped by the room to ask its targets or payment (`cancel.way` "back-out"): Cancel ends it there
        and then, the card back where it was and priority yours again -- no Resume (ROB-205). An action not yet sent ends here, as ever. */
     if(view.decision.kind!=='priority' && view.decision.cancel?.way==='back-out'){cancelQuestion();return;}
+    /* The legend rule, with a choice of yours to go back to (`cancel.way` "rewind"): Cancel goes back to it there and then. */
+    if(view.decision.kind!=='priority' && view.decision.cancel?.way==='rewind'){cancelQuestion();return;}
     if(view.decision.kind==='priority'){actionCard=null;inspection=null;}else flowPaused=true;
     draw();if(view.decision.kind==='priority')C.focusFind(flowFrom)?.focus({preventScroll:true});else document.querySelector('[data-action=board-flow-resume]')?.focus({preventScroll:true});
   };

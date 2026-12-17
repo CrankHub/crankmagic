@@ -531,6 +531,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          they moved on (`stepBack`), and Cancel on their own cast or activation stopped for its payment leaves them holding
          priority in the same step (`backOutHolds`). New matches only, so one launched before plays and replays as it did. */
       stepBack: true, backOutHolds: true,
+      /* And Rob's 2026-12-17 note (room.mjs, answer-back.mjs): Cancel on the legend rule goes back to the choice in their own
+         spell or ability that led to it (Inalla's "pay {1}?"), while nothing else has happened since (`answerBack`). */
+      answerBack: true,
       /* r4: a new match keeps its undo house rule, so older matches retain their original choices. */
       ...(rulesOf().houseRules === false ? {} : {houseRules: {undoLastPlay: true}, keepStepMana: true}),
       /* Its AI seats take what a choice they may answer with none is for -- the land Evolving Wilds finds, the counters
