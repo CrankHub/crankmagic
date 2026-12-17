@@ -86,7 +86,8 @@ export function summaryOf(rec, {room = null, now}) {
 
 /**
  * @param {object} h  the table's hands: rec() the record (loaded), load() / save(), step(event, now), seatOf(email),
- *   isHost(email), api (the table's own api), settle(now), latestRoom() the newest game's room or null, fail(status, message),
+ *   isHost(email), api (the table's own api), settle(now), latestRoom() the newest game's room or null, roomOf(matchId) the room
+ *   of one of the table's games (the live one when it is being played), fail(status, message),
  *   storage (the table's M4 storage, for the chat), watching() how many sockets are watching
  */
 export function loungeOn(h) {
@@ -386,12 +387,25 @@ export function loungeOn(h) {
     },
 
     /* ---- the log and the chat (contract §3, §5) ---- */
-    async log(who) {
+    /* Asked with nothing, the lobby's lines and the newest game's kept tail, as the Pre-lobby's Game log has always read it.
+       Asked with a `match`, a `before` or a `limit` (ROB-661, Rob, 2026-12-16: his 33-turn game came back from turn 25), one page
+       of that game's WHOLE history, sealed segments included, the way the board's "Load earlier" reads it (room.historyBefore):
+       the lines whose `seq` is below `before`, oldest first, so a client pages back by asking for the lines before the oldest it
+       holds until `first`. It reads a game that is over, and a past game after a rematch, which a socket never can. Either way
+       the answer names the game it read (`match`, null when the table has played none) and the table's games (`matches`). */
+    async log(who, {match, before, limit} = {}) {
       await h.load();
       if (!who.admin && !h.isHost(who.email)) fail(403, "Only the host or CrankMagic's owner can read the table's log.");
-      const rec = h.rec(), room = await h.latestRoom();
-      const game = room ? room.history.map(({turn, text, mark}) => ({at: null, turn, text, kind: mark || "game"})) : [];
-      return {log: [...(rec.lobbyLog || []).map(({at, text, kind}) => ({at, text, kind})), ...game], chat: (await chatLoad()).messages.slice(-CHAT_KEEP)};
+      const rec = h.rec(), matches = [...(rec.matches || [])], chat = (await chatLoad()).messages.slice(-CHAT_KEEP);
+      if (match === undefined && before === undefined && limit === undefined) {
+        const room = await h.latestRoom();
+        const game = room ? room.history.map(({turn, text, mark}) => ({at: null, turn, text, kind: mark || "game"})) : [];
+        return {log: [...(rec.lobbyLog || []).map(({at, text, kind}) => ({at, text, kind})), ...game], chat, match: room ? room.matchId : null, matches};
+      }
+      const id = match === undefined ? matches.at(-1) : match;
+      if (!id || !matches.includes(id)) fail(404, "There is no such game at this table.");
+      const page = await (await h.roomOf(id)).historyBefore({before, limit});
+      return {log: page.lines.map(({turn, seq, text, mark}) => ({at: null, turn, seq, text, kind: mark || "game"})), chat, match: id, matches, before: page.before, first: page.first};
     },
     /** One message to the table: a seated person, or the admin watching. */
     async chat(who, text, now) {
