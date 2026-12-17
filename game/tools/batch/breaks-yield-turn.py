@@ -112,8 +112,8 @@ BREAKS = [
      ': {}),'),
     # The tape, and the table
     ('the store refusing a yield entry', 'game/engine/storage.mjs',
-     '["answer", "leave", "end", "prefer", "yield", "cancel"]',
-     '["answer", "leave", "end", "prefer", "cancel"]'),
+     '["answer", "leave", "end", "prefer", "yield", "cancel", "step-back"]',
+     '["answer", "leave", "end", "prefer", "cancel", "step-back"]'),
     ('a table\'s new match without Yield turn', 'game/room/table.mjs',
      '      yieldTurn: true,\n',
      '\n'),

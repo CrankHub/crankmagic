@@ -202,7 +202,7 @@ globalThis.CrankBoard = Object.seal({
     return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${e(source?.name || (d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
       ${source?.name?`<button class="cm-flow-inspect" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" aria-label="Inspect ${e(source.name)}"><img class="cm-flow-card" src="${e(pictureOf(source.name,source))}" alt="" data-fallback-name="${e(source.name)}"></button>`:''}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
-      <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+      <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
   /* DECLARING ATTACKERS, ONE POP-UP (ROB-545; Rob, 2026-11-24: "combine this screen and the next so that it is a nested outline
      view of each card underneath an expand and collapse header for each of the players. Then ... either me selecting the cards on
@@ -268,7 +268,7 @@ globalThis.CrankBoard = Object.seal({
     return `<section class="cm-board-decision cm-choice-flow is-attacking" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(d.title)}"><h2>${e(d.title)}</h2>${forRunNote(d)}
       <div class="cm-board-options cm-attack-outline" data-zone-scroll="attack-outline">${groups}</div>
       <div class="cm-attack-tray-wrap"><p class="cm-attack-tray-head">${free.length?`<span aria-hidden="true">⤳</span> ${e(targetName)}`:'Every creature is sent'}</p>${free.length?`<ul class="cm-attack-tray" aria-label="Creatures not yet sent; a press sends one at ${e(targetName)}" data-zone-scroll="attack-tray">${tiles}</ul>`:''}</div>
-      <div class="cm-board-decision-foot"><span class="cm-attack-tally">⚔ ${chosen.length}<span class="cm-sr-only"> attacking</span></span>${problem?`<span class="cm-attack-problem" role="status">${e(problem)}</span>`:''}${b('Confirm','board-confirm',{},true,{disabled:sending || !!problem})}${chosen.length?b('None','board-attack-none',{},false,{disabled:sending}):''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+      <div class="cm-board-decision-foot"><span class="cm-attack-tally">⚔ ${chosen.length}<span class="cm-sr-only"> attacking</span></span>${problem?`<span class="cm-attack-problem" role="status">${e(problem)}</span>`:''}${b('Confirm','board-confirm',{},true,{disabled:sending || !!problem})}${chosen.length?b('None','board-attack-none',{},false,{disabled:sending}):''}${stepBackButton()}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
   let stackSelected = null, stackFor = null, landsOpen = null;
   let selected = null, hover = null;   /* Full screen: the card shown large in the side column (picked, and under the pointer) */
@@ -1137,6 +1137,18 @@ globalThis.CrankBoard = Object.seal({
     if (d && d.kind === "draw" && view.status !== "finished") return b("Draw card", "board-draw", {}, true, {cls, disabled: sending});
     return b(passLabel(), "board-pass", {}, !picked.length && actionCard === null, {cls, disabled: !canPass()});
   }
+  /* GO BACK A STEP (Rob, 2026-12-16: "make it possible for a player to go back a step when in their turn, when they have not
+     taken the first action in the next step"). The room offers it on your own decision while nothing has happened since your
+     Next step (game/room/room.mjs, `decision.stepBack`: the step, by name); a press sends {type: "step-back"} and the game
+     goes back to that step, you holding priority there. Beside the pass, and in a question's pop-up (Declare attackers, the
+     draw), where your first action in the new step would be. */
+  function stepBackButton(cls = "compact") {
+    const d = view.decision, to = d?.stepBack?.to;
+    if (!to || view.status === "finished" || view.spectator === true) return "";
+    return b(`Back to ${to}`, "board-step-back", {choice: d.id}, false, {cls, disabled: sending})
+      .replace("<button ", `<button aria-label="Go back to ${e(to)}" title="Go back to ${e(to)}: nothing has happened since you moved on" `)
+      .replace(`>${e(`Back to ${to}`)}</button>`, `>${CHEV_LEFT}<span>${e(`Back to ${to}`)}</span></button>`);
+  }
   /* RESOLVE ALL, beside the pass (Rob, 2026-10-09): a run of identical triggers on top of the stack -- a thousand
      Intruder Alarm triggers -- let resolve with one click rather than one each. The room offers it (game/room/room.mjs,
      `triggerRun`) and passes for you through that run only; anything else on top, and you are asked again. */
@@ -1633,7 +1645,7 @@ globalThis.CrankBoard = Object.seal({
     const live = !!view.decision && view.status !== "finished", key = live ? `${view.matchId}:${view.decision.id}` : null;
     const fresh = key !== null && key !== barSeen;
     barSeen = key;
-    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
+    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
   }
   /* Table and Focus have no caption over the table: the turn and the priority stay in their ribbon. Only 3D moves them (Rob, 2026-10-27). */
   function boardHeader() {
@@ -2441,7 +2453,7 @@ globalThis.CrankBoard = Object.seal({
       body = d.options.map((o, i) => `<label class="cm-board-amount">${e(o.label)}${o.lethal ? ` <span class="cm-muted">lethal ${o.lethal}</span>` : ""}<input type="number" min="0" max="${o.max ?? d.total}" step="1" value="${amounts[i] ?? 0}" data-board-amount="${i}"></label>`).join("");
       foot = `<span class="cm-muted">${total} of ${d.total}</span>${b("Confirm", "board-confirm", {}, true, {disabled: total !== d.total || sending})}`;
     } else body = `<p class="cm-muted">This board cannot answer a "${e(d.mode)}" choice yet.</p>`;
-    if(d.kind!=='priority')foot += b('Cancel','board-flow-cancel',{},false,{disabled:sending});
+    if(d.kind!=='priority')foot += stepBackButton() + b('Cancel','board-flow-cancel',{},false,{disabled:sending});
     if(!foot && targeting) {
       const decline=d.options.find(o=>o.decline && (d.optional || o.optional));
       foot=decline ? b(`Don't ${(d.options.find(o=>o.effect)?.effect || "continue").toLowerCase()}`,"board-decline",{index:String(decline.index)}) : "";
@@ -2816,7 +2828,7 @@ globalThis.CrankBoard = Object.seal({
       <span class="cm-board-tools">${stageProfile(me)}</span></nav>`;
     const pill = mine
       ? `<div class="cm-phone-pill"><b>T${s.turn}</b><span class="cm-board-step">${e(step)}</span>${next ? `<span class="cm-board-next">Next: ${e(next)}</span>` : ""}
-          ${passButton()}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`
+          ${stepBackButton()}${passButton()}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`
       : `<div class="cm-phone-pill"><span>Viewing ${e(p.name)}</span>${b("My board", "board-focus", {seat: String(view.seat)}, false, {cls: "compact"})}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`;
     const seats = [me, ...players().filter((x) => !isYou(x.playerId))];
     const strip = `<aside class="cm-phone-seats" aria-label="Seats">
@@ -4055,6 +4067,16 @@ globalThis.CrankBoard = Object.seal({
   };
   actions['board-flow-resume'] = () => {flowPaused=false;draw();};
   actions['board-cancel-confirm'] = el => {if(el?.dataset?.choice===view?.decision?.id && view.decision.cancel?.way==='confirm')cancelQuestion();};
+  /* Back a step (game/room/room.mjs, stepBack): every seat's view moves; a refusal comes back with why, as a cancel's does. */
+  actions['board-step-back'] = el => {
+    if (el?.dataset?.choice !== view?.decision?.id || !view.decision.stepBack) return;
+    if (!socket || socket.readyState !== 1) {C.notice("The board is reconnecting; try again in a moment.", true); return;}
+    if (sending) return;
+    choiceFlow=null;picked=[];amounts=[];draftRevision=null;actionCard=null;flowPaused=false;skipping=null;
+    sending = true;
+    socket.send(JSON.stringify({type: "step-back", choiceId: view.decision.id}));
+    draw();
+  };
   /* The question canceled at the table (game/room/room.mjs, cancel): every seat's view moves; a refusal comes back with why. */
   function cancelQuestion() {
     if (!socket || socket.readyState !== 1) {C.notice("The board is reconnecting; try again in a moment.", true); return;}

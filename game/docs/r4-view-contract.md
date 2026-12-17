@@ -47,6 +47,27 @@ There is no second untap command and no browser-side permission to reverse a spe
 Proof: `node tests/room-undo-play.mjs`, `node tests/room-untap-mana.mjs`; deliberate breaks:
 `python game/tools/batch/breaks.py game/tools/batch/breaks-undo-play.py`.
 
+## Going back a step (Rob, 2026-12-16)
+
+New tables launch with `stepBack: true`, kept in the match pod; older matches retain their original choices and replays.
+When a person passes priority in their own turn with the stack empty (Next step, not End turn), the room keeps a private
+copy of the game. While the game is exactly as that pass left it, the decision the same person is asked next in the same
+turn carries `stepBack: {phase, to}`: the engine step it goes back to and its name ("Main 1"). That decision may be
+priority, the draw, Declare attackers, or any other question of theirs. Other seats never receive it or the copy.
+
+The board sends `{type: "step-back", choiceId}` on the socket (`room.stepBack`). The game returns to the copy, the person
+holds priority there whether or not they have anything to do, and every seat's history reads "<name> went back to <step>".
+The window closes on any event other than a step changing or a mana pool emptying (a draw, a trigger, an opponent's spell),
+on randomness, on another person's answer, at the turn's end, and on the person's own first action in the new step. A
+refusal is 422 with why; a question no longer open is 409. The step back is on the tape (`{kind: "step-back"}`).
+
+New tables also launch with `backOutHolds: true`: Cancel on a person's own cast or activation stopped for its targets or
+payment (`cancel.way` "back-out") leaves them holding priority in the same step. Before it, the pass a cast makes for its
+caster (`passAfterCast`) still fired after an activation backed out, so the game moved on to the next step.
+
+Proof: `node tests/room-step-back.mjs`, `node tests/board-step-back.mjs`; deliberate breaks:
+`python game/tools/batch/breaks.py game/tools/batch/breaks-step-back.py` and `breaks-board-step-back.py`.
+
 ## Prepared spell offers (CH-55)
 
 An inset spell is a separate Sorcery or Instant copy in public exile. Its cast option carries `preparedFrom`, the

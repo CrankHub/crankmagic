@@ -96,7 +96,7 @@ export function instrument() {
   lag.ping = (id) => {const s = lag.socket; if (!s || s.readyState !== 1) return false; s.send(JSON.stringify({type: "ping", id})); return true;};
 }
 
-export const ACTION_TYPES = new Set(["act", "yield", "cancel"]);
+export const ACTION_TYPES = new Set(["act", "yield", "cancel", "step-back"]);
 export const PHASES = ["receipt", "receiptServer", "receiptWire", "receiptDraw", "view", "viewServer", "viewDraw", "viewPaint", "sendToPaint"];
 export const PING_PHASES = ["pingRtt", "pingServer", "pingWire"];
 const ms = (n) => Math.round(n * 10) / 10;
