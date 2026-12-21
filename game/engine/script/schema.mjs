@@ -419,6 +419,15 @@ function checkEffect(effect, path, errors) {
     errors.push({path: `${path}.take`, message: "A dig takes a number of cards, or `take: \"any\"` with `upTo: true` for any number of them"});
   if (name === "dig" && effect.all !== undefined && !(effect.all === true && effect.selector !== undefined && effect.upTo === undefined && effect.take === undefined))
     errors.push({path: `${path}.all`, message: "Every card a selector fits, taken with nobody asked, is `all: true` beside a `selector`, with no `take` or `upTo`"});
+  /* "You may reveal a land card and/or an instant or sorcery card from among them" (Explore the Vastlands, ROB-665;
+     effects/asking.mjs): `takeOneOf`, two or more selectors, up to one card of each -- never with a single `selector`, a count
+     of its own, `all` or a mana-value budget. */
+  if (name === "dig" && effect.takeOneOf !== undefined) {
+    if (!(Array.isArray(effect.takeOneOf) && effect.takeOneOf.length >= 2 && effect.upTo === true && effect.selector === undefined && effect.take === undefined
+      && effect.all === undefined && effect.totalManaValueAtMost === undefined && effect.to !== "top" && effect.manifest === undefined && effect.reveal !== true))
+      errors.push({path: `${path}.takeOneOf`, message: "Up to one card of each of several kinds is `takeOneOf`, two or more selectors, with `upTo: true` and no `selector`, `take`, `all`, `totalManaValueAtMost` or `to: \"top\"`"});
+    else effect.takeOneOf.forEach((group, i) => checkSelector(group, `${path}.takeOneOf[${i}]`, errors));
+  }
   /* "Put up to one of them on top of your library" (Thassa's Oracle, wave 4c k2; effects/asking.mjs, digToTop): one card, kept
      in the library and lifted to its top -- never several, whose order on top nothing asks. */
   if (name === "dig" && effect.to === "top" && !((effect.take ?? 1) === 1 && effect.all === undefined && effect.toByType === undefined))

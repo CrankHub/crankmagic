@@ -466,46 +466,72 @@ function digRevealing(state, awaiting, chosen) {
   if (awaiting.revealed) unshowRevealed(state, awaiting.player);
   return awaiting.revealTaken ? revealedEvents(state, awaiting.player, chosen) : [];
 }
+/* `takeOneOf` (Explore the Vastlands): the cards of the kind now asked about, not taken already, and the next kind with any. */
+const digGroupOffered = (state, awaiting) => {
+  const fits = compileSelector({...awaiting.groups[awaiting.groupAt], what: "card", zone: "library"});
+  return awaiting.cards.filter((id) => !awaiting.picked.includes(id) && fits(state, id, {controller: awaiting.player}));
+};
+function digNextGroup(state, awaiting) {
+  let next = awaiting;
+  while (next.groupAt < next.groups.length && !digGroupOffered(state, next).length) next = {...next, groupAt: next.groupAt + 1};
+  return next;
+}
 export const dig = {
   open(state, params, context, rng = null) {
-    const looked = cardsIn(state, "library", context.controller).slice(0, params.count ?? 1);
+    /* "Each player looks at the top five cards of their library" (Explore the Vastlands, ROB-665; a repetition's `who: "that
+       player"`): that player's library, and that player who chooses. */
+    const [looker] = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
+    if (looker === undefined) return false;
+    const looked = cardsIn(state, "library", looker).slice(0, params.count ?? 1);
     if (params.remember) context.remembered = [];
     if (looked.length === 0) return false;
     const fits = params.selector ? compileSelector({...params.selector, what: "card", zone: "library"}) : null;
     /* And the X its spell was cast with: "permanent cards with mana value X or less from among them" (Genesis Wave; card load 1128
        W2-S01; script/filter.mjs). */
-    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null, ...(context.x !== undefined ? {x: context.x} : {})})) : looked;
+    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: looker, source: context.source ?? null, ...(context.x !== undefined ? {x: context.x} : {})})) : looked;
     const budget = params.totalManaValueAtMost;
     const offered = budget === undefined ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Reveal the top four": each card, revealed before anything is taken (CR 701.20a). */
-    const revealed = params.reveal === true ? revealedEvents(state, context.controller, looked) : [];
+    const revealed = params.reveal === true ? revealedEvents(state, looker, looked) : [];
     /* Nothing among them that may be taken: nobody is asked, and the rest go where they go. */
     if (offered.length === 0) {
       const events = [...revealed];
       /* Two or more of them to the bottom in any order: that order is still the looker's to choose (digRestAsked). */
-      if (digRestAsked(state, {player: context.controller, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }
-      digRest(state, context.controller, looked, {rest: params.rest ?? "bottom", random: params.random === true}, rng, events);
+      if (digRestAsked(state, {player: looker, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }
+      digRest(state, looker, looked, {rest: params.rest ?? "bottom", random: params.random === true}, rng, events);
       return {events};
+    }
+    /* "MAY REVEAL A LAND CARD AND/OR AN INSTANT OR SORCERY CARD FROM AMONG THEM" (Explore the Vastlands, ROB-665; `takeOneOf`): up
+       to one card of each kind, asked one kind at a time -- each question "up to one", every answer a legal one -- and taken
+       together once the last kind is answered. A kind none of them is, and nobody is asked about it. */
+    if (Array.isArray(params.takeOneOf)) {
+      const asking = {kind: "effect-choice", effect: "dig", player: looker, cards: looked, groups: structuredClone(params.takeOneOf), groupAt: 0, picked: [],
+        to: params.to ?? "hand", rest: params.rest ?? "bottom", ...(params.reveal === "taken" ? {revealTaken: true} : {}), ...(params.random === true ? {random: true} : {})};
+      const next = digNextGroup(state, asking);
+      if (next.groupAt < next.groups.length) { state.awaiting = next; return true; }
+      const taken = digTaken(state, next, [], rng);
+      if (taken?.again) { state.resolving?.events.push(...taken.events); return true; }
+      return {events: Array.isArray(taken) ? taken : taken.events};
     }
     /* "REVEAL THE TOP X CARDS OF YOUR LIBRARY. PUT ALL LAND CARDS FROM AMONG THEM ONTO THE BATTLEFIELD TAPPED and the rest on
        the bottom of your library in a random order" (Animist's Awakening; `all`): every card the selector fits is taken --
        nobody chooses, so nobody is asked -- and what it took is remembered for the effects after it ("untap those lands"). */
     if (params.all === true) {
       const events = [...revealed];
-      const taking = {player: context.controller, cards: looked, to: params.to ?? "hand", rest: params.rest ?? "bottom", random: params.random === true,
+      const taking = {player: looker, cards: looked, to: params.to ?? "hand", rest: params.rest ?? "bottom", random: params.random === true,
         ...(Array.isArray(params.toByType) ? {toByType: structuredClone(params.toByType)} : {})};
       const found = digMoved(state, taking, offered, events);
       if (params.remember) context.remembered = found;
       if (digRestAsked(state, taking, looked.filter((id) => !offered.includes(id)), found)) { state.resolving?.events.push(...events); return true; }
-      digRest(state, context.controller, looked.filter((id) => !offered.includes(id)), taking, rng, events);
+      digRest(state, looker, looked.filter((id) => !offered.includes(id)), taking, rng, events);
       return {events};
     }
-    if (revealed.length) { state.resolving?.events.push(...revealed); showRevealed(state, context.controller, looked); }
+    if (revealed.length) { state.resolving?.events.push(...revealed); showRevealed(state, looker, looked); }
     /* "YOU MAY PUT ANY NUMBER OF PERMANENT CARDS WITH MANA VALUE X OR LESS FROM AMONG THEM ONTO THE BATTLEFIELD" (Genesis Wave; card
        load 1128 W2-S01): `take: "any"` beside `upTo` -- as many of those offered as the player chooses, none of them too. */
     const take = params.take === "any" ? offered.length : Math.min(params.take ?? 1, offered.length);
     state.awaiting = {
-      kind: "effect-choice", effect: "dig", player: context.controller, cards: looked, offered,
+      kind: "effect-choice", effect: "dig", player: looker, cards: looked, offered,
       ...(budget !== undefined ? {budget, picked: []} : {}),
       take, min: params.upTo === true ? 0 : take,
       to: params.to ?? "hand", rest: params.rest ?? "bottom",
@@ -525,6 +551,11 @@ export const dig = {
     /* The rest's order on the bottom (digRestAsked): all of them, the first chosen highest. */
     if (awaiting.step === "order") return {id: `dig-order:${awaiting.cards.join(",")}`, title: "Put the rest on the bottom of your library in any order, the first you choose highest",
       mode: "order", min: awaiting.cards.length, max: awaiting.cards.length, options: cardOptions(state, awaiting.cards)};
+    if (awaiting.groups) {
+      const offered = digGroupOffered(state, awaiting);
+      return {id: `dig:${awaiting.cards.join(",")}:${awaiting.groupAt}`, title: `You may reveal ${noun(awaiting.groups[awaiting.groupAt])} card and put it into your ${awaiting.to}`,
+        mode: "many", min: 0, max: 1, options: cardOptions(state, offered)};
+    }
     const offered = awaiting.offered ?? awaiting.cards;
     if (awaiting.budget !== undefined) {
       const left = budgetLeft(state, awaiting);
@@ -553,6 +584,13 @@ export const dig = {
       const events = [];
       digRest(state, awaiting.player, inOrder(awaiting.cards, indices).filter((id) => state.objects[id]?.zone === "library"), {rest: "bottom", random: false}, rng, events);
       return awaiting.remember ? {events, remembered: (awaiting.found ?? []).filter((id) => state.objects[id])} : events;
+    }
+    if (awaiting.groups) {
+      const offered = digGroupOffered(state, awaiting), chosen = (indices ?? []).map((index) => offered[index]);
+      if (chosen.length > 1 || chosen.some((id) => id === undefined)) throw new Error("Invalid selection");
+      const next = digNextGroup(state, {...awaiting, picked: [...awaiting.picked, ...chosen], groupAt: awaiting.groupAt + 1});
+      if (next.groupAt < next.groups.length) { state.awaiting = next; return {events: [], again: true}; }
+      return digTaken(state, next, next.picked, rng);
     }
     if (awaiting.budget !== undefined) {
       const left = budgetLeft(state, awaiting);
