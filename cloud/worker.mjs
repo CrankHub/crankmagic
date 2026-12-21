@@ -50,6 +50,7 @@ import {gameInvitations} from "./game-invites.mjs";
 import {searchUsers, leaderboard, SEATABLE_LEVELS} from "./lounge.mjs";
 import {social, ShareError, sharedIdentity} from "./sharing.mjs";
 import {createFeedback, FeedbackInvalid, FeedbackRefused, isOwner, feedbackGroup} from "./feedback.mjs";
+import {PICTURE_PREFIX, servePicture} from "./pictures.mjs";
 
 /** Whether this person may seat an AI on Claude: the same gates as the table's object checks when it seats one. */
 /* AI COACH SETTINGS (AI-6): the person's own spending over the last 24 hours against their cap, from the call log, for
@@ -533,6 +534,9 @@ export function opsLine(request, status, error = null) {
 
 /** The Worker's answer to one request, with its monitoring line. */
 export async function serve(request, env, options = {}, log = console) {
+  /* A card's picture (ROB-670, cloud/pictures.mjs): asked of Scryfall here and kept in Cloudflare's cache, so a player whose own
+     connection to Scryfall fails a picture still gets it. Before the API's door: no sign-in and no rate limit, by design. */
+  if (new URL(request.url).pathname.startsWith(PICTURE_PREFIX)) return servePicture(request, {wait: options.wait});
   /* The platform runs this script for /api/* -- and for any path that matches no file, since a Worker
      with assets gets what the assets cannot answer. Those are not the API's: they go back to the files,
      so a mistyped address is an honest 404, not a request to sign in. */
@@ -552,4 +556,4 @@ export async function serve(request, env, options = {}, log = console) {
   return response;
 }
 
-export default {fetch: (request, env) => serve(request, env)};
+export default {fetch: (request, env, ctx) => serve(request, env, ctx && typeof ctx.waitUntil === "function" ? {wait: (p) => ctx.waitUntil(p)} : {})};

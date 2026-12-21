@@ -202,7 +202,7 @@ export const aiVars = (profile) => (profile.ai ? {
    times a minute at the busiest, and a household can share one address. Each profile counts in its own
    namespaces, so staging never spends production's allowance. */
 export const LIMITS_PER_MINUTE = Object.freeze({ip: 240, person: 120});
-/* A profile with a cloud gets the API Worker (cloud/worker.mjs) in front of /api/* only -- every other path
+/* A profile with a cloud gets the API Worker (cloud/worker.mjs) in front of /api/* and /pictures/* only -- every other path
    is still served straight from the assets, uninvoiced -- with its D1 database and its Access settings.
    The Worker's source ships in the release tree for wrangler to bundle, and .assetsignore keeps it (and the
    migrations) from being published as files. */
@@ -218,6 +218,9 @@ export const OBSERVABILITY = {enabled: true, head_sampling_rate: 1, logs: {enabl
    to 900 ms a step, cloud/game-room.mjs SLICE_STEPS) can pass 30 s. The limit is a ceiling, not a charge: what is billed is
    the CPU used. It holds for the whole Worker, the table's own requests among them. */
 export const TABLE_CPU_MS = 300000;
+/* WHERE THE WORKER RUNS FIRST: the API, and a card's picture (ROB-670, cloud/pictures.mjs), which the Worker asks of Scryfall and
+   Cloudflare keeps, so a player whose own connection to Scryfall fails a picture still gets it. Every other path is a file. */
+export const WORKER_FIRST = Object.freeze(["/api/*", "/pictures/*"]);
 
 export const HOST_FILES = {
   cloudflare: ({date, origin, profile}) => ({
@@ -225,7 +228,7 @@ export const HOST_FILES = {
       name: profile.worker,
       ...(profile.cloud ? {main: profile.tables ? PLAY_WORKER : "cloud/worker.mjs"} : {}),
       compatibility_date: date,
-      assets: profile.cloud ? {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*"]} : {directory: "./"},
+      assets: profile.cloud ? {directory: "./", binding: "ASSETS", run_worker_first: [...WORKER_FIRST]} : {directory: "./"},
       routes: [{pattern: new URL(origin).host, custom_domain: true}],
       workers_dev: false,
       preview_urls: false,
@@ -400,7 +403,9 @@ export function transform(file, text, {profile, version, origin}) {
       out = out.replace(tag, "");
     }
     const accounts = profile.accounts === "on" ? `  <meta name="crankmagic-accounts" content="on">\n` : "";
-    out = must(out, out.replace(/(<meta charset="utf-8">\r?\n?)/i, `$1  <meta name="crankmagic-play" content="${profile.play}">\n  <meta name="crankmagic-version" content="${version}">\n${accounts}`), "insert the play and version marks after <meta charset>");
+    /* A release with a Worker answers /pictures/ (ROB-670): its pages say so, and draw every card's picture from this site. */
+    const pictures = profile.cloud ? `  <meta name="crankmagic-pictures" content="on">\n` : "";
+    out = must(out, out.replace(/(<meta charset="utf-8">\r?\n?)/i, `$1  <meta name="crankmagic-play" content="${profile.play}">\n  <meta name="crankmagic-version" content="${version}">\n${accounts}${pictures}`), "insert the play and version marks after <meta charset>");
     /* The policy text is cut at its ';', so the last source is followed by nothing: hence the |$. */
     out = out.replace(/(connect-src[^;"]*)/, (csp) => profile.dropConnect.reduce((s, src) => s.replace(new RegExp(`\\s+${escape(src)}(?=[\\s;"]|$)`, "g"), ""), csp));
     if (profile.scriptSources?.length) out = must(out, out.replace(/script-src 'self'(?=[;"])/, `script-src 'self' ${profile.scriptSources.join(" ")}`), "add the profile's script sources to a script-src of 'self' alone");
@@ -436,6 +441,7 @@ export function verify(built, profile) {
     const text = built.get(p)?.toString("utf8") || "";
     if (!text.includes(`<meta name="crankmagic-play" content="${profile.play}">`)) problems.push(`${p} is not marked ${profile.play}`);
     if (!/<meta name="crankmagic-version" content="[^"]+">/.test(text)) problems.push(`${p} does not say which version it is`);
+    if (text.includes(`<meta name="crankmagic-pictures" content="on">`) !== !!profile.cloud) problems.push(profile.cloud ? `${p} does not draw its pictures from this site's Worker (crankmagic-pictures)` : `${p} asks for pictures from a Worker this release does not have`);
     for (const src of profile.dropConnect) if (text.includes(src)) problems.push(`${p} still allows ${src}`);
     /* Scripts come from this site and the profile's named sources, and from nowhere else. */
     const scripts = (/script-src ([^;"]*)/.exec(text) || [])[1]?.trim().split(/\s+/) || [];
@@ -463,7 +469,7 @@ export function verify(built, profile) {
         for (const f of profile.play === "cloud" ? PLAY_CLOUD : []) if (!files.has(f)) problems.push(`${f} is Play in the cloud, and is not in this release`);
       } else if (config?.durable_objects || config?.migrations || config?.limits) problems.push("wrangler.jsonc binds a Durable Object, or sets its limits, in a release without Play");
       if ((config?.vars?.PLAYTEST_TABLES === "on") !== !!profile.tables?.playtest) problems.push(profile.tables?.playtest ? "the playtest tables are not switched on (PLAYTEST_TABLES)" : "PLAYTEST_TABLES is on in a release whose tables are not playtest tables: every finished game's full record would be downloadable");
-      if (config?.assets?.binding !== "ASSETS" || JSON.stringify(config?.assets?.run_worker_first) !== JSON.stringify(["/api/*"])) problems.push("wrangler.jsonc must run the Worker for /api/* only, with the assets bound as ASSETS");
+      if (config?.assets?.binding !== "ASSETS" || JSON.stringify(config?.assets?.run_worker_first) !== JSON.stringify(WORKER_FIRST)) problems.push("wrangler.jsonc must run the Worker for /api/* and /pictures/* only, with the assets bound as ASSETS");
       const db = (config?.d1_databases || [])[0];
       if (!db || db.binding !== "DB" || db.database_name !== profile.cloud.database.name || db.database_id !== profile.cloud.database.id || !/^[0-9a-f-]{36}$/.test(db.database_id || "")) problems.push(`wrangler.jsonc does not bind the ${profile.cloud.database.name} database as DB`);
       for (const [name, value] of Object.entries(config?.vars || {})) if (value === PENDING) problems.push(`${name} is pending: create the Access application for ${profile.origin} and put its value in PROFILES["${Object.keys(PROFILES).find((k) => PROFILES[k] === profile)}"]`);
