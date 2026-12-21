@@ -3168,6 +3168,10 @@ html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=r
 #matrix-v2 .cm-precon-play{font-size:12px;padding:4px 6px;min-height:0;white-space:nowrap}
 .cm-tile-play{font-size:12px;color:color-mix(in srgb,var(--poster-ink) 80%,transparent);pointer-events:none}
 .cm-tile-play.is-playable{font-weight:600}
+/* The tile's Play it button shares the readiness line's class, but it is a button: it takes the click, which otherwise fell
+   through to the tile and opened the deck's page (Rob, 2026-12-21, ROB-667: "It should take me to the play screen ... to
+   the start a new game screen with that deck loaded for me, not to the deck's information screen"). */
+.cm-deck-tile>a.cm-tile-play[data-tile-play]{pointer-events:auto}
 .cm-deck-play{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
 .cm-deck-play-line{font-weight:600}
 .cm-precon-tile .cm-precon-chip span{font-size:11px;flex-wrap:nowrap}

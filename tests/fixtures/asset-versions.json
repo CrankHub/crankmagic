@@ -154,12 +154,12 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 797,
-      "sha": "ea459ac7fdc8fe26"
+      "version": 798,
+      "sha": "75e97f28098b324e"
     },
     "crankmagic-assets.js": {
-      "version": 46,
-      "sha": "d0ac3721c14fccae"
+      "version": 47,
+      "sha": "2ca2667bc1b61b53"
     },
     "crankmagic-audio.js": {
       "version": 1,
@@ -366,12 +366,12 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 780,
-      "sha": "138cde0abacf7f78"
+      "version": 781,
+      "sha": "baa9b38b3de24224"
     },
     "crankmagic-table.js": {
-      "version": 60,
-      "sha": "02c4d37101e5df6b"
+      "version": 61,
+      "sha": "a02bab0be7f8b0ea"
     },
     "crankmagic-tabletop.js": {
       "version": 33,
@@ -390,12 +390,16 @@
       "sha": "ca657a27caa9093d"
     },
     "crankmagic.css": {
-      "version": 320,
-      "sha": "ab862539de228baf"
+      "version": 321,
+      "sha": "87b40ed76c38b015"
     },
     "custom-model.js": {
       "version": 3,
       "sha": "4c2b2793f05a10be"
+    },
+    "data/ai-players/house-decks.json": {
+      "version": 1,
+      "sha": "9728ce8114981b1f"
     },
     "data/card-art.json": {
       "version": 2,
