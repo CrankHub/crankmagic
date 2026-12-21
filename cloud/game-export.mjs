@@ -50,46 +50,73 @@ export async function endedGames(db, {since, until, limit = MAX_GAMES + 1}) {
   }
 }
 
-/**
- * The export: `env` has DB and TABLES; `email` is the owner's, sent to each table as the Worker's own header.
- * @returns {Promise<object>} the CrankGameExport@1 document
- */
-export async function exportGames(env, {email, hours = DEFAULT_HOURS, now = Date.now(), origin = ""}) {
-  const until = new Date(now).toISOString(), since = new Date(now - hours * 3600 * 1000).toISOString();
-  const rows = await endedGames(env.DB, {since, until});
-  const truncated = rows.length > MAX_GAMES, chosen = rows.slice(0, MAX_GAMES);
-  const games = [], skipped = [];
-  const one = async (row) => {
-    const m = MATCH_ID.exec(String(row.match_id || ""));
-    if (!m) {skipped.push({matchId: String(row.match_id || ""), status: 400, reason: "not a match id"}); return;}
-    const stub = env.TABLES.get(env.TABLES.idFromName(m[1]));
-    let response;
-    try {response = await stub.fetch(new Request(`https://table.internal/table/export?match=${row.match_id}`, {headers: {"x-crankmagic-email": email}}));}
-    catch (error) {skipped.push({matchId: row.match_id, status: 502, reason: String(error && error.message || error)}); return;}
-    let value = null;
-    try {value = await response.json();} catch { /* an unreadable answer is skipped below */ }
-    if (response.status !== 200 || !value || !value.game) {skipped.push({matchId: row.match_id, status: response.status, reason: (value && value.error) || "the table gave no game"}); return;}
-    const g = value.game;
-    games.push({matchId: g.matchId, tableId: g.tableId, endedAt: row.ended_at, turns: row.turns ?? null, humans: row.humans ?? null, ai: row.ai ?? null,
-      playtest: g.playtest, seed: g.seed, result: g.result, departures: g.departures, seats: g.seats, deckNames: g.deckNames, refusals: g.refusals,
-      pod: g.pod, tape: g.tape, journal: (g.journal || []).map(compactEvent)});
-  };
-  for (let i = 0; i < chosen.length; i += AT_ONCE) await Promise.all(chosen.slice(i, i + AT_ONCE).map(one));
-  games.sort((a, b) => String(a.endedAt).localeCompare(String(b.endedAt)) || String(a.matchId).localeCompare(String(b.matchId)));
-  skipped.sort((a, b) => String(a.matchId).localeCompare(String(b.matchId)));
-  return {schema: EXPORT_SCHEMA, site: origin, generatedAt: until, since, until, hours, games, skipped, truncated,
-    journalFormat: "each event {s: sequence, k: kind, t: turn, p: phase, f: fields} (cloud/game-export.mjs, compactEvent)"};
+/** One game, asked of its table as the owner: {game} or {skip: {matchId, status, reason}}. */
+async function gameOf(env, row, email) {
+  const m = MATCH_ID.exec(String(row.match_id || ""));
+  if (!m) return {skip: {matchId: String(row.match_id || ""), status: 400, reason: "not a match id"}};
+  const stub = env.TABLES.get(env.TABLES.idFromName(m[1]));
+  let response;
+  try {response = await stub.fetch(new Request(`https://table.internal/table/export?match=${row.match_id}`, {headers: {"x-crankmagic-email": email}}));}
+  catch (error) {return {skip: {matchId: row.match_id, status: 502, reason: String(error && error.message || error)}};}
+  let value = null;
+  try {value = await response.json();} catch { /* an unreadable answer is skipped below */ }
+  if (response.status !== 200 || !value || !value.game) return {skip: {matchId: row.match_id, status: response.status, reason: (value && value.error) || "the table gave no game"}};
+  const g = value.game;
+  return {game: {matchId: g.matchId, tableId: g.tableId, endedAt: row.ended_at, turns: row.turns ?? null, humans: row.humans ?? null, ai: row.ai ?? null,
+    playtest: g.playtest, seed: g.seed, result: g.result, departures: g.departures, seats: g.seats, deckNames: g.deckNames, refusals: g.refusals,
+    pod: g.pod, tape: g.tape, journal: (g.journal || []).map(compactEvent)}};
 }
 
-/** The route's answer: the export as a file to save, named for the site and the hour it was made. */
+/**
+ * The export's plan: its head (everything but the games and the skipped), the games as they come -- AT_ONCE tables asked
+ * at a time, in the order they ended, so no more than AT_ONCE games are held at once (a game is a few hundred KB, a
+ * Worker has 128 MB) -- and `skipped`, filled as the games are read.
+ */
+async function exportPlan(env, {email, hours = DEFAULT_HOURS, now = Date.now(), origin = ""}) {
+  const until = new Date(now).toISOString(), since = new Date(now - hours * 3600 * 1000).toISOString();
+  const rows = await endedGames(env.DB, {since, until});
+  const truncated = rows.length > MAX_GAMES, chosen = rows.slice(0, MAX_GAMES), skipped = [];
+  const head = {schema: EXPORT_SCHEMA, site: origin, generatedAt: until, since, until, hours, truncated,
+    journalFormat: "each event {s: sequence, k: kind, t: turn, p: phase, f: fields} (cloud/game-export.mjs, compactEvent)"};
+  async function* games() {
+    for (let i = 0; i < chosen.length; i += AT_ONCE) {
+      for (const r of await Promise.all(chosen.slice(i, i + AT_ONCE).map((row) => gameOf(env, row, email)))) {
+        if (r.game) yield r.game; else skipped.push(r.skip);
+      }
+    }
+  }
+  return {head, games, skipped};
+}
+const byMatch = (list) => list.sort((a, b) => String(a.matchId).localeCompare(String(b.matchId)));
+
+/**
+ * The export as one value: `env` has DB and TABLES; `email` is the owner's, sent to each table as the Worker's own header.
+ * @returns {Promise<object>} the CrankGameExport@1 document
+ */
+export async function exportGames(env, options) {
+  const plan = await exportPlan(env, options), games = [];
+  for await (const g of plan.games()) games.push(g);
+  return {...plan.head, games, skipped: byMatch(plan.skipped)};
+}
+
+/** The route's answer: the export as a file to save, named for the site and the hour it was made, written game by game. */
 export async function gameExportResponse(env, {email, url, now}) {
   if (!env.TABLES) return json(503, {error: "Play is not switched on here yet, so there are no games to export."});
   if (!env.DB) return json(503, {error: "The results database is not connected here, so there are no games to list."});
   const hours = hoursOf(url.searchParams.get("hours"));
   if (hours === null) return json(400, {error: `Give hours as a whole number from 1 to ${MAX_HOURS}.`});
-  const value = await exportGames(env, {email, hours, now, origin: url.origin});
-  const host = url.hostname.replace(/[^a-z0-9.-]/gi, ""), stamp = value.until.slice(0, 16).replace(/[:]/g, "");
-  return new Response(JSON.stringify(value), {status: 200, headers: {"content-type": "application/json; charset=utf-8", "cache-control": "no-store",
+  const plan = await exportPlan(env, {email, hours, now, origin: url.origin});
+  const {readable, writable} = new TransformStream(), writer = writable.getWriter(), text = new TextEncoder();
+  const put = (s) => writer.write(text.encode(s));
+  (async () => {
+    await put(JSON.stringify(plan.head).slice(0, -1) + ',"games":[');
+    let first = true;
+    for await (const g of plan.games()) {await put((first ? "" : ",") + JSON.stringify(g)); first = false;}
+    await put(`],"skipped":${JSON.stringify(byMatch(plan.skipped))}}`);
+    await writer.close();
+  })().catch((error) => writer.abort(error).catch(() => {}));
+  const host = url.hostname.replace(/[^a-z0-9.-]/gi, ""), stamp = plan.head.until.slice(0, 16).replace(/[:]/g, "");
+  return new Response(readable, {status: 200, headers: {"content-type": "application/json; charset=utf-8", "cache-control": "no-store",
     "content-disposition": `attachment; filename="crankmagic-games-${host}-${stamp}Z-${hours}h.json"`}});
 }
 

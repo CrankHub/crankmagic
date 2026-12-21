@@ -91,6 +91,8 @@ eq([hoursOf(null), hoursOf(""), hoursOf("168"), hoursOf("1000")], [24, 24, 168, 
   eq(asked[0].slice(1), ["/table/export?match=faketable000g1", "owner@example.com"], "each table is asked for its game as the owner");
   eq(out.games[0].journal, [{s: 1, k: "K", t: 0, p: null, f: {a: 1}}], "the envelope shortened");
   eq([out.since, out.until], ["2026-12-20T12:00:00.000Z", "2026-12-21T12:00:00.000Z"], "the window is the hours before now");
+  const streamed = JSON.parse(await (await gameExportResponse({DB: db, TABLES}, {email: "owner@example.com", url: new URL("https://crankmagic.test/api/admin/games?hours=24"), now: Date.parse("2026-12-21T12:00:00Z")})).text());
+  eq(streamed, JSON.parse(JSON.stringify({...out, site: "https://crankmagic.test"})), "the file the route writes game by game is the same export, games in the order they ended");
   const empty = await exportGames({DB: {prepare: () => ({bind: () => ({all: async () => {throw new Error("D1_ERROR: no such table: match_results");}})})}, TABLES}, {email: "o@example.com", now: 0});
   eq(empty.games, [], "a database without the results table has no games yet");
 }
