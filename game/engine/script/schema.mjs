@@ -276,8 +276,10 @@ function checkEffect(effect, path, errors) {
   if (name === "unlessPays" && effect.timesAny !== undefined && !(effect.timesAny === true && effect.ifPaid === true && typeof effect.mana === "string" && effect.mana.length
     && effect.amount === undefined && effect.amountX === undefined && effect.manaTimes === undefined))
     errors.push({path: `${path}.timesAny`, message: "\"You may pay a cost any number of times\" is `timesAny: true` with `ifPaid: true` and a `mana` cost, nothing else to pay beside it"});
-  if (name === "unlessPays" && effect.amountX !== undefined && !(effect.amountX === true && effect.ifPaid === true && effect.amount === undefined && effect.mana === undefined))
-    errors.push({path: `${path}.amountX`, message: "\"You may pay {X}\" is `amountX: true` with `ifPaid: true`, and no amount or mana beside it"});
+  /* "You may pay {X}{R}. If you do, ..." (Tilonalli's Summoner, ROB-665): the mana with colors paid with X, as one cost (`mana`). */
+  if (name === "unlessPays" && effect.amountX !== undefined && !(effect.amountX === true && effect.ifPaid === true && effect.amount === undefined
+    && (effect.mana === undefined || effect.joinForces === undefined && typeof effect.mana === "string" && /^(\{[WUBRGC]\})+$/.test(effect.mana))))
+    errors.push({path: `${path}.amountX`, message: "\"You may pay {X}\" is `amountX: true` with `ifPaid: true`, no amount beside it, and only mana with colors (`mana: \"{R}\"`) paid with X"});
   /* "Join forces -- starting with you, each player may pay any amount of mana" (Minds Aglow; effects/asking.mjs): every player,
      the amount chosen as it is paid -- `amountX` and `ifPaid`, and no payer named, as the controller is first. */
   if (name === "unlessPays" && effect.joinForces !== undefined && !(effect.joinForces === true && effect.amountX === true && effect.ifPaid === true && effect.who === undefined))
@@ -320,6 +322,12 @@ function checkEffect(effect, path, errors) {
   /* "If you control a Wizard" (Flameshape): a permission's condition, closed as an effect's own is -- an unknown key refused
      here rather than read as true. */
   if (name === "mayPlay") for (const message of conditionProblems(effect.onlyIf)) errors.push({path: `${path}.onlyIf`, message});
+  /* "At the beginning of the next end step, exile those tokens unless you have the city's blessing" (ROB-665): a condition
+     beside `atEndStep`, asked as that delayed trigger resolves. */
+  if (effect.atEndStepCondition !== undefined) {
+    if (effect.atEndStep === undefined) errors.push({path: `${path}.atEndStepCondition`, message: "atEndStepCondition is beside atEndStep: when the delayed exile or sacrifice happens"});
+    for (const message of conditionProblems(effect.atEndStepCondition)) errors.push({path: `${path}.atEndStepCondition`, message});
+  }
   /* "Repeat this process" (Grist, the Hunger Tide; effects/index.mjs repeatFor): the condition asked after each pass. */
   if (name === "repeatFor" && effect.again !== undefined) for (const message of conditionProblems(effect.again)) errors.push({path: `${path}.again`, message});
   /* A zone's cards for a while (Chainer, Nightmare Adept; Gwenom, Remorseless): its graveyard or the top of its library, in

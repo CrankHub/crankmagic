@@ -1949,6 +1949,12 @@ export function compileScript(script) {
       if (effect.effect === "moveZone" && effect.withCounters !== undefined && !(["battlefield", "exile"].includes(effect.to) && effect.withCounters && typeof effect.withCounters === "object"
         && Object.keys(effect.withCounters).length && Object.values(effect.withCounters).every((n) => Number.isInteger(n) && n >= 1)))
         problems.push("moveZone: withCounters is the counters it enters the battlefield with, or is exiled with: {kind: 1 or more}");
+      /* "With a +1/+1 counter on it" as it returns (Teferi's Time Twist: a counter kind, put on it if it returns as a creature), or
+         a counter for each type it may return as (Semester's End, ROB-665: {Creature: "+1/+1", Planeswalker: "loyalty"}). */
+      if (effect.effect === "moveZone" && effect.returnWithCounter !== undefined && !(effect.andReturn !== undefined && (typeof effect.returnWithCounter === "string" && effect.returnWithCounter
+        || effect.returnWithCounter && typeof effect.returnWithCounter === "object" && Object.keys(effect.returnWithCounter).length
+          && Object.entries(effect.returnWithCounter).every(([type, counter]) => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"].includes(type) && typeof counter === "string" && counter))))
+        problems.push("moveZone: returnWithCounter, beside andReturn, is a counter kind put on it if it returns as a creature, or {permanent type: counter kind}");
       /* "Put this creature's counters on that token" (Ambitious Augmenter): `countersOf: "self"`, every kind its source had as
          it last existed, as many -- with no kind or count of its own (effects/resources.mjs, putCounter). */
       /* Or "that card", those the creature a trigger is about had as it last existed (The Ozolith, wave 4b). */

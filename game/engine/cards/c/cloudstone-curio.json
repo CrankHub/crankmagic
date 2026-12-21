@@ -1,0 +1,48 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Cloudstone Curio",
+    "oracleId": "5cd2fd32-4da2-40eb-b003-c0b9a9ec91c1",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Whenever a nonartifact permanent you control enters, you may return another permanent you control that shares a permanent type with it to its owner's hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever a nonartifact permanent you control enters, you may return another permanent you control that shares a permanent type with it to its owner's hand.",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "nonTypes": [
+            "Artifact"
+          ],
+          "controller": "you"
+        }
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "battlefield",
+          "selector": {
+            "controller": "you",
+            "otherThan": "that card",
+            "sharesPermanentTypeWith": "that card"
+          },
+          "count": 1,
+          "upTo": true,
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}
