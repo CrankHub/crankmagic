@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {resultRecord} from '../game/room/result-record.mjs';
 const source=readFileSync(new URL('../crankmagic-table.js',import.meta.url),'utf8');
 let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++;};const eq2=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};
-function setup({failRules=false,unknown=[],failDeck=false,cloud=false,all=['one','two'],latest=['one','two'],random=null,cards=null,house=[],seats=null}={}){
+function setup({failRules=false,unknown=[],failDeck=false,cloud=false,all=['one','two'],latest=['one','two'],random=null,cards=null,seats=null}={}){
   const requests=[],notices=[],navigations=[],storage=new Map();let rulesFailed=false,modalBody='';
   const values={hostName:'Rob',kind2:'ai',name2:'Easy AI',kind3:'ai-easy',name3:'Other AI',kind4:'none',name4:'',startingLife:'30',bracketLimit:'3',deck:''};
   const table={tableId:'table123456',phase:'selecting',youAreHost:true,seats:seats||[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,name:'Easy AI',deck:null},{seatId:2,kind:'ai',occupied:true,name:'Other AI',deck:null}]};
@@ -14,11 +14,10 @@ function setup({failRules=false,unknown=[],failDeck=false,cloud=false,all=['one'
   const precon=id=>({id,name:'Public '+id,releaseDate:'2026-0'+(1+all.indexOf(id)%9)+'-01',commander:[{name:'Commander '+id}],cards:cards?cards(id):[['Commander '+id,1],['Basic '+id,99]]});
   const C={esc:String,button:()=>'',card:id=>({name:id}),actions:{close(){}},views:{},HELP:{},state:{decks:[],games:[],preferences:{}},board:{close(){C.disconnected=true;},wants:()=>true,show(){}},render:async()=>{},signedInAs:()=> 'rob@example.test',go:(view,params)=>navigations.push({view,params}),notice:(text,error,options)=>notices.push({text,error,options})};
   C.cards=()=>[];C.colors=()=>'';C.modal=(_title,body)=>{modalBody=body;};
-  const context={...(random?{crypto:{getRandomValues:v=>{v[0]=random();return v;}}}:{}),CrankFeatures:[],performance,URLSearchParams,CSS:{escape:String},CrankAssets:{preconsLatest:'/latest',precons:'/precons',houseDecks:'/house',expect:v=>v},document,location:{origin:'https://example.test'},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},FormData:class{constructor(f){return Object.entries(f.values)[Symbol.iterator]();}},fetch:async(path,init={})=>{
+  const context={...(random?{crypto:{getRandomValues:v=>{v[0]=random();return v;}}}:{}),CrankFeatures:[],performance,URLSearchParams,CSS:{escape:String},CrankAssets:{preconsLatest:'/latest',precons:'/precons',expect:v=>v},document,location:{origin:'https://example.test'},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},FormData:class{constructor(f){return Object.entries(f.values)[Symbol.iterator]();}},fetch:async(path,init={})=>{
     const body=init.body?JSON.parse(init.body):null;requests.push({path,body});
     if(path==='/latest')return Response.json({decks:latest.map(id=>({id,setName:'Newest set'}))});
     if(path==='/precons')return Response.json({decks:all.map(precon)});
-    if(path==='/house')return Response.json({decks:house});
     if(path==='/api/tables')return Response.json({table});
     if(path.endsWith('/rules')&&failRules&&!rulesFailed){rulesFailed=true;return Response.json({error:'Rules temporarily unavailable.'},{status:503});}
     if(path.endsWith('/known'))return Response.json({unknown:Array.isArray(unknown)?unknown.filter(n=>body.names.includes(n)):unknown});
@@ -224,45 +223,22 @@ for(const change of['navigation','same-deck rerender','deck version','none']){
   ok(latestList.includes('precon:two')&&!latestList.includes('precon:one')&&!latestList.includes('precon:three'),'the newest release is listed first, on its own');
   ok(markup.includes('<details class="cm-table-precon-older"><summary>Every other precon (2)</summary>')&&olderList.indexOf('precon:three')<olderList.indexOf('precon:one')&&olderList.indexOf('precon:one')>=0,'every other precon is folded away, the most recently released first');
 }
-/* THE HOUSE DECKS (Rob, 2026-12-21): data/ai-players/house-decks.json, the AI pool beside the precons. */
-const HOUSE=JSON.parse(readFileSync(new URL('../data/ai-players/house-decks.json',import.meta.url),'utf8')).decks;
+/* ONLY THE PRECONS (Rob, 2026-12-21, ROB-669: "only the precons are the population AI randomly selects from ... by default,
+   only precons"): no deck but a precon is in the AI pool, a seat's persona does not choose, and the chooser lists no other
+   deck of CrankMagic's own beside the precons. */
 {
-  /* A seat whose persona has house decks is given one of them; the deck says it is a house deck and carries its bracket. */
   const seats=[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,name:'Sable',persona:'sable',deck:null},{seatId:2,kind:'ai',occupied:true,name:'June',persona:'june',deck:null}];
-  const x=setup({house:HOUSE,seats,unknown:[]});await x.create();
-  const decks=x.requests.filter(r=>r.path.endsWith('/deck')).map(r=>r.body);
-  ok(['Queza Super Salt (house deck)','Elas il-Kor Drain (house deck)'].includes(decks[0].deck.name)&&decks[0].seatId===1,`a Sable seat is given one of Sable's house decks (${decks[0].deck.name})`);
-  eq2(decks[1].deck.name,'Ghalta Stompers (house deck)','a June seat is given June\'s one house deck');
-  const ghalta=HOUSE.find(d=>d.id==='ghalta-stompers');
-  ok(decks[1].deck.bracket===ghalta.bracket&&decks[1].deck.commander.join()===ghalta.commander[0].name&&decks[1].deck.cards.length===99,'the house deck is sent whole, with its own bracket');
+  const x=setup({seats,all:['one','two','three']});await x.create();
+  const decks=x.requests.filter(r=>r.path.endsWith('/deck')).map(r=>r.body.deck);
+  ok(decks.length===2&&decks.every(d=>['Public one','Public two','Public three'].includes(d.name)),`a seat with a persona is given a precon, like any other (${decks.map(d=>d.name).join(', ')})`);
+  ok(decks.every(d=>Object.keys(d).sort().join()==='cards,commander,name'),'and sent as a precon is: its name and its list');
+  const data=x.requests.map(r=>r.path).filter(p=>!p.startsWith('/api/'));
+  eq2([...new Set(data)].sort(),['/latest','/precons'],'the AI pool is read from the precons alone');
 }
 {
-  /* Both of Sable's decks are used before either repeats: two Sable seats get one each. */
-  const seats=[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,persona:'sable',deck:null},{seatId:2,kind:'ai',occupied:true,persona:'sable',deck:null}];
-  const x=setup({house:HOUSE,seats});await x.create();
-  const names=x.requests.filter(r=>r.path.endsWith('/deck')).map(r=>r.body.deck.name).sort();
-  eq2(names,['Elas il-Kor Drain (house deck)','Queza Super Salt (house deck)'],'two Sable seats are given her two house decks');
-}
-{
-  /* A seat with no persona draws from house decks and precons alike. */
-  const seen=new Set();
-  for(let i=0;i<60;i++){const x=setup({house:HOUSE,all:['one','two','three']});await x.create();
-    for(const r of x.requests.filter(r=>r.path.endsWith('/deck')))seen.add(r.body.deck.name.endsWith('(house deck)')?'house':'precon');}
-  eq2([...seen].sort(),['house','precon'],'a seat with no persona is given a house deck or a precon');
-}
-{
-  /* A house deck the table cannot play is passed over, and a persona with none playable falls back to the whole pool. */
-  const seats=[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,persona:'june',deck:null}];
-  const x=setup({house:HOUSE,seats,all:['one'],latest:['one'],unknown:['Ghalta the Unstoppable']});await x.create();
-  const decks=x.requests.filter(r=>r.path.endsWith('/deck'));
-  ok(decks.length===1&&decks[0].body.deck.name!=='Ghalta Stompers (house deck)','a house deck with a card the table cannot play is never given');
-}
-{
-  /* With an empty library, the chooser still offers all six, under their own heading, apart from the precons. */
-  const x=setup({house:HOUSE});x.C.state.decks=[];await x.C.tableApi.refresh(x.table.tableId);await x.C.actions['table-deck']({dataset:{seat:'1'}});
-  const markup=x.markup(),houseList=markup.split('data-precon-group="house"')[1].split('</ul>')[0];
-  ok(markup.includes('<h3>House decks</h3>')&&HOUSE.every(d=>houseList.includes(`data-precon="house:${d.id}"`)),'with an empty library the chooser offers all six house decks under House decks');
-  ok(HOUSE.every(d=>houseList.includes(d.summary.replace(/&/g,'&amp;'))||houseList.includes(d.summary)),'each house deck says what it does in its own summary');
-  ok(!markup.split('data-precon-group="latest"')[1].includes('house:'),'the house decks are not listed among the precons');
+  const x=setup({all:['one','two','three'],latest:['two']});x.C.state.decks=[];await x.C.tableApi.refresh(x.table.tableId);await x.C.actions['table-deck']({dataset:{seat:'1'}});
+  const markup=x.markup(),groups=[...markup.matchAll(/data-precon-group="([a-z]+)"/g)].map(m=>m[1]);
+  eq2(groups,['latest','older'],'the chooser lists the newest precons and every other precon, and nothing else of CrankMagic\'s own');
+  ok(!/House decks|house deck/i.test(markup),'no house decks anywhere in it');
 }
 console.log(`table-setup: ${checks} checks passed; ordered setup, reconnect recovery and idempotent owner result filing.`);

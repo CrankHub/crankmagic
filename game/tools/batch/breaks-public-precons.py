@@ -16,8 +16,8 @@ BREAKS = [
      '    const sharedDecks = C.sharingAvailable?.() && C.sharedDecks ? await C.sharedDecks() : [{id: "shared:D6", name: "D6 Krenko", commander: ["Krenko, Mob Boss"], cards: []}];'),
     # One precon of the six left out.
     ('a precon left out', T,
-     'return [...houseDecks, ...ordered.map((d) => {',
-     'return [...houseDecks, ...ordered.slice(1).map((d) => {'),
+     'return ordered.map((d) => {',
+     'return ordered.slice(1).map((d) => {'),
     # A precon's quantities dropped: thirty-two Plains become one.
     ('quantities dropped', T,
      '!commander.includes(n)).flatMap(([n, q]) => Array(q).fill(n));',
