@@ -2065,6 +2065,17 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-required-popup.is-paused h2{font-size:1em;margin:0 0 6px}
 #matrix-v2 .cm-board .cm-required-popup.is-paused .cm-board-cancel-why{margin:0 0 8px}
 @media(max-width:500px){#matrix-v2 .cm-board .cm-required-popup.is-paused{left:16px!important;right:16px!important;width:auto!important}}
+/* Replacing a source's mana (crankmagic-board.js, swapBar): docked where a paused question is, the battlefield left to use. */
+#matrix-v2 .cm-board .cm-mana-swap{position:fixed;left:calc(var(--drawer-l,0px) + 56px);bottom:12px;z-index:60;width:min(340px,calc(100vw - 32px));box-sizing:border-box;margin:0;padding:12px 14px;box-shadow:0 8px 28px #0008}
+#matrix-v2 .cm-board .cm-mana-swap h2{font-size:1em;margin:0 0 6px}
+#matrix-v2 .cm-board .cm-mana-swap p{margin:0 0 8px}
+@media(max-width:500px){#matrix-v2 .cm-board .cm-mana-swap{left:16px;right:16px;width:auto}}
+/* The confirm screen's source row is a button that opens to Replace. */
+#matrix-v2 .cm-board .cm-choice-review li.cm-flow-swappable{display:block;padding:0}
+#matrix-v2 .cm-board .cm-flow-swap-row{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#matrix-v2 .cm-board .cm-flow-swap-row:hover,#matrix-v2 .cm-board .cm-flow-swap-row[aria-expanded=true]{background:var(--color-hover)}
+#matrix-v2 .cm-board .cm-flow-swap-row:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
+#matrix-v2 .cm-board .cm-flow-swap{display:flex;justify-content:flex-end;padding:0 12px 8px}
 
 /* AN EMBLEM (CR 114; ROB-192): a tile in its owner's command zone that says what it is and what it does -- no card, no picture. */
 .cm-bcard.cm-bcard-emblem{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:4px 3px 18px;text-align:center;overflow:hidden;
