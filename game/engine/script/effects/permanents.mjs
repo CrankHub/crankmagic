@@ -328,7 +328,10 @@ export function afterwards(state, ids, params, context) {
   /* "If it would leave the battlefield, exile it instead of putting it anywhere else" (effects/zones.mjs, moveOne). */
   if (params.exileIfLeaves) for (const id of made) state.objects[id].exileIfLeaves = true;
   if (params.atEndStep) delayedTrigger(state, {at: "end step", text: params.atEndStep === "exile" ? "Exile it at the beginning of the next end step." : "Sacrifice it at the beginning of the next end step.",
-    effects: [{effect: "moveZone", targets: made, to: params.atEndStep === "exile" ? "exile" : "graveyard", ...(params.atEndStep === "exile" ? {} : {sacrifice: true})}]}, context);
+    effects: [{effect: "moveZone", targets: made, to: params.atEndStep === "exile" ? "exile" : "graveyard", ...(params.atEndStep === "exile" ? {} : {sacrifice: true}),
+      /* "Exile those tokens unless you have the city's blessing" (Tilonalli's Summoner, ROB-665): a condition asked as the
+         delayed trigger resolves (CR 603.7), `atEndStepCondition` -- its controller's, then. */
+      ...(params.atEndStepCondition ? {condition: structuredClone(params.atEndStepCondition)} : {})}]}, context);
   /* "Tapped and attacking" (Leonin Warleader's Cats, a ninja put onto the battlefield). */
   if (params.attacking) enterAttacking(state, made, params.attacking, context, controller);
   /* "That attacks that opponent this turn if able" (encore, CR 702.141a): a requirement on them for this turn (CR 508.1d),

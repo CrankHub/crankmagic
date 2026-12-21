@@ -1,0 +1,283 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Empowered Autogenerator",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from lands: Empowered Autogenerator enters tapped",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Empowered Autogenerator"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Empowered Autogenerator"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Empowered Autogenerator"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Empowered Autogenerator"
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Empowered Autogenerator",
+            "counter": "charge",
+            "count": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "The first tap: a charge counter, then one mana of the color chosen -- the counter counted",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Empowered Autogenerator"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Empowered Autogenerator"
+              },
+              "count": 5
+            }
+          ]
+        },
+        {
+          "tap": "Empowered Autogenerator",
+          "mana": {
+            "R": 1
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "R": 1
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Empowered Autogenerator",
+            "counter": "charge",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Empowered Autogenerator"
+        }
+      ]
+    },
+    {
+      "name": "The next turn: two counters, two mana of one color, and a Bear cast with them",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Empowered Autogenerator"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Empowered Autogenerator",
+          "mana": {
+            "G": 1
+          }
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Empowered Autogenerator"
+              },
+              "count": 5
+            }
+          ]
+        },
+        {
+          "tap": "Empowered Autogenerator",
+          "mana": {
+            "G": 2
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "pool": {
+                "G": 2
+              }
+            },
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Empowered Autogenerator",
+                "counter": "charge",
+                "count": 2
+              }
+            }
+          ]
+        },
+        {
+          "cast": "Bear"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Empowered Autogenerator",
+            "Bear"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A cast tapped for counts the mana after the counter: one counter, and the Bear is paid by one tap",
+      "pooledTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Empowered Autogenerator"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Empowered Autogenerator",
+          "mana": {
+            "G": 1
+          }
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "cast": "Bear"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Empowered Autogenerator",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Empowered Autogenerator",
+            "counter": "charge",
+            "count": 2
+          }
+        },
+        {
+          "seat": 0,
+          "pool": {}
+        }
+      ]
+    }
+  ]
+}
