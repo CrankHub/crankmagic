@@ -20,7 +20,7 @@ function setup({failRules=false,unknown=[],failDeck=false,cloud=false,all=['one'
     if(path==='/precons')return Response.json({decks:all.map(precon)});
     if(path==='/api/tables')return Response.json({table});
     if(path.endsWith('/rules')&&failRules&&!rulesFailed){rulesFailed=true;return Response.json({error:'Rules temporarily unavailable.'},{status:503});}
-    if(path.endsWith('/known'))return Response.json({unknown:Array.isArray(unknown)?unknown.filter(n=>body.names.includes(n)):unknown});
+    if(path.endsWith('/known'))return Response.json({unknown:typeof unknown==='function'?unknown(body.names):Array.isArray(unknown)?unknown.filter(n=>body.names.includes(n)):unknown});
     if(path.endsWith('/deck')&&failDeck)return Response.json({error:'Above this bracket.'},{status:409});
     return Response.json({table});
   }};
@@ -240,5 +240,24 @@ for(const change of['navigation','same-deck rerender','deck version','none']){
   const markup=x.markup(),groups=[...markup.matchAll(/data-precon-group="([a-z]+)"/g)].map(m=>m[1]);
   eq2(groups,['latest','older'],'the chooser lists the newest precons and every other precon, and nothing else of CrankMagic\'s own');
   ok(!/House decks|house deck/i.test(markup),'no house decks anywhere in it');
+}
+/* EACH NAME ONCE A TABLE (ROB-677): the AI seats' decks and two opens of Choose a deck ask the table about the precons'
+   names once; a malformed answer is not kept, so the next question asks again. */
+{
+  const x=setup({all:['one','two','three']});x.C.state.decks=[];await x.create();
+  const known=()=>x.requests.filter(r=>r.path.endsWith('/known'));
+  const first=known().length;
+  ok(first>=1,`the AI seats' decks ask the table which names it cannot play (${first})`);
+  for(let i=0;i<2;i++){await x.C.tableApi.refresh(x.table.tableId);await x.C.actions['table-deck']({dataset:{seat:'0'}});await new Promise(r=>setTimeout(r,0));}
+  eq2(known().length,first,'opening Choose a deck twice asks it nothing more: every answer is kept for the table');
+  const asked=new Set(known().flatMap(r=>r.body.names));
+  eq2(known().reduce((n,r)=>n+r.body.names.length,0),asked.size,'and no name is asked twice');
+}
+{
+  let good=false;const x=setup({all:['one','two'],unknown:()=>good?[]:'not a list'});x.C.state.decks=[];await x.create();
+  ok(x.requests.filter(r=>r.path.endsWith('/deck')).length===0,'a malformed answer seats no deck');
+  const before=x.requests.filter(r=>r.path.endsWith('/known')).length;good=true;
+  await x.C.tableTools.autoDeckAI(x.table);
+  ok(x.requests.filter(r=>r.path.endsWith('/known')).length>before&&x.requests.filter(r=>r.path.endsWith('/deck')).length>=1,'and is not kept: the next question asks again, and the seat gets its precon');
 }
 console.log(`table-setup: ${checks} checks passed; ordered setup, reconnect recovery and idempotent owner result filing.`);
