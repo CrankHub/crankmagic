@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 757 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 758 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1238,6 +1238,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `room-optional-count-targets` — `tests/room-optional-count-targets.mjs` (ROB-204: the room takes an "up to one" and an "any number" target answer with one, several or none chosen, refuses past the most, and plays on)
 - `room-mdfc-land-play` — `tests/room-mdfc-land-play.mjs` (ROB-343: a person plays Fell Mire's land face in an actual room, answers pay or decline, reloads at the question, and the tape replays)
 - `room-g1-terms` — `tests/room-g1-terms.mjs`
+- `game-export` — `tests/game-export.mjs` (the owner's export of every game that ended in a window, and the deck-tuning report built from it: ROB-668)
 - `game-table` — `tests/game-table.mjs`
 - `lounge-registry` — `tests/lounge-registry.mjs` (the Pre-lobby's lists: `live` and `mine` from the registry object, private tables kept to their seats, the organizer and the owner; the new create fields; `users/search`; `ai-seat`'s levels; no address anywhere)
 - `lounge-lobby` — `tests/lounge-lobby.mjs` (the Lobby's seat operations, an AI seat's mat chosen for it, AI decks by anyone seated, requests to join seen by the organizer alone, quit, the log)

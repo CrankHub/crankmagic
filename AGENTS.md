@@ -141,6 +141,7 @@ overrides a rule in this file; where one disagrees, this file wins.
 | A set release, stale prices, "refresh the data" | `crankmagic-refresh` |
 | A new Master workbook, "update Load Live" | `crankmagic-live-load-sync` |
 | "Simulate this deck", an optimization question about a deck | `simulate-deck` |
+| "Export the game logs", how the decks played in real games, data to tune decks from | `export-game-logs` |
 
 A step a session cannot take (a skill or a tool it lacks) is named in the PR as a step not taken, with what was done
 instead; it is never skipped silently.

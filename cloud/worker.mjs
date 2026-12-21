@@ -37,6 +37,8 @@
  *                                  service token for its own Access application (FEEDBACK_AGENT_AUD)
  *   PATCH /api/admin/feedback/:id  the same two move a report along new -> triaged -> approved -> in-progress ->
  *                                  released -> notified, with the issue, PR, release commit and message id
+ *   GET   /api/admin/games?hours=24  every game that ended in the last hours (1-168), whole, as one file to save: the
+ *                                  administrator alone, a person never a service token (ROB-668; cloud/game-export.mjs)
  */
 import {verifyAccess, Unauthorized, groupOf} from "./access.mjs";
 import {setMember, roster, AccessApiError} from "./access-groups.mjs";
@@ -50,6 +52,7 @@ import {gameInvitations} from "./game-invites.mjs";
 import {searchUsers, leaderboard, SEATABLE_LEVELS} from "./lounge.mjs";
 import {social, ShareError, sharedIdentity} from "./sharing.mjs";
 import {createFeedback, FeedbackInvalid, FeedbackRefused, isOwner, feedbackGroup} from "./feedback.mjs";
+import {gameExportResponse} from "./game-export.mjs";
 
 /** Whether this person may seat an AI on Claude: the same gates as the table's object checks when it seats one. */
 /* AI COACH SETTINGS (AI-6): the person's own spending over the last 24 hours against their cap, from the call log, for
@@ -313,6 +316,8 @@ export async function handle(request, env, deps = {}) {
       if (!administrator(who,person,env)) return reply(403,{error:'Only the CrankMagic administrator can open this page.'});
       if (method !== 'GET') return new Response(JSON.stringify({error:'Administration is read-only in this version.'}),
         {status:405,headers:{...HEADERS,allow:'GET'}});
+      /* THE OWNER'S GAME EXPORT (ROB-668): each table checks the owner again before it hands a game over. */
+      if (path === '/api/admin/games') return gameExportResponse(env, {email: who.email, url, now: ms()});
       return adminRead(path,url,env,ms());
     }
     if (path.startsWith('/api/social/')) {

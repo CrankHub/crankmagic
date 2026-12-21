@@ -132,7 +132,7 @@ for (const [file, list] of [...Object.entries(DECLARED), ["learned definitions",
 
 /* A tool the proximity scan mistakes for a producer: it names the file beside a write of a
    different one. */
-const READS_ONLY = {"tools/reprice-variants.mjs": ["data/cards.json"]};
+const READS_ONLY = {"tools/reprice-variants.mjs": ["data/cards.json"], "tools/game-log-report.mjs": ["data/graph.json", "data/cards.json"]};
 
 /* ------------------------------------------------------------ judgment */
 const OVERRIDES = {
