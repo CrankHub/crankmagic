@@ -91,6 +91,14 @@
             {
               "tapped": "Elemental",
               "seat": 0
+            },
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Mountain",
+                "seat": 0
+              },
+              "count": 0
             }
           ]
         },

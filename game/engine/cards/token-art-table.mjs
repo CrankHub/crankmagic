@@ -231,5 +231,6 @@ export const UNMATCHED = Object.freeze([
  "Human Soldier|Enchantment|Human Soldier|W|1|1|",
  "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|deathtouch",
  "Phyrexian Wurm|Artifact Creature|Phyrexian Wurm||3|3|lifelink",
- "Royal|Enchantment|Aura Role||||"
+ "Royal|Enchantment|Aura Role||||",
+ "Spawn|Artifact Creature|Spawn||2|2|"
 ]);

@@ -50,7 +50,7 @@ BREAKS = [
     # Animist's Awakening: "put all land cards from among them".
     ('all taken, nobody asked', ASKING, '    if (params.all === true) {\n      const events = [...revealed];', '    if (false) {\n      const events = [...revealed];'),
     ('what all took remembered', ASKING, '      if (params.remember) context.remembered = found;\n', ''),
-    ('the rest where it says', ASKING, '      digRest(state, context.controller, looked.filter((id) => !offered.includes(id)), taking, rng, events);\n', ''),
+    ('the rest where it says', ASKING, '      digRest(state, looker, looked.filter((id) => !offered.includes(id)), taking, rng, events);\n', ''),
     # Sunforger: "{R}{W}, Unattach this Equipment".
     ('unattach a cost built', ACTIONS, '  || (atom?.atom === "unattach" && atom.self === true);', '  ;'),
     ('unattach payable only attached', ACTIONS, '    if (atom.atom === "unattach" && state.objects[object.attachedTo]?.zone !== "battlefield") return null;\n', ''),
