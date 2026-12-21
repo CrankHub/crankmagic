@@ -9,7 +9,7 @@
  *            seated or not, and has nothing while a game goes on
  *   Window   hours is a whole number from 1 to 168; a game outside the window is not in it; more than one file holds says so
  *   Skipped  a game the table will not give is listed with why, never left out silently
- *   Report   a real Commander game (the house decks, a person at seat 1) read off its journal: the sevens seen and the
+ *   Report   a real Commander game (three precons, a person at seat 1) read off its journal: the sevens seen and the
  *            mulligans, the hand each land and spell was chosen from and its round, each own turn's hand, lands and mana,
  *            every card of every deck with its groups, and each deck's engine -- counts that agree with the journal
  */
@@ -99,19 +99,21 @@ eq([hoursOf(null), hoursOf(""), hoursOf("168"), hoursOf("1000")], [24, 24, 168, 
 
 /* 3. THE REPORT, ON A REAL COMMANDER GAME. */
 const facts = loadFacts();
-const house = JSON.parse(readFileSync(new URL("../data/ai-players/house-decks.json", import.meta.url), "utf8"));
+/* Three precons the table plays every card of (data/precons.json): the decks AI seats are dealt. */
+const PRECONS = JSON.parse(readFileSync(new URL("../data/precons.json", import.meta.url), "utf8")).decks;
+const pod = {decks: ["CallingAllAngels_FDC", "KeenEngineering_FDC", "TramplesaurusRex_FDC"].map((id) => PRECONS.find((d) => d.id === id))};
 const listOf = (d) => {const c = d.commander.map((x) => x.name); return {commander: c, cards: d.cards.filter(([n]) => !c.includes(n)).flatMap(([n, q]) => Array(q).fill(n))};};
 const storage = memoryStorage();
-const played = await playGame({decks: house.decks.slice(0, 3).map(listOf), seed: 6688, cards: tableCards, storage, matchId: "report1", humans: [0]});
-eq(played.status, "finished", `a seeded game of three house decks, a person at seat 1, plays to its end (${played.turns} turns)`);
+const played = await playGame({decks: pod.decks.slice(0, 3).map(listOf), seed: 6688, cards: tableCards, storage, matchId: "report1", humans: [0]});
+eq(played.status, "finished", `a seeded game of three precons, a person at seat 1, plays to its end (${played.turns} turns)`);
 const store = createMatchStore(storage, "report1"), meta = await store.loadMatch(), journal = await store.readJournal(), tape = await store.readTape();
 const exported = {schema: EXPORT_SCHEMA, site: "test", since: "2026-12-20T00:00:00.000Z", until: "2026-12-21T00:00:00.000Z", hours: 24, truncated: false, skipped: [],
   games: [{matchId: "report1", tableId: "t", endedAt: "2026-12-21T00:00:00.000Z", playtest: false, seed: meta.seed, result: played.result, departures: {},
-    seats: meta.pod.seats.map((s) => ({seatId: s.seatId, name: s.name, pilot: s.pilot})), deckNames: {s1: "Elas, named"}, refusals: played.refusals, pod: meta.pod, tape, journal: journal.map(compactEvent)}]};
+    seats: meta.pod.seats.map((s) => ({seatId: s.seatId, name: s.name, pilot: s.pilot})), deckNames: {s1: "Seat two, named"}, refusals: played.refusals, pod: meta.pod, tape, journal: journal.map(compactEvent)}]};
 const report = buildReport(exported, facts);
 const count = (k, pred = () => true) => journal.filter((e) => e.kind === k && pred(e.data.fields)).length;
 eq(report.games.length, 1, "one game");
-eq(report.games[0].seats.map((s) => s.deck), [house.decks[0].commander.map((c) => c.name).join(" + "), "Elas, named", house.decks[2].commander.map((c) => c.name).join(" + ")], "a deck is its name where the table knew it, else its commanders");
+eq(report.games[0].seats.map((s) => s.deck), [pod.decks[0].commander.map((c) => c.name).join(" + "), "Seat two, named", pod.decks[2].commander.map((c) => c.name).join(" + ")], "a deck is its name where the table knew it, else its commanders");
 eq(report.games[0].winner, played.result.winner, "the winner");
 eq(report.plays.filter((p) => p.kind === "land").length, count("GameEventLandPlayed"), "every land played is a choice in plays.jsonl");
 eq(report.plays.filter((p) => p.kind === "spell").length, count("GameEventSpellAbilityCast", (f) => f.sa?.isSpell), "and every spell cast");
