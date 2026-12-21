@@ -1565,8 +1565,7 @@ export const unlessPays = {
       state.awaiting = {...awaiting, gaining: {option, chosen: []}};
       return {events: [], again: true};
     }
-    /* The X chosen is the amount paid -- with the mana with colors beside it, one cost, {X}{R} (`paidX` the X). */
-    if (option.x !== undefined && awaiting.mana) return unlessPays.paid(state, {...awaiting, mana: `${option.x > 0 ? `{${option.x}}` : ""}${awaiting.mana}`, amount: 0, paidX: option.x}, option);
+    /* The X chosen is the amount paid -- and the mana with colors beside it, {X}{R}, paid first (paid, below). */
     if (option.x !== undefined) return unlessPays.paid(state, {...awaiting, amount: option.x}, option);
     /* So many times: the cost that many times over, paid as one (CR 601.2h). */
     if (option.times !== undefined) return unlessPays.paid(state, {...awaiting, mana: awaiting.mana.repeat(option.times), paidTimes: option.times}, option);
@@ -1638,7 +1637,7 @@ function unlessPaid(state, awaiting, option, events) {
   const remembered = discarded !== null ? {remembered: [discarded]} : {};
   /* Join forces: what this player paid added to the total, and the next player asked, or all of it read as X (joinNext). */
   if (awaiting.joined) return joinNext(state, awaiting, events, awaiting.joined.rest, awaiting.joined.total + (awaiting.amount ?? 0));
-  if (awaiting.ifPaid) return {events, splice: structuredClone(awaiting.effects), ...(awaiting.amountX ? {paidX: awaiting.paidX ?? awaiting.amount} : awaiting.timesAny ? {paidX: awaiting.paidTimes} : {}), ...remembered};
+  if (awaiting.ifPaid) return {events, splice: structuredClone(awaiting.effects), ...(awaiting.amountX ? {paidX: awaiting.amount} : awaiting.timesAny ? {paidX: awaiting.paidTimes} : {}), ...remembered};
   /* "If they do, you create a Lander token" (Divert Disaster): what paying leads to. */
   return awaiting.whenPaid ? {events, splice: structuredClone(awaiting.whenPaid), ...remembered} : events;
 }

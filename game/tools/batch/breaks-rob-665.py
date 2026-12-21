@@ -43,12 +43,6 @@ BREAKS = [
     ('{X}{R}: each X offered only if X and the {R} can be paid', ASK,
      'const payable = (x) => (mana ? unlessPlans(state, player, `${x > 0 ? `{${x}}` : ""}${mana}`, 1).plans.length > 0 : canPayGeneric(state, player, x));',
      'const payable = (x) => canPayGeneric(state, player, x);'),
-    ('{X}{R}: the {R} paid with the X', ASK,
-     'if (option.x !== undefined && awaiting.mana) return unlessPays.paid(',
-     'if (false) return unlessPays.paid('),
-    ('{X}{R}: X is the X paid, not the mana', ASK,
-     '{paidX: awaiting.paidX ?? awaiting.amount}', '{paidX: awaiting.amount}'),
-    # "Exile them unless you have the city's blessing" (atEndStepCondition).
     ('atEndStepCondition: the delayed exile asks it', PERMANENTS,
      '...(params.atEndStepCondition ? {condition: structuredClone(params.atEndStepCondition)} : {})}]}, context);',
      '}]}, context);'),
