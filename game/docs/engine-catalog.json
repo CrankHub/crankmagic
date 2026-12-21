@@ -9,9 +9,9 @@
  },
  "top": {
   "cards": 3238,
-  "defined": 2181,
+  "defined": 2183,
   "provisional": 0,
-  "everyRule": 2978
+  "everyRule": 2980
  },
  "sections": {
   "Keyword abilities (CR 702)": {
@@ -847,8 +847,8 @@
      "forge": "Soulbond",
      "top": 2,
      "all": 25,
-     "blocks": 1,
-     "alone": 1
+     "blocks": 0,
+     "alone": 0
     },
     {
      "kind": "keyword ability",
@@ -4351,8 +4351,8 @@
      "forge": "DigMultiple",
      "top": 2,
      "all": 12,
-     "blocks": 2,
-     "alone": 2
+     "blocks": 1,
+     "alone": 1
     },
     {
      "kind": "effect",

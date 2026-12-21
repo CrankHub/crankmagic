@@ -161,7 +161,7 @@ BREAKS = [
     ('instead: while the counter is there', MANA, '  if (!ability?.instead || !((state.objects[id]?.counters?.[ability.instead.counter] ?? 0) > 0)) return ability;', '  if (!ability?.instead) return ability;'),
     ('instead: offered', ACTIONS, '  const ability = chosenFor(manaAbilityNow(state, source, given), state.objects[source]);', '  const ability = chosenFor(given, state.objects[source]);'),
     ('instead: a plain source', MANA, '    if (ability) out.push({id, ability: manaAbilityNow(state, id, ability)});', '    if (ability) out.push({id, ability});'),
-    ('instead: compiled', INDEX, '...adds, ...(instead ? {instead} : {}), text: ability.text,', '...adds, text: ability.text,'),
+    ('instead: compiled', INDEX, '...adds, ...(instead ? {instead} : {}), ...(countersFirst', '...adds, ...(countersFirst'),
     ('instead: a counter named', INDEX, '''    : adds.produces && !Array.isArray(adds.produces) && typeof first.instead?.counter === "string" && Object.keys(first.instead).length === 2''',
      '''    : adds.produces && !Array.isArray(adds.produces) && Object.keys(first.instead).length <= 2'''),
     ('instead: beside a fixed mana', INDEX, '''    : adds.produces && !Array.isArray(adds.produces) && typeof first.instead?.counter''', '''    : typeof first.instead?.counter'''),

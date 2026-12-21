@@ -565,7 +565,14 @@ function manaAbility(ability, id) {
   if ((ability.effects ?? []).some((e) => LIBRARY_MOVERS.includes(e?.effect))) return null;
   /* Nor is a loyalty ability (CR 605.1a): "[+1]: Add {R}" (Way of the Pyromancer) goes on the stack, at sorcery speed. */
   if ((ability.cost ?? []).some((a) => a?.atom === "loyalty")) return null;
-  const [first, ...then] = ability.effects ?? [];
+  /* "{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge counters on
+     it" (Empowered Autogenerator, ROB-653/665; CR 605.3b): a fixed number of counters on its own source, then the mana -- one
+     mana ability, the mana counted with the counter there (`countersFirst`, rules/actions.mjs). */
+  const leading = ability.effects?.[0];
+  const countersFirst = leading?.effect === "putCounter" && leading.targets === "self" && typeof leading.counter === "string"
+    && Number.isInteger(leading.count ?? 1) && (leading.count ?? 1) >= 1 && Object.keys(leading).every((k) => ["effect", "targets", "counter", "count"].includes(k))
+    && ability.effects?.[1]?.effect === "addMana" ? {counter: leading.counter, count: leading.count ?? 1} : null;
+  const [first, ...then] = countersFirst ? ability.effects.slice(1) : ability.effects ?? [];
   if (first?.effect !== "addMana") return (ability.effects ?? []).some((e) => e?.effect === "addMana") ? "unbuilt" : null;
   const cost = ability.cost ?? [];
   if ((ability.targets ?? []).length || !cost.every((a) => (["{T}", "mana", "payLife"].includes(a?.atom) && fixedLife(a)) || (a?.atom === "sacrifice" && (a.self === true || a.selector))
@@ -631,7 +638,7 @@ function manaAbility(ability, id) {
      is, where the compiler walks an ability's effects. */
   const mana = cost.find((a) => a.atom === "mana");
   const life = cost.filter((a) => a.atom === "payLife").reduce((n, a) => n + (a.amount ?? 0), 0);
-  return {id, kind: "mana", tapSelf: cost.some((a) => a.atom === "{T}"), ...adds, ...(instead ? {instead} : {}), text: ability.text,
+  return {id, kind: "mana", tapSelf: cost.some((a) => a.atom === "{T}"), ...adds, ...(instead ? {instead} : {}), ...(countersFirst ? {countersFirst} : {}), text: ability.text,
     ...(mana ? {cost: mana.cost} : {}), ...(life ? {payLife: life} : {}), ...(then.length ? {then} : {}),
     ...(cost.some((a) => a.atom === "sacrifice" && a.self === true) ? {sacrificeSelf: true} : {}),
     /* Exert this permanent (Arena of Glory; CR 701.43a), exile this card from the hand (Simian Spirit Guide). */
@@ -1949,6 +1956,12 @@ export function compileScript(script) {
       if (effect.effect === "moveZone" && effect.withCounters !== undefined && !(["battlefield", "exile"].includes(effect.to) && effect.withCounters && typeof effect.withCounters === "object"
         && Object.keys(effect.withCounters).length && Object.values(effect.withCounters).every((n) => Number.isInteger(n) && n >= 1)))
         problems.push("moveZone: withCounters is the counters it enters the battlefield with, or is exiled with: {kind: 1 or more}");
+      /* "With a +1/+1 counter on it" as it returns (Teferi's Time Twist: a counter kind, put on it if it returns as a creature), or
+         a counter for each type it may return as (Semester's End, ROB-665: {Creature: "+1/+1", Planeswalker: "loyalty"}). */
+      if (effect.effect === "moveZone" && effect.returnWithCounter !== undefined && !(effect.andReturn !== undefined && (typeof effect.returnWithCounter === "string" && effect.returnWithCounter
+        || effect.returnWithCounter && typeof effect.returnWithCounter === "object" && Object.keys(effect.returnWithCounter).length
+          && Object.entries(effect.returnWithCounter).every(([type, counter]) => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"].includes(type) && typeof counter === "string" && counter))))
+        problems.push("moveZone: returnWithCounter, beside andReturn, is a counter kind put on it if it returns as a creature, or {permanent type: counter kind}");
       /* "Put this creature's counters on that token" (Ambitious Augmenter): `countersOf: "self"`, every kind its source had as
          it last existed, as many -- with no kind or count of its own (effects/resources.mjs, putCounter). */
       /* Or "that card", those the creature a trigger is about had as it last existed (The Ozolith, wave 4b). */
