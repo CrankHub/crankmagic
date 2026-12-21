@@ -40,6 +40,7 @@ procedure is made here, in a PR, so every harness gets it.
 | [`crankmagic-refresh`](crankmagic-refresh/SKILL.md) | A set release, stale prices | — |
 | [`crankmagic-live-load-sync`](crankmagic-live-load-sync/SKILL.md) | A new Master workbook | — |
 | [`simulate-deck`](simulate-deck/SKILL.md) | Simulating or optimizing a deck | — |
+| [`export-game-logs`](export-game-logs/SKILL.md) | "Export the game logs"; data to evaluate or tune decks from real games | — (the owner's browser session) |
 
 The practices in `debug-a-report`, `prove-a-change`, `decide-and-record`, `design-reference-and-critique`,
 `write-ui-copy`, `visual-acceptance`, `review-before-ready` and `incident` are adapted from Anthropic's Claude plugin
