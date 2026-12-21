@@ -557,8 +557,13 @@ export function moveZone(state, params, context, rng = null) {
   }
   /* Teferi's Time Twist: "if it enters as a creature, it enters with an additional +1/+1 counter on it". */
   /* Put on it as it enters (CR 122.6), by its controller (122.6a): "twice that many instead" sees it. */
-  if (params.withCounter) for (const id of arrived) if (typesOf(state, id).includes("Creature"))
-    state.objects[id].counters[params.withCounter] = (state.objects[id].counters[params.withCounter] ?? 0) + enteringCountersPlaced(state, id, params.withCounter, 1, state.objects[id].controller);
+  /* Or a counter for each type it enters as (Semester's End, ROB-665: "an additional +1/+1 counter on it if it's a creature
+     and an additional loyalty counter on it if it's a planeswalker"): {type: counter}, one of each that applies. */
+  if (params.withCounter) for (const id of arrived) {
+    const each = typeof params.withCounter === "string" ? {Creature: params.withCounter} : params.withCounter;
+    for (const [type, counter] of Object.entries(each)) if (typesOf(state, id).includes(type))
+      state.objects[id].counters[counter] = (state.objects[id].counters[counter] ?? 0) + enteringCountersPlaced(state, id, counter, 1, state.objects[id].controller);
+  }
   afterwards(state, arrived, params, context);
   return events;
 }

@@ -65,10 +65,10 @@ import {targetChoices, targetName, isHostile, modalScript, isChoosing, countOf, 
 import {moveOne, sacrificeOne, mill} from "../script/effects/zones.mjs";
 import {compileSelector, matchesSelector, selectMatching} from "../script/filter.mjs";
 import {runEffects} from "../script/effects/index.mjs";
-import {changeLife} from "../script/effects/resources.mjs";
+import {changeLife, addCounters} from "../script/effects/resources.mjs";
 import {unprepare, preparedCopyStays} from "../script/effects/attributes.mjs";
 import {checkStateBasedActions, gameOver} from "./sba.mjs";
-import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, cantBeBeamedUp, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, landManaDamped, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
+import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, countersPlaced, activationForbidden, permanentActivationForbidden, cantBeSacrificed, cantBeBeamedUp, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, landManaDamped, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
 import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderless} from "../script/amount.mjs";
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
@@ -1418,11 +1418,23 @@ export function manaAlternatives(state, player, given, source = null) {
   /* A LAND TAPPED FOR TWO OR MORE (Damping Sphere; rules/statics.mjs, landManaDamped): one {C} instead, each alternative that
      makes two or more -- before twice as much (Mana Reflection), the order its controller chooses (CR 616.1) that leaves them
      the most. */
-  const printed = printedAlternatives(state, player, given, source);
+  /* "{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge counters on
+     it" (Empowered Autogenerator, ROB-653/665; `countersFirst`): one mana ability (CR 605.3b) -- the counter is put on as it
+     resolves, and the mana counted after -- so every reader counts it so: the offer, the board's Mana Pool and the sources a
+     cast taps for. */
+  const printed = printedAlternatives(countersFirstView(state, player, given, source), player, given, source);
   const made = given?.tapSelf === true && source !== null && landManaDamped(state, source)
     ? printed.map((mana) => (Object.values(mana).reduce((sum, n) => sum + n, 0) >= 2 ? {C: 1} : mana)) : printed;
   const times = given?.tapSelf === true ? manaTimes(state, player) : 1;
   return times === 1 ? made : made.map((mana) => Object.fromEntries(Object.entries(mana).map(([k, n]) => [k, n * times])));
+}
+/* The game as the ability's mana sees it: the counters `countersFirst` puts on its source already there, as many as would be
+   put (rules/statics.mjs, countersPlaced: "twice that many" and the rest) -- a view read, never written. */
+function countersFirstView(state, player, given, source) {
+  const first = given?.countersFirst, object = source === null ? null : state.objects[source];
+  if (!first || !object || object.zone !== "battlefield") return state;
+  const placed = countersPlaced(state, source, first.counter, first.count ?? 1, player);
+  return {...state, objects: {...state.objects, [source]: {...object, counters: {...object.counters, [first.counter]: (object.counters?.[first.counter] ?? 0) + placed}}}};
 }
 function printedAlternatives(state, player, given, source) {
   /* "An amount of mana of that color equal to the number of creatures you control of the chosen type" (Three Tree City):
@@ -3518,7 +3530,7 @@ function performOffered(state, player, action, during) {
     const object = state.objects[action.objectId];
     const ability = abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId);
     /* Recomputed rather than trusted, like a cast's payment: which alternative, and what it costs, now. */
-    const produced = manaAlternatives(state, player, ability, action.objectId)[action.produce ?? 0];
+    let produced = manaAlternatives(state, player, ability, action.objectId)[action.produce ?? 0];
     const payment = manaAbilityPayment(state, player, ability);
     if (!produced || !payment || !withinLimit(state, action.objectId, ability) || !countersPayable(state, action.objectId, ability.counterCost) || !millPayable(state, player, ability))
       throw new Error(`${object.card} cannot add that mana now`);
@@ -3568,6 +3580,13 @@ function performOffered(state, player, action, during) {
     if (ability.discardCost && action.costChoice?.discard !== undefined && moveOne(state, action.costChoice.discard, "graveyard", events, {owner: state.objects[action.costChoice.discard].owner}) !== null) {
       events[events.length - 1].data.fields.discarded = true;
       recordDiscard(state, player);
+    }
+    /* "Put a charge counter on this artifact. Add X mana ..." (Empowered Autogenerator; `countersFirst`): the counter put on
+       first, in the same mana ability (CR 605.3b), and the mana counted with it there -- read again now it is. */
+    if (ability.countersFirst) {
+      addCounters(state, action.objectId, ability.countersFirst.counter, ability.countersFirst.count ?? 1, events, player);
+      const {countersFirst: _first, ...after} = ability;
+      produced = manaAlternatives(state, player, after, action.objectId)[action.produce ?? 0] ?? produced;
     }
     /* "Spend this mana only to cast a creature spell of the chosen type": beside the pool (rules/restricted-mana.mjs). */
     if (ability.spendOnly) addRestricted(state, player, produced, ability.spendOnly, action.objectId);
