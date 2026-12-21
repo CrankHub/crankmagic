@@ -19,6 +19,8 @@ import {canPayGeneric} from "../game/engine/rules/mana.mjs";
 import {validateScript} from "../game/engine/script/schema.mjs";
 import {compileSelector} from "../game/engine/script/filter.mjs";
 import {awaitingChoice} from "../game/engine/rules/turn.mjs";
+import {concede} from "../game/engine/rules/sba.mjs";
+import {createRng} from "../game/engine/rng.mjs";
 import {play, at, idOf, compiled, choose, checks} from "./helpers/x11-keywords.mjs";
 
 const {eq, ok, done} = checks("engine-rob-665");
@@ -124,6 +126,19 @@ const manaAbility = (effects) => compiled([{kind: "activated", mana: true, text:
     "taken as the land, the instant question has nothing left to offer: not asked, the card in hand once");
   const none = play([at(0, "hand", "Look")], [{cast: "Look"}, {resolve: true}], {library: ["Bear", "Bear", "Bear"]}, LOOK);
   eq([none.awaiting ?? null, Object.values(none.objects).filter((o) => o.zone === "hand" && o.owner === 0).length], [null, 0], "neither kind: nobody asked, nothing taken");
+
+  /* Each player's own dig (`who: "that player"`), three at the table: Maya concedes while asked about her own top cards -- her
+     library left with her (CR 800.4a), so nothing is left to choose -- and the spell goes on to Trey's dig and the life gain. */
+  const EACH = {Each: {types: ["Sorcery"], manaCost: "{0}", colors: [], spell: {id: "s", text: "x", targets: [], effects: [
+    {effect: "repeatFor", each: "player", effects: [{effect: "dig", who: "that player", count: 3, takeOneOf: KINDS, upTo: true, to: "hand", rest: "bottom", random: true}]},
+    {effect: "gainLife", who: "each", amount: 3}]}}};
+  const each = play([at(0, "hand", "Each")], [{cast: "Each"}, {resolve: true}, {choose: ["Island"]}], {seats: 3, library: ["Forest", "Island", "Bear", "Bear"]}, EACH);
+  eq(each.awaiting?.player, 1, "Rob (who drew first, three at the table) took his land; Maya is asked about her own top three");
+  concede(each, 1, createRng("rob-665"));
+  eq([each.awaiting?.player, [...new Set(awaitingChoice(each).options.map((o) => each.objects[o.cardId]?.owner))]], [2, [2]],
+    "Maya leaves while asked: nobody is asked about her cards, and Trey is asked about his own");
+  choose(each, "Forest");
+  eq([each.awaiting ?? null, each.players[0].life, each.players[2].life], [null, 43, 43], "and the spell goes on: Rob and Trey gain 3");
 }
 
-done("countersFirst, {X}{R}, atEndStepCondition, returnWithCounter, sharesPermanentTypeWith and takeOneOf");
+done("countersFirst, {X}{R}, atEndStepCondition, returnWithCounter, sharesPermanentTypeWith, takeOneOf and a looker who leaves");

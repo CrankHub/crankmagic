@@ -614,6 +614,12 @@ export const dig = {
     digRest(state, awaiting.player, awaiting.cards.filter((id) => !taken.has(id)), awaiting, rng, events);
     return awaiting.remember ? {events, remembered: found} : events;
   },
+  /* The player looking has left the game (CR 800.4a; Explore the Vastlands, `who: "that player"`): their library left with
+     them, so there is nothing to choose -- what they were shown is no longer shown, and the resolution carries on. */
+  left(state, awaiting) {
+    if (awaiting.revealed) unshowRevealed(state, awaiting.player);
+    return [];
+  },
 };
 
 /* ---- discard ---- */
