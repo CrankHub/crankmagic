@@ -1,6 +1,7 @@
 /* THE ACCOUNT CLOUD'S DOOR: the Worker behind crankmagic.com/api/*.
  *
- * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*"]), so
+ * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*", "/pictures/*"]; a card's
+ * picture, /pictures/, is cloud/pictures.mjs's: asked of Scryfall and kept in Cloudflare's cache, ROB-670), so
  * the pages stay free to serve and this file stays small: who is asking (access.mjs), and their library
  * (library.mjs). Rob's calls, 2026-09-24: invite-only, Google sign-in, staging first, and a conflict is put
  * to the person rather than settled here.

@@ -85,7 +85,8 @@ export async function servePicture(request, {fetch: get = globalThis.fetch, cach
       return new Response(request.method === "HEAD" ? null : body, {status: 200, headers});
     }
     last = {status: answer.status};
-    if (!transient(answer.status) && answer.status !== 200) break;
+    /* A 404 is the answer, and so is a page that is not a picture: neither is asked again. */
+    if (!transient(answer.status)) break;
   }
   if (last && last.status === 404) return plain(404, "Scryfall has no such picture.");
   return plain(502, "Scryfall did not give the picture just now. Ask again in a moment.");
