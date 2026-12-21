@@ -1,8 +1,8 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-21T03:36:04.430Z",
+ "generatedAt": "2026-12-21T05:56:38.724Z",
  "generator": "tools/data-manifest.mjs",
- "count": 28,
+ "count": 29,
  "files": [
   {
    "file": "data/engine/oracle.json",
@@ -189,6 +189,17 @@
    "sha256": "88cf1c85417d76c48f6229b5498df71d390ad3354c9125ca69d1a6b8931cb0f1",
    "version": null,
    "served": false,
+   "cache": "not served"
+  },
+  {
+   "file": "data/ai-players/house-decks.json",
+   "schema": "house-decks@1",
+   "stamp": "2026-12-21",
+   "generator": "hand-maintained",
+   "bytes": 28397,
+   "sha256": "9728ce8114981b1ffa6151664d2cce74493315dcdab2e2dad746a5d429dfe2c0",
+   "version": 1,
+   "served": true,
    "cache": "not served"
   },
   {
