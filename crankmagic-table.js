@@ -151,7 +151,8 @@
      the deck at your seat, or brings it to the table you are already seated at; New from Wizards' Play it makes the precon
      a deck and does the same. Only where Play is in the cloud: elsewhere C.play is never open, and nothing is shown. */
   const knownNames = new Map();   /* a card name -> whether a table can play it, as the Worker said */
-  const KNOWN_BATCH = 1000;   /* names per question: well under the table's 2000 and the door's 64 KB */
+  const KNOWN_BATCH = 2000;   /* names per question: the table's 2000 at most; every precon's names in parts of 2000 are 42 KB
+     at the largest, under the door's 64 KB (tests/table-setup.mjs measures the real precons), so a first question is 4 parts, not 7 (ROB-677) */
   async function unknownOf(names) {
     const ask = [...new Set(names)].filter((n) => n && !knownNames.has(n));
     for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
@@ -843,22 +844,42 @@
      most 2000 names a question (game/room/table.mjs, unknown) through a door that takes 64 KB (cloud/tables.mjs); so the
      names go KNOWN_BATCH at a time and the answers are joined. A table's question records no card demand (only the
      table-free /api/tables/known does). A malformed answer is a failure, never an assumed playable deck.
-     EACH NAME ONCE A TABLE (ROB-677): what a table can play does not change while the page is open, so each answer is kept
-     for that table, and a name is asked again only of another table. Every chooser and AI seat asking again about the same
-     6,600 names spent a quarter of a person's minute's allowance (cloud/worker.mjs, LIMIT_PERSON) on answers already given.
-     Only a well-formed answer is kept. */
-  const tableKnown = new Map();   /* a table id -> (a card name -> whether that table can play it) */
-  async function tableUnknown(tableId, names) {
-    const kept = tableKnown.get(tableId) || new Map(), wanted = [...new Set(names)].filter(Boolean);
-    const ask = wanted.filter((n) => !kept.has(n));
-    for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
-      const part = ask.slice(i, i + KNOWN_BATCH), answer = await api("POST", `${tableUrl(tableId)}/known`, {names: part});
-      if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");
-      const unknown = new Set(answer.unknown);
-      for (const n of part) kept.set(n, !unknown.has(n));
-      tableKnown.set(tableId, kept);
+     EACH NAME ONCE A SESSION, FOR EVERY TABLE OF ITS KIND (ROB-677): which names a table can play depends only on the
+     engine's cards and whether it is a playtest table (game/room/table.mjs, cardsAt), so every table of one kind answers
+     alike. Each answer is kept for that kind in this tab's session (sessionStorage), and a reload, a second table or another
+     chooser asks nothing again: a host's first table cost 7 questions of the 120 a person may ask a minute (cloud/worker.mjs,
+     LIMIT_PERSON), and every reload and table after it 7 more, until the release's play walk was refused (429). Questions of
+     one kind wait their turn, so two at once never ask the same names twice. A kept answer can only be overtaken by a
+     release: a card added since is passed over until the tab closes, and a card removed since is refused when its deck is
+     seated (the table checks every deck), so a kept answer never seats a deck the table cannot play. Only a well-formed
+     answer is kept. */
+  const KNOWN_KEY = "crankmagic-known-";   /* + "playtest" or "table": {card name: whether that kind of table can play it} */
+  const knownKinds = new Map();
+  const knownOf = (table) => {
+    const kind = table && table.playtest ? "playtest" : "table";
+    if (!knownKinds.has(kind)) {
+      let kept = null;
+      try {kept = JSON.parse(sessionStorage.getItem(KNOWN_KEY + kind) || "null");} catch {/* nothing kept: ask */}
+      const answers = new Map(kept && typeof kept === "object" ? Object.entries(kept).filter(([, v]) => typeof v === "boolean") : []);
+      knownKinds.set(kind, {kind, answers, turn: Promise.resolve()});
     }
-    return new Set(wanted.filter((n) => kept.get(n) === false));
+    return knownKinds.get(kind);
+  };
+  function tableUnknown(table, names) {
+    const known = knownOf(table), wanted = [...new Set(names)].filter(Boolean);
+    const asked = known.turn.then(async () => {
+      const kept = known.answers, ask = wanted.filter((n) => !kept.has(n));
+      for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
+        const part = ask.slice(i, i + KNOWN_BATCH), answer = await api("POST", `${tableUrl(table.tableId)}/known`, {names: part});
+        if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");
+        const unknown = new Set(answer.unknown);
+        for (const n of part) kept.set(n, !unknown.has(n));
+        try {sessionStorage.setItem(KNOWN_KEY + known.kind, JSON.stringify(Object.fromEntries(kept)));} catch {/* kept for this page only */}
+      }
+      return new Set(wanted.filter((n) => kept.get(n) === false));
+    });
+    known.turn = asked.catch(() => {});
+    return asked;
   }
   /* A uniformly random order (Fisher-Yates), from the browser's own random source where there is one. */
   const shuffled = (list) => {
@@ -882,7 +903,7 @@
     if(!table.youAreHost||table.phase!=='selecting'||!seats.length)return [];
     const failures=[];let candidates;
     try{const lists=(await tablePrecons()).filter(d=>d.commander.length+d.cards.length===100);
-      const unknown=await tableUnknown(table.tableId,lists.flatMap(d=>[...d.commander,...d.cards]));
+      const unknown=await tableUnknown(table,lists.flatMap(d=>[...d.commander,...d.cards]));
       candidates=shuffled(lists.filter(d=>[...d.commander,...d.cards].every(name=>!unknown.has(name))));
     }catch(error){return seats.map(s=>`${s.name||'AI'} needs a deck: ${error.message}`);}
     const taken=new Set();
@@ -1003,14 +1024,15 @@
     C.modal(`Choose a deck · Seat ${seatId + 1}`, `<div class="cm-table-deck-choose${onlyPlayable() ? " is-playable-only" : ""}">${only}<section aria-label="Your decks"><h3>Your decks</h3>${list}${empty}</section>${shared}${precons}</div><div id="cm-table-deck-error" class="cm-note cm-warning" hidden></div><div class="cm-form-footer">${b("Cancel", "close")}</div>`);
     deckTitles();
     knownCounts(decks);
-    checkSharedDecks(current.tableId);
+    checkSharedDecks(current);
     fillAbout();
     document.querySelector(".cm-table-precon-older")?.addEventListener("toggle", (event) => {if (event.target.open) fillAbout();});
   };
-  async function checkSharedDecks(tableId) {
+  async function checkSharedDecks(table) {
+    const tableId = table.tableId;
     sharedReady.clear();
     try {
-      const unknown = await tableUnknown(tableId, [...availablePrecons, ...availableSharedDecks].flatMap(d => [...d.commander, ...d.cards]));
+      const unknown = await tableUnknown(table, [...availablePrecons, ...availableSharedDecks].flatMap(d => [...d.commander, ...d.cards]));
       if (current?.tableId !== tableId) return;
       for (const [d, attr] of [...availablePrecons.map((d) => [d, "data-precon-status"]), ...availableSharedDecks.map((d) => [d, "data-shared-status"])]) {
         const status = document.querySelector(`[${attr}="${d.id}"]`);
@@ -1065,7 +1087,7 @@
     const read = decks.map((d) => ({id: d.id, deck: deckForTable(d)}));
     const names = [...new Set(read.flatMap((r) => [...r.deck.commander, ...r.deck.cards]))];
     let unknown;
-    try {unknown = await tableUnknown(current.tableId, names);} catch {return;}
+    try {unknown = await tableUnknown(current, names);} catch {return;}
     for (const r of read) {
       const el = document.querySelector(`[data-known-for="${CSS.escape(r.id)}"]`);
       if (!el) continue;
