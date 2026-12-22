@@ -842,15 +842,23 @@
   /* WHICH NAMES A TABLE CANNOT PLAY, ASKED IN PARTS: every precon together names some 6,600 cards, and a table answers at
      most 2000 names a question (game/room/table.mjs, unknown) through a door that takes 64 KB (cloud/tables.mjs); so the
      names go KNOWN_BATCH at a time and the answers are joined. A table's question records no card demand (only the
-     table-free /api/tables/known does). A malformed answer is a failure, never an assumed playable deck. */
+     table-free /api/tables/known does). A malformed answer is a failure, never an assumed playable deck.
+     EACH NAME ONCE A TABLE (ROB-677): what a table can play does not change while the page is open, so each answer is kept
+     for that table, and a name is asked again only of another table. Every chooser and AI seat asking again about the same
+     6,600 names spent a quarter of a person's minute's allowance (cloud/worker.mjs, LIMIT_PERSON) on answers already given.
+     Only a well-formed answer is kept. */
+  const tableKnown = new Map();   /* a table id -> (a card name -> whether that table can play it) */
   async function tableUnknown(tableId, names) {
-    const ask = [...new Set(names)].filter(Boolean), unknown = new Set();
+    const kept = tableKnown.get(tableId) || new Map(), wanted = [...new Set(names)].filter(Boolean);
+    const ask = wanted.filter((n) => !kept.has(n));
     for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
-      const answer = await api("POST", `${tableUrl(tableId)}/known`, {names: ask.slice(i, i + KNOWN_BATCH)});
+      const part = ask.slice(i, i + KNOWN_BATCH), answer = await api("POST", `${tableUrl(tableId)}/known`, {names: part});
       if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");
-      for (const n of answer.unknown) unknown.add(n);
+      const unknown = new Set(answer.unknown);
+      for (const n of part) kept.set(n, !unknown.has(n));
+      tableKnown.set(tableId, kept);
     }
-    return unknown;
+    return new Set(wanted.filter((n) => kept.get(n) === false));
   }
   /* A uniformly random order (Fisher-Yates), from the browser's own random source where there is one. */
   const shuffled = (list) => {
@@ -1057,7 +1065,7 @@
     const read = decks.map((d) => ({id: d.id, deck: deckForTable(d)}));
     const names = [...new Set(read.flatMap((r) => [...r.deck.commander, ...r.deck.cards]))];
     let unknown;
-    try {unknown = new Set((await api("POST", `${tableUrl(current.tableId)}/known`, {names})).unknown || []);} catch {return;}
+    try {unknown = await tableUnknown(current.tableId, names);} catch {return;}
     for (const r of read) {
       const el = document.querySelector(`[data-known-for="${CSS.escape(r.id)}"]`);
       if (!el) continue;
