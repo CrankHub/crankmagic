@@ -826,7 +826,7 @@
       if (!r || !r.ok) throw Error("The precons could not be loaded. Close this window and try again.");
       return A.expect(await r.json(), key);
     };
-    const [latest, all, house] = await Promise.all([get("preconsLatest"), get("precons"), get("houseDecks")]);
+    const [latest, all] = await Promise.all([get("preconsLatest"), get("precons")]);
     const newest = new Map((latest.decks || []).map((p, i) => [p.id, {order: i, setName: p.setName || ""}]));
     const when = (d) => String(d.releaseDate || "");
     /* The newest release in its own order (the Decks screen's), then every other deck, the most recently released first. */
@@ -834,30 +834,31 @@
       || (newest.has(a.id) ? newest.get(a.id).order - newest.get(b.id).order : 0)
       || when(b).localeCompare(when(a)) || String(a.name).localeCompare(String(b.name)));
     const listOf = (d, commander) => d.cards.filter(([n]) => !commander.includes(n)).flatMap(([n, q]) => Array(q).fill(n));
-    /* THE HOUSE DECKS (Rob, 2026-12-21, ROB-666): six of his own designs, shipped as data/ai-players/house-decks.json in
-       data/precons.json's deck shape, so a restore, Clear all data or Load Live never takes them away and nothing of them is
-       written to anyone's library. Each plays for a roster persona and carries its own bracket; its summary is its line. */
-    const houseDecks = (house.decks || []).map((d) => {
-      const commander = d.commander.map((c) => c.name);
-      return {id: `house:${d.id}`, name: d.name, commander, house: true, persona: d.persona || "", bracket: d.bracket, notes: d.summary || "", cards: listOf(d, commander)};
-    });
-    return [...houseDecks, ...ordered.map((d) => {
+    return ordered.map((d) => {
       const commander = d.commander.map((c) => c.name), fresh = newest.get(d.id);
       return {id: `precon:${d.id}`, name: d.name, commander, setName: (fresh && fresh.setName) || d.setName || d.code || "", releaseDate: when(d), latest: !!fresh, notes: "", cards: listOf(d, commander)};
-    })];
+    });
   })().catch((error) => {preconsOnce = null; throw error;});
   /* WHICH NAMES A TABLE CANNOT PLAY, ASKED IN PARTS: every precon together names some 6,600 cards, and a table answers at
      most 2000 names a question (game/room/table.mjs, unknown) through a door that takes 64 KB (cloud/tables.mjs); so the
      names go KNOWN_BATCH at a time and the answers are joined. A table's question records no card demand (only the
-     table-free /api/tables/known does). A malformed answer is a failure, never an assumed playable deck. */
+     table-free /api/tables/known does). A malformed answer is a failure, never an assumed playable deck.
+     EACH NAME ONCE A TABLE (ROB-677): what a table can play does not change while the page is open, so each answer is kept
+     for that table, and a name is asked again only of another table. Every chooser and AI seat asking again about the same
+     6,600 names spent a quarter of a person's minute's allowance (cloud/worker.mjs, LIMIT_PERSON) on answers already given.
+     Only a well-formed answer is kept. */
+  const tableKnown = new Map();   /* a table id -> (a card name -> whether that table can play it) */
   async function tableUnknown(tableId, names) {
-    const ask = [...new Set(names)].filter(Boolean), unknown = new Set();
+    const kept = tableKnown.get(tableId) || new Map(), wanted = [...new Set(names)].filter(Boolean);
+    const ask = wanted.filter((n) => !kept.has(n));
     for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
-      const answer = await api("POST", `${tableUrl(tableId)}/known`, {names: ask.slice(i, i + KNOWN_BATCH)});
+      const part = ask.slice(i, i + KNOWN_BATCH), answer = await api("POST", `${tableUrl(tableId)}/known`, {names: part});
       if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");
-      for (const n of answer.unknown) unknown.add(n);
+      const unknown = new Set(answer.unknown);
+      for (const n of part) kept.set(n, !unknown.has(n));
+      tableKnown.set(tableId, kept);
     }
-    return unknown;
+    return new Set(wanted.filter((n) => kept.get(n) === false));
   }
   /* A uniformly random order (Fisher-Yates), from the browser's own random source where there is one. */
   const shuffled = (list) => {
@@ -866,19 +867,17 @@
     for (let i = out.length - 1; i > 0; i--) {const j = below(i + 1); [out[i], out[j]] = [out[j], out[i]];}
     return out;
   };
-  /* What a seat is sent for a precon or a house deck: a house deck's name says it is one, at the seat and in the game's log,
-     and its bracket goes with it, so a table's bracket limit holds it to the same rule as anyone's deck. */
-  const seatDeck = (d) => ({name: d.house ? `${d.name} (house deck)` : d.name, commander: [...d.commander], cards: [...d.cards], ...(d.house && Number.isInteger(d.bracket) ? {bracket: d.bracket} : {})});
+  /* What a seat is sent for a precon: its name and its list. */
+  const seatDeck = (d) => ({name: d.name, commander: [...d.commander], cards: [...d.cards]});
   /* AI SEATS START WITH A RANDOM PRECON (Rob, 2026-12-21, ROB-666: "I want AI players' deck selection to be random among
      all of the decks that are available to them, limited to the precons. I could then change their deck to one of mine if
      I wanted to, or to one of the other precons."): each AI seat without a deck is given one of the complete 100-card
      precons this table can play every card of, chosen at random, a different one for each seat while there are enough.
      It is the same host-authorized deck assignment the chooser uses, so Change deck replaces it; a failed or unsupported
      list never becomes a pretend choice.
-     THE HOUSE DECKS JOIN THEM (Rob, 2026-12-21: "Add six house decks to that pool ... When the seat's persona id equals a
-     deck's persona, prefer that persona's house decks. Otherwise any house deck is as eligible as a precon."): a seat whose
-     persona has house decks the table can play is given one of them at random; any other seat draws from every house deck
-     and precon alike. */
+     ONLY THE PRECONS (Rob, 2026-12-21, ROB-669: "only the precons are the population AI randomly selects from. I can then
+     choose to select one of my own decks if I want to, if I change it. But by default, only precons."): no other deck is in
+     this pool, and a seat's persona does not choose among them. */
   async function autoDeckAI(table){const seats=(table.seats||[]).filter(s=>s.kind==='ai'&&s.occupied&&!s.deck);
     if(!table.youAreHost||table.phase!=='selecting'||!seats.length)return [];
     const failures=[];let candidates;
@@ -889,8 +888,7 @@
     const taken=new Set();
     for(const seat of seats){if(!candidates.length){failures.push(`${seat.name||'AI'} needs a deck: no public precon is fully known by this table. Choose its deck.`);continue;}
       /* Decks no other AI seat was just given come first; only when every one is taken does a seat repeat one. */
-      const mine=d=>d.house&&seat.persona&&d.persona===seat.persona,fresh=d=>!taken.has(d.id);
-      const order=[...candidates.filter(d=>mine(d)&&fresh(d)),...candidates.filter(d=>mine(d)&&!fresh(d)),...candidates.filter(d=>!mine(d)&&fresh(d)),...candidates.filter(d=>!mine(d)&&!fresh(d))];
+      const order=[...candidates.filter(d=>!taken.has(d.id)),...candidates.filter(d=>taken.has(d.id))];
       let assigned=false,last='No eligible precon.';
       for(const deck of order){
         try{await api('POST',`${tableUrl(table.tableId)}/deck`,{seatId:seat.seatId,deck:seatDeck(deck)});assigned=true;taken.add(deck.id);break;}
@@ -997,13 +995,12 @@
     /* Every precon loaded (ROB-666): the newest release first, open; every other one, newest first, folded away under its
        own heading, so a long list does not bury the decks most people come for. */
     const preconRow = (d) => `<li><button type="button" class="cm-table-deck" data-action="table-use-precon" data-precon="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-precon-status="${d.id}"`)}</button></li>`;
-    const housePrecons = availablePrecons.filter((d) => d.house), newestPrecons = availablePrecons.filter((d) => d.latest), olderPrecons = availablePrecons.filter((d) => !d.latest && !d.house);
-    const houseList = housePrecons.length ? `<section aria-label="House decks"><h3>House decks</h3><p class="cm-muted">CrankMagic's own decks, built as opponents for the AI seats. Choosing one adds nothing to your library.</p><ul class="cm-table-decks" data-precon-group="house">${housePrecons.map(preconRow).join("")}</ul></section>` : "";
+    const newestPrecons = availablePrecons.filter((d) => d.latest), olderPrecons = availablePrecons.filter((d) => !d.latest);
     const olderList = olderPrecons.length ? `<details class="cm-table-precon-older"><summary>Every other precon (${olderPrecons.length})</summary><p class="cm-muted">Earlier Commander decks from Wizards, newest first.</p><ul class="cm-table-decks" data-precon-group="older">${olderPrecons.map(preconRow).join("")}</ul></details>` : "";
     const precons = `<details class="cm-table-precon-catalog" open><summary>Public precons</summary><p>Every Commander precon in CrankMagic, open to everyone. Choose one and play; nothing is added to your library.</p>${preconError ? `<p class="cm-note cm-warning">${e(preconError)}</p>` : `<ul class="cm-table-decks" data-precon-group="latest">${newestPrecons.map(preconRow).join("")}</ul>${olderList}`}</details>`;
     const shared = availableSharedDecks.length ? `<section aria-label="Shared with the table"><h3>Shared with the table</h3><p>Other shared lists available to your account. Choosing one does not import it or change its access.</p><ul class="cm-table-decks">${availableSharedDecks.map(d => `<li><button type="button" class="cm-table-deck" data-action="table-use-shared-deck" data-shared-deck="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-shared-status="${d.id}"`)}</button></li>`).join("")}</ul></section>` : "";
     const only = `<label class="cm-checkbox cm-table-deck-only"><input type="checkbox" data-table-deck-playable${onlyPlayable() ? " checked" : ""}>Only table-legal decks</label><p class="cm-muted">Complete lists supported by this server and within this table's bracket limit. The server checks your choice before seating it.</p>`;
-    C.modal(`Choose a deck · Seat ${seatId + 1}`, `<div class="cm-table-deck-choose${onlyPlayable() ? " is-playable-only" : ""}">${only}<section aria-label="Your decks"><h3>Your decks</h3>${list}${empty}</section>${shared}${houseList}${precons}</div><div id="cm-table-deck-error" class="cm-note cm-warning" hidden></div><div class="cm-form-footer">${b("Cancel", "close")}</div>`);
+    C.modal(`Choose a deck · Seat ${seatId + 1}`, `<div class="cm-table-deck-choose${onlyPlayable() ? " is-playable-only" : ""}">${only}<section aria-label="Your decks"><h3>Your decks</h3>${list}${empty}</section>${shared}${precons}</div><div id="cm-table-deck-error" class="cm-note cm-warning" hidden></div><div class="cm-form-footer">${b("Cancel", "close")}</div>`);
     deckTitles();
     knownCounts(decks);
     checkSharedDecks(current.tableId);
@@ -1068,7 +1065,7 @@
     const read = decks.map((d) => ({id: d.id, deck: deckForTable(d)}));
     const names = [...new Set(read.flatMap((r) => [...r.deck.commander, ...r.deck.cards]))];
     let unknown;
-    try {unknown = new Set((await api("POST", `${tableUrl(current.tableId)}/known`, {names})).unknown || []);} catch {return;}
+    try {unknown = await tableUnknown(current.tableId, names);} catch {return;}
     for (const r of read) {
       const el = document.querySelector(`[data-known-for="${CSS.escape(r.id)}"]`);
       if (!el) continue;

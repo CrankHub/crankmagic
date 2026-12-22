@@ -845,10 +845,11 @@ globalThis.CrankBoard = Object.seal({
     const side = back || a.side === "back" ? "back" : "front";
     return side === "back" && !a.two ? null : hostPicture(cardArt.base, a.img, side);
   };
-  /* A picture drawn from the image host remembers the API address it stands in for, so one that does not come is asked
-     for there before the card gives up its picture (askAgain, below). */
-  const apiFallback = new Map();
-  const preferHost = (host, api) => {if (!host) return api; apiFallback.set(host, api); return host;};
+  /* WHERE A PICTURE IS ASKED FOR FIRST, AND WHERE AGAIN (ROB-670, crankmagic-pictures.js): a release with a Worker draws it from
+     this site's /pictures/, which asks Scryfall and keeps the answer; every other address it has -- Scryfall's image host, then
+     its API -- is remembered, for a picture that does not come to be asked for there (askAgain, below). */
+  const PICTURES = globalThis.CrankPictures || null;
+  const preferHost = (...sources) => (PICTURES ? PICTURES.choose(...sources) : sources.find(Boolean) || "");
   function pictureOf(name, card = null) {
     const url = (extra = "", of = name) => `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(of)}${extra}&format=image&version=normal`;
     /* WHAT IT LOOKS LIKE WHEN IT IS NOT ITS CARD (ROB-329, Oko's Elk; the view's `appearance`): the token's picture, by the token's name.
@@ -858,12 +859,12 @@ globalThis.CrankBoard = Object.seal({
     const printing = (art) => preferHost(hostPicture(IMAGE_HOST, art.scryfallId, art.face === "back" ? "back" : "front"),
       `https://api.scryfall.com/cards/${encodeURIComponent(art.scryfallId)}?format=image&version=normal${art.face === "back" ? "&face=back" : ""}`);
     if (card && card.appearance && card.appearance.art && card.appearance.art.scryfallId) return printing(card.appearance.art);
-    if (card && card.appearance && card.appearance.token) return url("", card.appearance.token);
+    if (card && card.appearance && card.appearance.token) return preferHost(url("", card.appearance.token));
     if (card && card.tokenArt && card.tokenArt.scryfallId) return printing(card.tokenArt);
     if (card && card.face === "back") return preferHost(artOf(name, true), url("&face=back"));
     /* The library's or the catalog's record first: it is the printing the reader holds, and already on the image host. */
     const r = recordOf(name);
-    if (r && r.image && !/^https:\/\/api\.scryfall\.com\//.test(r.image)) return r.image;
+    if (r && r.image && !/^https:\/\/api\.scryfall\.com\//.test(r.image)) return preferHost(r.image, artOf(name), url());
     return preferHost(artOf(name), (r && r.image) || url());
   }
   /* ...and said in the card's label: "looks like a 3/3 green Elk" (the view's `appearance`). */
@@ -5631,27 +5632,11 @@ globalThis.CrankBoard = Object.seal({
     else if (el.dataset.drag === "rows") setRows(rowShare() - up * 0.02);
     else setScale("hand", scaleOf("hand") + up * 5);
   });
-  /* A PICTURE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660). Scryfall answers some requests with a 503 that it answers with the
-     picture a moment later, and a card that gave up at the first one stayed a bare frame until the page was reloaded. So a picture
-     from Scryfall is asked for twice more, a second and then three seconds on, hidden while it waits rather than a broken-image
-     icon; then once at the API address an image-host picture stands in for; only then does the card fall back to its frame. */
-  const SCRYFALL_PICTURE = /^https:\/\/(api\.scryfall\.com|cards\.scryfall\.io)\//;
-  function askAgain(img) {
-    const src = img.getAttribute("src") || "";
-    if (!SCRYFALL_PICTURE.test(src)) return false;
-    const tries = Number(img.dataset.pictureTries || 0);
-    if (tries < 2) {
-      img.dataset.pictureTries = String(tries + 1);
-      img.style.visibility = "hidden";
-      /* The same address set again asks again (the HTML standard's "update the image data"). */
-      setTimeout(() => {if (img.isConnected && img.getAttribute("src") === src) img.src = src;}, tries ? 3000 : 1000);
-      return true;
-    }
-    const api = apiFallback.get(src);
-    if (api) {img.dataset.pictureTries = "1"; img.src = api; return true;}
-    return false;
-  }
-  document.addEventListener("load", (event) => {const img = event.target; if (img?.dataset?.pictureTries) img.style.visibility = "";}, true);
+  /* A PICTURE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660, ROB-670): crankmagic-pictures.js asks for it a second, then two, five,
+     ten, twenty, then every thirty seconds, about three minutes in all, at each address it has in turn, hidden while it waits so
+     the card's own frame names it; only then does the card keep its frame. ROB-660 gave up after four seconds, and Rob's opening
+     hand, never drawn again, kept four frames. A choice pop-up's picture asks three times before its tile (ROB-341). */
+  function askAgain(img, options) {return PICTURES ? PICTURES.askAgain(img, options) : false;}
   /* A picture that does not come leaves the card's own frame, which already names it. */
   // A loaded picture replaces the fallback name. Do not leave hidden text painted under a rotated image.
   document.addEventListener("load", event => {const img=event.target;if(img?.matches?.('.cm-bcard[data-card] img') && img.naturalWidth>0)img.dataset.cardLoaded='true';}, true);
@@ -5660,7 +5645,7 @@ globalThis.CrankBoard = Object.seal({
     /* The choice pop-up's art (ROB-341): no card frame behind it, so a picture that does not come is a card-shaped tile with the
        card's name, as a card on the board is, never the browser's broken-image icon. */
     if (t && t.matches && t.matches("img.cm-flow-card, img.cm-flow-thumb") && t.dataset.fallbackName) {
-      if (askAgain(t)) return;
+      if (askAgain(t, {patient: false})) return;
       /* The name is drawn by the style sheet (`data-name`), not added as text: an option's own words stay what they were. A
          thumbnail's button already says its card, so the tile is hidden from a screen reader; the source art is an image. */
       const tile = document.createElement("span");
