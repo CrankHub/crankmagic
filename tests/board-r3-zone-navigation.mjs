@@ -160,7 +160,10 @@ try {
  await phone.context.close();
  const failed=await board('focus',{failedArt:true});
  const fallback=failed.page.locator('.cm-bcard[data-card="469"]').first();
- await fallback.locator('img').waitFor({state:'detached'});
+ /* A picture that does not come stays hidden while it is asked for again (ROB-670: about three minutes, at each address it has), never a
+    broken-image icon; the card's own name shows meanwhile. */
+ await failed.page.waitForFunction(()=>{const img=document.querySelector('.cm-bcard[data-card="469"] img');return !!img&&Number(img.dataset.pictureTries||0)>=1&&getComputedStyle(img).visibility==='hidden';});
+ eq(await fallback.locator('img').getAttribute('data-card-loaded'),null,'failed artwork is never marked loaded');
  eq(await fallback.locator('.cm-bcard-name').evaluate(el=>getComputedStyle(el).visibility),'visible','failed artwork retains a visible fallback name');
  eq(await fallback.locator('.cm-bcard-name').innerText(),'Island','failed artwork names the actual card');
  ok((await fallback.getAttribute('aria-label')).includes('Island'),'failed artwork preserves the accessible name too');
