@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 
-   A CARD'S PICTURE COMES FROM SCRYFALL'S IMAGE HOST, AND ONE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660; Rob, 2026-12-17:
+   A CARD'S PICTURE COMES FROM SCRYFALL'S IMAGE HOST -- OR, IN A RELEASE WITH A WORKER, FROM THIS SITE (ROB-670) -- AND ONE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660; Rob, 2026-12-17:
    "Some card images aren't loading in the game" … "Ni'Var Science Academy and Stonybrook Banneret are 2 examples";
    crankmagic-board.js `pictureOf` and `askAgain`; data/card-art.json from tools/build-card-art.mjs).
 
@@ -9,8 +9,12 @@
      2. A double-faced card with its back face up is drawn from that face's picture.
      3. A picture that fails is asked for again, and drawn when it comes (Scryfall's API answered some requests with a 503).
      4. A picture the image host never gives is asked of the API once before the card gives it up.
-     5. One that comes from neither leaves the card's own frame, which names it, as before.
+     5. One that comes from neither is still asked for (about three minutes, ROB-670), hidden meanwhile, so the card's own
+        frame, which names it, shows.
      6. Every view agrees: Table, Focus and 3D.
+     7. A release with a Worker (<meta name="crankmagic-pictures" content="on">) draws every picture from this site's
+        /pictures/, and the browser asks Scryfall for nothing (ROB-670).
+     8. Rob's connection: every address fails for its first fifteen seconds, then answers -- and the pictures come.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-card-art.mjs
@@ -54,7 +58,7 @@ function view() {
 
 /* Each run answers the picture requests its own way: `answer(url, n)` gets the address and how many times it has been asked
    for, and returns a status. */
-async function open(mode, answer) {
+async function open(mode, answer, {site = null} = {}) {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
   await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
   const page = await context.newPage();
@@ -62,7 +66,14 @@ async function open(mode, answer) {
   const errors = [], asked = new Map();
   page.on("pageerror", (e) => errors.push(e.message));
   let sock = null;
-  await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: html}));
+  await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: site ? html.replace("</head>", '<meta name="crankmagic-pictures" content="on"></head>') : html}));
+  /* This site's /pictures/ (ROB-670): the Worker's answer, stood in for by `site(url, n)`. */
+  if (site) await page.route(`${base}/pictures/**`, (r) => {
+    const url = r.request().url(), n = (asked.get(url) || 0) + 1;
+    asked.set(url, n);
+    const status = site(url, n);
+    return status === 200 ? r.fulfill({contentType: "image/png", body: PIXEL}) : r.fulfill({status, contentType: "text/plain", body: "Scryfall did not give the picture just now."});
+  });
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
@@ -82,9 +93,10 @@ async function open(mode, answer) {
   sock.send(JSON.stringify({type: "view", view: v}));
   await page.waitForTimeout(700);
   const sel = (id) => `#cm-board button.cm-bcard[data-card="${id}"]`;
-  const img = (id) => page.$eval(`${sel(id)} img`, (i) => ({src: i.getAttribute("src"), shown: i.style.visibility !== "hidden" && i.complete && i.naturalWidth > 0})).catch(() => null);
+  const img = (id) => page.$eval(`${sel(id)} img`, (i) => ({src: i.getAttribute("src"), shown: i.style.visibility !== "hidden" && i.complete && i.naturalWidth > 0, waiting: i.style.visibility === "hidden"})).catch(() => null);
   const apiAskedFor = (name) => [...asked.keys()].some((u) => u.startsWith("https://api.scryfall.com/") && decodeURIComponent(u).includes(name));
-  return {context, page, errors, asked, img, sel, apiAskedFor};
+  const scryfallAsked = () => [...asked.keys()].filter((u) => /^https:\/\/(api\.scryfall\.com|cards\.scryfall\.io)\//.test(u));
+  return {context, page, errors, asked, img, sel, apiAskedFor, scryfallAsked};
 }
 
 try {
@@ -119,9 +131,37 @@ try {
       ok(nivar && decodeURIComponent(nivar.src) === `https://api.scryfall.com/cards/named?exact=${NIVAR}&format=image&version=normal`,
         `${mode}: Ni'Var, which the image host never gave, is asked of the API's address (${nivar && nivar.src})`);
       ok(nivar && nivar.shown, `${mode}: ... and drawn from it`);
-      ok(land === null, `${mode}: a picture neither gives leaves the card's own frame`);
+      /* ROB-670: not given up after four seconds -- still asked for, hidden meanwhile, so the card's own frame shows. */
+      ok(land && land.waiting, `${mode}: a picture neither gives yet is still being asked for, hidden, so the card's own frame shows`);
       const said = await t.page.$eval(t.sel(991003), (b) => `${b.textContent} ${b.getAttribute("aria-label") || ""}`);
       ok(MDFC.split(" // ").some((face) => said.includes(face)), `${mode}: ... which still names the card (${said.trim().slice(0, 80)})`);
+      ok(t.errors.length === 0, `${mode}: no page errors (${t.errors.join("; ")})`);
+      await t.context.close();
+    }
+
+    /* ---- 7: a release with a Worker draws every picture from this site (ROB-670) ---- */
+    {
+      const t = await open(mode, () => 200, {site: () => 200});
+      const nivar = await t.img(991001), land = await t.img(991003);
+      const [id, ts] = ART.cards[NIVAR].split("?");
+      ok(nivar && nivar.src === `/pictures/front/${id}.jpg?${ts}` && nivar.shown, `${mode}: Ni'Var is drawn from this site's /pictures/ (${nivar && nivar.src})`);
+      ok(land && /^\/pictures\/back\//.test(land.src) && land.shown, `${mode}: the double-faced card's back too (${land && land.src})`);
+      ok(t.scryfallAsked().length === 0, `${mode}: and the browser asked Scryfall for nothing (${t.scryfallAsked().slice(0, 3).join(", ")})`);
+      ok(t.errors.length === 0, `${mode}: no page errors (${t.errors.join("; ")})`);
+      await t.context.close();
+    }
+
+    /* ---- 8: Rob's connection -- every address fails for its first fifteen seconds, then answers ---- */
+    {
+      const start = Date.now(), flaky = () => (Date.now() - start < 8000 ? 503 : 200);
+      const t = await open(mode, flaky, {site: flaky});
+      const early = await t.img(991002);
+      ok(Date.now() - start < 15000 && early && early.waiting, `${mode}: while nothing answers, the Banneret is still being asked for, its frame showing (${JSON.stringify(early)})`);
+      await t.page.waitForFunction((s) => {const i = document.querySelector(`${s} img`); return i && i.complete && i.naturalWidth > 0 && i.style.visibility !== "hidden";}, t.sel(991002), {timeout: 45000});
+      const banneret = await t.img(991002), nivar = await t.img(991001);
+      ok(banneret && banneret.shown, `${mode}: the Banneret is drawn once the connection answers (${banneret && banneret.src})`);
+      await t.page.waitForFunction((s) => {const i = document.querySelector(`${s} img`); return i && i.complete && i.naturalWidth > 0 && i.style.visibility !== "hidden";}, t.sel(991001), {timeout: 45000});
+      ok((await t.img(991001))?.shown, `${mode}: ... and so is Ni'Var (${nivar && nivar.src})`);
       ok(t.errors.length === 0, `${mode}: no page errors (${t.errors.join("; ")})`);
       await t.context.close();
     }
@@ -129,4 +169,4 @@ try {
 } finally {
   await close();
 }
-console.log(`board-card-art: ${checks} checks passed — Rob's two cards and a double-faced card's back drawn from the image host and never the API, a failed picture asked for again until it comes, then at the API, then the card's frame, in Table, Focus and 3D.`);
+console.log(`board-card-art: ${checks} checks passed — Rob's two cards and a double-faced card's back drawn from the image host and never the API, a failed picture asked for again until it comes, at each address it has, its frame showing meanwhile; with a Worker, every picture from this site's /pictures/ (ROB-670); in Table, Focus and 3D.`);

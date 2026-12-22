@@ -1,6 +1,7 @@
 /* THE ACCOUNT CLOUD'S DOOR: the Worker behind crankmagic.com/api/*.
  *
- * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*"]), so
+ * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*", "/pictures/*"]; a card's
+ * picture, /pictures/, is cloud/pictures.mjs's: asked of Scryfall and kept in Cloudflare's cache, ROB-670), so
  * the pages stay free to serve and this file stays small: who is asking (access.mjs), and their library
  * (library.mjs). Rob's calls, 2026-09-24: invite-only, Google sign-in, staging first, and a conflict is put
  * to the person rather than settled here.
@@ -52,6 +53,7 @@ import {gameInvitations} from "./game-invites.mjs";
 import {searchUsers, leaderboard, SEATABLE_LEVELS} from "./lounge.mjs";
 import {social, ShareError, sharedIdentity} from "./sharing.mjs";
 import {createFeedback, FeedbackInvalid, FeedbackRefused, isOwner, feedbackGroup} from "./feedback.mjs";
+import {PICTURE_PREFIX, servePicture} from "./pictures.mjs";
 import {gameExportResponse} from "./game-export.mjs";
 
 /** Whether this person may seat an AI on Claude: the same gates as the table's object checks when it seats one. */
@@ -538,6 +540,9 @@ export function opsLine(request, status, error = null) {
 
 /** The Worker's answer to one request, with its monitoring line. */
 export async function serve(request, env, options = {}, log = console) {
+  /* A card's picture (ROB-670, cloud/pictures.mjs): asked of Scryfall here and kept in Cloudflare's cache, so a player whose own
+     connection to Scryfall fails a picture still gets it. Before the API's door: no sign-in and no rate limit, by design. */
+  if (new URL(request.url).pathname.startsWith(PICTURE_PREFIX)) return servePicture(request, {wait: options.wait});
   /* The platform runs this script for /api/* -- and for any path that matches no file, since a Worker
      with assets gets what the assets cannot answer. Those are not the API's: they go back to the files,
      so a mistyped address is an honest 404, not a request to sign in. */
@@ -557,4 +562,4 @@ export async function serve(request, env, options = {}, log = console) {
   return response;
 }
 
-export default {fetch: (request, env) => serve(request, env)};
+export default {fetch: (request, env, ctx) => serve(request, env, ctx && typeof ctx.waitUntil === "function" ? {wait: (p) => ctx.waitUntil(p)} : {})};
