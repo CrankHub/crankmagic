@@ -1,0 +1,30 @@
+/* TRIAL ONLY (ROB-671, the landscape idea). Every rule is under html.trial-page or html.trial-engine: today's board is untouched. */
+
+/* the first trial: the land as page elements; the table object and the room behind it are not drawn */
+html.trial-page #matrix-v2 .cm-board .cm-stage-canvas,
+html.trial-page #matrix-v2 .cm-board .cm-stage-environment{visibility:hidden!important}
+html.trial-page #matrix-v2 .cm-board .cm-stage-region{background:#22381f!important}
+.cm-trial-ground{position:absolute;z-index:0;pointer-events:none;overflow:hidden;backface-visibility:hidden}
+.cm-trial-ground svg{display:block;width:100%;height:100%}
+
+/* this trial: the engine draws the land on the stage's own canvas; past the land's edge, haze */
+html.trial-engine #matrix-v2 .cm-board .cm-stage-environment{display:none!important}
+html.trial-engine #matrix-v2 .cm-board .cm-stage-region{background:#a9c4bd!important}
+
+/* short cards on the battlefield (piece B of the plan) */
+html:is(.trial-page,.trial-engine) #matrix-v2 .cm-board .cm-stage-region .cm-mat [data-card-section] .cm-bcard{aspect-ratio:1000 / 889}
+html:is(.trial-page,.trial-engine) #matrix-v2 .cm-board .cm-stage-region .cm-mat [data-card-section] .cm-bcard img{object-fit:cover;object-position:50% 0}
+
+/* a mat is a territory on the land: a light shade and a thin line, the land showing through */
+html:is(.trial-page,.trial-engine) #matrix-v2 .cm-board .cm-stage-front>.cm-mat,
+html:is(.trial-page,.trial-engine) #matrix-v2 .cm-board .cm-stage-mini>.cm-mat{background:rgba(8,22,12,.22)!important;outline:1.5px solid rgba(255,255,255,.28);outline-offset:-1px;border-radius:18px}
+html:is(.trial-page,.trial-engine) #matrix-v2 .cm-board .cm-stage-seat-label{background:rgba(9,27,29,.74)!important}
+
+/* the speed readout */
+#trial-hud{position:fixed;right:12px;bottom:12px;z-index:99999;display:grid;gap:3px;padding:8px 10px;border-radius:10px;background:rgba(6,14,16,.86);color:#eaf3ee;font:12px/1.35 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4);max-width:330px}
+#trial-hud b{font-size:13px}
+#trial-hud span{font-variant-numeric:tabular-nums;font-size:13px}
+#trial-hud i{font-style:normal;opacity:.7;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trial-hud nav{display:flex;gap:6px;margin-top:3px;flex-wrap:wrap}
+#trial-hud a{color:#bfe3d0;text-decoration:none;border:1px solid rgba(191,227,208,.4);border-radius:6px;padding:2px 6px;font-size:11px}
+#trial-hud a[aria-current]{background:#bfe3d0;color:#0c1a16;border-color:#bfe3d0}
