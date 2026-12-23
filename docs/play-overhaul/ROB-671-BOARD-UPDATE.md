@@ -797,8 +797,10 @@ Built on this branch as the plan above says, with these differences and addition
   52: the median holds, and in 5 of 8 runs 5 to 11 frames in 300 ran over 25 ms, which misses the second half of
   the bar. Measured remedies: a 2048 shadow map changes nothing (2, 0, 8 and 15 slow frames in four runs); the 100%
   Graphics resolution in place of the default 150% halves the graphics card's time per frame (about 5.8 ms
-  against 10 to 16) and leaves 1 slow frame in 1,200. **Nothing has been cut:** the choice is Rob's, with the
-  two resolutions side by side.
+  against 10 to 16) and leaves 1 slow frame in 1,200. **Nothing was cut. Rob, December 23, 2026, shown the two
+  resolutions side by side: "Keep 150%."** The land is drawn at the kept Graphics resolution, as the table is; the
+  slow frames at Tilt 52 on this graphics card are accepted, and a person who wants them gone sets Graphics to 100%
+  in Settings.
 
 ### D2 (ROB-682). The landscape for every device
 
