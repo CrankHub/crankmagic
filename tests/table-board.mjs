@@ -389,7 +389,7 @@ try {
   await active.page.locator(".cm-board-mat").click({position: {x: 3, y: 3}});
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
   ok(true, "a press outside it, on the mat, closes it");
-  await active.page.click(".cm-board-band [data-action=board-history]");
+  await utility(active.page,"board-history");
   await active.page.locator("#cm-board-history").waitFor();
   await active.page.mouse.click(Math.round((await active.page.viewportSize()).width / 2), Math.round((await active.page.viewportSize()).height / 2));
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
@@ -1486,7 +1486,9 @@ try {
     return {hist: hist.length, histSame: hist.every((g) => g && g === hist[0]), histText: histGlyphs.map(([, t]) => t).join(""),
       coach: coachEls.length, coachSame: coachEls.every((el) => svg(el) && svg(el) === svg(coachEls[0])), differ: hist[0] !== svg(coachEls[0]), star: document.getElementById("cm-board").innerHTML.includes("✦") || document.getElementById("cm-dialog").innerHTML.includes("✦")};
   }, histGlyphs);
-  ok(glyphs.hist >= 2 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `the strip's History ▾ and the band's button open the history from the same clock (${glyphs.hist} places), not ☰ or ⌕`);
+  /* The History box has no clock now (Rob, 2026-12-23: "remove the 'History' header and icon"); History opens from the Table menu,
+     and any clock still offered for it is the same one, never ☰ or ⌕. */
+  ok(await rob.page.locator(".cm-board-band [data-action=board-history]").count() === 0 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `no clock in the History box, and History's clock, wherever offered (${glyphs.hist} places), is one glyph, not ☰ or ⌕`);
   ok(glyphs.coach >= 2 && glyphs.coachSame && glyphs.differ && !glyphs.star, `the icon-bearing Coach controls share their own glyph (${glyphs.coach} places), and ✦ is nowhere on the board: ${JSON.stringify(glyphs)}`);
   await rob.page.click("#cm-dialog .cm-dialog-close");
   await chooseView(rob.page,"full"); await fullTools(rob.page);
@@ -1898,6 +1900,8 @@ async function utility(page, action, section = "general") {
       const run = __cm.actions['board-history'];
       __cm.actions['board-history'] = (...args) => {globalThis.__uatHistoryCalls++; return run(...args);};
     });
+    /* History is in the Table menu since the History box lost its clock (Rob, 2026-12-23). */
+    if (action === 'board-history' && !await page.locator('#cm-board [data-action="board-history"]:visible').count()) await page.locator('[data-action=board-table-menu]').click();
     await page.locator('#cm-board [data-action="'+action+'"]:visible').first().click();
     if (action === 'board-history') await page.evaluate(() => {
       const h = document.getElementById('cm-board-history');
