@@ -2098,6 +2098,10 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 /* A line wraps in a narrow box rather than running out of sight past its edge (a card named at its end stays readable, a11y-board). */
 #matrix-v2 #cm-board .cm-history-box .cm-history-whole li{white-space:normal;width:auto;min-width:0}
 #matrix-v2 #cm-board .cm-history-box .cm-history-whole li span:first-child{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* The newest lines stop short of AA (ROB-674): AA stands over the box's top right corner, where a line's turn (T10) is, and a
+   turn half under it read at 1.3:1 (a11y-board) once the mat's box was a few pixels wider. A corner of AA's size is kept
+   clear at the head of the list; it scrolls away with the lines. */
+#matrix-v2 #cm-board .cm-history-box .cm-history-whole::before{content:"";float:right;width:28px;height:20px}
 #matrix-v2 .cm-board .cm-history-size{position:absolute;top:4px;right:4px;z-index:2}
 #matrix-v2 .cm-board .cm-history-aa{display:inline-flex;align-items:baseline;justify-content:center;gap:1px;min-width:28px;height:24px;padding:0 5px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-panel);color:var(--color-muted);font:inherit;font-size:15px;font-weight:700;line-height:1;cursor:pointer}
 #matrix-v2 .cm-board .cm-history-aa .cm-history-a-small{font-size:8px}
