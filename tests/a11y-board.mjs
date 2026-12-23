@@ -313,8 +313,18 @@ async function wordsContrast(page, scope, label = "") {
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       if (!n.textContent.trim() || measured.has(n)) continue;
+      /* clipped as a measured word is, by the ancestors that clip it: a line scrolled out of its box (History's) lies nowhere on the screen */
+      let clip = {l: 0, t: 0, r: vw, b: vh};
+      for (let e = n.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        if (s.overflowX !== "visible" || s.overflowY !== "visible" || s.clipPath !== "none") {const c = e.getBoundingClientRect(); clip = {l: Math.max(clip.l, c.left), t: Math.max(clip.t, c.top), r: Math.min(clip.r, c.right), b: Math.min(clip.b, c.bottom)};}
+        if (s.position === "fixed") break;
+      }
       const r = document.createRange(); r.selectNodeContents(n);
-      for (const b of r.getClientRects()) if (b.width >= 1 && b.height >= 1 && b.right > 0 && b.bottom > 0 && b.left < vw && b.top < vh) others.push([Math.floor(b.left - 1), Math.floor(b.top - 1), Math.ceil(b.right + 1), Math.ceil(b.bottom + 1)]);
+      for (const b of r.getClientRects()) {
+        const x = {l: Math.max(clip.l, b.left - 1), t: Math.max(clip.t, b.top - 1), r: Math.min(clip.r, b.right + 1), b: Math.min(clip.b, b.bottom + 1)};
+        if (b.width >= 1 && b.height >= 1 && x.r - x.l >= 1 && x.b - x.t >= 1) others.push([Math.floor(x.l), Math.floor(x.t), Math.ceil(x.r), Math.ceil(x.b)]);
+      }
     }
     /* the pictures drawn in currentColor (an icon beside the words) go with the words when they are hidden: their boxes too */
     for (const svg of document.querySelectorAll("svg")) {const b = svg.getBoundingClientRect(); if (b.width && b.height && b.right > 0 && b.bottom > 0 && b.left < vw && b.top < vh) others.push([Math.floor(b.left - 1), Math.floor(b.top - 1), Math.ceil(b.right + 1), Math.ceil(b.bottom + 1)]);}
@@ -715,7 +725,7 @@ try {
     await rest(page);
     for (const [sel, what] of [[".cm-stage-top [data-action=board-profile]", "the profile button"], ["[data-action=board-camera]", "the camera button"], [".cm-board-tile-main", "a seat's tile"],
       [".cm-stage-top .cm-vitals", "the vitals pill in the header"], [".cm-stage-hand .cm-bcard", "a card in the hand"], [".cm-stage-hand-label", "the hand's tab (Your hand)"], ["[data-drag=zones]", "a board's zone divider"],
-      [".cm-board-band [data-action=board-history]", "the history band's clock"], [".cm-stage-lifetoggle", "the life totals toggle"]]) await readRing(page, sel, `${t}: ${what}`);
+      [".cm-board-band .cm-history-aa", "the History box's text size (AA)"], [".cm-stage-lifetoggle", "the life totals toggle"]]) await readRing(page, sel, `${t}: ${what}`);
     await view(page, "table");
     for (const [sel, what] of [[".cm-stage-max", "Max (Table)"], ["[data-drag=zones]", "a board's zone divider"], [".cm-stage-hand-label", "the hand's tab (Your hand)"]]) await readRing(page, sel, `${t}: ${what}`);
     /* Card size belongs to Camera (Cards, and 3D's hand size beside it): their focus rings. */

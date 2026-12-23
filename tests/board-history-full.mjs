@@ -183,7 +183,10 @@ try {
     eq((await cast.innerText()).replace(/\s+/g, " ").trim().replace(/ T\d+$/, ""), /^(Rob|Friend|AI 2|AI 3) cast Lightning Bolt targeting Grizzly Bears$/.exec((await cast.innerText()).replace(/\s+/g, " ").trim().replace(/ T\d+$/, ""))?.[0] ?? "(no match)", `${mode}: and still reads as the sentence it was`);
 
     /* ---- 5. the History menu: the same list, asking the same way ---- */
-    await page.evaluate(() => document.querySelector("[data-action=board-history]").click());
+    /* From the Table menu: the History box's clock is gone (Rob, 2026-12-23: "remove the 'History' header and icon"). */
+    await page.evaluate(() => document.querySelector("[data-action=board-table-menu]").click());
+    await page.waitForTimeout(150);
+    await page.evaluate(() => document.querySelector("#cm-table-menu [data-action=board-history]").click());
     await page.waitForTimeout(500);
     const menu = page.locator("#cm-board-history .cm-history-list");
     ok(await menu.count() === 1, `${mode}: the History menu opens`);
