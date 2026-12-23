@@ -68,6 +68,24 @@ caster (`passAfterCast`) still fired after an activation backed out, so the game
 Proof: `node tests/room-step-back.mjs`, `node tests/board-step-back.mjs`; deliberate breaks:
 `python game/tools/batch/breaks.py game/tools/batch/breaks-step-back.py` and `breaks-board-step-back.py`.
 
+## Cancel on the legend rule goes back to the choice that made the copy (Rob, 2026-12-17)
+
+New tables launch with `answerBack: true`, kept in the match pod; older matches keep the legend rule uncancelable
+(CR 704.5j) and replay as they did. When a person answers a question inside their own spell or ability as it resolves
+(Inalla's "pay {1}?"), the room keeps a private copy of the game as it was asked; later answers in the same resolution (how
+to pay it) keep the first copy. When the legend rule then asks that same person which legend to keep, its decision carries
+`cancel: {way: "rewind", to}`, `to` being the earlier question's title. Other seats never receive it or the copy.
+
+The board shows "Cancel goes back to “<to>”, so you can choose again." above the choices, and Cancel sends
+`{type: "cancel", choiceId}` at once, with no Resume step. The game returns to the copy, the same question is asked again,
+and every seat's history reads "<name> went back to <to> · the legend rule did not apply". The window closes on any event
+other than mana paid, a token created (from no zone onto the battlefield) and the spell or ability finishing; on randomness
+or any change to a library or hand; and on any other answer or action. Without a way back, the decision's `cancel` stays
+`{way: null, why}`. The cancel is on the tape (`{kind: "cancel"}`), so a replay goes back where the game did.
+
+Proof: `node tests/room-answer-back.mjs`, `node tests/board-answer-back.mjs`; deliberate breaks:
+`python game/tools/batch/breaks.py game/tools/batch/breaks-answer-back.py` and `breaks-board-answer-back.py`.
+
 ## Prepared spell offers (CH-55)
 
 An inset spell is a separate Sorcery or Instant copy in public exile. Its cast option carries `preparedFrom`, the
