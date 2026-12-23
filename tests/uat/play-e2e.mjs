@@ -129,13 +129,15 @@ const browser = await launchBrowser(playwright);
 const errors = [];
 const shot = async (page, name) => {if (SHOTS) await page.screenshot({path: path.join(SHOTS, `play-${name}.png`)});};
 const until = async (what, fn, timeout = 30000, every = 500) => {const end = Date.now() + timeout; for (;;) {const v = await fn(); if (v) return v; if (Date.now() > end) throw Error(`timed out waiting for ${what}`); await new Promise((r) => setTimeout(r, every));}};
-/* A POLL OF THE API, ONCE EVERY 1.5 SECONDS (ROB-658, ROB-663). The walk reads the API as the host, from the host's page,
+/* A POLL OF THE API, ONCE EVERY 2.5 SECONDS (ROB-658, ROB-663, ROB-677). The walk reads the API as the host, from the host's page,
    and that page reads the table every 2 s itself (crankmagic-table.js, POLL_MS): both count against the person's rate limit,
    120 a minute (LIMIT_PERSON, tools/release-pages.mjs). Polled every half second, the walk alone spent the whole minute, so
    any wait past about 48 s -- a slow alarm on a loaded machine -- was refused (429) from then on: the phase poll never saw
    "playing", the host's page drew no lobby and so no Start, a record read came back without its record. At 1.5 s the walk
-   spends 40 a minute, the page 30. */
-const API_EVERY = 1500;
+   spent 40 a minute, the page 30, and the walk's busiest minute -- a reload, a restore, a second table, a shared deck --
+   measured 128 replies with the page asking each card name once a session (ROB-677): over the 120. At 2.5 s the walk
+   spends 24 a minute; every check is the same, and each wait is at most a second longer. */
+const API_EVERY = 2500;
 
 try {
   const context = await browser.newContext({viewport: {width: 1400, height: 900}, acceptDownloads: true});

@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 759 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 760 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -983,6 +983,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `cloud-sync` — `tests/cloud-sync.mjs`
 - `commander-legality` — `tests/commander-legality.mjs`
 - `cloud-worker` — `tests/cloud-worker.mjs`
+- `cloud-pictures` — `tests/cloud-pictures.mjs` (ROB-670: the Worker's `/pictures/` -- only Scryfall's card pictures, by printing id or exact name, asked of Scryfall with its retries and kept in Cloudflare's cache; no sign-in, no API rate limit spent)
 - `compliance-report` — `tests/compliance-report.mjs`
 - `collection-exchange` — `tests/collection-exchange.mjs`
 - `collection-group-rows` — `tests/collection-group-rows.mjs`
@@ -1238,6 +1239,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `room-optional-count-targets` — `tests/room-optional-count-targets.mjs` (ROB-204: the room takes an "up to one" and an "any number" target answer with one, several or none chosen, refuses past the most, and plays on)
 - `room-mdfc-land-play` — `tests/room-mdfc-land-play.mjs` (ROB-343: a person plays Fell Mire's land face in an actual room, answers pay or decline, reloads at the question, and the tape replays)
 - `room-g1-terms` — `tests/room-g1-terms.mjs`
+- `game-export` — `tests/game-export.mjs` (the owner's export of every game that ended in a window, and the deck-tuning report built from it: ROB-668)
 - `game-table` — `tests/game-table.mjs`
 - `lounge-registry` — `tests/lounge-registry.mjs` (the Pre-lobby's lists: `live` and `mine` from the registry object, private tables kept to their seats, the organizer and the owner; the new create fields; `users/search`; `ai-seat`'s levels; no address anywhere)
 - `lounge-lobby` — `tests/lounge-lobby.mjs` (the Lobby's seat operations, an AI seat's mat chosen for it, AI decks by anyone seated, requests to join seen by the organizer alone, quit, the log)
@@ -1309,7 +1311,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-elked-why` — `tests/board-elked-why.mjs` (ROB-330, ROB-331: a permanent that lost its abilities says why it offers nothing, in its label and its menu, in Table, Focus and 3D)
 - `board-oko-elk-art` — `tests/board-oko-elk-art.mjs` (ROB-329: a permanent that looks like an Elk is drawn from the Elk token in Table, Focus and 3D, in its hover and pop-up, with its own name, the original one press away, and an ordinary card never changes)
 - `board-token-art` — `tests/board-token-art.mjs` (ROB-542: each token drawn from the printing the view names, on the image host (ROB-660), a two-sided token's face, a token no Scryfall token is by name, in Table, Focus and 3D; SHOTS=<folder> photographs them with real pictures)
-- `board-card-art` — `tests/board-card-art.mjs` (ROB-660: a card with no catalog record drawn from its picture on Scryfall's image host (data/card-art.json), never the API; a double-faced card's back; a picture that fails asked for again, then at the API, then the card's frame; in Table, Focus and 3D)
+- `board-card-art` — `tests/board-card-art.mjs` (ROB-660, ROB-670: a card with no catalog record drawn from its picture on Scryfall's image host (data/card-art.json), never the API; a double-faced card's back; a picture that fails asked for again for about three minutes at each address it has, its frame showing meanwhile; with a Worker, every picture from this site's `/pictures/`; a connection that fails every picture for fifteen seconds still draws them; in Table, Focus and 3D)
 - `board-module-fills` — `tests/board-module-fills.mjs` (ROB-206, Luke's playtest of 2026-10-28: a drawer module given more height lets History and Chat use it, step by step, and the drawer's width reaches every module at once)
 - `board-actions-one-scroll` — `tests/board-actions-one-scroll.mjs` (ROB-201, Luke's playtest of 2026-10-28: in the Actions pane the drawer is the one scroll region for every kind of question, a taller window shows more, and the answering row stays in view)
 - `board-mandatory-popup` — `tests/board-mandatory-popup.mjs` (ROB-208, Luke's playtest of 2026-10-28: what the player must resolve (a target, a search, a modal choice, a cost, a scry) pops up front and center with the Actions pane open or shut, a priority offer and the combat declarations stay in the pane, the pop-up steps aside for held-up plays and keeps its answering row in view)
@@ -1761,7 +1763,6 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 - `lock-feedback` — `tests/lock-feedback.mjs`
 
 - `table-setup` — `tests/table-setup.mjs`
-- `house-decks` — `tests/house-decks.mjs` (the six house decks the AI seats choose among: 100 cards, singleton, inside the commander's colors, every card one the table plays, and each in a clean seeded game)
 
 - `board-result-bridge` — `tests/board-result-bridge.mjs`
 

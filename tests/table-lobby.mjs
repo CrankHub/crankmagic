@@ -39,8 +39,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The New from Wizards release the lobby offers: its size follows data/precons-latest.json, which each data refresh moves. */
 const LATEST = JSON.parse(readFileSync(path.join(ROOT, "data", "precons-latest.json"), "utf8"));
 const LATEST_COUNT = LATEST.decks.length;
-/* The house decks (ROB-666): six of Rob's designs the AI seats choose among beside the precons. */
-const HOUSE = JSON.parse(readFileSync(path.join(ROOT, "data", "ai-players", "house-decks.json"), "utf8"));
 /* The newest release's precons, listed first and open in Choose a deck; every other precon is folded away below them. */
 const NEWEST = "[data-precon-group=latest]";
 /* The newest release the table can play: every card of every deck has a definition (tableCards). A new release is
@@ -188,15 +186,13 @@ async function answer(route, email) {
 const STAGING_PAGE = build({source: worktreeSource(), profileName: "cloud-staging"}).built.get("index.html").toString("utf8");
 const html = (play) => play ? STAGING_PAGE : readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", `<meta name="crankmagic-accounts" content="on"></head>`);
 const {browser, base, stub, close} = await openBrowser({name: "table-lobby", flag: "GEOMETRY_REQUIRED"});
-/* `house: false` serves the house decks (data/ai-players/house-decks.json, ROB-666) empty, so an AI seat at that person's
-   tables draws from the precons alone, as before them: this server lacks Sol Ring, which every precon plays, so such a seat
-   is left for the host to choose, as the walks below expect. Nina's walk keeps the house decks and proves them. */
-async function person(email, viewport, {play = true, library = true, house = true} = {}) {
+/* An AI seat draws from the precons alone (ROB-669): where this server lacks Sol Ring, which every precon plays, such a seat
+   is left for the host to choose, as the walks below expect. */
+async function person(email, viewport, {play = true, library = true} = {}) {
   const context = await browser.newContext({viewport, serviceWorkers: "block"});
   const page = await context.newPage();
   await page.addInitScript(() => (globalThis.CrankFeatures ||= []).push(C => {globalThis.__tableC=C;}));
   if (stub) await stub(page);
-  if (!house) await page.route(/\/data\/ai-players\/house-decks\.json/, (r) => r.fulfill({contentType: "application/json", body: JSON.stringify({...HOUSE, decks: [], count: 0})}));
   if (library) await loadLiveState(page, base);   /* a real library to bring decks from, restored before the account is on */
   await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html; charset=utf-8", body: html(play)}));
   /* The app at "/", where an invitation's link comes back to (cloud/worker.mjs, joinLocation). */
@@ -224,7 +220,7 @@ try {
     await context.close();
   }
 
-  const rob = await person("rob@example.com", {width: 1400, height: 900}, {house: false});
+  const rob = await person("rob@example.com", {width: 1400, height: 900});
   const maya = await person("maya@example.com", {width: 390, height: 844});
 
   /* THE NEW GAME POP-UP (Rob, 2026-10-28), driven by its own controls: it replaced the New table page. */
@@ -557,13 +553,11 @@ try {
     await nina.page.locator("#cm-dialog .cm-table-deck-empty").waitFor({timeout: 15000});
     ok(/without adding anything/.test(await pageText(nina.page, "#cm-dialog .cm-table-deck-empty")), "a new player is directed to the precons, without restoring anyone's library");
     await nina.page.waitForFunction(n=>document.querySelectorAll('[data-precon-group=latest] [data-action=table-use-precon]:enabled').length===n,PLAYABLE.decks.length);
-    /* THE HOUSE DECKS (ROB-666): with nothing in her library, all six are offered under their own heading, each playable here,
-       and her table's AI seat was given one of them, named as a house deck. */
-    await nina.page.waitForFunction(n=>document.querySelectorAll('[data-precon-group=house] [data-action=table-use-precon]:enabled').length===n,HOUSE.decks.length);
-    eq(await nina.page.locator('[data-precon-group=house] [data-action=table-use-precon] strong').allTextContents(),HOUSE.decks.map(d=>d.name),"with an empty library, Choose a deck offers all six house decks, each playable at this table");
-    eq((await pageText(nina.page,'section[aria-label="House decks"] h3')).trim(),'House decks','under their own heading, apart from her decks and the precons');
-    const aiDeck=deckBodies.slice(ninaFrom).find(b=>b.seatId===1);
-    ok(aiDeck&&HOUSE.decks.some(d=>aiDeck.deck.name===`${d.name} (house deck)`&&aiDeck.deck.bracket===d.bracket),`her table's AI seat was given a house deck, named as one, with its bracket (${aiDeck&&aiDeck.deck.name})`);
+    /* ONLY THE PRECONS (ROB-669): her table's AI seat was given a precon, sent as one, and Choose a deck lists the precons
+       and nothing else of CrankMagic's own. */
+    const aiDeck=deckBodies.slice(ninaFrom).find(b=>b.seatId===1), preconNamed=new Set(JSON.parse(readFileSync(path.join(ROOT,"data","precons.json"),"utf8")).decks.map(d=>d.name));
+    ok(aiDeck&&preconNamed.has(aiDeck.deck.name)&&Object.keys(aiDeck.deck).sort().join()==="cards,commander,name",`her table's AI seat was given a precon (${aiDeck&&aiDeck.deck.name})`);
+    eq(await nina.page.$$eval('#cm-dialog [data-precon-group]',els=>els.map(el=>el.dataset.preconGroup)),['latest','older'],'Choose a deck lists the newest precons and every other one, and no house decks');
     eq(await nina.page.locator('.cm-table-precon-older summary').count(),1,'every other precon loaded is listed too, folded away under its own heading');
     eq(await nina.page.locator('[data-action=table-use-shared-deck]').count(),0,"and to none of Rob's decks: nothing of his is shared with her");
     eq(await nina.page.locator('[data-action=table-use-deck]').count(),0,"the tester starts with no personal decks");
@@ -602,7 +596,7 @@ try {
     const refused = new Map(listed.map((d, i) => [d.id, [...named[i].commander, ...named[i].cards].filter((n) => n === REFUSED).length]));
     const playableIds = listed.filter((d) => refused.get(d.id) === 0).map((d) => d.id), learning = listed.find((d) => refused.get(d.id) > 0);
     ok(playableIds.length >= 2 && learning, `the library has decks the table plays whole (${playableIds.length}) and one it does not (${learning && learning.name})`);
-    const olu = await person("olu@example.com", {width: 1400, height: 900}, {house: false});
+    const olu = await person("olu@example.com", {width: 1400, height: 900});
     const asked = [];
     olu.page.on("request", (r) => {if (/\/api\/tables\/known$/.test(new URL(r.url()).pathname)) asked.push(r.method());});
     await olu.page.goto(`${base}/index.html#decks`);
