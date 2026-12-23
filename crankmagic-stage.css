@@ -1508,6 +1508,9 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 /* What the table waits on, in the ribbon: small, muted, never wider than the room it has. */
 #matrix-v2 .cm-board .cm-stage-top>.cm-board-waiting{flex:0 1 auto;min-width:0;max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(12px*var(--hud-scale,1));color:var(--color-muted)}
 #matrix-v2 .cm-board .cm-stage-life-prio.is-off{visibility:hidden}
+/* No dot by the name (Rob, 2026-12-23: "remove the blue dot ... next to my name in the scorecard"): who holds priority is still
+   said to a screen reader, by the mark's own name, and takes no room. */
+#matrix-v2 .cm-board .cm-stage-life-prio{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);box-shadow:none}
 #matrix-v2 .cm-board .cm-stage-caption>.cm-stage-turnrow{overflow:visible}
 
 /* THE HISTORY SCROLLS SIDEWAYS (Rob, 2026-10-27: "scroll left/right in the history to see the full text on each line instead of lines cut off with an ..."): a line is never cut with an ellipsis; the list scrolls, and the line takes its full width. */
@@ -1930,6 +1933,10 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 @media(max-width:500px){#matrix-v2 .cm-board #cm-decision-slot.cm-required-popup>#cm-board-decision{padding:14px}#matrix-v2 .cm-board .cm-choice-flow .cm-flow-card{width:72px;height:100px}}
 
 .cm-flow-inspect{display:block;margin:0 auto 16px;padding:0;border:0;background:none;cursor:zoom-in}.cm-flow-inspect .cm-flow-card{margin:0}
+/* The pop-up's card name: the heading itself, hovered for the picture and pressed for the card. */
+#matrix-v2 .cm-board .cm-choice-flow h2 .cm-flow-name{display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;line-height:inherit;text-decoration:underline dotted var(--color-line-strong);text-underline-offset:4px;cursor:zoom-in}
+#matrix-v2 .cm-board .cm-choice-flow h2 .cm-flow-name:hover{text-decoration-color:currentColor}
+#matrix-v2 .cm-board .cm-choice-flow h2 .cm-flow-name:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
 .cm-required-popup .cm-r4-combat{position:static;min-width:0;max-width:100%;margin-bottom:12px}
 
 #matrix-v2 .cm-board #cm-decision-slot.cm-required-popup #cm-board-decision>.cm-board-options{flex:1 1 auto;max-height:45dvh;margin-inline:-3px;overflow:auto;overscroll-behavior:contain;min-height:0}
@@ -2065,6 +2072,44 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-required-popup.is-paused h2{font-size:1em;margin:0 0 6px}
 #matrix-v2 .cm-board .cm-required-popup.is-paused .cm-board-cancel-why{margin:0 0 8px}
 @media(max-width:500px){#matrix-v2 .cm-board .cm-required-popup.is-paused{left:16px!important;right:16px!important;width:auto!important}}
+/* Replacing a source's mana (crankmagic-board.js, swapBar): one line where the pass stands at the top of the table -- the source
+   being replaced, the pool as it fills, Cast <card>, an X. On a phone it docks at the foot of the screen. */
+#matrix-v2 .cm-board .cm-mana-swap{gap:var(--space-3)}
+#matrix-v2 .cm-board .cm-mana-swap-what{display:inline-flex;align-items:center;gap:6px;padding-right:var(--space-3);border-right:1px solid var(--color-line);color:var(--color-muted);font-size:var(--text-small);font-weight:700}
+#matrix-v2 .cm-board .cm-mana-swap-what .cm-swap-icon{width:16px;height:16px;color:var(--color-aether)}
+#matrix-v2 .cm-board .cm-mana-swap-pool{display:inline-flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;min-width:76px;min-height:32px;padding:0 10px;border:1px solid var(--color-aether);border-radius:var(--radius-pill)}
+#matrix-v2 .cm-board .cm-mana-swap-pool.is-empty{border-style:dashed;border-color:var(--color-line-strong);color:var(--color-faint);font-size:var(--text-small)}
+#matrix-v2 .cm-board .cm-mana-swap-x{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--radius-pill);background:none;color:var(--color-muted);font-size:15px;line-height:1;cursor:pointer}
+#matrix-v2 .cm-board .cm-mana-swap-x:hover{background:var(--color-hover);color:var(--color-ink)}
+#matrix-v2 .cm-board .cm-mana-swap-x:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone{position:fixed;left:8px;right:8px;top:auto;bottom:8px;z-index:60;justify-content:space-between;transform:none}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone .v-button{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* The confirm screen's source row ends in Replace: one press, on the row's own line. */
+#matrix-v2 .cm-board .cm-choice-review li.cm-flow-swappable{padding-right:6px}
+#matrix-v2 .cm-board .cm-flow-swap{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:32px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--color-muted);font:inherit;font-size:var(--text-small);font-weight:700;cursor:pointer}
+#matrix-v2 .cm-board .cm-flow-swap .cm-swap-icon{width:14px;height:14px}
+#matrix-v2 .cm-board li.cm-flow-swappable:hover .cm-flow-swap,#matrix-v2 .cm-board .cm-flow-swap:hover{border-color:var(--color-line-strong);background:var(--color-hover);color:var(--color-ink)}
+#matrix-v2 .cm-board .cm-flow-swap:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
+
+/* THE HISTORY BOX, one in Focus's mat and 3D's drawer (crankmagic-board.js, historyBand): no heading, the lines from its top left
+   corner with the same padding all around, newest first, at the size AA sets (--history-text); AA in the corner, over the lines. */
+#matrix-v2 .cm-board .cm-board-band.cm-history-box{position:relative;gap:0;padding:8px}
+#matrix-v2 #cm-board .cm-history-box .cm-history-whole,#matrix-v2 #cm-board .cm-history-box .cm-history-whole li{font-size:var(--history-text,13px);line-height:1.3}
+/* A line wraps in a narrow box rather than running out of sight past its edge (a card named at its end stays readable, a11y-board). */
+#matrix-v2 #cm-board .cm-history-box .cm-history-whole li{white-space:normal;width:auto;min-width:0}
+#matrix-v2 #cm-board .cm-history-box .cm-history-whole li span:first-child{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#matrix-v2 .cm-board .cm-history-size{position:absolute;top:4px;right:4px;z-index:2}
+#matrix-v2 .cm-board .cm-history-aa{display:inline-flex;align-items:baseline;justify-content:center;gap:1px;min-width:28px;height:24px;padding:0 5px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-panel);color:var(--color-muted);font:inherit;font-size:15px;font-weight:700;line-height:1;cursor:pointer}
+#matrix-v2 .cm-board .cm-history-aa .cm-history-a-small{font-size:8px}
+#matrix-v2 .cm-board .cm-history-aa:hover,#matrix-v2 .cm-board .cm-history-aa[aria-expanded=true]{color:var(--color-ink);border-color:var(--color-line-strong)}
+#matrix-v2 .cm-board .cm-history-size-pop{position:fixed;box-sizing:border-box;z-index:70;display:flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-panel);box-shadow:var(--shadow-pop);color:var(--color-ink);font-weight:700;line-height:1;white-space:nowrap}
+/* Small (Rob, 2026-12-23: "That slider bar is way too big"): a short track, the pop-up only as large as its two A's and it. */
+#matrix-v2 .cm-board .cm-history-size-pop input{flex:1 1 auto;width:0;min-width:40px;height:14px;margin:0}
+#matrix-v2 .cm-board .cm-history-size-pop .cm-history-a-small{font-size:8px}
+#matrix-v2 .cm-board .cm-history-size-pop .cm-history-a-big{font-size:14px}
+/* NO HEADERS ON THE MAT'S SECTIONS (Rob, 2026-12-23: "I don't want headers on sections of the mat"): Creatures, Artifacts &
+   enchantments, Lands -- in every view. Still headings to a screen reader, taking no room. */
+#matrix-v2 .cm-board .cm-board-group>h3,#matrix-v2 .cm-board .cm-mat-label{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 
 /* AN EMBLEM (CR 114; ROB-192): a tile in its owner's command zone that says what it is and what it does -- no card, no picture. */
 .cm-bcard.cm-bcard-emblem{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:4px 3px 18px;text-align:center;overflow:hidden;
@@ -2105,3 +2150,13 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
    crown hangs in the name's own left padding, out of the line, so the name keeps its lines and its height. */
 #matrix-v2 .cm-board .cm-mat-name:has(>.cm-monarch){position:relative}
 #matrix-v2 .cm-board .cm-mat-name>.cm-monarch{position:absolute;left:-3px;top:calc(8px + .15em);margin:0;font-size:.9em}
+
+/* ON A LANDSCAPE (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface screenwide"). The stage's region says which
+   landscape it lies on (data-land, crankmagic-stage.js); every rule of it is under that attribute, so a room is drawn as
+   it always was. No table edge and no panel: past the land's far edge is the haze it fades into, and a board is a light
+   shade with a thin line around it, the grass showing through. */
+/* Grass is lighter than any table and it moves: the scrim every word on a board stands on is deeper here (80% black in a
+   room), so the red of a life total in danger keeps 4.5:1 over the palest flower. */
+.cm-stage-region[data-land]{--land-haze:rgb(168 196 189);--mat-scrim:rgb(0 0 0 / .9);background:var(--land-haze)}
+#matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-front>.cm-mat,
+#matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-mini>.cm-mat{background:rgb(8 22 12 / .22)!important;outline:1.5px solid rgb(255 255 255 / .28);outline-offset:-1px;border-radius:18px}

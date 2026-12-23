@@ -118,6 +118,8 @@ globalThis.CrankBoard = Object.seal({
      proper iconography and sizing for moderately minimalistic arrows"). Down is open; shut turns it to point right. */
   const CHEV_PATH = (d) => `<svg class="cm-icon cm-chev" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const CHEV_DOWN = CHEV_PATH("M4 6l4 4 4-4"), CHEV_LEFT = CHEV_PATH("M10 4L6 8l4 4");
+  /* Two arrows passing: one thing for another (Replace, on a mana source). */
+  const SWAP_ICON = `<svg class="cm-icon cm-swap-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const chevToggle = (shut, action, label) => ib(CHEV_DOWN, action, label, {}, {cls: `compact cm-chev-toggle${shut ? " is-shut" : ""}`, pressed: !shut});
   const COACH = `<svg class="cm-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2.25h10A1.75 1.75 0 0 1 14.75 4v5.75A1.75 1.75 0 0 1 13 11.5H7.25L4 14.25V11.5H3A1.75 1.75 0 0 1 1.25 9.75V4A1.75 1.75 0 0 1 3 2.25z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.3 9.9l4.9-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M10.5 3l.56 1.43 1.53.09-1.19.97.39 1.49-1.29-.83-1.29.83.39-1.49-1.19-.97 1.53-.09z" fill="currentColor"/></svg>`;
 
@@ -144,6 +146,14 @@ globalThis.CrankBoard = Object.seal({
   try {lifeShut = localStorage.getItem("cm-board-life-shut") === "1";} catch {/* the list stays open for this page only */}
   let actionCard = null, draftRevision = null;
   let choiceFlow = null, flowPaused = false, popupDrawers = null, flowFrom = null;
+  /* REPLACING ONE SOURCE'S MANA (Rob, 2026-12-21: "I want to be able to click that swamp in the confirm screen, press replace.
+     Then on my battlefield, tap the basic mana, then tap the signet"). `lastFlow` is the last cast or activation this board sent
+     from priority, and its picks (modes, targets), so a payment question the room asks after it can be backed out of and taken
+     again. `manaSwap`, while the player taps the mana they want instead, is what to take again on Cast: {cardId, act, selections,
+     match, name, source, mana}. */
+  let lastFlow=null, manaSwap=null;
+  /* A swap ends (cast, canceled, another card begun): the Actions drawer Replace tucked away comes back. */
+  const endSwap = () => {if(manaSwap?.railWas)stageRail=true;manaSwap=null;};
   const flowContext = () => ({match:view.matchId,revision:view.revision,seat:view.seat,choice:view.decision.id});
   const decisionPopup = () => !!view?.decision && view.status!=="finished" && !view.spectator && (choiceFlow !== null || actionCard !== null || !['priority','draw'].includes(view.decision.kind));
   const pathOptions = options => options.map(o => {
@@ -164,6 +174,7 @@ globalThis.CrankBoard = Object.seal({
     if(!d || sending || d.kind!=='priority')return;
     const options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
     if(!options.length)return;
+    if(manaSwap && cardId!==manaSwap.cardId)endSwap();
     flowFrom=C.focusKey(from || document.activeElement);actionCard=cardId;draftRevision=view.revision;picked=[];flowPaused=false;alsoOpen=false;
     choiceFlow=CrankChoiceFlow.create(pathOptions(options),flowContext());
     showing=null;held=null;peek(null);draw();
@@ -175,6 +186,9 @@ globalThis.CrankBoard = Object.seal({
      your own spell or ability that led to it (`cancel.way` "rewind", `cancel.to` the question in its words). Said above the
      choices, so Cancel is not read as keeping neither legend. */
   const rewindNote = d => d.cancel?.way==='rewind' ? `<p class="cm-muted cm-board-rewind">Cancel goes back to “${e(d.cancel.to || 'your choice')}”, so you can choose again.</p>` : "";
+  /* The pop-up's card is its name (Rob, 2026-12-23: "Show the picture of the card as a pop-up when I hover on the card's name in
+     that window. Remove that space"): a hover shows the picture large (peek), a press opens the card; no picture slot between the
+     name and the choices, so the gap above them is the gap below. */
   function flowDecision(d) {
     /* CANCELED, AND WAITING ON THE PLAYER'S WORD (ROB-205; Rob, 2026-11-19: "The Resume pop-up would be ok if it included 'Confirm
        Cancel' button that canceled out of that loop entirely"). The room says how this question may be canceled (game/room/room.mjs,
@@ -197,16 +211,57 @@ globalThis.CrankBoard = Object.seal({
     const choices=rest.length && lands.length ? `${renderChoices(rest)}<details class="cm-flow-lands cm-board-lands-group" data-lands-for="${e(d.id)}"${landsOpen===view.decision.id?' open':''}><summary>Lands ${lands.length}</summary>${renderChoices(lands)}</details>` : renderChoices(step.choices);
     const review=step.trail.filter(n=>!['source','action','count'].includes(n.kind) && !(n.key==='payment-method' && !n.value.length));
     const reviewRows=[];
+    /* A source's row on the confirm screen ends in Replace (swapSpell): that mana is not spent, and the player taps what they
+       want instead (manaSwap). Only where the cast can be taken again: not yet sent, or the room's own payment question for it. */
+    const swapKey=`${d.id}:${view.revision}`,swappable=ready && !!swapSpell(d,step);
     for(let i=0;i<review.length;i++){
       const n=review[i];if(n.key==='mana-payment' && n.reviewLabel==='')continue;
       const output=n.kind==='mana-source' && review[i+1]?.key.startsWith('mana-color:') ? review[++i] : null;
-      reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${visual(n)}<span>${n.key==='mana-payment'?'Pay':label(n)}</span>${output?label(output):n.key==='mana-payment'?label({...n,label:n.reviewLabel ?? n.label}):''}</li>`);
+      const inner=`${visual(n)}<span>${n.key==='mana-payment'?'Pay':label(n)}</span>${output?label(output):n.key==='mana-payment'?label({...n,label:n.reviewLabel ?? n.label}):''}`;
+      if(swappable && n.kind==='mana-source'){
+        const what=`${n.label}${output?` ${output.label}`:''}`;
+        reviewRows.push(`<li data-kind="mana-source" class="cm-flow-swappable"${n.automatic?' data-automatic="true"':''}>${inner}<button type="button" class="cm-flow-swap" data-action="board-flow-swap" data-swap-key="${e(swapKey)}" data-source="${e(String(n.value))}" data-mana="${e(output?.label ?? '')}" aria-label="${e(`Replace ${what}: tap other mana instead`)}" title="Tap other mana instead"${sending?' disabled':''}>${SWAP_ICON}<span>Replace</span></button></li>`);
+      }
+      else reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${inner}</li>`);
     }
     const forRun = forRunNote(d) + rewindNote(d);
-    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${e(source?.name || (d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
-      ${source?.name?`<button class="cm-flow-inspect" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" aria-label="Inspect ${e(source.name)}"><img class="cm-flow-card" src="${e(pictureOf(source.name,source))}" alt="" data-fallback-name="${e(source.name)}"></button>`:''}
+    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
       <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+  }
+  /* What a Replace takes again (manaSwap): the cast or activation in front of the player, with its picks -- from priority, the
+     flow's own; for the room's payment question (`choose-cost:<card>` or `choose-cost:<card>:<ability>`, which may be backed out
+     of), the last one this board sent for that card, or the bare card if it was sent before this page loaded. */
+  function swapSpell(d,step=choiceFlow?CrankChoiceFlow.step(choiceFlow):null) {
+    if(!d || !step)return null;
+    if(d.kind==='priority'){
+      const src=step.trail.find(n=>n.kind==='source')?.value ?? actionCard,act=step.trail.find(n=>n.kind==='action')?.value;
+      return src!=null && ['cast','activate'].includes(act) ? {cardId:Number(src),act,selections:choiceFlow.selections.slice()} : null;
+    }
+    if(d.cancel?.way!=='back-out')return null;
+    const [kind,card,ability,...more]=String(d.id).split(':'),cardId=Number(card);
+    if(kind!=='choose-cost' || more.length || !Number.isFinite(cardId) || (ability!==undefined && !/^\d+$/.test(ability)))return null;
+    if(lastFlow?.match===view.matchId && lastFlow.cardId===cardId)return lastFlow;
+    return {cardId,act:ability===undefined?'cast':'activate',selections:[]};
+  }
+  /* A pick's layer, from its flow id (crankmagic-choice-flow.js: ["node", "[key,value]"]): the mana layers are not taken again. */
+  const pickKey = id => {try{return String(JSON.parse(JSON.parse(id)[1])[0]);}catch{return '';}};
+  const symbolsIn = text => e(text).replace(/\{[^}]+\}/g,symbol=>C.mana(symbol));
+  /* While the player taps the mana they want instead (Replace, above): one line where the pass stands at the top of the table
+     (actionBar), since passing now would empty the pool -- the source being replaced, the pool as it fills, Cast <card>, and an X.
+     Symbols first (AGENTS.md); the words stay whole in the names. A floating selection bar, in the manner of Dropbox Dash's and
+     Higgsfield's (the Mobbin references are cited on ROB-672). On a phone it docks at the foot of the screen instead. */
+  function swapBar(where='stage') {
+    const s=manaSwap;
+    if(!s || !view || s.match!==view.matchId || view.spectator || view.status==='finished' || decisionPopup())return '';
+    const mine=view.decision?.kind==='priority',me=players()[view.seat];
+    /* Each color's mana as its symbols, up to six; more is one symbol and its count (a large pool stays one short line). */
+    const pool=(me?.mana || []).filter(m=>m.amount>0).map(m=>{const n=Math.floor(Number(m.amount)) || 0;return n>6 ? `{${m.color}}×${n}` : `{${m.color}}`.repeat(n);}).join('');
+    const verb=s.act==='cast'?'Cast':'Activate',what=`${s.source}${s.mana?` ${s.mana}`:''}`;
+    return `<div class="cm-stage-actions is-live cm-mana-swap${where==='phone'?' is-phone':''}" id="cm-mana-swap" role="group" aria-label="${e(`Replacing ${what} for ${s.name}: tap the mana you want`)}">
+      <span class="cm-mana-swap-what" title="${e(`Replacing ${what}`)}">${SWAP_ICON}<span>${e(s.source)}</span>${s.mana?symbolsIn(s.mana):''}</span>
+      <span class="cm-mana-swap-pool${pool?'':' is-empty'}" role="status" aria-label="${e(pool?`Your pool: ${pool}`:'Your pool is empty: tap mana on your battlefield')}">${pool?symbolsIn(pool):'Tap mana'}</span>
+      ${b(`${verb} ${s.name}`,'board-swap-continue',{},true,{disabled:sending || !mine})}<button type="button" class="cm-mana-swap-x" data-action="board-swap-cancel" aria-label="Cancel replacing" title="Cancel"${sending?' disabled':''}>&#x2715;</button></div>`;
   }
   /* DECLARING ATTACKERS, ONE POP-UP (ROB-545; Rob, 2026-11-24: "combine this screen and the next so that it is a nested outline
      view of each card underneath an expand and collapse header for each of the players. Then ... either me selecting the cards on
@@ -370,6 +425,30 @@ globalThis.CrankBoard = Object.seal({
   const hudSlider = () => `<label class="cm-settings-slider cm-hud-slider">HUD text<input type="range" min="100" max="200" step="1" value="${hudScale()}" data-play-hud aria-label="HUD text size" aria-valuetext="${hudScale()}%"><output>${hudScale()}%</output></label>`;
   function applyHud(host) {if (!host) return; host.style.setProperty('--hud-scale', String(hudScale()/100));host.toggleAttribute('data-hud-large',hudScale()>=150);}
   C.hudTextScale = hudScale;
+  /* THE HISTORY'S TEXT SIZE (Rob, 2026-12-23: "Add a font size slider behind an AA where the first 'A' is a much smaller font than
+     the current (and the minimum value of the slider)"): one size for the History box, in Focus's mat and in 3D's drawer alike, a
+     slider behind AA from 8px -- History's own floor, Rob's word on it (2026-12-23), under the board's 10px -- to 20px. Dragging previews, letting go
+     saves, per device. */
+  const HISTORY_TEXT_KEY = 'cm-board-history-text', HISTORY_TEXT = [8, 20];   /* History's own floor is 8px (Rob, 2026-12-23: "Make the text floor 8px") */
+  let historyTextPreview = null, historyTextOpen = false;
+  const historyText = () => historyTextPreview ?? Math.max(HISTORY_TEXT[0], Math.min(HISTORY_TEXT[1], Number(stored(HISTORY_TEXT_KEY)) || 13));
+  const applyHistoryText = host => host?.style.setProperty('--history-text', `${historyText()}px`);
+  document.addEventListener('input', event => {
+    const el = event.target.closest?.('[data-history-text]'); if (!el) return;
+    historyTextPreview = Math.max(HISTORY_TEXT[0], Math.min(HISTORY_TEXT[1], Number(el.value) || 13));
+    el.setAttribute('aria-valuetext', `${historyTextPreview}px`);
+    for (const other of document.querySelectorAll('[data-history-text]')) if (other !== el) other.value = String(historyTextPreview);
+    applyHistoryText(document.getElementById('cm-board'));
+  });
+  /* A press anywhere else, or Escape, puts the slider away (what it set stays). */
+  const shutHistorySize = () => {historyTextOpen = false; document.getElementById('cm-history-size-pop')?.remove(); for (const aa of document.querySelectorAll('.cm-history-aa[aria-expanded="true"]')) aa.setAttribute('aria-expanded', 'false');};
+  document.addEventListener('pointerdown', event => {if (historyTextOpen && !event.target.closest?.('#cm-history-size-pop, .cm-history-aa')) shutHistorySize();}, true);
+  document.addEventListener('keydown', event => {if (historyTextOpen && event.key === 'Escape' && event.target.closest?.('#cm-history-size-pop')) {const where = historyTextOpen; shutHistorySize(); document.querySelector(`.cm-history-aa[data-history-where="${where}"]`)?.focus({preventScroll:true});}});
+  document.addEventListener('change', event => {
+    const el = event.target.closest?.('[data-history-text]'); if (!el) return;
+    keep(HISTORY_TEXT_KEY, historyText()); historyTextPreview = null;
+    applyHistoryText(document.getElementById('cm-board'));
+  });
   C.hudTextScaleSlider = hudSlider;
   document.addEventListener('input', event => {
     const el = event.target.closest?.('[data-play-hud]'); if (!el) return;
@@ -440,6 +519,9 @@ globalThis.CrankBoard = Object.seal({
   const REACH_KEY = "cm-stage-reach-v1";
   camera.reach = Math.max(0, Math.min(1, Number(stored(REACH_KEY)) || 0));
   let stretch = null, stageGeom = null;
+  /* What the four corner handles hold: the table's corners, or on a landscape (no table: the plane's corners are open
+     grass with nothing there to take hold of) the corners of your own side. */
+  const cornerQuad = () => (stageGeom?.land ? stageGeom.front.quad : stageGeom?.quad);
   /* THE 3D VIEW'S HUD AND FUNCTIONS ARE EVERY VIEW'S (Rob, 2026-10-28: "Make Table and Focus HUD and all the functionality we have in 3D exactly the same in both of
      those views also, except for the canvas"): Table and Focus are the same stage -- the ribbon, the turn box, the action pop-up, the drawers, the hand's fan, the
      camera's zoom and pan -- on a flat ground, drawn by CrankStage without its canvas (`flat`). `hud()` is that stage, `stageEnabled()` the canvas under it. */
@@ -451,6 +533,17 @@ globalThis.CrankBoard = Object.seal({
   /* How many hand cards the fan shows before it pages (fitFan measures it; 7 at the least, as it always was). */
   let handFit = 7;
   const appearance = {background: stored("cm-stage-background") || "", table: stored("cm-stage-table") || ""};
+  /* ON A LANDSCAPE YOUR SIDE STARTS AT ITS LONGEST (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface
+     screenwide"). A landscape is a background with no table (CrankStage, LANDS): `landDrawn` is true where one is chosen
+     and this device can draw it. With no length kept, your side there runs as far as the camera allows, down under the
+     hand; on a table it is the length it always had. One rule, read at every fit (fitStage), so it holds at load, when
+     the background changes and after Camera's Reset. A length you set is kept and honored on both, the shortest
+     included: "nothing kept" is the absence of the key, not a zero (Ctrl + double-click keeps "0"). `reachSet` also
+     remembers a length set on a device that keeps nothing. */
+  const landDrawn = () => stageEnabled() && !!globalThis.CrankStage?.backgroundOf?.(backdropId())?.land;
+  const reachDefault = () => (landDrawn() ? 1 : 0);
+  let reachSet = false;
+  const reachKept = () => reachSet || stored(REACH_KEY) !== null;
   /* The table design: a saved id, an older one (wooden, stone, obsidian) or none, resolved through the catalog (ROB-100). */
   const tableDesignId = (id) => (globalThis.CrankStage ? CrankStage.tableDesign(id).id : id);
   let blockSelected = null, blockAttacker = null, blockPending = null, blockResult = null, blockListOpen = false, blockEpoch = 0;
@@ -1533,7 +1626,7 @@ globalThis.CrankBoard = Object.seal({
         <div class="cm-mat-zone cm-board-lands" data-zone="lands">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}<i class="cm-mat-label">Lands · ${lands.length}</i></div>
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1))}
-        ${size === "focus" ? historyBand(6) : ""}
+        ${size === "focus" ? historyBand('mat') : ""}
         ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1))}
       </div>`;
     const cls = `cm-mat ${size === "focus" ? "cm-board-mat" : "cm-seatboard"}${you ? " is-you" : ""}${head === "bottom" ? " is-bottom" : ""}${bare ? " is-bare" : ""}${active ? " is-active" : ""}`;
@@ -1647,6 +1740,8 @@ globalThis.CrankBoard = Object.seal({
   function actionBar() {
     if(decisionPopup())return "";
     if (view.spectator === true) return "";
+    const swapping = swapBar();
+    if (swapping) return swapping;
     const live = !!view.decision && view.status !== "finished", key = live ? `${view.matchId}:${view.decision.id}` : null;
     const fresh = key !== null && key !== barSeen;
     barSeen = key;
@@ -1675,8 +1770,8 @@ globalThis.CrankBoard = Object.seal({
   /* PLAY SETTINGS, BACKGROUND AND TABLE DESIGN live here (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
      drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>`<option value="${x.id}"${appearance.background===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>
-<label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${(appearance.background?CrankStage.backgroundOf(appearance.background).id:"")===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
+<label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>`}` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}
         ${stageEnabled() ? `<label>Tilt <input type="range" min="0" max="${TILT_MAX}" value="${Math.round(camera.tilt)}" data-stage-camera="tilt" aria-label="Table tilt"><output>${Math.round(camera.tilt)}°</output></label>` : ""}
@@ -1687,11 +1782,12 @@ globalThis.CrankBoard = Object.seal({
 </div>` : ""}</div>`; }
   /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the table's length on your
      side (Ctrl/⌘ + drag moves it too; 100% is the length it always had, the most is the screen's foot). */
+  const lengthName = () => (landDrawn() ? "Length of your side" : "Table length on your side");
   function stageSliders() {
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
     const most = g ? 100 + Math.floor(g.reachMost / g.base * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / g.base * 100) : 100 + Math.round(camera.reach * 100);
     return `<label title="Hand cards">✋ <input type="range" min="${lo}" max="${hi}" step="1" value="${hand}" data-board-scale="hand" aria-label="Hand cards" aria-valuetext="${hand}%"><output>${hand}%</output></label>
-        ${stageEnabled() ? `<label title="Table length on your side">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="Table length on your side" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}`;
+        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}`;
   }
   function stageProfile(me) {
     const initials=(me.name || 'Player').trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
@@ -1832,7 +1928,7 @@ globalThis.CrankBoard = Object.seal({
       table: () => `<div class="cm-full-vitals">${players().map(p => `<div class="${view.state.turnPlayerId === p.playerId ? "is-turn" : ""}" data-seat="${p.playerId}" style="--seat:${seatColor(p.playerId)}"><span>${monarchMark(p)}${e(seatLabel(p))}${turnMark(p.playerId)}</span>${vitals(p, {big:true})}</div>`).join("")}</div>`,
       inspect: () => `<div id="cm-full-pick">${pickPanel()}</div>`,
       stack: () => stack({module:true}) || `<p class="cm-muted">The stack is empty.</p>`,
-      history: () => historyBand(Infinity, true) + eventCards(),
+      history: () => historyBand('module') + eventCards(),
       resources: () => turnResources(),
       mana: () => manaPool(),
       counter: () => `<p class="cm-muted">Public battlefield counts · cards with two types count in both.</p>${players().map(p => `<details class="cm-module-counts"><summary>${e(seatLabel(p))}</summary><dl>${["Creature", "Artifact", "Enchantment", "Land", "Planeswalker"].map(type => `<div><dt>${type}s</dt><dd>${controlledCards(p.playerId).filter(c => c.types.includes(type)).length}</dd></div>`).join("")}</dl></details>`).join("")}`
@@ -1868,6 +1964,7 @@ globalThis.CrankBoard = Object.seal({
     const big = mode === "table" ? players()[view.seat] : (players()[focus] || players()[view.seat]);
     /* Table and Focus are this stage without the canvas (`flat`); Table's boards are a grid, above the hand's tray. */
     const flat = !stageEnabled();
+    if (!stretch && !reachKept()) camera.reach = reachDefault();   /* nothing kept: a landscape's longest, a table's own length */
     /* The turn box keeps beside the left drawer, as the tab does; the drawers move nothing else. */
     const drawerL = host.querySelector(":scope > .cm-stage-rail.is-open")?.offsetWidth || 0;
     host.style.setProperty("--drawer-l", `${drawerL}px`);
@@ -1922,7 +2019,7 @@ globalThis.CrankBoard = Object.seal({
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
     if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
-    for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = stageGeom?.quad; h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
+    for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
@@ -2071,16 +2168,38 @@ globalThis.CrankBoard = Object.seal({
   }
   /* The record is there once the game is over; what it holds is the table's call, and the button says which. */
   const recordButton = () => view && view.status === "finished" ? b(table && table.playtest ? "Download the full record" : "Download your record", "board-record", {}, false, {cls: "compact"}) : "";
-  /* `whole`: the History module's own list (ROB-332) -- every line held, turn dividers and all, scrolling back to the game's first
-     and asking for older ones at its end -- and the mat's band, the newest few. */
-  function historyBand(count, whole = false) {
-    if (whole) {
-      return `<section class="cm-mat-zone cm-board-band" data-zone="history" data-whole aria-label="History"><h3>History ${ib(CLOCK, "board-history", "Open the history")}</h3>
-      <ol class="cm-history-whole" data-keep-scroll="history-module">${lines().map(historyRow).join("") || `<li class="cm-muted">Nothing yet.</li>`}${earlierRow()}</ol></section>`;
-    }
-    const recent = lines().filter((l) => l.mark !== "turn").slice(0, count);
-    return `<section class="cm-mat-zone cm-board-band" data-zone="history" aria-label="History"><h3>History ${ib(CLOCK, "board-history", "Open the history")}</h3>
-      <ol>${recent.map((l, k) => `<li style="--age:${k}"${l.mark === "end" ? ' class="is-end"' : l.mark === "quiet" ? ' class="is-quiet"' : ""}${actorStyle(l)}><span>${lineHtml(l)}</span></li>`).join("") || `<li class="cm-muted">Nothing yet.</li>`}</ol></section>`;
+  /* THE HISTORY BOX, one and the same in Focus's mat and 3D's drawer (Rob, 2026-12-23: "This history box should have the same
+     interaction and functionality as the history box in 3D (should be identical)"): every line held, newest first, turn dividers
+     and all, scrolling back to the game's first and asking for older ones at its end (ROB-332). No heading and no clock: the lines
+     start in the box's top left corner, the same padding all around, and AA in the corner opens the text size (historyText).
+     `where` keeps each box's own scroll place. */
+  const historySize = (where) => `<div class="cm-history-size"><button type="button" class="cm-history-aa" data-action="board-history-size" data-history-where="${where}" aria-expanded="${historyTextOpen === where}" aria-controls="cm-history-size-pop" aria-label="History text size" title="Text size"><span class="cm-history-a-small" aria-hidden="true">A</span><span aria-hidden="true">A</span></button></div>`;
+  /* The slider itself, over the board beside the AA that opened it (placeHistorySize): the small A at the slider's least size, the
+     large at its most. */
+  const historySizePop = () => historyTextOpen ? `<label class="cm-history-size-pop" id="cm-history-size-pop"><span class="cm-history-a-small" aria-hidden="true">A</span><input type="range" min="${HISTORY_TEXT[0]}" max="${HISTORY_TEXT[1]}" step="1" value="${historyText()}" data-history-text aria-label="History text size" aria-valuetext="${historyText()}px"><span class="cm-history-a-big" aria-hidden="true">A</span></label>` : '';
+  /* Placed now, and again on the next frame and as anything scrolls: a redraw puts the drawers' scroll places back after it paints,
+     moving AA under a slider placed a moment before. */
+  function placeHistorySize() {
+    placeHistorySizeNow();
+    if (historyTextOpen) requestAnimationFrame(placeHistorySizeNow);
+  }
+  document.addEventListener('scroll', () => {if (historyTextOpen) placeHistorySizeNow();}, true);
+  function placeHistorySizeNow() {
+    const pop = document.getElementById('cm-history-size-pop');
+    if (!pop) return;
+    const aa = document.querySelector(`.cm-history-aa[data-history-where="${historyTextOpen}"]`);
+    if (!aa) {historyTextOpen = false; pop.remove(); return;}
+    /* Justified under the box's bottom side, its width (Rob, 2026-12-23: "put the slider justified under the bottom side of the
+       history box"); held inside the window where the box runs to its foot. */
+    const box = (aa.closest('.cm-history-box') || aa).getBoundingClientRect();
+    pop.style.left = `${Math.max(0, box.left)}px`;
+    pop.style.width = `${Math.min(innerWidth, box.width)}px`;
+    const h = pop.offsetHeight;
+    pop.style.top = `${Math.max(0, Math.min(innerHeight - h, box.bottom + 4))}px`;
+  }
+  function historyBand(where = 'module') {
+    return `<section class="cm-mat-zone cm-board-band cm-history-box" data-zone="history" data-whole aria-label="History">${historySize(where)}
+      <ol class="cm-history-whole" data-keep-scroll="history-${where}">${lines().map(historyRow).join("") || `<li class="cm-muted">Nothing yet.</li>`}${earlierRow()}</ol></section>`;
   }
   /* THE CARDS A QUESTION OFFERS THAT THE TABLE DOES NOT SHOW (Rob, 2026-10-25: "When I'm presented with a card I can't see
      (e.g. a scry card), it should be on the stack and that should be the way to see it ... graveyard, multiple cards in
@@ -2511,7 +2630,7 @@ globalThis.CrankBoard = Object.seal({
     if(decisionPopup())return `<div class="cm-board-ask cm-decision-slot cm-required-popup${flowPaused ? " is-paused" : ""}" id="cm-decision-slot" role="dialog" aria-modal="${flowPaused ? "false" : "true"}" aria-label="${e(d.title)}" tabindex="-1">${decision()}</div>`;
     const visible = !/^mulligan:/.test(d?.id || '') && !mandatory(d) && !actionsShut && (phone() ? stageRail : side === 'left' ? stageRail : side === 'right' ? stageSide : false);
     const inner = `${went()}${moduleSide('stack') ? '' : stack()}${!visible && d && !['draw', 'priority'].includes(d.kind) ? decision() : ''}`;
-    return `<div class="cm-board-ask cm-decision-slot" id="cm-decision-slot" aria-label="Current decision"${inner ? '' : ' hidden'}>${inner}</div>`;
+    return `${phone() ? swapBar('phone') : ''}<div class="cm-board-ask cm-decision-slot" id="cm-decision-slot" aria-label="Current decision"${inner ? '' : ' hidden'}>${inner}</div>`;
   }
   const alsoCount = () => {const d = view.decision; return d && d.kind === "priority" ? new Set(d.options.filter((o) => o.act !== "pass" && o.act !== "resolve-all" && o.act !== "undo-land").map((o) => `${o.act}|${o.label}`)).size : 0;};
   function alsoButton() {
@@ -3530,7 +3649,7 @@ globalThis.CrankBoard = Object.seal({
     }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
-    if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
+        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
     for(const saved of drawerPositions)if(saved.view===host.dataset.view){const drawer=document.getElementById(saved.id);if(drawer&&host.contains(drawer))drawer.scrollTop=saved.top;}
     const nextMain=host.querySelector('.cm-board-main');if(focusPosition&&nextMain?.querySelector('.cm-board-stage>.cm-mat')?.dataset.seat===focusPosition.seat)nextMain.scrollTop=focusPosition.y;
     host.dataset.rowScrollMatch = rowKey;
@@ -3573,14 +3692,17 @@ globalThis.CrankBoard = Object.seal({
     if (!view) {host.innerHTML = `<p class="cm-board-loading">${status === "reconnecting" ? "Reconnecting to the table…" : "Opening the board…"}</p>`; return;}
     host.classList.add('cm-study');
     applyHud(host);
+    applyHistoryText(host);
     host.toggleAttribute("data-combat", !blocking() && combatAttacks().length > 0);
     if (phone()) {
       host.dataset.view = "focus";
       delete host.dataset.stage; delete host.dataset.shell; globalThis.CrankStage?.unmount();
       host.dataset.phone = innerHeight > innerWidth ? "portrait" : "landscape"; applyScales(host);
       host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}`;
+      host.insertAdjacentHTML("beforeend", historySizePop());
       placeCardMenu();
       fit();
+      placeHistorySize();
       return;
     }
     delete host.dataset.phone;
@@ -3598,8 +3720,10 @@ globalThis.CrankBoard = Object.seal({
     host.dataset.inspecting = inspection && !deskInspection() ? "on" : "off";
     host.innerHTML = `${fullView()}${showHand()}${banner()}`;
     host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", historySizePop());
     placeCardMenu();
     fit();
+    placeHistorySize();
     chatToBottom();
   }
 
@@ -3734,6 +3858,7 @@ globalThis.CrankBoard = Object.seal({
       markScrollingZones(host);
       fitBoardZones(host);
       fitCardRows(host);
+      markScrollingZones(host);   /* again: the zones and rows just fitted can now overflow (with no headers on the mat, nothing did before they were fitted) */
       fitZoneNavigation(host);
       fitCombatStrip(host);
       dock();
@@ -3750,6 +3875,7 @@ globalThis.CrankBoard = Object.seal({
       placePeek();
       placePlays();
     } finally {fitting = false;}
+    placeHistorySize();
   }
   /* The optional Coach uses the shared inspection space unless assigned to a drawer module. */
   function dock() {
@@ -4008,7 +4134,7 @@ globalThis.CrankBoard = Object.seal({
       disconnect(); globalThis.CrankStage?.unmount(); stopSea(); if (observer) {observer.disconnect(); observer = null;}
       document.getElementById("cm-game-on")?.remove();
       if (tools) document.getElementById("cm-dialog")?.close();
-      choiceFlow=null;flowPaused=false;popupDrawers=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
+      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
       historyOpen = false; historyFilter = ""; menuOpen = false; stepsOpen = false; panelOpen = false; skipping = null; records = null;
       coachInput=null;coachGate={key:null,available:false};coach.open = false; coach.thread = []; coach.typing = false; coach.asked += 1; peek(null); leaveFullscreen();
     },
@@ -4059,8 +4185,53 @@ globalThis.CrankBoard = Object.seal({
     if(!choiceFlow || sending || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
     if(!answer)return;
+    if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId}:null;}
+    endSwap();
     send(answer);
   };
+  /* Replace: the cast is not paid this way. Not yet sent, the pop-up just closes; the room's payment question for it is backed out of
+     (`cancel.way` "back-out": nothing was tapped, the card stays where it was, priority stays yours). Then the player taps what they
+     want, and Cast takes the same cast again with its picks (swapBar). */
+  actions['board-flow-swap'] = el => {
+    const d=view?.decision;
+    if(!choiceFlow || sending || !d || el.dataset.swapKey!==`${d.id}:${view.revision}`)return;
+    const spell=swapSpell(d);
+    if(!spell)return;
+    if(d.kind!=='priority' && (!socket || socket.readyState!==1)){C.notice("The board is reconnecting; try again in a moment.", true);return;}
+    manaSwap={cardId:spell.cardId,act:spell.act,selections:spell.selections.filter(id=>!/^(mana-|payment)/.test(pickKey(id))),match:view.matchId,
+      name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || ''};
+    /* The battlefield is the player's now: the Actions drawer, open, lies over the left end of their own mat, where the lands are
+       (3D and Focus at laptop sizes). Tucked away for the swap -- also in what the pop-up put aside (popupDrawers) -- not remembered
+       as shut, and back when it ends (endSwap). */
+    if(!phone() && (popupDrawers ? popupDrawers.left : stageRail)){stageRail=false;if(popupDrawers)popupDrawers.left=false;manaSwap.railWas=true;}
+    choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;
+    if(d.kind==='priority'){actionCard=null;inspection=null;draw();}
+    else cancelQuestion();
+    say(`Tap the mana you want on your battlefield, then press ${manaSwap.act==='cast'?'Cast':'Activate'} ${manaSwap.name}.`);
+  };
+  actions['board-swap-continue'] = () => {
+    const s=manaSwap,d=view?.decision;
+    if(!s || sending || choiceFlow || d?.kind!=='priority' || s.match!==view.matchId)return;
+    /* The drawer comes back before the flow opens, so the pop-up puts it aside and returns it like any other. */
+    const railWas=s.railWas;if(railWas){stageRail=true;s.railWas=false;}
+    beginChoice(s.cardId,s.act);
+    if(!choiceFlow){if(railWas){stageRail=false;s.railWas=true;}C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
+    endSwap();
+    /* Its modes and targets, picked again for the player as far as they are still offered; the first that is not stops there. */
+    for(const id of s.selections){const st=CrankChoiceFlow.step(choiceFlow);if(st.status!=='choose' || !st.choices.some(c=>c.id===id))break;choiceFlow=CrankChoiceFlow.select(choiceFlow,id);}
+    /* Nothing left to pick and no source still to tap (the pool pays it all, or the room asks next): sent, as the button says. A
+       pick no longer offered, or a source tapped besides, is shown on the confirm screen, where its row can be replaced again. */
+    const st=CrankChoiceFlow.step(choiceFlow);
+    if(st.status==='confirm' && !st.trail.some(n=>n.kind==='mana-source'))return actions['board-flow-confirm']();
+    draw();
+  };
+  actions['board-history-size'] = el => {
+    const where = el?.dataset?.historyWhere || 'module';
+    historyTextOpen = historyTextOpen === where ? false : where;
+    draw();
+    document.querySelector(historyTextOpen ? '[data-history-text]' : `.cm-history-aa[data-history-where="${where}"]`)?.focus({preventScroll:true});
+  };
+  actions['board-swap-cancel'] = () => {if(manaSwap){endSwap();draw();}};
   actions['board-flow-cancel'] = () => {
     if(sending)return;
     choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;if(blocking()){blockResult=null;}
@@ -4379,6 +4550,8 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("change", event => {
     const el=event.target.closest?.("[data-stage-style]");if(!el)return;
     const key=el.dataset.stageStyle, list=key==="background"?CrankStage.appearances.backgrounds:CrankStage.appearances.tables;
+    /* A landscape this device cannot draw is not taken (its option is disabled; this holds for a value set any other way). */
+    if(key==="background"&&CrankStage.backgroundOf(el.value).id!==el.value){draw();return;}
     if(list.some(x=>x.id===el.value)){appearance[key]=el.value;keep(`cm-stage-${key}`,el.value);draw();}
   });
   actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
@@ -4843,7 +5016,7 @@ globalThis.CrankBoard = Object.seal({
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
     for (const k of [TILT_KEY, "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing"]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
-    Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: 0}); hudPreview = null; handLive = null; spacingPreview = null;
+    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* THE TABLE BY ITS CORNER (Rob, 2026-10-26: "grab the corner of the table and drag it out to increase it's size
@@ -4854,7 +5027,7 @@ globalThis.CrankBoard = Object.seal({
     const handle = event.target.closest?.("#cm-board .cm-stage-corner");
     if (!handle || event.button !== 0 || !view || !stageEnabled() || !globalThis.CrankStage || !stageGeom) return;
     event.preventDefault(); event.stopPropagation();
-    const region = handle.closest(".cm-stage-region"), host = region.closest("#cm-board"), box = region.getBoundingClientRect(), q = stageGeom.quad;
+    const region = handle.closest(".cm-stage-region"), host = region.closest("#cm-board"), box = region.getBoundingClientRect(), q = cornerQuad();
     const o = (Number(handle.dataset.corner) + 2) % 4, mx = (q[0] + q[2] + q[4] + q[6]) / 4, my = (q[1] + q[3] + q[5] + q[7]) / 4;
     const anchor = {x: box.left + q[o * 2] + (mx - q[o * 2]) * .03, y: box.top + q[o * 2 + 1] + (my - q[o * 2 + 1]) * .03};
     const grab = CrankStage.pick(anchor.x, anchor.y), d0 = Math.hypot(event.clientX - anchor.x, event.clientY - anchor.y) || 1, z0 = camera.zoom;
@@ -5083,7 +5256,7 @@ globalThis.CrankBoard = Object.seal({
       const swallow = (c) => {c.preventDefault(); c.stopImmediatePropagation();};
       addEventListener("click", swallow, {capture: true, once: true}); setTimeout(() => removeEventListener("click", swallow, {capture: true}), 250);
       if (!s.moved) return;
-      keep(REACH_KEY, camera.reach.toFixed(4));
+      reachSet = true; keep(REACH_KEY, camera.reach.toFixed(4));
       fitStage(host);   /* and the table is built again at its new length */
     };
     addEventListener("pointermove", move, true); addEventListener("pointerup", end, true); addEventListener("pointercancel", end, true);
@@ -5094,7 +5267,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("dblclick", (event) => {
     if (!stretchable(event)) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    camera.reach = 0; keep(REACH_KEY, "0"); fit();
+    camera.reach = 0; reachSet = true; keep(REACH_KEY, "0"); fit();
   }, true);
   /* CARD SIZE BY ALT + DRAG (Rob, 2026-10-27: "Alt+left-click+drag up/down to zoom card size in/out on the area that's clicked ... drag up on
      the battlefield, the card size increases. I do the same down on Lands and the same occurs."). Held over a mat, anywhere on it -- the
@@ -5138,7 +5311,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("change", (event) => {
     const el = event.target.closest?.("#cm-board [data-stage-length]"); if (!el) return;
     if (stretch?.slider) stretch = null;
-    keep(REACH_KEY, camera.reach.toFixed(4)); fitStage(document.getElementById("cm-board"));
+    reachSet = true; keep(REACH_KEY, camera.reach.toFixed(4)); fitStage(document.getElementById("cm-board"));
   });
   actions["board-pane"] = () => {paneShut = !paneShut; draw();};
   /* The button a menu was opened from, for Escape to give the focus back to. */
@@ -5258,7 +5431,9 @@ globalThis.CrankBoard = Object.seal({
     const spoken = event.target.closest?.(NAMED);
     if (spoken && !showing) {namePeek(spoken); return;}
     const el = event.target.closest?.("#cm-board .cm-bcard[data-card], #cm-board [data-peek-card]");
-    if (el && !showing && !el.closest("#cm-card-inspector, .cm-board-peek")) peek(el);
+    /* A choice pop-up's card name shows its picture to the pointer only: the pop-up opens with the focus on it, and a press
+       on it opens the card itself (Rob, 2026-12-23). */
+    if (el && !showing && !el.closest("#cm-card-inspector, .cm-board-peek") && !el.matches(".cm-flow-name")) peek(el);
   });
   document.addEventListener("focusout", event => {
     if (event.target.closest?.(NAMED)) {namePeek(null); return;}
