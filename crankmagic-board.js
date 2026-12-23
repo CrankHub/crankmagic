@@ -3682,7 +3682,8 @@ globalThis.CrankBoard = Object.seal({
       host.dataset.view = "focus";
       delete host.dataset.stage; delete host.dataset.shell; globalThis.CrankStage?.unmount();
       host.dataset.phone = innerHeight > innerWidth ? "portrait" : "landscape"; applyScales(host);
-      host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}${historySizePop()}`;
+      host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}`;
+      host.insertAdjacentHTML("beforeend", historySizePop());
       placeCardMenu();
       fit();
       placeHistorySize();
@@ -3702,7 +3703,8 @@ globalThis.CrankBoard = Object.seal({
     host.style.setProperty("--stage-left-width", `${paneWidth()}px`); setDrawerK(host, "pane", paneWidth());
     host.dataset.inspecting = inspection && !deskInspection() ? "on" : "off";
     host.innerHTML = `${fullView()}${showHand()}${banner()}`;
-    host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml() + historySizePop());
+    host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", historySizePop());
     placeCardMenu();
     fit();
     placeHistorySize();
