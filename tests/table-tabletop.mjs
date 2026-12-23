@@ -78,6 +78,7 @@ if(process.env.TABLETOP_PURE_ONLY==='1')process.exit(0);
 
 // The browser proof runs against the same cloud board, on isolated recorded room views.
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {openBrowser} from "./uat/browser-runner.mjs";
 const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETRY_REQUIRED"});
 const server = spawn(process.execPath, ["tools/play-tabletop-preview.mjs"], {env:{...process.env,PREVIEW_PORT:"0",PREVIEW_HAND_SIZE:"24"}, stdio:["ignore","pipe","pipe"]});
@@ -529,11 +530,23 @@ try {
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   assert.equal(await page.locator('.cm-stage-rail .cm-stage-module[data-module="actions"]').count(),1,'one actual Actions module stays available when optional modules are hidden');
   console.log('table-tabletop: owner layouts, native module moves, private backs and six camera endpoints/reload/card planes passed');
+  /* The ground is compared once the table wears its painted skins (ROB-684). They are painted off the page and put on after
+     the table stands, later still while this suite's own steps keep holding the painter (crankmagic-stage-tables.js, hold),
+     and the stage draws again as each arrives. On Personal-HP the last of them landed between the two pictures, about 1.6
+     seconds after the drawer modules were saved: a table going from plain to painted, with the backdrop already paused. */
+  await page.waitForFunction(()=>CrankStage.diagnostics().graphics?.painted===true,null,{timeout:90000});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForTimeout(300);
-  const still = await page.locator('canvas.cm-stage-canvas').screenshot();
+  const ground = page.locator('canvas.cm-stage-canvas'), still = await ground.screenshot();
   await page.waitForTimeout(200);
-  assert.deepEqual(await page.locator('canvas.cm-stage-canvas').screenshot(),still,'enabling reduced motion leaves the ground static');
+  const later = await ground.screenshot();
+  /* The same comparison, every byte, said in a line: assert.deepEqual on two PNGs that differ has Node diff the buffers
+     byte by byte, which took 23 GB here and ended in "RangeError: Array buffer allocation failed" instead of the message. */
+  if(!still.equals(later)) {
+    const digest = png => `${createHash('sha256').update(png).digest('hex').slice(0,12)} (${png.length} bytes)`;
+    const state = await page.evaluate(()=>{const v=document.querySelector('.cm-stage-environment video');return {backdrop:v?(v.paused?'paused':'playing'):'none',painted:CrankStage.diagnostics().graphics?.painted,reduced:CrankMotion.reduced()};});
+    assert.fail(`enabling reduced motion leaves the ground static: two pictures of the canvas 200 ms apart differ, ${digest(still)} then ${digest(later)}; ${JSON.stringify(state)}`);
+  }
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>document.querySelector('#cm-board')?.dataset.phone);
   assert.equal(await page.locator('canvas.cm-stage-canvas').count(),0,"phone uses the existing DOM board");
