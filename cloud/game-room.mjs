@@ -297,6 +297,8 @@ export class GameRoom {
  *        decision 2): kept with the table, handed over in that game's record (game/room/table.mjs, reportCard)
  *   GET  /table/record?match=<matchId>  a finished game's record (M8b): the whole game on a playtest table, your
  *        own seat's elsewhere. A table is a playtest table when the Worker's PLAYTEST_TABLES is "on" as it is made.
+ *   GET  /table/export?match=<matchId>  a finished game, whole, for CrankMagic's owner alone (ROB-668; the Worker's
+ *        /api/admin/games asks, cloud/game-export.mjs; game/room/table.mjs, exportGame)
  *   GET  /table/brief    the Coach's brief for your seat (X13), asked for by the Worker's AI door alone
  *   GET  /connect (websocket), once the game is on: the seat this address holds
  *   GET  /connect?watch=1  a spectator (lounge-contract §4): the public view alone, no action taken
@@ -423,6 +425,9 @@ export class GameTable extends GameRoom {
         return reply(201, {message});
       }
       if (route === "GET /table/record") return reply(200, {record: await t.record(email, url.searchParams.get("match") || undefined)});
+      /* The owner's export of a finished game (ROB-668): asked for only by the Worker's /api/admin/games (cloud/game-export.mjs);
+         the front door (cloud/tables.mjs) forwards no such path, and the table checks the owner itself. */
+      if (route === "GET /table/export") return reply(200, {game: await t.exportGame(url.searchParams.get("match") || "", {admin: who.admin})});
       /* The Coach's brief for this person's seat (game/room/coach-brief.mjs). Only the Worker's AI door asks for it: the
          front door (cloud/tables.mjs) forwards no such path. */
       /* `?hand=0`: the person has set the Coach to see their board only (AI-6). */

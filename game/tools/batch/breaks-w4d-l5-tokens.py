@@ -86,7 +86,7 @@ BREAKS = [
      'n = Math.max(0, ...byName.values());', 'n = byName.size;'),
     # Well of Lost Dreams
     ('X offered past its most', AS,
-     'for (let x = 0; x <= most && canPayGeneric(state, player, x); x += 1)', 'for (let x = 0; canPayGeneric(state, player, x); x += 1)'),
+     'for (let x = 0; x <= most && payable(x); x += 1)', 'for (let x = 0; payable(x); x += 1)'),
     ('atMost not counted', AS,
      '      ...(params.amountX === true && params.atMost !== undefined ? {mostX: Math.max(0, amountOf(state, params.atMost, context))} : {}),\n', ''),
     # Charismatic Conqueror

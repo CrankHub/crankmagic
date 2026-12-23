@@ -147,7 +147,7 @@ BREAKS = [
     ('entering: as a spell resolves', STACK, '+ enteringCountersPlaced(state, arrived, counter, count, entry.playerId);', '+ count;'),
     ('entering: impending\'s time counters', STACK, '+ enteringCountersPlaced(state, arrived, "time", entry.impending, entry.playerId);', '+ entry.impending;'),
     ('entering: put onto the battlefield by an effect', ZONES, '+ enteringCountersPlaced(state, moved, counter, count, state.objects[moved].controller);', '+ count;'),
-    ('entering: an additional counter as it returns', ZONES, '+ enteringCountersPlaced(state, id, params.withCounter, 1, state.objects[id].controller);', '+ 1;'),
+    ('entering: an additional counter as it returns', ZONES, '+ enteringCountersPlaced(state, id, counter, 1, state.objects[id].controller);', '+ 1;'),
     ('entering: as a copy', ENTERING, '+ enteringCountersPlaced(state, awaiting.objectId, counter, count, object.controller);', '+ count;'),
     ('entering: riot\'s counter', ENTERING, 'riot.counters["+1/+1"] = was + enteringCountersPlaced(state, awaiting.objectId, "+1/+1", 1, riot.controller);',
      'riot.counters["+1/+1"] = was + 1;'),

@@ -1,6 +1,6 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-17T05:17:54.174Z",
+ "generatedAt": "2026-12-21T17:23:40.946Z",
  "generator": "tools/data-manifest.mjs",
  "count": 28,
  "files": [
@@ -31,8 +31,8 @@
    "schema": "engine-support@1",
    "stamp": "2026-11-22T17:20:23.273Z",
    "generator": "tools/build-engine-cards.mjs",
-   "bytes": 3459788,
-   "sha256": "a5e4e527647f97b828ffbc818bb0c296c1d74472dda961f0e924dee89aa7dd83",
+   "bytes": 3459758,
+   "sha256": "d16b4b56506685fdbf80028e0df4ba393db400e142019575f1f9fbdd7af151f9",
    "version": null,
    "served": false,
    "cache": "not served"
@@ -62,11 +62,11 @@
   {
    "file": "data/card-art.json",
    "schema": "card-art@1",
-   "stamp": "2026-12-17T05:17:37.220Z",
+   "stamp": "2026-12-21T03:24:27.199Z",
    "generator": "tools/build-card-art.mjs",
-   "bytes": 538686,
-   "sha256": "e804f74487a6bf5cd75a82dea8991441ce4ee1b3bba5b17052f0768997e4bc73",
-   "version": 2,
+   "bytes": 539497,
+   "sha256": "beda2fba88e79b9e923dba16e94874e6b181c4561900b785a6b8befdc06e8b3f",
+   "version": 3,
    "served": true,
    "cache": "on demand"
   },

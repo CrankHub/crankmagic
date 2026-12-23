@@ -7,7 +7,7 @@ distinct list of actions, triggers, effects, actions, options, etc. that can be 
 rules"). The keyword actions and abilities are the Comprehensive Rules' own list (701, 702); the effects, triggers,
 static abilities, replacement effects and costs are every one used by the 33,821 cards Forge implements.
 
-**The most-played 80% of Commander cards:** 3,238 cards; 2,181 defined and playable today; 2,978 with every
+**The most-played 80% of Commander cards:** 3,238 cards; 2,183 defined and playable today; 2,980 with every
 mechanic built, so only their definitions are left to write.
 
 **Status:** *built* the engine does it; *partial* some forms; *named* in the engine's vocabulary, not built; *missing* not
@@ -124,7 +124,7 @@ The things that alone hold back the most of the most-played cards.
 | 702.83 | Exalted | Exalted | built | 2 | 35 | 0 | 0 |
 | 702.138 | Escape | Escape | built | 2 | 33 | 0 | 0 |
 | 702.66 | Delve | Delve | built | 2 | 29 | 0 | 0 |
-| 702.95 | Soulbond | — | named | 2 | 25 | 1 | 1 |
+| 702.95 | Soulbond | — | named | 2 | 25 | 0 | 0 |
 | 702.13 | Intimidate | Intimidate | built | 2 | 23 | 0 | 0 |
 | 702.63 | Vanishing | — | missing | 2 | 21 | 2 | 2 |
 | 702.134 | Mentor | Mentor | built | 2 | 19 | 0 | 0 |
@@ -424,7 +424,7 @@ The things that alone hold back the most of the most-played cards.
 | SetLife | — | missing | 2 | 45 | 2 | 1 |
 | ReplaceDamage | — | missing | 2 | 38 | 0 | 0 |
 | TwoPiles | twoPiles | built | 2 | 32 | 0 | 0 |
-| DigMultiple | — | missing | 2 | 12 | 2 | 2 |
+| DigMultiple | — | missing | 2 | 12 | 1 | 1 |
 | ExchangeLifeVariant | exchangeLife | built | 2 | 3 | 0 | 0 |
 | NameCard | — | missing | 1 | 87 | 1 | 1 |
 | ChooseSource | — | missing | 1 | 67 | 0 | 0 |

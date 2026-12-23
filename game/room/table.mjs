@@ -718,6 +718,31 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       return {...base, kind: "full", seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...(cardReports.length ? {cardReports} : {})};
     },
 
+    /**
+     * A FINISHED GAME FOR THE OWNER'S EXPORT (Rob, 2026-12-21, ROB-668: "export game logs from the prior 24 hours for all
+     * games played on Crank Magic ... the detail that an AI system would need to evaluate and fine-tune the decks"): the
+     * whole game, as a playtest table's record is -- the pod (each seat's deck list), the seed, the engine's journal, the
+     * decision tape -- with the result, the departures and the refused AI answers. `admin` is the caller's own check of the
+     * owner (cloud/game-room.mjs, isAdmin); anyone else is refused, seated or not. No chat and no address: the room knows
+     * seats as "s0".."s3", and a deck's name is the seat's current deck's only while its commander is the one played.
+     */
+    async exportGame(matchId, {admin = false} = {}) {
+      if (admin !== true) throw new TableError(403, "Only CrankMagic's owner exports games.");
+      await load();
+      if (!MATCH_ID.test(String(matchId))) throw new TableError(404, "There is no such game at this table.");
+      const game = room && room.matchId === matchId ? room : await openRoom({storage, matchId, cards, candidates});
+      if (game.status !== "finished") throw new TableError(409, "A game is exported once it is over.");
+      const store = createMatchStore(storage, matchId), meta = await store.loadMatch();
+      const shown = game.view(game.seats[0].seatId);
+      const deckNames = Object.fromEntries(game.seats.map((s) => {
+        const now = record.decks?.[Number(s.seatId.slice(1))], played = (meta.pod.seats || []).find((p) => p.seatId === s.seatId);
+        const same = now && played && JSON.stringify(now.commander) === JSON.stringify(played.commander);
+        return [s.seatId, same ? (now.name ?? null) : null];
+      }));
+      return {schema: RECORD_SCHEMA, kind: "export", tableId: record.tableId, matchId, playtest: !!record.playtest, result: shown.result, departures: shown.departures,
+        seats: game.seats, deckNames, refusals: game.refusals, seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal()};
+    },
+
     /** The table as one person sees it: every seat's state, but only their own deck's cards. */
     async view(email, {any = false, admin = false, watch = false} = {}) {
       await load();

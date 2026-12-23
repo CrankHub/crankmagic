@@ -616,7 +616,7 @@ function plainSources(state, player) {
     /* Not one that taps another creature too (Jaspera Sentinel), or exiles a card from the graveyard (Rubble Rouser): which
        creature, or which card, is the payer's to choose (rules/actions.mjs). */
     const ability = abilitiesOf(state, id).find((a) => a.kind === "mana" && a.tapSelf && !a.cost && !a.payLife && !a.sacrifice && !a.sacrificeSelf && !a.condition && !a.spendOnly
-      && !a.tapCreature && !a.exileFromGraveyard && (a.produces || a.anyColor === true));
+      && !a.tapCreature && !a.exileFromGraveyard && !a.countersFirst && (a.produces || a.anyColor === true));
     if (ability) out.push({id, ability: manaAbilityNow(state, id, ability)});
   }
   return out;
