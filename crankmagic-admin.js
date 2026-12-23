@@ -14,7 +14,7 @@
   function drawMenu(){const target=document.getElementById('cm-user-menu');if(!target)return;
     let slot=target.querySelector('[data-admin-menu]');if(!slot&&!menuAllowed()&&!inviteAllowed())return;if(!slot){slot=document.createElement('div');slot.dataset.adminMenu='';(target.querySelector('[aria-label="You"]')||target).append(slot);}slot.innerHTML=menu();}
   async function identity(force=false){if(!enabled)return false;if(checking)return checking;if(person&&!force)return person.admin===true;
-    checking=read('/api/me').then(value=>{person={admin:value.admin===true,owner:value.group==='owner'};drawMenu();return person.admin;}).catch(error=>{person={admin:false,error:error.message};drawMenu();return false;}).finally(()=>{checking=null;});return checking;}
+    checking=(!force&&C.meRead?C.meRead:read('/api/me')).then(value=>{person={admin:value.admin===true,owner:value.group==='owner'};drawMenu();return person.admin;}).catch(error=>{person={admin:false,error:error.message};drawMenu();return false;}).finally(()=>{checking=null;});return checking;}
   C.adminAllowed=()=>person?.admin===true;
   /* The owner's panes (crankmagic-admin-ai.js, ROB-338): AI model, AI-only game. Drawn only when /api/me names the owner; each route also refuses anyone else. */
   C.ownerAllowed=()=>person?.admin===true&&person?.owner===true;

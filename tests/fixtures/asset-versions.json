@@ -138,36 +138,36 @@
       "sha": "5843be95892058c1"
     },
     "crankmagic-account.js": {
-      "version": 14,
-      "sha": "0fd3312307740e4a"
+      "version": 15,
+      "sha": "2d39ace528a5b821"
     },
     "crankmagic-admin-ai.js": {
       "version": 1,
       "sha": "dd101c628d6df9f1"
     },
     "crankmagic-admin.js": {
-      "version": 5,
-      "sha": "2aab705af2b64a2f"
+      "version": 6,
+      "sha": "8bf1f2f0cc4ba5cc"
     },
     "crankmagic-advisor.js": {
       "version": 12,
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 799,
-      "sha": "cc1586b9356a84f9"
+      "version": 803,
+      "sha": "e23c39b805a43231"
     },
     "crankmagic-assets.js": {
-      "version": 48,
-      "sha": "0b177e1d340d66c3"
+      "version": 49,
+      "sha": "17fba01746988c94"
     },
     "crankmagic-audio.js": {
       "version": 1,
       "sha": "ddab072cfc45df40"
     },
     "crankmagic-board.js": {
-      "version": 197,
-      "sha": "3598aa64f7359b9e"
+      "version": 198,
+      "sha": "a6ebf7f7ac925316"
     },
     "crankmagic-brand.js": {
       "version": 6,
@@ -297,6 +297,10 @@
       "version": 10,
       "sha": "f8f93c95e2d07f60"
     },
+    "crankmagic-pictures.js": {
+      "version": 1,
+      "sha": "3835cc4c3961f483"
+    },
     "crankmagic-plan-editor.js": {
       "version": 3,
       "sha": "d9cbaccbac245070"
@@ -326,8 +330,8 @@
       "sha": "4e08c75b8d320b77"
     },
     "crankmagic-seat-art.js": {
-      "version": 3,
-      "sha": "ffb2ae1e9ab6a476"
+      "version": 4,
+      "sha": "79acda0890e9cb57"
     },
     "crankmagic-settings-play.js": {
       "version": 4,
@@ -366,12 +370,12 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 782,
-      "sha": "8605f7ef5384c4d4"
+      "version": 786,
+      "sha": "b2846ad12923e57e"
     },
     "crankmagic-table.js": {
-      "version": 61,
-      "sha": "a02bab0be7f8b0ea"
+      "version": 64,
+      "sha": "7c971f61f6a2d7cc"
     },
     "crankmagic-tabletop.js": {
       "version": 33,
@@ -396,10 +400,6 @@
     "custom-model.js": {
       "version": 3,
       "sha": "4c2b2793f05a10be"
-    },
-    "data/ai-players/house-decks.json": {
-      "version": 1,
-      "sha": "9728ce8114981b1f"
     },
     "data/card-art.json": {
       "version": 3,

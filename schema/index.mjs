@@ -41,9 +41,6 @@ export const REGISTRY = [
   {file: "data/commander-brackets.json", id: "commander-brackets@1", generator: HAND, checkedBy: "tests/schemas.mjs", main: "brackets"},
   /* The vendor assumptions behind the buy plan (ROB-119): price factor, shipping, lead time; the reader edits them in Settings. */
   {file: "data/vendors.json", id: "vendors@1", generator: HAND, checkedBy: "tests/schemas.mjs", main: "vendors"},
-  /* The house decks (ROB-666, Rob, 2026-12-21): six of Rob's own designs the AI seats choose among beside the precons, shipped
-     so a restore or Load Live never takes them away. tests/house-decks.mjs holds each to the table. */
-  {file: "data/ai-players/house-decks.json", id: "house-decks@1", generator: HAND, checkedBy: "tests/schemas.mjs", main: "decks"},
   {file: "data/deck-guides.json", id: "deck-guides@1", generator: "tools/generate-guides.mjs", checkedBy: "tools/generate-guides.mjs", main: "decks"},
   {file: "data/deck-ratings.json", id: "deck-ratings@1", generator: "tools/sim/rate-decks.mjs", checkedBy: "tools/sim/rate-decks.mjs", main: "decks"},
   {file: "data/simulation-summary.json", id: "simulation-summary@3", generator: "tools/sim/rate-decks.mjs", checkedBy: "tools/sim/rate-decks.mjs", main: null},
