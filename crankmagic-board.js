@@ -426,9 +426,9 @@ globalThis.CrankBoard = Object.seal({
   C.hudTextScale = hudScale;
   /* THE HISTORY'S TEXT SIZE (Rob, 2026-12-23: "Add a font size slider behind an AA where the first 'A' is a much smaller font than
      the current (and the minimum value of the slider)"): one size for the History box, in Focus's mat and in 3D's drawer alike, a
-     slider behind AA from 10px -- the legibility floor (AGENTS.md, "Sizes are sliders") -- to 20px. Dragging previews, letting go
+     slider behind AA from 8px -- History's own floor, Rob's word on it (2026-12-23), under the board's 10px -- to 20px. Dragging previews, letting go
      saves, per device. */
-  const HISTORY_TEXT_KEY = 'cm-board-history-text', HISTORY_TEXT = [10, 20];
+  const HISTORY_TEXT_KEY = 'cm-board-history-text', HISTORY_TEXT = [8, 20];   /* History's own floor is 8px (Rob, 2026-12-23: "Make the text floor 8px") */
   let historyTextPreview = null, historyTextOpen = false;
   const historyText = () => historyTextPreview ?? Math.max(HISTORY_TEXT[0], Math.min(HISTORY_TEXT[1], Number(stored(HISTORY_TEXT_KEY)) || 13));
   const applyHistoryText = host => host?.style.setProperty('--history-text', `${historyText()}px`);
@@ -2172,9 +2172,13 @@ globalThis.CrankBoard = Object.seal({
     if (!pop) return;
     const aa = document.querySelector(`.cm-history-aa[data-history-where="${historyTextOpen}"]`);
     if (!aa) {historyTextOpen = false; pop.remove(); return;}
-    const r = aa.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
-    pop.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6}px`;
+    /* Justified under the box's bottom side, its width (Rob, 2026-12-23: "put the slider justified under the bottom side of the
+       history box"); held inside the window where the box runs to its foot. */
+    const box = (aa.closest('.cm-history-box') || aa).getBoundingClientRect();
+    pop.style.left = `${Math.max(0, box.left)}px`;
+    pop.style.width = `${Math.min(innerWidth, box.width)}px`;
+    const h = pop.offsetHeight;
+    pop.style.top = `${Math.max(0, Math.min(innerHeight - h, box.bottom + 4))}px`;
   }
   function historyBand(where = 'module') {
     return `<section class="cm-mat-zone cm-board-band cm-history-box" data-zone="history" data-whole aria-label="History">${historySize(where)}

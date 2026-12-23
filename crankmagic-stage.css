@@ -2100,12 +2100,13 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 #cm-board .cm-history-box .cm-history-whole li span:first-child{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 #matrix-v2 .cm-board .cm-history-size{position:absolute;top:4px;right:4px;z-index:2}
 #matrix-v2 .cm-board .cm-history-aa{display:inline-flex;align-items:baseline;justify-content:center;gap:1px;min-width:28px;height:24px;padding:0 5px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-panel);color:var(--color-muted);font:inherit;font-size:15px;font-weight:700;line-height:1;cursor:pointer}
-#matrix-v2 .cm-board .cm-history-aa .cm-history-a-small{font-size:10px}
+#matrix-v2 .cm-board .cm-history-aa .cm-history-a-small{font-size:8px}
 #matrix-v2 .cm-board .cm-history-aa:hover,#matrix-v2 .cm-board .cm-history-aa[aria-expanded=true]{color:var(--color-ink);border-color:var(--color-line-strong)}
-#matrix-v2 .cm-board .cm-history-size-pop{position:fixed;z-index:70;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-panel);box-shadow:var(--shadow-pop);color:var(--color-ink);font-weight:700;line-height:1;white-space:nowrap}
-#matrix-v2 .cm-board .cm-history-size-pop input{width:140px;margin:0}
-#matrix-v2 .cm-board .cm-history-size-pop .cm-history-a-small{font-size:10px}
-#matrix-v2 .cm-board .cm-history-size-pop .cm-history-a-big{font-size:20px}
+#matrix-v2 .cm-board .cm-history-size-pop{position:fixed;box-sizing:border-box;z-index:70;display:flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-panel);box-shadow:var(--shadow-pop);color:var(--color-ink);font-weight:700;line-height:1;white-space:nowrap}
+/* Small (Rob, 2026-12-23: "That slider bar is way too big"): a short track, the pop-up only as large as its two A's and it. */
+#matrix-v2 .cm-board .cm-history-size-pop input{flex:1 1 auto;width:0;min-width:40px;height:14px;margin:0}
+#matrix-v2 .cm-board .cm-history-size-pop .cm-history-a-small{font-size:8px}
+#matrix-v2 .cm-board .cm-history-size-pop .cm-history-a-big{font-size:14px}
 /* NO HEADERS ON THE MAT'S SECTIONS (Rob, 2026-12-23: "I don't want headers on sections of the mat"): Creatures, Artifacts &
    enchantments, Lands -- in every view. Still headings to a screen reader, taking no room. */
 #matrix-v2 .cm-board .cm-board-group>h3,#matrix-v2 .cm-board .cm-mat-label{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}

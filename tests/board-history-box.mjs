@@ -83,10 +83,11 @@ async function sizeChecks(page,hb,label,width){
  const slider=page.locator('#cm-history-size-pop input[type=range][data-history-text]');await slider.waitFor();
  eq(await aa.getAttribute('aria-expanded'),'true',`${label}: AA says it is open`);
  const pop=await box(page.locator('#cm-history-size-pop'));ok(pop.l>=0 && pop.r<=width && pop.t>=0,`${label}: the slider is inside the window`);
- {const a=await box(aa);ok((near(pop.t,a.b+6,2) || near(pop.b,a.t-6,2)) && pop.l<a.r && pop.r>a.l-2,`${label}: the slider opens beside AA (AA ${Math.round(a.l)},${Math.round(a.b)}; slider ${Math.round(pop.l)},${Math.round(pop.t)})`);}
- eq([await slider.getAttribute('min'),await slider.getAttribute('max')],['10','20'],`${label}: 10px (the legibility floor) to 20px`);
- eq(Math.round(await page.locator('#cm-history-size-pop .cm-history-a-small').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))),10,`${label}: its small A is the least size`);
- for(const [v,px] of [['10',10],['20',20]]){
+ /* Justified under the box's bottom side (Rob, 2026-12-23), held inside the window where the box runs to its foot. */
+ {const b=await box(hb);ok(near(pop.l,Math.max(0,b.l)) && near(pop.w,Math.min(width,b.w)) && (near(pop.t,b.b+4) || pop.b<=height+0.5 && pop.t<b.b+4),`${label}: the slider lies under the History box, its width (box ${Math.round(b.l)}-${Math.round(b.r)}, foot ${Math.round(b.b)}; slider ${Math.round(pop.l)}-${Math.round(pop.r)} at ${Math.round(pop.t)})`);}
+ eq([await slider.getAttribute('min'),await slider.getAttribute('max')],['8','20'],`${label}: 8px (History's floor, Rob 2026-12-23) to 20px`);
+ eq(Math.round(await page.locator('#cm-history-size-pop .cm-history-a-small').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))),8,`${label}: its small A is the least size`);
+ for(const [v,px] of [['8',8],['20',20]]){
   await slider.fill(v);
   const sizes=await hb.locator('.cm-history-whole>li:not([hidden])').evaluateAll(ls=>ls.map(l=>parseFloat(getComputedStyle(l).fontSize)));
   ok(sizes.length && sizes.every(s=>s===px),`${label}: at ${v} every line is ${px}px (${[...new Set(sizes)].join(',')})`);
