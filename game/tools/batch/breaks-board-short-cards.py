@@ -3,7 +3,8 @@
 keep the whole card; no zone of yours clips a card; a mark never sits on power and toughness; 3D opens at Tilt 52 and
 drops an angle kept before; the mat's History is 11px at most, never under 10px, and shows the lines it has room for;
 static words are said, not shown. tests/board-short-cards.mjs catches each of those. Three suites that were there before
-catch what was built so the cut card broke nothing: a row of lands that scrolls shows a turned card whole
+catch what was built so the cut card broke nothing: a row of lands that scrolls shows a turned card whole, at rest
+and at its end
 (tests/board-r3-zone-navigation.mjs), Camera's Cards still sizes a Table board's cards (tests/table-camera-layout.mjs), and
 a lands row that does not scroll clips no land (tests/table-tabletop.mjs).
 
@@ -25,14 +26,11 @@ BREAKS = [
     ("a row marked as scrolling before its zone had its height, clipping its turned cards", 'crankmagic-board.js',
      '      fitCardRows(host);\n      markScrollingZones(host);',
      '      fitCardRows(host);\n      void 0;'),
-    ("a row's cards measured from its zone, so a lands row a pixel down its zone clips its turned cards", 'crankmagic-board.js',
-     'const from = row.firstElementChild && row.firstElementChild.offsetParent !== row ? row.offsetTop : 0;',
-     'const from = 0;'),
-    ('a lands row that scrolls with no air for a turned card at its head and foot', 'crankmagic-board.js',
-     "if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingBlock=`${4+air}px`;}",
+    ('a lands row that scrolls with no air for a turned card above its first row', 'crankmagic-board.js',
+     "viewport.style.paddingTop=`${4+air}px`;",
      ''),
-    ('a lands row that scrolls too short to show a turned card whole', 'crankmagic-board.js',
-     'peek=Math.max(10,Math.round(cellHeight*.16),turn);',
+    ('a lands row that scrolls showing less of the next row than a turned card stands past its own', 'crankmagic-board.js',
+     'peek=Math.max(10,Math.round(cellHeight*.16),Math.ceil(air));',
      'peek=Math.max(10,Math.round(cellHeight*.16));'),
     ("Camera's Cards doing nothing to a Table board's cards under the size their marks need", 'crankmagic-stage.css',
      'calc(var(--caption-card-min,0px) + clamp(30px,var(--row-w,620px)*.074,60px)*(var(--board-scale,1) - var(--board-scale-min,.6))*var(--table-card-growth,1))))}',

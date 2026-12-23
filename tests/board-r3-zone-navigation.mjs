@@ -97,6 +97,18 @@ try {
   await land.waitFor({timeout:3000});
   ok(await land.evaluate(el=>el.scrollHeight>el.clientHeight+10),`${mode}/${width}: crowded lands overflow at normal size`);
   ok(await land.evaluate(el=>{const c=el.querySelector('[data-card]'),a=el.getBoundingClientRect(),b=c.getBoundingClientRect();return b.top>=a.top-1&&b.bottom<=a.bottom+1;}),`${mode}/${width}: first land is fully visible at rest`);
+  /* Every turned land whose slot is whole in view is whole in view at rest (ROB-674): cut under its type line, a card stands further past its slot when turned, so the row a
+     zone scrolls keeps that air above its first row and shows as much of the next row under the last one in sight. Flat views, to the pixel; 3D draws the row in perspective
+     (see the last tapped card, below). Focus is read at 1920x1080 as well, where a card is large enough for the turn to be more than the row's least peek. */
+  const turnedWhole=()=>land.evaluate(el=>{const a=el.getBoundingClientRect(),k=a.height/el.offsetHeight||1,cut=[];let seen=0;
+   for(const c of el.querySelectorAll('.is-tapped')){const b=c.getBoundingClientRect(),mid=(b.top+b.bottom)/2,h=c.offsetHeight*k;
+    if(mid-h/2<a.top-1||mid+h/2>a.bottom+1)continue;seen++;
+    if(b.top<a.top-1||b.bottom>a.bottom+1)cut.push([Math.round((a.top-b.top)*10)/10,Math.round((b.bottom-a.bottom)*10)/10]);}
+   return {seen,cut};});
+  if(mode!=='full'){
+   const t=await turnedWhole();ok(t.seen>0,`${mode}/${width}: a turned land's slot is whole in view at rest`);eq(t.cut,[],`${mode}/${width}: every turned land whose slot is in view is whole inside its zone at rest ([past the top, past the foot] in px)`);
+   if(mode==='focus'){await page.setViewportSize({width:1920,height:1080});await page.waitForTimeout(400);const big=await turnedWhole();ok(big.seen>0,`${mode}/1920: a turned land's slot is whole in view at rest`);eq(big.cut,[],`${mode}/1920: every turned land whose slot is in view is whole inside its zone at rest ([past the top, past the foot] in px)`);await page.setViewportSize({width,height});await page.waitForTimeout(400);}
+  }
   const before=acts().length;
   const handBefore=await page.locator(width<800?'.cm-phone-pill':'.cm-stage-hand,.cm-board-main>.cm-board-hand,#cm-board>.cm-board-hand').first().boundingBox();
   await land.focus();await page.keyboard.press('Home');

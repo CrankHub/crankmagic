@@ -3813,11 +3813,7 @@ globalThis.CrankBoard = Object.seal({
     }
     /* a row that wraps into more rows than its zone holds scrolls them (its cards are never cut off by a frame that has room) */
     for (const row of host.querySelectorAll(".cm-stage-region .cm-board-cards")) {
-      /* A card's offsetTop is measured from the row only where the row is its offset parent; elsewhere the row's own offset is
-         in it, and a lands row a pixel down its zone was taken to overflow by that pixel: it clipped its turned cards' corners
-         (ROB-674: 3px of each at 1280x720 while a card was whole, more once it was cut short). */
-      const from = row.firstElementChild && row.firstElementChild.offsetParent !== row ? row.offsetTop : 0;
-      const need = Math.max(0, ...[...row.children].map((k) => k.offsetTop - from + k.offsetHeight));
+      const need = Math.max(0, ...[...row.children].map((k) => k.offsetTop + k.offsetHeight));
       row.classList.toggle("is-scrolling-rows", need > row.clientHeight + 1);
     }
   }
@@ -4466,7 +4462,7 @@ globalThis.CrankBoard = Object.seal({
      row is a quiet cue to scroll; it is only reserved when a whole row fits above it. */
   function fitCardRows(host) {
     fitCardMarks(host);
-    const free=el=>{for(const k of ['height','padding-block','box-sizing'])el.style.removeProperty(k);};
+    const free=el=>{for(const k of ['height','padding-top','box-sizing'])el.style.removeProperty(k);};
     for(const field of host.querySelectorAll('.cm-board-field'))free(field);
     for(const section of host.querySelectorAll('[data-card-section]')) {
       free(section);
@@ -4480,17 +4476,17 @@ globalThis.CrankBoard = Object.seal({
       const viewport=section.closest('.cm-board-field') || section;
       const inset=viewport===section ? 4 : section.offsetTop+4;
       /* A ROW THAT SCROLLS KEEPS A TURNED CARD WHOLE (ROB-674). A row clips only while it scrolls (the layers,
-         crankmagic-stage.css). A card turned 30 degrees stands `turn` taller than its cell, half above it and half below,
-         and a card cut short stands further past than a whole one did (whose turn was about the peek already). So a row
-         sized here to scroll (the lands) shows at least a turn of the next row and keeps half a turn of air at its head
-         and its foot, whether or not a card is turned now: tapping turns a card in its slot and moves none. The
-         battlefield is as tall as the divider leaves it (its height is not set here: crankmagic-stage.css), as before. */
-      const turn=viewport===section ? Math.max(0,Math.ceil(width*cardRow(section)-cellHeight)) : 0, air=turn/2;
-      const available=viewport.clientHeight, gap=Math.max(0,width*spacing()/100), peek=Math.max(10,Math.round(cellHeight*.16),turn);
+         crankmagic-stage.css). A card turned 30 degrees stands `air` above its cell and as much below it, and a card cut
+         short stands further past than a whole one did. So a row
+         sized here to scroll (the lands) keeps that air above its first row, and shows at least that much of the next
+         row under the last one in sight, whether or not a card is turned now: tapping turns a card in its slot and
+         moves none. The battlefield is as tall as the divider leaves it (its height is not set here), as before. */
+      const air=viewport===section ? Math.max(0,(width*cardRow(section)-cellHeight)/2) : 0;
+      const available=viewport.clientHeight, gap=Math.max(0,width*spacing()/100), peek=Math.max(10,Math.round(cellHeight*.16),Math.ceil(air));
       const rows=Math.floor((available-inset-air-peek)/(cellHeight+gap));
       const columns=Math.max(1,Math.floor((section.clientWidth-8+gap)/(cellWidth+gap)));
       if(rows>=1 && cards.length>rows*columns && (!section.closest('.cm-board-field') || section.parentElement===viewport.firstElementChild)) {
-        if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingBlock=`${4+air}px`;}   /* the whole box: the air, the rows, and the peek under them */
+        if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingTop=`${4+air}px`;}   /* the whole box: the air, the rows, and the peek under them */
         viewport.style.height=`${inset+air+rows*(cellHeight+gap)+peek}px`;
       }
     }

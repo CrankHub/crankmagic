@@ -375,6 +375,47 @@ the hand tab has its whole accessible name. Suites that read these words on scre
 figcaption rule), `breaks-focus-lands.py` (`7 / 5`), `breaks-play-tabletop.py` (its text at `:41` uses
 `TILT_DEFAULT`).
 
+#### B as built (December 23, 2026)
+
+Built on `claude/rob-674-board-piece-b` as the plan above says, with these differences and additions. Each is in the PR.
+
+* **Files.** `crankmagic-board.js`, `crankmagic-stage.css`, `crankmagic-stage.js`, `tools/board-shots.mjs`; the suite
+  `tests/board-short-cards.mjs` and its breaks, `game/tools/batch/breaks-board-short-cards.py` (25, each watched red).
+* **B1, the cut.** `--card-keep: .635` on the board, with `--card-tall` (a card's height in widths) and `--card-row` (a
+  row of turned cards in widths: 1.27 cut, 1.72 whole) derived from it, and read by the stage and the fit pass, so the
+  cut is one number. A battlefield card is 73 by 65 in Focus at 1920x1080 (it was 73 by 102) and 132 by 117 in 3D (132
+  by 185). Card widths did not change in this piece.
+* **B1, marks.** Side by side where both fit; where they do not, the marks stand on the power and toughness badge's
+  top edge, measured (`fitCardMarks`). On a card too short even for that (50 by 44 in Focus at 1280x720) the badge is
+  the one drawn on top.
+* **B1, a turned card.** The plan did not say what a turned card does in a zone that scrolls. A zone clips nothing
+  unless it scrolls (Rob, 2026-10-28), so a turned card's corners lie over a zone's edge as before. A lands row that
+  scrolls now keeps a turn's air above its first row and shows at least as much of the next row, because a card cut
+  short stands further past its cell when turned than a whole one did. One defect that was on `main` came out while
+  proving this and is fixed: a row marked as scrolling before its zone had its height stayed marked, and clipped its
+  turned cards' corners in Focus at 1280x720.
+* **B1, the Table view** (until piece A removes it). Cut short, a Table board's cards are no longer held small by the
+  board's height: they are as wide as their marks need (33px where they were 21px, in the game `board-r4-layout` plays). Camera's
+  Cards did nothing below that size, so a card now grows with the slider above it, as a board off the stage already
+  did.
+* **B2.** As planned: 52, key `cm-board-tilt-v5`, a kept v4 angle dropped once, Reset clears both. Its proof is in
+  `board-short-cards` (nothing kept, v4 kept, v5 kept, Reset, reload) rather than a suite of its own.
+* **B3.** 11px at 1920x1080, 10px at 1280x720, up to twelve lines drawn. Added: the band shows only the lines it has
+  room for (`fitHistoryBand`); a line its foot would cut is put away, so no half line shows and nothing Tab reaches is
+  out of sight (`a11y-board` caught a History line's card button under the mat's edge with twelve lines drawn). At
+  1280x720 the band has room for one or two lines; piece C is what gives it more.
+* **B4.** As planned. The words are in `.cm-sr-only` or in an `aria-label`: zone names on the zone (`role="group"`),
+  row headings on the row's group, a pile's name on its figure with the count, "Your hand" on the tab, "History" in
+  the band's heading. A scrolling zone's "scroll to explore" name still replaces the zone's own while it scrolls and
+  is put back after.
+* **Checks that moved, each named in the PR.** Rewritten to the new look with the same tolerance: the 5:7 checks in
+  `table-board` and `board-r4-caption-fit` (a cut card is .889 of its width tall), "the complete card image is fitted"
+  in `board-r3-zone-navigation` (cut from the top edge on a battlefield; a pile's whole card still fitted), the tilt
+  expectations (40 to 52, a drag 32 to 44). Retargeted because what they read is gone: the label a Table row was held
+  under, the hand's count read from "Your hand · n", the History band read by what is in sight. **One ignore:**
+  `board-r4-caption-fit`, 3D at 1440 wide with HUD 200% and the Actions drawer open: at Tilt 52 a far seat's header
+  that already lies under the open drawer is 7px under the drawer's handle too.
+
 ---
 
 ## 5. Piece C (ROB-675): Focus
