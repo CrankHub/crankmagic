@@ -3858,6 +3858,7 @@ globalThis.CrankBoard = Object.seal({
       markScrollingZones(host);
       fitBoardZones(host);
       fitCardRows(host);
+      markScrollingZones(host);   /* again: the zones and rows just fitted can now overflow (with no headers on the mat, nothing did before they were fitted) */
       fitZoneNavigation(host);
       fitCombatStrip(host);
       dock();
