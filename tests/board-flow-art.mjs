@@ -46,9 +46,11 @@ try{
   await page.goto(`${base}/index.html#table?id=art01`);await page.locator('#cm-board').waitFor();
   if(width<500){const rail=page.locator('[data-action=board-stage-rail][aria-expanded=false]');if(await rail.count())await rail.click();}
   await page.locator(`[data-action=board-choose][data-card="${gg}"]`).first().click();
-  const big=page.locator('.cm-choice-flow .cm-flow-card.is-artless');
-  await big.waitFor();
-  eq([await big.getAttribute('aria-label'),await big.getAttribute('data-name'),await big.evaluate(el=>getComputedStyle(el,'::after').content)],[GG,GG,JSON.stringify(GG)],`${width}: the source art is a tile with the card's name, not a broken image`);
+  /* The source is its name, the heading (Rob, 2026-12-23: "Show the picture of the card as a pop-up when I hover on the card's name
+     in that window. Remove that space"): no picture slot, and no broken image. */
+  const name=page.locator('.cm-choice-flow h2 .cm-flow-name');
+  await name.waitFor();
+  eq([(await name.textContent()).trim(),await page.locator('.cm-choice-flow .cm-flow-card').count()],[GG,0],`${width}: the source is its name, with no picture slot`);
   /* Through to a target layer: each target's thumbnail. */
   for(let n=0;n<4&&!(await page.locator('.cm-choice-flow .cm-flow-thumb').count());n+=1)await page.locator('.cm-required-popup [data-action=board-flow-choice]').first().click();
   await page.locator('.cm-choice-flow .cm-flow-thumb.is-artless').first().waitFor();

@@ -123,7 +123,8 @@ const rb=await page.evaluate(()=>{const R=e=>{const r=e.getBoundingClientRect();
   return {row:row&&R(row),turnb:R(turn),tog:tog&&R(tog),ribbon:top.textContent,ribbonPriority:top.querySelectorAll(".cm-stage-priority,.cm-board-turn").length,caption:cap.textContent,arrow:top.querySelectorAll("[data-action=board-actions-open]").length,life:R(life),pr:pr&&R(pr)};});
 ok(!/Turn \d+/i.test(rb.ribbon)&&!/Priority/.test(rb.ribbon)&&rb.ribbonPriority===0,"the ribbon says neither the turn nor the priority");
 ok(/TURN \d+/.test(rb.caption)&&!/Priority/.test(rb.caption),"the top-left caption has the turn and no priority text");
-ok(rb.pr&&rb.row&&rb.row.r-rb.pr.r<14&&rb.pr.t>=rb.life.t&&rb.pr.b<=rb.life.b,"a blue dot at the right of the priority holder's life row says where priority sits");
+/* No dot to see (Rob, 2026-12-23: "remove the blue dot ... next to my name in the scorecard"); the row still says it to a screen reader. */
+ok(rb.pr&&rb.row&&rb.pr.r-rb.pr.l<=1&&rb.pr.b-rb.pr.t<=1,"the priority holder's life row says where priority sits, with no blue dot to see");
 ok(rb.tog&&rb.life.t>=rb.turnb.b-1&&rb.tog.l>=rb.turnb.r-1&&Math.abs(rb.tog.t+rb.tog.b-rb.turnb.t-rb.turnb.b)<8,"the life box sits under the Turn row and its fold arrow is beside Turn");
 eq(rb.arrow,0,"the open-drawer arrow is not drawn while the drawer is open");
 /* 12. */

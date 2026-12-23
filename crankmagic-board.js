@@ -182,6 +182,9 @@ globalThis.CrankBoard = Object.seal({
   /* Asked in a run you chose Resolve all for: this answer goes for the same question each time the run asks it (Rob, 2026-10-09:
      "Yes to all"; game/room/room.mjs). Said by the pane and the pop-up alike. */
   const forRunNote = d => d.forRun ? `<p class="cm-muted cm-board-for-run">Resolve all: your answer goes for this same question each time the run asks it.</p>` : "";
+  /* The pop-up's card is its name (Rob, 2026-12-23: "Show the picture of the card as a pop-up when I hover on the card's name in
+     that window. Remove that space"): a hover shows the picture large (peek), a press opens the card; no picture slot between the
+     name and the choices, so the gap above them is the gap below. */
   function flowDecision(d) {
     /* CANCELED, AND WAITING ON THE PLAYER'S WORD (ROB-205; Rob, 2026-11-19: "The Resume pop-up would be ok if it included 'Confirm
        Cancel' button that canceled out of that loop entirely"). The room says how this question may be canceled (game/room/room.mjs,
@@ -218,8 +221,7 @@ globalThis.CrankBoard = Object.seal({
       else reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${inner}</li>`);
     }
     const forRun = forRunNote(d);
-    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${e(source?.name || (d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
-      ${source?.name?`<button class="cm-flow-inspect" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" aria-label="Inspect ${e(source.name)}"><img class="cm-flow-card" src="${e(pictureOf(source.name,source))}" alt="" data-fallback-name="${e(source.name)}"></button>`:''}
+    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
       <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
@@ -418,6 +420,30 @@ globalThis.CrankBoard = Object.seal({
   const hudSlider = () => `<label class="cm-settings-slider cm-hud-slider">HUD text<input type="range" min="100" max="200" step="1" value="${hudScale()}" data-play-hud aria-label="HUD text size" aria-valuetext="${hudScale()}%"><output>${hudScale()}%</output></label>`;
   function applyHud(host) {if (!host) return; host.style.setProperty('--hud-scale', String(hudScale()/100));host.toggleAttribute('data-hud-large',hudScale()>=150);}
   C.hudTextScale = hudScale;
+  /* THE HISTORY'S TEXT SIZE (Rob, 2026-12-23: "Add a font size slider behind an AA where the first 'A' is a much smaller font than
+     the current (and the minimum value of the slider)"): one size for the History box, in Focus's mat and in 3D's drawer alike, a
+     slider behind AA from 10px -- the legibility floor (AGENTS.md, "Sizes are sliders") -- to 20px. Dragging previews, letting go
+     saves, per device. */
+  const HISTORY_TEXT_KEY = 'cm-board-history-text', HISTORY_TEXT = [10, 20];
+  let historyTextPreview = null, historyTextOpen = false;
+  const historyText = () => historyTextPreview ?? Math.max(HISTORY_TEXT[0], Math.min(HISTORY_TEXT[1], Number(stored(HISTORY_TEXT_KEY)) || 13));
+  const applyHistoryText = host => host?.style.setProperty('--history-text', `${historyText()}px`);
+  document.addEventListener('input', event => {
+    const el = event.target.closest?.('[data-history-text]'); if (!el) return;
+    historyTextPreview = Math.max(HISTORY_TEXT[0], Math.min(HISTORY_TEXT[1], Number(el.value) || 13));
+    el.setAttribute('aria-valuetext', `${historyTextPreview}px`);
+    for (const other of document.querySelectorAll('[data-history-text]')) if (other !== el) other.value = String(historyTextPreview);
+    applyHistoryText(document.getElementById('cm-board'));
+  });
+  /* A press anywhere else, or Escape, puts the slider away (what it set stays). */
+  const shutHistorySize = () => {historyTextOpen = false; document.getElementById('cm-history-size-pop')?.remove(); for (const aa of document.querySelectorAll('.cm-history-aa[aria-expanded="true"]')) aa.setAttribute('aria-expanded', 'false');};
+  document.addEventListener('pointerdown', event => {if (historyTextOpen && !event.target.closest?.('#cm-history-size-pop, .cm-history-aa')) shutHistorySize();}, true);
+  document.addEventListener('keydown', event => {if (historyTextOpen && event.key === 'Escape' && event.target.closest?.('#cm-history-size-pop')) {const where = historyTextOpen; shutHistorySize(); document.querySelector(`.cm-history-aa[data-history-where="${where}"]`)?.focus({preventScroll:true});}});
+  document.addEventListener('change', event => {
+    const el = event.target.closest?.('[data-history-text]'); if (!el) return;
+    keep(HISTORY_TEXT_KEY, historyText()); historyTextPreview = null;
+    applyHistoryText(document.getElementById('cm-board'));
+  });
   C.hudTextScaleSlider = hudSlider;
   document.addEventListener('input', event => {
     const el = event.target.closest?.('[data-play-hud]'); if (!el) return;
@@ -1581,7 +1607,7 @@ globalThis.CrankBoard = Object.seal({
         <div class="cm-mat-zone cm-board-lands" data-zone="lands">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}<i class="cm-mat-label">Lands · ${lands.length}</i></div>
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1))}
-        ${size === "focus" ? historyBand(6) : ""}
+        ${size === "focus" ? historyBand('mat') : ""}
         ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1))}
       </div>`;
     const cls = `cm-mat ${size === "focus" ? "cm-board-mat" : "cm-seatboard"}${you ? " is-you" : ""}${head === "bottom" ? " is-bottom" : ""}${bare ? " is-bare" : ""}${active ? " is-active" : ""}`;
@@ -1882,7 +1908,7 @@ globalThis.CrankBoard = Object.seal({
       table: () => `<div class="cm-full-vitals">${players().map(p => `<div class="${view.state.turnPlayerId === p.playerId ? "is-turn" : ""}" data-seat="${p.playerId}" style="--seat:${seatColor(p.playerId)}"><span>${monarchMark(p)}${e(seatLabel(p))}${turnMark(p.playerId)}</span>${vitals(p, {big:true})}</div>`).join("")}</div>`,
       inspect: () => `<div id="cm-full-pick">${pickPanel()}</div>`,
       stack: () => stack({module:true}) || `<p class="cm-muted">The stack is empty.</p>`,
-      history: () => historyBand(Infinity, true) + eventCards(),
+      history: () => historyBand('module') + eventCards(),
       resources: () => turnResources(),
       mana: () => manaPool(),
       counter: () => `<p class="cm-muted">Public battlefield counts · cards with two types count in both.</p>${players().map(p => `<details class="cm-module-counts"><summary>${e(seatLabel(p))}</summary><dl>${["Creature", "Artifact", "Enchantment", "Land", "Planeswalker"].map(type => `<div><dt>${type}s</dt><dd>${controlledCards(p.playerId).filter(c => c.types.includes(type)).length}</dd></div>`).join("")}</dl></details>`).join("")}`
@@ -2121,16 +2147,34 @@ globalThis.CrankBoard = Object.seal({
   }
   /* The record is there once the game is over; what it holds is the table's call, and the button says which. */
   const recordButton = () => view && view.status === "finished" ? b(table && table.playtest ? "Download the full record" : "Download your record", "board-record", {}, false, {cls: "compact"}) : "";
-  /* `whole`: the History module's own list (ROB-332) -- every line held, turn dividers and all, scrolling back to the game's first
-     and asking for older ones at its end -- and the mat's band, the newest few. */
-  function historyBand(count, whole = false) {
-    if (whole) {
-      return `<section class="cm-mat-zone cm-board-band" data-zone="history" data-whole aria-label="History"><h3>History ${ib(CLOCK, "board-history", "Open the history")}</h3>
-      <ol class="cm-history-whole" data-keep-scroll="history-module">${lines().map(historyRow).join("") || `<li class="cm-muted">Nothing yet.</li>`}${earlierRow()}</ol></section>`;
-    }
-    const recent = lines().filter((l) => l.mark !== "turn").slice(0, count);
-    return `<section class="cm-mat-zone cm-board-band" data-zone="history" aria-label="History"><h3>History ${ib(CLOCK, "board-history", "Open the history")}</h3>
-      <ol>${recent.map((l, k) => `<li style="--age:${k}"${l.mark === "end" ? ' class="is-end"' : l.mark === "quiet" ? ' class="is-quiet"' : ""}${actorStyle(l)}><span>${lineHtml(l)}</span></li>`).join("") || `<li class="cm-muted">Nothing yet.</li>`}</ol></section>`;
+  /* THE HISTORY BOX, one and the same in Focus's mat and 3D's drawer (Rob, 2026-12-23: "This history box should have the same
+     interaction and functionality as the history box in 3D (should be identical)"): every line held, newest first, turn dividers
+     and all, scrolling back to the game's first and asking for older ones at its end (ROB-332). No heading and no clock: the lines
+     start in the box's top left corner, the same padding all around, and AA in the corner opens the text size (historyText).
+     `where` keeps each box's own scroll place. */
+  const historySize = (where) => `<div class="cm-history-size"><button type="button" class="cm-history-aa" data-action="board-history-size" data-history-where="${where}" aria-expanded="${historyTextOpen === where}" aria-controls="cm-history-size-pop" aria-label="History text size" title="Text size"><span class="cm-history-a-small" aria-hidden="true">A</span><span aria-hidden="true">A</span></button></div>`;
+  /* The slider itself, over the board beside the AA that opened it (placeHistorySize): the small A at the slider's least size, the
+     large at its most. */
+  const historySizePop = () => historyTextOpen ? `<label class="cm-history-size-pop" id="cm-history-size-pop"><span class="cm-history-a-small" aria-hidden="true">A</span><input type="range" min="${HISTORY_TEXT[0]}" max="${HISTORY_TEXT[1]}" step="1" value="${historyText()}" data-history-text aria-label="History text size" aria-valuetext="${historyText()}px"><span class="cm-history-a-big" aria-hidden="true">A</span></label>` : '';
+  /* Placed now, and again on the next frame and as anything scrolls: a redraw puts the drawers' scroll places back after it paints,
+     moving AA under a slider placed a moment before. */
+  function placeHistorySize() {
+    placeHistorySizeNow();
+    if (historyTextOpen) requestAnimationFrame(placeHistorySizeNow);
+  }
+  document.addEventListener('scroll', () => {if (historyTextOpen) placeHistorySizeNow();}, true);
+  function placeHistorySizeNow() {
+    const pop = document.getElementById('cm-history-size-pop');
+    if (!pop) return;
+    const aa = document.querySelector(`.cm-history-aa[data-history-where="${historyTextOpen}"]`);
+    if (!aa) {historyTextOpen = false; pop.remove(); return;}
+    const r = aa.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+    pop.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6}px`;
+  }
+  function historyBand(where = 'module') {
+    return `<section class="cm-mat-zone cm-board-band cm-history-box" data-zone="history" data-whole aria-label="History">${historySize(where)}
+      <ol class="cm-history-whole" data-keep-scroll="history-${where}">${lines().map(historyRow).join("") || `<li class="cm-muted">Nothing yet.</li>`}${earlierRow()}</ol></section>`;
   }
   /* THE CARDS A QUESTION OFFERS THAT THE TABLE DOES NOT SHOW (Rob, 2026-10-25: "When I'm presented with a card I can't see
      (e.g. a scry card), it should be on the stack and that should be the way to see it ... graveyard, multiple cards in
@@ -3580,7 +3624,7 @@ globalThis.CrankBoard = Object.seal({
     }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
-    if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
+        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
     for(const saved of drawerPositions)if(saved.view===host.dataset.view){const drawer=document.getElementById(saved.id);if(drawer&&host.contains(drawer))drawer.scrollTop=saved.top;}
     const nextMain=host.querySelector('.cm-board-main');if(focusPosition&&nextMain?.querySelector('.cm-board-stage>.cm-mat')?.dataset.seat===focusPosition.seat)nextMain.scrollTop=focusPosition.y;
     host.dataset.rowScrollMatch = rowKey;
@@ -3623,14 +3667,16 @@ globalThis.CrankBoard = Object.seal({
     if (!view) {host.innerHTML = `<p class="cm-board-loading">${status === "reconnecting" ? "Reconnecting to the table…" : "Opening the board…"}</p>`; return;}
     host.classList.add('cm-study');
     applyHud(host);
+    applyHistoryText(host);
     host.toggleAttribute("data-combat", !blocking() && combatAttacks().length > 0);
     if (phone()) {
       host.dataset.view = "focus";
       delete host.dataset.stage; delete host.dataset.shell; globalThis.CrankStage?.unmount();
       host.dataset.phone = innerHeight > innerWidth ? "portrait" : "landscape"; applyScales(host);
-      host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}`;
+      host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}${historySizePop()}`;
       placeCardMenu();
       fit();
+      placeHistorySize();
       return;
     }
     delete host.dataset.phone;
@@ -3647,9 +3693,10 @@ globalThis.CrankBoard = Object.seal({
     host.style.setProperty("--stage-left-width", `${paneWidth()}px`); setDrawerK(host, "pane", paneWidth());
     host.dataset.inspecting = inspection && !deskInspection() ? "on" : "off";
     host.innerHTML = `${fullView()}${showHand()}${banner()}`;
-    host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml() + historySizePop());
     placeCardMenu();
     fit();
+    placeHistorySize();
     chatToBottom();
   }
 
@@ -3800,6 +3847,7 @@ globalThis.CrankBoard = Object.seal({
       placePeek();
       placePlays();
     } finally {fitting = false;}
+    placeHistorySize();
   }
   /* The optional Coach uses the shared inspection space unless assigned to a drawer module. */
   function dock() {
@@ -4148,6 +4196,12 @@ globalThis.CrankBoard = Object.seal({
     const st=CrankChoiceFlow.step(choiceFlow);
     if(st.status==='confirm' && !st.trail.some(n=>n.kind==='mana-source'))return actions['board-flow-confirm']();
     draw();
+  };
+  actions['board-history-size'] = el => {
+    const where = el?.dataset?.historyWhere || 'module';
+    historyTextOpen = historyTextOpen === where ? false : where;
+    draw();
+    document.querySelector(historyTextOpen ? '[data-history-text]' : `.cm-history-aa[data-history-where="${where}"]`)?.focus({preventScroll:true});
   };
   actions['board-swap-cancel'] = () => {if(manaSwap){endSwap();draw();}};
   actions['board-flow-cancel'] = () => {
@@ -5345,7 +5399,9 @@ globalThis.CrankBoard = Object.seal({
     const spoken = event.target.closest?.(NAMED);
     if (spoken && !showing) {namePeek(spoken); return;}
     const el = event.target.closest?.("#cm-board .cm-bcard[data-card], #cm-board [data-peek-card]");
-    if (el && !showing && !el.closest("#cm-card-inspector, .cm-board-peek")) peek(el);
+    /* A choice pop-up's card name shows its picture to the pointer only: the pop-up opens with the focus on it, and a press
+       on it opens the card itself (Rob, 2026-12-23). */
+    if (el && !showing && !el.closest("#cm-card-inspector, .cm-board-peek") && !el.matches(".cm-flow-name")) peek(el);
   });
   document.addEventListener("focusout", event => {
     if (event.target.closest?.(NAMED)) {namePeek(null); return;}

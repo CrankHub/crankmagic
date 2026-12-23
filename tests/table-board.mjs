@@ -359,7 +359,8 @@ try {
   /* HISTORY: the table's history, public, newest first; a band on the Focus mat, and History ▾ with a filter. */
   const who = active === rob ? "Rob" : "Maya";
   await waitText(other.page, ".cm-board-band", new RegExp(`${who} played ${land}`));
-  const bandRows = await other.page.locator(".cm-board-band li").allInnerTexts();
+  /* Each line's turn (T1) on its right, as in 3D's box: the band is that box (Rob, 2026-12-23). */
+  const bandRows = (await other.page.locator(".cm-board-band li").allInnerTexts()).map((t) => t.replace(/\s*(T\d+|Start)$/, ""));
   ok(bandRows[0].includes("nothing to do") && bandRows[1] === `${who} untapped ${land}, its mana unspent` && bandRows[2].includes(`${who} played ${land}`),
     `the history band on the mat says it, newest first: "${who} played ${land}", then the land untapped, under the empty steps after it (${bandRows.slice(0, 3).join(" | ")})`);
   await utility(active.page,"board-history");
