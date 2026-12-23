@@ -89,7 +89,8 @@ from it, the card cut and the camera angle, and nothing of its look.
   1. The suites the piece touches, then `node tests/feature-wiring.mjs`, `node tests/design-tokens.mjs` (any
      stylesheet edit: tokens, no raw hex; the count only goes down), `node tests/a11y-board.mjs`,
      `node tests/board-flat-views.mjs`.
-  2. **Asset versions:** bump the `?v=` of each changed served file on every page that names it, *then*
+  2. **Asset versions:** bump the `?v=` of each changed served file on every page that names it, and in
+     `crankmagic-sw.js` where it is listed, then the worker's own version in `crankmagic-app.js`; *then*
      `node tests/asset-versions.mjs --update` (it records; it refuses a changed file whose version has not moved).
   3. **A new suite** gets its README entry and the README's suite count moves (758 today, `README.md:964`);
      `node tests/data-integrity.mjs` holds both.
@@ -581,14 +582,21 @@ Computed with the stage's own `geometry()` carrying the trial's layout, for stag
    is 0 and his space would end at y 712 of 1026, short of the hand. On the landscape a device that has kept no
    length starts at the longest. Ctrl + drag and the ↕ slider still shorten and lengthen it and keep the result.
 
-His space is then 45% larger than today's table top at rest, with the same card width; piece B's short cards then put
-more rows in it.
+His space is then 45% deeper than today's table top at rest. **His cards grow with it:** a card's width follows his
+board's height (`--stage-card`, `crankmagic-stage.js:356`), so at the longest a card is 145px wide at 1920 where it
+is 133 today, 145 against 104 at 1440, and 112 against 76 at 1280 (computed). Larger cards in a larger space is what
+the renders show and what Rob saw; Camera's Cards slider still sets them. Say the sizes in the PR.
 
 **Rendered December 22, 2026** (the trial with only the margin and the length changed, with the graphics card): at
 Tilt 52 his space is on screen from x 36 to x 1884 and nothing of it is cut. **At Tilt 30 its near corners run past
 the sides of the window and the right-hand pile is cut off.** A lower camera widens the near edge, and the longest
 length is limited today only by the bottom of the screen (`reachMost`, `:31` to `:33`). On a landscape the longest
-is also the length at which the near corners are 8px inside the stage's sides.
+is also the length at which the near corners are 12px inside the stage's sides.
+
+**D1 is built before piece B, so it opens at today's default angle, Tilt 40, not 52.** There the uncapped longest
+puts the near corners exactly at the window's sides (computed: x 0.7 to 1919.3 at 1920; past them at 1440), so the
+cap above is what D1 runs on from its first day, and the corner handles depend on it. Screens for Rob are made at
+Tilt 40 (what he gets when D1 merges) and Tilt 52 (what he gets after B).
 
 **Code.**
 
@@ -608,16 +616,25 @@ is also the length at which the near corners are 8px inside the stage's sides.
    * **Placement changes** (item 1 above): no plant stands on the plane between its left and right edges on the near
      side of the stream. Bands: the far wood, the far corners, the strips outside the plane's sides, the banks
      (reeds, stones). Keep the trial's counts as the budget: **at most 20 draw calls and 600,000 triangles.**
-   * It is registered where the stage's other files are: `tools/release-pages.mjs:71` and `:75` (Play's lists),
-     `tests/release-pages.mjs:180` to `:181`, `tests/fixtures/asset-versions.json` (through
-     `node tests/asset-versions.mjs --update`). `tools/feedback-triage.mjs:37` matches by prefix: check it.
+   * It is registered where the stage's other files are: `tools/release-pages.mjs:71` and `:75` (Play's lists) and
+     `tests/release-pages.mjs:180` to `:181` (release tooling: find its lane in `AGENTS.md`'s table and name the
+     edit in the PR); `tools/feedback-triage.mjs:37`, which lists the Play lane's files by exact name (without the
+     new name, feedback about it is routed to Workshop). `tests/asset-versions.mjs` follows a quoted
+     `name.js?v=1` from a page through the scripts it names, so the literal in `load()` and `--update` are all it
+     needs. `crankmagic-sw.js:27` does not precache the tables or paint files, so the land file needs no entry.
+   * **The stage script's own version moves** (`crankmagic-stage.js?v=48`): in `index.html:89`,
+     `crankmagic.html:89` and `crankmagic-sw.js:27`, and then the worker's own version in `crankmagic-app.js`
+     (`AGENTS.md:90`, "Asset versions").
 2. **`crankmagic-stage.js`.**
-   * **The catalog** (`:147` to `:150`): a `LANDS` list **outside** the `backdrops:begin` / `backdrops:end` markers
-     (`tools/stage-backdrops.mjs` rewrites what is between them), `[{id: "meadow", name: "Meadow", land: "meadow"}]`,
-     and `backgrounds: [...BACKDROPS, ...LANDS]`. **After the rooms in D1**, so `backgrounds[0]`, which is the default
-     (`:243`, `crankmagic-board.js:432`), does not change and no existing suite moves. `board-graphics` (`:109`,
-     `:129`) reads `backgrounds[0].video`; `board-r5-visual:157` reads `floorTilt` of every background: check its
-     assertion holds for an entry with no video.
+   * **The catalog** (`:147` to `:150`): a `LANDS` list declared **before** the `backdrops:begin` marker
+     (`tools/stage-backdrops.mjs` rewrites what is between the markers), `[{id: "meadow", name: "Meadow", land:
+     "meadow"}]`, and `backgrounds: [...BACKDROPS, ...LANDS]`. **After the rooms in D1**, so `backgrounds[0]`, which
+     is the default (`:243`, `crankmagic-board.js:432`), does not change. **One existing assertion is edited:**
+     `tests/board-graphics.mjs:32` matches the text `backdrops:end */` followed by
+     `const appearances = Object.freeze({backgrounds: BACKDROPS,` literally; its pattern takes the new spelling,
+     still proving the tool rewrites only between its markers. Name it in the PR as an assertion edit.
+     `board-graphics` (`:109`, `:129`) reads `backgrounds[0].video` and `board-r5-visual:157` reads `floorTilt` of
+     every background: both hold (checked).
    * **The floor** (`FLOOR_ELEVATION`, `:144`): `"meadow": 14`, the default room's number. A landscape has no filmed
      floor; this makes Tilt 52 the same camera (32 degrees from straight down) as in the renders Rob approved.
    * **`geometry()`** (`:24` to `:64`) takes `land` (null, or the layout's numbers). Five places read it: `screenY`
@@ -627,14 +644,25 @@ is also the length at which the near corners are 8px inside the stage's sides.
      **With `land` absent every number it returns is what it returns today: that is the first assertion written.**
    * **The far boards stay on screen at every tilt.** With `screenY` at .355 their top edge is at y 48 at Tilt 52,
      19 at Tilt 62, and off the top at Tilt 72 (-4) and 90 (-27); today's table has 125, 96, 73 and 50. `screenY`
-     only slides the picture up and down, so on a landscape it is .355 of the height or as much lower as puts the
-     far boards' top edge 8px inside the stage, whichever is lower on screen.
-   * **`paint()`** (`:387` to `:413`). With a landscape: no table is built (dispose one that stands; `s.table` is
-     null), the land is built under a key of its id, the plane's size and the quality, and while the near side is
-     being dragged (`s.opts.live`) the built one stays and it is built again on release, as the table is. The
-     projection's offset (`:410`) becomes `2 * (.5 - g.screenY / g.height)`, which is today's `.14` at .43.
-   * **Nothing may assume a table.** `diagnostics()` (`:515` to `:538`) reads `s.table.root`, `.parts`, `.design` and
-     `.textures`: with a landscape it returns `land: s.land.info()` and the plane's own quad instead.
+     slides the picture up and down, so on a landscape it is .355 of the height or as much lower as puts the far
+     boards' top edge 8px inside the stage, whichever is lower on screen. **It also feeds the longest length**
+     (`:31`), so it is worked out from the tilt alone, for the resting camera (zoom 100, no pan, no head look), before
+     `:31`, as `reachMost` itself is: a zoom or a pan must never change it. The "8px inside" is a fact about the
+     resting camera; zoomed in, that edge is off screen, as the table's is today. Expect the longest to shorten a
+     little at steep tilts (at Tilt 90, from 30% of the base to 26%).
+   * **`paint()`** (`:387` to `:413`). With a landscape no table is built: dispose one that stands, set `s.table`
+     to null **and clear `s.tableKey`** (or a return to a room of the same design and size skips the build at `:395`
+     and `:404` reads a table that is gone). The projection's offset (`:410`) becomes
+     `2 * (.5 - g.screenY / g.height)`, which is today's `.14` at .43.
+   * **The land's key is its whole layout:** its id, the plane's width and length, the stream's place (`streamY`
+     moves when the far boards are made taller, `rearMin`, with no change of the plane's size) and the quality.
+     **It is built again only when the layout has been at rest for 220 ms,** as the trial does. The plane's length
+     changes at every step of the Tilt slider at the longest (1243, 1238, 1233 at Tilt 50, 51, 52), and
+     `s.opts.live` covers only Ctrl + drag: without the wait, a Tilt drag builds a land at every step. Until the
+     build, the land that stands is drawn under the new camera.
+   * **Nothing may assume a table.** `diagnostics()` (`:515` to `:538`) reads `s.table.root`, `.parts`, `.design`,
+     `.textures`, `.size`, `.painted` and `s.tableDepth`: with a landscape it returns `land: s.land.info()` and the
+     plane's own quad instead, and `backdrop` (`:533`) reports the landscape, not the last room's id and video.
      `CrankTables.hold` (`:351`) is already guarded.
    * **The render loop, which the stage does not have today.** It draws once per change (`s.scene.render()` in
      `paint()`, and the head look's `tick`, `:468`). One function decides: the loop runs (`engine.runRenderLoop`)
@@ -642,8 +670,14 @@ is also the length at which the near corners are 8px inside the stage's sides.
      `crankmagic-app.js:290`), and the document is not hidden; otherwise it is stopped and the land is drawn once
      per change, still. It is called from `paint()`, from the `CrankMotion` listener (`:278`) and from a
      `visibilitychange` listener. **The one there today is added only when a room's video is made (`:252`): a
-     landscape needs its own.** `unmount()` (`:539`) stops the loop. **While the loop runs, `paint()` does not also
-     render:** a camera drag would otherwise draw every frame twice.
+     landscape needs its own.** `unmount()` (`:539`) stops the loop and removes the new listener (it removes only
+     `s.visibility` today, `:542`; keep the new one under its own name). **While the loop runs, `paint()` does not
+     also render:** a camera drag would otherwise draw every frame twice. **The head look steps inside the loop's
+     callback while the loop runs** (it has its own animation frame today, `:480`): if the engine draws first, the
+     land trails the boards by a frame for the whole look. **Reduced motion holds everything:** the trial's motes
+     advance on every render, so with motion reduced they are not started and `time()` is held.
+   * The stage's engine is made with `alpha: true` (`:283`): the ground must be opaque and the page color behind
+     the canvas the same as the fog's, or the land's far edge shows a seam.
    * **Software drawing, in D1:** where `softwareGL()` (`:185`) is true the landscape is not available.
      `CrankStage.landAvailable()` says so; a kept choice of it is drawn as the first room. One kept key,
      `cm-stage-land-draw` set to `engine`, draws it anyway: suites use it, because Actions' runners and Playwright's
@@ -652,9 +686,13 @@ is also the length at which the near corners are 8px inside the stage's sides.
    * The stage's host element carries `data-land="meadow"` while a landscape is drawn, for the stylesheet.
 3. **`crankmagic-board.js`.**
    * `backdropId` and `cameraTilt` (`:432`, `:433`) work unchanged from the catalog.
-   * `camera.reach` (`:437`) is read once at load as "kept, or 0". It becomes "kept, or the landscape's longest when
-     a landscape is chosen, or 0", read when the background changes too. `board-camera-reset` clears the key, which
-     returns a landscape to its longest.
+   * `camera.reach` (`:437`) is read once at load as "kept, or 0". It becomes one function, used at load, when the
+     background changes and by Reset: "the kept length; with nothing kept, the longest where a landscape is drawn
+     (chosen **and** available), otherwise 0". Three traps, each found by the review: `appearance` is a `const`
+     declared at `:449`, so the function cannot run at `:437` (it throws at load): define the default after it;
+     "nothing kept" is `stored(REACH_KEY) === null`, not a falsy number, because Ctrl + double-click keeps `"0"`
+     (`:5090`) and that choice must hold; and `board-camera-reset` (`:4837` to `:4839`) assigns `reach: 0` in memory
+     as well as clearing the key, so it must assign the function's value instead.
    * The Table menu (`:1673` to `:1674`): "Meadow" appears in Background from the catalog, disabled with its reason
      where `landAvailable()` is false. The Table design chooser is not drawn while a landscape is chosen. The change
      handler (`:4372` to `:4376`) refuses a landscape that is not available. Settings › Play's Table design
@@ -692,12 +730,21 @@ sets `cm-stage-land-draw` to `engine`.
   again builds one land. After three round trips the scene holds the same number of meshes and materials as after
   the first (nothing leaks).
 * **Fit and reach:** the scroll numbers are 0 at 1920x1080, 1440x900 and 1280x720; a hand card is the element at its
-  own center; each corner handle is the element at its own center, and 20px inside the corner is the card or zone
-  there; with nothing kept his space runs to the longest, and a kept length is honored.
+  own center; **at Tilt 40 and at Tilt 52** each corner handle is inside the window, is the element at its own
+  center, and 20px inside the corner is the card or zone there; with nothing kept his space runs to the longest; a
+  kept length is honored, a kept `"0"` included; Reset returns to the longest.
+* **One build per rest:** across a drag of the Tilt slider from 40 to 60 the land is built at most twice (count
+  `info().builds`); a Ctrl + drag builds once, on release.
 * **Readable:** `a11y-board` with Meadow on; every text on a board has at least 4.5:1 against its own backing.
-* **Software:** without the key, the option is disabled and a kept `meadow` draws the first room.
+* **Software:** without the key, the option is disabled and a kept `meadow` draws the first room, at the room's
+  length, not the landscape's.
+* **This suite is slow where it runs:** with the key, Actions draws the engine's land at about 3 frames a second.
+  Assert on counts and on single frames stepped by hand (`time()` and one render), never on a number of frames in a
+  span of time, and give its waits room.
 * **A lost context:** lost and restored through `WEBGL_lose_context`, the land is drawn again.
-* **Every existing suite is untouched and green**, since nothing changes with a room chosen. Run the 3D set:
+* **Every existing suite stays green with two edits, both named in the PR:** `tests/board-graphics.mjs:32` (the
+  catalog's spelling) and `tests/release-pages.mjs:180` to `:181` (the new file in Play's lists). Nothing else
+  moves, since nothing changes with a room chosen. Run the 3D set:
   `board-3d-camera`, `board-babylon`, `board-graphics`, `board-hand-table`, `board-r5-visual`,
   `board-card-sharpness`, `table-camera-layout`, `table-tabletop`, `tests/uat/play-e2e`.
 * **Speed is measured, not asserted:** no runner has a graphics card. `tools/board-shots.mjs` gains the trial's
@@ -710,8 +757,12 @@ sets `cm-stage-land-draw` to `engine`.
   resolution while the boards stay at the kept one; fewer trees in the far wood.
 * **Screens for Rob, every iteration:** stills at Tilt 30, 52 and 72 at the three sizes, one gust as a clip, and the
   trial beside it.
-* **Breaks D1 moves** (the three that anchor on `crankmagic-stage.js`): `breaks-play-tabletop.py`,
-  `breaks-play-adoption.py`, `breaks-board-fullscreen-notes.py`. Green baseline first; re-anchor.
+* **Breaks D1 moves.** Anchored on lines D1 edits: `breaks-play-adoption.py` (the table's turn at
+  `crankmagic-stage.js:405`, the dispose at `:544`, `canvas.tabIndex` at `:285`, and `fitStage`'s options at
+  `crankmagic-board.js:1887`), `breaks-play-tabletop.py` (`crankmagic-stage.js:59`), `breaks-play-ui.py` (the
+  reviewer's finding for board `:1887`; confirm it). Listing an edited suite: `breaks-ai-staging-on.py` and
+  `tools/ai-everyone-breaks.py` (`release-pages`). `breaks-board-fullscreen-notes.py` names the stage script and
+  never uses it: not moved. Green baseline first; re-anchor.
 * **Watched red by:** using .355 for a room; leaving the table built under the land; never stopping the loop for
   reduced motion; rendering in `paint()` while the loop runs; placing the corners on the plane's quad.
 
@@ -732,7 +783,9 @@ pans with the camera and nothing in it moves. Settings › Play has a switch for
   it tests now exists only with a room. A suite that is about the boards, the cards or the camera runs on both.
 * **The still.** A picture of the land from straight overhead, made by a new `tools/land-still.mjs` (the installed
   Chrome with the graphics card: an orthographic camera over the land's rectangle, the wind at rest, shadows in the
-  picture), kept in `assets/environments/` and versioned as the posters there are. It is a page element under the
+  picture). **Not in `assets/environments/`:** `tools/stage-backdrops.mjs:137` deletes every picture and video
+  there that it did not make, so the still would go at its next run. Keep it in a folder of its own (or teach the
+  tool to spare it), versioned as the posters are. It is a page element under the
   boards, set by `position()` from a rectangle `geometry()` returns (the plane and a margin of land around it), as
   the first trial set its ground. **Not measured: a still picture under the boards in software drawing. Measure it
   before building on it** (today's board is 60 there; the bar is 55). A flat picture has no standing trees: said to
@@ -853,8 +906,15 @@ stand in front of one, or a card cast a shadow). Each is a new issue if Rob asks
   (side margin 22, the near side at its longest) rendered with the graphics card at Tilt 52 and Tilt 30 and sent to
   Rob; `node tests/feature-wiring.mjs` and `node tools/data-inventory.mjs --check` with this file as it now stands.
 * **By reading:** every `file:line` of section 6, by the planning session.
-* **Independent review:** a second reader was given section 6 and the code, not the conclusions; what it found is
-  folded in below this line when it reports (see the commit that follows this one).
+* **Independent review:** a second reader was given section 6 and the code, not the conclusions. It reproduced the
+  layout numbers and found fourteen things, all folded in: the literal assertion at `tests/board-graphics.mjs:32`;
+  the table's key surviving its disposal; three traps in the length's default (a `const` read before it is
+  declared, a kept "0", Reset's own 0); `screenY` feeding the longest length; a land built at every step of a Tilt
+  drag; the default angle still being 40 when D1 merges, which puts the near corners at the window's sides; the
+  cards growing with his space; the feedback router's exact names; the version bumps; the breaks scripts' real
+  anchors; the head look trailing the loop by a frame; motes moving under reduced motion; and the backdrop tool
+  deleting a still kept beside the rooms. The planning session checked nine of them against the code before
+  folding them in; the breaks anchors and the head-look ordering were taken as reported.
 * **Not verified:** nothing of D1 or D2 is built in the app. The stage boxes behind the layout numbers are assumed
   (the window less 54px). The screen-wide render moved only the margin: the trees' new places in the far corners,
   the boards' open look inside (no panels), and the corner handles on his space have not been drawn. A still
