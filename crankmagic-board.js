@@ -118,6 +118,8 @@ globalThis.CrankBoard = Object.seal({
      proper iconography and sizing for moderately minimalistic arrows"). Down is open; shut turns it to point right. */
   const CHEV_PATH = (d) => `<svg class="cm-icon cm-chev" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const CHEV_DOWN = CHEV_PATH("M4 6l4 4 4-4"), CHEV_LEFT = CHEV_PATH("M10 4L6 8l4 4");
+  /* Two arrows passing: one thing for another (Replace, on a mana source). */
+  const SWAP_ICON = `<svg class="cm-icon cm-swap-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const chevToggle = (shut, action, label) => ib(CHEV_DOWN, action, label, {}, {cls: `compact cm-chev-toggle${shut ? " is-shut" : ""}`, pressed: !shut});
   const COACH = `<svg class="cm-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2.25h10A1.75 1.75 0 0 1 14.75 4v5.75A1.75 1.75 0 0 1 13 11.5H7.25L4 14.25V11.5H3A1.75 1.75 0 0 1 1.25 9.75V4A1.75 1.75 0 0 1 3 2.25z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.3 9.9l4.9-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M10.5 3l.56 1.43 1.53.09-1.19.97.39 1.49-1.29-.83-1.29.83.39-1.49-1.19-.97 1.53-.09z" fill="currentColor"/></svg>`;
 
@@ -147,9 +149,9 @@ globalThis.CrankBoard = Object.seal({
   /* REPLACING ONE SOURCE'S MANA (Rob, 2026-12-21: "I want to be able to click that swamp in the confirm screen, press replace.
      Then on my battlefield, tap the basic mana, then tap the signet"). `lastFlow` is the last cast or activation this board sent
      from priority, and its picks (modes, targets), so a payment question the room asks after it can be backed out of and taken
-     again. `swapPick` is the confirm screen's row opened to show Replace; `manaSwap`, while the player taps the mana they want
-     instead, is what to take again on Continue: {cardId, act, selections, match, name, source, mana}. */
-  let lastFlow=null, swapPick=null, manaSwap=null;
+     again. `manaSwap`, while the player taps the mana they want instead, is what to take again on Cast: {cardId, act, selections,
+     match, name, source, mana}. */
+  let lastFlow=null, manaSwap=null;
   const flowContext = () => ({match:view.matchId,revision:view.revision,seat:view.seat,choice:view.decision.id});
   const decisionPopup = () => !!view?.decision && view.status!=="finished" && !view.spectator && (choiceFlow !== null || actionCard !== null || !['priority','draw'].includes(view.decision.kind));
   const pathOptions = options => options.map(o => {
@@ -200,7 +202,7 @@ globalThis.CrankBoard = Object.seal({
     const choices=rest.length && lands.length ? `${renderChoices(rest)}<details class="cm-flow-lands cm-board-lands-group" data-lands-for="${e(d.id)}"${landsOpen===view.decision.id?' open':''}><summary>Lands ${lands.length}</summary>${renderChoices(lands)}</details>` : renderChoices(step.choices);
     const review=step.trail.filter(n=>!['source','action','count'].includes(n.kind) && !(n.key==='payment-method' && !n.value.length));
     const reviewRows=[];
-    /* A source's row on the confirm screen opens to Replace (swapSpell): that mana is not spent, and the player taps what they
+    /* A source's row on the confirm screen ends in Replace (swapSpell): that mana is not spent, and the player taps what they
        want instead (manaSwap). Only where the cast can be taken again: not yet sent, or the room's own payment question for it. */
     const swapKey=`${d.id}:${view.revision}`,swappable=ready && !!swapSpell(d,step);
     for(let i=0;i<review.length;i++){
@@ -208,8 +210,8 @@ globalThis.CrankBoard = Object.seal({
       const output=n.kind==='mana-source' && review[i+1]?.key.startsWith('mana-color:') ? review[++i] : null;
       const inner=`${visual(n)}<span>${n.key==='mana-payment'?'Pay':label(n)}</span>${output?label(output):n.key==='mana-payment'?label({...n,label:n.reviewLabel ?? n.label}):''}`;
       if(swappable && n.kind==='mana-source'){
-        const row=reviewRows.length,open=swapPick?.key===swapKey && swapPick.row===row;
-        reviewRows.push(`<li data-kind="mana-source" class="cm-flow-swappable${open?' is-open':''}"${n.automatic?' data-automatic="true"':''}><button type="button" class="cm-flow-swap-row" data-action="board-flow-swap-pick" data-swap-row="${row}" data-swap-key="${e(swapKey)}" aria-expanded="${open}" aria-label="${e(`${n.label}${output?` ${output.label}`:''}: change this mana`)}"${sending?' disabled':''}>${inner}</button>${open?`<div class="cm-flow-swap">${b('Replace','board-flow-swap',{'swap-key':swapKey,source:String(n.value),mana:output?.label ?? ''},false,{disabled:sending})}</div>`:''}</li>`);
+        const what=`${n.label}${output?` ${output.label}`:''}`;
+        reviewRows.push(`<li data-kind="mana-source" class="cm-flow-swappable"${n.automatic?' data-automatic="true"':''}>${inner}<button type="button" class="cm-flow-swap" data-action="board-flow-swap" data-swap-key="${e(swapKey)}" data-source="${e(String(n.value))}" data-mana="${e(output?.label ?? '')}" aria-label="${e(`Replace ${what}: tap other mana instead`)}" title="Tap other mana instead"${sending?' disabled':''}>${SWAP_ICON}<span>Replace</span></button></li>`);
       }
       else reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${inner}</li>`);
     }
@@ -237,18 +239,20 @@ globalThis.CrankBoard = Object.seal({
   /* A pick's layer, from its flow id (crankmagic-choice-flow.js: ["node", "[key,value]"]): the mana layers are not taken again. */
   const pickKey = id => {try{return String(JSON.parse(JSON.parse(id)[1])[0]);}catch{return '';}};
   const symbolsIn = text => e(text).replace(/\{[^}]+\}/g,symbol=>C.mana(symbol));
-  /* While the player taps the mana they want instead (Replace, above): docked at the foot of the board like a paused question, so
-     the battlefield stays theirs to use -- what is being replaced, what floats now, Continue and Cancel. */
-  function swapBar() {
+  /* While the player taps the mana they want instead (Replace, above): one line where the pass stands at the top of the table
+     (actionBar), since passing now would empty the pool -- the source being replaced, the pool as it fills, Cast <card>, and an X.
+     Symbols first (AGENTS.md); the words stay whole in the names. A floating selection bar, in the manner of Dropbox Dash's and
+     Higgsfield's (the Mobbin references are cited on ROB-672). On a phone it docks at the foot of the screen instead. */
+  function swapBar(where='stage') {
     const s=manaSwap;
     if(!s || !view || s.match!==view.matchId || view.spectator || view.status==='finished' || decisionPopup())return '';
     const mine=view.decision?.kind==='priority',me=players()[view.seat];
     const pool=(me?.mana || []).filter(m=>m.amount>0).map(m=>`{${m.color}}`.repeat(m.amount)).join('');
-    const verb=s.act==='cast'?'Cast':'Activate';
-    return `<section class="cm-board-decision cm-mana-swap" id="cm-mana-swap" aria-label="${e(`Replacing ${s.source}'s mana for ${s.name}`)}"><h2>Replacing ${e(s.source)}${s.mana?` ${symbolsIn(s.mana)}`:''}</h2>
-      <p class="cm-muted">Tap the mana you want on your battlefield, such as a land and then a Signet. Your pool pays first.</p>
-      <p class="cm-mana-swap-pool">In your pool: ${pool?symbolsIn(pool):'nothing yet'}</p>
-      <div class="cm-decide-actions">${b(`${verb} ${s.name}`,'board-swap-continue',{},true,{disabled:sending || !mine})}${b('Cancel','board-swap-cancel',{},false,{disabled:sending})}</div></section>`;
+    const verb=s.act==='cast'?'Cast':'Activate',what=`${s.source}${s.mana?` ${s.mana}`:''}`;
+    return `<div class="cm-stage-actions is-live cm-mana-swap${where==='phone'?' is-phone':''}" id="cm-mana-swap" role="group" aria-label="${e(`Replacing ${what} for ${s.name}: tap the mana you want`)}">
+      <span class="cm-mana-swap-what" title="${e(`Replacing ${what}`)}">${SWAP_ICON}<span>${e(s.source)}</span>${s.mana?symbolsIn(s.mana):''}</span>
+      <span class="cm-mana-swap-pool${pool?'':' is-empty'}" role="status" aria-label="${e(pool?`Your pool: ${pool}`:'Your pool is empty: tap mana on your battlefield')}">${pool?symbolsIn(pool):'Tap mana'}</span>
+      ${b(`${verb} ${s.name}`,'board-swap-continue',{},true,{disabled:sending || !mine})}<button type="button" class="cm-mana-swap-x" data-action="board-swap-cancel" aria-label="Cancel replacing" title="Cancel"${sending?' disabled':''}>&#x2715;</button></div>`;
   }
   /* DECLARING ATTACKERS, ONE POP-UP (ROB-545; Rob, 2026-11-24: "combine this screen and the next so that it is a nested outline
      view of each card underneath an expand and collapse header for each of the players. Then ... either me selecting the cards on
@@ -1688,6 +1692,8 @@ globalThis.CrankBoard = Object.seal({
   function actionBar() {
     if(decisionPopup())return "";
     if (view.spectator === true) return "";
+    const swapping = swapBar();
+    if (swapping) return swapping;
     const live = !!view.decision && view.status !== "finished", key = live ? `${view.matchId}:${view.decision.id}` : null;
     const fresh = key !== null && key !== barSeen;
     barSeen = key;
@@ -2552,7 +2558,7 @@ globalThis.CrankBoard = Object.seal({
     if(decisionPopup())return `<div class="cm-board-ask cm-decision-slot cm-required-popup${flowPaused ? " is-paused" : ""}" id="cm-decision-slot" role="dialog" aria-modal="${flowPaused ? "false" : "true"}" aria-label="${e(d.title)}" tabindex="-1">${decision()}</div>`;
     const visible = !/^mulligan:/.test(d?.id || '') && !mandatory(d) && !actionsShut && (phone() ? stageRail : side === 'left' ? stageRail : side === 'right' ? stageSide : false);
     const inner = `${went()}${moduleSide('stack') ? '' : stack()}${!visible && d && !['draw', 'priority'].includes(d.kind) ? decision() : ''}`;
-    return `${swapBar()}<div class="cm-board-ask cm-decision-slot" id="cm-decision-slot" aria-label="Current decision"${inner ? '' : ' hidden'}>${inner}</div>`;
+    return `${phone() ? swapBar('phone') : ''}<div class="cm-board-ask cm-decision-slot" id="cm-decision-slot" aria-label="Current decision"${inner ? '' : ' hidden'}>${inner}</div>`;
   }
   const alsoCount = () => {const d = view.decision; return d && d.kind === "priority" ? new Set(d.options.filter((o) => o.act !== "pass" && o.act !== "resolve-all" && o.act !== "undo-land").map((o) => `${o.act}|${o.label}`)).size : 0;};
   function alsoButton() {
@@ -4049,7 +4055,7 @@ globalThis.CrankBoard = Object.seal({
       disconnect(); globalThis.CrankStage?.unmount(); stopSea(); if (observer) {observer.disconnect(); observer = null;}
       document.getElementById("cm-game-on")?.remove();
       if (tools) document.getElementById("cm-dialog")?.close();
-      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;swapPick=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
+      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
       historyOpen = false; historyFilter = ""; menuOpen = false; stepsOpen = false; panelOpen = false; skipping = null; records = null;
       coachInput=null;coachGate={key:null,available:false};coach.open = false; coach.thread = []; coach.typing = false; coach.asked += 1; peek(null); leaveFullscreen();
     },
@@ -4101,20 +4107,12 @@ globalThis.CrankBoard = Object.seal({
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
     if(!answer)return;
     if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId}:null;}
-    swapPick=null;manaSwap=null;
+    manaSwap=null;
     send(answer);
-  };
-  /* The confirm screen's source row, pressed: it opens to Replace (a second press shuts it). */
-  actions['board-flow-swap-pick'] = el => {
-    if(!choiceFlow || sending)return;
-    const row=Number(el.dataset.swapRow),key=el.dataset.swapKey;
-    swapPick=swapPick?.key===key && swapPick.row===row ? null : {key,row};
-    draw();
-    document.querySelector(swapPick?'[data-action=board-flow-swap]':`[data-action=board-flow-swap-pick][data-swap-row="${row}"]`)?.focus({preventScroll:true});
   };
   /* Replace: the cast is not paid this way. Not yet sent, the pop-up just closes; the room's payment question for it is backed out of
      (`cancel.way` "back-out": nothing was tapped, the card stays where it was, priority stays yours). Then the player taps what they
-     want, and Continue takes the same cast again with its picks (swapBar). */
+     want, and Cast takes the same cast again with its picks (swapBar). */
   actions['board-flow-swap'] = el => {
     const d=view?.decision;
     if(!choiceFlow || sending || !d || el.dataset.swapKey!==`${d.id}:${view.revision}`)return;
@@ -4123,10 +4121,10 @@ globalThis.CrankBoard = Object.seal({
     if(d.kind!=='priority' && (!socket || socket.readyState!==1)){C.notice("The board is reconnecting; try again in a moment.", true);return;}
     manaSwap={cardId:spell.cardId,act:spell.act,selections:spell.selections.filter(id=>!/^(mana-|payment)/.test(pickKey(id))),match:view.matchId,
       name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || ''};
-    swapPick=null;choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;
+    choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;
     if(d.kind==='priority'){actionCard=null;inspection=null;draw();}
     else cancelQuestion();
-    say(`Tap the mana you want on your battlefield, then press Continue.`);
+    say(`Tap the mana you want on your battlefield, then press ${manaSwap.act==='cast'?'Cast':'Activate'} ${manaSwap.name}.`);
   };
   actions['board-swap-continue'] = () => {
     const s=manaSwap,d=view?.decision;

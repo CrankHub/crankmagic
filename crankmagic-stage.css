@@ -2065,17 +2065,24 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-required-popup.is-paused h2{font-size:1em;margin:0 0 6px}
 #matrix-v2 .cm-board .cm-required-popup.is-paused .cm-board-cancel-why{margin:0 0 8px}
 @media(max-width:500px){#matrix-v2 .cm-board .cm-required-popup.is-paused{left:16px!important;right:16px!important;width:auto!important}}
-/* Replacing a source's mana (crankmagic-board.js, swapBar): docked where a paused question is, the battlefield left to use. */
-#matrix-v2 .cm-board .cm-mana-swap{position:fixed;left:calc(var(--drawer-l,0px) + 56px);bottom:12px;z-index:60;width:min(340px,calc(100vw - 32px));box-sizing:border-box;margin:0;padding:12px 14px;box-shadow:0 8px 28px #0008}
-#matrix-v2 .cm-board .cm-mana-swap h2{font-size:1em;margin:0 0 6px}
-#matrix-v2 .cm-board .cm-mana-swap p{margin:0 0 8px}
-@media(max-width:500px){#matrix-v2 .cm-board .cm-mana-swap{left:16px;right:16px;width:auto}}
-/* The confirm screen's source row is a button that opens to Replace. */
-#matrix-v2 .cm-board .cm-choice-review li.cm-flow-swappable{display:block;padding:0}
-#matrix-v2 .cm-board .cm-flow-swap-row{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-#matrix-v2 .cm-board .cm-flow-swap-row:hover,#matrix-v2 .cm-board .cm-flow-swap-row[aria-expanded=true]{background:var(--color-hover)}
-#matrix-v2 .cm-board .cm-flow-swap-row:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
-#matrix-v2 .cm-board .cm-flow-swap{display:flex;justify-content:flex-end;padding:0 12px 8px}
+/* Replacing a source's mana (crankmagic-board.js, swapBar): one line where the pass stands at the top of the table -- the source
+   being replaced, the pool as it fills, Cast <card>, an X. On a phone it docks at the foot of the screen. */
+#matrix-v2 .cm-board .cm-mana-swap{gap:var(--space-3)}
+#matrix-v2 .cm-board .cm-mana-swap-what{display:inline-flex;align-items:center;gap:6px;padding-right:var(--space-3);border-right:1px solid var(--color-line);color:var(--color-muted);font-size:var(--text-small);font-weight:700}
+#matrix-v2 .cm-board .cm-mana-swap-what .cm-swap-icon{width:16px;height:16px;color:var(--color-aether)}
+#matrix-v2 .cm-board .cm-mana-swap-pool{display:inline-flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;min-width:76px;min-height:32px;padding:0 10px;border:1px solid var(--color-aether);border-radius:var(--radius-pill)}
+#matrix-v2 .cm-board .cm-mana-swap-pool.is-empty{border-style:dashed;border-color:var(--color-line-strong);color:var(--color-faint);font-size:var(--text-small)}
+#matrix-v2 .cm-board .cm-mana-swap-x{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--radius-pill);background:none;color:var(--color-muted);font-size:15px;line-height:1;cursor:pointer}
+#matrix-v2 .cm-board .cm-mana-swap-x:hover{background:var(--color-hover);color:var(--color-ink)}
+#matrix-v2 .cm-board .cm-mana-swap-x:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone{position:fixed;left:8px;right:8px;top:auto;bottom:8px;z-index:60;justify-content:space-between;transform:none}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone .v-button{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* The confirm screen's source row ends in Replace: one press, on the row's own line. */
+#matrix-v2 .cm-board .cm-choice-review li.cm-flow-swappable{padding-right:6px}
+#matrix-v2 .cm-board .cm-flow-swap{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:32px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--color-muted);font:inherit;font-size:var(--text-small);font-weight:700;cursor:pointer}
+#matrix-v2 .cm-board .cm-flow-swap .cm-swap-icon{width:14px;height:14px}
+#matrix-v2 .cm-board li.cm-flow-swappable:hover .cm-flow-swap,#matrix-v2 .cm-board .cm-flow-swap:hover{border-color:var(--color-line-strong);background:var(--color-hover);color:var(--color-ink)}
+#matrix-v2 .cm-board .cm-flow-swap:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
 
 /* AN EMBLEM (CR 114; ROB-192): a tile in its owner's command zone that says what it is and what it does -- no card, no picture. */
 .cm-bcard.cm-bcard-emblem{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:4px 3px 18px;text-align:center;overflow:hidden;

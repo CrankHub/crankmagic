@@ -2,7 +2,7 @@
 /* REPLACING ONE SOURCE'S MANA ON THE CONFIRM SCREEN (Rob, 2026-12-21: "I want to be able to click that swamp in the confirm
    screen, press replace. Then on my battlefield, tap the basic mana, then tap the signet to spend that basic mana ... which would
    then be ... auto-assigned"). A real engine game behind the board: Night Bear ({1}{B}) in hand, two Swamps, an Island and a Dimir
-   Signet. The room asks which sources pay; the Swamp's row opens to Replace, which backs the question out (nothing tapped), docks
+   Signet. The room asks which sources pay; the Swamp's row ends in Replace, which backs the question out (nothing tapped), puts
    a bar, and leaves the battlefield usable: the Island and then the Signet are tapped by hand, its button casts it again, and it
    is paid from the pool -- both Swamps still untapped. And from priority (one way to pay, nothing sent yet), Replace just closes
    the pop-up; the bar's Cancel puts it away. */
@@ -67,23 +67,35 @@ try{
   await page.waitForFunction(()=>document.querySelector('#cm-board-decision')?.dataset.choiceId?.startsWith('choose-cost:'));
   const buttons=page.locator('[data-action=board-flow-choice]');
   let guard=0;while(await buttons.count()){ok(++guard<10,'a finite mana sequence');await buttons.first().click();}
-  const rows=page.locator('[data-action=board-flow-swap-pick]');
+  const rows=page.locator('li.cm-flow-swappable');
   ok(await rows.count()>=1,'each source on the confirm screen is a row that can be changed');
-  eq(await page.locator('[data-action=board-flow-swap]').count(),0,'Replace is not shown until a row is pressed');
-  const swampRow=rows.filter({hasText:'Swamp'}).first();
-  await swampRow.click();
-  eq(await swampRow.getAttribute('aria-expanded'),'true','the pressed row says it is open');
-  eq(await page.locator('[data-action=board-flow-swap]').count(),1,'and shows Replace');
+  eq(await page.locator('li.cm-flow-swappable [data-action=board-flow-swap]').count(),await rows.count(),'each ends in its own Replace');
+  const swampRow=rows.filter({hasText:'Swamp'}).first(),replace=swampRow.locator('[data-action=board-flow-swap]');
+  ok(/^Replace Swamp/.test(await replace.getAttribute('aria-label')),'Replace names the source it replaces');
+  /* On the row's own line, at its end: no line of its own beneath (Rob, 2026-12-22: "The design doesn't make sense"). */
+  {const r=await swampRow.boundingBox(),x=await replace.boundingBox();
+   ok(x.y>=r.y-0.5 && x.y+x.height<=r.y+r.height+0.5,`Replace sits inside its row (${Math.round(x.y)}..${Math.round(x.y+x.height)} in ${Math.round(r.y)}..${Math.round(r.y+r.height)})`);
+   ok(x.x+x.width>=r.x+r.width-24,'at the row\'s end');ok(x.height>=24,'a target big enough to press');}
+  await swampRow.hover();
   await shot(page,`mana-swap-replace-${width}`);
-  await page.locator('[data-action=board-flow-swap]').click();
+  await replace.click();
   await page.waitForTimeout(40);
   eq(sent.filter(s=>s.type==='cancel').map(s=>s.choiceId),[cost.decision.id],'Replace backs the room\'s payment question out');
   eq(acts(sent).length,1,'and answers nothing');
   /* The room puts the card back and gives priority again (nothing was tapped). */
   ({v,actions}=viewed(state,3));feed(v);
   const bar=page.locator('#cm-mana-swap');await bar.waitFor();
-  ok(/Replacing Swamp/.test(await bar.innerText()),`the bar says what is replaced (${await bar.innerText()})`);
+  ok(/^Replacing Swamp/.test(await bar.getAttribute('aria-label')),`the bar says what is replaced (${await bar.getAttribute('aria-label')})`);
+  ok(/Swamp/.test(await bar.locator('.cm-mana-swap-what').innerText()),'and shows the source');
   eq(await page.locator('.cm-required-popup').count(),0,'no pop-up covers the battlefield');
+  /* One slim line in the pass's place at the top of the table: the pass would empty the pool. */
+  eq(await page.locator('[data-action=board-pass]').count(),0,'the pass gives way to it while you tap');
+  {const r=await bar.boundingBox();
+   ok(r.height<=64,`the bar is one line (${Math.round(r.height)}px tall)`);ok(r.width<=560,`and only as wide as it needs (${Math.round(r.width)}px)`);
+   ok(r.y<height/3,`at the top of the table (top ${Math.round(r.y)})`);ok(r.x>=0 && r.x+r.width<=width,'inside the window');
+   const hand=await page.locator('.cm-stage-hand').first().boundingBox().catch(()=>null);
+   if(hand)ok(r.y+r.height<=hand.y || r.y>=hand.y+hand.height,'clear of the hand');}
+  ok((await bar.locator('.cm-mana-swap-pool').getAttribute('class')).includes('is-empty'),'the pool starts empty');
   const tapByHand=async(id,revision,n)=>{
    await page.locator(`#cm-board .cm-bcard[data-card="${id}"]`).first().dblclick();
    const sentAct=await nextAct(sent,n);ok(sentAct,`a double click taps ${state.objects[id].card}`);
@@ -94,7 +106,7 @@ try{
   await tapByHand(island,4,2);
   ok(await bar.isVisible(),'the bar stays while the Island floats');
   await tapByHand(signet,5,3);
-  ok(/In your pool:/.test(await bar.innerText()),'the bar shows what floats');
+  ok(/^Your pool: /.test(await bar.locator('.cm-mana-swap-pool').getAttribute('aria-label')),'the bar shows what floats');
   eq(await page.locator('#cm-mana-swap .cm-mana-swap-pool .cm-mana, #cm-mana-swap .cm-mana-swap-pool [class*=mana]').count()>0,true,'as mana symbols');
   await shot(page,`mana-swap-bar-${width}`);
   const go=page.locator('[data-action=board-swap-continue]');
@@ -117,10 +129,9 @@ try{
   const {v}=viewed(state,1),{page,context,errors,sent}=await open(v,1280,720);
   await page.locator(`[data-action=board-choose][data-card="${bear}"]`).first().click();
   await page.locator('[data-action=board-flow-confirm]').waitFor();
-  const rows=page.locator('[data-action=board-flow-swap-pick]');
+  const rows=page.locator('li.cm-flow-swappable');
   eq(await rows.count(),2,'the one way to pay lists its two sources, each a row that can be changed');
-  await rows.filter({hasText:'Swamp'}).first().click();
-  await page.locator('[data-action=board-flow-swap]').click();
+  await rows.filter({hasText:'Swamp'}).first().locator('[data-action=board-flow-swap]').click();
   await page.locator('#cm-mana-swap').waitFor();
   eq(sent.length,0,'Replace before anything is sent sends nothing');
   eq(await page.locator('.cm-required-popup').count(),0,'and closes the pop-up');
@@ -145,8 +156,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#cm-board-decision')?.dataset.choiceId?.startsWith('choose-cost:'));
   const buttons=page.locator('[data-action=board-flow-choice]');
   let guard=0;while(await buttons.count()){ok(++guard<10,'a finite mana sequence');await buttons.first().click();}
-  await page.locator('[data-action=board-flow-swap-pick]').filter({hasText:'Swamp'}).first().click();
-  await page.locator('[data-action=board-flow-swap]').click();
+  await page.locator('li.cm-flow-swappable').filter({hasText:'Swamp'}).first().locator('[data-action=board-flow-swap]').click();
   ({v,actions}=viewed(state,3));feed(v);await page.locator('#cm-mana-swap').waitFor();
   let n=1;
   for(const [id,revision] of [[island,4],[signet,5]]){
