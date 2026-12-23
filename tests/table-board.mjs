@@ -293,12 +293,12 @@ try {
     `on your own turn the box says which of yours it is: "${(await text(active.page, ".cm-board-turn")).trim()}", ringed "${await turnWho(active.page)}"; on another's, only whose (${(await text(other.page, ".cm-board-turn")).trim()}, ringed "${await turnWho(other.page)}")`);
   /* B6, item 14: THE HAND. The count beside the hand's label, and the hand by type, castable now over in hand -- the same fact that lights a card.
      The legacy tray's by-type strip (Land / Creature / Instant / Other, each castable over in hand) is gone with the row (the hand is the stage's fan,
-     whose label reads "Your hand · n"): the by-type reading is taken from the lit cards themselves, which are what that strip counted. */
+     whose tab shows the count, "Your hand" being said and not shown since ROB-674): the by-type reading is taken from the lit cards themselves, which are what that strip counted. */
   const trayOf = (page, seat, email) => page.evaluate(([seat, state]) => {
     const kind = (c) => !c ? "Other" : c.types.includes("Land") ? "Land" : c.types.includes("Instant") || (c.keywords || []).some((k) => /^flash$/i.test(k)) ? "Instant" : c.types.includes("Creature") ? "Creature" : "Other";
     const byId = new Map(state.players[seat].zones.Hand.cards.map((c) => [String(c.cardId), c])), want = {Land: [0, 0], Creature: [0, 0], Instant: [0, 0], Other: [0, 0]};
     for (const el of document.querySelectorAll(".cm-stage-fan .cm-bcard")) {const k = kind(byId.get(el.dataset.card)); want[k][1] += 1; if (el.classList.contains("is-bright")) want[k][0] += 1;}
-    return {count: (/·\s*(\d+)/.exec(document.querySelector(".cm-stage-hand-label")?.textContent || "") || [])[1], cards: document.querySelectorAll(".cm-stage-fan .cm-bcard").length,
+    return {count: document.querySelector(".cm-stage-hand-label b")?.textContent.trim(), cards: document.querySelectorAll(".cm-stage-fan .cm-bcard").length,
       want: Object.fromEntries(Object.entries(want).map(([k, [x, y]]) => [k, `${x}/${y}`])), words: document.querySelector(".cm-stage-hand").innerText};
   }, [seat, views(email).at(-1).state]);
   const tray1 = await trayOf(active.page, activeSeat, active === rob ? ROB : MAYA);
@@ -358,8 +358,10 @@ try {
 
   /* HISTORY: the table's history, public, newest first; a band on the Focus mat, and History ▾ with a filter. */
   const who = active === rob ? "Rob" : "Maya";
-  await waitText(other.page, ".cm-board-band", new RegExp(`${who} played ${land}`));
-  const bandRows = await other.page.locator(".cm-board-band li").allInnerTexts();
+  /* The band draws up to twelve lines and shows the ones it has room for (ROB-674); before, a line its foot cut was in this
+     reading too, so the list is read as drawn, in sight or not. tests/board-short-cards.mjs holds what is in sight. */
+  await other.page.waitForFunction((re) => new RegExp(re).test(document.querySelector(".cm-board-band")?.textContent || ""), `${who} played ${land}`, {timeout: 20000});
+  const bandRows = await other.page.locator(".cm-board-band li").evaluateAll((lis) => lis.map((li) => li.textContent.trim()));
   ok(bandRows[0].includes("nothing to do") && bandRows[1] === `${who} untapped ${land}, its mana unspent` && bandRows[2].includes(`${who} played ${land}`),
     `the history band on the mat says it, newest first: "${who} played ${land}", then the land untapped, under the empty steps after it (${bandRows.slice(0, 3).join(" | ")})`);
   await utility(active.page,"board-history");
@@ -444,7 +446,7 @@ try {
   const initialRows = await rob.page.evaluate(tableFacts);
   ok(tableGeo.whole, "the game fills the window: the board is the whole viewport, the rail under it");
   ok(tableGeo.mineRight && tableGeo.ring, `Table view: two boards, one beside the other or one over the other, Rob's last (${tableGeo.across ? "on the right" : "below"}) in a ring, Maya's first`);
-  ok(tableGeo.same && tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.same, `the boards are each 16:9 (${tableGeo.ratio}), yours 12% larger than the other seat's, whole and between the drawers' gutters, with their cards 5:7 (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
+  ok(tableGeo.same && tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.same, `the boards are each 16:9 (${tableGeo.ratio}), yours 12% larger than the other seat's, whole and between the drawers' gutters, with their cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
   ok(tableGeo.library === 2 && tableGeo.trayBelow, "each board draws its Library pile, and the hand sits along the foot of the window, the stage's whole width, no board reaching below it");
   /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Table vitals open from a vitals pill): the boards meet with only a hair between them, nothing sits there. */
   ok(tableGeo.dial === 0 && tableGeo.gap >= 0 && tableGeo.gap <= 12 && tableGeo.sideways === 0, `the boards meet with only a hair between them (${Math.round(tableGeo.gap)}px) and no dial lies over it, and nothing scrolls sideways`);
@@ -462,7 +464,7 @@ try {
     await slider.fill(lo);
     await rob.page.waitForTimeout(250);
     const m = await rob.page.evaluate(() => {
-      const shown = (el) => {const r = el.getBoundingClientRect(), st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";};
+      const shown = (el) => {const r = el.getBoundingClientRect(), st = getComputedStyle(el); return r.width > 1 && r.height > 1 && st.display !== "none" && st.visibility !== "hidden";};   /* a 1px box is a screen reader's alone: "No permanents yet." is said, not shown (ROB-674) */
       const texts = [...document.querySelectorAll(".cm-stage-slot .cm-mat .cm-board-pile figcaption > *, .cm-stage-slot .cm-mat .cm-mat-label, .cm-stage-slot .cm-mat .cm-board-group h3, .cm-stage-slot .cm-mat .cm-board-chip, .cm-stage-slot .cm-mat .cm-board-empty")].filter(shown);
       const small = texts.map((el) => [el.textContent.trim(), parseFloat(getComputedStyle(el).fontSize)]).filter(([, f]) => f < 10);
       const cut = texts.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.trim());
@@ -478,13 +480,15 @@ try {
       const named = piles.length > 0 && piles.every((p) => /^(Command|Exile|Library|Graveyard), \d+$/.test(p.getAttribute("aria-label") || "") && p.getAttribute("title") === p.getAttribute("aria-label"));
       return {count: texts.length, small, cut, overlaps, named};
     });
-    ok(m.count >= 8 && !m.small.length && !m.cut.length && m.overlaps === 0,
-      `R12: at 1280x720, Board cards at its smallest, every caption, zone name and heading in the Table view is 10px or larger, whole and clear of the next (${m.count} read; under 10px ${JSON.stringify(m.small)}; cut ${JSON.stringify(m.cut)}; overlapping ${m.overlaps})`);
+    /* Fewer are left to read since ROB-674: a pile's name, a zone's name and a row's heading are said, not shown, so what
+       is read is the piles' counts and the chips (eight or more before, with the names; six or more now). */
+    ok(m.count >= 6 && !m.small.length && !m.cut.length && m.overlaps === 0,
+      `R12: at 1280x720, Board cards at its smallest, every caption left in the Table view is 10px or larger, whole and clear of the next (${m.count} read; under 10px ${JSON.stringify(m.small)}; cut ${JSON.stringify(m.cut)}; overlapping ${m.overlaps})`);
     ok(m.named, "and each pile still names its zone and count, to a screen reader and on hover");
     await slider.fill(before);
     await rob.page.locator('[data-action=board-camera]').click();
     const smallerRows = await rob.page.evaluate(tableFacts);
-    ok(smallerRows.valid && smallerRows.same, "at 1280x720 the boards keep their 16:9 and their size");
+    ok(smallerRows.valid && smallerRows.same, `at 1280x720 the boards keep their 16:9 and their size (${JSON.stringify(smallerRows.boards)})`);
     await verifyTableAccess(rob.page, smallerRows);
     await rob.page.setViewportSize({width:1280,height:600});
     await rob.page.waitForTimeout(400);
@@ -1065,7 +1069,7 @@ try {
   await second.page.locator(".cm-hand-show .cm-hand-fan").waitFor();
   const fanned = await second.page.locator(".cm-hand-slot").count();
   /* the stage's hand shows a window of the hand (seven cards, with arrows to cycle); Space fans all of it, as many as its label says */
-  const handCount = Number((/·\s*(\d+)/.exec(await text(second.page, ".cm-stage-hand-label")) || [])[1]);
+  const handCount = Number(await text(second.page, ".cm-stage-hand-label b"));   /* the tab shows the count alone; "Your hand" is said, not shown (ROB-674) */
   ok(/Your hand · \d+/.test(await text(second.page, ".cm-hand-show h2")) && fanned === handCount, `Space fans the hand over the dimmed board (${fanned} cards)`);
   const turns = await second.page.evaluate(() => [...document.querySelectorAll(".cm-hand-slot")].map((el) => {const m = new DOMMatrix(getComputedStyle(el).transform); return Math.round(Math.atan2(m.b, m.a) * 1800 / Math.PI) / 10;}));
   ok(turns.every((t, k) => Math.abs(t - (k - (turns.length - 1) / 2) * 5) < 0.2), `each card in the fan is turned 5° from the next (${turns.join("°, ")}°)`);
@@ -1302,6 +1306,8 @@ try {
       const groups=[...document.querySelector(".cm-stage-top").children].filter(e=>e.offsetWidth&&e.offsetHeight&&getComputedStyle(e).position!=="absolute").map(e=>{const r=e.getBoundingClientRect();return r.y+r.height/2;});
       return {oneRow:Math.max(...groups)-Math.min(...groups)<2,strip: Math.round(strip.height), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         ratios: [...mat, ...hand].map(ratio).map((x) => Math.round(x * 1000) / 1000),
+        /* A card on a battlefield or in a lands row ends under its type line, .635 of a card tall (ROB-674); a pile's card and the hand's stay whole. */
+        shapes: [...mat, ...hand].map((el) => Math.abs(ratio(el) - (el.closest("[data-card-section]") ? 1 / (1.4 * .635) : 5 / 7))),
         matWidth: mat.length ? parseFloat(getComputedStyle(mat[0]).width) : 0, handWidth: hand.length ? parseFloat(getComputedStyle(hand[0]).width) : 0,
         boardRatio: Math.round(board.width / board.height * 100) / 100,
         /* the hand's tray is the stage's whole width at the window's foot; its cards and label (the tray's own box reaches a little up behind them) lie under the board */
@@ -1314,7 +1320,7 @@ try {
     ok(focusRows.valid&&Math.abs(g.boardRatio - 16 / 9) < 0.02, `at ${width} Focus keeps the board looked at 16:9 (${g.boardRatio}), with its cards 5:7: ${JSON.stringify(focusRows.boards.map((x) => [Math.round(x.width), Math.round(x.height)]))}`);
     ok(focusRows.largest, `at ${width} the board looked at is the largest on the stage, the other seats behind it smaller (${Math.round(focusRows.boards[0].width)}px against ${JSON.stringify(focusRows.rears)})`);
     ok(g.docked && g.clear, `at ${width} the hand's tray is the stage's whole width along the window's foot and, the stage scrolled to its end, lies under the board with the Lands clear of it`);
-    ok(g.ratios.length && g.ratios.every((r) => Math.abs(r - 5 / 7) < 0.01), `at ${width} every card is 5:7 (${[...new Set(g.ratios)].join(", ")})`);
+    ok(g.ratios.length && g.shapes.every((d) => d < 0.01), `at ${width} every card keeps its shape: 5:7 whole, and a battlefield card cut under its type line (${[...new Set(g.ratios)].join(", ")})`);
     ok(g.handWidth > g.matWidth || !g.matWidth, `at ${width} the hand's cards are larger than the mat's (${g.handWidth} > ${g.matWidth})`);
   }
 
@@ -1944,10 +1950,17 @@ function tableFacts() {
   /* Table: every board; Focus: the board looked at (the others are tiles behind it, measured by their own check). */
   const focus = document.getElementById('cm-board').dataset.view === 'focus';
   const slots = [...document.querySelectorAll(focus ? '.cm-stage-big' : '.cm-stage-slot')], mats = slots.map((el) => el.querySelector(':scope > .cm-mat')).filter(Boolean);
+  /* A pile's frame is the shape of a card and its top card fills it inside the frame's 1px border (Rob, 2026-10-28), so a pile is measured by its frame: the card
+     inside is 2px less each way, which is past the tolerance at some sizes (18 by 26 in a 20 by 28 frame) and was inside it only at the sizes piles had while the
+     board's height held every card small. */
+  const inShape = (c) => {if (!c.closest('[data-card-section]')) {const box = c.parentElement.matches('.cm-board-pile') ? c.parentElement : c; return Math.abs(box.offsetWidth / box.offsetHeight - 5 / 7) < .02;} const s = getComputedStyle(c); return Math.abs(parseFloat(s.width) / parseFloat(s.height) * 1.4 * .635 - 1) < .028;};
   const boards = mats.map((mat) => {
     const r = mat.getBoundingClientRect(), cards = [...mat.querySelectorAll('.cm-bcard')], zones = [...mat.querySelectorAll('.cm-board-field,.cm-board-lands')];
     return {seat: mat.dataset.seat, you: mat.classList.contains('is-you'), width: r.width, height: r.height, ratio: Math.abs(r.width * 9 / 16 - r.height) <= 1.5,
-      cards: cards.length > 0 && cards.every((c) => Math.abs(c.offsetWidth / c.offsetHeight - 5 / 7) < .02),
+      /* A whole card is 5:7, as it was read before. A battlefield card is cut under its type line, .635 of a card tall (ROB-674): the same tolerance, .02 in .714, as a
+         share of the shape, and read from its computed size, not its whole-pixel box (half a pixel is more than that share of a card 19px tall). */
+      cards: cards.length > 0 && cards.every(inShape),
+      odd: cards.filter((c) => !inShape(c)).map((c) => `${c.className} in ${c.parentElement.className}: ${c.offsetWidth} by ${c.offsetHeight}`),   /* said when the check fails */
       inside: zones.every((z) => {const q = z.getBoundingClientRect(); return q.top >= r.top - 1 && q.bottom <= r.bottom + 1 && q.left >= r.left - 1 && q.right <= r.right + 1;})};
   });
   const host = document.getElementById('cm-board'), rears = [...document.querySelectorAll('.cm-stage-rear')].map((e) => e.getBoundingClientRect().width);

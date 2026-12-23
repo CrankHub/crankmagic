@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 762 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 763 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1298,6 +1298,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-r4-input` — `tests/board-r4-input.mjs` (native double click and touch card menus, sibling Undo overlay, stale action refusal)
 - `board-land-identity` — `tests/board-land-identity.mjs` (public land identity, original IDs, tap/printing equivalence)
 - `board-landscape` — `tests/board-landscape.mjs` (3D on a landscape, ROB-681: a room is laid out exactly as before landscapes existed, against layouts recorded from main; with Meadow chosen the land is drawn and no table, where the page says it is; it moves only while motion is allowed and the page shows, and is built once per rest; your side starts at its longest, keeps a length you set, and its corner handles, the fit and every word's backing hold at three window sizes; without a graphics card a landscape is not offered)
+- `board-short-cards` — `tests/board-short-cards.mjs` (the look of a board after piece B, ROB-674, in Focus and 3D at 1920x1080 and 1280x720 and on the phone board: every card on a battlefield or in a lands row ends under its type line, .889 of its width tall, its picture held to the top, while a pile's card, a card in the hand and the card a hover shows stay whole; a stack of lands is one land tall; a turned card stays inside its zone, top and bottom, and neither the selected mat nor the board scrolls; a mark never sits on a card's power and toughness; 3D opens at Tilt 52, does not read an angle kept under the old key, and Reset returns to 52 and clears both keys; the mat's History is 11px at 1920x1080 and never under 10px, with up to twelve lines drawn and only the ones the band has room for in sight; no zone name, row heading, pile name, empty-zone sentence, "Your hand" or "History" is seen on a mat or the hand, and each is still in the accessible name or in the page to be read; watched going red by `game/tools/batch/breaks-board-short-cards.py`, 26 breaks; a browser suite, skipped where Playwright is not installed)
 - `board-r4-layout` — `tests/board-r4-layout.mjs` (physical stack activation, divider and device spacing controls)
 - `board-r4-views` — `tests/board-r4-views.mjs` (Table/Focus public summaries, Coach availability, node/draft/caret continuity and actual Help)
 - `board-coach-context` — `tests/board-coach-context.mjs` (async replies bound to account/table/match, stale answer never displayed or announced)

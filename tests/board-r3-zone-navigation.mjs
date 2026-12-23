@@ -144,7 +144,10 @@ try {
    const target=page.locator(`[data-card-section="${key}"] [data-card]`).last();
    await target.focus();
    ok(await target.evaluate(el=>{const z=el.closest('[data-zone-scroll]'),a=z.getBoundingClientRect(),b=el.getBoundingClientRect();return b.bottom>a.top&&b.top<a.bottom&&b.right>a.left&&b.left<a.right;}),`${mode}/${width}: last land remains reachable at ${endpoint}`);
-   eq(await target.locator('img').evaluate(el=>getComputedStyle(el).objectFit),'contain','the complete card image is fitted without cropping');
+   /* A battlefield card ends under its type line since ROB-674: its picture fills the card's width from the top edge and is cut there, never squeezed to fit (it was fitted whole, "contain", while the card was whole). */
+   eq(await target.locator('img').evaluate(el=>{const s=getComputedStyle(el);return [s.objectFit,s.objectPosition.replace(/ 0(px|%)$/,' top')];}),['cover','50% top'],'the card image fills the card from its top edge and is cut under the type line, not squeezed');
+   /* ...and a whole card, a pile's top card here, still has its whole image fitted, as every card's was. */
+   eq(await page.locator('.cm-board-pile .cm-bcard img').first().evaluate(el=>getComputedStyle(el).objectFit),'contain','the complete image of a whole card is fitted without cropping');
   }
   eq(acts().length,before,'sizing and keyboard inspection never act');
   await context.close();

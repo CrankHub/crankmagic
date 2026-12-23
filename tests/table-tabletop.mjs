@@ -404,7 +404,7 @@ try {
   assert.equal(await page.locator('.cm-stage-fan').getAttribute('aria-label'),'Your hand');
   assert.equal(await page.evaluate(()=>globalThis.__canvas===document.querySelector('.cm-stage-canvas')),true,"the same graphics context survives redraw and rotation");
   await page.getByRole('button',{name:'Camera',exact:false}).click();
-  assert.equal(await page.getByRole('slider',{name:'Table tilt',exact:true}).inputValue(),'40');
+  assert.equal(await page.getByRole('slider',{name:'Table tilt',exact:true}).inputValue(),'52');
   for(const name of ['Table tilt','Table zoom','Tabletop card size']) {
     const slider=page.getByRole('slider',{name,exact:true}), box=await slider.boundingBox();
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();

@@ -1436,8 +1436,9 @@ globalThis.CrankBoard = Object.seal({
     const outer=el=>el?el.offsetHeight+number(el,'marginTop')+number(el,'marginBottom'):0;
     const padding=el=>number(el,'paddingTop')+number(el,'paddingBottom')+number(el,'borderTopWidth')+number(el,'borderBottomWidth');
     const bc=mat.querySelector('.cm-bcard')?.offsetWidth || 60,row=Math.ceil(bc*cardRow(mat)+4);
-    const fieldMin=Math.ceil(row+outer(field.querySelector(':scope>.cm-mat-label'))+outer(field.querySelector('.cm-board-group>h3'))+padding(field));
-    const landMin=Math.ceil(row+outer(lands.querySelector(':scope>.cm-mat-label'))+padding(lands));
+    /* A row of turned cards and the zone's own padding. The zone's name and its rows' headings are said, not shown (ROB-674):
+       they take no room. */
+    const fieldMin=row+8, landMin=row+8;
     const chip=grid.querySelector(':scope>.cm-board-chip'),history=grid.querySelector(':scope>.cm-board-band'),gap=number(grid,'rowGap');
     const historyMin=history&&!mat.closest('.cm-stage-slot')?number(history,'minHeight'):0,rows=history||mat.dataset.fit==='phone'?5:4;
     const extra=padding(grid)+8+outer(chip)+historyMin+gap*(rows-1);
@@ -3761,7 +3762,8 @@ globalThis.CrankBoard = Object.seal({
       markScrollingZones(host);
       fitBoardZones(host);
       fitCardRows(host);
-      fitCardMarks(host);
+      markScrollingZones(host);   /* again, now the zones and rows have their heights: a row marked while its zone was still short kept clipping its turned cards (ROB-674) */
+      fitHistoryBand(host);
       fitZoneNavigation(host);
       fitCombatStrip(host);
       dock();
@@ -3811,7 +3813,11 @@ globalThis.CrankBoard = Object.seal({
     }
     /* a row that wraps into more rows than its zone holds scrolls them (its cards are never cut off by a frame that has room) */
     for (const row of host.querySelectorAll(".cm-stage-region .cm-board-cards")) {
-      const need = Math.max(0, ...[...row.children].map((k) => k.offsetTop + k.offsetHeight));
+      /* A card's offsetTop is measured from the row only where the row is its offset parent; elsewhere the row's own offset is
+         in it, and a lands row a pixel down its zone was taken to overflow by that pixel: it clipped its turned cards' corners
+         (ROB-674: 3px of each at 1280x720 while a card was whole, more once it was cut short). */
+      const from = row.firstElementChild && row.firstElementChild.offsetParent !== row ? row.offsetTop : 0;
+      const need = Math.max(0, ...[...row.children].map((k) => k.offsetTop - from + k.offsetHeight));
       row.classList.toggle("is-scrolling-rows", need > row.clientHeight + 1);
     }
   }
@@ -4459,9 +4465,11 @@ globalThis.CrankBoard = Object.seal({
   /* Whole battlefield cards form rows instead of disappearing under their neighbors. A partial next
      row is a quiet cue to scroll; it is only reserved when a whole row fits above it. */
   function fitCardRows(host) {
-    for(const field of host.querySelectorAll('.cm-board-field')) field.style.removeProperty('height');
+    fitCardMarks(host);
+    const free=el=>{for(const k of ['height','padding-block','box-sizing'])el.style.removeProperty(k);};
+    for(const field of host.querySelectorAll('.cm-board-field'))free(field);
     for(const section of host.querySelectorAll('[data-card-section]')) {
-      section.style.removeProperty('height');
+      free(section);
       const cards=[...section.children];if(!cards.length)continue;
       const width=Math.max(...cards.map(c=>c.offsetWidth)), height=Math.max(...cards.map(c=>c.offsetHeight));
       // Tapping rotates within the same slot; corners may tuck under adjacent cards.
@@ -4471,21 +4479,43 @@ globalThis.CrankBoard = Object.seal({
       section.style.setProperty('--zone-cell-height',`${cellHeight}px`);
       const viewport=section.closest('.cm-board-field') || section;
       const inset=viewport===section ? 4 : section.offsetTop+4;
-      const available=viewport.clientHeight, gap=Math.max(0,width*spacing()/100), peek=Math.max(10,Math.round(cellHeight*.16));
-      const rows=Math.floor((available-inset-peek)/(cellHeight+gap));
+      /* A ROW THAT SCROLLS KEEPS A TURNED CARD WHOLE (ROB-674). A row clips only while it scrolls (the layers,
+         crankmagic-stage.css). A card turned 30 degrees stands `turn` taller than its cell, half above it and half below,
+         and a card cut short stands further past than a whole one did (whose turn was about the peek already). So a row
+         sized here to scroll (the lands) shows at least a turn of the next row and keeps half a turn of air at its head
+         and its foot, whether or not a card is turned now: tapping turns a card in its slot and moves none. The
+         battlefield is as tall as the divider leaves it (its height is not set here: crankmagic-stage.css), as before. */
+      const turn=viewport===section ? Math.max(0,Math.ceil(width*cardRow(section)-cellHeight)) : 0, air=turn/2;
+      const available=viewport.clientHeight, gap=Math.max(0,width*spacing()/100), peek=Math.max(10,Math.round(cellHeight*.16),turn);
+      const rows=Math.floor((available-inset-air-peek)/(cellHeight+gap));
       const columns=Math.max(1,Math.floor((section.clientWidth-8+gap)/(cellWidth+gap)));
-      if(rows>=1 && cards.length>rows*columns && (!section.closest('.cm-board-field') || section.parentElement===viewport.firstElementChild)) viewport.style.height=`${inset+rows*(cellHeight+gap)+peek}px`;
+      if(rows>=1 && cards.length>rows*columns && (!section.closest('.cm-board-field') || section.parentElement===viewport.firstElementChild)) {
+        if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingBlock=`${4+air}px`;}   /* the whole box: the air, the rows, and the peek under them */
+        viewport.style.height=`${inset+air+rows*(cellHeight+gap)+peek}px`;
+      }
     }
   }
   /* A CARD'S MARKS NEVER SIT ON ITS POWER AND TOUGHNESS (ROB-674). A counter's mark at the bottom left ran under the badge at
      the bottom right on a small card ("0 stun" over "2/2" on a 73px card), and a card cut short shows more of it. Where the
-     two do not fit side by side the marks stand above the badge's line, and stack upward from there as they always did. */
+     two do not fit side by side the marks stand on the badge's top edge, measured, and stack upward from there as they
+     always did; where a card is too short even for that, the badge is the one drawn on top (crankmagic-stage.css). */
   function fitCardMarks(host) {
     for(const marks of host.querySelectorAll('.cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks')){
       const card=marks.parentElement,pt=card.querySelector(':scope>.cm-bcard-pt');
-      card.classList.remove('is-marks-up');
+      marks.style.removeProperty('bottom');
       if(!pt || !pt.offsetWidth || !marks.offsetWidth)continue;
-      card.classList.toggle('is-marks-up',marks.offsetLeft+marks.offsetWidth+2>pt.offsetLeft);
+      if(marks.offsetLeft+marks.offsetWidth+2>pt.offsetLeft)marks.style.bottom=`${card.clientHeight-pt.offsetTop+2}px`;
+    }
+  }
+  /* THE MAT'S HISTORY SHOWS THE LINES IT HAS ROOM FOR (ROB-674). Up to twelve are drawn, the newest first; a line the band's
+     foot would cut is put away, so no half line shows and nothing Tab reaches is out of sight. The first always stays. The
+     whole History is the clock button's. */
+  function fitHistoryBand(host) {
+    for(const list of host.querySelectorAll('.cm-mat .cm-board-band:not([data-whole])>ol')){
+      const lines=[...list.children];
+      for(const li of lines)li.hidden=false;
+      const foot=list.getBoundingClientRect().bottom+.5;
+      for(const li of lines.slice(1))if(li.getBoundingClientRect().bottom>foot)li.hidden=true;
     }
   }
   function fitCombatStrip(host=document) {

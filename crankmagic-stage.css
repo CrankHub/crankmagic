@@ -1813,7 +1813,7 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 
 /* THE FLAT STAGE'S BOARDS (Rob, 2026-10-28; the Focus board, as he asked it): the four piles are the size of a playing card -- Command and Exile at the top, Library and Graveyard at
    the foot -- with the History between them, not a pane along the bottom; and no board's cards are larger than its height can hold. */
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table]{--bc:min(var(--bc-cap,60px),max(calc(clamp(30px,var(--row-w,620px)*.074,60px)*var(--board-scale,1)),var(--caption-card-min,0px)))}
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table]{--bc:min(var(--bc-cap,60px),max(calc(clamp(30px,var(--row-w,620px)*.074,60px)*var(--board-scale,1)),calc(var(--caption-card-min,0px) + clamp(30px,var(--row-w,620px)*.074,60px)*(var(--board-scale,1) - var(--board-scale-min,.6))*var(--table-card-growth,1))))}   /* above the size its marks need, a card still grows with Camera's Cards (as the rule for a board off the stage, above): cut short, a card is no longer held under that size by the board's height (ROB-674) */
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]{--bc:min(var(--bc-cap,136px),max(calc(clamp(60px,var(--mat-w,1060px)*.078,136px)*var(--board-scale,1)),var(--caption-card-min,0px)))}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]>.cm-mat-grid{grid-template-rows:var(--field-px) 8px var(--lands-px)}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-pile{grid-row:1 / -1;height:var(--pile-row)}
@@ -2128,10 +2128,11 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board{--card-keep:.635;--card-tall:calc(1.4*var(--card-keep));--card-row:calc(.5 + .866*var(--card-tall))}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard{aspect-ratio:1 / var(--card-tall);border-radius:6% / calc(4.3% / var(--card-keep))}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard img{object-fit:cover;object-position:50% 0}
-/* Marks beside the power and toughness where both fit, above its line where they do not (fitCardMarks). */
+/* Marks beside the power and toughness where both fit, on its top edge where they do not (fitCardMarks, crankmagic-board.js);
+   a line of a mark is no taller than its letters need, and the badge is drawn over a mark a card is too short to lift clear. */
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks{max-width:92%}
-#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard.is-marks-up>.cm-bcard-marks{bottom:calc(4% + max(10px,var(--bc)*.13)*1.1 + 5px)}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-pt{z-index:4}
 
 /* STATIC WORDS ARE SAID, NOT SHOWN (ROB-674). What crankmagic-board.js marks read-not-seen inside the board stays unseen
    whatever its own rule gives it (a hand's "No cards in hand" has 50px of padding). The hand's tab is a chevron and the
@@ -2140,3 +2141,4 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-hand-label{display:inline-flex;align-items:center;gap:.4em}
 #matrix-v2 .cm-board .cm-stage-hand-label b{font-weight:700}
 #matrix-v2 .cm-board .cm-mat .cm-board-band:not([data-whole]) h3{justify-content:flex-end}
+#matrix-v2 .cm-board .cm-mat .cm-board-band li[hidden]{display:none}   /* a line the band has no room for (fitHistoryBand) */
