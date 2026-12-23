@@ -1296,6 +1296,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-offer-context` — `tests/board-offer-context.mjs` (actual offer identity, revision, card and duplicate-send guards)
 - `board-r4-input` — `tests/board-r4-input.mjs` (native double click and touch card menus, sibling Undo overlay, stale action refusal)
 - `board-land-identity` — `tests/board-land-identity.mjs` (public land identity, original IDs, tap/printing equivalence)
+- `board-landscape` — `tests/board-landscape.mjs` (3D on a landscape, ROB-681: a room is laid out exactly as before landscapes existed, against layouts recorded from main; with Meadow chosen the land is drawn and no table, where the page says it is; it moves only while motion is allowed and the page shows, and is built once per rest; your side starts at its longest, keeps a length you set, and its corner handles, the fit and every word's backing hold at three window sizes; without a graphics card a landscape is not offered)
 - `board-r4-layout` — `tests/board-r4-layout.mjs` (physical stack activation, divider and device spacing controls)
 - `board-r4-views` — `tests/board-r4-views.mjs` (Table/Focus public summaries, Coach availability, node/draft/caret continuity and actual Help)
 - `board-coach-context` — `tests/board-coach-context.mjs` (async replies bound to account/table/match, stale answer never displayed or announced)

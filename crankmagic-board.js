@@ -436,6 +436,9 @@ globalThis.CrankBoard = Object.seal({
   const REACH_KEY = "cm-stage-reach-v1";
   camera.reach = Math.max(0, Math.min(1, Number(stored(REACH_KEY)) || 0));
   let stretch = null, stageGeom = null;
+  /* What the four corner handles hold: the table's corners, or on a landscape (no table: the plane's corners are open
+     grass with nothing there to take hold of) the corners of your own side. */
+  const cornerQuad = () => (stageGeom?.land ? stageGeom.front.quad : stageGeom?.quad);
   /* THE 3D VIEW'S HUD AND FUNCTIONS ARE EVERY VIEW'S (Rob, 2026-10-28: "Make Table and Focus HUD and all the functionality we have in 3D exactly the same in both of
      those views also, except for the canvas"): Table and Focus are the same stage -- the ribbon, the turn box, the action pop-up, the drawers, the hand's fan, the
      camera's zoom and pan -- on a flat ground, drawn by CrankStage without its canvas (`flat`). `hud()` is that stage, `stageEnabled()` the canvas under it. */
@@ -447,6 +450,17 @@ globalThis.CrankBoard = Object.seal({
   /* How many hand cards the fan shows before it pages (fitFan measures it; 7 at the least, as it always was). */
   let handFit = 7;
   const appearance = {background: stored("cm-stage-background") || "", table: stored("cm-stage-table") || ""};
+  /* ON A LANDSCAPE YOUR SIDE STARTS AT ITS LONGEST (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface
+     screenwide"). A landscape is a background with no table (CrankStage, LANDS): `landDrawn` is true where one is chosen
+     and this device can draw it. With no length kept, your side there runs as far as the camera allows, down under the
+     hand; on a table it is the length it always had. One rule, read at every fit (fitStage), so it holds at load, when
+     the background changes and after Camera's Reset. A length you set is kept and honored on both, the shortest
+     included: "nothing kept" is the absence of the key, not a zero (Ctrl + double-click keeps "0"). `reachSet` also
+     remembers a length set on a device that keeps nothing. */
+  const landDrawn = () => stageEnabled() && !!globalThis.CrankStage?.backgroundOf?.(backdropId())?.land;
+  const reachDefault = () => (landDrawn() ? 1 : 0);
+  let reachSet = false;
+  const reachKept = () => reachSet || stored(REACH_KEY) !== null;
   /* The table design: a saved id, an older one (wooden, stone, obsidian) or none, resolved through the catalog (ROB-100). */
   const tableDesignId = (id) => (globalThis.CrankStage ? CrankStage.tableDesign(id).id : id);
   let blockSelected = null, blockAttacker = null, blockPending = null, blockResult = null, blockListOpen = false, blockEpoch = 0;
@@ -1671,8 +1685,8 @@ globalThis.CrankBoard = Object.seal({
   /* PLAY SETTINGS, BACKGROUND AND TABLE DESIGN live here (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
      drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>`<option value="${x.id}"${appearance.background===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>
-<label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${(appearance.background?CrankStage.backgroundOf(appearance.background).id:"")===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
+<label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>`}` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}
         ${stageEnabled() ? `<label>Tilt <input type="range" min="0" max="${TILT_MAX}" value="${Math.round(camera.tilt)}" data-stage-camera="tilt" aria-label="Table tilt"><output>${Math.round(camera.tilt)}°</output></label>` : ""}
@@ -1683,11 +1697,12 @@ globalThis.CrankBoard = Object.seal({
 </div>` : ""}</div>`; }
   /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the table's length on your
      side (Ctrl/⌘ + drag moves it too; 100% is the length it always had, the most is the screen's foot). */
+  const lengthName = () => (landDrawn() ? "Length of your side" : "Table length on your side");
   function stageSliders() {
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
     const most = g ? 100 + Math.floor(g.reachMost / g.base * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / g.base * 100) : 100 + Math.round(camera.reach * 100);
     return `<label title="Hand cards">✋ <input type="range" min="${lo}" max="${hi}" step="1" value="${hand}" data-board-scale="hand" aria-label="Hand cards" aria-valuetext="${hand}%"><output>${hand}%</output></label>
-        ${stageEnabled() ? `<label title="Table length on your side">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="Table length on your side" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}`;
+        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}`;
   }
   function stageProfile(me) {
     const initials=(me.name || 'Player').trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
@@ -1864,6 +1879,7 @@ globalThis.CrankBoard = Object.seal({
     const big = mode === "table" ? players()[view.seat] : (players()[focus] || players()[view.seat]);
     /* Table and Focus are this stage without the canvas (`flat`); Table's boards are a grid, above the hand's tray. */
     const flat = !stageEnabled();
+    if (!stretch && !reachKept()) camera.reach = reachDefault();   /* nothing kept: a landscape's longest, a table's own length */
     /* The turn box keeps beside the left drawer, as the tab does; the drawers move nothing else. */
     const drawerL = host.querySelector(":scope > .cm-stage-rail.is-open")?.offsetWidth || 0;
     host.style.setProperty("--drawer-l", `${drawerL}px`);
@@ -1918,7 +1934,7 @@ globalThis.CrankBoard = Object.seal({
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
     if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
-    for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = stageGeom?.quad; h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
+    for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
@@ -4373,6 +4389,8 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("change", event => {
     const el=event.target.closest?.("[data-stage-style]");if(!el)return;
     const key=el.dataset.stageStyle, list=key==="background"?CrankStage.appearances.backgrounds:CrankStage.appearances.tables;
+    /* A landscape this device cannot draw is not taken (its option is disabled; this holds for a value set any other way). */
+    if(key==="background"&&CrankStage.backgroundOf(el.value).id!==el.value){draw();return;}
     if(list.some(x=>x.id===el.value)){appearance[key]=el.value;keep(`cm-stage-${key}`,el.value);draw();}
   });
   actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
@@ -4837,7 +4855,7 @@ globalThis.CrankBoard = Object.seal({
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
     for (const k of [TILT_KEY, "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing"]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
-    Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: 0}); hudPreview = null; handLive = null; spacingPreview = null;
+    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* THE TABLE BY ITS CORNER (Rob, 2026-10-26: "grab the corner of the table and drag it out to increase it's size
@@ -4848,7 +4866,7 @@ globalThis.CrankBoard = Object.seal({
     const handle = event.target.closest?.("#cm-board .cm-stage-corner");
     if (!handle || event.button !== 0 || !view || !stageEnabled() || !globalThis.CrankStage || !stageGeom) return;
     event.preventDefault(); event.stopPropagation();
-    const region = handle.closest(".cm-stage-region"), host = region.closest("#cm-board"), box = region.getBoundingClientRect(), q = stageGeom.quad;
+    const region = handle.closest(".cm-stage-region"), host = region.closest("#cm-board"), box = region.getBoundingClientRect(), q = cornerQuad();
     const o = (Number(handle.dataset.corner) + 2) % 4, mx = (q[0] + q[2] + q[4] + q[6]) / 4, my = (q[1] + q[3] + q[5] + q[7]) / 4;
     const anchor = {x: box.left + q[o * 2] + (mx - q[o * 2]) * .03, y: box.top + q[o * 2 + 1] + (my - q[o * 2 + 1]) * .03};
     const grab = CrankStage.pick(anchor.x, anchor.y), d0 = Math.hypot(event.clientX - anchor.x, event.clientY - anchor.y) || 1, z0 = camera.zoom;
@@ -5077,7 +5095,7 @@ globalThis.CrankBoard = Object.seal({
       const swallow = (c) => {c.preventDefault(); c.stopImmediatePropagation();};
       addEventListener("click", swallow, {capture: true, once: true}); setTimeout(() => removeEventListener("click", swallow, {capture: true}), 250);
       if (!s.moved) return;
-      keep(REACH_KEY, camera.reach.toFixed(4));
+      reachSet = true; keep(REACH_KEY, camera.reach.toFixed(4));
       fitStage(host);   /* and the table is built again at its new length */
     };
     addEventListener("pointermove", move, true); addEventListener("pointerup", end, true); addEventListener("pointercancel", end, true);
@@ -5088,7 +5106,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("dblclick", (event) => {
     if (!stretchable(event)) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    camera.reach = 0; keep(REACH_KEY, "0"); fit();
+    camera.reach = 0; reachSet = true; keep(REACH_KEY, "0"); fit();
   }, true);
   /* CARD SIZE BY ALT + DRAG (Rob, 2026-10-27: "Alt+left-click+drag up/down to zoom card size in/out on the area that's clicked ... drag up on
      the battlefield, the card size increases. I do the same down on Lands and the same occurs."). Held over a mat, anywhere on it -- the
@@ -5132,7 +5150,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("change", (event) => {
     const el = event.target.closest?.("#cm-board [data-stage-length]"); if (!el) return;
     if (stretch?.slider) stretch = null;
-    keep(REACH_KEY, camera.reach.toFixed(4)); fitStage(document.getElementById("cm-board"));
+    reachSet = true; keep(REACH_KEY, camera.reach.toFixed(4)); fitStage(document.getElementById("cm-board"));
   });
   actions["board-pane"] = () => {paneShut = !paneShut; draw();};
   /* The button a menu was opened from, for Escape to give the focus back to. */

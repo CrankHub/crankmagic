@@ -1,6 +1,8 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
  * The live Babylon table. Cards, seat controls, hand and decisions remain accessible DOM.
  * One geometry model positions both the canvas mats and the DOM content.
+ * A background is a room (a video, with a table standing in it) or a landscape (no table and no video: the boards lie
+ * on land the engine draws, crankmagic-stage-land.js).
  */
 (function (root) {
   "use strict";
@@ -21,16 +23,36 @@
      lies REACH_PAD px above the bottom of the screen (`reachMost`): zooming or moving the view never shortens the table.
      The shortest is the length it always had, where the front mat's captions are already at 10px. */
   const REACH_PAD=8;
-  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0} = {}) {
+  /* ON A LANDSCAPE (ROB-681; Rob, 2026-12-21: "a stream that is running through the canvas 80% up to the canvas, and on
+     the top side, the 20% side of the canvas, are the other 3 players' boards, and the active view is the bottom 80%";
+     2026-12-22: "an enjoyable, open play surface screenwide"). `land` lays the same plane out for a landscape, and
+     without it every number below is what it always was (tests/board-landscape.mjs holds that, field by field):
+       - the picture sits higher: the plane's resting center at `screenY` of the height, not 43%, so the other players'
+         boards are in the top fifth. Where that would put their far edge off the top (a camera near straight down), it
+         sits as much lower as keeps the edge `top` px inside. Worked out for the resting camera at this tilt alone, as
+         `reachMost` is: a zoom or a pan never moves it;
+       - the other players' boards take `rear` of the resting length, not 24%;
+       - a stream runs between their boards and yours: `stream` px more between them, the water `streamWidth` wide down
+         the middle of that gap (`land.streamY`, plane pixels);
+       - the longest your side runs is also the length at which its near corners are `side` px inside the stage's sides:
+         a low camera widens the near edge, and the bottom of the screen alone would let it past them. */
+  const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:8,side:12,edge:22,foot:18});
+  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
     const base=h*.88, sx=.902*clamp(zoom,60,200)/100, sy=sx*Math.cos(angle);
-    const cx=w/2, cy=base/2, screenY=h*.43, distance=Math.max(w,h)*2.5, focal=sx*distance;
+    const cx=w/2, cy=base/2, distance=Math.max(w,h)*2.5, focal=sx*distance;
+    /* The far boards' far edge (plane y 18) under the resting camera is at screenY less `farUp`. */
+    const farZ=c*(cy-18), farUp=.902*distance*farZ*Math.cos(angle)/(distance+farZ*Math.sin(angle));
+    const screenY=land?Math.max(h*LAND.screenY,LAND.top+farUp):h*.43;
     /* The resting camera's ray through the bottom of the screen less the pad, down the middle of the view, meets the
        table's plane at world depth Z: the farthest the near edge may come toward the viewer. */
     const rest=Math.PI/2-angle, b0=(h-REACH_PAD-screenY)/(.902*distance), ry=-Math.sin(rest)-b0*Math.cos(rest), rz=Math.cos(rest)-b0*Math.sin(rest);
     const edgeZ=ry<0?-distance*Math.sin(angle)+(distance*Math.cos(angle)/-ry)*rz:-Infinity;
-    const reachMost=Math.max(0,Math.min(base,c*-edgeZ+cy-base)), reachPx=Math.min(reachMost,clamp(reach,0,1)*base);
+    /* On a landscape: the depth at which the resting camera draws your board's near corners `side` px inside the stage. */
+    const sideZ=land&&Math.sin(angle)>1e-6?(.902*distance*(cx-LAND.edge)/Math.max(1,cx-LAND.side)-distance)/Math.sin(angle):-Infinity;
+    const reachSide=land?c*-sideZ+cy-base+LAND.foot:Infinity;
+    const reachMost=Math.max(0,Math.min(base,c*-edgeZ+cy-base,reachSide)), reachPx=Math.min(reachMost,clamp(reach,0,1)*base);
     const planeHeight=base+reachPx;
     const at={x:clamp(pan?.x,-cx,cx),y:clamp(pan?.y,-cy,cy+reachPx)}, L=look||{};
     const eye=[at.x+(L.x||0),distance*Math.cos(angle)+(L.y||0),-at.y-distance*Math.sin(angle)+(L.z||0)];
@@ -56,11 +78,13 @@
       return {x:c*X+q*Y+cx,y:-q*X+c*Y+cy,world:[X,0,Z]};
     }
     const quad=[...project(0,0),...project(w,0),...project(w,planeHeight),...project(0,planeHeight)], [ox,oy]=quad;
-    const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,rearH=Math.min(Math.max(base*.24,Number(rearMin)||0),Math.max(base*.24,planeHeight-90)),rearW=(w-margin*2-gap*(count-1))/count;
+    const share=land?LAND.rear:.24,stream=land?LAND.stream:0;
+    const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,rearH=Math.min(Math.max(base*share,Number(rearMin)||0),Math.max(base*share,planeHeight-90-stream)),rearW=(w-margin*2-gap*(count-1))/count;
     const rear=Array.from({length:seats},(_,i)=>surface({x:margin+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
-    const frontY=rearY+rearH+22,front=surface({x:margin,y:frontY,width:w-margin*2,height:planeHeight-frontY-18});
+    const frontY=rearY+rearH+22+stream,front=surface({x:margin,y:frontY,width:w-margin*2,height:planeHeight-frontY-18});
     return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,focal,screenY,pan:at,
-      camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,quad,rear,front};
+      camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,quad,rear,front,
+      ...(land?{land:{streamY:rearY+rearH+11+stream/2,streamWidth:LAND.streamWidth}}:null)};
   }
   /* THE FLAT TABLE (Rob, 2026-10-28: Table and Focus are the 3D view's HUD and functions without the canvas). Both lay their boards on a plane at no tilt and
      set them as the 3D view's are -- one matrix each -- so the same zoom (the wheel, Camera's slider) and pan (a drag across the table) move them and the cards
@@ -141,13 +165,19 @@
      where the table stands: read from the horizon and the floor's span in each clip's first frame (a camera of about a 35-degree
      lens). ESTIMATES, to be corrected by eye here; the camera tilt that lies the table flat on it is 90 less this. A backdrop not
      listed (one added by tools/stage-backdrops.mjs) is taken at FLOOR_DEFAULT. */
-  const FLOOR_ELEVATION = {"studious-retreat": 16, "japanese-samurai": 13, "dwarven-king": 14, "goblin-stronghold": 21, "golden-fields": 12, "island": 16}, FLOOR_DEFAULT = 15;
+  const FLOOR_ELEVATION = {"studious-retreat": 16, "japanese-samurai": 13, "dwarven-king": 14, "goblin-stronghold": 21, "golden-fields": 12, "island": 16, "meadow": 14}, FLOOR_DEFAULT = 15;
   const TILT_LIMIT = 80;
   const floorTilt = id => 90 - (FLOOR_ELEVATION[id] ?? FLOOR_DEFAULT);
+  /* THE LANDSCAPES (ROB-681): backgrounds with no video and no table. `land` names what crankmagic-stage-land.js
+     draws. They have no filmed floor: a landscape's number in FLOOR_ELEVATION is the first room's, so the Tilt slider
+     means the same camera on it. Kept outside the markers below, whose list tools/stage-backdrops.mjs rewrites, and
+     after the rooms in the catalog: the first background is the default, and that is still a room (ROB-682 decides
+     the default). */
+  const LANDS=[{id:"meadow",name:"Meadow",land:"meadow"}];
   /* backdrops:begin */
   const BACKDROPS=[{id:"dwarven-king",name:"Dwarven King",poster:"assets/environments/dwarven-king-poster.jpg?v=ce56fc00",video:{720:"assets/environments/dwarven-king-720.webm?v=46fb486e",1080:"assets/environments/dwarven-king-1080.webm?v=f69c5735",1440:"assets/environments/dwarven-king-1440.webm?v=3a8afdcd"}},{id:"goblin-stronghold",name:"Goblin Stronghold",poster:"assets/environments/goblin-stronghold-poster.jpg?v=8bbf2db7",video:{720:"assets/environments/goblin-stronghold-720.webm?v=fae2bd14",1080:"assets/environments/goblin-stronghold-1080.webm?v=d706bdee",1440:"assets/environments/goblin-stronghold-1440.webm?v=0f0c9a66"}},{id:"golden-fields",name:"Golden Fields",poster:"assets/environments/golden-fields-poster.jpg?v=696fd3b1",video:{720:"assets/environments/golden-fields-720.webm?v=9e675296",1080:"assets/environments/golden-fields-1080.webm?v=e560ca38",1440:"assets/environments/golden-fields-1440.webm?v=a45b2556"}},{id:"island",name:"Island",poster:"assets/environments/island-poster.jpg?v=aacadaee",video:{720:"assets/environments/island-720.webm?v=55ace2f6"}},{id:"japanese-samurai",name:"Japanese Samurai",poster:"assets/environments/japanese-samurai-poster.jpg?v=fb02fadd",video:{720:"assets/environments/japanese-samurai-720.webm?v=aff25dba",1080:"assets/environments/japanese-samurai-1080.webm?v=7e2c32d4",1440:"assets/environments/japanese-samurai-1440.webm?v=0c57e8dc"}},{id:"studious-retreat",name:"Studious Retreat",poster:"assets/environments/studious-retreat-poster.jpg?v=e8810c3d",video:{720:"assets/environments/studious-retreat-720.webm?v=58ecd5e8",1080:"assets/environments/studious-retreat-1080.webm?v=0ecd0017",1440:"assets/environments/studious-retreat-1440.webm?v=ad87c4e2"}}];
   /* backdrops:end */
-  const appearances = Object.freeze({backgrounds: BACKDROPS,
+  const appearances = Object.freeze({backgrounds: [...BACKDROPS, ...LANDS],
     /* The table designs (Rob, 2026-10-17; ROB-100): the same catalog the Babylon lab builds as 3D objects
        (ui-prototypes/babylon/tables.js). The live Babylon stage uses the prototype's procedural geometry. Older saved choices map on. */
     tables: [
@@ -189,6 +219,27 @@
     return soft;
   }
   const resDefault=()=>softwareGL()?100:RES_DEFAULT;
+  /* WHERE A LANDSCAPE CAN BE DRAWN (ROB-681). It is drawn again at every frame, and measured: 60 frames a second on a
+     laptop's built-in graphics chip, 3 where the browser draws in software. So it is offered only where a graphics card
+     is in use; elsewhere a kept choice of one is drawn as the first room (ROB-682 gives those devices a still). One
+     kept key draws it anyway, `cm-stage-land-draw` set to `engine`: the suites' way in, since their browsers draw in
+     software. A landscape whose script failed to load is not available for the rest of the page's life. */
+  const LAND_DRAW_KEY='cm-stage-land-draw';
+  let landBroken=false;
+  function landAvailable(){
+    if(landBroken)return false;
+    try{if(localStorage.getItem(LAND_DRAW_KEY)==='engine')return true;}catch{/* no storage: by the graphics card */}
+    return !softwareGL();
+  }
+  /** The background drawn for a kept or offered id: that one, or the first room for none, an unknown one, or a landscape this device cannot draw. */
+  function backgroundOf(id){
+    const list=appearances.backgrounds,found=list.find(x=>x.id===id);
+    return found&&!(found.land&&!landAvailable())?found:list[0];
+  }
+  /** The landscape these options draw, or null: a room, or Table and Focus, which are flat. */
+  const landOf=opts=>{if(!opts||opts.flat)return null;const b=backgroundOf(opts.background);return b?.land?b:null;};
+  /** The stage's geometry as it is drawn: its options, and its landscape's layout where it has one. */
+  const geo=(s,more)=>geometry(s.box.width,s.box.height,{...s.opts,...more,land:!!landOf(s.opts)});
   function resolution(){let v=null;try{v=localStorage.getItem(RES_KEY);}catch{/* no storage: the default */}return v===null||!Number.isFinite(Number(v))?resDefault():resStep(v);}
   let previewRes=null;
   const resNow=()=>previewRes??resolution();
@@ -222,6 +273,12 @@
       .then(()=>script('crankmagic-stage-tables.js?v=4',()=>root.CrankTables)).catch(error=>{library=null;throw error;});
     return library;
   }
+  let landLibrary=null;
+  /* A landscape's builder is fetched when one is first drawn: a device that keeps to rooms never loads it. */
+  function loadLand() {
+    if (!landLibrary) landLibrary=script('crankmagic-stage-land.js?v=1',()=>root.CrankLand).catch(error=>{landLibrary=null;throw error;});
+    return landLibrary;
+  }
   /* THE BACKDROP'S RESOLUTION (Rob, 2026-10-26: "Maintain resolution in line with settings selection with 2k at max
      resolution"): the video played is the smallest kept that fills the height it is shown at in drawn pixels -- the
      stage's height, or its width at 16:9 where the stage is wider than that (the video covers the stage, cropped top and
@@ -239,8 +296,10 @@
     return lines.find(n=>n>=need)??lines.at(-1);
   }
   function environment(s) {
+    /* The host says which landscape it lies on, for the stylesheet: no table edge, the boards a light shade on the grass. */
+    const land=landOf(s.opts);if(land)s.host.dataset.land=land.land;else delete s.host.dataset.land;
     if(s.opts.flat){s.environment?.remove();s.video?.pause();return;}
-    const list=appearances.backgrounds,scene=list.find(x=>x.id===s.opts.background)||list[0], board=s.host.closest('.cm-board');
+    const scene=backgroundOf(s.opts.background), board=s.host.closest('.cm-board');
     s.host.classList.toggle('has-video',!!scene?.video);
     /* THE BACKDROP WHOLE (Rob, 2026-10-25: "The lava background shouldn't be so zoomed in by default ... use much more of
        it"): the video is shown whole (crankmagic-stage.css), not cropped to cover a wide stage, and what is left at the
@@ -275,7 +334,9 @@
     /* FLAT (Table and Focus): the geometry and the DOM surfaces of the 3D view, no canvas, no backdrop video -- the board's own flat ground shows. */
     if (opts.flat) {s.ready=Promise.resolve();s.host.dataset.renderer='flat';s.host.dataset.engine='flat';return s.ready;}
     environment(s);
-    s.unhear=root.CrankMotion?.onChange(()=>{s.opts.reduced=root.CrankMotion.reduced();environment(s);});
+    s.unhear=root.CrankMotion?.onChange(()=>{s.opts.reduced=root.CrankMotion.reduced();environment(s);still(s);});
+    /* A landscape is drawn at every frame only while the page shows (pace); its own listener, since the one a room's video adds is made with the video. */
+    s.landVisibility=()=>pace(s);document.addEventListener('visibilitychange',s.landVisibility);
     s.ready=load().then(()=>{
       if(current!==s)return;
       const B=root.BABYLON,canvas=s.canvas=document.createElement('canvas');
@@ -292,8 +353,9 @@
       s.camera.minZ=.1;s.camera.maxZ=200;s.scene.activeCamera=s.camera;
       const fill=new B.HemisphericLight('sky',new B.Vector3(0,1,0),s.scene);fill.intensity=.95;fill.groundColor=new B.Color3(.12,.09,.07);
       const sun=new B.DirectionalLight('key',new B.Vector3(.3,-1,.5),s.scene);sun.position=new B.Vector3(-8,16,-12);sun.intensity=2;
-      s.lost=event=>{event.preventDefault();s.lostContext=true;fail(s,'Graphics interrupted.');};
-      s.restored=()=>{if(current===s)s.scene.executeWhenReady(()=>{if(current!==s)return;s.lostContext=false;s.host.prepend(canvas);paint(s);});};
+      s.lost=event=>{event.preventDefault();s.lostContext=true;pace(s);fail(s,'Graphics interrupted.');};
+      /* A landscape is built afresh on the new context: its shadow map and its shaders went with the old one. */
+      s.restored=()=>{if(current===s)s.scene.executeWhenReady(()=>{if(current!==s)return;s.lostContext=false;dropLand(s);s.host.prepend(canvas);paint(s);});};
       canvas.addEventListener('webglcontextlost',s.lost);
       s.engine.onContextRestoredObservable.add(s.restored);
       s.host.prepend(canvas);if(s.box)paint(s);
@@ -349,7 +411,7 @@
     if(s.opts.flat)return placeFlat(s);
     for(const el of s.host.querySelectorAll('.cm-stage-slot,.cm-stage-rear')){el.removeAttribute('data-tiny');el.removeAttribute('data-tight');}   /* the flat views' marks do not follow a board into 3D */
     root.CrankTables?.hold?.();
-    const g=geometry(s.box.width,s.box.height,{...s.opts,look:s.pose,seats:Math.max(0,(s.opts.mats||[]).length-1)});
+    const g=geo(s,{look:s.pose,seats:Math.max(0,(s.opts.mats||[]).length-1)});
     s.view=g;
     for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,(g.rear[i].height-28)/4.8)}px`);}
     position(s.host.querySelector('.cm-stage-front'),g.front);
@@ -386,31 +448,126 @@
   }
   function paint(s,given) {
     if(current!==s||!s.engine||!s.box)return;
-    const B=root.BABYLON,g=given||geometry(s.box.width,s.box.height,{...s.opts,look:s.pose}),unit=50;
+    const B=root.BABYLON,g=given||geo(s,{look:s.pose}),unit=50;
     /* Drawn at the resolution's pixels, shown at the stage's CSS size (crankmagic-stage.css sizes the canvas). */
     const ratio=pixelRatio();s.engine.setSize(Math.round(g.width*ratio),Math.round(g.height*ratio));
-    const q=quality(),design=tableDesign(s.opts.table).id,key=[design,g.width,g.planeHeight,q].join(':');
-    /* While the person's side is being stretched (opts.live) the table already built is stretched to the new length,
-       not built again at every move; it is built at its length when the stretch is let go. */
-    if(s.tableKey!==key&&!(s.opts.live&&s.table&&s.tableKey.startsWith(`${design}:${g.width}:`))){
-      s.table?.dispose();
-      /* Its skins are painted off the page and arrive after it stands (crankmagic-stage-paint.js): drawn again as each does. */
-      s.table=root.CrankTables.build(B,s.scene,design,{width:g.width/unit,depth:g.planeHeight/unit,quality:q,
-        onPainted:()=>{if(current===s&&s.engine&&!s.lostContext)s.scene.executeWhenReady(()=>{if(current===s&&!s.lostContext)s.scene.render();});}});
-      s.table.root.position.y=.225;s.tableKey=key;s.tableDepth=g.planeHeight/unit;s.builds=(s.builds||0)+1;
+    const q=quality(),land=landOf(s.opts);
+    if(land)ground(s,B,g,q,land);
+    else {
+      dropLand(s);
+      const design=tableDesign(s.opts.table).id,key=[design,g.width,g.planeHeight,q].join(':');
+      /* While the person's side is being stretched (opts.live) the table already built is stretched to the new length,
+         not built again at every move; it is built at its length when the stretch is let go. */
+      if(s.tableKey!==key&&!(s.opts.live&&s.table&&s.tableKey.startsWith(`${design}:${g.width}:`))){
+        s.table?.dispose();
+        /* Its skins are painted off the page and arrive after it stands (crankmagic-stage-paint.js): drawn again as each does. */
+        s.table=root.CrankTables.build(B,s.scene,design,{width:g.width/unit,depth:g.planeHeight/unit,quality:q,
+          onPainted:()=>{if(current===s&&s.engine&&!s.lostContext)s.scene.executeWhenReady(()=>{if(current===s&&!s.lostContext)s.scene.render();});}});
+        s.table.root.position.y=.225;s.tableKey=key;s.tableDepth=g.planeHeight/unit;s.builds=(s.builds||0)+1;
+      }
+      // Its center is the plane's: half the added length nearer the viewer than the resting center.
+      const near=g.reach/2/unit;
+      s.table.root.scaling.z=g.planeHeight/unit/s.tableDepth;s.table.root.position.x=-Math.sin(g.yaw)*near;s.table.root.position.z=-Math.cos(g.yaw)*near;
+      s.table.root.rotation.y=g.yaw;
     }
-    // Its center is the plane's: half the added length nearer the viewer than the resting center.
-    const near=g.reach/2/unit;
-    s.table.root.scaling.z=g.planeHeight/unit/s.tableDepth;s.table.root.position.x=-Math.sin(g.yaw)*near;s.table.root.position.z=-Math.cos(g.yaw)*near;
-    s.table.root.rotation.y=g.yaw;
     // The geometry's own camera in Babylon's units: its eye, and its turn and pitch as Babylon's yaw and pitch, no roll.
     const {eye,yaw,pitch}=g.camera;
     s.camera.position.set(eye[0]/unit,eye[1]/unit,eye[2]/unit);s.camera.rotation.set(pitch,yaw,0);
     const projection=B.Matrix.PerspectiveFovLH(2*Math.atan(g.height/(2*g.focal)),g.width/g.height,.1,200);
-    projection.m[9]=.14; // center the tabletop at 43% of the available height, above the hand
-    s.camera.freezeProjectionMatrix(projection);s.scene.render();
-    s.geometry=g;s.host.dataset.renderer='webgl';s.host.dataset.engine='babylon';s.opts.onReady?.();
+    // The plane's resting center at the geometry's screenY: 43% of the height for a table, above the hand; higher on a landscape.
+    projection.m[9]=land?2*(.5-g.screenY/g.height):.14;
+    s.camera.freezeProjectionMatrix(projection);
+    s.geometry=g;
+    /* A landscape that moves is drawn by its own loop, once a frame: drawing here as well would draw a camera drag twice over. */
+    pace(s);if(!s.looping){s.land?.time(landClock(s));s.scene.render();}
+    s.host.dataset.renderer='webgl';s.host.dataset.engine='babylon';s.opts.onReady?.();
   }
+  /* THE LAND UNDER THE BOARDS (ROB-681). No table stands on a landscape: one that does is taken down, and its key with
+     it, or a return to a room of the same design and size would skip the build and reach for a table that is gone.
+     The land is built for a whole layout -- the plane's width and length, where the stream runs, where the boards lie --
+     and built again only when a new layout has been at rest for LAND_REST ms: the plane's length changes at every step
+     of a Tilt drag and at every move of a stretch, and a build is some tens of milliseconds. Until then the land that
+     stands is drawn under the new camera. */
+  const LAND_REST=220;
+  function ground(s,B,g,q,land) {
+    if(s.table){s.table.dispose();s.table=null;}
+    s.tableKey=null;
+    if(!root.CrankLand){
+      if(!s.landLoading)s.landLoading=loadLand().then(()=>{s.landLoading=null;if(current===s&&s.engine&&!s.lostContext&&s.box)paint(s);},
+        ()=>{s.landLoading=null;landBroken=true;if(current===s&&s.box){environment(s);place(s);}});
+      return;
+    }
+    const rect=r=>[r.x,r.y,r.width,r.height].map(Math.round);
+    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:g.cy,streamY:g.land.streamY,streamWidth:g.land.streamWidth,rear:g.rear.map(rect),front:rect(g.front),quality:q};
+    const key=s.landWant=JSON.stringify(spec);
+    if(!s.land||(s.landKey!==key&&s.landRested&&!s.opts.live)){
+      const at=landClock(s);
+      s.land?.dispose();
+      s.land=root.CrankLand.build(B,s.scene,land.land,{...spec,engine:s.engine,camera:s.camera,distance:g.distance});
+      s.landKey=key;s.landBuilds=(s.landBuilds||0)+1;if(s.landMeasured)s.land.measure();if(s.looping)s.land.motion(true);s.land.time(at);
+    } else if(s.landKey!==key&&!s.landRested){
+      clearTimeout(s.landLater);
+      s.landLater=setTimeout(()=>{if(current!==s||!s.engine||s.lostContext||!s.box)return;s.landRested=true;try{paint(s);}finally{s.landRested=false;}},LAND_REST);
+    }
+  }
+  function dropLand(s) {
+    clearTimeout(s.landLater);
+    if(!s.land)return;
+    if(s.looping)halt(s);
+    s.land.dispose();s.land=null;s.landKey=null;
+  }
+  /* THE LAND'S CLOCK AND ITS LOOP. The water, the wind and the cloud shadows follow one clock, in seconds. It runs while
+     the land is drawn at every frame and stands still otherwise, so nothing jumps when it starts again. The loop runs
+     only while a landscape stands, motion is not reduced (CrankMotion), the page shows, the graphics context is alive
+     and no moment is being held for a still (landFrame): otherwise the land is drawn once per change, like a table.
+     Reduced motion holds everything: the clock stops and the motes in the air are not started. */
+  function landClock(s) {
+    const c=s.clock||(s.clock={at:2.2,since:0,running:false});
+    return c.held??(c.running?c.at+(performance.now()-c.since)/1000:c.at);
+  }
+  /* Motion reduced, as the board last said or as CrankMotion says now. The browser's own "it changed" event is not
+     enough to go by: Chromium drops it when anything on the page reads the setting before the event is sent (measured
+     2026-12-23: the loop ran on for as long as it was watched), so the loop asks at every frame it would draw. */
+  const calm=s=>!!(s.opts.reduced||root.CrankMotion?.reduced?.());
+  function pace(s) {
+    if(current!==s||!s.engine)return;
+    const c=s.clock||(landClock(s),s.clock);
+    const run=!!s.land&&!!landOf(s.opts)&&!calm(s)&&!document.hidden&&!s.lostContext&&c.held==null;
+    if(run===!!s.looping)return;
+    if(run){
+      c.since=performance.now();c.running=true;s.looping=true;s.land.motion(true);
+      s.frame=()=>{
+        if(current!==s||s.lostContext||!s.land)return;
+        if(calm(s)){s.opts.reduced=true;environment(s);still(s);return;}
+        /* The head look steps here while the loop runs, before the frame is drawn: in an animation frame of its own it
+           could run after the engine's, and the land would trail the boards by a frame for the whole look. */
+        if(s.look?.due)tick(s,performance.now());
+        s.land.time(landClock(s));s.scene.render();s.frames=(s.frames||0)+1;
+      };
+      s.engine.runRenderLoop(s.frame);
+    } else {
+      halt(s);s.land?.motion(false);
+    }
+  }
+  /* Stop the loop where it stands: the clock keeps its moment, and a head look waiting on the loop's next frame goes on by itself. */
+  function halt(s){const c=s.clock;if(c){c.at=landClock(s);c.running=false;}s.looping=false;s.engine?.stopRenderLoop(s.frame);handBack(s);}
+  /* A head look waiting on the loop's next frame goes back to an animation frame of its own when the loop stops. */
+  function handBack(s){const L=s.look;if(L?.due){L.due=false;L.raf=requestAnimationFrame(n=>tick(s,n));}}
+  /* When what decides the loop changes with no new layout (motion reduced or allowed again): decide, and draw the land once if it now stands still. */
+  function still(s){
+    if(current!==s||!s.engine||s.lostContext||!s.land)return;
+    pace(s);if(!s.looping){s.land.time(landClock(s));s.scene.render();}
+  }
+  /** Hold a landscape at a moment (seconds) and draw that one frame, for a still or a frame-by-frame capture; null lets
+      it run again. Returns the moment drawn, or null where no landscape stands. */
+  function landFrame(seconds){
+    const s=current;if(!s?.land||!s.engine||s.lostContext)return null;
+    const c=s.clock||(landClock(s),s.clock);
+    if(seconds===null||seconds===undefined){if(c.held!=null){c.at=c.held;c.held=null;}still(s);return landClock(s);}
+    c.held=Math.max(0,Number(seconds)||0);pace(s);s.land.time(c.held);s.scene.render();return c.held;
+  }
+  /** Turn the engine's own frame timers on for the landscape (tools/board-shots.mjs --perf): its info() then carries them. */
+  function landMeasure(){const s=current;if(!s)return false;s.landMeasured=true;s.land?.measure();return !!s.land;}
   /* THE HEAD LOOK (Rob, 2026-10-25): "If I wanted to look at cards on the right side of my board in real life, I would
      turn my head slightly to center that section of the cards in my view, then I would tilt my shoulders slightly in that
      direction AND slightly tilt my head down ... then I would look down slightly to read." The place held is P on the
@@ -465,9 +622,11 @@
   }
   /** The head look's pose at progress t toward a table point (world), for a geometry at rest: what the motion draws. */
   const headPose=(g,world,t,turned=null)=>pose(aim(g,world),t,turned);
+  /* The look's next step: in the landscape's loop while it runs (pace), otherwise in an animation frame of its own. */
+  const nextLook=(s,L)=>{if(s.looping){L.raf=null;L.due=true;}else L.raf=requestAnimationFrame(n=>tick(s,n));};
   function tick(s,now) {
     const L=s.look;if(!L||current!==s)return;
-    L.raf=null;
+    L.raf=null;L.due=false;
     const dt=Math.max(0,now-L.last),a=aimNow(L,now);L.last=Math.max(L.last,now);
     L.t=s.opts.reduced?(L.dir>0?1:0):clamp(L.t+L.dir*dt/a.ms,0,1);
     /* The turn the pointer asks for, followed with a head's lag. */
@@ -477,33 +636,33 @@
     if(L.t===0&&L.dir<0){s.look=null;return;}
     const turning=L.steer&&(Math.abs(L.steer.yaw-L.turned.yaw)>1e-6||Math.abs(L.steer.pitch-L.turned.pitch)>1e-6);
     if(L.t===1&&L.dir>0&&!(L.from&&now-L.since<150)&&!turning)return;
-    L.raf=requestAnimationFrame(n=>tick(s,n));
+    nextLook(s,L);
   }
   /** Start the head look at a viewport point. Returns the motion's length and reach, or null off the table's plane. */
   function look(clientX,clientY) {
     const s=current;if(!s?.box||s.opts.flat)return null;
-    const box=s.host.getBoundingClientRect(),g=geometry(s.box.width,s.box.height,{...s.opts,look:null});
+    const box=s.host.getBoundingClientRect(),g=geo(s,{look:null});
     const hit=g.unproject(clientX-box.left,clientY-box.top);if(!hit)return null;
     const target=aim(g,hit.world),now=performance.now(),L=s.look;
     // The clock starts now, not at the next frame; a motion still running keeps its frames.
     s.look=L?{...L,from:aimNow(L,now),since:now,aim:target,dir:1,last:now,started:now,back:null}:{aim:target,t:0,dir:1,from:null,since:now,last:now,started:now,back:null};
-    if(s.opts.reduced)tick(s,now);else if(!s.look.raf)s.look.raf=requestAnimationFrame(n=>tick(s,n));
+    if(s.opts.reduced)tick(s,now);else if(!s.look.raf&&!s.look.due)nextLook(s,s.look);
     return {ms:target.ms,r:target.r,point:hit};
   }
   /** While held: turn the head by the pointer's offset (px) from the place pressed. */
   function steer(dx,dy) {
     const s=current,L=s?.look;if(!L||L.dir<0||!s.box)return;
-    const g=geometry(s.box.width,s.box.height,{...s.opts,look:null}),down=g.camera.pitch+L.aim.pitch;
+    const g=geo(s,{look:null}),down=g.camera.pitch+L.aim.pitch;
     L.steer={yaw:clamp(Math.atan2(dx,g.focal),-LOOK.steerYaw,LOOK.steerYaw),pitch:clamp(Math.atan2(dy,g.focal),LOOK.steerLow-down,Math.PI/2-down)};
     L.turned??={yaw:0,pitch:0};
     const now=performance.now();
-    if(s.opts.reduced)tick(s,now);else if(!L.raf){L.last=Math.max(L.last,now);L.raf=requestAnimationFrame(n=>tick(s,n));}
+    if(s.opts.reduced)tick(s,now);else if(!L.raf&&!L.due){L.last=Math.max(L.last,now);nextLook(s,L);}
   }
   /** Let go: the same motion backward, from wherever it has reached. */
   function unlook() {
     const s=current,L=s?.look;if(!L)return;
     const now=performance.now();L.dir=-1;L.last=now;L.back={at:now,t:L.t};
-    if(s.opts.reduced)tick(s,now);else if(!L.raf)L.raf=requestAnimationFrame(n=>tick(s,n));
+    if(s.opts.reduced)tick(s,now);else if(!L.raf&&!L.due)nextLook(s,L);
   }
   /** The table point under a viewport point as the stage is drawn now: plane pixels, and the world point. */
   function pick(clientX,clientY) {
@@ -515,34 +674,48 @@
   function diagnostics() {
     const s=current;if(s?.opts.flat)return {renderer:'flat',grid:!!s.view?.grid,focus:!!s.view?.focus,board:s.view?.board||null,pan:s.view?{...s.view.pan}:null,view:s.view};
     if(!s?.engine||!s.geometry)return {renderer:s?.host.dataset.renderer||'unmounted'};
-    const B=root.BABYLON,g=s.geometry,world=s.table.root.computeWorldMatrix(true);
+    const B=root.BABYLON,g=s.geometry,T=s.table,port=new B.Viewport(0,0,g.width,g.height);
     /* The corners of the table top as it was built (its own size, before any stretch), through the transform Babylon
-       draws it with: where the mesh really is, against where the DOM's plane is. */
-    const W=g.width/100,D=s.tableDepth/2;
-    const corners=[[-W,D],[W,D],[W,-D],[-W,-D]].flatMap(([x,z])=>{
-      const p=B.Vector3.Project(new B.Vector3(x,-.225,z),world,s.scene.getTransformMatrix(),new B.Viewport(0,0,g.width,g.height));return [p.x,p.y];
-    });
+       draws it with: where the mesh really is, against where the DOM's plane is. A landscape has no table: null. */
+    const W=g.width/100,D=T?s.tableDepth/2:0,world=T?T.root.computeWorldMatrix(true):null;
+    const corners=T?[[-W,D],[W,D],[W,-D],[-W,-D]].flatMap(([x,z])=>{
+      const p=B.Vector3.Project(new B.Vector3(x,-.225,z),world,s.scene.getTransformMatrix(),port);return [p.x,p.y];
+    }):null;
+    /* A landscape's own check of the same thing: three points down the middle of its stream, where the engine draws
+       them and where the page's geometry puts the same points of the plane. */
+    const L=!T&&s.land?s.land:null,drawn=landOf(s.opts);
+    const land=L?{...L.info(),builds:s.landBuilds||0,frames:s.frames||0,looping:!!s.looping,clock:landClock(s),held:s.clock?.held??null,current:s.landKey===s.landWant,
+      streamY:L.spec.streamY,stream:[.25,.5,.75].map(k=>{
+        const x=L.spec.width*k,y=L.streamAt(x),X=(x-L.spec.width/2)/50,Z=-(y-L.spec.cy)/50,p=B.Vector3.Project(new B.Vector3(X,0,Z),B.Matrix.Identity(),s.scene.getTransformMatrix(),port);
+        return {engine:[p.x,p.y],page:g.project(X*50+g.width/2,-Z*50+g.cy)};})}:null;
     /* The projection the DOM draws: its transform after the scale(k) of a mat laid out k times larger (sharpness). */
     const front=s.host.querySelector('.cm-stage-front'),k=Number(front?.dataset.sharp||1),shown=front?Array.from(new DOMMatrix(getComputedStyle(front).transform).toFloat64Array()).map((v,i)=>i<8?v*k:v):null;
-    return {renderer:'babylon',meshes:s.scene.meshes.length,parts:[...new Set(s.table.parts.map(p=>p.metadata.part))],materials:s.scene.materials.length,textures:s.scene.textures.length,quad:corners,domQuad:g.quad,
+    /* `frame` counts the scene's draws: a suite's way to see that a change drew once, or that the loop alone is drawing. */
+    return {renderer:'babylon',frame:s.scene.getFrameId(),meshes:s.scene.meshes.length,parts:T?[...new Set(T.parts.map(p=>p.metadata.part))]:[],materials:s.scene.materials.length,textures:s.scene.textures.length,quad:corners,domQuad:g.quad,
       camera:{position:s.camera.position.asArray(),rotation:s.camera.rotation.asArray()},pan:{...g.pan},
       look:s.look?{t:s.look.t,dir:s.look.dir,ms:s.look.aim.ms,r:s.look.aim.r,clock:s.look.last,started:s.look.started,back:s.look.back,at:g.project(...planeOf(g,s.look.aim.point)),
         rise:s.look.aim.rise,steer:s.look.steer?{...s.look.steer}:null,turned:s.look.turned?{...s.look.turned}:null}:null,
       center:[g.width/2,g.screenY],front:{shown,matrix:g.front.matrix,height:g.front.height,quad:g.front.quad},rear:g.rear.map(r=>({height:r.height,width:r.width})),
-      length:{base:g.base,reach:g.reach,most:g.reachMost,plane:g.planeHeight,built:s.tableDepth*50,scale:s.table.root.scaling.z,builds:s.builds},
-      backdrop:{id:s.backdrop??null,lines:s.environment?.dataset.lines?Number(s.environment.dataset.lines):null,src:s.video?.getAttribute('src')??null},
+      length:{base:g.base,reach:g.reach,most:g.reachMost,plane:g.planeHeight,built:T?s.tableDepth*50:L?L.spec.length:null,scale:T?T.root.scaling.z:1,builds:s.builds},
+      /* A landscape is its own backdrop: no video plays, whatever room was drawn before it. */
+      backdrop:drawn?{id:drawn.id,lines:null,src:null}:{id:s.backdrop??null,lines:s.environment?.dataset.lines?Number(s.environment.dataset.lines):null,src:s.video?.getAttribute('src')??null},
+      land,
       graphics:{resolution:resNow(),software:softwareGL(),ratio:pixelRatio(),canvas:[s.canvas.width,s.canvas.height],css:[s.canvas.clientWidth,s.canvas.clientHeight],dither:s.scene.imageProcessingConfiguration.ditheringEnabled,
-        design:s.table.design.id,size:s.table.size,painted:s.table.painted,inked:s.table.parts.filter(p=>p.edgesRenderer).length,
-        textures:s.table.textures.map(t=>({name:t.name,width:t.metadata.width,height:t.metadata.height,colors:t.metadata.colors,bits:t.format===B.Engine.TEXTUREFORMAT_RGBA&&t.textureType===B.Engine.TEXTURETYPE_UNSIGNED_BYTE?32:0,mips:!t.noMipmap,aniso:t.anisotropicFilteringLevel})),
-        bumps:s.table.parts.filter(p=>p.material?.bumpTexture).length,parts:s.table.parts.length}};
+        ...(T?{design:T.design.id,size:T.size,painted:T.painted,inked:T.parts.filter(p=>p.edgesRenderer).length,
+          textures:T.textures.map(t=>({name:t.name,width:t.metadata.width,height:t.metadata.height,colors:t.metadata.colors,bits:t.format===B.Engine.TEXTUREFORMAT_RGBA&&t.textureType===B.Engine.TEXTURETYPE_UNSIGNED_BYTE?32:0,mips:!t.noMipmap,aniso:t.anisotropicFilteringLevel})),
+          bumps:T.parts.filter(p=>p.material?.bumpTexture).length,parts:T.parts.length}:null)}};
   }
   function unmount() {
     const s=current;current=null;if(!s)return;
     if(s.look?.raf)cancelAnimationFrame(s.look.raf);
     s.unhear?.();s.video?.pause();s.environment?.remove();if(s.visibility)document.removeEventListener('visibilitychange',s.visibility);
+    if(s.landVisibility)document.removeEventListener('visibilitychange',s.landVisibility);
+    clearTimeout(s.landLater);if(s.looping){s.engine?.stopRenderLoop(s.frame);s.looping=false;}try{s.land?.dispose();}catch{/* gone with its scene */}s.land=null;
+    delete s.host.dataset.land;
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
   root.CrankStage=Object.freeze({geometry,flatGeometry,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
+    landAvailable,backgroundOf,landFrame,landMeasure,LAND_DRAW_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
 })(globalThis);

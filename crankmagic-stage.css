@@ -2105,3 +2105,13 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
    crown hangs in the name's own left padding, out of the line, so the name keeps its lines and its height. */
 #matrix-v2 .cm-board .cm-mat-name:has(>.cm-monarch){position:relative}
 #matrix-v2 .cm-board .cm-mat-name>.cm-monarch{position:absolute;left:-3px;top:calc(8px + .15em);margin:0;font-size:.9em}
+
+/* ON A LANDSCAPE (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface screenwide"). The stage's region says which
+   landscape it lies on (data-land, crankmagic-stage.js); every rule of it is under that attribute, so a room is drawn as
+   it always was. No table edge and no panel: past the land's far edge is the haze it fades into, and a board is a light
+   shade with a thin line around it, the grass showing through. */
+/* Grass is lighter than any table and it moves: the scrim every word on a board stands on is deeper here (80% black in a
+   room), so the red of a life total in danger keeps 4.5:1 over the palest flower. */
+.cm-stage-region[data-land]{--land-haze:rgb(168 196 189);--mat-scrim:rgb(0 0 0 / .9);background:var(--land-haze)}
+#matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-front>.cm-mat,
+#matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-mini>.cm-mat{background:rgb(8 22 12 / .22)!important;outline:1.5px solid rgb(255 255 255 / .28);outline-offset:-1px;border-radius:18px}

@@ -29,7 +29,7 @@ import os from "node:os";
   for (const newline of ["\n","\r\n"]) {
   writeFileSync(copy,readFileSync(path.join(ROOT,"crankmagic-stage.js"),"utf8").replace(/\r?\n/g,newline));
   writeCatalog(copy,[{id:"x-test",name:"X",poster:"p.jpg",video:{720:"x-720.webm"}}]);
-  assert.match(readFileSync(copy,"utf8").replace(/\r\n/g,"\n"),/\/\* backdrops:begin \*\/\n  const BACKDROPS=\[\{id:"x-test",name:"X",poster:"p\.jpg",video:\{720:"x-720\.webm"\}\}\];\n  \/\* backdrops:end \*\/\n  const appearances = Object\.freeze\(\{backgrounds: BACKDROPS,/,"the backdrop tool rewrites the stage's list between its markers");
+  assert.match(readFileSync(copy,"utf8").replace(/\r\n/g,"\n"),/\/\* backdrops:begin \*\/\n  const BACKDROPS=\[\{id:"x-test",name:"X",poster:"p\.jpg",video:\{720:"x-720\.webm"\}\}\];\n  \/\* backdrops:end \*\/\n  const appearances = Object\.freeze\(\{backgrounds: \[\.\.\.BACKDROPS, \.\.\.LANDS\],/,"the backdrop tool rewrites the stage's list between its markers");
   }
   rmSync(dir,{recursive:true});}
 const {browser,base,stub,close}=await openBrowser({name:"board-graphics",flag:"GEOMETRY_REQUIRED"});

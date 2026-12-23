@@ -766,6 +766,40 @@ sets `cm-stage-land-draw` to `engine`.
 * **Watched red by:** using .355 for a room; leaving the table built under the land; never stopping the loop for
   reduced motion; rendering in `paint()` while the loop runs; placing the corners on the plane's quad.
 
+#### D1 as built (December 23, 2026)
+
+Built on this branch as the plan above says, with these differences and additions. Each is in the PR.
+
+* **Files.** `crankmagic-stage-land.js` (new, `CrankLand`, loaded by the stage the first time a landscape is drawn),
+  `crankmagic-stage.js`, `crankmagic-board.js`, `crankmagic-stage.css`, `tools/board-shots.mjs`; the suite
+  `tests/board-landscape.mjs` (309 checks) and its fixture `tests/fixtures/stage-geometry-rooms.json`: 80 room
+  layouts recorded from `main` before the change, which the stage must still compute, field by field.
+* **Names.** A still or a hand-stepped frame is `CrankStage.landFrame(seconds)` (null lets the land run again);
+  the frame timers are turned on by `CrankStage.landMeasure()`; `diagnostics().frame` counts the scene's draws.
+  The disabled choice reads "Meadow (needs a graphics card)".
+* **The ground runs on under the camera.** At the lowest camera the trial's ground stopped short and bare haze
+  showed under the hand. The ground's near extent is now the larger of 620 plane px and 1.4 times the camera's
+  distance.
+* **Reduced motion is asked at every frame, not only heard.** Chromium drops the reduced-motion change event when
+  anything on the page reads the setting before the event is sent; the loop ran on for as long as it was watched.
+  The loop asks `CrankMotion` at each frame it would draw and stops itself. Motion allowed again starts the loop on
+  the event where it is delivered, and on the next change of the camera where it is not.
+* **Words on a board.** On a landscape the scrim every word stands on is 90% black (80% in a room): the red of a
+  life total in danger measured 4.46:1 over the palest flower at 80%.
+* **Readable, how it was proved.** The plan named `a11y-board` with Meadow on. What was built is a check in
+  `board-landscape`: every word on a board has a backing of its own and at least 4.5:1 against it, laid over the
+  darkest grass, the lightest grass and a pale flower. `a11y-board` itself is unchanged and green.
+* **The game fits the window.** The board's scroll is 0 at the three sizes. The selected mat's own rows scroll by
+  0px at 1920x1080 and 1440x900 and by 20px at 1280x720, where a room at 1920x1080 scrolls its rows by 18px today:
+  cards are larger on a landscape (145px wide at 1920x1080 against 133px on a table).
+* **Speed, measured on Personal-HP** (Intel Arc, Chrome, 1920x1080, motion running, 300 frames per run). At Tilt
+  40, the default: 60 frames a second, median 16.7 ms, no frame over 25 ms in two runs, the same as a room. At Tilt
+  52: the median holds, and in 5 of 8 runs 5 to 11 frames in 300 ran over 25 ms, which misses the second half of
+  the bar. Measured remedies: a 2048 shadow map changes nothing (2, 0, 8 and 15 slow frames in four runs); the 100%
+  Graphics resolution in place of the default 150% halves the graphics card's time per frame (about 5.8 ms
+  against 10 to 16) and leaves 1 slow frame in 1,200. **Nothing has been cut:** the choice is Rob's, with the
+  two resolutions side by side.
+
 ### D2 (ROB-682). The landscape for every device
 
 After D1 and B, and after Rob has played on it and said yes to it as the default.
