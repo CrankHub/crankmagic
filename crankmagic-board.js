@@ -255,7 +255,8 @@ globalThis.CrankBoard = Object.seal({
     const s=manaSwap;
     if(!s || !view || s.match!==view.matchId || view.spectator || view.status==='finished' || decisionPopup())return '';
     const mine=view.decision?.kind==='priority',me=players()[view.seat];
-    const pool=(me?.mana || []).filter(m=>m.amount>0).map(m=>`{${m.color}}`.repeat(m.amount)).join('');
+    /* Each color's mana as its symbols, up to six; more is one symbol and its count (a large pool stays one short line). */
+    const pool=(me?.mana || []).filter(m=>m.amount>0).map(m=>{const n=Math.floor(Number(m.amount)) || 0;return n>6 ? `{${m.color}}×${n}` : `{${m.color}}`.repeat(n);}).join('');
     const verb=s.act==='cast'?'Cast':'Activate',what=`${s.source}${s.mana?` ${s.mana}`:''}`;
     return `<div class="cm-stage-actions is-live cm-mana-swap${where==='phone'?' is-phone':''}" id="cm-mana-swap" role="group" aria-label="${e(`Replacing ${what} for ${s.name}: tap the mana you want`)}">
       <span class="cm-mana-swap-what" title="${e(`Replacing ${what}`)}">${SWAP_ICON}<span>${e(s.source)}</span>${s.mana?symbolsIn(s.mana):''}</span>
