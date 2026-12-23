@@ -526,8 +526,10 @@
     return c.held??(c.running?c.at+(performance.now()-c.since)/1000:c.at);
   }
   /* Motion reduced, as the board last said or as CrankMotion says now. The browser's own "it changed" event is not
-     enough to go by: Chromium drops it when anything on the page reads the setting before the event is sent (measured
-     2026-12-23: the loop ran on for as long as it was watched), so the loop asks at every frame it would draw. */
+     enough to go by: with the land's loop running in the suites' browser, CrankMotion's listener did not hear a change
+     that another listener on the same page heard, and the loop ran on for as long as it was watched (measured
+     2026-12-23). Why is not known: in a room, and in Chromium by itself, the event arrived every time it was tried
+     (ROB-684). So the loop asks at every frame it would draw. */
   const calm=s=>!!(s.opts.reduced||root.CrankMotion?.reduced?.());
   function pace(s) {
     if(current!==s||!s.engine)return;

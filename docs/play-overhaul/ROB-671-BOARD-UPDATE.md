@@ -780,9 +780,12 @@ Built on this branch as the plan above says, with these differences and addition
 * **The ground runs on under the camera.** At the lowest camera the trial's ground stopped short and bare haze
   showed under the hand. The ground's near extent is now the larger of 620 plane px and 1.4 times the camera's
   distance.
-* **Reduced motion is asked at every frame, not only heard.** Chromium drops the reduced-motion change event when
-  anything on the page reads the setting before the event is sent; the loop ran on for as long as it was watched.
-  The loop asks `CrankMotion` at each frame it would draw and stops itself. Motion allowed again starts the loop on
+* **Reduced motion is asked at every frame, not only heard.** With the land's loop running in the suites' browser,
+  `CrankMotion`'s listener did not hear a reduced-motion change that another listener on the same page heard, and
+  the loop ran on for as long as it was watched. Why is not known: the first explanation written here (Chromium
+  drops the event when the setting is read first) was tested in ROB-684 and did not hold in a room or in Chromium
+  by itself, where the event arrived every time. The loop asks `CrankMotion` at each frame it would draw and stops
+  itself. Motion allowed again starts the loop on
   the event where it is delivered, and on the next change of the camera where it is not.
 * **Words on a board.** On a landscape the scrim every word stands on is 90% black (80% in a room): the red of a
   life total in danger measured 4.46:1 over the palest flower at 80%.
