@@ -33,9 +33,9 @@ function viewed(state,revision){
  if(state.awaiting)v.decision.cancel={way:'back-out'};
  return {v,actions};
 }
-async function open(v,width,height){
+async function open(v,width,height,mode='focus'){
  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
- await context.addInitScript(()=>{localStorage.setItem('cm-board-view','table');localStorage.setItem('crankmagic-audio-muted','true');});
+ await context.addInitScript(mode=>{localStorage.setItem('cm-board-view',mode);localStorage.setItem('crankmagic-audio-muted','true');},mode);
  const page=await context.newPage();page.setDefaultTimeout(15000);if(stub)await stub(page);
  const errors=[],sent=[];let socket;
  page.on('pageerror',e=>errors.push(e.message));
@@ -51,14 +51,22 @@ async function open(v,width,height){
 const shot=async(page,name)=>{if(process.env.UAT_SHOTS){mkdirSync(process.env.UAT_SHOTS,{recursive:true});await page.mouse.move(3,3);await page.screenshot({path:path.join(process.env.UAT_SHOTS,name+'.png')});}};
 const named=(state,name)=>Object.entries(state.objects).filter(([,o])=>o.card===name && o.controller===0).map(([id])=>Number(id));
 const acts=sent=>sent.filter(s=>s.type==='act');
+/* A double click where the card really is, after a hit test: Playwright's own dblclick scrolls the mat inside its clipped region
+   first, which proves no reach (the drawer then sat over it). The card must be the topmost thing at its center. */
+const tapAt=async(page,id)=>{
+ const at=await page.evaluate(id=>{const el=document.querySelector(`#cm-board .cm-bcard[data-card="${id}"]`);if(!el)return null;const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))};},id);
+ ok(at?.hit,`card ${id} is on top at its center, so a player can press it`);
+ await page.mouse.dblclick(at.x,at.y);
+};
 const nextAct=async(sent,n)=>{for(let i=0;i<100 && acts(sent).length<n;i++)await new Promise(r=>setTimeout(r,20));return acts(sent)[n-1];};
 try{
- for(const [width,height] of [[1280,720],[1920,1080]]){
+ /* Focus and 3D, the two views there are (ROB-673: the Table view goes). */
+ for(const [mode,width,height] of [['focus',1280,720],['full',1280,720],['focus',1920,1080],['full',1920,1080]]){
   /* From the room's payment question: Replace backs it out, the Island and the Signet are tapped by hand, Continue pays from the pool. */
   const state=game(['Swamp','Swamp','Island','Dimir Signet']);
   const [bear]=named(state,'Night Bear'),swamps=named(state,'Swamp'),[island]=named(state,'Island'),[signet]=named(state,'Dimir Signet');
   let {v,actions}=viewed(state,1);
-  const {page,context,errors,sent,feed}=await open(v,width,height);
+  const {page,context,errors,sent,feed}=await open(v,width,height,mode);
   await page.locator(`[data-action=board-choose][data-card="${bear}"]`).first().click();
   await page.locator('[data-action=board-flow-confirm]').click();
   const cast=actions[(await nextAct(sent,1)).indices[0]];eq(cast.kind,'cast','the cast is sent from priority');
@@ -77,7 +85,7 @@ try{
    ok(x.y>=r.y-0.5 && x.y+x.height<=r.y+r.height+0.5,`Replace sits inside its row (${Math.round(x.y)}..${Math.round(x.y+x.height)} in ${Math.round(r.y)}..${Math.round(r.y+r.height)})`);
    ok(x.x+x.width>=r.x+r.width-24,'at the row\'s end');ok(x.height>=24,'a target big enough to press');}
   await swampRow.hover();
-  await shot(page,`mana-swap-replace-${width}`);
+  await shot(page,`mana-swap-replace-${mode}-${width}`);
   await replace.click();
   await page.waitForTimeout(40);
   eq(sent.filter(s=>s.type==='cancel').map(s=>s.choiceId),[cost.decision.id],'Replace backs the room\'s payment question out');
@@ -88,6 +96,7 @@ try{
   ok(/^Replacing Swamp/.test(await bar.getAttribute('aria-label')),`the bar says what is replaced (${await bar.getAttribute('aria-label')})`);
   ok(/Swamp/.test(await bar.locator('.cm-mana-swap-what').innerText()),'and shows the source');
   eq(await page.locator('.cm-required-popup').count(),0,'no pop-up covers the battlefield');
+  eq(await page.locator('#cm-actions-drawer.is-open').count(),0,'the Actions drawer steps aside: it lay over your lands');
   /* One slim line in the pass's place at the top of the table: the pass would empty the pool. */
   eq(await page.locator('[data-action=board-pass]').count(),0,'the pass gives way to it while you tap');
   {const r=await bar.boundingBox();
@@ -97,7 +106,7 @@ try{
    if(hand)ok(r.y+r.height<=hand.y || r.y>=hand.y+hand.height,'clear of the hand');}
   ok((await bar.locator('.cm-mana-swap-pool').getAttribute('class')).includes('is-empty'),'the pool starts empty');
   const tapByHand=async(id,revision,n)=>{
-   await page.locator(`#cm-board .cm-bcard[data-card="${id}"]`).first().dblclick();
+   await tapAt(page,id);
    const sentAct=await nextAct(sent,n);ok(sentAct,`a double click taps ${state.objects[id].card}`);
    const a=actions[sentAct.indices[0]];eq([a.kind,a.objectId],['activate-mana',id],`and taps that very ${state.objects[id].card} for mana`);
    applyAction(state,0,a);({v,actions}=viewed(state,revision));feed(v);
@@ -108,7 +117,7 @@ try{
   await tapByHand(signet,5,3);
   ok(/^Your pool: /.test(await bar.locator('.cm-mana-swap-pool').getAttribute('aria-label')),'the bar shows what floats');
   eq(await page.locator('#cm-mana-swap .cm-mana-swap-pool .cm-mana, #cm-mana-swap .cm-mana-swap-pool [class*=mana]').count()>0,true,'as mana symbols');
-  await shot(page,`mana-swap-bar-${width}`);
+  await shot(page,`mana-swap-bar-${mode}-${width}`);
   const go=page.locator('[data-action=board-swap-continue]');
   eq((await go.innerText()).trim(),'Cast Night Bear','the bar\'s button says what it does');
   await go.click();
@@ -119,7 +128,11 @@ try{
   eq(awaitingChoice(state),null,'paid from the pool, nothing more is asked');
   eq(state.stack.at(-1)?.name,'Night Bear','Night Bear is on the stack');
   eq(swamps.map(id=>state.objects[id].tapped===true),[false,false],'and both Swamps are still untapped');
-  eq(errors,[],`${width}: no browser errors`);
+  /* The room's answer: the cast is on the stack, the pop-up gone, and the Actions drawer Replace tucked away is back. */
+  ({v,actions}=viewed(state,6));feed(v);
+  await page.waitForFunction(()=>document.querySelector('#cm-actions-drawer')?.classList.contains('is-open'),null,{timeout:3000}).catch(()=>{});
+  eq(await page.locator('#cm-actions-drawer.is-open').count(),1,'and the Actions drawer comes back');
+  eq(errors,[],`${mode} ${width}: no browser errors`);
   await context.close();
  }
  /* From priority, one way to pay (the Swamp and the Island), nothing sent yet: Replace closes the pop-up and sends nothing; the
@@ -137,6 +150,7 @@ try{
   eq(await page.locator('.cm-required-popup').count(),0,'and closes the pop-up');
   await page.locator('[data-action=board-swap-cancel]').click();
   eq(await page.locator('#cm-mana-swap').count(),0,'Cancel puts the bar away');
+  eq(await page.locator('#cm-actions-drawer.is-open').count(),1,'and the Actions drawer comes back');
   eq(errors,[],'priority Replace: no browser errors');
   await context.close();
  }
@@ -160,7 +174,7 @@ try{
   ({v,actions}=viewed(state,3));feed(v);await page.locator('#cm-mana-swap').waitFor();
   let n=1;
   for(const [id,revision] of [[island,4],[signet,5]]){
-   await page.locator(`#cm-board .cm-bcard[data-card="${id}"]`).first().dblclick();
+   await tapAt(page,id);
    const a=actions[(await nextAct(sent,++n)).indices[0]];eq([a.kind,a.objectId],['activate-mana',id],`${state.objects[id].card} tapped by hand`);
    applyAction(state,0,a);({v,actions}=viewed(state,revision));feed(v);await page.waitForTimeout(120);
   }

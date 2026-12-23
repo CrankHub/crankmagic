@@ -152,6 +152,8 @@ globalThis.CrankBoard = Object.seal({
      again. `manaSwap`, while the player taps the mana they want instead, is what to take again on Cast: {cardId, act, selections,
      match, name, source, mana}. */
   let lastFlow=null, manaSwap=null;
+  /* A swap ends (cast, canceled, another card begun): the Actions drawer Replace tucked away comes back. */
+  const endSwap = () => {if(manaSwap?.railWas)stageRail=true;manaSwap=null;};
   const flowContext = () => ({match:view.matchId,revision:view.revision,seat:view.seat,choice:view.decision.id});
   const decisionPopup = () => !!view?.decision && view.status!=="finished" && !view.spectator && (choiceFlow !== null || actionCard !== null || !['priority','draw'].includes(view.decision.kind));
   const pathOptions = options => options.map(o => {
@@ -172,7 +174,7 @@ globalThis.CrankBoard = Object.seal({
     if(!d || sending || d.kind!=='priority')return;
     const options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
     if(!options.length)return;
-    if(manaSwap && cardId!==manaSwap.cardId)manaSwap=null;
+    if(manaSwap && cardId!==manaSwap.cardId)endSwap();
     flowFrom=C.focusKey(from || document.activeElement);actionCard=cardId;draftRevision=view.revision;picked=[];flowPaused=false;alsoOpen=false;
     choiceFlow=CrankChoiceFlow.create(pathOptions(options),flowContext());
     showing=null;held=null;peek(null);draw();
@@ -4108,7 +4110,7 @@ globalThis.CrankBoard = Object.seal({
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
     if(!answer)return;
     if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId}:null;}
-    manaSwap=null;
+    endSwap();
     send(answer);
   };
   /* Replace: the cast is not paid this way. Not yet sent, the pop-up just closes; the room's payment question for it is backed out of
@@ -4122,6 +4124,10 @@ globalThis.CrankBoard = Object.seal({
     if(d.kind!=='priority' && (!socket || socket.readyState!==1)){C.notice("The board is reconnecting; try again in a moment.", true);return;}
     manaSwap={cardId:spell.cardId,act:spell.act,selections:spell.selections.filter(id=>!/^(mana-|payment)/.test(pickKey(id))),match:view.matchId,
       name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || ''};
+    /* The battlefield is the player's now: the Actions drawer, open, lies over the left end of their own mat, where the lands are
+       (3D and Focus at laptop sizes). Tucked away for the swap -- also in what the pop-up put aside (popupDrawers) -- not remembered
+       as shut, and back when it ends (endSwap). */
+    if(!phone() && (popupDrawers ? popupDrawers.left : stageRail)){stageRail=false;if(popupDrawers)popupDrawers.left=false;manaSwap.railWas=true;}
     choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;
     if(d.kind==='priority'){actionCard=null;inspection=null;draw();}
     else cancelQuestion();
@@ -4130,9 +4136,11 @@ globalThis.CrankBoard = Object.seal({
   actions['board-swap-continue'] = () => {
     const s=manaSwap,d=view?.decision;
     if(!s || sending || choiceFlow || d?.kind!=='priority' || s.match!==view.matchId)return;
+    /* The drawer comes back before the flow opens, so the pop-up puts it aside and returns it like any other. */
+    const railWas=s.railWas;if(railWas){stageRail=true;s.railWas=false;}
     beginChoice(s.cardId,s.act);
-    if(!choiceFlow){C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
-    manaSwap=null;
+    if(!choiceFlow){if(railWas){stageRail=false;s.railWas=true;}C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
+    endSwap();
     /* Its modes and targets, picked again for the player as far as they are still offered; the first that is not stops there. */
     for(const id of s.selections){const st=CrankChoiceFlow.step(choiceFlow);if(st.status!=='choose' || !st.choices.some(c=>c.id===id))break;choiceFlow=CrankChoiceFlow.select(choiceFlow,id);}
     /* Nothing left to pick and no source still to tap (the pool pays it all, or the room asks next): sent, as the button says. A
@@ -4141,7 +4149,7 @@ globalThis.CrankBoard = Object.seal({
     if(st.status==='confirm' && !st.trail.some(n=>n.kind==='mana-source'))return actions['board-flow-confirm']();
     draw();
   };
-  actions['board-swap-cancel'] = () => {if(manaSwap){manaSwap=null;draw();}};
+  actions['board-swap-cancel'] = () => {if(manaSwap){endSwap();draw();}};
   actions['board-flow-cancel'] = () => {
     if(sending)return;
     choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;if(blocking()){blockResult=null;}
