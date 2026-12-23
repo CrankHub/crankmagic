@@ -1,11 +1,9 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 """The look of a board after piece B (ROB-674): a battlefield card ends under its type line while piles and the hand
 keep the whole card; no zone of yours clips a card; a mark never sits on power and toughness; 3D opens at Tilt 52 and
-drops an angle kept before; the mat's History is 11px at most, never under 10px, and shows the lines it has room for;
-static words are said, not shown. tests/board-short-cards.mjs catches each of those. Three suites that were there before
+drops an angle kept before; static words are said, not shown. tests/board-short-cards.mjs catches each of those. Three suites that were there before
 catch what was built so the cut card broke nothing: a row of lands that scrolls shows a turned card whole, at rest
-and at its end
-(tests/board-r3-zone-navigation.mjs), Camera's Cards still sizes a Table board's cards (tests/table-camera-layout.mjs), and
+and at its end (tests/board-r3-zone-navigation.mjs), Camera's Cards still sizes a Table board's cards (tests/table-camera-layout.mjs), and
 a lands row that does not scroll clips no land (tests/table-tabletop.mjs).
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree:
@@ -50,21 +48,6 @@ BREAKS = [
     ('Reset leaving the old angle kept', 'crankmagic-board.js',
      'for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2"',
      'for (const k of [TILT_KEY, "cm-board-tilt-v2"'),
-    ("the History's lines at their old size", 'crankmagic-stage.css',
-     'clamp(10px,calc(var(--bc) * .2),11px)',
-     'clamp(10px,calc(var(--bc) * .2),13px)'),
-    ("the History's lines under the 10px floor on a small mat", 'crankmagic-stage.css',
-     'clamp(10px,calc(var(--bc) * .2),11px)',
-     'clamp(9px,calc(var(--bc) * .18),11px)'),
-    ('six History lines, as before', 'crankmagic-board.js',
-     'historyBand(12)',
-     'historyBand(6)'),
-    ("a History line cut by the band's foot", 'crankmagic-board.js',
-     '      fitHistoryBand(host);\n      fitZoneNavigation(host);',
-     '      fitZoneNavigation(host);'),
-    ("the History's heading shown again", 'crankmagic-board.js',
-     '<h3><span class="cm-sr-only">History</span>',
-     '<h3><span>History</span>'),
     ('"Your hand" on the hand\'s tab again', 'crankmagic-board.js',
      '<span class="cm-stage-hand-chevron" aria-hidden="true">${handHidden ? "▴" : "▾"}</span><b>${n}</b></button>',
      'Your hand · ${n}</button>'),
@@ -77,9 +60,6 @@ BREAKS = [
     ('"No cards in hand" shown again', 'crankmagic-board.js',
      '<span class="cm-stage-hand-empty cm-sr-only">',
      '<span class="cm-stage-hand-empty">'),
-    ('the History\'s "Nothing yet." shown again', 'crankmagic-board.js',
-     '<li class="cm-muted cm-sr-only">Nothing yet.</li>`}</ol></section>`;\n  }',
-     '<li class="cm-muted">Nothing yet.</li>`}</ol></section>`;\n  }'),
     ("the battlefield's name no longer said", 'crankmagic-board.js',
      ' role="group" aria-label="Battlefield" data-zone-name="Battlefield"',
      ''),

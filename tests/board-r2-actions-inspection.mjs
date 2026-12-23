@@ -141,7 +141,8 @@ try{
      steps one layer and Cancel goes all the way back; no second exit is drawn beside them. */
   eq(await page.locator('.cm-required-popup .cm-board-back').count(),0,'the pop-up has one row of exits, no separate All actions link');
   /* Rob, 2026-10-25: "Don't need both." The source card is read in the pop-up; no second inspection pane opens. */
-  ok(await page.locator('.cm-required-popup [data-action=board-combat-inspect] img').count()===1,'the source card is read in the pop-up during review');
+  /* Rob, 2026-12-23: the picture slot is gone; the card's name is the heading, its picture a hover away and the card a press away. */
+  ok(await page.locator('.cm-required-popup h2 .cm-flow-name[data-action=board-combat-inspect][data-peek-card]').count()===1,'the source card is read in the pop-up during review: its name, one press from the card');
   eq(await page.locator('#cm-card-inspector').count(),0,'and no second inspection pane opens on the right');
   /* Rob, 2026-10-25: "Even when an action to decide on a selected card, my on-hover for any card should still work". */
   await page.mouse.move(2,2);await page.locator(`.cm-stage-fan .cm-bcard[data-card="${id}"]`).first().hover();

@@ -9,7 +9,7 @@
      1. 1400x900: the left of the pop-up has the room; the card goes there at its size.
      2. 1400x900 with the pop-up drawn to the left of the middle: the right has the room, the left not; it goes right.
      3. 900x1700: neither side has the room, below has; it goes below.
-     4. 1000x700 and 900x1400: no side holds it whole; it goes to the side where it can be largest (left, then below), made
+     4. 1000x700 and 900x1200 (1400 until the pop-up lost its picture slot, 2026-12-23, and below held the card whole): no side holds it whole; it goes to the side where it can be largest (left, then below), made
         smaller to fit, its shape kept.
    Each time: the card and the pop-up do not overlap, the card is inside the window, and never above the pop-up.
    GEOMETRY_REQUIRED=1 refuses a missing browser; SHOTS=<dir> saves each case.
@@ -32,7 +32,7 @@ view.decision = {sourceId: 461, id: "choose-cost:461", kind: "choice", title: "E
   {index: 0, label: "Access Tunnel", cardId: 459}, {index: 1, label: "Island", cardId: 469}, {index: 2, label: "Command Tower", cardId: 502}]};
 for (const id of [459, 469, 502]) view.state.players[view.seat].zones.Battlefield.cards.find((c) => c.cardId === id).tapped = false;
 /* [width, height, the side expected, whether at full size, the pop-up drawn off the middle] */
-const CASES = [[1400, 900, "left", true, false], [1400, 900, "right", true, true], [900, 1700, "below", true, false], [1000, 700, "left", false, false], [900, 1400, "below", false, false]];
+const CASES = [[1400, 900, "left", true, false], [1400, 900, "right", true, true], [900, 1700, "below", true, false], [1000, 700, "left", false, false], [900, 1200, "below", false, false]];
 try {
   for (const [width, height, side, whole, shifted] of CASES) {
     const where = `${width}x${height}${shifted ? ", pop-up left of the middle" : ""}`;

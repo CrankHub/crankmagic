@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 /* THE LOOK OF A BOARD AFTER PIECE B (ROB-674; the plan is docs/play-overhaul/ROB-671-BOARD-UPDATE.md, section 4).
-   Rob, 2026-12-21, four of his nine asks: a card on the battlefield "cut just below its type line"; "I want the default
-   angle in the 3D view to be the angle observed in the screenshot provided"; "The history font is too big"; "remove all
-   of the labeling that you put on the map, such as no permanence yet, your hand, and similar. But just those that are
-   static there".
+   Rob, 2026-12-21, three of his nine asks: a card on the battlefield "cut just below its type line"; "I want the default
+   angle in the 3D view to be the angle observed in the screenshot provided"; "remove all of the labeling that you put on
+   the map, such as no permanence yet, your hand, and similar. But just those that are static there". (A fourth, "The
+   history font is too big", was answered on main while this was built: the mat's History is now the 3D drawer's box
+   with its own text-size slider, Rob, 2026-12-23, and tests/board-history-box.mjs holds it.)
 
    What this suite holds, in Focus and 3D at 1920x1080 and 1280x720 and on the phone board at 390x844, on a real game
    (view 30 of docs/reference/replit-sample-views.json, the one tools/board-shots.mjs draws):
@@ -18,11 +19,9 @@
         toughness is the one drawn on top.
      3. THE ANGLE. With no angle kept 3D opens at Tilt 52; an angle kept under the old key (v4) is not read; one kept
         under the new key (v5) is; Reset returns to 52 and clears both.
-     4. HISTORY ON THE MAT. Its lines are 11px at 1920x1080, never under 10px; up to twelve are drawn and the ones in
-        sight are the ones the band has room for, none cut.
-     5. STATIC WORDS ARE SAID, NOT SHOWN. No zone name, row heading, pile name, empty-zone sentence, "Your hand" or
-        "History" is seen on a mat or the hand; each zone, row, pile, the hand's tab and the History still has its whole
-        accessible name, and an empty zone's sentence is still in the page to be read.
+     4. STATIC WORDS ARE SAID, NOT SHOWN. No zone name, row heading, pile name, empty-zone sentence or "Your hand" is
+        seen on a mat or the hand; each zone, row, pile and the hand's tab still has its whole accessible name, and an
+        empty zone's sentence is still in the page to be read. (What the History box says is its own: board-history-box.)
 
    Each is watched going red by game/tools/batch/breaks-board-short-cards.py. A browser suite: skipped where Playwright
    is not installed, required with GEOMETRY_REQUIRED=1 (CI always runs it). */
@@ -104,14 +103,8 @@ const look = (page) => page.evaluate(() => {
     piles: [...front.querySelectorAll(".cm-board-pile .cm-bcard")].filter(shown).map(tall),
     hand: [...host.querySelectorAll(".cm-stage-hand .cm-bcard, .cm-phone-hand .cm-bcard")].filter(shown).map(tall),
     scroll: {board: host.scrollHeight - host.clientHeight, mat: mat ? mat.scrollHeight - mat.clientHeight : null},
-    history: (() => {
-      const band = front.querySelector(".cm-board-band:not([data-whole])"); if (!band || !shown(band)) return null;
-      const lines = [...band.querySelectorAll("ol > li")].filter(seen), foot = band.querySelector("ol").getBoundingClientRect().bottom;
-      return {name: band.getAttribute("aria-label"), heading: band.querySelector("h3")?.textContent.trim().replace(/\s+/g, " ") ?? null, button: band.querySelector("h3 button")?.getAttribute("aria-label") ?? null,
-        lines: lines.length, drawn: band.querySelectorAll("ol > li").length, cut: lines.filter((l) => l.getBoundingClientRect().bottom > foot + 1).length, sizes: [...new Set(lines.map((l) => getComputedStyle(l.querySelector("span") || l).fontSize))]};
-    })(),
     /* The static words a person can see where such words stood (tools/board-shots.mjs prints the same list). */
-    words: [...host.querySelectorAll(".cm-mat-label, .cm-board-empty, .cm-board-group > h3, .cm-board-pile figcaption em, .cm-stage-hand-label, .cm-stage-hand-empty, .cm-board-band h3, .cm-board-band li.cm-muted")]
+    words: [...host.querySelectorAll(".cm-mat-label, .cm-board-empty, .cm-board-group > h3, .cm-board-pile figcaption em, .cm-stage-hand-label, .cm-stage-hand-empty")]
       .filter(seen).map((el) => [...el.childNodes].filter((n) => n.nodeType === 3 || (!n.matches?.("button") && seen(n))).map((n) => n.textContent).join("").trim().replace(/\s+/g, " "))
       .filter((text) => /\p{L}/u.test(text) && text !== "Out of the game."),
     names: {
@@ -166,17 +159,8 @@ for (const v of VIEWS) {
     ok(c.over > 0, `${at}: and were a card too short to lift a mark clear, the power and toughness is the one drawn on top`);
   }
 
-  /* 4. History on the mat. */
-  if (v.view === "focus" && !v.phone) {
-    ok(s.history, `${at}: the selected mat has its History`);
-    eq(s.history.sizes, [v.width === 1920 ? "11px" : "10px"], `${at}: the History's lines are ${v.width === 1920 ? "11px" : "10px, the floor"}`);
-    ok(s.history.drawn > 6 && s.history.drawn <= 12, `${at}: more than the six lines there were are drawn, and no more than twelve (${s.history.drawn})`);
-    if (v.width === 1920) ok(s.history.lines > 6, `${at}: and more than six are in sight (${s.history.lines})`);
-    ok(s.history.lines >= 1 && s.history.cut === 0, `${at}: the lines in sight are the ones the band has room for, none cut by its foot (${s.history.lines} in sight, ${s.history.cut} cut)`);
-    eq([s.history.name, s.history.heading, s.history.button], ["History", "History", "Open the history"], `${at}: the History is named, its heading read, its clock button named`);
-  }
 
-  /* 5. Static words are said, not shown. */
+  /* 4. Static words are said, not shown. */
   eq(s.words, [], `${at}: no static word stands on a mat or the hand`);
   /* A small board whose battlefield scrolls is named for that instead, by its player (markScrollingZones). */
   ok(s.names.battlefield.includes("group:Battlefield") && s.names.battlefield.every((n) => n === "group:Battlefield" || /^region:.+: battlefield; scroll to explore$/.test(n)), `${at}: every battlefield is named, yours "Battlefield" (${s.names.battlefield.join(" | ")})`);
@@ -205,21 +189,19 @@ for (const v of VIEWS) {
   await b.context.close();
 }
 
-/* 5, the sentences of empty zones: a game where you have no permanent, no card in hand, and nothing has happened yet. */
+/* 4, the sentences of empty zones: a game where you have no permanent and no card in hand. */
 {
   const bare = structuredClone(sample), mine = bare.state.players.find((p) => p.playerId === bare.seat);
   for (const zone of ["Battlefield", "Hand"]) Object.assign(mine.zones[zone], {count: 0, hiddenCount: 0, cards: []});
-  bare.history = [];
   const b = await board({view: "focus", width: 1440, height: 900, game: bare}), s = await look(b.page);
   eq(s.words, [], "empty zones: no static word stands on a mat or the hand");
   const said = await b.page.evaluate(() => {
     const seen = (el) => {const st = getComputedStyle(el), r = el.getBoundingClientRect(); return st.display !== "none" && st.visibility !== "hidden" && r.width > 2 && r.height > 2;};
     const read = (sel) => [...document.querySelectorAll(`#cm-board ${sel}`)].map((el) => ({text: el.textContent.trim(), seen: seen(el), hidden: !!el.closest("[hidden],[aria-hidden=true]")}));
-    return {field: read(".cm-stage-big .cm-board-empty"), hand: read(".cm-stage-hand-empty"), history: read(".cm-stage-big .cm-board-band li.cm-muted"), tab: document.querySelector("#cm-board .cm-stage-hand-label")?.getAttribute("aria-label")};
+    return {field: read(".cm-stage-big .cm-board-empty"), hand: read(".cm-stage-hand-empty"), tab: document.querySelector("#cm-board .cm-stage-hand-label")?.getAttribute("aria-label")};
   });
   eq(said.field, [{text: "No permanents yet.", seen: false, hidden: false}], "empty zones: \"No permanents yet.\" is in the page to be read, and not seen");
   eq(said.hand, [{text: "No cards in hand", seen: false, hidden: false}], "empty zones: \"No cards in hand\" is in the page to be read, and not seen");
-  eq(said.history, [{text: "Nothing yet.", seen: false, hidden: false}], "empty zones: the History's \"Nothing yet.\" is in the page to be read, and not seen");
   eq(said.tab, "Hide your hand, 0 cards", "empty zones: the hand's tab says there are no cards");
   eq(b.errors, [], "empty zones: no script error on the way");
   await b.context.close();
@@ -254,4 +236,4 @@ for (const v of VIEWS) {
 }
 
 await close();
-console.log(`board-short-cards: ${checks} checks passed -- in Focus, 3D and on the phone a battlefield card ends under its type line while piles, the hand and the hover keep the whole card; a mark stays off power and toughness; 3D opens at Tilt 52 and drops an angle kept before; the mat's History is 11px at most; no static word stands on a mat or the hand, and every one is still said.`);
+console.log(`board-short-cards: ${checks} checks passed -- in Focus, 3D and on the phone a battlefield card ends under its type line while piles, the hand and the hover keep the whole card; a mark stays off power and toughness; 3D opens at Tilt 52 and drops an angle kept before; no static word stands on a mat or the hand, and every one is still said.`);

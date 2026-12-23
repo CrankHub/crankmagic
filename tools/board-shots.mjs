@@ -119,7 +119,7 @@ const measured = await page.evaluate(() => {
     historyLine: font(front?.querySelector(".cm-board-band li")), historyHead: font(front?.querySelector(".cm-board-band h3")),
     /* the static words standing on the mats and the hand, as a person sees them: text with a letter in it, in the places such words stand.
        "Out of the game." is a seat's state, not a label, and is left out. ROB-674 empties this list. */
-    words: [...board.querySelectorAll(".cm-mat-label, .cm-board-empty, .cm-board-group > h3, .cm-board-pile figcaption em, .cm-stage-hand-label, .cm-stage-hand-empty, .cm-board-band h3, .cm-board-band li.cm-muted")]
+    words: [...board.querySelectorAll(".cm-mat-label, .cm-board-empty, .cm-board-group > h3, .cm-board-pile figcaption em, .cm-stage-hand-label, .cm-stage-hand-empty")]
       .filter(seen).map((el) => [...el.childNodes].filter((n) => n.nodeType === 3 || (!n.matches?.("button") && seen(n))).map((n) => n.textContent).join("").trim().replace(/\s+/g, " "))
       .filter((text) => /\p{L}/u.test(text) && text !== "Out of the game."),
     /* the game fits the window: how far the board's content runs past the board (tests/board-flat-views.mjs's measure) and the selected mat's past

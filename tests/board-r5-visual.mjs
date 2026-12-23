@@ -18,7 +18,7 @@
     15. A tall Actions module around a short list shows no scrollbar of either kind.
     16. The ribbon's life stands on the player name's baseline, and the step now under way keeps the line of the other steps.
     18. The Turn row has a fold arrow that hides and shows the life box under it; priority is a blue dot at the right of the holder's life.
-    19. A history line is read in full by scrolling sideways, never cut with an ellipsis.
+    19. A history line is read in full, never cut with an ellipsis: since Rob's History box (2026-12-23) it wraps inside the box.
     20. The piles at a mat's right (Commander, Exile, Library, Graveyard) stay put when the divider moves, none cut off, the mat with almost no margin; the hand's center card is the window's center (the drawers lie over it and move nothing).
     17. Alt + the left button dragged up over the battlefield grows the cards, down over the lands shrinks them (Camera's Cards follows); nothing is sent. */
 import assert from "node:assert/strict";
@@ -123,7 +123,8 @@ const rb=await page.evaluate(()=>{const R=e=>{const r=e.getBoundingClientRect();
   return {row:row&&R(row),turnb:R(turn),tog:tog&&R(tog),ribbon:top.textContent,ribbonPriority:top.querySelectorAll(".cm-stage-priority,.cm-board-turn").length,caption:cap.textContent,arrow:top.querySelectorAll("[data-action=board-actions-open]").length,life:R(life),pr:pr&&R(pr)};});
 ok(!/Turn \d+/i.test(rb.ribbon)&&!/Priority/.test(rb.ribbon)&&rb.ribbonPriority===0,"the ribbon says neither the turn nor the priority");
 ok(/TURN \d+/.test(rb.caption)&&!/Priority/.test(rb.caption),"the top-left caption has the turn and no priority text");
-ok(rb.pr&&rb.row&&rb.row.r-rb.pr.r<14&&rb.pr.t>=rb.life.t&&rb.pr.b<=rb.life.b,"a blue dot at the right of the priority holder's life row says where priority sits");
+/* No dot to see (Rob, 2026-12-23: "remove the blue dot ... next to my name in the scorecard"); the row still says it to a screen reader. */
+ok(rb.pr&&rb.row&&rb.pr.r-rb.pr.l<=1&&rb.pr.b-rb.pr.t<=1,"the priority holder's life row says where priority sits, with no blue dot to see");
 ok(rb.tog&&rb.life.t>=rb.turnb.b-1&&rb.tog.l>=rb.turnb.r-1&&Math.abs(rb.tog.t+rb.tog.b-rb.turnb.t-rb.turnb.b)<8,"the life box sits under the Turn row and its fold arrow is beside Turn");
 eq(rb.arrow,0,"the open-drawer arrow is not drawn while the drawer is open");
 /* 12. */
@@ -185,8 +186,8 @@ eq(await page.locator(".cm-stage-caption .cm-board-turn").count(),1,"Turn stays 
 await page.locator("[data-action=board-life-toggle]").click();
 ok(await page.locator(".cm-stage-caption .cm-stage-life-list").count()===1,"the fold arrow brings the life box back");
 /* 19. */
-const hist=await page.evaluate(()=>{const ol=document.querySelector(".cm-board-band ol");if(!ol)return null;const li=ol.querySelector("li span:first-child");li.textContent="A very long line of the game's history that must be read in full by scrolling sideways, never cut off with dots "+li.textContent;const cs=getComputedStyle(li);return {scroll:ol.scrollWidth>ol.clientWidth+20,ellipsis:cs.textOverflow==="ellipsis",xauto:["auto","scroll"].includes(getComputedStyle(ol).overflowX)};});
-ok(hist&&hist.scroll&&!hist.ellipsis&&hist.xauto,"a long history line scrolls sideways and is not cut with an ellipsis");
+const hist=await page.evaluate(()=>{const ol=document.querySelector(".cm-board-band ol");if(!ol)return null;const li=ol.querySelector("li span:first-child"),h0=li.getBoundingClientRect().height;li.textContent="A very long line of the game's history that must be read in full, wrapping inside the box, never cut off with dots "+li.textContent;const cs=getComputedStyle(li),o=ol.getBoundingClientRect(),r=li.getBoundingClientRect();return {wraps:r.height>h0*1.5,inside:r.left>=o.left-1&&r.right<=o.right+1&&ol.scrollWidth<=ol.clientWidth+1,ellipsis:cs.textOverflow==="ellipsis",clipped:li.scrollWidth>li.clientWidth+1};});
+ok(hist&&hist.wraps&&hist.inside&&!hist.ellipsis&&!hist.clipped,`a long history line wraps inside the box and is not cut with an ellipsis (${JSON.stringify(hist)})`);
 /* 8. */
 await page.evaluate(()=>document.querySelector('[data-action="send-feedback"]').click());
 await page.waitForTimeout(700);

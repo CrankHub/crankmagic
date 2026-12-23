@@ -358,10 +358,9 @@ try {
 
   /* HISTORY: the table's history, public, newest first; a band on the Focus mat, and History ▾ with a filter. */
   const who = active === rob ? "Rob" : "Maya";
-  /* The band draws up to twelve lines and shows the ones it has room for (ROB-674); before, a line its foot cut was in this
-     reading too, so the list is read as drawn, in sight or not. tests/board-short-cards.mjs holds what is in sight. */
-  await other.page.waitForFunction((re) => new RegExp(re).test(document.querySelector(".cm-board-band")?.textContent || ""), `${who} played ${land}`, {timeout: 20000});
-  const bandRows = await other.page.locator(".cm-board-band li").evaluateAll((lis) => lis.map((li) => li.textContent.trim()));
+  await waitText(other.page, ".cm-board-band", new RegExp(`${who} played ${land}`));
+  /* Each line's turn (T1) on its right, as in 3D's box: the band is that box (Rob, 2026-12-23). */
+  const bandRows = (await other.page.locator(".cm-board-band li").allInnerTexts()).map((t) => t.replace(/\s*(T\d+|Start)$/, ""));
   ok(bandRows[0].includes("nothing to do") && bandRows[1] === `${who} untapped ${land}, its mana unspent` && bandRows[2].includes(`${who} played ${land}`),
     `the history band on the mat says it, newest first: "${who} played ${land}", then the land untapped, under the empty steps after it (${bandRows.slice(0, 3).join(" | ")})`);
   await utility(active.page,"board-history");
@@ -390,7 +389,7 @@ try {
   await active.page.locator(".cm-board-mat").click({position: {x: 3, y: 3}});
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
   ok(true, "a press outside it, on the mat, closes it");
-  await active.page.click(".cm-board-band [data-action=board-history]");
+  await utility(active.page,"board-history");
   await active.page.locator("#cm-board-history").waitFor();
   await active.page.mouse.click(Math.round((await active.page.viewportSize()).width / 2), Math.round((await active.page.viewportSize()).height / 2));
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
@@ -1491,7 +1490,9 @@ try {
     return {hist: hist.length, histSame: hist.every((g) => g && g === hist[0]), histText: histGlyphs.map(([, t]) => t).join(""),
       coach: coachEls.length, coachSame: coachEls.every((el) => svg(el) && svg(el) === svg(coachEls[0])), differ: hist[0] !== svg(coachEls[0]), star: document.getElementById("cm-board").innerHTML.includes("✦") || document.getElementById("cm-dialog").innerHTML.includes("✦")};
   }, histGlyphs);
-  ok(glyphs.hist >= 2 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `the strip's History ▾ and the band's button open the history from the same clock (${glyphs.hist} places), not ☰ or ⌕`);
+  /* The History box has no clock now (Rob, 2026-12-23: "remove the 'History' header and icon"); History opens from the Table menu,
+     and any clock still offered for it is the same one, never ☰ or ⌕. */
+  ok(await rob.page.locator(".cm-board-band [data-action=board-history]").count() === 0 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `no clock in the History box, and History's clock, wherever offered (${glyphs.hist} places), is one glyph, not ☰ or ⌕`);
   ok(glyphs.coach >= 2 && glyphs.coachSame && glyphs.differ && !glyphs.star, `the icon-bearing Coach controls share their own glyph (${glyphs.coach} places), and ✦ is nowhere on the board: ${JSON.stringify(glyphs)}`);
   await rob.page.click("#cm-dialog .cm-dialog-close");
   await chooseView(rob.page,"full"); await fullTools(rob.page);
@@ -1903,6 +1904,8 @@ async function utility(page, action, section = "general") {
       const run = __cm.actions['board-history'];
       __cm.actions['board-history'] = (...args) => {globalThis.__uatHistoryCalls++; return run(...args);};
     });
+    /* History is in the Table menu since the History box lost its clock (Rob, 2026-12-23). */
+    if (action === 'board-history' && !await page.locator('#cm-board [data-action="board-history"]:visible').count()) await page.locator('[data-action=board-table-menu]').click();
     await page.locator('#cm-board [data-action="'+action+'"]:visible').first().click();
     if (action === 'board-history') await page.evaluate(() => {
       const h = document.getElementById('cm-board-history');

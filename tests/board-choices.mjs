@@ -365,7 +365,7 @@ try {
   eq(await page.locator('.cm-required-popup').count(),1,'casting uses one required popup');
   eq(await page.locator('.cm-stage-module[data-module=actions]').count(),0,'casting hides the optional Actions drawer');
   await page.setViewportSize({width:1280,height:720});
-  ok(await dialog.locator('.cm-flow-card').isVisible(),'the source card stays with its choices');
+  ok(await dialog.locator('.cm-flow-name').isVisible(),'the source card stays with its choices, by its name (hovered for its picture)');
   const beforeStaging=latest.revision;
   await dialog.locator(`[data-action=board-flow-choice][data-indices~="${mayaOffer.index}"]`).click();
   eq(latest.revision,beforeStaging,'choosing a target sends no game action before confirmation');
