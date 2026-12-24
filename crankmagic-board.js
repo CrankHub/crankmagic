@@ -1854,8 +1854,11 @@ globalThis.CrankBoard = Object.seal({
   }
   function lifeList() {
     const ps = players(), mine = ps[view.seat], rows = [mine, ...ps.filter((p) => p && p !== mine)].filter(Boolean);
+    /* WHILE ONE MAT IS MAXIMIZED (ROB-675) the other boards are not drawn, so a row here is how another player's mat is looked at: each is a button that shows that
+       player's mat, maximized as this one is. */
+    const tag = matMax ? "button" : "span", pick = (p) => matMax ? ` type="button" data-action="board-focus" aria-pressed="${focus === p.playerId}" aria-label="View ${isYou(p.playerId) ? "your" : `${e(p.name)}'s`} board, ${p.health.life} life${view.state.turnPlayerId === p.playerId ? `, ${isYou(p.playerId) ? "your" : "their"} turn` : ""}"` : "";
     return rows.map((p) => {const now = view.state.turnPlayerId === p.playerId;
-      return `<span class="cm-stage-life${now ? " is-turn" : ""}" data-seat="${p.playerId}"${now ? ` aria-current="true" title="${isYou(p.playerId) ? "Your turn" : `${e(p.name)}'s turn`}"` : ""}>${now ? `<span class="cm-stage-life-turn" aria-hidden="true">${TURN_ICON}</span>` : ""}${monarchMark(p)}${e(seatLabel(p))} · <b>${p.health.life}</b>${view.state.priorityPlayerId === p.playerId ? `<i class="cm-stage-life-prio" role="img" aria-label="${isYou(p.playerId) ? "You hold" : `${e(p.name)} holds`} priority" title="${isYou(p.playerId) ? "Priority is with you" : `Priority is with ${e(p.name)}`}"></i>` : `<i class="cm-stage-life-prio is-off" aria-hidden="true"></i>`}${now ? `<span class="cm-sr-only">, ${isYou(p.playerId) ? "your" : "their"} turn</span>` : ""}</span>`;}).join("");
+      return `<${tag}${pick(p)} class="cm-stage-life${now ? " is-turn" : ""}" data-seat="${p.playerId}"${now ? ` aria-current="true" title="${isYou(p.playerId) ? "Your turn" : `${e(p.name)}'s turn`}"` : ""}>${now ? `<span class="cm-stage-life-turn" aria-hidden="true">${TURN_ICON}</span>` : ""}${monarchMark(p)}${e(seatLabel(p))} · <b>${p.health.life}</b>${view.state.priorityPlayerId === p.playerId ? `<i class="cm-stage-life-prio" role="img" aria-label="${isYou(p.playerId) ? "You hold" : `${e(p.name)} holds`} priority" title="${isYou(p.playerId) ? "Priority is with you" : `Priority is with ${e(p.name)}`}"></i>` : `<i class="cm-stage-life-prio is-off" aria-hidden="true"></i>`}${now ? `<span class="cm-sr-only">, ${isYou(p.playerId) ? "your" : "their"} turn</span>` : ""}</${tag}>`;}).join("");
   }
   function stageView({corner, big, others}) {
     /* Focus's others are boards, each with only its name above it (Rob, 2026-10-28); 3D's keep their seat label. A double click on one focuses it. */
@@ -4729,7 +4732,9 @@ globalThis.CrankBoard = Object.seal({
       if (mode === "focus") return setMode("table");
       if (mode === "full" && seat !== view.seat) {focus = view.seat; return draw();}
     }
+    const row = !!el.closest(".cm-stage-life-list");
     focus = seat; if (mode === "table" && !phone()) setMode("focus"); else draw();
+    if (row) document.querySelector(`#cm-board .cm-stage-life-list [data-seat="${seat}"]`)?.focus({preventScroll: true});
   };
   actions["board-rotate"] = (el) => {
     const n = players().length;
@@ -5447,7 +5452,8 @@ globalThis.CrankBoard = Object.seal({
     };
     addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   }, true);
-  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => document.body.classList.remove("cm-pointer-held"), true);
+  /* ...and come back once the release has been dealt with: a card's drop reads what is under the pointer as it is let go. */
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => setTimeout(() => document.body.classList.remove("cm-pointer-held"), 0), true);
   addEventListener("blur", () => document.body.classList.remove("cm-pointer-held"));
   document.addEventListener("dblclick", (event) => {if (event.target.closest?.("#cm-board .cm-mat-handle") && focusBox) setFocusBox(null);});
   document.addEventListener("input", (event) => {const el = event.target.closest?.("#cm-board [data-mat-size]"); if (el) setMatSize(el.dataset.matSize, Number(el.value), {save: false});});

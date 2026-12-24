@@ -1210,6 +1210,10 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-life{display:flex;gap:6px;min-width:0;white-space:nowrap}
 #matrix-v2 .cm-board .cm-stage-life>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #matrix-v2 .cm-board .cm-stage-life>b{flex:none}
+/* While one mat is maximized a row is a button that shows that player's mat (ROB-675): the same line, pressable, the mat shown underlined. */
+#matrix-v2 .cm-board button.cm-stage-life{width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#matrix-v2 .cm-board button.cm-stage-life[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+#matrix-v2 .cm-board button.cm-stage-life:focus-visible{outline:2px solid var(--v-accent);outline-offset:1px}
 
 /* CAMERA (Rob, 2026-10-26). The sliders are bare ranges, not fields: the general input rule's 10px 12px padding and 42px
    height kept each thumb short of both ends. Each slider row is 25% closer to the next than it was (49px to 37px). */

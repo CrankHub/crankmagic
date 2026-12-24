@@ -116,9 +116,9 @@
      always was. `box` is a kept rectangle: four insets, {l, t, r, b}, each a FRACTION OF THE ROOM, so a smaller window shrinks the mat with its room and the game never
      scrolls. The fitted mat keeps clear of where the drawers open (`inL`, `inR`: the gutters), and at most windows that leaves it nothing to be drawn out into; so
      the room a rectangle is kept in runs sideways from `outL` to `outR`, which the board gives as the drawers that are open now, or their tabs. A mat drawn out
-     there is narrowed again by a drawer that opens, as a maximized one is. The smallest is MAT_MIN (under 240 tall a card is too small for its badges), or the room where the room is smaller. `solo` is the maximized state: no
+     there is narrowed again by a drawer that opens, as a maximized one is. The smallest is MAT_MIN, or the room where the room is smaller: 300 tall is the lowest mat whose two pairs of piles still stand a 60px card (Focus's smallest; --bc-cap, placeFlat), and 420 wide leaves the battlefield four of them to a line beside the piles and a History wide enough to read. `solo` is the maximized state: no
      other board is laid out, the room is everything between `inL` and `inR`, under `top` and above `reserve`, less SOLO_MARGIN, and the mat is all of it. */
-  const GRID_MARGIN=10, GRID_GAP=12, MAT_MIN=Object.freeze([320,240]), SOLO_MARGIN=6;
+  const GRID_MARGIN=10, GRID_GAP=12, MAT_MIN=Object.freeze([420,300]), SOLO_MARGIN=6;
   function flatGeometry(width, height, {mode = "table", zoom = 100, pan = null, seats = 4, reserve = 0, top = 0, gapX = GRID_GAP, gapY = GRID_GAP, padL = 0, capB = 0, stripMin = 0, inL = 0, inR = 0, labelH = 0, youArea = "", youScale = 1, edge = GRID_MARGIN, box = null, solo = false, outL = null, outR = null} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), n=clamp(seats,1,4), z=clamp(zoom,60,200)/100;
     const roomW=w-GRID_MARGIN*2-padL-inL-inR, roomH=Math.max(60,h-top-reserve-GRID_MARGIN*2);
