@@ -33,7 +33,7 @@ import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplace
 import {proliferate as giveEachAnother, addCounters, putCounter, moveCounters, removeCounter} from "./resources.mjs";
 import {makeCopies, afterwards, joinAttack, attackPlaces, attachTo, createToken, effectUntil, COPY_KEYS, gainControl, attach} from "./permanents.mjs";
 import {payGeneric, canPayGeneric, parseManaCost, manaValue, paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits, unlessPlans, planWords, payPlan} from "../../rules/mana.mjs";
-import {typesOf, characteristicsOf, everyCreatureTypeOf, controllerOf, lastKnown, staticAbilities} from "../../rules/layers.mjs";
+import {typesOf, characteristicsOf, everyCreatureTypeOf, controllerOf, deriving, lastKnown, staticAbilities} from "../../rules/layers.mjs";
 import {isLandType} from "../../keywords/types.mjs";
 import {pushCopy, pushAbilityCopy, becameTarget, specsOf} from "../../rules/stack.mjs";
 import {loseLife, gainLife, DAMAGING, damageQuestion, addMana} from "./resources.mjs";
@@ -1012,7 +1012,8 @@ const powerOf = (state, id) => characteristicsOf(state, id).power ?? 0;
    type in the card's order -- one permanent of that type that player controls, which must be chosen if there is one, and
    may be the one already chosen for another type (an artifact creature). Where only one could be, it is kept without
    asking, the rules leaving no choice. Then every player sacrifices at once the rest the selector describes (CR 608.2c). */
-const keepCandidates = (state, player, type) => state.zones.battlefield.filter((id) => controllerOf(state, id) === player && typesOf(state, id).includes(type));
+/* It only reads: every object it derives, derived once (rules/layers.mjs, deriving; ROB-688). */
+export const keepCandidates = (state, player, type) => deriving(state, () => state.zones.battlefield.filter((id) => controllerOf(state, id) === player && typesOf(state, id).includes(type)));
 function nextKeepType(state, awaiting) {
   const kept = structuredClone(awaiting.kept);
   let at = awaiting.at;
