@@ -9,15 +9,18 @@ import {createState, addObject} from "../game/engine/state/index.mjs";
 import {projectFor} from "../game/engine/projection.mjs";
 import {attackers} from "../game/engine/rules/combat.mjs";
 import {tableDefinition} from "../game/engine/cards/definitions.mjs";
-import {factsFrom} from "../game/room/room.mjs";
+import {factsFrom, startRoom, openRoom} from "../game/room/room.mjs";
 import {scoredPilot} from "../game/engine/pilots/scored-pilot.mjs";
-import {walkerOf, loyaltyHelpOf} from "../game/engine/pilots/roles.mjs";
-import {walkerRead, watched} from "../game/engine/pilots/pressure.mjs";
+import {walkerOf, loyaltyHelpOf, wipeAtOf} from "../game/engine/pilots/roles.mjs";
+import {walkerRead, watched, openRead, boardsRead, rememberPayoff, PRESSURE_KINDS} from "../game/engine/pilots/pressure.mjs";
+import {memoryStorage} from "../game/engine/storage.mjs";
+import {replayMatch} from "../game/room/replay.mjs";
 import {ultimateClass} from "../tools/build-pilot-roles.mjs";
 
 let checks = 0;
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 const ok = (a, m) => {assert.ok(a, m); checks += 1;};
+const KINDS = Object.values(PRESSURE_KINDS);
 const cards = factsFrom((name) => tableDefinition(name));
 
 /* A table of four in seat 0's declare attackers step, on turn 17: everyone has had four turns. */
@@ -57,6 +60,8 @@ function declare(state, disposition, {setting = "normal", pressured = true, memo
   eq([loyaltyHelpOf("Atraxa, Praetors' Voice"), loyaltyHelpOf("Winding Constrictor")], ["P", ""], "Atraxa proliferates; a doubler of creatures' and artifacts' counters does nothing for loyalty");
   eq(ultimateClass({effects: [{effect: "addTurn"}]}), 2, "extra turns end games");
   eq(ultimateClass({targets: [{}], effects: [{effect: "destroy", targets: [0]}]}), 0, "one permanent destroyed is an answer, not an ultimate");
+  eq(walkerOf("Oko, Thief of Crowns").cls, 0, "nor is trading one creature for another");
+  eq([wipeAtOf("Martial Coup"), wipeAtOf("Wrath of God")], [5, null], "an X wipe says where it begins to wipe");
   eq(ultimateClass({effects: [{effect: "createToken", count: 5}]}), 1, "an army is strong");
 }
 
@@ -90,6 +95,8 @@ function declare(state, disposition, {setting = "normal", pressured = true, memo
   const kill = open(); kill.state.players[1].life = 4;
   const killed = declare(kill.state, {walkerPressure: 1, ultimateWatch: 1});
   eq([killed.walkers.length, killed.at(1).length], [0, 1], "a player it can kill comes before any planeswalker");
+  const past = table(); for (let i = 0; i < 3; i += 1) past.creature(0, 3, 3); past.creature(1, 6, 6); const aim = past.real(1, "Tamiyo, Field Researcher", loyal(6));
+  ok(declare(past.state, {ultimateWatch: 1}).walkers.filter((o) => o.planeswalkerId === aim).length >= 2, "a blocker one attacker cannot get past is met with enough of them, when the ultimate is close");
   const wall = open(); wall.creature(1, 6, 6);
   eq(declare(wall.state, {walkerPressure: 1}).walkers.length, 0, "and an attack that would die to a blocker for nothing is still not made");
 }
@@ -127,6 +134,104 @@ function declare(state, disposition, {setting = "normal", pressured = true, memo
   ok(b.at(2).length >= 2 && b.at(3).length >= 4, "blockers counted: two walls in front of the seat at 7 take four attackers to get past");
   const one = table({lives: [40, 40, 8, 7]}); one.creature(0, 4, 4); one.creature(0, 4, 4);
   eq(declare(one.state, null).picked.length, 2, "and with attackers for one kill only, one seat is attacked");
+}
+
+/* One main phase in seat 0, with these things it might cast and the mana for one. */
+function choose(t, disposition, casts, {setting = "normal", memory = {}, mana = 4, own = true} = {}) {
+  const view = {...projectFor(t.state, 0), phase: "MAIN1", turnPlayerId: own ? 0 : 1, ...memory};
+  const actions = [{kind: "pass"}, ...casts, ...Array.from({length: mana}, (_, i) => ({kind: "activate-mana", objectId: 800 + i}))];
+  const pilot = scoredPilot({seat: 0, cards, setting, seed: "s", disposition});
+  const action = pilot.choose(view, actions);
+  return {action, pressed: pilot.pressureOf(view, {action})};
+}
+const at = (id, label = "Vindicate") => ({kind: "cast", objectId: 900, label, hostile: true, targets: [{kind: "object", id}]});
+
+/* ---- B3: an answer goes at the engine, not the biggest body ---- */
+{
+  const t = table(), big = t.creature(1, 7, 7), engine = t.real(1, "Doubling Season");
+  const hit = (disposition) => choose(t, disposition, [at(big), at(engine)]).action.targets[0].id;
+  eq([hit({engineFocus: 0.8}), hit({engineFocus: 0})], [engine, big], "with the dial up the doubler is destroyed, and at 0 the biggest body");
+  const c = table(), body = c.creature(1, 7, 7), general = c.real(1, "Chulane, Teller of Tales", {commander: true});
+  const after = (n) => choose(c, {engineFocus: 0.8}, [at(body), at(general)], {memory: {pilotPayoffs: {[general]: n}}}).action.targets[0].id;
+  eq([after(0), after(3)], [body, general], "a commander is answered once its ability has paid off, not for being one");
+  const made = choose(t, {engineFocus: 0.8}, [at(big), at(engine)]).pressed;
+  eq(made, [{kind: "engineRemoval", target: 1, cardId: engine, card: "Doubling Season", why: "Vindicate at Doubling Season, an engine"}], "and the record says what was aimed at what, and why");
+  const again = (stack) => choose(t, {engineFocus: 0.8}, [at(big), at(engine)], {memory: {stack}}).action.targets[0].id;
+  eq(again([{stackId: 71, cardId: 710, name: "Vindicate", playerId: 0, kind: "spell", targets: [{kind: "object", id: engine}]}]), big, "an engine already aimed at is not aimed at twice");
+  /* A counterspell, at the engine and at nothing less. */
+  const counter = (name, disposition) => {
+    const s = table(), stack = [{stackId: 70, cardId: 700, name, playerId: 1, kind: "spell", targets: []}];
+    return choose(s, disposition, [at(700, "Counterspell")], {own: false, memory: {stack, stackSize: 1}}).action.kind;
+  };
+  eq([counter("Doubling Season", {engineFocus: 0.8}), counter("Steel Leaf Champion", {engineFocus: 0.8})], ["cast", "pass"], "an engine on the stack is countered, a plain creature is not");
+  eq([1, 2, 5].map((n) => {
+    let m = {}; for (let i = 0; i < n; i += 1) m = rememberPayoff(m, {kind: "GameEventSpellResolved", data: {fields: {kind: "trigger", card: {cardId: 9}}}});
+    return rememberPayoff(m, {kind: "GameEventSpellResolved", data: {fields: {kind: "spell", card: {cardId: 9}}}})[9];
+  }), [1, 2, 5], "payoffs are abilities that resolved: casting the card is not one");
+}
+
+/* ---- B4: a wipe is for when it is behind ---- */
+{
+  const wipe = {kind: "cast", objectId: 901, label: "Wrath of God", targets: []};
+  const with_ = (mine, theirs, disposition, setting) => {const t = table(); for (let i = 0; i < mine; i += 1) t.creature(0, 3, 3); for (let i = 0; i < theirs; i += 1) t.creature(1, 3, 3); return choose(t, disposition, [wipe], {setting});};
+  const behind = with_(1, 6, {wipeBehind: 0.8});
+  eq([behind.action.kind, behind.pressed.map((p) => [p.kind, p.target])], ["cast", [["wipeBehind", 1]]], "six creatures against one: the wipe is cast, and said to be for that board");
+  eq([with_(6, 2, {wipeBehind: 0.8}).action.kind, with_(3, 3, {wipeBehind: 0.8}).action.kind], ["pass", "pass"], "ahead, or level, it is kept");
+  eq(with_(3, 4, {wipeBehind: 0.8}).action.kind, "pass", "and one creature behind is not well behind");
+  eq(with_(6, 2, {wipeBehind: 0}).action.kind, "cast", "where a pilot without the dial spends it as mana to be used");
+  const t = table(); for (let i = 0; i < 6; i += 1) t.creature(1, 3, 3);
+  const coup = (...xs) => xs.map((x) => ({kind: "cast", objectId: 903, label: "Martial Coup", x, targets: []}));
+  eq([choose(t, {wipeBehind: 0.8}, coup(1, 2, 5, 6), {mana: 0}).action.x, choose(t, {wipeBehind: 0.8}, coup(1, 2), {mana: 7}).action.kind, choose(t, {wipeBehind: 0.8}, coup(1, 2), {mana: 4}).action.kind], [6, "activate-mana", "pass"],
+    "an X wipe is cast where X wipes, its lands tapped for it once there are enough, and not spent as two Soldiers before");
+  eq(choose(t, {wipeBehind: 0.8}, [{kind: "cast", objectId: 902, label: "Steel Leaf Champion", targets: []}, wipe], {mana: 7}).action.label, "Wrath of God", "with mana for both, before the creature it would take");
+}
+
+/* ---- B5: the seat clearly ahead ---- */
+{
+  const run = () => {
+    const t = table({lives: [40, 38, 40, 40]}); t.creature(0, 3, 3);
+    for (let i = 0; i < 5; i += 1) t.creature(2, 4, 4, [], {tapped: true});
+    t.real(2, "Doubling Season"); t.creature(1, 1, 1, [], {tapped: true}); t.state.players[1].life = 24;
+    return t;
+  };
+  const lean = declare(run().state, {leaderFocus: 0.8}), plain = declare(run().state, {leaderFocus: 0});
+  eq([lean.picked.map((o) => o.defenderId), plain.picked.map((o) => o.defenderId)], [[2], [1]], "it goes at the seat well ahead of the table; at 0, where the damage counts for most");
+  eq(lean.pilot.pressureOf(lean.view, {choice: lean.choice, answer: {indices: lean.indices}}).map((p) => p.kind), ["leaderFocus"], "and the record says the seat was ahead");
+}
+
+/* ---- B6: the open board ---- */
+{
+  const run = () => {const t = table({lives: [40, 40, 24, 40]}); t.creature(0, 3, 3); t.creature(1, 4, 4, [], {tapped: true}); t.creature(2, 1, 1); t.creature(3, 5, 5); return t;};
+  const open = declare(run().state, {openBoard: 0.9}), plain = declare(run().state, {openBoard: 0});
+  eq([open.picked.map((o) => o.defenderId), plain.picked.map((o) => o.defenderId)], [[1], [2]], "it goes at the seat with nobody back; at 0, at the seat with less life and a 1/1 to block");
+  eq(open.pilot.pressureOf(open.view, {choice: open.choice, answer: {indices: open.indices}}).map((p) => [p.kind, p.target]), [["openBoard", 1]], "and the record says why");
+  const early = run(); early.state.turn = 5; early.state.players[0].turnBegan = 5;
+  eq(openRead(projectFor(early.state, 0), 1, cards), 0, "a board nobody has built yet is not a door left open");
+}
+
+/* ---- The dials say nothing of who a seat is ---- */
+{
+  const t = table(); t.creature(0, 4, 4); t.real(1, "Narset, Parter of Veils", loyal(4)); t.creature(2, 3, 3);
+  const a = projectFor(t.state, 0), b = structuredClone(a);
+  b.players.forEach((p, i) => {p.name = `Someone ${i}`; p.pilot = i % 2 ? "human" : "house"; p.persona = "vera"; p.level = "hard";});
+  const read = (view) => [walkerRead(view, view.players[1].zones.Battlefield.cards[0], cards).worth, openRead(view, 1, cards), openRead(view, 2, cards), boardsRead(view, 0, () => 1)];
+  eq(read(a), read(b), "a person's seat and an AI's read the same: nothing here is told which is which");
+}
+
+/* ---- The match keeps the policy, and a finished game's record says what was done ---- */
+{
+  const deck = (name, body) => ({commander: [name], cards: [...Array(38).fill("Forest"), ...Array(61).fill(body)]});
+  const pod = (extra = {}) => ({...extra, passEmpty: true, seats: ["rook", "vera", "dane"].map((persona, i) => ({seatId: `s${i}`, name: persona, pilot: "house", level: "normal", persona, ...deck("Ezuri, Renegade Leader", "Steel Leaf Champion")}))});
+  const storage = memoryStorage(), room = await startRoom({storage, cards: tableDefinition, matchId: "kept", seed: "kept", pod: pod({pilotPressure: true})});
+  const p = room.pressure, count = Object.values(p.totals).reduce((n, t) => n + Object.values(t).reduce((m, x) => m + x, 0), 0);
+  ok(room.status === "finished" && p.events.length > 0 && count >= p.events.length, "a played game keeps its pressure, every one counted");
+  ok(p.events.every((e) => KINDS.includes(e.kind) && Number.isInteger(e.turn) && /^s[0-2]$/.test(e.seat) && /^s[0-2]$/.test(e.target) && e.why.length < 160), "each with its kind, turn, seats and a short why");
+  eq(p.seats.map((s) => [s.seatId, s.persona, s.level, s.overrides.openBoard, s.overrides.walkerPressure]), [["s0", "rook", "normal", 0.9, 0.5], ["s1", "vera", "normal", 0, 0.8], ["s2", "dane", "normal", 0, 0.3]], "and each AI seat's persona, level and overrides as played");
+  const back = await openRoom({storage, cards: tableDefinition, matchId: "kept"});
+  eq(back.pressure, p, "read back from storage the same");
+  ok((await replayMatch({storage, cards: tableDefinition, matchId: "kept"})).same, "and the game replays the same");
+  const old = await startRoom({storage: memoryStorage(), cards: tableDefinition, matchId: "old", seed: "kept", pod: pod()});
+  eq(old.pressure, null, "a match launched before it has none");
 }
 
 console.log(`engine-pressure: ${checks} checks passed`);

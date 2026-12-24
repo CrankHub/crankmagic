@@ -44,6 +44,12 @@ import {readSeatAi} from "../engine/pilots/roster.mjs";
    (game/engine/pilots/roster.mjs): a level that is available, "normal" unless one was chosen; a persona on the roster, or none. */
 const levelOf = (s) => readSeatAi(s).level;
 const personaOf = (s) => readSeatAi(s).persona;
+/* THE RECORD'S PRESSURE BLOCK (ROB-687): what the AI seats did to press the table, and what each was set to and played, so a reader sees
+   at once whether a deck was tested. Null for a game launched before it was kept. */
+const pressureOf = (game, deckName) => {
+  const p = game.pressure;
+  return p ? {...p, seats: p.seats.map((s) => ({...s, deck: deckName(s.seatId)}))} : null;
+};
 /** Whether the room is waiting on an LLM seat, whose answer the table's object gives (cloud/game-room.mjs). */
 export const llmWaiting = (room) => !!room && !!room.waitingOn && room.status !== "finished" && room.seats.some((s) => s.seatId === room.waitingOn && s.level === "llm");
 
@@ -717,8 +723,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
         gameRecord: structuredClone(record.gameRecords?.[id]?.[seatId] ?? null), chat: await lounge.chatRecord()};
       if (!record.playtest) return {...base, kind: "seat", seatId, view: mine};
       const store = createMatchStore(storage, id), meta = await store.loadMatch();
+      const pressure = pressureOf(game, (seatId) => record.decks?.[Number(seatId.slice(1))]?.name ?? null);
       const cardReports = (record.cardReports || []).filter((r) => r.matchId === id);
-      return {...base, kind: "full", seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...(cardReports.length ? {cardReports} : {})};
+      return {...base, kind: "full", seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...(pressure ? {pressure} : {}), ...(cardReports.length ? {cardReports} : {})};
     },
 
     /**
@@ -742,8 +749,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
         const same = now && played && JSON.stringify(now.commander) === JSON.stringify(played.commander);
         return [s.seatId, same ? (now.name ?? null) : null];
       }));
+      const pressure = pressureOf(game, (seatId) => deckNames[seatId] ?? null);
       return {schema: RECORD_SCHEMA, kind: "export", tableId: record.tableId, matchId, playtest: !!record.playtest, result: shown.result, departures: shown.departures,
-        seats: game.seats, deckNames, refusals: game.refusals, seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal()};
+        seats: game.seats, deckNames, refusals: game.refusals, seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...(pressure ? {pressure} : {})};
     },
 
     /** The table as one person sees it: every seat's state, but only their own deck's cards. */

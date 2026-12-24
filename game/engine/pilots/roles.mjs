@@ -6,7 +6,7 @@
  * public facts (game/room/room.mjs `factsFrom`); a pilot never reads this module for a seat's hidden cards, because it is
  * handed only names a player at the table could read.
  */
-import {CARD_FLAGS, COMMANDER_CLASS, WALKERS, LOYALTY_HELP} from "./roles-data.mjs";
+import {CARD_FLAGS, COMMANDER_CLASS, WALKERS, LOYALTY_HELP, WIPE_AT} from "./roles-data.mjs";
 
 /* The fold the engine matches names by (game/engine/cards/definitions.mjs): case, accents, punctuation and spacing. */
 export const fold = (name) => String(name ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9/ ]+/g, "").replace(/\s+/g, " ").trim();
@@ -21,6 +21,8 @@ export const commanderClassOf = (name) => COMMANDER_CLASS[fold(name)] ?? 0;
 export const walkerOf = (name) => {const w = WALKERS[fold(name)]; return w ? {start: w[0], plus: w[1], ultimate: w[2], cls: w[3]} : null;};
 /** What a permanent does for its controller's planeswalkers: "D" doubles loyalty counters, "P" proliferates, "" neither. */
 export const loyaltyHelpOf = (name) => LOYALTY_HELP[fold(name)] ?? "";
+/** The least X at which a wipe with {X} in its cost wipes, or null for any other card. */
+export const wipeAtOf = (name) => WIPE_AT[fold(name)] ?? null;
 /** Whether a card's flags (a string) include a flag, or any of a set of them. */
 export const has = (flags, letters) => [...String(flags ?? "")].some((f) => String(letters).includes(f));
 export const isLink = (flags) => has(flags, LINKS);
