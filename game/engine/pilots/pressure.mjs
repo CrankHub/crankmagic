@@ -18,8 +18,9 @@
  * The pilot weighs what it says (scored-pilot.mjs), and the room keeps what came of it for the game's record (`pressureOf` there).
  */
 import {has, isLink, LINKS} from "./roles.mjs";
+import {PRESSURE} from "./roster.mjs";
 
-export const DIAL_KEYS = Object.freeze(["walkerPressure", "ultimateWatch", "engineFocus", "wipeBehind", "leaderFocus", "openBoard"]);
+export const DIAL_KEYS = PRESSURE;
 /** What each dial's decisions are called in the game's record. */
 export const PRESSURE_KINDS = Object.freeze({walkerPressure: "walkerAttack", ultimateWatch: "ultimateWatch", engineFocus: "engineRemoval", wipeBehind: "wipeBehind", leaderFocus: "leaderFocus", openBoard: "openBoard"});
 
@@ -101,4 +102,16 @@ export function boardsRead(view, seat, worth) {
   const top = foes.reduce((best, f) => (!best || f.worth > best.worth ? f : best), null);
   const well = top !== null && top.worth >= mine * AHEAD.times && top.worth - mine >= AHEAD.by;
   return {mine, top: top?.playerId ?? null, theirs: top?.worth ?? 0, behind: well ? clamp((top.worth - mine) / (3 * AHEAD.by)) : 0, ahead: top !== null && mine > top.worth};
+}
+
+/* ---- What the room keeps in the open: how often a permanent's own abilities have resolved ---- */
+const PAYOFFS_KEPT = 200;
+/** The payoffs so far, with this event's: an ability of a card resolved. By the object's id, so one that leaves and returns starts again. */
+export function rememberPayoff(memory, event) {
+  const f = event?.data?.fields;
+  if (event?.kind !== "GameEventSpellResolved" || !f || f.kind === "spell" || f.hasFizzled || !Number.isInteger(f.card?.cardId)) return memory;
+  const id = f.card.cardId, next = {...memory, [id]: (memory?.[id] ?? 0) + 1}, ids = Object.keys(next);
+  /* The oldest objects go first: ids only rise. */
+  if (ids.length > PAYOFFS_KEPT) delete next[ids.reduce((least, k) => (Number(k) < Number(least) ? k : least))];
+  return next;
 }

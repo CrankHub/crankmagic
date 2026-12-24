@@ -179,6 +179,14 @@ const record = (calls) => async (route) => {
   ok(/AI model/.test(await page.locator(".cm-ng-peek").textContent()), "hovering a difficulty reads what it means");
   await page.locator("[data-ng=pick-diff][data-row='0'][data-id=Easy]").click();
   await page.locator("[data-ng=toggle-pers][data-row='1']").click();
+  /* The three pressure-test personas (ROB-687): listed with the four, each saying its blurb and nothing more. */
+  eq(await page.locator("[data-ng=pick-pers][data-row='1'] b").allTextContents(), ["Sable", "Benny", "Marcus", "June", "Vera", "Dane", "Rook"], "seven personalities to choose from");
+  for (const [id, said] of [["vera", "Vera · The hunterGoes after the thing that wins the game for you, before it does."], ["dane", "Dane · The sheriffPolices the table. Whoever is ahead hears about it."], ["rook", "Rook · The opportunistHits whoever left the door open."]]) {
+    await page.locator(`[data-ng=pick-pers][data-row='1'][data-id=${id}]`).hover();
+    eq((await page.locator(".cm-ng-peek").textContent()).trim(), said, `${id}: the name, who they are and the blurb, with no other text`);
+    const box = await page.locator(`[data-ng=pick-pers][data-row='1'][data-id=${id}]`).boundingBox(), view = page.viewportSize();
+    ok(box.y >= 0 && box.y + box.height <= view.height, `${id} is within the window`);
+  }
   await page.locator("[data-ng=pick-pers][data-row='1'][data-id=june]").hover();
   ok(/casual|Salt −1/.test(await page.locator(".cm-ng-peek").textContent()), "hovering a personality reads its blurb and dials");
   await page.locator("[data-ng=pick-pers][data-row='1'][data-id=june]").click();

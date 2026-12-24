@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+/* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE. */
+
+/* HOW MUCH PRESSURE THE PERSONAS APPLY, MEASURED (Linear ROB-687; Rob's instructions of 2026-12-23, "Calibration: the rates that make it
+ * realistic"). One test deck in the first seat, three personas in the others, over seeded games, against the bands Rob gave: a deck that
+ * is never pressed is not tested, and one pressed at every turn is not tested by people.
+ *
+ *   node tools/pressure-calibration.mjs --backup <file> --test "<deck name>" [--opponents "A|B|C"] [--personas vera,dane,rook]
+ *        [--level normal] [--games 40] [--from 1] [--jobs 12] [--json <out>]
+ *
+ * It watches the pilots, not the board after the fact: each AI seat's pilot is the room's own (`seatPilot`), and what it is shown and what
+ * it answers is counted as it goes by. The test deck's own pilot is the plain house pilot at the same level with one habit added here and
+ * nowhere else: it uses an ultimate it can pay for, which the house pilot never does, or no ultimate would ever be there to stop.
+ * Attack damage is counted as declared: the power sent, at a player or at that player's planeswalkers.
+ */
+import {readFileSync, writeFileSync} from "node:fs";
+import {Worker, isMainThread, parentPort, workerData} from "node:worker_threads";
+import {memoryStorage} from "../game/engine/storage.mjs";
+import {startRoom, seatPilot, factsFrom} from "../game/room/room.mjs";
+import {walkerRead, watched, engineRead, leaderOf, isWalker} from "../game/engine/pilots/pressure.mjs";
+import {threatTable} from "../game/engine/pilots/threat.mjs";
+import {has} from "../game/engine/pilots/roles.mjs";
+import {decksFromBackup} from "./fuzz-live.mjs";
+
+const TEST = 0;
+
+/** One seeded game, watched. */
+export async function calibrationGame({decks, personas, level, seed, cards}) {
+  const facts = factsFrom(cards);
+  const seen = {declarations: 0, walkerTurns: new Set(), episodes: new Map(), engine: new Set(), wipes: 0, ledAt: 0, ledAll: 0, sent: 0, sentAt: 0, leaderTurns: new Set()};
+  const board = (view) => view.players.flatMap((p) => p.zones?.Battlefield?.cards ?? []);
+  /* What every seat's view says of the test deck's planeswalkers: out in this round, and close to an ultimate. */
+  const look = (view) => {
+    for (const c of board(view)) {
+      if (c.controller !== TEST || !isWalker(c)) continue;
+      seen.walkerTurns.add(Math.floor((view.turn - 1) / view.players.length));
+      if (!seen.episodes.has(c.cardId) && watched(walkerRead(view, c, facts), 1)) seen.episodes.set(c.cardId, {name: c.name, turn: view.turn, answered: false, fired: false});
+    }
+  };
+  const answered = (id) => {const e = seen.episodes.get(id); if (e && !e.fired) e.answered = true;};
+  /* A run of triggers at one target in one turn is one answer, however many there are. */
+  const once = (view, action, id) => seen.engine.add(`${view.turn}:${view.viewerSeatId}:${id}:${action.kind === "trigger" ? "" : action.objectId}`);
+  const aimedAt = (view, action) => {
+    if (action.kind === "cast" && has(facts(action.label)?.flags, "K")) seen.wipes += 1;
+    if (action.hostile !== true) return;
+    for (const t of (action.targets ?? []).flat()) {
+      if (!t || t.kind === "player") continue;
+      const card = board(view).find((c) => c.cardId === t.id), spell = card ? null : (view.stack ?? []).find((e) => e.kind === "spell" && e.playerId === TEST && (e.cardId === t.id || e.stackId === t.id));
+      if (spell) {once(view, action, spell.cardId); continue;}
+      if (!card || card.controller !== TEST) continue;
+      answered(card.cardId);
+      if (card.commander || engineRead(view, card, facts) > 0) once(view, action, card.cardId);
+    }
+  };
+  const pilot = (options) => {
+    const inner = seatPilot(options);
+    if (options.seat === TEST) return {...inner,
+      choose(view, actions) {
+        look(view);
+        const w = (a) => facts(a.label)?.walker;
+        const last = actions.find((a) => a.kind === "activate" && typeof a.loyalty === "number" && w(a)?.cls > 0 && -a.loyalty === w(a).ultimate);
+        if (last) {const e = seen.episodes.get(last.objectId); if (e) e.fired = true; return last;}
+        return inner.choose(view, actions);
+      }};
+    return {...inner,
+      choose(view, actions) {
+        look(view);
+        const action = inner.choose(view, actions);
+        aimedAt(view, action);
+        return action;
+      },
+      answer(view, choice) {
+        look(view);
+        const a = inner.answer(view, choice), id = String(choice.id ?? "");
+        const picked = (a.indices ?? []).map((i) => (choice.options ?? []).find((o, at) => (o.index ?? at) === i)).filter(Boolean);
+        if (id.startsWith("trigger-targets:")) picked.forEach((o) => aimedAt(view, {...o, kind: "trigger"}));
+        if (id.startsWith("declare-attackers:")) {
+          const mine = new Map(board(view).map((c) => [c.cardId, c])), power = (list) => list.reduce((n, o) => n + Math.max(0, mine.get(o.cardId)?.power ?? 0), 0);
+          const at = picked.filter((o) => o.defenderId === TEST), walkers = at.filter((o) => o.planeswalkerId !== undefined);
+          if (walkers.length) seen.declarations += 1;
+          walkers.forEach((o) => answered(o.planeswalkerId));
+          seen.sent += power(picked); seen.sentAt += power(at);
+          if (leaderOf(threatTable(view, {seat: options.seat, cards: facts, setting: level})) === TEST) {seen.leaderTurns.add(view.turn); seen.ledAll += power(picked); seen.ledAt += power(at);}
+        }
+        return a;
+      }};
+  };
+  const started = Date.now();
+  const pod = {pilotPicks: true, pilotProvocation: true, pilotPressure: true, passEmpty: true, drawBeat: true, blocksNone: true, abilityTaps: true, pooledTaps: true, hybridTaps: true, xTaps: true, phyrexianTaps: true, permittedTaps: true, flashbackTaps: true,
+    seats: decks.map((d, i) => ({seatId: `s${i}`, name: i === TEST ? "Test" : personas[i - 1], pilot: "house", level, ...(i === TEST ? {} : {persona: personas[i - 1]}), commander: d.commander, cards: d.cards}))};
+  const room = await startRoom({storage: memoryStorage(), matchId: `press-${seed}`, seed: `press-${seed}`, cards, pod, pilot});
+  const view = room.view("s0"), episodes = [...seen.episodes.values()];
+  return {seed, status: room.status, turns: view.state.turn, winner: view.result?.winner ?? null, won: view.result?.winner === "s0" || view.result?.winner === "Test", ms: Date.now() - started, refused: room.refusals.total,
+    declarations: seen.declarations, walkerRounds: seen.walkerTurns.size, episodes, engine: seen.engine.size, wipes: seen.wipes, ledAt: seen.ledAt, ledAll: seen.ledAll, leaderDeclarations: seen.leaderTurns.size, sent: seen.sent, sentAt: seen.sentAt,
+    pressure: room.pressure?.totals ?? null, events: room.pressure?.events ?? []};
+}
+
+const sorted = (list) => [...list].sort((a, b) => a - b);
+const median = (list) => {const s = sorted(list), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;};
+const p90 = (list) => {const s = sorted(list); return s.length ? s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)] : null;};
+const percent = (n, of) => (of ? 100 * n / of : null);
+
+/** The bands Rob gave, and where these games fell. A measure with nothing to count says so, and is neither in nor out. */
+export function calibrationTable(games) {
+  const kept = games.filter((g) => g.walkerRounds >= 3), episodes = games.flatMap((g) => g.episodes);
+  const declared = kept.map((g) => g.declarations), sum = (key) => games.reduce((n, g) => n + g[key], 0);
+  const row = (measure, value, low, high, unit = "", of = "") => ({measure, value, target: `${low}${high === Infinity ? " or more" : ` to ${high}`}${unit}`, said: value === null ? "nothing to count" : `${Math.round(value * 10) / 10}${unit}`, of, ok: value === null ? null : value >= low && value <= high});
+  return [
+    row("Walker attack declarations a game, median", median(declared), 3, 5, "", `${kept.length} games with a walker out three rounds`),
+    row("Walker attack declarations a game, 90th percentile", p90(declared), 0, 8, "", "the same games"),
+    row("Games with no walker attacked", percent(declared.filter((n) => n === 0).length, kept.length), 0, 10, "%", "the same games"),
+    row("Watched walkers answered before the ultimate", percent(episodes.filter((e) => e.answered).length, episodes.length), 60, 80, "%", `${episodes.length} walkers within two turns`),
+    row("Answers at the commander or an engine, a game, mean", games.length ? sum("engine") / games.length : null, 1, 3, "", `median ${median(games.map((g) => g.engine))}`),
+    row("Board wipes by the three AI seats, median", median(games.map((g) => g.wipes)), 1, 2),
+    row("Board wipes by the three AI seats, most in a game", games.length ? Math.max(...games.map((g) => g.wipes)) : null, 0, 3, "", `${games.filter((g) => g.wipes > 3).length} games over 3`),
+    row("Attack damage at the test deck while clearly ahead", percent(sum("ledAt"), sum("ledAll")), 40, 70, "%", `${sum("leaderDeclarations")} attacks; ${Math.round(percent(sum("sentAt"), sum("sent")) ?? 0)}% over all attacks`),
+    row("Test deck's win rate", percent(games.filter((g) => g.won).length, games.length), 15, 45, "%", `${games.length} games, median ${median(games.map((g) => g.turns))} turns`),
+  ];
+}
+
+if (!isMainThread) {
+  const {tableCards} = await import("../cloud/game-room.mjs");
+  parentPort.on("message", async (seed) => {
+    if (seed === null) {parentPort.close(); return;}
+    try {parentPort.postMessage(await calibrationGame({...workerData, seed, cards: tableCards}));}
+    catch (error) {parentPort.postMessage({seed, error: String(error?.stack ?? error)});}
+  });
+  parentPort.postMessage(null);
+} else if (process.argv[1]?.replaceAll("\\", "/").endsWith("tools/pressure-calibration.mjs")) {
+  const arg = (name, fallback) => {const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : fallback;};
+  const backup = arg("backup"), test = arg("test");
+  if (!backup || !test) {console.error("usage: node tools/pressure-calibration.mjs --backup <file> --test \"<deck name>\" [--opponents \"A|B|C\"] [--personas vera,dane,rook] [--level normal] [--games 40] [--jobs 12] [--json <out>]"); process.exit(2);}
+  const file = JSON.parse(readFileSync(backup, "utf8"));
+  const opponents = arg("opponents", "AI Marcus (competitive) - Inalla Wizard Combo|AI Sable (salty) - Elas il-Kor Drain|AI Marcus (competitive) - Krenko Goblin Combo").split("|");
+  const decks = decksFromBackup(file, [test, ...opponents]), personas = arg("personas", "vera,dane,rook").split(","), level = arg("level", "normal");
+  const count = Number(arg("games", 40)), from = Number(arg("from", 1)), queue = Array.from({length: count}, (_, i) => from + i), games = [];
+  await Promise.all(Array.from({length: Math.min(Number(arg("jobs", 12)), count)}, () => new Promise((done, fail) => {
+    const worker = new Worker(new URL(import.meta.url), {workerData: {decks, personas, level}});
+    worker.on("message", (game) => {if (game) {games.push(game); if (game.error) console.error(`seed ${game.seed}: ${game.error}`);} worker.postMessage(queue.length ? queue.shift() : null);});
+    worker.on("error", fail); worker.on("exit", done);
+  })));
+  games.sort((a, b) => a.seed - b.seed);
+  const played = games.filter((g) => !g.error);
+  console.log(`${test}\nagainst ${opponents.map((d, i) => `${personas[i]} (${d})`).join(", ")}, at ${level}: ${played.length} games${games.length > played.length ? `, ${games.length - played.length} threw` : ""}, ${played.reduce((n, g) => n + g.refused, 0)} AI answers refused\n`);
+  console.log("| Measure | Target | Measured | In band | Over |\n|---|---|---|---|---|");
+  for (const r of calibrationTable(played)) console.log(`| ${r.measure} | ${r.target} | ${r.said} | ${r.ok === null ? "-" : r.ok ? "yes" : "NO"} | ${r.of} |`);
+  if (arg("json")) writeFileSync(arg("json"), JSON.stringify(games, null, 1));
+}

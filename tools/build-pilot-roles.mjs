@@ -67,7 +67,7 @@ function effectsWithin(node, found = []) {
 }
 /* Static rules an emblem gives that win games: spells for nothing, every permanent untapped in every turn. */
 const ENDING_RULES = new Set(["cast-without-paying", "untap-during-others"]);
-const SINGLE = new Set(["destroy", "moveZone", "dealDamage", "tap", "gainLife", "pump", "putCounter"]);
+const SINGLE = new Set(["destroy", "moveZone", "dealDamage", "tap", "gainLife", "pump", "putCounter", "exchangeControl", "gainControl"]);
 /** An ultimate's class (the header): 0 none, 1 strong, 2 game-ending. */
 export function ultimateClass(ability) {
   const all = effectsWithin(ability.effects), emblem = all.some((e) => e.effect === "emblem");
@@ -93,6 +93,15 @@ export function walkerShape(def) {
   const cls = last ? ultimateClass(last) : 0;
   return cls ? [start, plus, -last.loyalty, cls] : [start, plus, 0, 0];
 }
+/* The least X at which a wipe with {X} in its cost wipes: what its own condition says ("If X is 5 or more, destroy all other
+   creatures"), or DAMAGE_WIPES for one that deals X damage to everything. Null for a wipe with no X. */
+const DAMAGE_WIPES = 4;
+function wipeAt(def) {
+  if (!/\{X\}/.test(def.manaCost ?? "")) return null;
+  const all = effectsWithin([def.spell?.effects ?? [], ...(def.abilities ?? []).map((a) => a.effects ?? [])]);
+  const said = all.filter((e) => /All$/.test(e.effect)).map((e) => e.condition?.compare).filter((c) => c?.count === "X" && Number.isInteger(c.atLeast)).map((c) => c.atLeast);
+  return said.length && !all.some((e) => e.effect === "damageAll" && e.amount === "X") ? Math.min(...said) : DAMAGE_WIPES;
+}
 /* What a permanent does for its controller's loyalty: D adds to the counters a plus ability puts on (a cost, so Doubling Season, which reads
    effects alone, does not: what it doubled as the planeswalker entered is already in its loyalty), P proliferates. */
 function loyaltyHelp(def) {
@@ -108,7 +117,7 @@ export function build() {
   const salty = new Set(read("data/ai-players/salty-cards.json").cards.map(fold));
   const byName = new Map();
   for (const c of graph.cards) byName.set(fold(c.name), c);
-  const walkers = {}, helpers = {};
+  const walkers = {}, helpers = {}, wipesAt = {};
   const cards = {}, missingSalty = [...salty].filter((n) => !DEFINITIONS[n]);
   /* The structural half: what the engine's own ability records say a permanent does, whatever the corpus classified. */
   const effectsOf = (def) => (def.abilities ?? []).filter((a) => a.kind === "triggered" || a.kind === "activated").flatMap((a) => (a.effects ?? []).map((e) => e.effect));
@@ -133,7 +142,7 @@ export function build() {
     if (g?.gameChanger) f.add("G");
     if (f.has("G") || f.has("X") || salty.has(key)) f.add("S");
     if (roles.has("removal")) f.add("A");
-    if (roles.has("wipe")) f.add("K");
+    if (roles.has("wipe")) {f.add("K"); const x = wipeAt(def); if (x !== null) wipesAt[key] = x;}
     if (roles.has("ramp")) f.add("P");
     if (f.size) cards[key] = ORDER.filter((l) => f.has(l)).join("");
     void triggers;
@@ -146,7 +155,7 @@ export function build() {
     const cls = Math.min(1, base + (base > 0 && Number.isFinite(rank) && rank > 0 && rank <= POPULAR ? POPULAR_BONUS : 0));
     if (cls >= KEEP_CLASS) commanders[fold(c.name)] = Math.round(cls * 100) / 100;
   }
-  return {cards, commanders, walkers, helpers, missingSalty, from: {graph: graph.generatedAt, strategies: strategies.generatedAt}};
+  return {cards, commanders, walkers, helpers, wipesAt, missingSalty, from: {graph: graph.generatedAt, strategies: strategies.generatedAt}};
 }
 
 export function moduleText(b = build()) {
@@ -173,6 +182,11 @@ ${rows(b.walkers)}
 /* What hurries its controller's planeswalkers: D doubles loyalty counters, P proliferates. */
 export const LOYALTY_HELP = Object.freeze({
 ${rows(b.helpers)}
+});
+
+/* A wipe with {X} in its cost: the least X at which it wipes. */
+export const WIPE_AT = Object.freeze({
+${rows(b.wipesAt)}
 });
 `;
 }
