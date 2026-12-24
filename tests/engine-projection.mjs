@@ -306,4 +306,24 @@ function everyString(value, out = []) {
   const seenHand=projectFor(s,0).players[0].zones.Hand.cards.find(c=>c.cardId===returnedLand);
   ok(!Object.hasOwn(seenHand,"attachments")&&!Object.hasOwn(seenHand,"token"),"battlefield physical metadata does not follow a card into a hand");
 }
+/* THE COUNT A PERMANENT TURNS ON, AND BEING A CREATURE PART OF THE TIME (ROB-690): counted by the engine, seen by every seat, and
+   never a count of a hidden zone. */
+{
+  const s = createState(pod);
+  const RED = {id: "a1", kind: "static", layer: 4, affects: {self: true}, condition: {compare: {count: {devotion: ["R"]}, fewerThan: 3}}, apply: {removeTypes: ["Creature"]}, text: "Not a creature below three"};
+  const god = addObject(s, {card: "Forge God", types: ["Enchantment", "Creature"], power: 6, toughness: 5, manaCost: "{3}{R}", owner: 0, controller: 0, abilities: [RED]}, "battlefield");
+  const plain = addObject(s, {card: "Plain Bear", types: ["Creature"], power: 2, toughness: 2, owner: 0, controller: 0}, "battlefield");
+  const car = addObject(s, {card: "Old Car", types: ["Artifact"], subtypes: ["Vehicle"], power: 3, toughness: 3, owner: 0, controller: 0}, "battlefield");
+  const secret = addObject(s, {card: "Hand Counter", types: ["Artifact"], owner: 0, controller: 0, abilities: [{...RED, layer: 6, apply: {addKeywords: ["Flying"]}, condition: {compare: {count: {count: {what: "card", zone: "hand", types: ["Creature"], controller: "you"}}, atLeast: 2}}}]}, "battlefield");
+  const seen = (id, viewer = 0) => projectFor(s, viewer).players.flatMap((p) => p.zones.Battlefield.cards).find((c) => c.cardId === id);
+  for (const viewer of [0, 1, null]) eq([seen(god, viewer).depends, seen(god, viewer).sometimesCreature, seen(god, viewer).types], [[{count: 1, needs: 3, devotion: ["R"], text: RED.text}], true, ["Enchantment"]], "devotion now, of what it needs, to every seat; and it is no creature now");
+  addObject(s, {card: "Red Two", types: ["Enchantment"], manaCost: "{R}{R}", owner: 0, controller: 0}, "battlefield");
+  addObject(s, {card: "Their Red", types: ["Enchantment"], manaCost: "{R}{R}", owner: 1, controller: 1}, "battlefield");
+  eq([seen(god).depends[0].count, seen(god).types.includes("Creature"), seen(god).sometimesCreature], [3, true, true], "two more of its controller's red symbols make it one; another player's count for nothing");
+  eq([seen(plain).depends, seen(plain).sometimesCreature], [undefined, undefined], "a plain creature carries neither");
+  eq([seen(car).depends, seen(car).sometimesCreature], [undefined, true], "a Vehicle is a creature only part of the time");
+  eq(seen(secret).depends, undefined, "a count of cards in a hand is never projected");
+  s.objects[god].faceDown = true;
+  eq([seen(god, 1).depends, seen(god, 1).sometimesCreature], [undefined, undefined], "a face-down permanent says neither");
+}
 console.log(`engine-projection: ${checks} checks passed — a count is not a card, a library is hidden from its owner too, and three whole games leaked nothing to anybody.`);

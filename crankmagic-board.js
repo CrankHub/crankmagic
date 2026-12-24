@@ -169,7 +169,23 @@ globalThis.CrankBoard = Object.seal({
     if(!groups.length && !o.act && o.cardId===undefined)path.push({key:'option',value:o.index,label:o.label,kind:'option'});
     return {index:o.index,label:o.detail || o.label,path};
   });
-  function beginChoice(cardId, act = null, group = null, from = null) {
+  /* A CARD DROPPED ON WHAT IT CAN TARGET (ROB-689): the pop-up opens with that target already picked. `flowAim` is the target
+     ([kind, id]) and the offers that name it; aimFlow makes the picks that lead only there, stops where the player has more than
+     one way to it (which ability, which mode), and goes on after they pick. They are ordinary picks: Back undoes them, and
+     nothing is sent until Confirm. */
+  let flowAim=null;
+  const sameTarget=(value,to)=>Array.isArray(value) && value[0]===to[0] && String(value[1])===String(to[1]);
+  function aimFlow() {
+    while(flowAim && choiceFlow){
+      const step=CrankChoiceFlow.step(choiceFlow);if(step.status!=='choose')return;
+      const ways=step.choices.filter(c=>c.indices.some(i=>flowAim.indices.has(i)));
+      const at=ways.find(c=>c.kind==='target' && sameTarget(c.value,flowAim.to)),pick=at || (ways.length===1 && step.choices.length>1 ? ways[0] : null);
+      if(!pick)return;
+      choiceFlow=CrankChoiceFlow.select(choiceFlow,pick.id);
+      if(at)flowAim=null;
+    }
+  }
+  function beginChoice(cardId, act = null, group = null, from = null, aim = null) {
     const d=view?.decision;
     if(!d || sending || d.kind!=='priority')return;
     const options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
@@ -177,6 +193,7 @@ globalThis.CrankBoard = Object.seal({
     if(manaSwap && cardId!==manaSwap.cardId)endSwap();
     flowFrom=C.focusKey(from || document.activeElement);actionCard=cardId;draftRevision=view.revision;picked=[];flowPaused=false;alsoOpen=false;
     choiceFlow=CrankChoiceFlow.create(pathOptions(options),flowContext());
+    flowAim=aim;aimFlow();
     showing=null;held=null;peek(null);draw();
   }
   /* Asked in a run you chose Resolve all for: this answer goes for the same question each time the run asks it (Rob, 2026-10-09:
@@ -1156,6 +1173,12 @@ globalThis.CrankBoard = Object.seal({
   const targetedBy = (c) => (c.controller === view.seat && view.state.stack?.length
     ? view.state.stack.filter((s) => s.playerId !== view.seat && (s.targets || []).some((t) => t.kind === "object" && t.id === c.cardId)).map((s) => (s.faceDown || !s.name ? "a face-down spell" : s.name))
     : []);
+  /* THE COUNT A CARD TURNS ON (ROB-690; Rob, 2026-12-24: "a counter on things that require devotion and similar. For example, Purphoros,
+     God of the Forge. And we should have a small print saying whether it's a creature or not"). Both come from the room (`depends`,
+     `sometimesCreature`; game/engine/projection.mjs): how many it counts now of how many it needs, with the mana symbols devotion counts,
+     and, on a card that is a creature only part of the time, which it is now. */
+  const gauges = (c) => c.depends || [];
+  const gaugeWords = (g) => `${g.devotion ? `devotion to ${g.devotion.map((x) => COLOR_NAMES[x] || x).join(" and ")} ` : ""}${g.count} of ${g.needs}`;
   function card(c, {where = "mat", action = "board-card", arrange = false, host = null} = {}) {
     const opts = optionsFor(c.cardId), mine = view.decision && !sending, aimed = targetedBy(c);
     const bright = mine && opts.length > 0, chosen = opts.some((o) => picked.includes(o.index));
@@ -1164,13 +1187,16 @@ globalThis.CrankBoard = Object.seal({
     const worn = where === "mat" || where === "land-stack" ? riders(c) : [];
     const cls = ["cm-bcard", controlled ? "is-controlled" : "", c.name ? "" : "is-back", Number.isFinite(c.commanderTax) ? "has-tax" : "", c.tapped && !upright ? "is-tapped" : "", bright ? "is-bright" : "", chosen ? "is-picked" : "", coachShown.has(c.cardId) ? "is-coach-shown" : "", (where === "hand" || where === "fan") && mine && !bright ? "is-dim" : "", selected === c.cardId && where !== "pick" ? "is-selected" : "", aimed.length ? "is-targeted" : ""].filter(Boolean).join(" ");
     const look = c.name && c.appearance && c.appearance.token ? c.appearance.token : "";
-    const marks = [look ? `<span class="cm-bcard-mark is-look" data-look="${e(look)}">≈ ${e(look)}</span>` : "", c.tapped && upright ? `<span class="cm-bcard-mark is-state">Tapped</span>` : "", ...fight.map((f) => `<span class="cm-bcard-mark is-combat">${f.mark}</span>`), c.damage ? `<span class="cm-bcard-mark">${c.damage} damage</span>` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `<span class="cm-bcard-mark">${n} ${e(k)}</span>`)].join("");
+    const marks = [look ? `<span class="cm-bcard-mark is-look" data-look="${e(look)}">≈ ${e(look)}</span>` : "", c.tapped && upright ? `<span class="cm-bcard-mark is-state">Tapped</span>` : "", ...fight.map((f) => `<span class="cm-bcard-mark is-combat">${f.mark}</span>`), c.damage ? `<span class="cm-bcard-mark">${c.damage} damage</span>` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `<span class="cm-bcard-mark">${n} ${e(k)}</span>`),
+      ...gauges(c).map((g) => `<span class="cm-bcard-mark is-gauge${g.count >= g.needs ? " is-met" : ""}">${(g.devotion || []).map((x) => C.mana(`{${x}}`)).join("")}<span><b>${g.count}</b> of ${g.needs}</span></span>`),
+      c.sometimesCreature ? `<span class="cm-bcard-mark is-kind">${c.types.includes("Creature") ? "Creature" : "Not a creature"}</span>` : ""].join("");
     /* Its name first, then what is shown on it as a person looking at it would say it: tapped, its power and toughness,
        in combat, damage marked, counters, chosen or picked to read; then what it can do now (the accessibility pass). */
     /* THE COMMANDER TAX (ROB-29; CR 903.8): on a commander in the command zone, the generic it costs more for each time it
        was cast from there (the room's `commanderTax`), at its top-right as Rob asked, and said with its name. */
     const tax = Number.isFinite(c.commanderTax) ? c.commanderTax : null;
     const state = [tax !== null ? `commander tax ${tax}` : "", c.tapped ? "tapped" : "", creature ? `${c.power}/${c.toughness}` : "", ...fight.map((f) => f.said), c.damage ? `${c.damage} damage` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `${n} ${k} counter${n === 1 ? "" : "s"}`),
+      ...gauges(c).map(gaugeWords), c.sometimesCreature ? (c.types.includes("Creature") ? "a creature now" : "not a creature now") : "",
       host ? `attached to ${controlName(host)}` : "", worn.length ? `attached: ${worn.map(controlName).join(", ")}` : "",
       chosen ? "chosen" : "", selected === c.cardId && where !== "pick" ? "selected" : "", aimed.length ? `targeted by ${aimed.join(" and ")}` : ""].filter(Boolean);
     /* What it can do, each kind once ("Cast Zap, 4 ways"), not the card's name once per target. */
@@ -1187,7 +1213,7 @@ globalThis.CrankBoard = Object.seal({
     /* NO NATIVE `title` ON A CARD (ROB-202, Luke's playtest): the browser draws it at the pointer, over the card's type line and
        rules text, and the page cannot move it. What it said is kept: "targeted by" is in the label above, and how to reorder is
        the card's aria-description. The hover pops the card up large, away from the pointer. */
-    const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` draggable="true" data-arrange-card="true" aria-description="Drag within this section to reorder; Shift + Alt + Left or Right works with a keyboard"` : ""} aria-label="${e(label)}">
+    const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; Shift + Alt + arrow keys work with a keyboard"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
       ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
       ${c.name ? `<img src="${e(pictureOf(c.name, c))}"${c.appearance ? ` data-look-fallback="${e(pictureOf(c.name))}"` : ""} alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">` : ""}${controlled ? `<span class="cm-control-label">Owner: ${e(nameOf(c.owner))}</span>` : ""}${marks ? `<span class="cm-bcard-marks">${marks}</span>` : ""}</button>`;
     return cardUndo(c,html,where);
@@ -1537,13 +1563,15 @@ globalThis.CrankBoard = Object.seal({
       grid.querySelector('[data-drag="zones"]')?.setAttribute('aria-valuenow',String(Math.round(field/total*100)));
     }
   }
-  function zonePoint(grid,x,y) {
+  /* A point of the screen in the mat's own pixels, whatever the table's tilt: read off three marks at (0,0), (100,0) and (0,100). */
+  function matPoint(grid,x,y) {
     const point=el=>{const r=el.getBoundingClientRect();return hud()?CrankStage.pick(r.x,r.y):{x:r.x,y:r.y};};
     const [o,a,b]=['o','x','y'].map(id=>point(grid.querySelector(`[data-zone-probe="${id}"]`))),p=hud()?CrankStage.pick(x,y):{x,y};
     if(!o||!a||!b||!p)return null;
     const ax=a.x-o.x,ay=a.y-o.y,bx=b.x-o.x,by=b.y-o.y,det=ax*by-ay*bx;
-    return Math.abs(det)>.0001?((p.y-o.y)*ax-(p.x-o.x)*ay)/det*100:null;
+    return Math.abs(det)>.0001?{x:((p.x-o.x)*by-(p.y-o.y)*bx)/det*100,y:((p.y-o.y)*ax-(p.x-o.x)*ay)/det*100}:null;
   }
+  const zonePoint=(grid,x,y)=>matPoint(grid,x,y)?.y ?? null;
   function setZones(seat,field,total,{save=true}={}) {
     const grid=document.querySelector(`#cm-board .cm-mat[data-seat="${seat}"] .cm-mat-grid`);if(!grid)return;
     const bounded=Math.max(Number(grid.dataset.fieldMin),Math.min(total-Number(grid.dataset.landMin),field));
@@ -1560,21 +1588,66 @@ globalThis.CrankBoard = Object.seal({
     if(!moves){try{const parsed=JSON.parse(stored(key) || '{}');moves=parsed && typeof parsed==='object' && !Array.isArray(parsed)?parsed:{};}catch{moves={};}cardRows.set(key,moves);}
     return moves;
   }
+  /* WHERE A CARD OF YOURS STANDS (ROB-689; Rob, 2026-12-24: "the location of a card on the battlefield"). A card let go over bare
+     battlefield stays there: [id, x, y], the card's middle as a share of the battlefield, so it holds at every card size and in
+     every view. Kept for this game on this device, as the rows are; the last one moved lies on top. A phone's battlefield is a
+     scrolling column with no room to place cards in, so it draws them in their rows. */
+  const cardSpots=new Map(), spotKey=()=>rowKey().replace('cm-card-rows','cm-card-spots'), canPlace=()=>!phone();
+  function spots() {
+    const key=spotKey();let list=cardSpots.get(key);
+    if(!list){
+      try{const parsed=JSON.parse(stored(key) || '[]');list=Array.isArray(parsed)?parsed.filter(p=>Array.isArray(p) && p.length===3 && Number.isFinite(p[1]) && Number.isFinite(p[2])).map(([id,x,y])=>[String(id),x,y]):[];}catch{list=[];}
+      cardSpots.set(key,list);
+    }
+    return list;
+  }
+  function saveSpots(list) {
+    const here=new Set(battlefieldCards().map(c=>String(c.cardId))),kept=list.filter(([id])=>here.has(id));
+    cardSpots.set(spotKey(),kept);keep(spotKey(),JSON.stringify(kept));
+  }
+  const share=n=>Math.round(Math.max(0,Math.min(1,n))*1e4)/1e4;
+  function placeCard(id,x,y) {saveSpots([...spots().filter(p=>p[0]!==String(id)),[String(id),share(x),share(y)]]);draw();}
+  function unplace(id) {if(spots().some(p=>p[0]===String(id)))saveSpots(spots().filter(p=>p[0]!==String(id)));}
+  /* The placed cards, over the battlefield's own cell and never scrolled with its rows, and the one control that puts them all back. */
+  function placedLayer(cards,seat) {
+    const at=new Map(spots().map(p=>[p[0],p])),list=cards.filter(c=>at.has(String(c.cardId))).sort((a,b)=>spots().indexOf(at.get(String(a.cardId)))-spots().indexOf(at.get(String(b.cardId))));
+    if(!list.length)return '';
+    return `<div class="cm-board-placed" data-card-section="${seat}:placed" role="group" aria-label="Cards you placed, ${list.length}">${list.map(c=>{const [,x,y]=at.get(String(c.cardId));return `<span class="cm-placed" style="--fx:${x};--fy:${y}">${withRiders(c,card(c,{arrange:true}))}</span>`;}).join('')}<button type="button" class="cm-placed-reset" data-action="board-line-up" aria-label="Line up: put the cards you placed back in rows" title="Line up">⟲</button></div>`;
+  }
+  /* A card of a row is not left lying under a placed one: where the row has cells to spare, its cards step past the covered ones. */
+  function clearOfPlaced(host) {
+    for(const kid of host.querySelectorAll('[data-stepped]')){kid.style.removeProperty('grid-column-start');kid.style.removeProperty('grid-row-start');delete kid.dataset.stepped;}
+    for(const layer of host.querySelectorAll('.cm-board-placed')){
+      const field=layer.parentElement.querySelector(':scope>.cm-board-field');if(!field)continue;
+      const placed=[...layer.querySelectorAll('.cm-placed')].map(el=>({l:layer.offsetLeft+el.offsetLeft,t:layer.offsetTop+el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}));
+      for(const section of field.querySelectorAll('[data-card-section]')){
+        const kids=[...section.children],css=getComputedStyle(section),tracks=css.gridTemplateColumns.split(' ').map(parseFloat).filter(Number.isFinite),columns=tracks.length;
+        if(!kids.length || !columns)continue;
+        const w=kids[0].offsetWidth,h=kids[0].offsetHeight,left=field.offsetLeft+section.offsetLeft+(parseFloat(css.paddingLeft)||0),top=field.offsetTop+section.offsetTop+(parseFloat(css.paddingTop)||0)-field.scrollTop;
+        const across=tracks[0]+(parseFloat(css.columnGap)||0),down=(parseFloat(css.gridAutoRows)||h)+(parseFloat(css.rowGap)||0),cells=columns*Math.ceil(kids.length/columns);
+        const covered=i=>{const x=left+i%columns*across,y=top+Math.floor(i/columns)*down;return placed.some(p=>Math.max(0,Math.min(x+w,p.l+p.w)-Math.max(x,p.l))*Math.max(0,Math.min(y+h,p.t+p.h)-Math.max(y,p.t))>w*h*.4);};
+        const free=[...Array(cells).keys()].filter(i=>!covered(i));
+        if(free.length===cells || free.length<kids.length)continue;
+        kids.forEach((kid,i)=>{kid.style.gridColumnStart=String(free[i]%columns+1);kid.style.gridRowStart=String(Math.floor(free[i]/columns)+1);kid.dataset.stepped='';});
+      }
+    }
+  }
   const BATTLE_ROW=/:(creatures|others)$/;
-  /* The row under a card being dragged: the one it is over, else, over bare battlefield, the nearest (the only one shown means the other). */
-  function rowUnder(event,arranged) {
-    if(!arranged || !BATTLE_ROW.test(arranged.section))return null;
-    const seat=arranged.section.split(':')[0],direct=event.target.closest?.('[data-card-section]');
-    if(direct && BATTLE_ROW.test(direct.dataset.cardSection))return direct.dataset.cardSection.split(':')[0]===seat?{name:direct.dataset.cardSection,el:direct}:null;
-    const field=event.target.closest?.('.cm-board-field');
-    if(!field || field.closest('[data-seat]')?.dataset.seat!==seat)return null;
+  /* The row under a card being dragged on a phone, where a card is not placed: the one it is over, else, over bare battlefield,
+     the nearest (the only one shown means the other). */
+  function rowUnder(hit,y,seat) {
+    const direct=hit?.closest?.('[data-card-section]');
+    if(direct && BATTLE_ROW.test(direct.dataset.cardSection))return direct.dataset.cardSection.split(':')[0]===String(seat)?{name:direct.dataset.cardSection,el:direct}:null;
+    const field=hit?.closest?.('.cm-board-field');
+    if(!field || field.closest('[data-seat]')?.dataset.seat!==String(seat))return null;
     const groups=[...field.querySelectorAll('[data-card-group]')];
     if(!groups.length)return {name:`${seat}:creatures`,el:null};
     if(groups.length===1)return {name:`${seat}:${groups[0].dataset.cardGroup==='creatures'?'others':'creatures'}`,el:null};
-    const near=groups.map(g=>{const r=g.getBoundingClientRect();return [Math.abs(event.clientY-(r.top+r.bottom)/2),g];}).sort((a,b)=>a[0]-b[0])[0][1];
+    const near=groups.map(g=>{const r=g.getBoundingClientRect();return [Math.abs(y-(r.top+r.bottom)/2),g];}).sort((a,b)=>a[0]-b[0])[0][1];
     return {name:`${seat}:${near.dataset.cardGroup}`,el:near.querySelector('[data-card-section]')};
   }
   function moveToRow(id,row,targetId,after) {
+    unplace(id);
     const moves=rowMoves();moves[id]=row.name.split(':')[1];keep(rowKey(),JSON.stringify(moves));
     const key=cardOrderKey(row.name),order=(row.el?[...row.el.querySelectorAll('[data-arrange-card]')].map(el=>el.dataset.card):[]).filter(x=>x!==id),at=targetId?order.indexOf(targetId):-1;
     order.splice(at<0?order.length:at+(after?1:0),0,id);cardOrders.set(key,order);keep(key,JSON.stringify(order));
@@ -1618,8 +1691,9 @@ globalThis.CrankBoard = Object.seal({
     const lands = field.filter((c) => c.types.includes("Land"));
     const leadsBattlefield = c => c.types.includes("Creature") || c.types.includes("Planeswalker");
     const moves = you ? rowMoves() : {}, inCreatures = c => (moves[String(c.cardId)] ?? (leadsBattlefield(c) ? "creatures" : "others")) === "creatures";
-    const creatures = field.filter((c) => !c.types.includes("Land") && inCreatures(c));
-    const other = field.filter((c) => !c.types.includes("Land") && !inCreatures(c));
+    const placed = you && canPlace() && size !== "phone" ? new Set(spots().map(p => p[0])) : new Set(), stands = c => !c.types.includes("Land") && placed.has(String(c.cardId));
+    const creatures = field.filter((c) => !c.types.includes("Land") && !stands(c) && inCreatures(c));
+    const other = field.filter((c) => !c.types.includes("Land") && !stands(c) && !inCreatures(c));
     const group = (label, cards) => {
       const references = ghosts.filter(c => !c.types.includes("Land") && leadsBattlefield(c) === (label === "Creatures"));
       /* STATIC WORDS ARE SAID, NOT SHOWN (ROB-674; Rob, 2026-12-21: "remove all of the labeling that you put on the map, such as
@@ -1633,7 +1707,7 @@ globalThis.CrankBoard = Object.seal({
     const active = view.state.turnPlayerId === i;
     const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}${focusButton ? b("⤢ Focus", "board-focus", {seat: String(i)}, false, {cls: "compact"}) : ""}</header>`;
     const body = `<div class="cm-mat-grid cm-seatboard-body"><i class="cm-zone-origin" data-zone-probe="o" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="x" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="y" aria-hidden="true"></i>
-        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>
+        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(field.filter(stands),i)}
         <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,80],'horizontal',` data-zone-seat="${i}"`)}</span>
         <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
@@ -1957,7 +2031,7 @@ globalThis.CrankBoard = Object.seal({
     }).join("")}</div>`;
   }
   function stageHand(p) {
-    const own = isYou(p.playerId), cards = own ? p.zones.Hand.cards : [], n = own ? cards.length : p.zones.Hand.count;
+    const own = isYou(p.playerId), cards = own ? myHand() : [], n = own ? cards.length : p.zones.Hand.count;
     const limit = Math.max(1, handFit), indices = CrankStage.carousel(n, n>limit ? handStarts.get(p.playerId) || 0 : 0, limit), count = indices.length;
     const label = own ? "Your hand" : `${p.name}'s hand, ${n} cards`;
     const arrow = (direction) => `<button type="button" class="cm-stage-hand-arrow" data-action="board-hand-cycle" data-by="${direction}" data-seat="${p.playerId}" aria-label="${direction<0?"Previous":"Next"} hand card">${direction<0?"‹":"›"}</button>`;
@@ -2701,7 +2775,16 @@ globalThis.CrankBoard = Object.seal({
   /* SHOW HAND (the handoff's two states). Contemplate: the board dims and the hand fans in an arc, 170px cards
      turned 5° apiece, 132px apart. Held: the card chosen floats at 190px in a brass ring with what it can do,
      the rest waiting below. Nothing is done until a button (or Enter) says so. */
-  const myHand = () => (players()[view.seat] ? players()[view.seat].zones.Hand.cards : []);
+  /* In the order the player put it (ROB-689), a card drawn since at the end; everything that reads the hand by place reads this. */
+  const handSection = () => `${view.seat}:hand`;
+  const myHand = () => (players()[view.seat] ? arrangedCards(players()[view.seat].zones.Hand.cards, handSection()) : []);
+  function reorderHand(id, targetId, after) {
+    const order = myHand().map((c) => String(c.cardId)).filter((x) => x !== String(id)), at = order.indexOf(String(targetId));
+    if (at < 0) return;
+    order.splice(at + (after ? 1 : 0), 0, String(id));
+    const key = cardOrderKey(handSection()); cardOrders.set(key, order); keep(key, JSON.stringify(order));
+    draw();
+  }
   function showHand() {
     if (!showing) return "";
     const cards = myHand(), n = cards.length;
@@ -2800,6 +2883,7 @@ globalThis.CrankBoard = Object.seal({
      redrawing (ROB-581). */
   let peekTimer = null, peekId = null, peekKey = null, pointerAt = null;
   function peek(el) {
+    if (el && handDrag?.lifted) return;   /* a card in the hand hides none of the table it is being taken over */
     if (el && peekTimer && peekKey === `card:${Number(el.dataset.card ?? el.dataset.peekCard)}`) return;
     clearTimeout(peekTimer);
     peekTimer = null;
@@ -4190,9 +4274,9 @@ globalThis.CrankBoard = Object.seal({
     if(!choiceFlow || sending || Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)return;
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
     if(!node)return;
-    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);draw();
+    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);aimFlow();draw();
   };
-  actions['board-flow-back'] = () => {if(choiceFlow && !sending){choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
+  actions['board-flow-back'] = () => {if(choiceFlow && !sending){flowAim=null;choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
   actions['board-flow-confirm'] = el => {
     if(!choiceFlow || sending || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
@@ -4617,7 +4701,7 @@ globalThis.CrankBoard = Object.seal({
     fitCardMarks(host);
     const free=el=>{for(const k of ['height','padding-top','box-sizing'])el.style.removeProperty(k);};
     for(const field of host.querySelectorAll('.cm-board-field'))free(field);
-    for(const section of host.querySelectorAll('[data-card-section]')) {
+    for(const section of host.querySelectorAll('[data-card-section]:not(.cm-board-placed)')) {
       free(section);
       const cards=[...section.children];if(!cards.length)continue;
       const width=Math.max(...cards.map(c=>c.offsetWidth)), height=Math.max(...cards.map(c=>c.offsetHeight));
@@ -4643,6 +4727,7 @@ globalThis.CrankBoard = Object.seal({
         viewport.style.height=`${inset+air+rows*(cellHeight+gap)+peek}px`;
       }
     }
+    clearOfPlaced(host);
   }
   /* A CARD'S MARKS NEVER SIT ON ITS POWER AND TOUGHNESS (ROB-674). A counter's mark at the bottom left ran under the badge at
      the bottom right on a small card ("0 stun" over "2/2" on a 73px card), and a card cut short shows more of it. Where the
@@ -4678,7 +4763,7 @@ globalThis.CrankBoard = Object.seal({
       /* A zone that has a name of its own (ROB-674) gets it back when it stops scrolling. */
       if(el.dataset.zoneName){el.setAttribute('role','group');el.setAttribute('aria-label',el.dataset.zoneName);}else{el.removeAttribute('role');el.removeAttribute('aria-label');}
     }
-    for(const section of host.querySelectorAll('[data-card-section]')) {
+    for(const section of host.querySelectorAll('[data-card-section]:not(.cm-board-placed)')) {
       const parent=section.parentElement;
       const field=section.closest('.cm-board-field');
       const candidates=field?[field]:[section,parent];
@@ -4689,7 +4774,6 @@ globalThis.CrankBoard = Object.seal({
       el.setAttribute('aria-label',`${nameOf(Number(seat))}: ${area==='others'?'other permanents':area}; scroll to explore`);
     }
   }
-  let arranging=null;
   document.addEventListener('wheel', event => {
     const row=event.target.closest?.('[data-zone-scroll]');
     if(event.defaultPrevented||!row||event.ctrlKey||event.metaKey)return;
@@ -4726,52 +4810,43 @@ globalThis.CrankBoard = Object.seal({
     const end=next=>{if(next.pointerId!==event.pointerId)return;row.classList.remove('is-zone-dragging');row.removeEventListener('pointermove',move);row.removeEventListener('pointerup',end);row.removeEventListener('pointercancel',end);row.removeEventListener('lostpointercapture',end);if(row.hasPointerCapture(next.pointerId))row.releasePointerCapture(next.pointerId);};
     row.addEventListener('pointermove',move);row.addEventListener('pointerup',end);row.addEventListener('pointercancel',end);row.addEventListener('lostpointercapture',end);
   });
-  const clearCardDrop=()=>document.querySelectorAll('.cm-card-drop').forEach(el=>el.classList.remove('cm-card-drop'));
-  document.addEventListener('dragstart',event=>{
-    const card=event.target.closest?.('[data-arrange-card]'),section=card?.closest('[data-card-section]');if(!section)return;
-    arranging={id:card.dataset.card,section:section.dataset.cardSection};event.dataTransfer.setData('application/x-crankmagic-card',JSON.stringify(arranging));event.dataTransfer.effectAllowed='move';peek(null);
-  });
-  document.addEventListener('dragover',event=>{
-    const section=event.target.closest?.('[data-card-section]');clearCardDrop();
-    const row=arranging && section?.dataset.cardSection!==arranging.section?rowUnder(event,arranging):null;
-    if(!arranging || (section?.dataset.cardSection!==arranging.section && (!row || row.name===arranging.section)))return;
-    event.preventDefault();event.dataTransfer.dropEffect='move';event.target.closest?.('[data-arrange-card]')?.classList.add('cm-card-drop');
-  });
-  document.addEventListener('drop',event=>{
-    const section=event.target.closest?.('[data-card-section]');clearCardDrop();
-    if(!arranging)return;
-    const target=event.target.closest?.('[data-arrange-card]'),box=target?.getBoundingClientRect();
-    if(section?.dataset.cardSection!==arranging.section){
-      const row=rowUnder(event,arranging);if(!row || row.name===arranging.section)return;
-      event.preventDefault();moveToRow(arranging.id,row,target?.dataset.card,box ? event.clientX>box.left+box.width/2 : false);arranging=null;return;
-    }
-    event.preventDefault();
-    reorderCard(section,arranging.id,target?.dataset.card,box ? event.clientX>box.left+box.width/2 : false);arranging=null;
-  });
-  document.addEventListener('dragend',()=>{arranging=null;clearCardDrop();});
-  /* DRAG A CARD FROM THE HAND OVER THE MAT AND RELEASE IT TO PLAY IT (ROB-328; Rob, 2026-10-30: "I also want to be able to
-     grab a card from my hand and drag it over the mat, release it to play it."). Pointer events, so a mouse, a pen and
-     (held a moment first, so the tray's own swipe keeps working) a finger all lift it. Releasing on YOUR mat does exactly
-     what pressing the card does (`board-card`: the same card menu or choice pop-up, every way to cast, mode, target and
-     payment still asked; the drop chooses nothing and sends nothing). Releasing anywhere else, Escape, a lost pointer or
-     a table that moved on puts the card back and does nothing. A card nothing lets you play still lifts, and says why
-     (the room's own words, `why`) where it would land. The phone's hand is the Show hand overlay, where there is no mat to
-     reach: it keeps pressing the card and choosing there. */
-  const HAND_CARD = "#cm-board .cm-stage-fan:not(.is-backs) .cm-bcard[data-card], #cm-board .cm-board-hand:not(.is-backs) .cm-board-hand-cards .cm-bcard[data-card]";
+  /* DRAG A CARD (ROB-328, a hand card over the mat; ROB-689, every card: Rob, 2026-12-24: "I should be able to drag and drop cards
+     to cause actions"). One drag for a mouse, a pen and a finger (held a moment first, so a swipe still scrolls), from the hand,
+     the battlefield and your own command zone, graveyard and exile. What letting go does is decided in one place, dropAt, which
+     paints it while the card is held and is asked again on release:
+       - over something the card can target (an Equipment over a creature, a spell or an ability over its target): its pop-up
+         opens with that target picked;
+       - a hand card over the rest of your mat: exactly what pressing it opens (every way to cast, mode and payment still asked);
+       - over the hand: its place in the hand;
+       - while you declare attackers, over a player, planeswalker or battle: it attacks there; over your own mat: it stays home.
+         While you declare blockers, over an attacker: it blocks it;
+       - a card of the battlefield over bare battlefield: it stands there; beside a card of a row: it joins that row there.
+     A drop never sends a play, a cast or an activation: the player still confirms it. Escape, a lost pointer or a table that moved
+     on puts the card back. A card that cannot go where it is held says why, in the room's own words where it gives them. */
+  const HAND_CARD = "#cm-board .cm-stage-fan:not(.is-backs) .cm-bcard[data-card], #cm-board .cm-board-hand:not(.is-backs) .cm-board-hand-cards .cm-bcard[data-card], #cm-board .cm-hand-fan .cm-bcard[data-card]";
+  const FIELD_CARD = "#cm-board .cm-mat .cm-bcard[data-arrange-card], #cm-board .cm-mat .cm-attached>.cm-bcard[data-card], #cm-board .cm-mat .cm-attached .cm-card-slot>.cm-bcard[data-card]";
+  const PILE_CARD = "#cm-board .cm-mat.is-you .cm-board-pile .cm-bcard[data-card]";
+  const HAND_SLOT = ".cm-stage-fan-slot, .cm-hand-slot";
   const HAND_LIFT = 6, HAND_HOLD = 320;
   let handDrag = null, handClickGuard = false;
   const handCardEl = id => [...document.querySelectorAll(HAND_CARD)].find(el => el.dataset.card === String(id));
+  const draggedEl = d => d.from === "hand" ? handCardEl(d.id) : [...document.querySelectorAll(d.from === "pile" ? PILE_CARD : FIELD_CARD)].find(el => el.dataset.card === String(d.id));
   const cardPlace = c => (c.types || []).includes("Land") ? "lands" : (c.types || []).some(t => t === "Instant" || t === "Sorcery") ? "table" : "battlefield";
   const PLACE_WORDS = {lands: "⤓ Lands", battlefield: "⤓ Battlefield", table: "✦ Cast"};
+  /* Why nothing can be done with a card at this moment, whichever card it is; null when it is the player's to act. */
+  function dropWait(c) {
+    if (view.spectator || view.status === "finished") return "You are not playing this game.";
+    if (sending) return "The table is still taking your last move.";
+    if (!view.decision) return c.why || "It is not your turn to act.";
+    if (view.decision.kind !== "priority") return "Answer the question on the table first.";
+    if (decisionPopup()) return "Finish or cancel the choice in front of you first.";
+    return null;
+  }
   /* Whether this card can land now, and if not the reason in words. Only what the room offers counts: a play or a cast. */
   function handLanding(id) {
     const c = findCard(id);
     if (!view || !c) return {ok: false, why: "That card is not in your hand now."};
-    if (view.spectator || view.status === "finished") return {ok: false, why: "You are not playing this game."};
-    if (sending) return {ok: false, why: "The table is still taking your last move."};
-    if (!view.decision) return {ok: false, why: c.why || "It is not your turn to act."};
-    if (view.decision.kind !== "priority") return {ok: false, why: "Answer the question on the table first."};
-    if (decisionPopup()) return {ok: false, why: "Finish or cancel the choice in front of you first."};
+    const wait = dropWait(c); if (wait) return {ok: false, why: wait};
     if (optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return {ok: true, place: cardPlace(c)};
     return {ok: false, why: c.why || "Nothing to do with it now."};
   }
@@ -4779,26 +4854,145 @@ globalThis.CrankBoard = Object.seal({
     const mat = document.elementFromPoint(x, y)?.closest?.("#cm-board .cm-mat[data-seat]");
     return mat ? {mat, own: Number(mat.dataset.seat) === view?.seat} : null;
   };
-  const HAND_MARKS = ["is-hand-drop-ok", "is-hand-drop-no", "is-hand-drop-row", "is-hand-lifted"];
-  const clearHandMarks = () => document.querySelectorAll(HAND_MARKS.map(m => `.${m}`).join(",")).forEach(el => el.classList.remove(...HAND_MARKS));
+  /* What the card can target now: "object:12" or "player:1" -> the offers that name it. */
+  function dropAims(id) {
+    const aims = new Map(), c = findCard(id);
+    if (!c || dropWait(c)) return aims;
+    for (const o of pathOptions(optionsFor(id).filter(o => !["undo-land", "undo-mana", "undo-play"].includes(o.act)))) for (const n of o.path) {
+      if (n.kind !== "target" || !Array.isArray(n.value)) continue;
+      const key = `${n.value[0]}:${n.value[1]}`;
+      if (!aims.has(key)) aims.set(key, {to: n.value, indices: new Set()});
+      aims.get(key).indices.add(o.index);
+    }
+    return aims;
+  }
+  const isEquipment = c => /\bEquipment\b/.test(typeLineOf(c));
+  /* An Equipment held over a card nothing offers to attach it to says why: the rule it runs into, or that equipping is not open now. */
+  function equipWhy(c, over) {
+    const wait = dropWait(c); if (wait) return wait;
+    const name = over.name || "That card", s = view.state;
+    if (over.controller !== view.seat) return "Equip a creature you control.";
+    if (!(over.types || []).includes("Creature")) {const g = gauges(over).find((x) => x.count < x.needs); return `${name} is not a creature now${g && over.sometimesCreature ? `: ${gaugeWords(g)}` : ""}.`;}
+    if (dropAims(c.cardId).size) return `${name} can't be equipped with it.`;
+    if (s.turnPlayerId !== view.seat || !["MAIN1", "MAIN2"].includes(s.phase) || s.stack.length) return "Equip in your main phase, with the stack empty.";
+    return "Equip is not offered now: check your untapped mana.";
+  }
+  const cardUnder = hit => {
+    const el = hit?.closest?.(".cm-bcard[data-card]") || hit?.closest?.(".cm-land-stack, .cm-card-slot")?.querySelector(".cm-bcard[data-card]");
+    return el && el.closest("#cm-board") ? el : null;
+  };
+  const membersOf = el => el.dataset.landMembers ? el.dataset.landMembers.split(",").map(Number) : [Number(el.dataset.card)];
+  /* Beside a card of your battlefield rows, within a little more than half a card: that card, and which side of it. */
+  function besideCard(mat, id, x, y) {
+    let best = null;
+    for (const el of mat.querySelectorAll(".cm-board-field [data-arrange-card]")) {
+      if (el.dataset.card === String(id)) continue;
+      const r = el.getBoundingClientRect();
+      if (y < r.top - r.height * .1 || y > r.bottom + r.height * .1) continue;
+      const gap = Math.max(r.left - x, x - r.right, 0);
+      if (gap <= r.width * .6 && (!best || gap < best.gap)) best = {el, gap, after: x > r.left + r.width / 2};
+    }
+    return best;
+  }
+  /* WHAT LETTING GO HERE DOES. `kind` says it; `tag` is what the held card wears; `say` is a refusal worth a notice on release. */
+  function dropAt(x, y) {
+    const d = handDrag, id = d.id, c = findCard(id), hit = document.elementFromPoint(x, y), over = handMatUnder(x, y);
+    const off = (tag = "✗") => ({kind: "off", landing: "off", tag}), refused = why => ({kind: "refused", landing: "refused", tag: `✗ ${why}`, say: why});
+    const stay = {kind: "stay", landing: "stay", tag: ""};
+    if (!c || !view) return off();
+    const el = cardUnder(hit), target = el && !el.closest(HAND_SLOT) ? el : null, ids = target ? membersOf(target) : [], onSelf = ids.includes(id);
+    const seatEl = hit?.closest?.("#cm-board :is(.cm-mat,.cm-stage-slot,.cm-flat-rear,.cm-board-slot)[data-seat]"), seat = seatEl ? Number(seatEl.dataset.seat) : null;
+    const box = target?.getBoundingClientRect(), side = box ? (x - box.left) / box.width : 0;
+    const aimed = () => {
+      const aims = dropAims(id), key = target && !onSelf ? ids.map(i => `object:${i}`).find(k => aims.has(k)) : null;
+      const at = key ? aims.get(key) : !target && seat !== null && seat !== view.seat ? aims.get(`player:${seat}`) : null;
+      if (!at) return null;
+      const name = key ? findCard(at.to[1])?.name || "that card" : nameOf(seat), verb = d.from !== "field" ? "Cast" : isEquipment(c) ? "Equip" : "Use";
+      return {kind: "aim", landing: "target", tag: `${verb} → ${name}`, aim: at, el: key ? target : seatEl};
+    };
+    /* ---- from the hand, or the top of a pile of yours ---- */
+    if (d.from !== "field") {
+      if (d.from === "hand") {
+        const slot = hit?.closest?.(HAND_SLOT), slots = [...document.querySelectorAll("#cm-board .cm-stage-fan:not(.is-backs) .cm-stage-fan-slot, #cm-board .cm-hand-fan .cm-hand-slot")].filter(s => s.getClientRects().length);
+        const boxes = slots.map(s => ({s, r: s.querySelector(".cm-bcard")?.getBoundingClientRect() || s.getBoundingClientRect()}));
+        const inTray = slot || (boxes.length && !target && !handBare(hit) && y >= Math.min(...boxes.map(b => b.r.top)) && x >= Math.min(...boxes.map(b => b.r.left)) - 24 && x <= Math.max(...boxes.map(b => b.r.right)) + 24);
+        if (inTray && boxes.length) {
+          const near = boxes.sort((a, b) => Math.abs(x - (a.r.left + a.r.right) / 2) - Math.abs(x - (b.r.left + b.r.right) / 2))[0], to = near.s.querySelector(".cm-bcard[data-card]")?.dataset.card;
+          if (!to || to === String(id)) return {...stay, landing: "hand"};
+          return {kind: "hand", landing: "hand", tag: "⇆ Your hand", target: to, after: x > (near.r.left + near.r.right) / 2, el: near.s};
+        }
+      } else if (hit?.closest?.(".cm-board-pile")?.contains(draggedEl(d) || null)) return stay;
+      const land = handLanding(id);
+      if (!land.ok) return refused(land.why);
+      const aim = aimed(); if (aim) return aim;
+      if (over?.own) return {kind: "play", landing: land.place, tag: PLACE_WORDS[land.place], mat: over.mat};
+      return off(over ? "✗ Not your mat" : "→ Your mat");
+    }
+    /* ---- from the battlefield ---- */
+    const mine = !view.spectator && c.controller === view.seat, attack = mine ? attacking() : null;
+    if (attack && attack.options.some(o => o.cardId === id)) {
+      const button = hit?.closest?.("[data-action=board-attack-target]"), seen = target && !onSelf ? attack.options.find(o => ids.includes(o.planeswalkerId ?? o.battleId)) : null;
+      const key = button ? button.dataset.target : seen ? attackKey(seen) : seat !== null && seat !== view.seat ? `${seat}:` : null;
+      if (key) return attackOptionFor(attack, id, key) ? {kind: "attack", landing: "attack", tag: `⚔ ${attackTargetName(key)}`, key, el: seen ? target : button || seatEl} : refused(`${attackName(id)} can't attack ${attackTargetName(key)}.`);
+      if (over?.own && !target && attackChosen(attack).some(o => o.cardId === id)) return {kind: "home", landing: "home", tag: "✗ Not attacking", mat: over.mat};
+    }
+    if (mine && blocking() && !sending) {
+      const pairs = view.decision.options.filter(o => o.cardId === id && o.attackerId !== undefined);
+      const o = target && !onSelf ? pairs.find(o => ids.includes(o.attackerId)) : null;
+      if (o) return picked.includes(o.index) ? {...stay, tag: "✓"} : {kind: "block", landing: "block", tag: `⛨ ${findCard(o.attackerId)?.name || "attacker"}`, index: o.index, el: target};
+      if (over?.own && !target && pairs.some(o => picked.includes(o.index))) return {kind: "unblock", landing: "home", tag: "✗ Not blocking", mat: over.mat, indices: pairs.map(o => o.index).filter(i => picked.includes(i))};
+    }
+    if (onSelf) return stay;
+    /* The middle of a card is what the drop is for; its sides are a place beside it. */
+    const middle = target && side > .2 && side < .8;
+    if (mine && (middle || !target)) {
+      const aim = aimed(); if (aim) return aim;
+      const under = middle ? findCard(ids[0]) : null;
+      if (under && isEquipment(c) && !(under.attachments || []).includes(id) && !under.types.includes("Land") && target.closest(".cm-mat")) return refused(equipWhy(c, under));
+    }
+    if (!d.section) return off(mine && isEquipment(c) ? "→ A creature" : "✗");
+    const place = (row, to, after) => ({kind: "row", landing: "row", tag: "⇆", row, target: to?.dataset.card, after, el: to});
+    const section = hit?.closest?.("[data-card-section]");
+    /* A land, and any card on another player's mat, keeps to its own row. */
+    if (!mine || !BATTLE_ROW.test(d.section) && !d.section.endsWith(":placed")) return section?.dataset.cardSection === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
+    if (!over?.own || !(section && !section.dataset.cardSection.endsWith(":lands") || hit.closest(".cm-board-field"))) return off("→ Battlefield");
+    if (!canPlace()) {const row = rowUnder(hit, y, view.seat); return row ? place(row, target, side > .5) : off();}
+    const beside = target && BATTLE_ROW.test(section?.dataset.cardSection) ? {el: target, after: side > .5} : target ? null : besideCard(over.mat, id, x, y);
+    if (beside) {const row = beside.el.closest("[data-card-section]"); return place({name: row.dataset.cardSection, el: row}, beside.el, beside.after);}
+    const grid = over.mat.querySelector(".cm-mat-grid"), field = grid.querySelector(".cm-board-field"), p = matPoint(grid, x, y);
+    if (!p || !field.offsetWidth || !field.offsetHeight) return off();
+    return {kind: "spot", landing: "spot", tag: "⤓", x: share((p.x - field.offsetLeft) / field.offsetWidth), y: share((p.y - field.offsetTop) / field.offsetHeight), grid};
+  }
+  /* Bare table or mat under the pointer, not the hand's own tray. */
+  const handBare = hit => !!hit?.closest?.(".cm-mat") && !hit.closest(".cm-stage-hand");
+  const HAND_MARKS = ["is-hand-drop-ok", "is-hand-drop-no", "is-hand-drop-row", "is-hand-lifted", "is-drop-target", "is-drop-on", "is-drop-before", "is-drop-after"];
+  const clearHandMarks = () => {document.querySelectorAll(HAND_MARKS.map(m => `.${m}`).join(",")).forEach(el => el.classList.remove(...HAND_MARKS)); document.querySelectorAll(".cm-spot-here").forEach(el => el.remove());};
   function handDragPaint(x, y) {
     const d = handDrag; if (!d?.ghost) return;
+    d.x = x; d.y = y;
     d.ghost.style.transform = `translate(${Math.round(x - d.w / 2)}px,${Math.round(y - d.h * .4)}px)`;
-    clearHandMarks(); handCardEl(d.id)?.classList.add("is-hand-lifted");
-    const land = handLanding(d.id), over = handMatUnder(x, y), tag = d.ghost.querySelector(".cm-hand-ghost-tag");
-    d.ghost.classList.toggle("is-refused", !land.ok);
-    if (!land.ok) {tag.textContent = `✗ ${land.why}`; if (over?.own) over.mat.classList.add("is-hand-drop-no");}
-    else if (over?.own) {
-      tag.textContent = PLACE_WORDS[land.place]; over.mat.classList.add("is-hand-drop-ok");
-      const seat = over.mat.dataset.seat, row = land.place === "lands" ? over.mat.querySelector(`[data-card-section="${seat}:lands"]`) : land.place === "battlefield" ? over.mat.querySelector(".cm-board-field") : null;
+    clearHandMarks(); draggedEl(d)?.classList.add("is-hand-lifted");
+    /* Everything it can target now, lit while it is held. */
+    const aims = dropAims(d.id);
+    if (aims.size) for (const el of document.querySelectorAll("#cm-board .cm-mat .cm-bcard[data-card]")) if (membersOf(el).some(i => i !== d.id && aims.has(`object:${i}`))) el.classList.add("is-drop-target");
+    const at = dropAt(x, y), tag = d.ghost.querySelector(".cm-hand-ghost-tag"), no = at.kind === "refused";
+    d.ghost.classList.toggle("is-refused", no); d.ghost.dataset.landing = at.landing;
+    tag.textContent = at.tag; tag.hidden = !at.tag;
+    if (no) handMatUnder(x, y)?.own && handMatUnder(x, y).mat.classList.add("is-hand-drop-no");
+    else if (at.kind === "play" || at.kind === "home" || at.kind === "unblock") at.mat.classList.add("is-hand-drop-ok");
+    if (at.kind === "play") {
+      const own = at.mat.dataset.seat, row = at.landing === "lands" ? at.mat.querySelector(`[data-card-section="${own}:lands"]`) : at.landing === "battlefield" ? at.mat.querySelector(".cm-board-field") : null;
       row?.classList.add("is-hand-drop-row");
-    } else tag.textContent = over ? "✗ Not your mat" : "→ Your mat";
-    d.ghost.dataset.landing = !land.ok ? "refused" : over?.own ? land.place : "off";
+    } else if (at.kind === "hand" || at.kind === "row") at.el?.classList.add(at.after ? "is-drop-after" : "is-drop-before");
+    else if (["aim", "attack", "block"].includes(at.kind)) at.el?.classList.add("is-drop-on");
+    else if (at.kind === "spot") at.grid.insertAdjacentHTML("beforeend", `<i class="cm-spot-here" aria-hidden="true" style="--fx:${at.x};--fy:${at.y}"></i>`);
   }
   function handDragLift(x, y) {
     const d = handDrag, c = d && findCard(d.id); if (!c || d.lifted) return;
-    clearTimeout(d.hold); d.lifted = true; peek(null);
+    clearTimeout(d.hold); d.lifted = true; peek(null); closeCardMenu(false);
     const box = d.el.getBoundingClientRect(); d.w = box.width; d.h = box.height;
+    /* On the mat a card is cut short, and turned when it is tapped: it is held whole and upright. */
+    if (d.from !== "hand") {d.w = Math.max(72, Math.min(box.width, box.height)); d.h = d.w * 1.4;}
     const ghost = document.createElement("div");
     ghost.className = "cm-hand-ghost"; ghost.setAttribute("aria-hidden", "true"); ghost.dataset.card = String(d.id);
     ghost.style.width = `${d.w}px`; ghost.style.height = `${d.h}px`;
@@ -4818,31 +5012,45 @@ globalThis.CrankBoard = Object.seal({
     const d = handDrag; if (!d || event.pointerId !== d.pointerId) return;
     if (d.lifted) return handDragPaint(event.clientX, event.clientY);
     const far = Math.hypot(event.clientX - d.x, event.clientY - d.y);
-    if (d.touch) {if (far > 10) handDragEnd(); return;}           /* a finger that moved before the hold is the tray's swipe */
+    if (d.touch) {if (far > 10) handDragEnd(); return;}           /* a finger that moved before the hold is a swipe */
     if (far >= HAND_LIFT) handDragLift(event.clientX, event.clientY);
   }
   function handDragUp(event) {
     const d = handDrag; if (!d || event.pointerId !== d.pointerId) return;
     if (!d.lifted) return handDragEnd();                           /* a press with no drag stays the press it always was */
-    const land = handLanding(d.id), over = handMatUnder(event.clientX, event.clientY), id = d.id, revision = d.revision;
+    const at = dropAt(event.clientX, event.clientY), id = d.id, key = String(id), own = handMatUnder(event.clientX, event.clientY)?.own;
     handDragEnd();
-    if (!over?.own) return;                                        /* off your mat: the card is back, nothing is sent */
-    if (!land.ok) {C.notice(land.why, true); return;}
-    if (view.revision !== revision) {C.notice("The table moved on while you held the card. It is back in your hand; drop it again.", true); return;}
-    const el = handCardEl(id);
-    if (el) actions["board-card"](el, {detail: 1});                /* the very path pressing it takes */
+    if (at.kind === "refused") {if (own || d.from === "field") C.notice(at.say, true); return;}
+    if ((at.kind === "play" || at.kind === "aim") && view.revision !== d.revision) {C.notice(d.from === "hand" ? "The table moved on while you held the card. It is back in your hand; drop it again." : "The table moved on while you held the card. Drop it again.", true); return;}
+    if (at.kind === "play") {const el = draggedEl(d); if (el) actions["board-card"](el, {detail: 1}); return;}   /* the very path pressing it takes */
+    if (at.kind === "aim") return beginChoice(id, null, null, draggedEl(d), at.aim);
+    if (at.kind === "hand") return reorderHand(id, at.target, at.after);
+    if (at.kind === "attack") {const ui = attackState(attacking()); ui.target = at.key; ui.open.add(Number(at.key.split(":")[0])); return void attackSend(id);}
+    if (at.kind === "home") return attackBack(id);
+    if (at.kind === "block") return draftBlock(at.index);
+    if (at.kind === "unblock") {for (const i of at.indices) draftBlock(i); return;}
+    if (at.kind === "spot") return placeCard(key, at.x, at.y);
+    if (at.kind === "row") {
+      if (at.row.el && at.row.name === d.section) return reorderCard(at.row.el, key, at.target, at.after);
+      moveToRow(key, at.row, at.target, at.after);
+    }
   }
   function handDragCancel(event) {if (handDrag && event.pointerId === handDrag.pointerId) handDragEnd();}
   addEventListener("pointerdown", event => {
     handClickGuard = false;
-    if (handDrag || event.button !== 0 || !view || event.isPrimary === false) return;
-    const el = event.target.closest?.(HAND_CARD); if (!el) return;
-    handDrag = {el, id: Number(el.dataset.card), pointerId: event.pointerId, x: event.clientX, y: event.clientY, lifted: false, touch: event.pointerType === "touch", revision: view.revision, hold: null, ghost: null};
+    /* Ctrl, Alt and Cmd with a drag stretch the table and size its cards. */
+    if (handDrag || event.button !== 0 || !view || event.isPrimary === false || event.ctrlKey || event.altKey || event.metaKey) return;
+    const at = event.target.closest?.(".cm-bcard[data-card]"); if (!at) return;
+    const from = at.matches(HAND_CARD) ? "hand" : at.matches(FIELD_CARD) ? "field" : at.matches(PILE_CARD) ? "pile" : null, id = Number(at.dataset.card);
+    if (!from || from === "pile" && at.closest("[data-zone]")?.dataset.zone !== "command" && !optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return;
+    /* An attached card is dragged to move it to another; a card that is no longer attached has a place of its own. */
+    const section = at.hasAttribute("data-arrange-card") ? at.closest("[data-card-section]")?.dataset.cardSection ?? null : null;
+    handDrag = {el: at, id, from, section, pointerId: event.pointerId, x: event.clientX, y: event.clientY, lifted: false, touch: event.pointerType === "touch", revision: view.revision, hold: null, ghost: null};
     if (handDrag.touch) handDrag.hold = setTimeout(() => {if (handDrag) handDragLift(handDrag.x, handDrag.y);}, HAND_HOLD);
     addEventListener("pointermove", handDragMove, true); addEventListener("pointerup", handDragUp, true); addEventListener("pointercancel", handDragCancel, true);
   }, true);
   addEventListener("click", event => {if (handClickGuard && event.detail !== 0) {handClickGuard = false; event.stopImmediatePropagation(); event.preventDefault();}}, true);
-  /* A finger held on a card of the hand is a lift, not the browser's long-press menu. */
+  /* A finger held on a card is a lift, not the browser's long-press menu. */
   addEventListener("contextmenu", event => {if (handDrag?.touch) event.preventDefault();}, true);
   /* A held finger drags the card, not the page. */
   document.addEventListener("touchmove", event => {if (handDrag?.lifted && event.cancelable) event.preventDefault();}, {passive: false, capture: true});
@@ -4851,10 +5059,34 @@ globalThis.CrankBoard = Object.seal({
     if (event.key !== "Escape" || !handDrag?.lifted) return;
     event.preventDefault(); event.stopImmediatePropagation(); handDragEnd();
   }, true);
-  document.addEventListener('keydown',event=>{
-    const card=event.target.closest?.('[data-arrange-card]');if(!card || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || !['ArrowLeft','ArrowRight'].includes(event.key))return;   /* Shift + Alt: Alt + Left alone is the browser's Back (Rob, 2026-10-27) */
-    event.preventDefault();const section=card.closest('[data-card-section]'),cards=[...section.querySelectorAll('[data-arrange-card]')],i=cards.indexOf(card),right=event.key==='ArrowRight',target=cards[i+(right?1:-1)];
-    if(target){reorderCard(section,card.dataset.card,target.dataset.card,right);card.focus({preventScroll:true});}
+  actions["board-line-up"] = () => {saveSpots([]); draw();};
+  /* THE KEYBOARD'S WAY (Shift + Alt: Alt + Left alone is the browser's Back; Rob, 2026-10-27): along a row or the hand; up and down
+     between the battlefield's rows; a card that stands on its own moves a step any way. */
+  document.addEventListener("keydown", event => {
+    const el = event.target.closest?.("[data-arrange-card], [data-hand-card]"), step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+    if (!el || !step || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || !view) return;
+    const id = el.dataset.card, right = step[0] > 0, refocus = selector => [...document.querySelectorAll(selector)].find(x => x.dataset.card === id)?.focus({preventScroll: true});
+    if (el.hasAttribute("data-hand-card")) {
+      if (!step[0]) return;
+      event.preventDefault();
+      const cards = myHand(), i = cards.findIndex(c => String(c.cardId) === id), to = cards[i + step[0]];
+      if (i >= 0 && to) {reorderHand(id, to.cardId, right); refocus(HAND_CARD);}
+      return;
+    }
+    const section = el.closest("[data-card-section]"), name = section.dataset.cardSection, [seat, area] = name.split(":");
+    if (area === "placed") {
+      event.preventDefault();
+      const [, x, y] = spots().find(p => p[0] === id) || [id, .5, .5];
+      placeCard(id, x + step[0] * .04, y + step[1] * .08); refocus(FIELD_CARD); return;
+    }
+    if (step[1]) {
+      const other = step[1] < 0 ? "creatures" : "others";
+      if (!BATTLE_ROW.test(name) || area === other || !isYou(Number(seat))) return;
+      event.preventDefault(); moveToRow(id, {name: `${seat}:${other}`, el: section.closest(".cm-board-field").querySelector(`[data-card-section="${seat}:${other}"]`)}, null, false); refocus(FIELD_CARD); return;
+    }
+    event.preventDefault();
+    const cards = [...section.querySelectorAll("[data-arrange-card]")], to = cards[cards.indexOf(el) + step[0]];
+    if (to) {reorderCard(section, id, to.dataset.card, right); el.focus({preventScroll: true});}
   });
   document.addEventListener("dragstart", event => {
     const handle = event.target.closest?.("[data-module-drag]"); if (!handle || !paneEditing) return;
@@ -5545,7 +5777,13 @@ globalThis.CrankBoard = Object.seal({
     const el = event.target.closest && event.target.closest(".cm-board .cm-bcard[data-card]");
     if (!el || !view) return;
     const at = [event.clientX, event.clientY];
-    press = {at, timer: setTimeout(() => {press = null; inspectedPress = performance.now(); inspect(el.dataset.card);}, 500)};
+    /* A held finger lifts the card first (HAND_HOLD); one that then stays put is reading it, and is given longer to start moving. */
+    const read = () => {
+      if (handDrag?.lifted && press && !press.waited) {press.waited = true; press.timer = setTimeout(read, 400); return;}
+      press = null; if (handDrag) {handDragEnd(); handClickGuard = false;}
+      inspectedPress = performance.now(); inspect(el.dataset.card);
+    };
+    press = {at, timer: setTimeout(read, 500)};
   });
   const unpress = (event) => {if (press && (event.type !== "pointermove" || Math.hypot(event.clientX - press.at[0], event.clientY - press.at[1]) > 10)) {clearTimeout(press.timer); press = null;}};
   for (const type of ["pointerup", "pointercancel", "pointermove"]) document.addEventListener(type, unpress);
