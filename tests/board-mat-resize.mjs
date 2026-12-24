@@ -181,9 +181,12 @@ try{
    eq([hit.handle,hit.mat],[false,true],`20px inside the mat's ${name}, a mouse presses the mat and what lies on it`);
   }
   /* ---- a press on a handle is a press like any other: what was open over the board shuts, and the mat stays ---- */
-  await page.locator('[data-action="board-camera"]').click();await page.locator('#cm-board .cm-stage-camera').waitFor();
+  await page.locator('[data-action="board-camera"]').click();await page.locator('#cm-board .cm-stage-camera>div').waitFor();
   {const h=await handle(page,'nw');await page.mouse.click(h.x,h.y);await settle(200);}
-  eq(await page.locator('#cm-board .cm-stage-camera').count(),0,"a press on a handle shuts Camera's menu, as a press anywhere outside it does");
+  eq(await page.locator('#cm-board .cm-stage-camera>div').count(),0,"a press on a handle shuts Camera's menu, as a press anywhere outside it does");
+  await page.locator('[data-action="board-table-menu"]').click();await page.locator('#cm-table-menu [data-action="board-history"]').click();await page.locator('#cm-board-history').waitFor();
+  {const h=await handle(page,'sw');await page.mouse.click(h.x,h.y);await settle(200);}
+  eq(await page.locator('#cm-board-history').count(),0,'and History, which hears a press last of all');
   {const r=await rect(page);near(r.w,r0.w,1,'and a press with no travel leaves the mat as wide');near(r.h,r0.h,1,'and as tall');eq(await kept(page,'cm-board-focus-box-v1'),null,'with nothing kept');}
   /* ---- each moves its own edges, the pointer's travel, and no other ---- */
   for(const edge of EDGES){
