@@ -353,7 +353,7 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 #matrix-v2 .cm-board .cm-board-placed[data-card-section]{grid-column:1;grid-row:1;position:relative;display:block;width:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;z-index:6}
 #matrix-v2 .cm-board .cm-board-placed>*{pointer-events:auto}
 #matrix-v2 .cm-board .cm-board-placed>.cm-placed,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{position:absolute;left:clamp(0px,calc(var(--fx)*100% - var(--bc)/2),calc(100% - var(--bc)));top:clamp(0px,calc(var(--fy)*100% - var(--bc)*var(--card-tall)/2),calc(100% - var(--bc)*var(--card-tall)));line-height:0}
-#matrix-v2 .cm-board .cm-board-placed>.cm-placed:is(:hover,:focus-within){z-index:9;position:absolute}
+#matrix-v2 .cm-board .cm-board-placed>:is(.cm-placed,.cm-placed-reset):is(:hover,:focus-within){z-index:9;position:absolute}
 #matrix-v2 .cm-board .cm-placed>.cm-bcard,#matrix-v2 .cm-board .cm-placed>.cm-card-slot>.cm-bcard{margin:0}
 #matrix-v2 .cm-board .cm-placed .cm-bcard.is-tapped{transform:rotate(30deg)}
 #matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{grid-column:1 / 2;grid-row:1 / 2;z-index:7;width:var(--bc);height:calc(var(--bc)*var(--card-tall));box-sizing:border-box;border:3px dashed #a8dfbf;border-radius:6px;background:#a8dfbf33;pointer-events:none}

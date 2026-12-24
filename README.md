@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 766 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 768 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1794,6 +1794,8 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 - `choice-flow` — conditional decision paths, exact leaf preservation and stale-context guards.
 - `choice-cards` — representative and seeded random card simulations through the decision adapter.
 - `board-choice-flow` — popup routing, dependent choices, mana, combat and responsive screenshots.
+- `board-drag-drop` — `tests/board-drag-drop.mjs` (ROB-689: in Focus, 3D and on a touch screen, an Equipment dropped on a creature opens its equip aimed there, or says why it cannot; a spell on its target, a hand card along the hand, a battlefield card where you want it, attackers and blockers; no drop sends anything)
+- `board-depends` — `tests/board-depends.mjs` (ROB-690: a card that turns on a count shows how many it has of how many it needs, and one that is a creature only part of the time says which it is now, in Focus and 3D)
 - `board-mana-swap` — `tests/board-mana-swap.mjs` (replacing one source's mana on the confirm screen, in Focus and 3D: each source row ends in Replace, which backs the room's payment question out, tucks the Actions drawer away and puts a one-line bar where the pass stands; the Island and a Dimir Signet are tapped by hand, and the bar's button casts Night Bear, or Doom Blade at its same target, paid from the pool with both Swamps untapped)
 - `board-flow-art` — `tests/board-flow-art.mjs` (the choice pop-up when a picture does not come: with every card picture refused, Getaway Glamer's source art and its targets' thumbnails are card-shaped tiles with their names, never a broken image, at 1440 and on a phone (ROB-341))
 - `board-spree-flow` — `tests/board-spree-flow.mjs` (a spree card stepped through the board: Getaway Glamer's casts asked as how many modes, then which, then each mode's target, one layer at a time and no mana among them; Confirm sends the room's one option, Back steps back, Cancel sends nothing (ROB-209))

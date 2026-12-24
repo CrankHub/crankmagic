@@ -53,7 +53,7 @@ async function open(v,mode,{width=1440,height=900,phone=false}={}){
  await page.route(`${base}/api/library**`,r=>r.fulfill({json:{head:null}}));
  const table={tableId:'drag01',phase:'playing',matchId:v.matchId,away:[],blockers:[],youAreHost:true,rules:{},seats:v.state.players.map(p=>({seatId:p.playerId,name:p.name,kind:p.playerId===0?'human':'ai',you:p.playerId===0,occupied:true,ready:true,mat:'felt'}))};
  await page.route(`${base}/api/tables**`,r=>r.fulfill({json:{table,now:Date.now()}}));
- await page.routeWebSocket(/\/api\/tables\/drag01\/connect$/,s=>{socket=s;s.onMessage(m=>sent.push(JSON.parse(m)));s.send(JSON.stringify({type:'view',view:now}));});
+ await page.routeWebSocket(/\/api\/tables\/drag01\/connect$/,s=>{socket=s;s.onMessage(m=>{const f=JSON.parse(m);sent.push(f);if(f.type==='check')s.send(JSON.stringify({type:'checked',choiceId:f.choiceId,ok:true,open:true,reasons:[],byAttacker:[]}));});s.send(JSON.stringify({type:'view',view:now}));});
  const settle=async(ms=250)=>{await page.waitForTimeout(ms);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
  const ready=async()=>{await page.locator('#cm-board .cm-mat.is-you [data-arrange-card]').first().waitFor();if(mode==='full' && !phone)await page.locator('[data-engine=babylon][data-renderer=webgl]').waitFor();await settle(500);};
  await page.goto(`${base}/index.html#table?id=drag01`);await ready();
@@ -213,7 +213,8 @@ try{
   await drop(page);eq(await page.locator(`[data-action=board-attack-back][data-card="${bear}"]`).count(),0,w+'and is taken back');
   eq(acts(sent).length,4,w+'picks only: nothing is sent before Confirm');
 
-  /* ---- blockers ---- */
+  /* ---- blockers: in 3D, where the mats stay in reach. Focus asks for blocks in a panel over the mats, with the attackers and the creatures side by side. ---- */
+  if(mode==='full'){
   const block=structuredClone(v);rev+=1;block.revision=rev;block.state.phase='COMBAT_DECLARE_BLOCKERS';
   block.state.combat={attacks:[{attacker:theirs,defender:0,blockers:[],blocked:false}]};
   block.decision={id:`declare-blockers:${rev}`,kind:'blockers',mode:'many',title:'Declare blockers',min:0,max:2,exclusiveBy:'cardId',options:[bear,giant].map((cardId,index)=>({index,label:'Block',cardId,attackerId:theirs})),legalBlocks:[bear,giant].map(blocker=>({blocker,attackers:[theirs]}))};
@@ -225,6 +226,7 @@ try{
   for(let i=0;i<50 && !sent.some(s=>s.type==='check' && s.indices.length);i++)await page.waitForTimeout(20);
   eq(sent.filter(s=>s.type==='check').at(-1)?.indices,[0],w+'let go, the block is drafted and checked');
   eq(acts(sent).length,4,w+'and not sent');
+  }
   eq(errors,[],w+'no page errors');
   await context.close();
  }
@@ -243,5 +245,5 @@ try{
   ok(true,'held still, it opens the card to read');eq(await page.locator('.cm-hand-ghost').count(),0,'and nothing stays lifted');
   eq(errors,[],'touch: no page errors');await context.close();
  }
- console.log(`board-drag-drop: ${checks} checks passed -- in Focus and 3D an Equipment is dropped on a creature (and moved between two), a spell on its target or a player, a hand card along the hand, a battlefield card where you want it, attackers on a player and blockers on an attacker; each opens or drafts what it says, and no drop sends anything.`);
+ console.log(`board-drag-drop: ${checks} checks passed -- in Focus and 3D an Equipment is dropped on a creature (and moved between two), a spell on its target or a player, a hand card along the hand, a battlefield card where you want it, attackers on a player and, in 3D, blockers on an attacker; each opens or drafts what it says, and no drop sends anything.`);
 }finally{await close();}
