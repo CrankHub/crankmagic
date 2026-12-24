@@ -9,15 +9,18 @@ import {createState, addObject} from "../game/engine/state/index.mjs";
 import {projectFor} from "../game/engine/projection.mjs";
 import {attackers} from "../game/engine/rules/combat.mjs";
 import {tableDefinition} from "../game/engine/cards/definitions.mjs";
-import {factsFrom} from "../game/room/room.mjs";
+import {factsFrom, startRoom, openRoom} from "../game/room/room.mjs";
 import {scoredPilot} from "../game/engine/pilots/scored-pilot.mjs";
 import {walkerOf, loyaltyHelpOf, wipeAtOf} from "../game/engine/pilots/roles.mjs";
-import {walkerRead, watched, openRead, boardsRead, rememberPayoff} from "../game/engine/pilots/pressure.mjs";
+import {walkerRead, watched, openRead, boardsRead, rememberPayoff, PRESSURE_KINDS} from "../game/engine/pilots/pressure.mjs";
+import {memoryStorage} from "../game/engine/storage.mjs";
+import {replayMatch} from "../game/room/replay.mjs";
 import {ultimateClass} from "../tools/build-pilot-roles.mjs";
 
 let checks = 0;
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 const ok = (a, m) => {assert.ok(a, m); checks += 1;};
+const KINDS = Object.values(PRESSURE_KINDS);
 const cards = factsFrom((name) => tableDefinition(name));
 
 /* A table of four in seat 0's declare attackers step, on turn 17: everyone has had four turns. */
@@ -213,6 +216,22 @@ const at = (id, label = "Vindicate") => ({kind: "cast", objectId: 900, label, ho
   b.players.forEach((p, i) => {p.name = `Someone ${i}`; p.pilot = i % 2 ? "human" : "house"; p.persona = "vera"; p.level = "hard";});
   const read = (view) => [walkerRead(view, view.players[1].zones.Battlefield.cards[0], cards).worth, openRead(view, 1, cards), openRead(view, 2, cards), boardsRead(view, 0, () => 1)];
   eq(read(a), read(b), "a person's seat and an AI's read the same: nothing here is told which is which");
+}
+
+/* ---- The match keeps the policy, and a finished game's record says what was done ---- */
+{
+  const deck = (name, body) => ({commander: [name], cards: [...Array(38).fill("Forest"), ...Array(61).fill(body)]});
+  const pod = (extra = {}) => ({...extra, passEmpty: true, seats: ["rook", "vera", "dane"].map((persona, i) => ({seatId: `s${i}`, name: persona, pilot: "house", level: "normal", persona, ...deck("Ezuri, Renegade Leader", "Steel Leaf Champion")}))});
+  const storage = memoryStorage(), room = await startRoom({storage, cards: tableDefinition, matchId: "kept", seed: "kept", pod: pod({pilotPressure: true})});
+  const p = room.pressure, count = Object.values(p.totals).reduce((n, t) => n + Object.values(t).reduce((m, x) => m + x, 0), 0);
+  ok(room.status === "finished" && p.events.length > 0 && count >= p.events.length, "a played game keeps its pressure, every one counted");
+  ok(p.events.every((e) => KINDS.includes(e.kind) && Number.isInteger(e.turn) && /^s[0-2]$/.test(e.seat) && /^s[0-2]$/.test(e.target) && e.why.length < 160), "each with its kind, turn, seats and a short why");
+  eq(p.seats.map((s) => [s.seatId, s.persona, s.level, s.overrides.openBoard, s.overrides.walkerPressure]), [["s0", "rook", "normal", 0.9, 0.5], ["s1", "vera", "normal", 0, 0.8], ["s2", "dane", "normal", 0, 0.3]], "and each AI seat's persona, level and overrides as played");
+  const back = await openRoom({storage, cards: tableDefinition, matchId: "kept"});
+  eq(back.pressure, p, "read back from storage the same");
+  ok((await replayMatch({storage, cards: tableDefinition, matchId: "kept"})).same, "and the game replays the same");
+  const old = await startRoom({storage: memoryStorage(), cards: tableDefinition, matchId: "old", seed: "kept", pod: pod()});
+  eq(old.pressure, null, "a match launched before it has none");
 }
 
 console.log(`engine-pressure: ${checks} checks passed`);
