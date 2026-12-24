@@ -28,6 +28,10 @@
              the camera moves at every one of them: what a still, or a room's table, costs to move in this browser
    --frames  that many stills of a landscape's motion over --span milliseconds (4000), into <name>-frames/
    --resolution  the Graphics resolution kept on the device, 50 to 200 (percent of the screen's pixels; unset, the default)
+   --keep   key=value, as often as wanted: kept on the device before the board loads (ROB-675: a mat's kept rectangle,
+            cm-board-focus-box-v1={"l":0,"t":0,"r":0,"b":0})
+   --press  a selector, as often as wanted: each is clicked in turn once the board is drawn, before the picture
+            (ROB-675: [data-action=board-mat-max])
 
    The card pictures come from the network as they do in the app, so `pictures` can differ from run to run. Nothing here
    is a test: it asserts nothing. A machine without Playwright is an error here, not a skip. */
@@ -38,6 +42,8 @@ import {openBrowser, findPlaywright, serveRepo, WEB_HOST, ROOT} from "../tests/u
 
 const args = process.argv.slice(2), opt = (name, fallback = "") => {const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1] ?? fallback;};
 const OUT = opt("out") && path.resolve(opt("out")), VIEW = opt("view", "focus"), INDEX = Number(opt("index", "30")), TILT = opt("tilt"), CSS = opt("css");
+const all = (name) => args.flatMap((a, i) => (a === `--${name}` && args[i + 1] !== undefined ? [args[i + 1]] : []));
+const KEEP = all("keep").map((kv) => {const i = kv.indexOf("="); return [kv.slice(0, i), kv.slice(i + 1)];}), PRESS = all("press");
 const [W, H] = opt("size", "1920x1080").split("x").map(Number), NAME = opt("name", `${VIEW}-${W}x${H}`), DRAWERS = args.includes("--drawers");
 const BACKGROUND = opt("background"), CHROME = args.includes("--chrome"), STILL = args.includes("--still"), DRAG = args.includes("--drag"), MOTION = args.includes("--motion"), PERF = args.includes("--perf"), AT = Number(opt("at", "2.2")), FRAMES = Number(opt("frames", "0")), SPAN = Number(opt("span", "4000")), RESOLUTION = opt("resolution");
 if (!OUT || !["focus", "full"].includes(VIEW) || !W || !H) {console.error("usage: node tools/board-shots.mjs --out <dir> [--view focus|full] [--size WxH] [--index n] [--tilt n] [--css file] [--background id] [--chrome] [--motion] [--perf]"); process.exit(2);}
@@ -59,13 +65,14 @@ const table = {tableId: "boardshots01", phase: "playing", matchId: sample.matchI
   seats: sample.state.players.map((p) => ({seatId: p.playerId, name: p.name, kind: p.playerId === sample.seat ? "human" : "ai", you: p.playerId === sample.seat, occupied: true}))};
 
 const context = await browser.newContext({viewport: {width: W, height: H}, ...(MOTION ? {} : {reducedMotion: "reduce"}), serviceWorkers: "block"});
-await context.addInitScript(([view, tilt, background, draw, resolution]) => {
+await context.addInitScript(([view, tilt, background, draw, resolution, keep]) => {
   localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true");
+  for (const [k, v] of keep) localStorage.setItem(k, v);
   if (tilt) localStorage.setItem("cm-board-tilt-v5", tilt);
   if (background) localStorage.setItem("cm-stage-background", background);
   if (draw) localStorage.setItem("cm-stage-land-draw", draw);
   if (resolution) localStorage.setItem("cm-stage-resolution", resolution);
-}, [VIEW, TILT, BACKGROUND, STILL ? "still" : CHROME ? "" : "engine", RESOLUTION]);
+}, [VIEW, TILT, BACKGROUND, STILL ? "still" : CHROME ? "" : "engine", RESOLUTION, KEEP]);
 const page = await context.newPage();
 page.on("pageerror", (e) => console.error("PAGE ERROR", e.message));
 page.on("console", (m) => {if (m.type() === "error" && !/Failed to load resource|ERR_FAILED/.test(m.text())) console.error("CONSOLE", m.text().slice(0, 1500));});
@@ -83,6 +90,7 @@ if (CSS) await page.addStyleTag({content: readFileSync(CSS, "utf8")});
 await page.waitForTimeout(6000);   /* the card pictures, and the 3D table's first frames */
 await page.evaluate(() => dispatchEvent(new Event("resize")));
 await page.waitForTimeout(2500);
+for (const sel of PRESS) {await page.locator(sel).first().click(); await page.waitForTimeout(700);}
 /* A landscape: its speed first, with the motion running; then one moment held for the still. */
 const landOn = await page.evaluate(() => !!globalThis.CrankStage?.diagnostics?.().land);
 /* --perf with a room chosen times the page's own frames beside it: a room draws its table only when something changes. */
