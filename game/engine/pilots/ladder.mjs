@@ -14,10 +14,11 @@
  *   counter     the least a spell is worth stopping before it is countered (counters.mjs, 0 to 1), and how often one short of the top is
  *   hold        when it leaves mana up on its own turn: "never"; "leader", with a counterspell in hand and a seat clearly ahead; or
  *               "worry", for any instant answer when the table holds something worth answering (urgency.mjs, holdFor)
+ *   commander   what casting its commander adds to a plan, in mana spent
  */
 export const LADDER = Object.freeze({
-  easy: Object.freeze({floor: 2.5, ownTurn: 1, waits: false, save: 2, counter: null, hold: "never"}),
-  normal: Object.freeze({floor: 4, ownTurn: 0.25, waits: false, save: 3, counter: Object.freeze({least: 1, often: 1}), hold: "leader"}),
-  hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5, counter: Object.freeze({least: 0.5, often: 0.65}), hold: "worry"}),
+  easy: Object.freeze({floor: 2.5, ownTurn: 1, waits: false, save: 2, counter: null, hold: "never", commander: 3}),
+  normal: Object.freeze({floor: 4, ownTurn: 0.25, waits: false, save: 3, counter: Object.freeze({least: 1, often: 1}), hold: "leader", commander: 8}),
+  hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5, counter: Object.freeze({least: 0.5, often: 0.65}), hold: "worry", commander: 12}),
 });
 export const CHEAP = 0.6;

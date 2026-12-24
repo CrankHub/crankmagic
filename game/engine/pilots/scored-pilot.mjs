@@ -407,6 +407,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const main = inOwnMain(view, seat) && view.stackSize === 0, slow = L.ownTurn >= 1 || (L.ownTurn > 0 && roll(view, "own-turn")() < L.ownTurn);
     const verdict = (a) => {
       const r = readOffer(a, known);
+      if (givesUpCommander(view, a)) return false;
+      /* Cards are not worth a creature that is worth more than they are. */
+      if (r?.cls === "value" && sacrificed(view, a).some((c) => worth(c) > 3.5)) return false;
       if (!r) return windowFor(view, seat, a, known, tools).ok;
       if (!doesSomething(view, seat, a, known, tools).ok) return false;
       if (r.cls === "removal") {
@@ -424,6 +427,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     };
     return offered.filter((a) => a.kind !== "cast" || verdict(a));
   }
+  const sacrificed = (view, a) => {const list = [a.costChoice?.sacrifice ?? []].flat(); return list.length ? battlefield(view).filter((c) => list.includes(c.cardId)) : [];};
+  /* ITS OWN COMMANDER IS THE LAST THING IT GIVES UP (B4): never to a cost it has a choice about paying. */
+  const givesUpCommander = (view, a) => sacrificed(view, a).some((c) => c.commander && c.controller === seat);
   const boardWorth = (view, mine) => battlefield(view).filter((c) => (c.controller === seat) === mine && !isLand(c)).reduce((n, c) => n + worth(c), 0);
 
   /* A pump that changes a fight, or gets the last damage in. */
@@ -503,7 +509,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       if (c.value < L.counter.least) break;
       if (c.value < 1 && chance(seed, seat, view.turn, "counter", c.entry.stackId) >= L.counter.often) continue;
       const price = (a) => (Number.isFinite(manaValue(a.label)) ? manaValue(a.label) : 9) + 4 * spentOn(view, a) + (known(a.label)?.use?.counterAll ? 3 : 0);
-      const cheapest = c.offers.slice().sort((a, b) => price(a) - price(b) || a.objectId - b.objectId)[0];
+      const cheapest = c.offers.filter((a) => !givesUpCommander(view, a)).sort((a, b) => price(a) - price(b) || a.objectId - b.objectId)[0];
       if (cheapest) return cheapest;
     }
     return null;
@@ -613,10 +619,12 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     for (let mask = 1; mask < 1 << spells.length; mask += 1) {
       const set = spells.filter((_, i) => mask & (1 << i));
       const spent = set.reduce((n, s) => n + s.cost, 0);
-      if (spent > mana) continue;
+      /* Its commander comes before the mana it would keep up (B4). */
+      const leads = L !== null && set.some((s) => s.a.from === "command");
+      if (spent > mana + (leads ? held : 0)) continue;
       /* The largest first -- but a wipe before anything it would take. */
       const first = (behind ? set.find((s) => isWipe(s.a.label)) : null) ?? set[0];
-      plans.push({value: spent + W.aimed * set.reduce((n, s) => n + s.aim.value, 0) + U * W.urgency * set.reduce((n, s) => n + s.gain, 0) + set.reduce((n, s) => n + s.chain, 0), first: first.a,
+      plans.push({value: spent + W.aimed * set.reduce((n, s) => n + s.aim.value, 0) + U * W.urgency * set.reduce((n, s) => n + s.gain, 0) + set.reduce((n, s) => n + s.chain, 0) + (leads ? L.commander : 0), first: (leads ? set.find((s) => s.a.from === "command") : first).a,
         why: `cast ${set.map((s) => s.a.label).join(", ")}: spends ${spent} of ${mana}${set.some((s) => s.gain > 0) ? `, answers a threat (net ${set.reduce((n, s) => n + s.gain, 0).toFixed(1)})` : ""}${behind && set.some((s) => isWipe(s.a.label)) ? ", clears a board well ahead of its own" : set.some((s) => s.chain > 0) ? ", toward its engine" : ""}`});
     }
     /* The largest spell of the plan is cast first; the same first spell is one choice, at its best plan's score. */
@@ -711,6 +719,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     for (const a of abilityOffers(actions)) {
       const ability = abilityOf(a);
       if (!ability || !paysSomething(ability)) continue;
+      if (L && (givesUpCommander(view, a) || (ability.cost.some((k) => k.atom === "sacrifice" && k.self) && battlefield(view).some((c) => c.cardId === a.objectId && c.commander)))) continue;
       const aim = aimOf(view, a, threats);
       if ((a.targets ?? []).length && aim.on === 0) continue;
       const value = effectsWorth(view, ability, aim) - costWorth(view, ability, a);
@@ -1187,6 +1196,15 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       if (L && (id.startsWith("choose-targets:") || id.startsWith("trigger-targets:"))) {
         const aimed = laterAnswer(view, choice, id);
         if (aimed) return aimed;
+      }
+      /* What it sacrifices when it must: the least of its things, a token before a card and a land after a small creature, its commander
+         last of all; and what it keeps when the rest is sacrificed: the most of them, its commander first. */
+      const gives = id.startsWith("sacrifice:") || id.startsWith("unless-sacrifice:"), keeps = id.startsWith("sacrifice-keep:");
+      if (L && (gives || keeps) && !choice.budget && choice.exclusiveBy === undefined && !choice.capped && (choice.options ?? []).every((o) => o.cardId !== undefined)) {
+        const where = new Map(battlefield(view).map((c) => [c.cardId, c]));
+        const least = (o) => {const c = where.get(o.cardId); return (isLand(c) ? 3 : worth(c)) - (o.token ? 1.5 : 0) + (c?.commander ? 1000 : 0);};
+        const order = choice.options.map((o, i) => ({index: o.index ?? i, v: least(o)})).sort((a, b) => (keeps ? b.v - a.v : a.v - b.v) || a.index - b.index);
+        return {indices: order.slice(0, keeps ? choice.max ?? order.length : choice.min ?? 0).map((o) => o.index)};
       }
       /* A trigger's target, where its pressure has something to say of one it may take: that one. The rest is L0's. */
       if (D.any && id.startsWith("trigger-targets:")) {
