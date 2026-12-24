@@ -1920,7 +1920,13 @@ const manaTappers = (state, player, sourceId, selector, tapsSelf = true) => stat
  * Only a source that makes one mana at a time, unless `bundles` (`pooledTaps`): then a source's other outputs too -- a
  * two-mana rock's `C:2` -- each with the mana it makes, whole, in `outputs`.
  */
-export function tapUnits(state, player, offered = manaOffers(state, player), bundles = false) {
+export function tapUnits(state, player, offered = null, bundles = false) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an answer is taken (castTapPlans),
+     no question is open around it, and with lands that each make any color the whole battlefield was derived again for every
+     way each could be tapped: six to seventeen seconds a cast on a crowded board (ROB-688). */
+  return deriving(state, () => unitsAmong(state, offered ?? manaOffers(state, player), bundles));
+}
+function unitsAmong(state, offered, bundles) {
   const units = new Map();
   for (const offer of offered) {
     /* Nor a tap that asks which type its triggered mana adds (manaPickable): that pick is its tapper's, made when they tap it. */

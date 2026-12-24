@@ -25,14 +25,18 @@ await page.goto(`${base}/index.html#table?id=${TABLE}`);
 await page.locator("#cm-board [data-card-section]").first().waitFor({timeout:20000});
 await page.waitForTimeout(400);
 const rowOf=name=>page.evaluate(n=>{const el=[...document.querySelectorAll("#cm-board .cm-board-mat.is-you [data-arrange-card]")].find(e=>e.getAttribute("aria-label")?.startsWith(n)||e.textContent.includes(n));return el?.closest("[data-card-section]")?.dataset.cardSection.split(":")[1]||null;},name);
-/* a drag, as the browser makes it: dragstart on the card, then dragover and drop where it lands */
-const drag=(name,toRow,bare=false)=>page.evaluate(([n,row,bare])=>{
-  const card=[...document.querySelectorAll("#cm-board .cm-board-mat.is-you [data-arrange-card]")].find(e=>e.getAttribute("aria-label")?.startsWith(n)||e.textContent.includes(n)),dt=new DataTransfer();
-  card.dispatchEvent(new DragEvent("dragstart",{bubbles:true,dataTransfer:dt}));
-  const sec=document.querySelector(`#cm-board .cm-board-mat.is-you [data-card-section$=":${row}"]`),spot=bare?sec.closest("[data-zone=battlefield]"):sec,r=spot.getBoundingClientRect();
-  const at={bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+(bare?r.width-6:6),clientY:r.top+(bare?r.height-6:6)};
-  spot.dispatchEvent(new DragEvent("dragover",at));spot.dispatchEvent(new DragEvent("drop",at));
-},[name,toRow,bare]);
+/* A real drag with the mouse (ROB-689: every card is dragged by pointer now, not by the browser's own drag): from where the card is on
+   top, to the side of the first card of the row it goes to. */
+const drag=async(name,toRow)=>{
+  const at=await page.evaluate(([n,row])=>{
+    const card=[...document.querySelectorAll("#cm-board .cm-board-mat.is-you [data-arrange-card]")].find(e=>e.getAttribute("aria-label")?.startsWith(n)||e.textContent.includes(n));
+    const to=document.querySelector(`#cm-board .cm-board-mat.is-you [data-card-section$=":${row}"] [data-arrange-card]`);
+    const on=(el,xs)=>{const r=el.getBoundingClientRect();for(const x of xs)for(const y of [.5,.3,.7,.15,.85]){const p={x:r.x+r.width*x,y:r.y+r.height*y};if(el.contains(document.elementFromPoint(p.x,p.y)))return p;}return null;};
+    return {from:on(card,[.5,.3,.7,.1,.9]),to:on(to,[.08,.14])};
+  },[name,toRow]);
+  assert.ok(at.from&&at.to,`${name} and the ${toRow} row are both there to reach`);
+  await page.mouse.move(at.from.x,at.from.y);await page.mouse.down();await page.mouse.move(at.from.x+8,at.from.y+8,{steps:3});await page.mouse.move(at.to.x,at.to.y,{steps:8});await page.mouse.up();
+};
 ok(await rowOf("Thrummingbird")==="creatures"&&await rowOf("Everflowing Chalice")==="others","by default a creature stands in the first row and an artifact in the second");
 await drag("Thrummingbird","others");await page.waitForTimeout(250);
 ok(await rowOf("Thrummingbird")==="others","a creature dragged to the second row stays in it");

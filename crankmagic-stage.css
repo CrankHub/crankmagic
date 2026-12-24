@@ -336,7 +336,28 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 #matrix-v2 .cm-board .cm-mat.is-hand-drop-no{outline:3px dashed #e07a72;outline-offset:-3px}
 #matrix-v2 .cm-board .is-hand-drop-row{background:#a8dfbf33;outline:2px solid #a8dfbf;outline-offset:-2px}
 .cm-stage-fan .cm-bcard[data-card],.cm-board-hand-cards .cm-bcard[data-card]{touch-action:manipulation}
-.cm-bcard[data-arrange-card]{cursor:grab}.cm-bcard[data-arrange-card]:active{cursor:grabbing}.cm-bcard.cm-card-drop{outline:3px solid #a8dfbf;outline-offset:2px}
+.cm-bcard[data-arrange-card],.cm-attached>.cm-bcard,.cm-stage-fan .cm-bcard[data-card]{cursor:grab}.cm-bcard[data-arrange-card]:active{cursor:grabbing}
+/* ROB-689: while a card is held, what it can target is ringed and what it would act on is filled; a bar shows its place in a row or the hand; a dashed card shows where it would stand. */
+.cm-hand-ghost-tag[hidden]{display:none}
+.cm-hand-ghost:is([data-landing=target],[data-landing=attack],[data-landing=block],[data-landing=spot],[data-landing=row],[data-landing=hand])>:not(.cm-hand-ghost-tag){opacity:.55}
+.cm-hand-ghost:is([data-landing=target],[data-landing=attack],[data-landing=block],[data-landing=spot],[data-landing=row],[data-landing=hand]){background:#1c222780}
+.cm-bcard[data-arrange-card]{touch-action:manipulation}
+#matrix-v2 .cm-board .cm-bcard.is-drop-target{outline:3px dashed #a8dfbf;outline-offset:2px}
+#matrix-v2 .cm-board .is-drop-on{outline:4px solid #a8dfbf;outline-offset:2px;filter:brightness(1.15)}
+#matrix-v2 .cm-board .is-drop-before{box-shadow:-6px 0 0 #a8dfbf}
+#matrix-v2 .cm-board .is-drop-after{box-shadow:6px 0 0 #a8dfbf}
+#matrix-v2 .cm-board .cm-stage-fan-slot:is(.is-drop-before,.is-drop-after),#matrix-v2 .cm-board .cm-hand-slot:is(.is-drop-before,.is-drop-after){box-shadow:none}
+#matrix-v2 .cm-board .cm-stage-fan-slot.is-drop-before .cm-bcard,#matrix-v2 .cm-board .cm-hand-slot.is-drop-before .cm-bcard{box-shadow:-6px 0 0 #a8dfbf}
+#matrix-v2 .cm-board .cm-stage-fan-slot.is-drop-after .cm-bcard,#matrix-v2 .cm-board .cm-hand-slot.is-drop-after .cm-bcard{box-shadow:6px 0 0 #a8dfbf}
+/* A card that stands where the player put it: its middle at --fx, --fy of the battlefield, kept whole inside it. The layer covers the battlefield's cell and lets every press through but the cards'. */
+#matrix-v2 .cm-board .cm-board-placed[data-card-section]{grid-column:1;grid-row:1;position:relative;display:block;width:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;z-index:6}
+#matrix-v2 .cm-board .cm-board-placed>*{pointer-events:auto}
+#matrix-v2 .cm-board .cm-board-placed>.cm-placed,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{position:absolute;left:clamp(0px,calc(var(--fx)*100% - var(--bc)/2),calc(100% - var(--bc)));top:clamp(0px,calc(var(--fy)*100% - var(--bc)*var(--card-tall)/2),calc(100% - var(--bc)*var(--card-tall)));line-height:0}
+#matrix-v2 .cm-board .cm-board-placed>:is(.cm-placed,.cm-placed-reset):is(:hover,:focus-within){z-index:9;position:absolute}
+#matrix-v2 .cm-board .cm-placed>.cm-bcard,#matrix-v2 .cm-board .cm-placed>.cm-card-slot>.cm-bcard{margin:0}
+#matrix-v2 .cm-board .cm-placed .cm-bcard.is-tapped{transform:rotate(30deg)}
+#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{grid-column:1 / 2;grid-row:1 / 2;z-index:7;width:var(--bc);height:calc(var(--bc)*var(--card-tall));box-sizing:border-box;border:3px dashed #a8dfbf;border-radius:6px;background:#a8dfbf33;pointer-events:none}
+#matrix-v2 .cm-board .cm-board-placed>.cm-placed-reset{position:absolute;right:4px;bottom:4px;width:28px;height:28px;padding:0;border:1px solid var(--color-line-strong);border-radius:6px;background:var(--color-panel);color:var(--color-ink);font:700 17px/1 var(--font-body);cursor:pointer}
 
 .cm-stack-list{max-height:calc(var(--module-card-w)*1.4 + 24px);overflow-y:auto;scrollbar-width:thin}
 
@@ -2191,6 +2212,15 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks{max-width:92%}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-pt{z-index:4}
+/* The count a card turns on (ROB-690): its devotion symbols, how many now and how many it needs; bright once it has them. Beside it, in small print, whether it is a creature now. */
+#matrix-v2 .cm-board .cm-bcard .cm-bcard-marks>.cm-bcard-mark.is-gauge{display:flex;align-items:center;gap:3px;width:max-content}
+#matrix-v2 .cm-board .cm-bcard-mark.is-gauge .cm-mana{display:inline-flex;flex:none}
+#matrix-v2 .cm-board .cm-bcard-mark.is-gauge .cm-mana :is(img,svg){position:static;display:block;width:12px;height:12px;margin:0}
+#matrix-v2 .cm-board .cm-bcard-mark:is(.is-gauge,.is-kind){background:var(--table-ink)}
+#matrix-v2 .cm-board :is(.cm-stage-rail,.cm-board-decision) .cm-bcard-mark:is(.is-gauge,.is-kind){display:none}   /* a thumbnail beside the card's own words has no room for them */
+#matrix-v2 .cm-board .cm-bcard-mark.is-gauge.is-met{outline:1px solid #a8dfbf}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-kind{font-weight:500;font-size:calc(11px*var(--hud-scale,1));line-height:1.05;white-space:normal;width:fit-content}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-gauge{font-size:calc(13px*var(--hud-scale,1))}
 
 /* STATIC WORDS ARE SAID, NOT SHOWN (ROB-674). What crankmagic-board.js marks read-not-seen inside the board stays unseen
    whatever its own rule gives it (a hand's "No cards in hand" has 50px of padding). The hand's tab is a chevron and the

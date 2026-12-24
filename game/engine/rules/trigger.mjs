@@ -800,6 +800,10 @@ function tappedForMana(state, fields, condition, sourceId, controller) {
  * produced": one of what it made.
  */
 export function manaTriggered(state, event, picks = []) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving) -- asked at each source tapped (ROB-688). */
+  return deriving(state, () => manaMade(state, event, picks));
+}
+function manaMade(state, event, picks) {
   const fields = event?.data?.fields ?? {};
   const made = [], pending = [...picks];
   /* Its triggered mana abilities as they are after layer 6 (CR 613.1f): Ultima made an Elk by Oko adds no {C}. */
