@@ -544,6 +544,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          the softest seat (Linear ROB-211, Luke's playtest of 2026-10-28; pilots/provocation.mjs): new matches only, so one
          launched before replays with the targets it chose (room.mjs, `pilotProvocation`). */
       pilotProvocation: true,
+      /* Its AI seats play their personas' pressure -- planeswalkers attacked, a close ultimate answered -- and finish a second seat they
+         can kill (Linear ROB-687; pilots/pressure.mjs): new matches only, as the rest (room.mjs, `pilotPressure`). */
+      pilotPressure: true,
       /* A playtest table seats the card compiler's candidates, labeled (Rob's decision 2; card load step 5): new matches only,
          so one launched before replays with the cards it was dealt (room.mjs, `candidates`). */
       ...(record.playtest === true ? {candidates: true} : {})};

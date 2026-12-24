@@ -1160,6 +1160,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-hard-pilot` — `tests/engine-hard-pilot.mjs` (Hard: a preferred defender for each creature, and the blockers a trampler or a flyer needs held home; the reserve's weighted probability and the absorbing-defender model behind it)
 - `engine-salty-pilot` — `tests/engine-salty-pilot.mjs` (Normal Salty: actual multi-turn four-seat combat, public damage attribution, provocation and a lethal trample swing back)
 - `engine-threat` — `tests/engine-threat.mjs` (the threat table every difficulty reads: life, hitters, growth and ramp off the seat's view; Easy's rank, Normal's weighted mean; a person and an AI the same row; L1 attacks where threat × effect is highest; the floor under an attack that dies for nothing)
+- `engine-pressure` — `tests/engine-pressure.mjs` (the pressure a persona applies: planeswalkers attacked, an ultimate close at hand answered, engines and paid-off commanders removed, a wipe kept until behind, the leader and the open board leaned on, each off at 0; an ultimate read off the card; a second seat killed when it can be; the game record's pressure block)
 - `engine-pilot-picks` — `tests/engine-pilot-picks.mjs` (the AI seats take what an "up to" or a search is for: the lands of the colors they lack, proliferate's good counters, their own side; old matches answered as before)
 - `engine-interaction-census` — `tests/engine-interaction-census.mjs`
 - `engine-ingest` — `tests/engine-ingest.mjs`
