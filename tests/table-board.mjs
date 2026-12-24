@@ -386,7 +386,9 @@ try {
   await utility(active.page,"board-history");
   await active.page.click("#cm-board-history .cm-history-filter");
   ok(await active.page.locator("#cm-board-history").count() === 1, "a press inside History ▾ (its filter) keeps it open");
-  await active.page.locator(".cm-board-mat").click({position: {x: 3, y: 3}});
+  /* The same point, 3px inside the mat's corner, pressed by the mouse itself: since ROB-675 a corner handle of Focus's mat lies over it, which a locator's click
+     waits forever to get past. A press there closes History as a press anywhere else does. */
+  {const at = await active.page.locator(".cm-board-mat").boundingBox(); await active.page.mouse.click(at.x + 3, at.y + 3);}
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
   ok(true, "a press outside it, on the mat, closes it");
   await utility(active.page,"board-history");

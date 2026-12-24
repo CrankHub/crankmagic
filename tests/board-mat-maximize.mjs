@@ -239,6 +239,33 @@ try{
   eq(await kept(page,LIFE),null,'3D: maximize kept nothing about the life list');
   eq(errors,[],'3D: no browser errors');await context.close();
  }
+ /* ================================================================== 3D in a low window: the turn box, and the drawers */
+ {
+  const {page,context,errors,settle}=await open(v,{mode:'full',width:1280,height:720});
+  await press(page,settle);await settle(400);
+  /* the cards of the board that the turn box lies over */
+  const under=()=>page.evaluate(()=>{const cap=document.querySelector('#cm-board .cm-stage-caption').getBoundingClientRect();
+   return [...document.querySelectorAll('#cm-board .cm-stage-front .cm-bcard')].filter(el=>{const r=el.getBoundingClientRect();return r.width && r.left<cap.right && r.right>cap.left && r.top<cap.bottom && r.bottom>cap.top;}).length;});
+  const f1=await rect(page,FRONT);
+  eq(await under(),0,'3D maximized at 1280 by 720, the life list shut: the turn box lies over no card');
+  await page.locator('#cm-board [data-action="board-life-toggle"]').click();await settle(450);
+  eq((await life(page)).open,'true','the life list opens');
+  eq(await under(),0,'and lies over no card: the board gives up its far left corner to it');
+  const f2=await rect(page,FRONT);
+  ok(f2.x>f1.x+20,`the board starts further right while the list is open (${f2.x} against ${f1.x})`);near(f2.r,f1.r,1.5,'and ends where it did');
+  ok(f2.w>f1.w*.6,`and keeps most of its width (${f2.w} of ${f1.w})`);await shot(page,'max-3d-life');
+  await page.locator('#cm-board [data-action="board-life-toggle"]').click();await settle(450);
+  {const f3=await rect(page,FRONT);for(const k of ['x','w'])near(f3[k],f1[k],1.5,`the list shut again: the board's ${k} is back`);}
+  /* a drawer lies over 3D's board: the button keeps clear of it and its tab */
+  await page.locator('.cm-stage-handle[data-action=board-stage-side]').click();await settle(400);
+  let b=await button(page);const stack=await page.evaluate(()=>document.querySelector('#cm-stack-drawer.is-open')?.getBoundingClientRect().left ?? null);
+  ok(stack!==null,'the Stack drawer is open');ok(b.hit,'the Stack drawer open: a mouse still presses the button');ok(b.x+b.w<=stack,`and it stands left of the drawer (${b.x+b.w} against ${stack})`);
+  await page.locator('.cm-stage-handle[data-action=board-stage-rail]').click();await settle(400);
+  b=await button(page);ok(b.hit,'both drawers open: a mouse still presses the button');await shot(page,'max-3d-drawers');
+  await press(page,settle);await settle(400);
+  eq([(await button(page)).pressed,(await bounds(page)).rear],['false',3,],'and pressed there it restores the board');
+  eq(errors,[],'3D in a low window: no browser errors');await context.close();
+ }
  /* ================================================================== a phone has no such button */
  {
   const {page,context,errors}=await open(v,{width:390,height:844,phone:true});

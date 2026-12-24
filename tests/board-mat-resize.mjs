@@ -175,6 +175,16 @@ try{
    near(edge.includes('w')?h.x:edge.includes('e')?h.x:r0.x+r0.w/2,edge.includes('w')?r0.x:edge.includes('e')?r0.r:r0.x+r0.w/2,2,`${edge}: the handle lies on the mat's edge, across`);
    near(edge.includes('n')?h.y:edge.includes('s')?h.y:r0.y+r0.h/2,edge.includes('n')?r0.y:edge.includes('s')?r0.b:r0.y+r0.h/2,2,`${edge}: and down`);
   }
+  /* ---- and 20px inside each edge a mouse presses the mat, not a handle ---- */
+  for(const [name,x,y] of [['top',r0.x+r0.w/2,r0.y+20],['right',r0.r-20,r0.y+r0.h/2],['foot',r0.x+r0.w/2,r0.b-20],['left',r0.x+20,r0.y+r0.h/2],['top left corner',r0.x+20,r0.y+20],['foot right corner',r0.r-20,r0.b-20]]){
+   const hit=await page.evaluate(([x,y])=>{const el=document.elementFromPoint(x,y);return {handle:!!el?.closest?.('.cm-mat-handle'),mat:!!el?.closest?.('.cm-stage-big .cm-mat')};},[x,y]);
+   eq([hit.handle,hit.mat],[false,true],`20px inside the mat's ${name}, a mouse presses the mat and what lies on it`);
+  }
+  /* ---- a press on a handle is a press like any other: what was open over the board shuts, and the mat stays ---- */
+  await page.locator('[data-action="board-camera"]').click();await page.locator('#cm-board .cm-stage-camera').waitFor();
+  {const h=await handle(page,'nw');await page.mouse.click(h.x,h.y);await settle(200);}
+  eq(await page.locator('#cm-board .cm-stage-camera').count(),0,"a press on a handle shuts Camera's menu, as a press anywhere outside it does");
+  {const r=await rect(page);near(r.w,r0.w,1,'and a press with no travel leaves the mat as wide');near(r.h,r0.h,1,'and as tall');eq(await kept(page,'cm-board-focus-box-v1'),null,'with nothing kept');}
   /* ---- each moves its own edges, the pointer's travel, and no other ---- */
   for(const edge of EDGES){
    await fitted(page);const a=await rect(page),h=await handle(page,edge);

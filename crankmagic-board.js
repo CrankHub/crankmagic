@@ -444,7 +444,7 @@ globalThis.CrankBoard = Object.seal({
      were); the life list is shut while it lasts, without the kept choice being written (`maxLifeOpen` opens it for now). A change of view ends it. */
   const FOCUS_BOX_KEY = "cm-board-focus-box-v1", MAT_SIDE_KEY = "cm-board-mat-side-v1", MAT_EDGES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   let focusBox = (() => {try {const b = JSON.parse(stored(FOCUS_BOX_KEY) || "null"); return b && ["l", "t", "r", "b"].every((k) => Number.isFinite(b[k]) && b[k] >= 0 && b[k] < 1) ? {l: b.l, t: b.t, r: b.r, b: b.b} : null;} catch {return null;}})();
-  let matMax = false, maxLifeOpen = false, maxCamera = null;
+  let matMax = false, maxLifeOpen = false, maxCamera = null, stageClear = {left: 0, right: 0};   /* stageClear: what the open drawers cover of the stage, from each side */
   /* THE DIVIDER BESIDE THE PILES AND HISTORY (ROB-675; Rob, 2026-12-21: "as I stretch the mat width, I want to be able to resize the divider between the right side
      of the 4 stacks in the history pane and the left side of the battlefield and lands"). In Focus the selected mat's two pile columns are a card wide each and the
      History spans them. `matSide` is that side's width as a fraction of the mat's, kept on this device: nothing kept is the two cards it always was, the most is half
@@ -2203,6 +2203,13 @@ globalThis.CrankBoard = Object.seal({
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
     if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
+    /* One mat maximized in 3D runs up to where the turn box is. Where the box reaches down past the board's far edge (its life list opened, or a low window), the
+       board gives up its left as far as the box's right, as Focus's mat stands beside it: nothing on the board lies under the box. */
+    stageClear = {left: drawerL + 40, right: covered + 40};   /* a drawer, open or shut, and its tab */
+    if (!flat && opts.solo && stageGeom?.front?.quad) {
+      const cap = region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect(), at = region.getBoundingClientRect(), q = stageGeom.front.quad, per = (q[2] - q[0]) / stageGeom.front.width;
+      if (cap?.height && per > 0 && cap.bottom - at.top + 6 > q[1] && cap.right - at.left + 8 > q[0]) {opts.soloLeft = (cap.right - at.left + 8 - q[0]) / per; stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || stageGeom;}
+    }
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
     const length = host.querySelector("[data-stage-length]");
@@ -2217,7 +2224,8 @@ globalThis.CrankBoard = Object.seal({
       button.hidden = !q;
       if (q) {
         const w = button.offsetWidth, h = button.offsetHeight;
-        button.style.left = `${Math.round(Math.max(0, Math.min(region.clientWidth - w, q[2] - w - (stageGeom.flat ? 2 : 16))))}px`;
+        /* ...and never under a drawer that is open, nor its tab: 3D's board runs on under both */
+        button.style.left = `${Math.round(Math.max(stageClear.left + 4, Math.min(region.clientWidth - stageClear.right - w - 4, q[2] - w - (stageGeom.flat ? 2 : 16))))}px`;
         button.style.top = `${Math.round(Math.max(0, q[3] - h - 3))}px`;
       }
     }
@@ -5287,7 +5295,7 @@ globalThis.CrankBoard = Object.seal({
      overlays keep their own gestures. Every motion moves the one camera (CrankStage.geometry), so the cards stay on the
      table. */
   const HOLD_MS = 200;
-  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, input, select, textarea";
+  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, .cm-mat-handle, input, select, textarea";
   let lastPress = null, hold = null, zoomKeep = null;
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
@@ -5425,14 +5433,15 @@ globalThis.CrankBoard = Object.seal({
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* FOCUS'S MAT BY A CORNER OR A SIDE (ROB-675): the handle's own edge, or two edges, follow the pointer and the opposite ones stay. The pointer's travel on the
-     screen is divided by the stage's zoom, since the room is measured before it. In the capture phase and stopped there: the reach drag also listens in capture, and
-     Ctrl + press on a handle would start it. Kept when let go; a double click gives the fitted size back. */
+     screen is divided by the stage's zoom, since the room is measured before it. The press is not stopped: to everything else that listens for one it is a press
+     like any other (History, Camera's menu and a card's menu shut on it), and the board's own drags pass a handle by (OVERLAYS). Kept when let go; a double click
+     gives the fitted size back. */
   document.addEventListener("pointerdown", (event) => {
     const handle = event.target.closest?.("#cm-board .cm-mat-handle");
     if (!handle) {if (event.target.closest?.("#cm-board")) document.body.classList.add("cm-pointer-held"); return;}   /* any other press: the handles stand aside until it is let go, so a card dropped at the mat's edge lands on the mat */
     if (event.button !== 0 || !view || mode !== "focus") return;
     const from = matInsets(); if (!from) return;
-    event.preventDefault(); event.stopImmediatePropagation();
+    event.preventDefault();
     const region = handle.closest(".cm-stage-region"), edge = handle.dataset.edge, z = stageGeom.sx || 1, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     let moved = false;
     region.classList.add("is-resizing");

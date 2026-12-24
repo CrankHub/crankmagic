@@ -3,7 +3,8 @@
 a kept rectangle the layout honors and holds to its room, a smallest mat that still reads, cards sized from the 16:9
 inside a mat drawn out, handles that move their own edge the pointer's travel at any zoom and stand aside for a card,
 a divider that stops at half the mat and is kept, and a maximized mat that is the only one drawn, at 100%, with
-nothing of its own kept and every row of the life list in a mouse's reach. tests/board-mat-resize.mjs and
+nothing of its own kept, every row of the life list in a mouse's reach, no card under that list and its button under
+no drawer. tests/board-mat-resize.mjs and
 tests/board-mat-maximize.mjs catch each.
 
 Browser suites: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree:
@@ -72,6 +73,15 @@ BREAKS = [
     ("a handle left in the way of a card let go at the mat's edge", 'crankmagic-stage.css',
      'body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}',
      'body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{}'),
+    ('a press on a handle kept from everything else that listens for one', 'crankmagic-board.js',
+     'const region = handle.closest(".cm-stage-region"), edge = handle.dataset.edge,',
+     'event.stopImmediatePropagation(); const region = handle.closest(".cm-stage-region"), edge = handle.dataset.edge,'),
+    ("3D's maximized board left under the open life list", 'crankmagic-board.js',
+     'if (cap?.height && per > 0 && cap.bottom',
+     'if (false && cap?.height && per > 0 && cap.bottom'),
+    ('the maximize button left under a drawer that is open', 'crankmagic-board.js',
+     'Math.min(region.clientWidth - stageClear.right - w - 4, ',
+     'Math.min(region.clientWidth - w, '),
     ('the piles and History let past half the mat', 'crankmagic-board.js',
      'most: Math.max(base, width / 2)};',
      'most: Math.max(base, width)};'),

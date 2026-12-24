@@ -42,7 +42,7 @@
   const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:96,side:12,edge:22,foot:18});
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
-  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, solo = false} = {}) {
+  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, solo = false, soloLeft = 0} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
     const base=h*.88, sx=.902*clamp(zoom,60,200)/100, sy=sx*Math.cos(angle);
@@ -88,8 +88,9 @@
     const rear=Array.from({length:seats},(_,i)=>surface({x:margin+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
     /* MAXIMIZED (ROB-675; Rob, 2026-12-21: "put the borders of my selected map filling the screen ... This should just be a zoom in state"): `solo` gives the
        board looked at the whole surface, from where the other players' boards began to the foot. The camera, the plane and a landscape's stream are where they were;
-       the board calls with no other seats, so nothing else is laid out. */
-    const frontY=solo?rearY:rearY+rearH+22+stream,front=surface({x:margin,y:frontY,width:w-margin*2,height:planeHeight-frontY-18});
+       the board calls with no other seats, so nothing else is laid out. `soloLeft` takes that much off its left, for the turn box where its life list is open
+       over the far corner; never more than four tenths of the board. */
+    const frontY=solo?rearY:rearY+rearH+22+stream,frontIn=solo?clamp(Number(soloLeft)||0,0,(w-margin*2)*.4):0,front=surface({x:margin+frontIn,y:frontY,width:w-margin*2-frontIn,height:planeHeight-frontY-18});
     const streamY=rearY+rearH+11+stream/2;
     /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
        the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
