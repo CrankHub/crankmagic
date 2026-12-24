@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 766 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 767 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1388,6 +1388,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-encore` — `tests/engine-encore.mjs`
 - `engine-attack-restrictions` — `tests/engine-attack-restrictions.mjs`
 - `engine-derive-once` — `tests/engine-derive-once.mjs`
+- `engine-funding-derived-once` — `tests/engine-funding-derived-once.mjs` (what to tap for a cast, an ability or an "unless you pay", what a selector matches and what may be kept, each worked out once on a crowded board: Chromatic Lantern and lands against Sting and fifty Goblins, the derivations counted, not timed; the same ways and the same game after as with the memo off (ROB-688))
 - `engine-modal-triggers` — `tests/engine-modal-triggers.mjs`
 - `engine-exile-until` — `tests/engine-exile-until.mjs`
 - `engine-mdfc` — `tests/engine-mdfc.mjs`
