@@ -20,7 +20,7 @@
  *   competitiveness  -2 .. +2: how hard it pushes tempo and the win.
  *
  * WHAT A PERSONA MAY OVERRIDE, and nothing else (`OVERRIDE_LIMITS`): the saltiness cap, the reserve's risk appetite, a
- * grudge and a group-hug term on whom it goes at, its chance's temperature, and how it answers politics. It never changes
+ * grudge and a group-hug term on whom it goes at, its chance's temperature, how it answers politics, and the six pressure dials. It never changes
  * what it is told (information) and never weighs a person differently from an AI (person bias): the validator refuses a
  * persona that names either, and a persona cannot make Easy compute like Hard (temperature moves by one at most).
  */
@@ -51,36 +51,69 @@ export const OVERRIDE_LIMITS = Object.freeze({
   groupHug: Object.freeze({min: 0, max: 1}),           // how far it keeps off a seat the table is already hitting
   temperatureDelta: Object.freeze({min: -1, max: 1}),  // added to its level's temperature
   politics: Object.freeze(["join", "neutral", "avoid"]),
+  /* The pressure a seasoned table applies (pressure.mjs; ROB-687), each off at 0. */
+  walkerPressure: Object.freeze({min: 0, max: 1}),     // attacks planeswalkers
+  ultimateWatch: Object.freeze({min: 0, max: 1}),      // answers a planeswalker close to its ultimate; under 0.25, a game-ending one only
+  engineFocus: Object.freeze({min: 0, max: 1}),        // aims removal at engines and commanders that have paid off
+  wipeBehind: Object.freeze({min: 0, max: 1}),         // casts a wipe when well behind on the board, and keeps it otherwise
+  leaderFocus: Object.freeze({min: 0, max: 1}),        // leans toward the seat clearly ahead
+  openBoard: Object.freeze({min: 0, max: 1}),          // attacks a seat with nothing back to block
 });
+
+/* The pressure dials among them, in the order the pilots read them (pressure.mjs, DIAL_KEYS). */
+export const PRESSURE = Object.freeze(["walkerPressure", "ultimateWatch", "engineFocus", "wipeBehind", "leaderFocus", "openBoard"]);
 
 export const PERSONAS = Object.freeze([
   Object.freeze({
     schema: PERSONA_SCHEMA, id: "sable", name: "Sable", sex: "female", avatar: "assets/personas/sable.svg",
     blurb: "Plays the table like a grudge. Salty, relentless, remembers who hit her last.",
     disposition: Object.freeze({saltiness: 3, friendliness: -2, competitiveness: 2}),
-    overrides: Object.freeze({saltCap: 4, grudge: 0.5, risk: -0.1, politics: "join"}),
+    overrides: Object.freeze({saltCap: 4, grudge: 0.5, risk: -0.1, politics: "join", walkerPressure: 0.3, ultimateWatch: 0.3}),
     deckCriteria: Object.freeze({saltiness: 4, competitiveness: 4, speed: 3, playStyle: "Control"}),
   }),
   Object.freeze({
     schema: PERSONA_SCHEMA, id: "benny", name: "Benny", sex: "male", avatar: "assets/personas/benny.svg",
     blurb: "Everyone gets a card and a hug. Hits only what has to be stopped.",
     disposition: Object.freeze({saltiness: -2, friendliness: 2, competitiveness: -1}),
-    overrides: Object.freeze({saltCap: -2, groupHug: 0.8, risk: 0.1, politics: "avoid"}),
+    overrides: Object.freeze({saltCap: -2, groupHug: 0.8, risk: 0.1, politics: "avoid", ultimateWatch: 0.2}),
     deckCriteria: Object.freeze({saltiness: 1, competitiveness: 2, speed: 2, playStyle: "Group Hug"}),
   }),
   Object.freeze({
     schema: PERSONA_SCHEMA, id: "marcus", name: "Marcus", sex: "male", avatar: "assets/personas/marcus.svg",
     blurb: "Plays to win, plays tight, plays the clock. Fair, never friendly.",
     disposition: Object.freeze({saltiness: 1, friendliness: 0, competitiveness: 2}),
-    overrides: Object.freeze({saltCap: 1, risk: -0.15, politics: "neutral"}),
+    overrides: Object.freeze({saltCap: 1, risk: -0.15, politics: "neutral", walkerPressure: 0.3, ultimateWatch: 0.3}),
     deckCriteria: Object.freeze({saltiness: 3, competitiveness: 5, speed: 4, playStyle: "Combo"}),
   }),
   Object.freeze({
     schema: PERSONA_SCHEMA, id: "june", name: "June", sex: "female", avatar: "assets/personas/june.svg",
     blurb: "Here for the fun line. Takes the cool play over the best one.",
     disposition: Object.freeze({saltiness: -1, friendliness: 1, competitiveness: -1}),
-    overrides: Object.freeze({saltCap: -1, temperatureDelta: 1, groupHug: 0.3, politics: "neutral"}),
+    overrides: Object.freeze({saltCap: -1, temperatureDelta: 1, groupHug: 0.3, politics: "neutral", walkerPressure: 0.3, ultimateWatch: 0.3}),
     deckCriteria: Object.freeze({saltiness: 2, competitiveness: 2, speed: 2, playStyle: "Tribal"}),
+  }),
+  /* THE PRESSURE-TEST PERSONAS (Rob, 2026-12-23, ROB-687): each applies one kind of pressure a deck should meet before it is called
+     tuned. They press the board; none locks anyone out, so no saltCap is above 1. */
+  Object.freeze({
+    schema: PERSONA_SCHEMA, id: "vera", name: "Vera", sex: "female", avatar: "assets/personas/vera.svg",
+    blurb: "Goes after the thing that wins the game for you, before it does.",
+    disposition: Object.freeze({saltiness: 0, friendliness: -1, competitiveness: 1}),
+    overrides: Object.freeze({saltCap: 1, politics: "neutral", walkerPressure: 0.8, ultimateWatch: 1, engineFocus: 0.8, leaderFocus: 0.3}),
+    deckCriteria: Object.freeze({saltiness: 3, competitiveness: 4, speed: 3, playStyle: "Combo"}),
+  }),
+  Object.freeze({
+    schema: PERSONA_SCHEMA, id: "dane", name: "Dane", sex: "male", avatar: "assets/personas/dane.svg",
+    blurb: "Polices the table. Whoever is ahead hears about it.",
+    disposition: Object.freeze({saltiness: 0, friendliness: 0, competitiveness: 1}),
+    overrides: Object.freeze({saltCap: 1, politics: "join", leaderFocus: 0.8, wipeBehind: 0.8, engineFocus: 0.5, walkerPressure: 0.3, ultimateWatch: 0.8}),
+    deckCriteria: Object.freeze({saltiness: 3, competitiveness: 3, speed: 3, playStyle: "Control"}),
+  }),
+  Object.freeze({
+    schema: PERSONA_SCHEMA, id: "rook", name: "Rook", sex: "male", avatar: "assets/personas/rook.svg",
+    blurb: "Hits whoever left the door open.",
+    disposition: Object.freeze({saltiness: 1, friendliness: -1, competitiveness: 1}),
+    overrides: Object.freeze({saltCap: 1, risk: 0.15, politics: "neutral", openBoard: 0.9, walkerPressure: 0.5, ultimateWatch: 0.8, leaderFocus: 0.3}),
+    deckCriteria: Object.freeze({saltiness: 3, competitiveness: 4, speed: 4, playStyle: "Aggro"}),
   }),
 ]);
 
@@ -121,6 +154,7 @@ export function dispositionFor(levelId, personaId = null) {
     groupHug: within(o.groupHug, OVERRIDE_LIMITS.groupHug, 0),
     temperatureDelta: within(o.temperatureDelta, OVERRIDE_LIMITS.temperatureDelta, 0),
     politics: OVERRIDE_LIMITS.politics.includes(o.politics) ? o.politics : "neutral",
+    ...Object.fromEntries(PRESSURE.map((k) => [k, within(o[k], OVERRIDE_LIMITS[k], 0)])),
     dials: p ? {...p.disposition} : null,
   };
 }
