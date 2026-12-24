@@ -8,8 +8,9 @@
  * could be tapped -- fifteen lands of any color under a Chromatic Lantern -- and Sting's "as long as it's blocking or blocked
  * by a Goblin or Orc" has each of those derivations look over the whole battlefield. The triggered mana abilities were read
  * the same way at each source tapped (rules/trigger.mjs, manaTriggered), and so was what could pay for "unless you pay {2}" as
- * an effect resolves (rules/mana.mjs, plainSources): seventeen seconds, once. Each is now one question, every object derived once
- * in it (rules/layers.mjs, deriving).
+ * an effect resolves (rules/mana.mjs, plainSources): seventeen seconds, once. So was what a trigger may target as its
+ * targets are chosen (script/bind.mjs, targetCandidates): eight seconds. Each is now one question, every object derived once in it
+ * (rules/layers.mjs, deriving).
  *
  * The board is that one's shape, built from its cards: the Lantern and lands on one side, Sting and a crowd of Goblins on the
  * other. The work is counted, not timed, so a slow machine does not fail it. And the answers are the same with the memo off,
@@ -19,6 +20,7 @@ import assert from "node:assert/strict";
 import {legalActions, applyAction, castTapPlans, tapUnits} from "../game/engine/rules/actions.mjs";
 import {awaitingChoice, resolveAwaiting} from "../game/engine/rules/turn.mjs";
 import {canPayGeneric, paymentUnits} from "../game/engine/rules/mana.mjs";
+import {targetCandidates, targetChoices} from "../game/engine/script/bind.mjs";
 import {deriveMemo} from "../game/engine/rules/layers.mjs";
 import {hashState} from "../game/engine/journal.mjs";
 import {runScenario} from "../game/engine/cards/scenario.mjs";
@@ -75,6 +77,15 @@ const proliferate = (s) => legalActions(s, 0).find((a) => a.kind === "activate" 
   }
   eq([canPayGeneric(s, 0, 2), canPayGeneric(s, 1, 2)], [true, false], "the lands pay it, the Goblins cannot");
 }
+const CREATURE = {what: "permanent", types: ["Creature"], target: true}, AIM = {controller: 0, source: null};
+{
+  /* What may be targeted, as a trigger's targets are: every creature there. */
+  const s = board(12, 50), size = s.zones.battlefield.length;
+  const one = work(() => targetCandidates(s, CREATURE, AIM)), ways = work(() => targetChoices(s, [CREATURE], AIM));
+  ok(one <= 4 * size, `what one target may be: ${one} derivations on a board of ${size}, no more than four each`);
+  ok(ways <= 4 * size, `the ways to choose it: ${ways} derivations, no more than four each`);
+  eq(targetChoices(s, [CREATURE], AIM).length, 50, "each Goblin a way to choose it");
+}
 {
   /* The same answers as without the memo, on a smaller board: without it the work is what it was. */
   const both = (read) => [read(board(4, 4)), without(() => read(board(4, 4)))];
@@ -85,6 +96,8 @@ const proliferate = (s) => legalActions(s, 0).find((a) => a.kind === "activate" 
   eq(sources, sourcesBefore, "the same sources, each making the same mana");
   const [units, unitsBefore] = both((s) => paymentUnits(s, 0));
   eq([units, units.length > 4], [unitsBefore, true], "the same sources to pay {2} with");
+  const [aims, aimsBefore] = both((s) => targetChoices(s, [CREATURE, CREATURE], AIM));
+  eq([aims, aims.length], [aimsBefore, 16], "the same ways to choose two targets, in the same order");
   const [after, afterBefore] = both((s) => { applyAction(s, 0, cast(s)); resolveAwaiting(s, [ways.length - 1]); return hashState(s); });
   eq(after, afterBefore, "the cast taken the last way: the same game after");
   const [used, usedBefore] = both((s) => { applyAction(s, 0, proliferate(s)); if (s.awaiting?.kind === "choose-cost") resolveAwaiting(s, [0]); return hashState(s); });

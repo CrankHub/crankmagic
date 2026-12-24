@@ -17,4 +17,7 @@ BREAKS = [
     ('what pays "unless you pay", derived afresh', 'game/engine/rules/mana.mjs',
      'deriving(state, () => plainAmong(state, player))',
      'plainAmong(state, player)'),
+    ('what one target may be, derived afresh', 'game/engine/script/bind.mjs',
+     'return deriving(state, () => candidatesAmong(state, spec, context));',
+     'return candidatesAmong(state, spec, context);'),
 ]

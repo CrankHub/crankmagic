@@ -50,7 +50,7 @@
  */
 
 import {compileSelector, selectMatching, creatureTypesOf, shareCreatureType} from "./filter.mjs";
-import {powerOf, toughnessOf, controllerOf, typesOf} from "../rules/layers.mjs";
+import {powerOf, toughnessOf, controllerOf, typesOf, deriving} from "../rules/layers.mjs";
 import {namesChosen, withChosen, namesChosenColor, withChosenColor, namesChosenName, withChosenName} from "./chosen.mjs";
 import {valueCostOf, shownName, xOnStack} from "../state/index.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
@@ -165,6 +165,11 @@ function relatedLegal(state, spec, chosen, candidate) {
 
 /** Every legal choice for one target, as `{kind, id}`: in the selectors' order, each in its stable order. */
 export function targetCandidates(state, spec, context) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as a trigger's targets are taken,
+     no question is open around it, and what may be targeted read the whole board again at each candidate (ROB-688). */
+  return deriving(state, () => candidatesAmong(state, spec, context));
+}
+function candidatesAmong(state, spec, context) {
   const found = [];
   const others = otherThan(spec, context?.chosenTargets);
   for (const selector of targetAlternatives(spec)) {
