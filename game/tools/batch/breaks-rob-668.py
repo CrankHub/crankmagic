@@ -20,9 +20,9 @@ BREAKS = [
     ('the table exports a game still being played', TABLE,
      '      if (game.status !== "finished") throw new TableError(409, "A game is exported once it is over.");\n', ''),
     ('the export carries no journal', TABLE,
-     'tape: await store.readTape(), journal: await store.readJournal()};', 'tape: await store.readTape(), journal: []};'),
+     'tape: await store.readTape(), journal: await store.readJournal(), ...(pressure ? {pressure} : {})};', 'tape: await store.readTape(), journal: [], ...(pressure ? {pressure} : {})};'),
     ('the export carries no tape', TABLE,
-     'tape: await store.readTape(), journal: await store.readJournal()};', 'tape: [], journal: await store.readJournal()};'),
+     'tape: await store.readTape(), journal: await store.readJournal(), ...(pressure ? {pressure} : {})};', 'tape: [], journal: await store.readJournal(), ...(pressure ? {pressure} : {})};'),
     ('the room takes the admin flag from anyone', ROOM,
      '{admin: who.admin})});', '{admin: true})});'),
     # The Worker's route.

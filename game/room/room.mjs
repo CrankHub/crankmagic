@@ -544,11 +544,15 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
+/* How many pressure decisions a game's record keeps in full; the totals count them all. */
+const PRESSURE_KEPT = 400;
+
 function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity, candidates = () => null) {
   const store = createMatchStore(storage, matchId);
   const ROOM_KEY = `room/${matchId}`;
   const LAND_KEY = `room/${matchId}/land-back`;
   const PLAY_KEY = `room/${matchId}/last-play`;
+  const PRESSURE_KEY = `room/${matchId}/pressure`;
   const STEP_KEY = `room/${matchId}/step-back`;
   const ANSWER_KEY = `room/${matchId}/answer-back`;
   /* The cards this match plays: `cards`, and for a pod that says `candidates`, a candidate where `cards` has none, marked. */
@@ -677,12 +681,28 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   let pilotProvocation = false;
   /* And whether they play their personas' pressure and finish a second seat they can kill (`pilotPressure`; ROB-687). */
   let pilotPressure = false;
-  /* What each permanent's own abilities have done so far, counted off public events (pressure.mjs, `rememberPayoff`). */
-  let pilotPayoffs = {};
+  /* What each permanent's own abilities have done so far, counted off public events (pressure.mjs, `rememberPayoff`); and the pressure
+     the AI seats applied, one line a decision, for the finished game's record: the first PRESSURE_KEPT in full, every one in the totals.
+     The lines are saved under a key of their own, when there is a new one. */
+  let pilotPayoffs = {}, pressed = {events: [], totals: {}, at: 0}, pressedSaved = 0;
   /* Match-scoped public damage only, persisted independently of the trimmed display history. A recreated pilot sees
      its public pressure summary; it never receives another player's cards or an unfiltered journal. */
   let pilotCombatMemory = null;
   const pilotView = (seat) => ({...projectFor(state, seat), ...(pilotProvocation ? {pilotCombat: combatMemoryFor(pilotCombatMemory, seat, state.turn, seats.length)} : {}), ...(pilotPressure ? {pilotPayoffs} : {})});
+  /* A pilot's decision, once it is made: the pressure in it, if any. */
+  const press = (seat, seen, what) => {
+    if (!pilotPressure) return;
+    const at = seats[seat].seatId;
+    for (const e of pilotFor(seat).pressureOf?.(seen, what) ?? []) {
+      /* The same thing again in the same turn (a run of triggers at one target) is one decision, said with how many times. */
+      const line = {kind: e.kind, turn: state.turn, seat: at, target: seats[e.target]?.seatId ?? null, card: e.card, why: e.why};
+      const last = pressed.events[pressed.events.length - 1];
+      if (last && Object.keys(line).every((k) => last[k] === line[k])) {last.times = (last.times ?? 1) + 1; pressed.at += 1; continue;}
+      pressed.totals[at] = {...pressed.totals[at], [e.kind]: (pressed.totals[at]?.[e.kind] ?? 0) + 1};
+      if (pressed.events.length < PRESSURE_KEPT) pressed.events.push(line);
+      pressed.at += 1;
+    }
+  };
   const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure});
   const pilotFor = (seat) => pilots[seat] || (pilots[seat] = pilotMade(seat));
   /* Whether the LLM seat asks for this decision (agent-pilot.mjs `consult`): never a seat that has left. */
@@ -757,6 +777,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           if (consults(seat, seen, {choice})) {controller.offer(choice); pendingSeat = seat; pendingActions = null; driven = 0; return;}
           const a = pilotFor(seat).answer(seen, choice);
           step.acted = true; stepSaved = null; answerSaved = null;
+          press(seat, seen, {choice, answer: a});
           write(answerForPilot(seat, choice, a));
           continue;
         }
@@ -826,7 +847,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           controller.offer(priorityChoice(`priority:${state.turn}:${state.stepIndex}:${controller.revision}`, actions, state, seat));
           pendingSeat = seat; pendingActions = actions; driven = 0; return;
         }
-        apply(seat, pilots[seat].choose(seen, actions), "pilot", false, actions); continue;
+        const action = pilots[seat].choose(seen, actions);
+        press(seat, seen, {action});
+        apply(seat, action, "pilot", false, actions); continue;
       }
       /* A PERSON'S OWN TURN ENDS ONLY WHEN THEY SAY SO (Rob, 2026-10-11: "passing the turn to the next player should always
          require player confirmation, never happen automatically"): their end step is asked, with nothing to do or not, its
@@ -953,6 +976,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     pilotProvocation = record.pilotProvocation === true;
     pilotPressure = record.pilotPressure === true;
     pilotPayoffs = record.pilotPayoffs ?? {};
+    pressed = pilotPressure ? JSON.parse(await storage.get(PRESSURE_KEY) || "null") ?? {events: [], totals: {}, at: 0} : {events: [], totals: {}, at: 0};
+    pressedSaved = pressed.at;
     state = structuredClone(point.state);
     /* A game holding a card that names a card has the card names loaded before it goes on (ROB-634, effects/asking.mjs). */
     if (needsCardNames(state)) await loadCardNames();
@@ -1127,6 +1152,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       history.splice(0, HISTORY_SEGMENT);
       sealed += 1;
     }
+    if (pressed.at !== pressedSaved) {await storage.put(PRESSURE_KEY, JSON.stringify(pressed)); pressedSaved = pressed.at;}
     await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
@@ -1136,6 +1162,16 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     get status() {return finished() ? "finished" : "playing";},
     get revision() {return controller.revision;},
     get waitingOn() {return pendingSeat === null ? null : seats[pendingSeat].seatId;},
+    /** The pressure its AI seats applied (pilots/pressure.mjs; ROB-687), for a finished game's record: each decision, the totals by
+        seat and kind, and each AI seat's persona, level and overrides as played. Null for a match from before it was kept. */
+    get pressure() {
+      if (!pilotPressure) return null;
+      return structuredClone({events: pressed.events, totals: pressed.totals, seats: seats.filter((s) => s.pilot === "house").map((s) => {
+        const {dials, persona, level, ...overrides} = dispositionFor(s.level === LLM ? "llm" : s.level, s.persona ?? null);
+        void dials;
+        return {seatId: s.seatId, persona, level: s.level ?? null, overrides};
+      })});
+    },
     /** Every line of the table's history the room keeps (a view shows the newest): public, the same for every seat. */
     get history() {return history.map(({turn, text, mark}) => ({turn, text, ...(mark ? {mark} : {})}));},
     /**
