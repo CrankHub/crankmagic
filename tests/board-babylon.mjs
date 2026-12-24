@@ -42,7 +42,7 @@ try{
   const afterHorizontal=await page.evaluate(()=>CrankStage.diagnostics());
   ok(afterHorizontal.quad.every((v,i)=>Math.abs(v-beforeDrag.quad[i])<.03),'horizontal ground dragging does not rotate the table');
   await page.mouse.move(ground.x,ground.y);await page.mouse.down();await page.mouse.move(ground.x,ground.y+20,{steps:5});await page.mouse.up();
-  ok(Number(await page.evaluate(()=>localStorage.getItem('cm-board-tilt-v4')))===32,'vertical ground dragging adjusts and saves tilt (40 to 32 from the floor)');
+  ok(Number(await page.evaluate(()=>localStorage.getItem('cm-board-tilt-v5')))===44,'vertical ground dragging adjusts and saves tilt (52 to 44 from the floor)');
   await align('ground drag');
   ok(await page.locator('.cm-stage-canvas').getAttribute('tabindex')==='-1','pointer movement does not reintroduce a canvas tab stop');
   await page.getByRole('button',{name:'Camera',exact:false}).click();

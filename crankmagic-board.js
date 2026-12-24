@@ -505,9 +505,13 @@ globalThis.CrankBoard = Object.seal({
      degree angle to the slope of the floor that it sits on ... the measured angle of the floor in the video"). At 0 the table
      lies on the floor the backdrop's video shows, seen at the slope that floor is seen at (CrankStage.floorTilt, per
      backdrop; the first, seated, eye's 45 degrees of camera tilt looked about 35 steeper than the floor). At 90 it stands up
-     facing you, seen straight on. Between, the camera tilts in step. Kept as v4: v3 was measured from the 45 degrees. */
-  const TILT_MAX = 90, TILT_SEATED = 45, TILT_KEY = "cm-board-tilt-v4", TILT_DEFAULT = 40;
-  const tiltStored = () => {const v4 = stored(TILT_KEY), n = v4 !== null ? Number(v4) : TILT_DEFAULT; return Math.max(0, Math.min(TILT_MAX, Number.isFinite(n) ? n : TILT_DEFAULT));};
+     facing you, seen straight on. Between, the camera tilts in step. Kept as v4: v3 was measured from the 45 degrees.
+     THE ANGLE 3D OPENS AT (ROB-674; Rob, 2026-12-21: "I want the default angle in the 3D view to be the angle observed in
+     the screenshot provided"): 52, nearer straight down than the 40 it was; a whole card lying on the far side is then about
+     as tall as it is wide, as in his reference (1.05; 0.89 at 40). Kept as v5: every device that ever moved the slider has an
+     angle under v4 and would never see a new default, so a v4 angle is dropped once. */
+  const TILT_MAX = 90, TILT_SEATED = 45, TILT_KEY = "cm-board-tilt-v5", TILT_DEFAULT = 52;
+  const tiltStored = () => {const kept = stored(TILT_KEY), n = kept !== null ? Number(kept) : TILT_DEFAULT; return Math.max(0, Math.min(TILT_MAX, Number.isFinite(n) ? n : TILT_DEFAULT));};
   const camera = {cards: Math.max(70, Math.min(CAMERA_MAX, Number(stored("cm-stage-card-size-v2")) || 100)), tilt: tiltStored(), zoom: Math.max(60, Math.min(CAMERA_MAX, Number(stored("cm-board-zoom-v2")) || 100))};
   /* Where the 3D camera looks across the table, moved by dragging a mat (plane pixels from the table's center, y toward
      you). Kept for the visit only: ⌖ Center in Camera puts it back. */
@@ -1471,7 +1475,7 @@ globalThis.CrankBoard = Object.seal({
       ? `<button type="button" class="cm-bcard ${top?.name ? "is-bright" : "is-back is-bright"}" data-action="board-draw" aria-label="Draw card: your library, ${zone.count}${top?.name ? `, ${e(top.name)} on top` : ""}"${sending ? " disabled" : ""}>${top?.name ? `<img src="${e(pictureOf(top.name, top))}" alt="" referrerpolicy="no-referrer">` : ""}<b class="cm-bcard-count">${zone.count}</b></button>`
       : top ? card(top)
       : `<div class="cm-bcard is-empty${back && zone.count ? " is-back" : ""}" aria-hidden="true">${back && zone.count ? `<b class="cm-bcard-count">${zone.count}</b>` : ""}</div>`;
-    return `<figure class="cm-mat-zone cm-board-pile" data-zone="${e(label.toLowerCase())}" aria-label="${e(label)}, ${zone.count}" title="${e(label)}, ${zone.count}">${face}<figcaption><em>${e(label)}</em><b>${zone.count}</b></figcaption></figure>`;
+    return `<figure class="cm-mat-zone cm-board-pile" data-zone="${e(label.toLowerCase())}" aria-label="${e(label)}, ${zone.count}" title="${e(label)}, ${zone.count}">${face}<figcaption><b>${zone.count}</b></figcaption></figure>`;   /* the count alone: a pile's name never changes with the game, so it is said (the label, the tooltip), not shown (ROB-674) */
   }
   const cardOrders=new Map(), zonePositions=new Map();
   const zoneKey=seat=>`cm-board-zone-split:${mode}:${seat}`;
@@ -1494,22 +1498,26 @@ globalThis.CrankBoard = Object.seal({
   }
   function fitPileCaptions(host) {
     for(const pile of host.querySelectorAll('.cm-board-pile')){
-      pile.removeAttribute('data-caption-compact');pile.removeAttribute('data-caption-none');
-      const caption=pile.querySelector('figcaption'),name=caption?.querySelector('em'),count=caption?.querySelector('b');if(!name||!count)continue;
+      pile.removeAttribute('data-caption-none');
+      const caption=pile.querySelector('figcaption'),count=caption?.querySelector('b');if(!count)continue;
       const css=getComputedStyle(caption),available=Math.min(caption.clientWidth,pile.clientWidth)-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
-      pile.toggleAttribute('data-caption-compact',!name.getClientRects().length || name.scrollWidth+count.offsetWidth+(parseFloat(css.columnGap)||4)>available);
+      pile.setAttribute('data-caption-compact','');   /* a caption is its count, centered (ROB-674: the pile's name is said, not shown) */
       /* Not even its count fits the frame (the text size past what a card this small holds): the count is left unseen, the pile's label still says it. */
       pile.toggleAttribute('data-caption-none',pile.hasAttribute('data-caption-compact') && count.offsetWidth>available);
     }
   }
+  /* What a row of battlefield cards, turned 30 degrees, stands tall per card width: 1.27 cut under the type line, 1.72 whole
+     (ROB-674; the one number is --card-keep, crankmagic-stage.css). */
+  const cardRow=el=>.5+.866*1.4*(parseFloat(getComputedStyle(el).getPropertyValue('--card-keep'))||1);
   function zoneMetrics(mat) {
     const grid=mat.querySelector('.cm-mat-grid'),field=grid.querySelector('.cm-board-field'),lands=grid.querySelector('.cm-board-lands');
     const number=(el,key)=>parseFloat(getComputedStyle(el)[key])||0;
     const outer=el=>el?el.offsetHeight+number(el,'marginTop')+number(el,'marginBottom'):0;
     const padding=el=>number(el,'paddingTop')+number(el,'paddingBottom')+number(el,'borderTopWidth')+number(el,'borderBottomWidth');
-    const bc=mat.querySelector('.cm-bcard')?.offsetWidth || 60,row=Math.ceil(bc*1.72+4);
-    const fieldMin=Math.ceil(row+outer(field.querySelector(':scope>.cm-mat-label'))+outer(field.querySelector('.cm-board-group>h3'))+padding(field));
-    const landMin=Math.ceil(row+outer(lands.querySelector(':scope>.cm-mat-label'))+padding(lands));
+    const bc=mat.querySelector('.cm-bcard')?.offsetWidth || 60,row=Math.ceil(bc*cardRow(mat)+4);
+    /* A row of turned cards and the zone's own padding. The zone's name and its rows' headings are said, not shown (ROB-674):
+       they take no room. */
+    const fieldMin=row+8, landMin=row+8;
     const chip=grid.querySelector(':scope>.cm-board-chip'),history=grid.querySelector(':scope>.cm-board-band'),gap=number(grid,'rowGap');
     const historyMin=history&&!mat.closest('.cm-stage-slot')?number(history,'minHeight'):0,rows=history||mat.dataset.fit==='phone'?5:4;
     const extra=padding(grid)+8+outer(chip)+historyMin+gap*(rows-1);
@@ -1614,16 +1622,20 @@ globalThis.CrankBoard = Object.seal({
     const other = field.filter((c) => !c.types.includes("Land") && !inCreatures(c));
     const group = (label, cards) => {
       const references = ghosts.filter(c => !c.types.includes("Land") && leadsBattlefield(c) === (label === "Creatures"));
-      return cards.length || references.length ? `<div class="cm-board-group" data-card-group="${label === "Creatures" ? "creatures" : "others"}"><h3>${e(label === "Creatures" && cards.some(c=>c.types.includes("Planeswalker")) ? "Creatures & planeswalkers" : label)} · ${cards.length}${references.length ? ` · ${references.length} with other players` : ""}</h3>${cardSection(cards,`${i}:${label === "Creatures" ? "creatures" : "others"}`,references)}</div>` : "";
+      /* STATIC WORDS ARE SAID, NOT SHOWN (ROB-674; Rob, 2026-12-21: "remove all of the labeling that you put on the map, such as
+         no permanence yet, your hand, and similar. But just those that are static there"): a zone's name, a row's heading, an
+         empty zone's sentence and a pile's name never change with the game, so they leave the mat and stay in the accessible
+         name. What changes with the game stays in sight: a count, a life total, "Out of the game." */
+      return cards.length || references.length ? `<div class="cm-board-group" role="group" aria-label="${e(label === "Creatures" && cards.some(c=>c.types.includes("Planeswalker")) ? "Creatures & planeswalkers" : label)}, ${cards.length}${references.length ? `, ${references.length} with other players` : ""}" data-card-group="${label === "Creatures" ? "creatures" : "others"}">${cardSection(cards,`${i}:${label === "Creatures" ? "creatures" : "others"}`,references)}</div>` : "";
     };
     const mana = p.mana.reduce((n, m) => n + m.amount, 0);
     const bare = size === "full" || size === "opp" || size === "side" || size === "phone";
     const active = view.state.turnPlayerId === i;
     const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}${focusButton ? b("⤢ Focus", "board-focus", {seat: String(i)}, false, {cls: "compact"}) : ""}</header>`;
     const body = `<div class="cm-mat-grid cm-seatboard-body"><i class="cm-zone-origin" data-zone-probe="o" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="x" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="y" aria-hidden="true"></i>
-        <div class="cm-mat-zone cm-board-field" data-zone="battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? `<p class="cm-board-empty">${p.health.status === "lost" || departed(i) ? "Out of the game." : "No permanents yet."}</p>` : ""}<i class="cm-mat-label">Battlefield</i></div>
+        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>
         <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,80],'horizontal',` data-zone-seat="${i}"`)}</span>
-        <div class="cm-mat-zone cm-board-lands" data-zone="lands">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}<i class="cm-mat-label">Lands · ${lands.length}</i></div>
+        <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1))}
         ${size === "focus" ? historyBand('mat') : ""}
@@ -1949,14 +1961,14 @@ globalThis.CrankBoard = Object.seal({
     const limit = Math.max(1, handFit), indices = CrankStage.carousel(n, n>limit ? handStarts.get(p.playerId) || 0 : 0, limit), count = indices.length;
     const label = own ? "Your hand" : `${p.name}'s hand, ${n} cards`;
     const arrow = (direction) => `<button type="button" class="cm-stage-hand-arrow" data-action="board-hand-cycle" data-by="${direction}" data-seat="${p.playerId}" aria-label="${direction<0?"Previous":"Next"} hand card">${direction<0?"‹":"›"}</button>`;
-    return `<div class="cm-stage-hand${handHidden ? " is-hidden" : ""}"><button type="button" class="cm-stage-hand-label" data-action="board-hand-toggle" aria-expanded="${!handHidden}" aria-label="${handHidden ? "Show" : "Hide"} ${own ? "your hand" : `${e(p.name)}'s hand`}">${own?"Your hand":`${e(p.name)}'s hand`} · ${n}</button><section class="cm-stage-fan${own?"":" is-backs"}" aria-label="${e(label)}"${handHidden ? " hidden" : ""} style="--fan-count:${count};${backStyle(p.playerId)}">
+    return `<div class="cm-stage-hand${handHidden ? " is-hidden" : ""}"><button type="button" class="cm-stage-hand-label" data-action="board-hand-toggle" aria-expanded="${!handHidden}" aria-label="${handHidden ? "Show" : "Hide"} ${own ? "your hand" : `${e(p.name)}'s hand`}, ${n} ${n === 1 ? "card" : "cards"}"><span class="cm-stage-hand-chevron" aria-hidden="true">${handHidden ? "▴" : "▾"}</span><b>${n}</b></button><section class="cm-stage-fan${own?"":" is-backs"}" aria-label="${e(label)}"${handHidden ? " hidden" : ""} style="--fan-count:${count};${backStyle(p.playerId)}">
       ${n>limit?arrow(-1):""}<div class="cm-stage-fan-cards">${indices.map((index,i)=>{
         /* STACKED LEFT OVER RIGHT (Rob, 2026-10-26: "The left side of each card should be under the next card"): the leftmost
            card is on top, and each card's left edge tucks under the card to its left, so the card you read first is whole. */
         const offset=i-(count-1)/2;
         return `<div class="cm-stage-fan-slot" data-hand-index="${index}" style="--fan-x:${offset};--fan-angle:${offset*3.5}deg;--fan-y:${Math.abs(offset)*Math.abs(offset)*2}px;z-index:${count-i}">${own?card(cards[index],{where:"hand"}):'<div class="cm-bcard is-back" aria-hidden="true"></div>'}</div>`;
       }).join("")}</div>${n>limit?arrow(1):""}
-      ${n===0?'<span class="cm-stage-hand-empty">No cards in hand</span>':""}</section></div>`;
+      ${n===0?'<span class="cm-stage-hand-empty cm-sr-only">No cards in hand</span>':""}</section></div>`;
   }
   function fitStage(host) {
     const region = host.querySelector(".cm-stage-region");
@@ -4602,9 +4614,11 @@ globalThis.CrankBoard = Object.seal({
   /* Whole battlefield cards form rows instead of disappearing under their neighbors. A partial next
      row is a quiet cue to scroll; it is only reserved when a whole row fits above it. */
   function fitCardRows(host) {
-    for(const field of host.querySelectorAll('.cm-board-field')) field.style.removeProperty('height');
+    fitCardMarks(host);
+    const free=el=>{for(const k of ['height','padding-top','box-sizing'])el.style.removeProperty(k);};
+    for(const field of host.querySelectorAll('.cm-board-field'))free(field);
     for(const section of host.querySelectorAll('[data-card-section]')) {
-      section.style.removeProperty('height');
+      free(section);
       const cards=[...section.children];if(!cards.length)continue;
       const width=Math.max(...cards.map(c=>c.offsetWidth)), height=Math.max(...cards.map(c=>c.offsetHeight));
       // Tapping rotates within the same slot; corners may tuck under adjacent cards.
@@ -4614,10 +4628,32 @@ globalThis.CrankBoard = Object.seal({
       section.style.setProperty('--zone-cell-height',`${cellHeight}px`);
       const viewport=section.closest('.cm-board-field') || section;
       const inset=viewport===section ? 4 : section.offsetTop+4;
-      const available=viewport.clientHeight, gap=Math.max(0,width*spacing()/100), peek=Math.max(10,Math.round(cellHeight*.16));
-      const rows=Math.floor((available-inset-peek)/(cellHeight+gap));
+      /* A ROW THAT SCROLLS KEEPS A TURNED CARD WHOLE (ROB-674). A row clips only while it scrolls (the layers,
+         crankmagic-stage.css). A card turned 30 degrees stands `air` above its cell and as much below it, and a card cut
+         short stands further past than a whole one did. So a row
+         sized here to scroll (the lands) keeps that air above its first row, and shows at least that much of the next
+         row under the last one in sight, whether or not a card is turned now: tapping turns a card in its slot and
+         moves none. The battlefield is as tall as the divider leaves it (its height is not set here), as before. */
+      const air=viewport===section ? Math.max(0,(width*cardRow(section)-cellHeight)/2) : 0;
+      const available=viewport.clientHeight, gap=Math.max(0,width*spacing()/100), peek=Math.max(10,Math.round(cellHeight*.16),Math.ceil(air));
+      const rows=Math.floor((available-inset-air-peek)/(cellHeight+gap));
       const columns=Math.max(1,Math.floor((section.clientWidth-8+gap)/(cellWidth+gap)));
-      if(rows>=1 && cards.length>rows*columns && (!section.closest('.cm-board-field') || section.parentElement===viewport.firstElementChild)) viewport.style.height=`${inset+rows*(cellHeight+gap)+peek}px`;
+      if(rows>=1 && cards.length>rows*columns && (!section.closest('.cm-board-field') || section.parentElement===viewport.firstElementChild)) {
+        if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingTop=`${4+air}px`;}   /* the whole box: the air, the rows, and the peek under them */
+        viewport.style.height=`${inset+air+rows*(cellHeight+gap)+peek}px`;
+      }
+    }
+  }
+  /* A CARD'S MARKS NEVER SIT ON ITS POWER AND TOUGHNESS (ROB-674). A counter's mark at the bottom left ran under the badge at
+     the bottom right on a small card ("0 stun" over "2/2" on a 73px card), and a card cut short shows more of it. Where the
+     two do not fit side by side the marks stand on the badge's top edge, measured, and stack upward from there as they
+     always did; where a card is too short even for that, the badge is the one drawn on top (crankmagic-stage.css). */
+  function fitCardMarks(host) {
+    for(const marks of host.querySelectorAll('.cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks')){
+      const card=marks.parentElement,pt=card.querySelector(':scope>.cm-bcard-pt');
+      marks.style.removeProperty('bottom');
+      if(!pt || !pt.offsetWidth || !marks.offsetWidth)continue;
+      if(marks.offsetLeft+marks.offsetWidth+2>pt.offsetLeft)marks.style.bottom=`${card.clientHeight-pt.offsetTop+2}px`;
     }
   }
   function fitCombatStrip(host=document) {
@@ -4637,7 +4673,11 @@ globalThis.CrankBoard = Object.seal({
     const el=event.target.closest?.('[data-combat-light]');if(!el || el.contains(event.relatedTarget))return;lightCombat(el.dataset.combatLight,on);
   });
   function fitZoneNavigation(host) {
-    for(const el of host.querySelectorAll('[data-zone-scroll]')) {delete el.dataset.zoneScroll;el.removeAttribute('tabindex');el.removeAttribute('role');el.removeAttribute('aria-label');}
+    for(const el of host.querySelectorAll('[data-zone-scroll]')) {
+      delete el.dataset.zoneScroll;el.removeAttribute('tabindex');
+      /* A zone that has a name of its own (ROB-674) gets it back when it stops scrolling. */
+      if(el.dataset.zoneName){el.setAttribute('role','group');el.setAttribute('aria-label',el.dataset.zoneName);}else{el.removeAttribute('role');el.removeAttribute('aria-label');}
+    }
     for(const section of host.querySelectorAll('[data-card-section]')) {
       const parent=section.parentElement;
       const field=section.closest('.cm-board-field');
@@ -5015,7 +5055,7 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Table, Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing"]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing"]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
