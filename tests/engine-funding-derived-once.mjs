@@ -8,8 +8,9 @@
  * could be tapped -- fifteen lands of any color under a Chromatic Lantern -- and Sting's "as long as it's blocking or blocked
  * by a Goblin or Orc" has each of those derivations look over the whole battlefield. The triggered mana abilities were read
  * the same way at each source tapped (rules/trigger.mjs, manaTriggered), and so was what could pay for "unless you pay {2}" as
- * an effect resolves (rules/mana.mjs, plainSources): seventeen seconds, once. So was what a trigger may target as its
- * targets are chosen (script/bind.mjs, targetCandidates): eight seconds. Each is now one question, every object derived once in it
+ * an effect resolves (rules/mana.mjs, plainSources): seventeen seconds, once. So was whatever a selector
+ * matches (script/filter.mjs, selectMatching) -- a trigger's targets, where counters go -- and what may be kept of each type
+ * (script/effects/asking.mjs, keepCandidates): thirty seconds. Each is now one question, every object derived once in it
  * (rules/layers.mjs, deriving).
  *
  * The board is that one's shape, built from its cards: the Lantern and lands on one side, Sting and a crowd of Goblins on the
@@ -21,6 +22,8 @@ import {legalActions, applyAction, castTapPlans, tapUnits} from "../game/engine/
 import {awaitingChoice, resolveAwaiting} from "../game/engine/rules/turn.mjs";
 import {canPayGeneric, paymentUnits} from "../game/engine/rules/mana.mjs";
 import {targetCandidates, targetChoices} from "../game/engine/script/bind.mjs";
+import {selectMatching} from "../game/engine/script/filter.mjs";
+import {keepCandidates} from "../game/engine/script/effects/asking.mjs";
 import {deriveMemo} from "../game/engine/rules/layers.mjs";
 import {hashState} from "../game/engine/journal.mjs";
 import {runScenario} from "../game/engine/cards/scenario.mjs";
@@ -85,6 +88,10 @@ const CREATURE = {what: "permanent", types: ["Creature"], target: true}, AIM = {
   ok(one <= 4 * size, `what one target may be: ${one} derivations on a board of ${size}, no more than four each`);
   ok(ways <= 4 * size, `the ways to choose it: ${ways} derivations, no more than four each`);
   eq(targetChoices(s, [CREATURE], AIM).length, 50, "each Goblin a way to choose it");
+  const matched = work(() => selectMatching(s, {what: "permanent", types: ["Creature"]}, AIM)), kept = work(() => keepCandidates(s, 1, "Creature"));
+  ok(matched <= 4 * size, `what a selector matches: ${matched} derivations, no more than four each`);
+  ok(kept <= 4 * size, `which creature to keep: ${kept} derivations, no more than four each`);
+  eq(keepCandidates(s, 1, "Creature").length, 50, "any Goblin may be kept");
 }
 {
   /* The same answers as without the memo, on a smaller board: without it the work is what it was. */
@@ -98,6 +105,8 @@ const CREATURE = {what: "permanent", types: ["Creature"], target: true}, AIM = {
   eq([units, units.length > 4], [unitsBefore, true], "the same sources to pay {2} with");
   const [aims, aimsBefore] = both((s) => targetChoices(s, [CREATURE, CREATURE], AIM));
   eq([aims, aims.length], [aimsBefore, 16], "the same ways to choose two targets, in the same order");
+  const [keep, keepBefore] = both((s) => ["Artifact", "Creature", "Land"].map((type) => keepCandidates(s, 0, type)));
+  eq([keep, keep.map((k) => k.length)], [keepBefore, [2, 0, 5]], "the same permanents to keep of each type");
   const [after, afterBefore] = both((s) => { applyAction(s, 0, cast(s)); resolveAwaiting(s, [ways.length - 1]); return hashState(s); });
   eq(after, afterBefore, "the cast taken the last way: the same game after");
   const [used, usedBefore] = both((s) => { applyAction(s, 0, proliferate(s)); if (s.awaiting?.kind === "choose-cost") resolveAwaiting(s, [0]); return hashState(s); });

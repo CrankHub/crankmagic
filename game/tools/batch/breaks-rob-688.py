@@ -17,7 +17,10 @@ BREAKS = [
     ('what pays "unless you pay", derived afresh', 'game/engine/rules/mana.mjs',
      'deriving(state, () => plainAmong(state, player))',
      'plainAmong(state, player)'),
-    ('what one target may be, derived afresh', 'game/engine/script/bind.mjs',
-     'return deriving(state, () => candidatesAmong(state, spec, context));',
-     'return candidatesAmong(state, spec, context);'),
+    ('what a selector matches, derived afresh', 'game/engine/script/filter.mjs',
+     'return deriving(state, () => matching(state, selector, context));',
+     'return matching(state, selector, context);'),
+    ('which permanent to keep, derived afresh', 'game/engine/script/effects/asking.mjs',
+     'deriving(state, () => state.zones.battlefield.filter((id) => controllerOf(state, id) === player && typesOf(state, id).includes(type)));',
+     'state.zones.battlefield.filter((id) => controllerOf(state, id) === player && typesOf(state, id).includes(type));'),
 ]
