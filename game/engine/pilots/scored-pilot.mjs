@@ -46,6 +46,7 @@ import {dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, 
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
 import {LADDER, CHEAP} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
+import {noticed} from "./behavior.mjs";
 import {createRng} from "../rng.mjs";
 
 export const SCORED_PILOT_ID = "house-pilot-l1";
@@ -83,6 +84,8 @@ export const WEIGHTS = {
      `engineAim`: for an answer aimed at an engine; `leader`, `open`: for a whole life of the seat clearly ahead, or left open;
      `leaderAim`: for an answer aimed at the leader's things; `wipe`: for a wipe cast when behind, beside the mana it spends. */
   pressure: {walker: 0.8, watch: 16, watchAim: 24, engineAim: 20, leader: 36, leaderAim: 6, open: 15, wipe: 12},
+  /* What a level that splits its attacks (ladder.mjs `split`) adds for a whole life of the seat it fancies this turn. */
+  whim: 14,
   /* An activated ability, by what the card says it does, against what it costs; used when it clears `activate`. */
   ability: {draw: 1.5, ramp: 2, tutor: 1.5, look: 0.3, proliferate: 1, counter: 1, life: 0.1, discard: 1, treasure: 1,
     mana: 0.25, tapCreature: 0.5, counterCost: 0.5, tapOther: 0.5, exile: 0.2, lifeCost: 0.2},
@@ -239,13 +242,16 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   const without = new Set(off);
   /* A PERSONA'S OVERRIDES (roster.mjs `dispositionFor`): the temperature of its chance moved by up to one, and the reserve's risk
      appetite by up to a third. Salty also weighs recent public damage in its attack plans. */
-  const temperature = disposition?.temperatureDelta ? {...baseTemperature, [setting]: Math.max(0, (baseTemperature[setting] ?? 0) + disposition.temperatureDelta)} : baseTemperature;
+  const own = ladder ? {...baseTemperature, [setting]: LADDER[setting].temperature} : baseTemperature;
+  const temperature = disposition?.temperatureDelta ? {...own, [setting]: Math.max(0, (own[setting] ?? 0) + disposition.temperatureDelta)} : own;
   const floor = housePilot({seat, cards, picks});
   const known = (name) => (name ? cards(name) : null) ?? null;
   const manaValue = (name) => known(name)?.manaValue ?? Infinity;
   const W = weights;
   /* The persona's pressure dials (roster.mjs; pressure.mjs), all 0 without one; and, at Normal and above, every seat it can kill. */
   const D = dialsOf(pressured ? disposition : null), finishes = pressured && setting !== "easy";
+  /* On the ladder a level leans of its own accord (ladder.mjs `lean`), and a persona's dial moves it only up. */
+  if (ladder) for (const [k, v] of Object.entries(LADDER[setting].lean)) if (v > D[k]) {D[k] = v; D.any = true;}
   const L = ladder ? LADDER[setting] : null;
   const P = {...WEIGHTS.pressure, ...(W.pressure ?? {})};
   /* Its own deck's engine (chains.mjs): how many cards of its list are links, which its player knows. */
@@ -276,11 +282,12 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* What taking that permanent off the table is worth to its pressure, beside its body: a planeswalker about to use its ultimate, an
      engine or a commander that has paid off, and whatever the seat clearly ahead has. */
   const pressOn = (view, card, threats) => {
-    if (!D.any || !card || card.controller === seat) return 0;
+    const topped = L?.topAim && card && !isLand(card) && card.controller === threats.top ? L.topAim : 0;
+    if (!(D.any || topped) || !card || card.controller === seat) return 0;
     /* Enough of its own on the stack is aimed there already: one for anything, and for a planeswalker one for each point of loyalty. */
     const coming = (view.stack ?? []).filter((e) => e.playerId === seat && (e.targets ?? []).flat().some((t) => t?.kind === "object" && t.id === card.cardId)).length;
     if (coming >= (isWalker(card) ? Math.max(1, card.counters?.loyalty ?? 1) : 1)) return 0;
-    let v = 0;
+    let v = topped;
     if (D.engineFocus > 0) v += P.engineAim * D.engineFocus * engineRead(view, card, known);
     if (D.leaderFocus > 0 && !isLand(card) && leaderOf(threats) === card.controller) v += P.leaderAim * D.leaderFocus;
     if (D.ultimateWatch > 0 && isWalker(card)) {const w = walkerRead(view, card, known); if (watched(w, D.ultimateWatch)) v += P.watchAim * D.ultimateWatch * pressing(w);}
@@ -344,9 +351,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* What taking a permanent off the table is worth to this level: its body for Easy, which goes for the biggest creature; for the others
      what it threatens as well (urgency.mjs), and at Hard how much of an engine it is. */
   function preyOf(view) {
-    const table = threatsOnTable(view, {seat, facts: known});
+    const table = threatsOnTable(view, {seat, facts: known}), first = L?.topAim ? threatsOf(view).top : null;
     return (card) => (!card || card.controller === seat || isLand(card) ? 0 : worth(card) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
-      + (setting === "hard" ? 6 * engineRead(view, card, known) : 0));
+      + (setting === "hard" ? 6 * engineRead(view, card, known) : 0) + (card.controller === first && worth(card) >= L.floor ? L.topAim : 0));
   }
   const premium = (r) => r.destroy || r.takes;
   const floorOf = (r) => L.floor * (premium(r) ? 1 : CHEAP);
@@ -749,9 +756,12 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     };
     const held = swingBack([], () => [], []);
     const threats = threatsOf(view);
+    /* THE LADDER'S SAY (ladder.mjs): whether it sees a kill that is there, and, for a level that splits its attacks, whose turn it is. */
+    const KILL = L && L.finish < 1 && chance(seed, seat, view.turn, "finish") >= L.finish ? 0 : W.lethal, PULL = L?.split ? 0 : W.threat;
+    const whim = L?.split && foes.length ? foes[Math.floor(chance(seed, seat, view.turn, "whim") * foes.length)].playerId : null;
     /* Whom it leans toward (B5, B6), in worth for a whole life of damage: the seat clearly ahead, and one left open. */
     const ahead = D.leaderFocus > 0 ? leaderOf(threats) : null;
-    const lean = new Map(foes.map((f) => [f.playerId, (ahead === f.playerId ? P.leader * D.leaderFocus : 0) + (D.openBoard > 0 ? P.open * D.openBoard * openRead(view, f.playerId, known) : 0)]));
+    const lean = new Map(foes.map((f) => [f.playerId, (ahead === f.playerId ? P.leader * D.leaderFocus : 0) + (D.openBoard > 0 ? P.open * D.openBoard * openRead(view, f.playerId, known) : 0) + (whim === f.playerId ? W.whim : 0)]));
     /* THE PLANESWALKERS IT WOULD GO AT (pressure.mjs), each with what taking all of its loyalty is worth: none without the dials. */
     const walkers = !(D.walkerPressure > 0 || D.ultimateWatch > 0) ? [] : [...new Set(choice.options.map((o) => o.planeswalkerId).filter((id) => id !== undefined))]
       .map((id) => battlefield(view).find((c) => c.cardId === id)).filter((c) => c && isWalker(c)).map((c) => {
@@ -799,7 +809,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         const lethal = going.length > 0 && out.through >= p.life;
         /* The damage, and the same damage again by the seat's threat (threat × effect): it goes where it does the most. */
         const effect = damageEffect(out.through, p.life);
-        let value = W.damage * effect * soft(p.playerId) + W.threat * threats.over(p.playerId) * effect + (lethal ? W.lethal : 0)
+        let value = W.damage * effect * soft(p.playerId) + PULL * threats.over(p.playerId) * effect + (lethal ? KILL : 0)
           + W.damage * grudge * effect * pressure(p.playerId) + lean.get(p.playerId) * effect
           + W.trade * (out.blockersLost.reduce((n, c) => n + worth(c), 0) - out.attackersLost.reduce((n, c) => n + worth(c), 0))
           - (going.length > 0 && !lethal && p.playerId !== threats.top ? hug * W.hugCost : 0);
@@ -850,7 +860,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         const aimed = new Map(here.filter((r) => r.o.planeswalkerId !== undefined).map((r) => [r.o.cardId, r.o.planeswalkerId]));
         const out = defend({attackers: here.map((r) => r.c), blockers: wallsOf.get(f.playerId), life: f.life, worth, toPlayer: (c) => !aimed.has(c.cardId)});
         const kill = out.through >= f.life, effect = damageEffect(out.through, f.life);
-        value += W.damage * effect * soft(f.playerId) + W.threat * threats.over(f.playerId) * effect + (kill ? W.lethal : 0)
+        value += W.damage * effect * soft(f.playerId) + PULL * threats.over(f.playerId) * effect + (kill ? KILL : 0)
           + W.damage * grudge * effect * pressure(f.playerId) + lean.get(f.playerId) * effect
           + W.trade * (out.blockersLost.reduce((n, c) => n + worth(c), 0) - out.attackersLost.reduce((n, c) => n + worth(c), 0))
           - (!kill && f.playerId !== threats.top && here.length > aimed.size ? hug * W.hugCost : 0);
@@ -954,7 +964,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     }
     /* FINISH WHAT CAN BE FINISHED (B7): the fewest attackers that kill each seat, strongest first, and with those left another seat too;
        those still left join where the plan improves. Only a plan that kills two seats or more: one kill is the plans above. */
-    if (finishes && foes.length > 1) {
+    if (finishes && foes.length > (L ? 0 : 1)) {
       const at = every.filter((r) => r.o.planeswalkerId === undefined).sort((a, b) => hits(b.c) - hits(a.c) || a.o.index - b.o.index);
       const killing = (f, set) => {
         let mineAt = [];
@@ -966,6 +976,8 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         return null;
       };
       const reachable = foes.filter((f) => killing(f, []));
+      /* On the ladder one kill is reason enough to bring everything, the creatures kept home too. */
+      if (L) for (const f of reachable) {const set = killing(f, []); addJoint(set, evaluate(set, true), `a kill at seat ${f.playerId}`);}
       const orders = reachable.length < 2 ? [] : reachable.flatMap((a) => reachable.filter((b) => b !== a).map((b) => [a, b, ...reachable.filter((c) => c !== a && c !== b)]));
       let most = null;
       for (const order of orders) {
@@ -984,7 +996,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     /* EASY'S RANK (threat.mjs): its attacks go at the top of the rank and nowhere else, while there is an attack to make at
        that seat, unless another seat is lethal; its chance (pick, below) then draws among plans at that seat, and holding
        back. When the top seat offers no attack worth the name (walled, or out of reach), the rest of the table is open. */
-    if (setting === "easy" && plans.some((pl) => pl.set.length && pl.p.playerId === threats.top)) {
+    if (setting === "easy" && !L?.split && plans.some((pl) => pl.set.length && pl.p.playerId === threats.top)) {
       for (let i = plans.length - 1; i >= 0; i -= 1) if (plans[i].set.length && threats.over(plans[i].p.playerId) < 0 && !plans[i].lethal && !plans[i].watched) plans.splice(i, 1);
     }
     /* What the pilot's explanation (`explain`) reads: every plan it weighed, and the creatures the reserve kept home. */
@@ -1018,6 +1030,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const allowed = new Map(choice.options.map((o) => [`${o.cardId}:${o.attackerId}`, o.index]));
     /* One blocker each, so never a creature with menace, which two or more must block (CR 702.111b). */
     const canBlock = (b, a) => !has(a, "Menace") && allowed.has(`${b.cardId}:${a.cardId}`);
+    /* A level that misses blocks (ladder.mjs `block`) takes the damage, when it can afford to: no more than half its life. */
+    if (L && L.block < 1 && !(choice.min > 0) && !(choice.requires ?? []).length && chance(seed, seat, view.turn, "block") >= L.block
+      && 2 * attackers.filter((a) => atMe.has(a.cardId)).reduce((n, a) => n + hits(a), 0) <= self.life) return {indices: []};
     const out = defend({attackers, blockers, life: self.life, canBlock, worth, toPlayer: (a) => atMe.has(a.cardId)});
     const indices = [...out.blocks].map(([attackerId, b]) => allowed.get(`${b.cardId}:${attackerId}`));
     /* Kept, in order, to what it can pay to block with (a block tax, Archangel of Tithes; CR 509.1d). */
@@ -1065,7 +1080,8 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       /* ON THE LADDER, anything but its own main phase with the stack empty is a moment to answer in or to pass; and in that phase only the
          casts whose window it is, that do something, are plans (windows.mjs). */
       if (L && !(inOwnMain(view, seat) && view.stackSize === 0)) return respond(view, offered);
-      const allowed = L ? sensible(view, offered) : offered;
+      const done = L && L.oneSpell > 0 && battlefield(view).some((c) => c.controller === seat && isLand(c) && c.tapped) && chance(seed, seat, view.turn, "one-spell") < L.oneSpell;
+      const allowed = L ? sensible(view, done ? offered.filter((a) => a.kind !== "cast" || a.from === "command") : offered) : offered;
       const actions = withoutKept(view, allowed);
       /* A land, and a planeswalker's ability, first, as L0 plays them; then the spells it plans; the rest is L0's. */
       if (actions.some((a) => a.kind === "play-land")) return floor.choose(view, actions);
@@ -1135,6 +1151,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       }
       return out;
     },
+
+    /** WHAT THIS DECISION WAS, for the game's record and the calibration (behavior.mjs): read again from the same view. Pure. */
+    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend});},
 
     /** How close its two best plans are -- the best's score less the second's, Infinity with fewer than two -- for the
         spells it would cast (`{actions}`) or an attack (`{choice}`): where a seat that may ask a model (the LLM seat, AI-2)

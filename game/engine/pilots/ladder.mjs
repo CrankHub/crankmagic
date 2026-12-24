@@ -15,10 +15,17 @@
  *   hold        when it leaves mana up on its own turn: "never"; "leader", with a counterspell in hand and a seat clearly ahead; or
  *               "worry", for any instant answer when the table holds something worth answering (urgency.mjs, holdFor)
  *   commander   what casting its commander adds to a plan, in mana spent
+ *   oneSpell    how often, a turn, it plays one spell and does not see that it could pay for another; its commander it always sees
+ *   finish      how often it sees that an attack would kill a seat; what it sees it takes, whatever it was keeping home
+ *   temperature how far below the best a plan may score and still be the one it picks (scored-pilot.mjs `pick`); 0 always takes the best
+ *   block       how often it sees a good block when the attack would not kill it; one that would is always met
+ *   split       true: whom it attacks is a fresh whim each turn, not the table's threat read
+ *   topAim      what an answer is worth more, in worth, at the seat its threat read puts first
+ *   lean        the least of each pressure dial it plays with, whatever its persona (pressure.mjs)
  */
 export const LADDER = Object.freeze({
-  easy: Object.freeze({floor: 2.5, ownTurn: 1, waits: false, save: 2, counter: null, hold: "never", commander: 3}),
-  normal: Object.freeze({floor: 4, ownTurn: 0.25, waits: false, save: 3, counter: Object.freeze({least: 1, often: 1}), hold: "leader", commander: 8}),
-  hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5, counter: Object.freeze({least: 0.5, often: 0.65}), hold: "worry", commander: 12}),
+  easy: Object.freeze({floor: 2.5, ownTurn: 1, waits: false, save: 2, counter: null, hold: "never", commander: 3, oneSpell: 0.6, finish: 0.5, temperature: 5, block: 0.4, split: true, lean: Object.freeze({})}),
+  normal: Object.freeze({floor: 4, ownTurn: 0.25, waits: false, save: 3, counter: Object.freeze({least: 1, often: 1}), hold: "leader", commander: 8, oneSpell: 0.25, finish: 1, temperature: 2, block: 0.75, split: false, topAim: 6, lean: Object.freeze({})}),
+  hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5, counter: Object.freeze({least: 0.5, often: 0.65}), hold: "worry", commander: 12, oneSpell: 0, finish: 1, temperature: 0, block: 1, split: false, lean: Object.freeze({leaderFocus: 0.8, engineFocus: 0.4})}),
 });
 export const CHEAP = 0.6;
