@@ -27,7 +27,7 @@ names the file and writes; **tests** are the suites that read it.
 
 | File | Size | Shape | Version fields | Stamp | Producer | App readers | Precached | Tools | Tests | Workflows | Disposition | Notes |
 |---|---:|---|---|---|---|---|:-:|---|---|---|---|---|
-| `data/ai-players/roster.json` | 4 KB | {schema, levels, personas, dials, overrideLimits} | schema CrankAiRoster@1 | — | tools/build-ai-roster.mjs | — |  | build-ai-roster.mjs | ai-door.mjs, ai-personas.mjs | — | **tool input** |  |
+| `data/ai-players/roster.json` | 6 KB | {schema, levels, personas, dials, overrideLimits} · overrideLimits 12 | schema CrankAiRoster@1 | — | tools/build-ai-roster.mjs | — |  | build-ai-roster.mjs | ai-door.mjs, ai-personas.mjs | — | **tool input** |  |
 | `data/ai-players/salty-cards.json` | 1 KB | {schema, note, cards} · cards 47 | schema crank-salty-cards@1 | — | tools/build-pilot-roles.mjs | — |  | build-pilot-roles.mjs | pilot-roles.mjs | — | **tool input** |  |
 | `data/archive/active-state.json` | 451 KB | {app, exportSchema, exportedAt, note, state, custom, …} · orderedNotYetInHand 125, state 27 | exportSchema 1 | 2026-09-06 | tools/apply-actual-prices.mjs, tools/import-pull-list.mjs, tools/reshell-basic-swap.mjs +1 | — |  | add-salvage-cards.mjs, apply-actual-prices.mjs, apply-app-handoff.mjs +8 | assignment-model.mjs, data-integrity.mjs, manual-rung.mjs +1 | — | **archive** | already under data/archive; tools and tests read it there |
 | `data/archive/base-rebuild.json` | 38 KB | {schemaVersion, generatedAt, note, perCardCapUsd, variants} · variants 50 | schemaVersion 1 | 2026-08-24 | (the retired ladder's base rebuild, frozen) | — |  | build-base.mjs | lineup-compliance.mjs | — | **archive** | already under data/archive; tools and tests read it there |
