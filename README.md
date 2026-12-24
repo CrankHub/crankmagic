@@ -1388,7 +1388,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-encore` — `tests/engine-encore.mjs`
 - `engine-attack-restrictions` — `tests/engine-attack-restrictions.mjs`
 - `engine-derive-once` — `tests/engine-derive-once.mjs`
-- `engine-funding-derived-once` — `tests/engine-funding-derived-once.mjs` (what to tap for a cast, an ability or an "unless you pay" worked out once on a crowded board: and what a trigger may target: Chromatic Lantern and lands against Sting and fifty Goblins, the derivations counted, not timed; the same ways and the same game after as with the memo off (ROB-688))
+- `engine-funding-derived-once` — `tests/engine-funding-derived-once.mjs` (what to tap for a cast, an ability or an "unless you pay", and what a trigger may target, each worked out once on a crowded board: Chromatic Lantern and lands against Sting and fifty Goblins, the derivations counted, not timed; the same ways and the same game after as with the memo off (ROB-688))
 - `engine-modal-triggers` — `tests/engine-modal-triggers.mjs`
 - `engine-exile-until` — `tests/engine-exile-until.mjs`
 - `engine-mdfc` — `tests/engine-mdfc.mjs`
