@@ -502,12 +502,16 @@ const openSettings = async (page) => {
   ok(d.still && d.land === null && d.parts.length === 0 && d.quad === null && d.backdrop.id === "meadow", auto ? "with nothing kept, a browser that draws in software lays the landscape's still: no land in the engine's scene and no table" : "asked for by its key, the landscape is its still: no land in the engine's scene and no table");
   eq([d.still.src, d.still.size], [pic.src, pic.size], "the picture laid is the one the catalog names, at its own pixels");
   const dom = await page.evaluate(() => {
-    const region = document.querySelector(".cm-stage-region"), img = region.querySelector("img.cm-stage-still"), haze = region.querySelector(".cm-stage-haze"), kids = [...region.children].slice(0, 3).map((el) => el.className.toString().split(" ")[0]);
-    const cs = getComputedStyle(img);
-    return {kids, natural: [img.naturalWidth, img.naturalHeight], hidden: [img.getAttribute("aria-hidden"), haze.getAttribute("aria-hidden"), img.alt], events: [cs.pointerEvents, getComputedStyle(haze).pointerEvents], ground: getComputedStyle(region).backgroundColor,
+    const region = document.querySelector(".cm-stage-region"), img = region.querySelector("img.cm-stage-still"), haze = region.querySelector(".cm-stage-haze"), ground = region.querySelector(".cm-stage-ground");
+    const kids = [...region.children].slice(0, 2).map((el) => el.className.toString().split(" ")[0]), inside = [...ground.children].map((el) => el.className.toString().split(" ")[0]);
+    const cs = getComputedStyle(img), gr = ground.getBoundingClientRect(), rr = region.getBoundingClientRect(), ir = img.getBoundingClientRect();
+    return {kids, inside, clipped: !/visible/.test(getComputedStyle(ground).overflow), groundIsStage: [gr.left - rr.left, gr.top - rr.top, gr.width - rr.width, gr.height - rr.height].every((n) => Math.abs(n) < 1),
+      larger: ir.width > rr.width && ir.bottom > rr.bottom, scroll: [region.scrollHeight - region.clientHeight, region.scrollWidth - region.clientWidth], natural: [img.naturalWidth, img.naturalHeight], hidden: [img.getAttribute("aria-hidden"), haze.getAttribute("aria-hidden"), img.alt], events: [cs.pointerEvents, getComputedStyle(haze).pointerEvents], ground: getComputedStyle(region).backgroundColor,
       marks: [region.dataset.land, region.hasAttribute("data-land-still")], video: !!document.querySelector("#cm-board .cm-stage-environment"), stills: region.querySelectorAll(".cm-stage-still").length};
   });
-  eq(dom.kids, ["cm-stage-still", "cm-stage-haze", "cm-stage-canvas"], "the picture, its haze and then the canvas are first in the stage, under the boards");
+  eq([dom.kids, dom.inside], [["cm-stage-ground", "cm-stage-canvas"], ["cm-stage-still", "cm-stage-haze"]], "the ground and then the canvas are first in the stage, under the boards; the ground holds the picture and its haze");
+  ok(dom.larger && dom.clipped && dom.groundIsStage, "the picture is larger than the stage, and the ground, which is the stage's own size, clips it");
+  eq(dom.scroll, [0, 0], "so the stage cannot be scrolled: a control taking the focus at its foot moves nothing");
   eq([dom.natural, dom.hidden, dom.events, dom.marks, dom.video, dom.stills], [pic.size, ["true", "true", ""], ["none", "none"], ["meadow", true], false, 1], "one picture, whole, hidden from assistive technology, taking no press; the stage is marked with its landscape and its still, and no room video stands behind it");
   eq(dom.ground, `rgb(${pic.grass.join(", ")})`, "the page behind the picture is the picture's own flat green: the land goes on past its edges");
   near(d.center[1], d.graphics.css[1] * .355, .51, "the picture's layout is the landscape's: its center at 35.5% of the stage's height");
@@ -561,7 +565,7 @@ const openSettings = async (page) => {
   const firstRoom = await page.evaluate(() => CrankStage.appearances.backgrounds[0].id);
   await b.background(firstRoom);
   await page.waitForFunction(() => {const x = CrankStage.diagnostics(); return !x.still && x.parts?.length > 0;}, null, {timeout: 30000});
-  eq(await page.evaluate(() => {const region = document.querySelector(".cm-stage-region"); return [region.querySelectorAll(".cm-stage-still, .cm-stage-haze").length, region.hasAttribute("data-land"), region.hasAttribute("data-land-still"), region.style.getPropertyValue("--land-grass")];}), [0, false, false, ""], "a room chosen takes the picture and its haze off the page, and the stage's marks with them");
+  eq(await page.evaluate(() => {const region = document.querySelector(".cm-stage-region"); return [region.querySelectorAll(".cm-stage-ground, .cm-stage-still, .cm-stage-haze").length, region.hasAttribute("data-land"), region.hasAttribute("data-land-still"), region.style.getPropertyValue("--land-grass")];}), [0, false, false, ""], "a room chosen takes the picture and its haze off the page, and the stage's marks with them");
   const roomed = await b.diag();
   for (let i = 0; i < 8; i += 1) near(roomed.quad[i], roomed.domQuad[i], 1, "the room's table is drawn where the page's plane is");
   await b.background("meadow");

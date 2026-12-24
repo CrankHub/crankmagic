@@ -25,7 +25,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-hand-table", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -52,12 +52,13 @@ const settle = (page, ms = 120) => page.waitForTimeout(ms);
 
 async function board(mode, {width = 1440, height = 900, hand = 4, init = {}, ready = `#cm-board .cm-bcard[data-card='${ISLAND}']`} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
-  await context.addInitScript(([m, init]) => {
+  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
+  await context.addInitScript(([m, init, room]) => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
-    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");
+    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-background", room);
     for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v);
-  }, [mode, init]);
+  }, [mode, init, firstRoom()]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [], sent = [], view = viewOf(hand);

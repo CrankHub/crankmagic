@@ -2169,8 +2169,9 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
    at its own pixels. The page behind it is the picture's flat green, not the haze: the land goes on past the picture's
    edges. The haze is a band of its own over the picture, from the top of the stage down to where the far land clears. */
 .cm-stage-region[data-land][data-land-still]{background:var(--land-grass,var(--land-haze))}
-.cm-stage-still{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;z-index:0;pointer-events:none;user-select:none;will-change:transform}
-.cm-stage-haze{position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(to bottom,var(--land-haze) var(--haze-full,0px),transparent var(--haze-none,0px))}
+.cm-stage-ground{position:absolute;inset:0;overflow:hidden;overflow:clip;z-index:0;pointer-events:none}
+.cm-stage-still{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none;user-select:none;will-change:transform}
+.cm-stage-haze{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,var(--land-haze) var(--haze-full,0px),transparent var(--haze-none,0px))}
 .cm-stage-haze[hidden]{display:none}
 
 /* A CARD ON THE BATTLEFIELD ENDS UNDER ITS TYPE LINE (ROB-674; Rob, 2026-12-21: "when a card is on the mat, I want to cut

@@ -353,25 +353,31 @@
     if(s.environment.parentElement!==board)board.prepend(s.environment);
     if(s.opts.reduced || document.hidden)s.video.pause();else if(s.video.paused)s.video.play().catch(()=>{});
   }
-  /* THE STILL ON THE PAGE (ROB-682). Two elements under the boards, first in the stage: the picture, laid on the plane
-     by place() with one matrix as a board is, and over it the haze, a band down from the top of the stage that the far
-     land is lost in. The page behind them is the picture's own flat green (--land-grass), so the land goes on where a
-     low or zoomed-out camera sees past the picture. Nothing in either moves by itself: they follow the camera. */
+  /* THE STILL ON THE PAGE (ROB-682). One element under the boards, first in the stage: the ground, a box the size of
+     the stage that holds the picture, laid on the plane by place() with one matrix as a board is, and over it the haze,
+     a band down from the top of the stage that the far land is lost in. The page behind them is the picture's own flat
+     green (--land-grass), so the land goes on where a low or zoomed-out camera sees past the picture. Nothing in
+     either moves by itself: they follow the camera.
+     The ground clips the picture to the stage. The picture is far larger than the stage; laid straight in it, it made
+     the stage a thing that could be scrolled (by 530 px at 1440x900), and a control taking the focus near the foot
+     of the stage scrolled the whole table up under the person's hand. */
   function picture(s) {
     const pic=stillOf(s.opts);
-    if(!pic){s.still?.remove();s.haze?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');return;}
+    if(!pic){s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');return;}
     if(!s.still){
+      s.ground=document.createElement('div');s.ground.className='cm-stage-ground';s.ground.setAttribute('aria-hidden','true');
       s.still=document.createElement('img');s.still.className='cm-stage-still';s.still.alt='';s.still.setAttribute('aria-hidden','true');s.still.draggable=false;s.still.decoding='async';
       s.haze=document.createElement('div');s.haze.className='cm-stage-haze';s.haze.setAttribute('aria-hidden','true');
+      s.ground.append(s.still,s.haze);
     }
     if(s.still.getAttribute('src')!==pic.src){s.still.src=pic.src;s.still.width=pic.size[0];s.still.height=pic.size[1];}
     s.host.dataset.landStill='';s.host.style.setProperty('--land-grass',`rgb(${pic.grass.join(' ')})`);
   }
-  /* What the stage itself keeps in its host, first and in this order: the still and its haze, then the canvas. The
+  /* What the stage itself keeps in its host, first and in this order: the still's ground, then the canvas. The
      board draws the host's other children again at will; these are put back only when they are not where they belong,
      so a camera motion does not move them in the document at every frame. */
   function seat(s) {
-    const mine=[...(s.still&&s.host.dataset.landStill!==undefined?[s.still,s.haze]:[]),...(s.canvas&&s.engine&&!s.lostContext?[s.canvas]:[])];
+    const mine=[...(s.ground&&s.host.dataset.landStill!==undefined?[s.ground]:[]),...(s.canvas&&s.engine&&!s.lostContext?[s.canvas]:[])];
     let node=s.host.firstChild;
     for(const el of mine){if(node!==el){s.host.prepend(...mine);return;}node=node.nextSibling;}
   }
@@ -804,7 +810,7 @@
     s.unhear?.();s.video?.pause();s.environment?.remove();if(s.visibility)document.removeEventListener('visibilitychange',s.visibility);
     if(s.landVisibility)document.removeEventListener('visibilitychange',s.landVisibility);
     clearTimeout(s.landLater);if(s.looping){s.engine?.stopRenderLoop(s.frame);s.looping=false;}try{s.land?.dispose();}catch{/* gone with its scene */}s.land=null;
-    delete s.host.dataset.land;s.still?.remove();s.haze?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
+    delete s.host.dataset.land;s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
