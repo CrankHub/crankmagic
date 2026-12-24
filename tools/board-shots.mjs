@@ -56,7 +56,7 @@ const table = {tableId: "boardshots01", phase: "playing", matchId: sample.matchI
 const context = await browser.newContext({viewport: {width: W, height: H}, ...(MOTION ? {} : {reducedMotion: "reduce"}), serviceWorkers: "block"});
 await context.addInitScript(([view, tilt, background, software, resolution]) => {
   localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true");
-  if (tilt) for (const key of ["cm-board-tilt-v4", "cm-board-tilt-v5"]) localStorage.setItem(key, tilt);
+  if (tilt) localStorage.setItem("cm-board-tilt-v5", tilt);
   if (background) localStorage.setItem("cm-stage-background", background);
   if (software) localStorage.setItem("cm-stage-land-draw", "engine");
   if (resolution) localStorage.setItem("cm-stage-resolution", resolution);
@@ -119,8 +119,8 @@ const measured = await page.evaluate(() => {
     historyLine: font(front?.querySelector(".cm-board-band li")), historyHead: font(front?.querySelector(".cm-board-band h3")),
     /* the static words standing on the mats and the hand, as a person sees them: text with a letter in it, in the places such words stand.
        "Out of the game." is a seat's state, not a label, and is left out. ROB-674 empties this list. */
-    words: [...board.querySelectorAll(".cm-mat-label, .cm-board-empty, .cm-board-group > h3, .cm-board-pile figcaption em, .cm-stage-hand-label, .cm-stage-hand-empty, .cm-board-band h3, .cm-board-band li.cm-muted")]
-      .filter(seen).map((el) => [...el.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.("button")).map((n) => n.textContent).join("").trim().replace(/\s+/g, " "))
+    words: [...board.querySelectorAll(".cm-mat-label, .cm-board-empty, .cm-board-group > h3, .cm-board-pile figcaption em, .cm-stage-hand-label, .cm-stage-hand-empty")]
+      .filter(seen).map((el) => [...el.childNodes].filter((n) => n.nodeType === 3 || (!n.matches?.("button") && seen(n))).map((n) => n.textContent).join("").trim().replace(/\s+/g, " "))
       .filter((text) => /\p{L}/u.test(text) && text !== "Out of the game."),
     /* the game fits the window: how far the board's content runs past the board (tests/board-flat-views.mjs's measure) and the selected mat's past
        the mat; neither should be over 1. `page` is how much taller the document is than the window and whether a person can scroll it

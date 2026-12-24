@@ -141,15 +141,16 @@ try {
     /* the global check below also covers each rear tile's own preview (.cm-stage-mini), so a card a tile draws must be reachable in place, at 200% as at 100% */
     if(mode==='focus'&&width>=500)await wholeRowsEachSeat(page,`${mode}/${width}/200`);
     await wholeRows(page,`${mode}/${width}/200`);
-    const overlaps = await page.locator('.cm-board-field').evaluateAll(fields => fields.flatMap(field => {const label=field.querySelector(':scope>.cm-mat-label');if(!label || !label.getClientRects().length)return [];const r=label.getBoundingClientRect();return [...field.querySelectorAll('.cm-board-group>h3')].filter(h=>{const b=h.getBoundingClientRect();return r.left<b.right && r.right>b.left && r.top<b.bottom && r.bottom>b.top;}).map(h=>h.textContent);}));
-    eq(overlaps,[],`${mode}/${width}: zone captions do not overlap group headings at 200%`);
+    /* A zone's name and its rows' headings are said, not shown (ROB-674): none is left on a mat to overlap another, and tests/board-short-cards.mjs holds that none is seen. */
+    const overlaps = await page.evaluate(() => [...document.querySelectorAll('#cm-board .cm-mat .cm-mat-label,#cm-board .cm-mat .cm-board-group>h3')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()));
+    eq(overlaps,[],`${mode}/${width}: no zone caption or group heading stands on a mat at 200%`);
     const lastChoice = page.locator('[data-action="board-pass"]:not([disabled])').first();
     await lastChoice.scrollIntoViewIfNeeded();
     const lastBox = await lastChoice.boundingBox();
     ok(lastBox && lastBox.y >= 0 && lastBox.y + lastBox.height <= (width < 500 ? 792 : 900) + 1, `${mode}/${width}: last decision control remains reachable at 200%`);
     if (shotRoot) await page.screenshot({path:path.join(shotRoot,`r4-shell-${mode}-${width}-200.png`)});
     if(width < 500) {
-      const lands=page.locator('.cm-phone-battlefield .cm-board-lands>.cm-mat-label'); await lands.scrollIntoViewIfNeeded();
+      const lands=page.locator('.cm-phone-battlefield .cm-board-lands'); await lands.scrollIntoViewIfNeeded();   /* the zone itself: its name is said, not shown (ROB-674) */
       const landBox=await lands.boundingBox(), viewport=await page.locator('.cm-phone-battlefield').boundingBox();
       ok(landBox.y >= viewport.y-1 && landBox.y+landBox.height <= viewport.y+viewport.height+1,'phone: Lands is scroll-reachable at 200%');
       if(shotRoot) await page.screenshot({path:path.join(shotRoot,'r4-shell-phone-lands-200.png')});
