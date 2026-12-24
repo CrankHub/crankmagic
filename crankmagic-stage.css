@@ -1211,7 +1211,7 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-life>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #matrix-v2 .cm-board .cm-stage-life>b{flex:none}
 /* While one mat is maximized a row is a button that shows that player's mat (ROB-675): the same line, pressable, the mat shown underlined. */
-#matrix-v2 .cm-board button.cm-stage-life{width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#matrix-v2 .cm-board button.cm-stage-life{width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;pointer-events:auto}   /* the turn box lets the pointer through to the table; its controls take it */
 #matrix-v2 .cm-board button.cm-stage-life[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
 #matrix-v2 .cm-board button.cm-stage-life:focus-visible{outline:2px solid var(--v-accent);outline-offset:1px}
 

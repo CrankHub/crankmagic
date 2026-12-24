@@ -2190,7 +2190,7 @@ globalThis.CrankBoard = Object.seal({
       /* Maximized: the mat runs out to the drawers that are open (or the drawers' tabs), from just under the action pop-up to just over the hand. */
       opts.outL = Math.max(drawerL, 40); opts.outR = Math.max(covered, 40);   /* what a mat drawn out, or maximized, may run to: the open drawers, or their tabs */
       if (opts.solo) {
-        opts.top = barEl ? Math.ceil(barEl.getBoundingClientRect().bottom - at.top + 2) : opts.top; opts.reserve = Math.max(0, opts.reserve - 12);
+        opts.top = barEl ? Math.ceil(barEl.getBoundingClientRect().bottom - at.top + 2) : opts.top;
       }
     }
     CrankStage.mount(region, opts); stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
@@ -5277,7 +5277,8 @@ globalThis.CrankBoard = Object.seal({
   });
   document.addEventListener("change", (event) => {
     const el = event.target.closest?.("[data-stage-camera]");
-    if (el && !(el.dataset.stageCamera === "zoom" && maxCamera)) keep(el.dataset.stageCamera === "tilt" ? TILT_KEY : el.dataset.stageCamera === "cards" ? "cm-stage-card-size-v2" : "cm-board-zoom-v2", el.value);
+    if (el && el.dataset.stageCamera === "zoom" && maxCamera) return;   /* a maximized mat's zoom is its own while it lasts: what is kept is the zoom it gives back */
+    if (el) keep(el.dataset.stageCamera === "tilt" ? TILT_KEY : el.dataset.stageCamera === "cards" ? "cm-stage-card-size-v2" : "cm-board-zoom-v2", el.value);
   });
   document.addEventListener("visibilitychange", () => {if (attached && view && !document.hidden) fit();});
   /* THE 3D CAMERA BY HAND (Rob, 2026-10-25). The wheel zooms; a mat dragged moves the view across the table ("Keep [tilt]
