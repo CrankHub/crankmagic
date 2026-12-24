@@ -38,7 +38,7 @@ const reach=el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r
 try{
  /* ---- 1. the order of twelve triggers ---- */
  for(const [name,size] of [['desktop',{width:1440,height:900}],['short',{width:1024,height:600}],['phone',{width:390,height:844,touch:true}]]) {
-  const {page,context,sent,errors}=await open('table',orderView(),size),box=page.locator('#cm-board-decision');
+  const {page,context,sent,errors}=await open('focus',orderView(),size),box=page.locator('#cm-board-decision');
   await box.getByRole('heading',{name:'Choose the order your triggers go on the stack'}).waitFor({timeout:30000});
   const rows=box.locator('[data-action=board-option]'),foot=box.locator('.cm-board-decision-foot');
   const controls=async()=>Object.fromEntries(await Promise.all(['board-reset','board-confirm','board-flow-cancel'].map(async a=>[a,await box.locator(`[data-action=${a}]`).evaluate(reach)])));
@@ -74,7 +74,7 @@ try{
   eq(errors,[],`${name}: no browser errors`);await context.close();
  }
  /* ---- 2. attached cards ride behind their permanent ---- */
- for(const mode of ['table','focus','full']) {
+ for(const mode of ['focus','full']) {
   const {page,context,errors}=await open(mode,attachedView());
   const mat=page.locator('.cm-mat[data-seat="0"]'),group=mat.locator('.cm-attach-group[data-attach-host="485"]');await group.waitFor({timeout:30000});
   if(mode==='full')await page.evaluate(()=>{for(const el of document.querySelectorAll('[data-action=board-stage-rail][aria-expanded=true],[data-action=board-stage-side][aria-expanded=true]'))el.click();});

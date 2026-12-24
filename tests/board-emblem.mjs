@@ -50,7 +50,7 @@ const shot=async(page,name)=>{if(process.env.UAT_SHOTS){mkdirSync(process.env.UA
 try{
  const robs=projectFor(state,0).players[0].zones.Command.cards.find(c=>c.emblem);
  ok(robs&&robs.name==="Elspeth, Sun's Champion emblem"&&robs.text===TEXT,`the view carries the emblem and its text, once (${JSON.stringify(robs?.text)})`);
- for(const [seat,mode] of [[0,'table'],[0,'focus'],[1,'table']]){
+ for(const [seat,mode] of [[0,'focus'],[1,'focus']]){
   const {page,context,errors}=await open(viewed(seat),mode);
   const tile=page.locator('.cm-mat[data-seat="0"] .cm-board-pile[data-zone=command] .cm-bcard-emblem >> visible=true').first();
   await tile.waitFor();
@@ -62,4 +62,4 @@ try{
   await context.close();
  }
 }finally{await close();}
-console.log(`board-emblem: ${checks} checks passed — Elspeth, Sun's Champion's emblem in Rob's command zone, a tile that says what it does, in Table and Focus, to Rob and to Maya (ROB-192).`);
+console.log(`board-emblem: ${checks} checks passed — Elspeth, Sun's Champion's emblem in Rob's command zone, a tile that says what it does, in Focus, to Rob and to Maya (ROB-192).`);

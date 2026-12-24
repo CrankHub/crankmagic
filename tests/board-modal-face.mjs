@@ -42,7 +42,7 @@ function viewWith(name, face) {
 const srcOf = (page, id) => page.$eval(`#cm-board button.cm-bcard[data-card="${id}"] img`, (img) => img.getAttribute("src"));
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();

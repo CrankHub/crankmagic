@@ -140,7 +140,7 @@ async function pressed(page, id) {
 }
 
 try {
-  for (const [mode, size] of [["full", {}], ["table", {}], ["focus", {}]]) {
+  for (const [mode, size] of [["full", {}], ["focus", {}]]) {
     const {page, context, errors, acts} = await board(mode, size);
     const where = `${mode}: `;
     const mat = await ownMatPoint(page), off = {x: 8, y: 8};
@@ -248,7 +248,7 @@ try {
 
   /* ---- the real answer path: the question the drop opens is answered by the player, and then the table gets it ---- */
   {
-    const {page, context, acts} = await board("table");
+    const {page, context, acts} = await board("focus");
     const mat = await ownMatPoint(page);
     await liftOver(page, ISLAND, mat);
     await page.mouse.up(); await settle(page, 300);
@@ -263,7 +263,7 @@ try {
 
   /* ---- touch: a held finger lifts it, a quick swipe does not ---- */
   {
-    const {page, context, acts} = await board("table");
+    const {page, context, acts} = await board("focus");
     const mat = await ownMatPoint(page), from = await cardPoint(page, ISLAND);
     const cdp = await context.newCDPSession(page);
     const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x, y, id: 1}]});

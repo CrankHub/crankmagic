@@ -12,7 +12,7 @@
  *               4.5:1 (3:1 for large text, and for a glyph that is a symbol rather than a word) at the WORST glyph
  *               pixel: a backing is there to cover the art under every glyph, so one glyph over the art is a failure,
  *               not noise (the 1st and 5th percentiles are reported beside it). Over every mat the board offers (the
- *               five it draws and Rob's 25 artworks), in Focus, Table and Full screen, in both themes; the board's
+ *               five it draws and Rob's 25 artworks), in Focus and Full screen, in both themes; the board's
  *               chrome in the other two themes too. A disabled control is exempt (1.4.3's inactive components), and a
  *               color emoji is a picture, read for its button instead. The focus ring is read the same way: focused
  *               against unfocused, along rays out of the control's edge, at least one ring pixel on each ray 3:1 from
@@ -162,7 +162,7 @@ const view = async (page, v) => {
   await closeProfile(page);
   if(!await page.locator('.cm-stage-camera [data-action=board-view]').count()) await page.locator('[data-action=board-camera]').click();
   await page.locator('.cm-stage-camera [data-action=board-view][data-view="'+v+'"]').click();
-  await page.locator(v === 'full' ? '.cm-stage-region' : v === 'table' ? '.cm-board-table' : '.cm-stage-big .cm-mat').waitFor();
+  await page.locator(v === 'full' ? '.cm-stage-region' : '.cm-stage-big .cm-mat').waitFor();
   await page.waitForTimeout(120);
 };
 async function utilityOpener(page, action) {
@@ -302,7 +302,7 @@ async function wordsContrast(page, scope, label = "") {
       const [cr, cg, cb, ca] = ox.getImageData(0, 0, 1, 1).data, rgba = [Math.min(255, cr * bright), Math.min(255, cg * bright), Math.min(255, cb * bright), ca / 255];
       const size = parseFloat(st.fontSize), weight = Number(st.fontWeight) || 400, symbol = !/[\p{L}\p{N}]/u.test(words);
       const where = el.closest(".cm-mat") ? "mat" : el.closest(".cm-board-hand, .cm-stage-hand") ? "hand" : el.closest(".cm-stage-top, .cm-full-pill, .cm-phone-pill") ? "strip"
-        : el.closest(".cm-board-pane, .cm-full-side, .cm-full-rail, .cm-stage-rail, .cm-stage-side") ? "side" : el.closest(".cm-board-table") ? "table" : el.closest(".cm-lobby-seat") ? "seat" : el.closest(".cm-table-center") ? "rules" : "page";
+        : el.closest(".cm-board-pane, .cm-full-side, .cm-full-rail, .cm-stage-rail, .cm-stage-side") ? "side" : el.closest(".cm-lobby-seat") ? "seat" : el.closest(".cm-table-center") ? "rules" : "page";
       /* A TILTED CHIP'S WORDS ARE READ INSIDE THE CHIP (ROB-682). The upright rectangle around a tapped card's chip takes in the chip's edge and the card's face
          beside its corners, and the browser draws a tilted chip's edge a fraction of a pixel differently from one drawing to the next (it draws the board again
          when its words change): the chip's own edge then read as a glyph on the face ("2/2", 2.34:1, at a pixel with no ink in it; with the landscape the default
@@ -509,11 +509,9 @@ function regionOf() {
     if (!el || el === document.body || el === document.documentElement) return "none";
     if (!el.closest("#cm-board")) return `outside:${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${String(el.className || "").split(" ")[0]}`;
     if(el.closest('.cm-table-menu')&&!el.closest('.cm-stage-top'))return 'table-menu';
-    const slot = el.closest(".cm-board-slot");
-    if (slot) return `board-${slot.dataset.area}`;
     if (el.closest(".cm-stage-rail, .cm-board-panegrip, .cm-stage-left")) return "actions-and-boards";
     for (const [q, name] of [[".cm-hand-show", "fan"], [".cm-stage-top", "strip"], [".cm-full-rail", "rail"], [".cm-board-pane", "seats"], [".cm-board-panegrip", "seats"], [".cm-full-pill", "pill"], [".cm-full-others", "others"], [".cm-stage-rear", "others"],
-      [".cm-board-ask, .cm-stage-actions", "ask"], [".cm-stage-caption", "board"], [".cm-board-hand", "hand"], [".cm-stage-hand", "hand"], [".cm-board-rowbar", "rowbar"], [".cm-board-pie", "counter"], [".cm-full-side", "side"], [".cm-stage-rail", "side"], [".cm-stage-handle", "side"], [".cm-full-mine", "board"], [".cm-stage-camera", "camera"], [".cm-board-stage", "board"], [".cm-board-panel", "panel"]]) if (el.closest(q)) return name;
+      [".cm-board-ask, .cm-stage-actions", "ask"], [".cm-stage-caption", "board"], [".cm-board-hand", "hand"], [".cm-stage-hand", "hand"], [".cm-board-pie", "counter"], [".cm-full-side", "side"], [".cm-stage-rail", "side"], [".cm-stage-handle", "side"], [".cm-full-mine", "board"], [".cm-stage-camera", "camera"], [".cm-board-stage", "board"], [".cm-board-panel", "panel"]]) if (el.closest(q)) return name;
     return `board:${el.className}`;
   };
 }
@@ -704,23 +702,21 @@ try {
 
   lap("the game played");
   const matOf = (page, seat) => page.evaluate((s) => document.querySelector(`#cm-board .cm-stage-big .cm-mat[data-seat='${s}']`)?.dataset.mat, seat);
-  /* a board pressed in the Boards module focuses it, and pressed again gives the focus back (Focus returns to Table): so only a board not yet looked at is pressed */
+  /* a board pressed in the Boards module focuses it, and pressed again gives the focus back to your own board (ROB-673: the view stays the view it was): so only a board not yet looked at is pressed */
   const focusSeat = async (page, seat) => {if (await page.evaluate(() => document.querySelector(".cm-stage-big .cm-mat")?.dataset.seat) !== String(seat)) await page.click(`.cm-board-tile[data-seat='${seat}'] [data-action=board-focus]`); await page.waitForFunction((s) => document.querySelector(".cm-stage-big .cm-mat")?.dataset.seat === String(s), seat);};
   /* ---- 2. FOCUS ORDER ---- */
   const EXPECT = {
-    /* Table, Focus and 3D share one HUD (Rob, 2026-10-28): the header strip holds Table and Camera (no separate table-menu or camera region); the
-       turn box with Max, the life toggle and the actions pop-up come after the boards (region "board"), then the hand tray, then the drawers.
+    /* Focus and 3D share one HUD (Rob, 2026-10-28): the header strip holds Table and Camera (no separate table-menu or camera region); the
+       turn box, the life toggle and the actions pop-up come after the boards (region "board"), then the hand tray, then the drawers.
        Focus: the strip, the others behind the board, the board, the hand */
     focus: ["strip", "others", "board", "ask", "hand", "actions-and-boards", "side"],
-    /* Table: the strip, the boards as they sit (top row left to right, then the bottom), the turn box and actions, the hand (no row bar and no center dial any more) */
-    table: ["strip", "board-a", "board-b", "board-c", "board-d", "board", "ask", "hand", "actions-and-boards", "side"],
     /* Full screen (the tabletop): the top strip with the pill and the profile, the other seats across the back, your board
        with its corner and the camera, what the room asks, your hand, then the two drawers' handles */
     full: ["strip", "others", "board", "ask", "hand", "actions-and-boards", "side"],
   };
   for (const who of [rob, maya]) {
     const page = who.page, w = page.viewportSize().width;
-    for (const v of ["focus", "table", "full"]) {
+    for (const v of ["focus", "full"]) {
       await view(page, v);
       await rest(page);
       const stops = await tabWalk(page), order = runs(stops).filter((r) => r !== "none");
@@ -779,8 +775,6 @@ try {
     for (const [sel, what] of [[".cm-stage-top [data-action=board-profile]", "the profile button"], ["[data-action=board-camera]", "the camera button"], [".cm-board-tile-main", "a seat's tile"],
       [".cm-stage-top .cm-vitals", "the vitals pill in the header"], [".cm-stage-hand .cm-bcard", "a card in the hand"], [".cm-stage-hand-label", "the hand's tab (Your hand)"], ["[data-drag=zones]", "a board's zone divider"],
       [".cm-board-band .cm-history-aa", "the History box's text size (AA)"], [".cm-stage-lifetoggle", "the life totals toggle"]]) await readRing(page, sel, `${t}: ${what}`);
-    await view(page, "table");
-    for (const [sel, what] of [[".cm-stage-max", "Max (Table)"], ["[data-drag=zones]", "a board's zone divider"], [".cm-stage-hand-label", "the hand's tab (Your hand)"]]) await readRing(page, sel, `${t}: ${what}`);
     /* Card size belongs to Camera (Cards, and 3D's hand size beside it): their focus rings. */
     await page.locator('[data-action=board-camera]').click();
     await readRing(page, '.cm-stage-camera [data-stage-camera=cards]', `${t}: Camera's Cards slider`);
@@ -1240,7 +1234,8 @@ try {
       await who.page.evaluate((id) => globalThis.__cm.tableApi.refresh(id), TABLE);
       await view(who.page, "focus");
     }
-    /* Each mat in Focus (the largest), in Table beside the other (both pages, so both themes), and on Rob's Full screen;
+    /* Each mat in Focus (the largest), the other seat's looked at in turn (both pages, so each mat in both themes: the Table view showed the pair at once until
+       it went, ROB-673), and on Rob's Full screen;
        the board's chrome -- the strip, the pane, the tray, the side column -- read whole the first time round. */
     const all = i === 0;
     lap(`the ${a} and ${b} mats`);
@@ -1258,11 +1253,13 @@ try {
         await page.locator('#cm-card-inspector [data-action=board-inspect-close]').click();
         await page.locator('#cm-card-inspector').waitFor({state:'detached'});
       }
-      await view(page, "table");
+      await focusSeat(page, 1 - me);
+      ok(await matOf(page, 1 - me) === theirs, `${t}: the other seat's board, looked at, is drawn on the ${theirs} mat`);
       await rest(page);
-      await readWords(page, all ? "#cm-board" : "#cm-board .cm-board-table", `${t} at ${w}, Table, the ${mine} and ${theirs} mats`);
-      if (all) await shot(page, `table-${t}`);
-      if (i === 2 && who === rob) await shot(page, `table-${t}-2`);
+      await readWords(page, all ? "#cm-board" : "#cm-board .cm-stage-region", `${t} at ${w}, Focus on the other seat, the ${theirs} mat with the ${mine} behind it`);
+      if (all) await shot(page, `focus-other-${t}`);
+      if (i === 2 && who === rob) await shot(page, `focus-other-${t}-2`);
+      await focusSeat(page, me);
       if (all || who === rob) {
         await view(page, "full");
         await rest(page);
@@ -1278,7 +1275,7 @@ try {
   for (const t of ["bronze-basalt", "chalk-coal"]) {
     await theme(rob.page, t);
     await rob.page.waitForTimeout(400);
-    for (const v of ["focus", "table", "full"]) {
+    for (const v of ["focus", "full"]) {
       await view(rob.page, v);
       await rest(rob.page);
       await readWords(rob.page, "#cm-board", `${t}, ${v}`);
@@ -1302,7 +1299,7 @@ try {
   /* the pop-ups over the board: Tools, History, Show hand */
   for (const [who, t] of [[rob, "dark"], [maya, "light"]]) {
     const page = who.page;
-    for(const v of ['full','table','focus']) {
+    for(const v of ['full','focus']) {
       await view(page,v);await page.click('[data-action=board-camera]');await rest(page);
       await readWords(page,'.cm-stage-camera',`${t}: ${v} Camera`,{min:3});
       await page.keyboard.press('Escape');

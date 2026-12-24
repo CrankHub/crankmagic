@@ -32,7 +32,7 @@
  *   sendToPaint    send -> painted: what the person waited
  * PER PING: pingRtt (send -> pong), pingServer (pong's t.held), pingWire (the difference).
  *
- * THE TRACES: one action under a Chrome performance trace (CDP Tracing) in each view -- 3D, Table, Focus -- at 100, 150
+ * THE TRACES: one action under a Chrome performance trace (CDP Tracing) in each view -- 3D, Focus -- at 100, 150
  * and 200% Graphics resolution (`cm-stage-resolution`, crankmagic-stage.js), and on a phone-sized page (Focus only on a
  * phone, ROB-18). Each trace file opens in DevTools' Performance panel; its summary (the main thread's tasks, style,
  * layout and paint between the send and the paint) is in the report.
@@ -176,12 +176,12 @@ export function traceSummary(trace) {
 }
 
 /* The trace cells: each view at each Graphics resolution, and a phone. */
-export const VIEWS = ["full", "table", "focus"];
+export const VIEWS = ["full", "focus"];
 export const SCALES = [100, 150, 200];
 export const PHONE = {name: "phone-focus", view: "focus", scale: 100, phone: true};
 export const CELLS = [...VIEWS.flatMap((view) => SCALES.map((scale) => ({name: `${view}-${scale}`, view, scale}))), PHONE];
 /* One cell of each view, a different resolution each, and the phone: what the suite traces. */
-export const QUICK = [{name: "full-200", view: "full", scale: 200}, {name: "table-100", view: "table", scale: 100}, {name: "focus-150", view: "focus", scale: 150}, PHONE];
+export const QUICK = [{name: "full-200", view: "full", scale: 200}, {name: "focus-150", view: "focus", scale: 150}, PHONE];
 const TRACE_CATEGORIES = ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-devtools.timeline.frame", "toplevel", "blink.user_timing", "v8.execute"];
 
 /* ---- the local table ---- */

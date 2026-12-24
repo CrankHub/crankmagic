@@ -90,7 +90,7 @@ async function wholeRowsEachSeat(page,label) {
 }
 
 try {
-  for (const [mode,width,skin] of [["table",1440,"sapphire-obsidian"],["focus",1440,"sapphire-obsidian-light"],["full",1440,"bronze-basalt"],["focus",390,"sapphire-obsidian"]]) {
+  for (const [mode,width,skin] of [["focus",1440,"sapphire-obsidian"],["focus",1440,"sapphire-obsidian-light"],["full",1440,"bronze-basalt"],["focus",390,"sapphire-obsidian"]]) {
     if(process.env.SHELL_CASE&&process.env.SHELL_CASE!==mode)continue;
     const {page,context,errors} = await open(mode,width,skin);
     if (shotRoot) await page.screenshot({path:path.join(shotRoot,`r4-shell-${mode}-${width}-100.png`)});

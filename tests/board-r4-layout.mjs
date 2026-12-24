@@ -20,7 +20,7 @@ async function hoverStack(page,stack){const point=await stack.evaluate(el=>{cons
 /* Focus: the seat looked at changes by a double click on another board's name (.cm-stage-rear > .cm-stage-boardname; a double click on the board does the same). The rear boards carry no seat-label button or Focus button any more (Rob, 2026-10-28), so this replaces the click on that button. */
 async function focusSeat(page,seat){await page.locator(`.cm-stage-rear[data-seat="${seat}"]>.cm-stage-boardname`).dblclick();await page.waitForFunction(s=>document.querySelector('.cm-stage-big')?.dataset.seat===String(s),seat);}
 try{
- for(const mode of ['table','focus','full']) {
+ for(const mode of ['focus','full']) {
   const v=fixture();v.state.players[0].zones.Battlefield.cards=[...Array.from({length:4},(_,i)=>land(9001+i)),{...land(9010),attachments:[50]},{...land(9011),token:true},{...land(9012),counters:{charge:1}},{...land(9013),types:['Land','Creature'],power:2,toughness:2}];
   const offers=v=>{v.decision.options=[{index:0,act:'pass',label:'Pass priority'},...v.state.players[0].zones.Battlefield.cards.filter(c=>c.cardId<9005).map((c,i)=>({index:i+1,act:c.tapped?'undo-mana':'activate-mana',cardId:c.cardId,label:c.tapped?'Untap Island':'Island',detail:'{U}'}))];};offers(v);
   const f=await open(mode,1440,false,v),{page,context,sent,errors}=f,stack=page.locator('.cm-mat[data-seat="0"] .cm-land-stack');

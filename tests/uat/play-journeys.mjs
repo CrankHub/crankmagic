@@ -224,26 +224,19 @@ async function journey(n, rob, maya, [robDeck, mayaDeck, ninaDeck, theoDeck]) {
   /* VIEWS: Rob's desk at each size. */
   for (const [width, height] of SIZES) {
     await rob.page.setViewportSize({width, height});
-    for (const view of ["table", "focus", "full"]) {
+    for (const view of ["focus", "full"]) {
       await rob.page.click("[data-action=board-camera]");
       await rob.page.click(`.cm-stage-camera [data-action=board-view][data-view=${view}]`);
       /* Full is the 3D table now (R03: Full screen always uses it), its own region; the old Full rail is gone. */
-      await rob.page.locator(view === "full" ? ".cm-stage-region" : view === "table" ? ".cm-board-table" : ".cm-board-mat").waitFor();
+      await rob.page.locator(view === "full" ? ".cm-stage-region" : ".cm-board-mat").waitFor();
       await rob.page.waitForTimeout(300);
       const g = await rob.page.evaluate((full) => {
         /* In Full the hand is the 3D table's fan, flush with the window's foot and dipping below it by design (Rob): there
            each card's upper half is in the window. Elsewhere the hand's tray is whole. */
         const hand = [...document.querySelectorAll(full ? ".cm-stage-fan-slot .cm-bcard" : ".cm-board-hand .cm-bcard")];
         /* Every caption on a board -- a zone's (Battlefield, Lands · 3), a group's (Creatures · 2), a pile's count -- is
-           read whole: no card of its zone over it, nor the life counter, a circle at the table's center. */
+           read whole: no card of its zone over it. (The life counter, a circle at the Table view's center, went with that view: ROB-673.) */
         const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-        const pie = document.querySelector("#cm-board .cm-board-table > .cm-board-pie"), round = pie && pie.getBoundingClientRect();
-        const underPie = (b) => {
-          if (!round) return false;
-          const cx = round.left + round.width / 2, cy = round.top + round.height / 2, r = round.width / 2 - 1;
-          const x = Math.max(b.left, Math.min(cx, b.right)), y = Math.max(b.top, Math.min(cy, b.bottom));
-          return (x - cx) ** 2 + (y - cy) ** 2 < r * r;
-        };
         const covered = [];
         for (const caption of document.querySelectorAll("#cm-board .cm-mat .cm-mat-label, #cm-board .cm-mat .cm-board-group h3, #cm-board .cm-mat .cm-board-pile figcaption > *")) {
           const box = caption.getBoundingClientRect(), zone = caption.closest(".cm-mat-zone"), seat = caption.closest(".cm-mat")?.dataset.seat;
@@ -251,13 +244,12 @@ async function journey(n, rob, maya, [robDeck, mayaDeck, ninaDeck, theoDeck]) {
           const said = `seat ${seat}'s ${zone.dataset.zone} "${caption.textContent.trim()}"`;
           const card = [...zone.querySelectorAll(".cm-bcard")].find((c) => !c.closest(".cm-board-pile") && meet(box, c.getBoundingClientRect()));
           if (card) covered.push(`${said} under ${card.getAttribute("aria-label")?.split(/[,:]/)[0]}`);
-          else if (underPie(box)) covered.push(`${said} under the life counter`);
         }
         return {cards: hand.length, whole: hand.every((c) => {const r = c.getBoundingClientRect(); return r.top >= 0 && (full ? r.top + r.height / 2 <= innerHeight : r.bottom <= innerHeight + 0.5);}), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           boards: document.querySelectorAll("#cm-board .cm-mat").length, covered};
       }, view === "full");
       ok(g.cards > 0 && g.whole && g.sideways === 0 && g.boards >= (view === "focus" ? 1 : 4), `table ${n} at ${width}x${height}, ${view}: the hand ${view === "full" ? "fanned with each card's upper half" : "whole"} in the window (${g.cards} cards), ${g.boards} boards, nothing scrolling sideways`);
-      ok(g.covered.length === 0, `table ${n} at ${width}x${height}, ${view}: every zone's caption whole, no card or the life counter over it${g.covered.length ? ` -- ${g.covered.join("; ")}` : ""}`);
+      ok(g.covered.length === 0, `table ${n} at ${width}x${height}, ${view}: every zone's caption whole, no card over it${g.covered.length ? ` -- ${g.covered.join("; ")}` : ""}`);
       await shot(rob.page, `t${n}-${view}-${width}x${height}`);
     }
     await rob.page.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => {});

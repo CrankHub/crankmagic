@@ -85,7 +85,7 @@ let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 try {
-  for (const [width, height, mode] of [[1280, 720, "full"], [1280, 720, "table"], [1280, 720, "focus"], [390, 844, "focus"]]) {
+  for (const [width, height, mode] of [[1280, 720, "full"], [1280, 720, "focus"], [390, 844, "focus"]]) {
     const where = `${mode} ${width}x${height}`;
     const {view, others, ids} = attackView(); currentOptions = view.decision.options;
     const [maya, theo, ivy] = others;
@@ -125,7 +125,7 @@ try {
      target is drawn dim, says why, and a press on it picks nothing. */
   {
     const {view, others, ids} = attackView({opponents: 1, walker: false, edit: (os) => os});
-    const {page, context, frames} = await fixture(view, 1440, 900, "table");
+    const {page, context, frames} = await fixture(view, 1440, 900, "focus");
     eq(await page.locator('[data-action=board-attack-target][aria-pressed=true]').evaluateAll((bs) => bs.map((b) => b.dataset.target)), [`${others[0].playerId}:`], "one opponent: their header is selected already");
     await press(page, `[data-action=board-attack-send][data-card="${ids[2]}"]`);
     eq(await sentAt(page), [`${ids[2]}@${others[0].playerId}`], "and one press on a creature sends it");
@@ -136,7 +136,7 @@ try {
   {
     const {view, others, ids} = attackView({walker: false, edit: (os, others) => os.filter((o) => !(o.cardId === 82003 && o.defenderId === others[0].playerId))});
     const maya = others[0];
-    const {page, context} = await fixture(view, 1440, 900, "table");
+    const {page, context} = await fixture(view, 1440, 900, "focus");
     const tile = page.locator(`.cm-attack-tray [data-action=board-attack-send][data-card="${ids[2]}"]`);
     eq([await tile.getAttribute("aria-disabled"), await tile.getAttribute("aria-label")], ["true", `Goblin c can't attack ${maya.name}`], "a creature that cannot attack the selected player is dim and says so");
     await press(page, `.cm-attack-tray [data-action=board-attack-send][data-card="${ids[2]}"]`);
@@ -174,11 +174,11 @@ try {
     await context.close();
   }
   /* Twenty attackers at three players: the outline scrolls inside the pop-up, the row sideways, Confirm stays in view, the game never scrolls. */
-  for (const [width, height] of [[1440, 900], [390, 844]]) for (const mode of ["table", "focus", "full"]) {
+  for (const [width, height] of [[1440, 900], [390, 844]]) for (const mode of ["focus", "full"]) {
     const where = `twenty goblins, ${mode} ${width}x${height}`;
     const {view, others, ids} = attackView({count: 20});
     const {page, context, errors} = await fixture(view, width, height, mode);
-    if (mode === "table" && width > 500) {
+    if (mode === "focus" && width > 500) {
       ok(await page.locator(".cm-attack-body:not([hidden])").count() === 3, `${where}: with three players every header is open`);
       await press(page, `[data-action=board-attack-fold][data-defender="${others[2].playerId}"]`);
       ok(await page.locator(`#cm-attack-body-${others[2].playerId}`).isHidden() && await page.locator(`[data-action=board-attack-fold][data-defender="${others[2].playerId}"]`).getAttribute("aria-expanded") === "false", `${where}: a header folds`);
@@ -206,7 +206,7 @@ try {
   {
     const {view} = attackView();
     view.decision = {...view.decision, id: "choose-cards:31", title: "Choose two", kind: "choose", exclusiveBy: undefined, min: 2, max: 2};
-    const {page, context} = await fixture(view, 1280, 720, "table", "#cm-board-decision");
+    const {page, context} = await fixture(view, 1280, 720, "focus", "#cm-board-decision");
     ok(await page.locator(".cm-attack-outline, [data-action=board-attack-all], [data-action=board-attack-send]").count() === 0, "another question that picks many has no attack outline");
     await context.close();
   }

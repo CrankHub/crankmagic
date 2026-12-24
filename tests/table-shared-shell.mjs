@@ -22,7 +22,7 @@ try {
   await page.locator('.cm-stage-region').waitFor();
   for(const width of [1280,1400,1024]) {
   await page.setViewportSize({width,height:720});
-  for(const view of ['full','table','focus']) {
+  for(const view of ['full','focus']) {
     if(!await page.locator('.cm-stage-camera [data-action=board-view]').count()) await page.locator('[data-action=board-camera]').click();
     await page.locator(`.cm-stage-camera [data-action=board-view][data-view=${view}]`).focus();
     await page.keyboard.press('Enter');

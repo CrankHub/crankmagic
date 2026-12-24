@@ -319,9 +319,9 @@ async function wire(page) {
   await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
 }
 try {
-  /* ---- 3a. the same choice in every view: Table and 3D draw the Actions module the Focus view does (Rob, 2026-10-28: one HUD), read before
+  /* ---- 3a. the same choice in every view: 3D draws the Actions module the Focus view does (Rob, 2026-10-28: one HUD), read before
      anything is cast on this table; the walk through the cast is in Focus below ---- */
-  for (const view of ["table", "full"]) {
+  for (const view of ["full"]) {
     const ctx = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: "block", reducedMotion: "reduce"});
     const pg = await ctx.newPage();
     await pg.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, view);

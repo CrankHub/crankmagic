@@ -107,7 +107,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom && b.top < a.bottom &&
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 try {
-  for (const [width, height, mode] of [[1280, 720, "focus"], [1280, 720, "table"], [1280, 720, "full"], [390, 844, "focus"]]) {
+  for (const [width, height, mode] of [[1280, 720, "focus"], [1280, 720, "full"], [390, 844, "focus"]]) {
     const where = `${mode} ${width}x${height}`;
     const view = askedView();
     const {page, context, errors, send} = await fixture(view, width, height, mode);

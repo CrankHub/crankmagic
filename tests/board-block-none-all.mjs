@@ -66,7 +66,7 @@ async function press(page,sel){
 }
 let cases=0;
 try {
- for(const [width,height,mode] of [[1280,720,"full"],[1280,720,"table"],[1280,720,"focus"],[390,844,"focus"]]){
+ for(const [width,height,mode] of [[1280,720,"full"],[1280,720,"focus"],[390,844,"focus"]]){
   cases++;
   const where=`${mode} ${width}x${height}`;console.log(where);
   /* No creature can block: the same one button answers with no blocks. */
@@ -119,7 +119,7 @@ try {
  }
  /* The same press with no pair drafted (the draft is already empty and already checked) is one act of no blocks. */
  {
-  const {page,context,frames}=await fixture(1280,720,"table");await pause(page);
+  const {page,context,frames}=await fixture(1280,720,"focus");await pause(page);
   await press(page,send);
   assert.equal(acts(frames).length,1,'an untouched draft: one activation, one act');
   assert.deepEqual(acts(frames)[0].indices,[],'an untouched draft sends no pairs');

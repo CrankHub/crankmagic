@@ -252,11 +252,11 @@ try {
     await context.close();
   }
 
-  /* ================= 2. Focus and Table ================= */
+  /* ================= 2. Focus ================= */
   /* The hand is the same tray in every view now (Rob, 2026-10-28: Table and Focus are the 3D view's HUD on a flat stage): .cm-stage-hand with
      .cm-stage-fan-slot cards, sized by the wheel through Camera's Hand cards. The old tray bar (.cm-board-traybar) and hand row
      (.cm-board-hand) are gone, so the slider is read from Camera, which is opened to read it and shut again. */
-  for (const mode of ["focus", "table"]) {
+  for (const mode of ["focus"]) {
     const {page, context, errors, reload} = await board(mode, {hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", HAND = '.cm-stage-camera [data-board-scale="hand"]';
     const camera = () => page.getByRole("button", {name: "Camera", exact: false}).click();
@@ -316,7 +316,7 @@ try {
      width less the drawers' fixed gutters (--gut-l and --gut-r on #cm-board: a drawer's width and the 40px of its tab, open or not). At 1440×900
      that is 750px wide, so 105px at 100% and 63px at 60%; at 1100×700 only 410px, so the floor of 84px binds already at 100%. Either way the
      smallest setting stops at 84px, every word on it at 10px. */
-  for (const [mode, width, height] of [["focus", 1440, 900], ["table", 1440, 900], ["focus", 1100, 700], ["table", 1100, 700]]) {
+  for (const [mode, width, height] of [["focus", 1440, 900], ["focus", 1100, 700]]) {
     const {page, context, errors} = await board(mode, {width, height, hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", at = `${mode} at ${width}×${height}`;
     const at0 = await handNow(page, CARDS);

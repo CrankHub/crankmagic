@@ -71,7 +71,7 @@ function played() {
 }
 
 try {
-  for (const mode of ["full", "focus", "table"]) {
+  for (const mode of ["full", "focus"]) {
     const {page, context, errors, sent, acts, show} = await board(mode);
     /* The hand is one tray (.cm-stage-fan) in every view now; the old Table/Focus hand row (.cm-board-hand) is gone. */
     const hand = `.cm-stage-fan .cm-bcard[data-card='${ISLAND}']`;
@@ -207,7 +207,7 @@ try {
     await context.close();
   }
   /* ---- the commander tax below the title bar, in every view ---- */
-  for (const view of ["focus", "table", "full"]) {
+  for (const view of ["focus", "full"]) {
     const v = structuredClone(sample);
     const me = v.state.players[v.seat], cmd = me.zones.Command.cards[0] || null;
     if (cmd) cmd.commanderTax = 2;

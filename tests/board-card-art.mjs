@@ -104,7 +104,7 @@ async function open(mode, answer, {site = null} = {}) {
 }
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     /* ---- 1, 2: everything answers ---- */
     {
       const t = await open(mode, () => 200);

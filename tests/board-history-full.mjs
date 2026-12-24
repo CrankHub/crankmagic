@@ -60,7 +60,7 @@ const viewWith = (extra = {}) => {
 };
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -204,7 +204,7 @@ try {
   /* ---- 6. a room that numbers no lines: its view is all there is ---- */
   {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
-    await context.addInitScript(() => {localStorage.setItem("cm-board-view", "table"); localStorage.setItem("crankmagic-audio-muted", "true");});
+    await context.addInitScript(() => {localStorage.setItem("cm-board-view", "focus"); localStorage.setItem("crankmagic-audio-muted", "true");});
     const page = await context.newPage();
     if (stub) await stub(page);
     let sock = null, asked = 0;

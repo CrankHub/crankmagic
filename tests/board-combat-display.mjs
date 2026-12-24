@@ -77,7 +77,7 @@ async function inspectPoint(page,id) {
 /* The card's inspection (C.modal, #cm-dialog): since ROB-319 the combat question is a dialog too, the pop-up. */
 const inspection=page=>page.locator("#cm-dialog[open]");
 try{
-  for(const [width,height,mode] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"table"],[1280,720,"focus"],[390,844,"focus"]]){
+  for(const [width,height,mode] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"focus"],[390,844,"focus"]]){
     const {page,context,frames,publish}=await fixture(width,height,mode);
     const where=`${mode} ${width}x${height}`, strip=page.locator(".cm-combat");
     console.log(where);
