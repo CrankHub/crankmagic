@@ -5640,7 +5640,7 @@ export const WALKERS = Object.freeze({
   "nicol bolas dragongod": [4,1,8,2],
   "nissa ascended animist": [7,1,0,0],
   "nissa who shakes the world": [5,1,8,1],
-  "oko thief of crowns": [4,2,5,1],
+  "oko thief of crowns": [4,2,0,0],
   "quintorius history chaser": [5,1,0,0],
   "quintorius kand": [4,1,6,1],
   "ral storm conduit": [4,2,0,0],
@@ -5709,4 +5709,13 @@ export const LOYALTY_HELP = Object.freeze({
   "viral drake": "P",
   "vorinclex monstrous raider": "D",
   "yawgmoth thran physician": "P",
+});
+
+/* A wipe with {X} in its cost: the least X at which it wipes. */
+export const WIPE_AT = Object.freeze({
+  "blot out the sky": 6,
+  "magmaquake": 4,
+  "martial coup": 5,
+  "subterranean tremors": 4,
+  "white suns twilight": 5,
 });
