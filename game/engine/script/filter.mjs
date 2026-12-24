@@ -33,7 +33,7 @@
  */
 
 import {usesThisTurn, valueCostOf} from "../state/index.mjs";
-import {typesOf, keywordsOf, controllerOf, characteristicsOf, colorsOf, everyCreatureTypeOf, subtypesOf, supertypesOf, staticAbilities, isModified, partsApplied} from "../rules/layers.mjs";
+import {typesOf, keywordsOf, controllerOf, characteristicsOf, colorsOf, everyCreatureTypeOf, subtypesOf, supertypesOf, staticAbilities, isModified, partsApplied, deriving} from "../rules/layers.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {hasSubtype, isCreatureType} from "../keywords/types.mjs";
 import {protectedFrom, hexproofFrom, playerHexproofFrom} from "../rules/protection.mjs";
@@ -898,6 +898,11 @@ export function compileSelector(selector) {
  * the same candidates in the same order.
  */
 export function selectMatching(state, selector, context = {}) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an effect resolves or a
+     trigger's targets are taken, no question is open around it, and the whole board was read again at each candidate (ROB-688). */
+  return deriving(state, () => matching(state, selector, context));
+}
+function matching(state, selector, context) {
   const match = compileSelector(selector);
   const what = selector.what ?? "permanent";
   if (what === "player") return state.players.map((p) => p.id).filter((id) => match(state, id, context));
