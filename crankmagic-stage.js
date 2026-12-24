@@ -28,15 +28,18 @@
      2026-12-22: "an enjoyable, open play surface screenwide"). `land` lays the same plane out for a landscape, and
      without it every number below is what it always was (tests/board-landscape.mjs holds that, field by field):
        - the picture sits higher: the plane's resting center at `screenY` of the height, not 43%, so the other players'
-         boards are in the top fifth. Where that would put their far edge off the top (a camera near straight down), it
-         sits as much lower as keeps the edge `top` px inside. Worked out for the resting camera at this tilt alone, as
-         `reachMost` is: a zoom or a pan never moves it;
+         boards are at the top. Their far edge is never above `top` px down the stage: the action pop-up lies over the
+         top of it (12 down; 60 tall, 80 where it has a second line, as "Yield this turn" has), and a board behind it
+         had cards nobody could see or press (ROB-682: with the landscape the default, tests/a11y-board.mjs and
+         tests/table-board.mjs found them). So in every window short of some 2,000px tall the boards begin under
+         the pop-up, as a table's do, and the stream runs between a fifth and a third of the way down. Worked out for the resting camera at this tilt alone, as `reachMost`
+         is: a zoom or a pan never moves it;
        - the other players' boards take `rear` of the resting length, not 24%;
        - a stream runs between their boards and yours: `stream` px more between them, the water `streamWidth` wide down
          the middle of that gap (`land.streamY`, plane pixels);
        - the longest your side runs is also the length at which its near corners are `side` px inside the stage's sides:
          a low camera widens the near edge, and the bottom of the screen alone would let it past them. */
-  const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:8,side:12,edge:22,foot:18});
+  const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:96,side:12,edge:22,foot:18});
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
   function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null} = {}) {

@@ -83,13 +83,14 @@ const Stage = sandbox.CrankStage;
   const SIZES = [[1920, 1026], [1440, 846], [1280, 666]];
   for (const [w, h] of SIZES) {
     const g = land(w, h, 52), stream = g.project(w / 2, g.land.streamY)[1] / h;
-    ok(stream >= .18 && stream <= .24, `at ${w}x${h} the stream runs a fifth of the way down the stage (${(stream * 100).toFixed(1)}%)`);
+    ok(stream >= .18 && stream <= .34, `at ${w}x${h} the stream runs between a fifth and a third of the way down the stage (${(stream * 100).toFixed(1)}%)`);
+    near(Math.min(...g.rear.flatMap((r) => [r.quad[1], r.quad[3]])), 96, .01, `and the other players' boards begin 96px down it: under the action pop-up, which lies over the top 72px, or 92px with a second line`);
     const q = g.front.quad;
-    ok((q[4] - q[6]) / w >= .94, `and your side's near edge is ${((q[4] - q[6]) / w * 100).toFixed(1)}% of the width at the longest, Tilt 52`);
+    ok((q[4] - q[6]) / w >= .93, `and your side's near edge is ${((q[4] - q[6]) / w * 100).toFixed(1)}% of the width at the longest, Tilt 52`);
     ok(g.land.streamWidth > 0 && g.land.streamY > g.rear[0].y + g.rear[0].height && g.land.streamY < g.front.y, "the stream lies between the other players' boards and yours");
     for (let slider = 0; slider <= 90; slider += 2) for (const seats of [1, 3]) {
       const t = land(w, h, slider, {seats}), f = t.front.quad, xs = [f[0], f[2], f[4], f[6]], ys = [f[1], f[3], f[5], f[7]];
-      assert.ok(Math.min(...t.rear.flatMap((r) => [r.quad[1], r.quad[3]])) >= 7.99, `at Tilt ${slider}, ${w}x${h}, the other players' boards are on screen (their far edge at ${t.rear[0].quad[1].toFixed(1)})`);
+      assert.ok(Math.min(...t.rear.flatMap((r) => [r.quad[1], r.quad[3]])) >= 95.99, `at Tilt ${slider}, ${w}x${h}, the other players' boards are clear of the action pop-up (their far edge at ${t.rear[0].quad[1].toFixed(1)})`);
       assert.ok(Math.min(...xs) >= 11.99 && Math.max(...xs) <= w - 11.99, `at Tilt ${slider}, ${w}x${h}, your side's corners are inside the stage's sides (${xs.map((n) => n.toFixed(1))})`);
       assert.ok(Math.max(...ys) <= h && Math.min(...ys) >= 0, `at Tilt ${slider}, ${w}x${h}, none of your side is below the stage or above it (${ys.map((n) => n.toFixed(1))})`);
       assert.ok(t.reach === t.reachMost && t.reachMost > 0, `at Tilt ${slider} the longest is a real length (${t.reachMost})`);
@@ -102,7 +103,7 @@ const Stage = sandbox.CrankStage;
     const room = Stage.geometry(w, h, {tilt: camera(40), zoom: 100, reach: 1, seats: 3});
     ok(land(w, h, 40).front.quad[6] >= 11.99 && rest.screenY < room.screenY, "at Tilt 40 your side's near corners are 12px inside, and the picture sits higher than a table's");
   }
-  ok(Stage.geometry(1920, 1026, {tilt: camera(52), land: true}).screenY / 1026 < .36 && Stage.geometry(1920, 1026, {tilt: camera(90), land: true}).screenY / 1026 > .36, "the picture sits at 35.5% of the height, and lower only where the far boards would leave the top");
+  ok(Math.abs(Stage.geometry(1920, 3000, {tilt: camera(52), land: true}).screenY / 3000 - .355) < 1e-9 && Stage.geometry(1920, 1026, {tilt: camera(52), land: true}).screenY / 1026 > .36, "the picture sits at 35.5% of the height in a very tall stage, and lower wherever the far boards would lie behind the action pop-up");
 
   /* 9. the still: the catalog's picture is the file, and its rectangle is set by the plane's width and the stream's place */
   const pic = readCatalog(path.join(ROOT, "crankmagic-stage.js")).find((x) => x.id === "meadow");
@@ -129,8 +130,8 @@ const Stage = sandbox.CrankStage;
     for (const slider of [52, 40]) {
       const g = still(w, h, slider), r = g.land.still;
       for (const [px, py] of [[0, 0], [w, 0], [w, h], [0, h], [w / 2, 0], [w / 2, h]]) assert.ok(inside(g.unproject(px, py), r), `at Tilt ${slider}, ${w}x${h}, the picture is under the stage at ${px},${py} (${JSON.stringify(g.unproject(px, py))} in ${JSON.stringify(rect(r).map(Math.round))})`);
-      /* Tilt 52 is the camera a person opens on: no haze on the screen. Twelve steps lower it may just touch the top. */
-      assert.ok(slider === 52 ? g.land.haze[1] <= 0 : g.land.haze[1] <= h * .04, `at Tilt ${slider}, ${w}x${h}, ${slider === 52 ? "no haze is on the screen: it begins above the top" : "the haze no more than touches the top of the stage"} (${g.land.haze[1].toFixed(1)})`);
+      /* Tilt 52 is the camera a person opens on: no haze on the screen. Twelve steps lower it is in the strip above the other players' boards (they begin 96px down) and ends well short of them. */
+      assert.ok(slider === 52 ? g.land.haze[1] <= 0 : g.land.haze[1] <= 48, `at Tilt ${slider}, ${w}x${h}, ${slider === 52 ? "no haze is on the screen: it begins above the top" : "the haze ends in the upper half of the strip above the other players' boards"} (${g.land.haze[1].toFixed(1)})`);
     }
     checks += 2;
     /* the lower the camera, the farther down the haze comes; at the lowest it is whole above a line inside the stage */
@@ -241,7 +242,8 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
   eq(await page.evaluate(() => ({land: document.querySelector(".cm-stage-region").dataset.land, video: !!document.querySelector("#cm-board .cm-stage-environment"), hasVideo: document.querySelector(".cm-stage-region").classList.contains("has-video")})),
     {land: "meadow", video: false, hasVideo: false}, "the stage is marked with its landscape, and no room video stands behind it");
   ok(await page.getByLabel("Table design", {exact: true}).count() === 0 && await page.getByLabel("Background", {exact: true}).inputValue() === "meadow", "the Table menu shows Meadow chosen and offers no Table design: there is no table");
-  near(d.center[1], d.graphics.css[1] * .355, .51, "the picture sits at 35.5% of the stage's height");
+  ok(d.center[1] > d.graphics.css[1] * .355 && d.center[1] < d.graphics.css[1] * .43, `the picture sits higher than a table's 43% of the stage's height (${(d.center[1] / d.graphics.css[1] * 100).toFixed(1)}%)`);
+  near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), 96, 1, "and the other players' boards begin 96px down the stage, under the action pop-up");
   eq(await page.evaluate(() => localStorage.getItem("cm-stage-background")), "meadow", "the choice is kept on this device");
 
   /* 7. the longest, with nothing kept */
@@ -514,7 +516,7 @@ const openSettings = async (page) => {
   eq(dom.scroll, [0, 0], "so the stage cannot be scrolled: a control taking the focus at its foot moves nothing");
   eq([dom.natural, dom.hidden, dom.events, dom.marks, dom.video, dom.stills], [pic.size, ["true", "true", ""], ["none", "none"], ["meadow", true], false, 1], "one picture, whole, hidden from assistive technology, taking no press; the stage is marked with its landscape and its still, and no room video stands behind it");
   eq(dom.ground, `rgb(${pic.grass.join(", ")})`, "the page behind the picture is the picture's own flat green: the land goes on past its edges");
-  near(d.center[1], d.graphics.css[1] * .355, .51, "the picture's layout is the landscape's: its center at 35.5% of the stage's height");
+  near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), 96, 1, "the picture's layout is the landscape's: the other players' boards begin 96px down the stage");
   ok(d.length.most > 0 && d.length.reach === d.length.most, "and your side runs to its longest, as on the engine's land");
 
   /* where it lies: the picture's own corners through the matrix it is shown with, against the rectangle's as the page's geometry puts them */

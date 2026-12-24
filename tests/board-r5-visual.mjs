@@ -143,7 +143,12 @@ const piles=()=>page.evaluate(()=>{const mat=document.querySelector(".cm-stage-f
 const pilesBefore=await piles();
 const before=await page.evaluate(()=>({front:getComputedStyle(document.querySelector(".cm-stage-front")).transform,field:document.querySelector(".cm-stage-front .cm-mat-grid").style.getPropertyValue("--field-px")}));
 const gb=await grip.boundingBox();
+/* ROB-682: on a landscape your side runs down under your hand, and the hand lies over the divider and most of the lands. A person lowers the hand with its tab to reach what is under
+   it, as a drawer is shut (tests/board-r4-input.mjs); so does a press here that would land on the hand, and it raises the hand again afterward. In a room nothing is lowered. */
+const clearOfHand=async(x,y)=>{const under=await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.cm-stage-hand'),[x,y]),tab=async()=>{if(under){await page.locator('.cm-stage-hand-label').click();await page.waitForTimeout(250);}};await tab();return tab;};
+const raiseHand=await clearOfHand(gb.x+gb.width/2,gb.y+gb.height/2);
 await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2);await page.mouse.down();await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2-26,{steps:8});await page.mouse.up();await page.waitForTimeout(250);
+await raiseHand();
 const after=await page.evaluate(()=>({front:getComputedStyle(document.querySelector(".cm-stage-front")).transform,field:document.querySelector(".cm-stage-front .cm-mat-grid").style.getPropertyValue("--field-px")}));
 ok(before.field!==after.field,`dragging the divider resizes the land and battlefield (${before.field} to ${after.field})`);
 eq(after.front,before.front,"and the table does not move with it");
@@ -172,7 +177,7 @@ await page.locator("[data-action=board-camera]").click();await page.waitForTimeo
 const c0=Number(await page.locator("[data-stage-camera=cards]").inputValue());
 await page.locator("[data-action=board-camera]").click();
 const field=await page.locator(".cm-stage-front .cm-board-field").first().boundingBox();
-const altDrag=async(box,dy,at=.5)=>{const x=box.x+box.width*.6,y=box.y+box.height*at;await page.keyboard.down("Alt");await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+dy,{steps:8});await page.mouse.up();await page.keyboard.up("Alt");await page.waitForTimeout(250);};
+const altDrag=async(box,dy,at=.5)=>{const x=box.x+box.width*.6,y=box.y+box.height*at,raise=await clearOfHand(x,y);await page.keyboard.down("Alt");await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+dy,{steps:8});await page.mouse.up();await page.keyboard.up("Alt");await page.waitForTimeout(250);await raise();};
 const cardsValue=async()=>{await page.locator("[data-action=board-camera]").click();await page.waitForTimeout(150);const v=Number(await page.locator("[data-stage-camera=cards]").inputValue());await page.locator("[data-action=board-camera]").click();return v;};
 await altDrag(field,-80);const c1=await cardsValue();
 ok(c1>c0,`Alt + drag up on the battlefield grows the cards (${c0} to ${c1})`);

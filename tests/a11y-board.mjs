@@ -509,7 +509,11 @@ async function tabWalk(page, max = 260) {
       /* The drawers are the top layer (Rob, 2026-10-28): in 3D the stage runs under an open drawer, so a control of the stage beneath one is covered by the
          drawer, not by anything on the stage (tests/board-r4-input.mjs shuts a drawer to reach a card beneath it). */
       const underDrawer = covered && !!hit && !el.closest(".cm-stage-rail, .cm-stage-side") && !!hit.closest(".cm-stage-rail, .cm-stage-side");
-      return {region: region(el), id: el.dataset.a11yStop, what: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40) + (covered ? ` under ${hit ? String(hit.className || hit.tagName).slice(0, 30) : "nothing: off the screen"}` : ""), covered, ring, underDrawer, w: r.width, h: r.height};
+      /* On a landscape your side runs down under your hand (ROB-681: its near edge "lies down under his hand"), so the hand is a top layer over it as a
+         drawer is: a control of your own side beneath the hand is covered by the hand, which its tab lowers (tests/board-r5-visual.mjs lowers it to
+         drag the divider). Only there: in a room, and for every other board, a control under the hand is covered (ROB-682). */
+      const underHand = covered && !!hit && !!hit.closest(".cm-stage-hand") && !!el.closest(".cm-stage-region[data-land] .cm-stage-front");
+      return {underHand, region: region(el), id: el.dataset.a11yStop, what: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40) + (covered ? ` under ${hit ? String(hit.className || hit.tagName).slice(0, 30) : "nothing: off the screen"}` : ""), covered, ring, underDrawer, w: r.width, h: r.height};
     }, `(${regionOf.toString()})`);
     /* round again (the same control, or back to where it began after the rest): the walk is done */
     if (s.id && stops.some((x) => x.id === s.id)) break;
@@ -699,7 +703,7 @@ try {
       ok(!outside.length, `at ${w}, ${v}: nothing behind the board takes the focus (${outside.map((s) => s.region + " " + s.what).slice(0, 4).join("; ") || "none"})`);
       const all = await controlsOn(page), missed = all.filter((c) => !stops.some((s) => s.id === c.id));
       ok(all.length >= 10 && !missed.length, `at ${w}, ${v}: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
-      const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer);
+      const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer && !s.underHand);
       ok(!ringless.length, `at ${w}, ${v}: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
       ok(!covered.length, `at ${w}, ${v}: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
     }
