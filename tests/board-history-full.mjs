@@ -119,9 +119,11 @@ try {
 
     /* ...then the button, until the first line is there. */
     for (let n = 0; n < 8; n += 1) {
-      const more = module.locator(".cm-history-more button");
-      if (!(await more.count())) break;
-      await more.click();
+      /* Pressed where it is, in one step: a mouse click first scrolls the button into view, that scroll asks for the page by itself,
+         and on a busy machine the last page came, and the button went, before the click landed (red on GitHub on 2026-12-24). */
+      const held = (await rows()).length;
+      if (!(await module.evaluate((el) => {const more = el.querySelector(".cm-history-more button"); more?.click(); return !!more;}))) break;
+      await page.waitForFunction((n) => document.querySelectorAll(".cm-board-band[data-whole] ol.cm-history-whole li:not(.cm-history-more)").length > n, held, {timeout: 8000});
       await page.waitForTimeout(350);
     }
     const all = await rows();
