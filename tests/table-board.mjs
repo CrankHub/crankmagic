@@ -318,12 +318,13 @@ try {
   await shot(active.page, "board-priority-" + (active === rob ? "1400" : "1280"));
   await useCardOffer(active.page, brightLand, "play-land");
   await waitLands(active.page, 1);
-  /* The board says what mana is open and whether the land drop is used: the chip at the foot of your own mat in 3D (the Focus mat is drawn without it; this was read in the
-     Table view until that went, ROB-673, so the view is 3D for this reading and Focus again after). */
-  await chooseView(active.page, "full"); await active.page.locator(".cm-mat.is-you .cm-board-chip").waitFor({timeout: 10000});
-  const dropSaid = await text(active.page, ".cm-mat.is-you .cm-board-chip");
-  await chooseView(active.page, "focus"); await active.page.locator(".cm-stage-big").waitFor({timeout: 10000});
-  ok(/land drop used/i.test(dropSaid), "tapping it plays it: one land on the board, the land drop used (the board says so)");
+  /* The board says whether the land drop is used: the Resources module of the Stack drawer ("Land drop: used"). The chip under your Lands said it in the Table view, where this
+     was read until that view went (ROB-673); Focus and 3D never showed the chip on a desk, so nothing is read from it here. The drawer is put back as it was. */
+  const sideWasShut = await active.page.evaluate(() => {const b = document.querySelector('[data-action="board-stage-side"][aria-expanded="false"]'); if (b) b.click(); return !!b;});
+  await active.page.locator(".cm-stage-side .cm-res-summary").first().waitFor({timeout: 10000});
+  const dropSaid = (await text(active.page, ".cm-stage-side .cm-res-summary")).replace(/\s+/g, " ");
+  if (sideWasShut) await active.page.evaluate(() => document.querySelector('[data-action="board-stage-side"][aria-expanded="true"]')?.click());
+  ok(/land drop ?used/i.test(dropSaid), `tapping it plays it: one land on the board, the land drop used (the board says so: ${dropSaid.slice(0, 60)})`);
   ok(await heard(active === rob ? ROB : MAYA, "sfx/sfx_play_land.mp3"), "and it sounds as a land played (the pack's land voice)");
   await lookAt(other.page, activeSeat);
   await waitLands(other.page, 1);
@@ -570,16 +571,8 @@ try {
     /* Rob, 2026-10-28: the piles are the aspect ratio of the card -- the frame is one card (5:7) and its card fills it */
     return {crosses: cr.left <= fr.left + 1.5 && cr.right >= fr.right - 1.5 && cr.top <= fr.top + 1.5 && Math.abs(fr.width / fr.height - 5 / 7) < .04, over: !!hit && c.contains(hit), by: [Math.round((fr.left - cr.left) * 10) / 10, Math.round((cr.right - fr.right) * 10) / 10]};
   }, q);
-  /* The mana and land-drop reminder is on your own board wherever it is not the one looked at (Focus's own mat is drawn without it): read with Maya's board looked at and
-     Rob's behind it, then Rob's looked at again. (It was read on the Table view's board until that went, ROB-673.) */
-  await lookAt(rob.page, 1);
-  await rob.page.locator(".cm-stage-rear .cm-seatboard.is-you .cm-board-chip").waitFor({timeout: 10000});
-  await stageSettled(rob.page);
-  const chip = await rob.page.evaluate(() => {const m = document.querySelector(".cm-stage-rear .cm-seatboard.is-you"), l = m.querySelector("[data-zone=lands]"), c = m.querySelector(".cm-board-chip"), lr = l.getBoundingClientRect(), cr = c.getBoundingClientRect();
-    return {inside: l.contains(c), below: cr.top - lr.bottom, right: Math.abs(cr.right - lr.right), text: c.textContent};});
-  ok(!chip.inside && chip.below >= 0 && chip.below < 8 && chip.right < 2, `the mana and land-drop reminder sits directly outside and below the Lands frame, at its right ("${chip.text}", ${chip.below.toFixed(1)}px below)`);
-  await lookAt(rob.page, 0);
-  await stageSettled(rob.page);
+  /* The mana and land-drop reminder under the Lands frame was drawn, on a desk, in the Table view alone (3D and the boards behind Focus's hide it, Focus's own mat
+     is drawn without it), so its place under the frame, read here until ROB-673, went with that view. The Resources module says the land drop (read above). */
   /* The bar between the boards (the rows' share, dragged or keyed) is gone with the rows. Its closest equivalent on the flat stage is Camera's Zoom: it
      sizes the boards alike, the one looked at still 16:9 with the other behind it; it is remembered on the device and kept when Focus is drawn again, and
      the arrow keys move it to its end. */

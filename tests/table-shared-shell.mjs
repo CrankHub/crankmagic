@@ -31,7 +31,7 @@ try {
     assert.equal(await page.locator('#cm-board > header').count(),1,'one shared header');
     assert.equal(await page.locator('.cm-stage-top [data-action=board-profile]').count(),1,'one profile control');
     await page.locator('[data-action=board-camera]').click();
-    assert.equal(await page.locator('.cm-stage-camera [data-action=board-view]').count(),3,'Camera offers every desktop view');
+    assert.equal(await page.locator('.cm-stage-camera [data-action=board-view]').count(),2,'Camera offers every desktop view: Focus and 3D (the Table view is gone, ROB-673)');
     assert.equal(await page.locator('[data-stage-camera=tilt]').count(),view==='full'?1:0,'Tilt only in Full');
     if(width===1280) await screenshot(page,view+'-camera');
     await page.locator('[data-action=board-camera]').click();

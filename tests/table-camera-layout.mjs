@@ -34,9 +34,12 @@ try {
     await slider.fill('80');
     /* A board's cards are bounded by the room on its mat (--bc-cap) and never under 16px (placeFlat). Where the boards are small (a window of 1280x720 or less here, with both
        drawers' gutters kept) a card is at that 16px floor from 70% to 200% and there is nothing to shrink; where there is room (1400x900 and up) Camera's Cards below 100% shrinks it. */
-    const floor=16,after=await size();
-    if(before>floor+.5) assert.ok(after<before-1,`Camera changes battlefield card size continuously, preserving the EX16 readable-caption offset (${before} to ${after} at ${width}x${height})`);
-    else assert.ok(Math.abs(before-floor)<.5&&Math.abs(after-floor)<.5,`where the boards leave no room, the card is at its ${floor}px floor and stays there (${before}, ${after} at ${width}x${height})`);
+    /* In Focus the mat is laid at its own size and drawn by one matrix, so the floor is read on the card as laid (its computed width), not as drawn: at 1024x768 a card
+       laid at the 16px floor is drawn about 21px wide. (In the Table view, where this was read until ROB-673, a board was drawn as laid.) */
+    const laid=()=>card.evaluate(el=>parseFloat(getComputedStyle(el).width));
+    const floor=16,after=await size(),laidAfter=await laid();await slider.fill('100');const laidBefore=await laid();await slider.fill('80');
+    if(laidBefore>floor+.5) assert.ok(after<before-1,`Camera changes battlefield card size continuously, preserving the EX16 readable-caption offset (${before} to ${after} at ${width}x${height})`);
+    else assert.ok(Math.abs(laidBefore-floor)<.5&&Math.abs(laidAfter-floor)<.5&&Math.abs(after-before)<.5,`where the board leaves no room, the card is laid at its ${floor}px floor and stays there (laid ${laidBefore}, ${laidAfter}; drawn ${before}, ${after} at ${width}x${height})`);
     await slider.focus();await page.keyboard.press('ArrowRight');
     assert.equal(await slider.inputValue(),'81','keyboard adjusts the same continuous slider');
     assert.equal(await page.evaluate(()=>localStorage.getItem('cm-stage-card-size-v2')),'81','the adjustment is saved on this device');
