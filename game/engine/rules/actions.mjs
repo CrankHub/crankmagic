@@ -1920,7 +1920,10 @@ const manaTappers = (state, player, sourceId, selector, tapsSelf = true) => stat
  * Only a source that makes one mana at a time, unless `bundles` (`pooledTaps`): then a source's other outputs too -- a
  * two-mana rock's `C:2` -- each with the mana it makes, whole, in `outputs`.
  */
-export function tapUnits(state, player, offered = manaOffers(state, player), bundles = false) {
+export function tapUnits(state, player, offered = null, bundles = false) {
+  return deriving(state, () => unitsAmong(state, offered ?? manaOffers(state, player), bundles));
+}
+function unitsAmong(state, offered, bundles) {
   const units = new Map();
   for (const offer of offered) {
     /* Nor a tap that asks which type its triggered mana adds (manaPickable): that pick is its tapper's, made when they tap it. */
@@ -2001,8 +2004,10 @@ function abilityFunding(state, player, id, ability, X, aim, limit, costChoice = 
 }
 /** The ways to tap for this activation (`action.autoTap`), up to `limit`. */
 function abilityTapPlans(state, player, action, limit = 2) {
-  const ability = chosenFor(abilitiesOf(state, action.objectId).find((a) => a.id === action.abilityId), state.objects[action.objectId]);
-  return abilityFunding(state, player, action.objectId, ability, action.x ?? 0, action.targets, limit, action.costChoice ?? null);
+  return deriving(state, () => {
+    const ability = chosenFor(abilitiesOf(state, action.objectId).find((a) => a.id === action.abilityId), state.objects[action.objectId]);
+    return abilityFunding(state, player, action.objectId, ability, action.x ?? 0, action.targets, limit, action.costChoice ?? null);
+  });
 }
 /* SNEAK TAPPED FOR (CR 702.190a; ROB-540, Rob's Ninja deck): its cost is mana and an unblocked attacker returned, cast in the
    declare blockers step -- its caster's untapped sources tapped for the sneak cost's mana as the cast is made, as for a mana
@@ -2111,6 +2116,12 @@ function manaPlans(state, player, id, cost, limit, units) {
 
 /** The ways to tap for this cast (`action.autoTap`), up to `limit`, as `tapPlans` says them. */
 export function castTapPlans(state, player, action, limit = 2) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an answer is taken, no question
+     is open around it, and a board of lands that each make any color derived the whole battlefield again for every way each
+     land could be tapped: seconds a cast, and minutes on a crowded one (ROB-688). So with every "what could be tapped" here. */
+  return deriving(state, () => castPlans(state, player, action, limit));
+}
+function castPlans(state, player, action, limit) {
   if (!tapCastable(state, player, action)) return [];
   const tax = action.from === "command" ? commanderTax(state, player, action.objectId) : 0;
   /* An Adventure's cost, cast as one (CR 715.3a); a sneak cast's, its sneak cost's mana (CR 702.190a, 118.9). */
