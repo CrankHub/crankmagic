@@ -516,7 +516,8 @@ globalThis.CrankBoard = Object.seal({
   /* Where the 3D camera looks across the table, moved by dragging a mat (plane pixels from the table's center, y toward
      you). Kept for the visit only: ⌖ Center in Camera puts it back. */
   camera.pan = {x: 0, y: 0};
-  const backdropId = () => table?.appearance?.background || appearance.background || globalThis.CrankStage?.appearances.backgrounds[0]?.id;
+  /* The background drawn: the table's or this device's kept one, or the default for a device that has kept none (CrankStage.backgroundOf; the landscape since ROB-682). */
+  const backdropId = () => {const kept = table?.appearance?.background || appearance.background; return globalThis.CrankStage?.backgroundOf?.(kept)?.id ?? kept;};
   const cameraTilt = () => (TILT_MAX - camera.tilt) * (globalThis.CrankStage?.floorTilt?.(backdropId()) ?? TILT_SEATED) / TILT_MAX;
   /* How much longer the table runs on your side (Ctrl/⌘ + drag), a share of its resting length; kept on this device
      (CrankStage.geometry's `reach`). `stretch` is the drag under way, `stageGeom` the geometry the stage last drew. */
@@ -1328,7 +1329,17 @@ globalThis.CrankBoard = Object.seal({
     const S = globalThis.CrankStage;
     if (!S?.resolution) return "";
     const v = S.resolution(), R = S.RESOLUTION;
-    return `<div class="cm-board-size"><label class="cm-settings-slider">Graphics resolution <input type="range" min="${R.min}" max="${R.max}" step="10" value="${v}" data-stage-resolution aria-label="Graphics resolution" aria-valuetext="${v}%"><output>${v}%</output></label><p class="cm-muted">${R.min}% – ${R.max}% of the screen's pixels · this device</p></div>`;
+    return `<div class="cm-board-size"><label class="cm-settings-slider">Graphics resolution <input type="range" min="${R.min}" max="${R.max}" step="10" value="${v}" data-stage-resolution aria-label="Graphics resolution" aria-valuetext="${v}%"><output>${v}%</output></label><p class="cm-muted">${R.min}% – ${R.max}% of the screen's pixels · this device</p></div>${landMotionSwitch()}`;
+  }
+  /* The landscape's motion (ROB-682; crankmagic-stage.js handles the switch wherever it is drawn): shown where this
+     device draws the landscape with its graphics card. Where it lays the still under the boards nothing moves, and a
+     line says so in the switch's place. Cancel puts it back with the rest (settingsKeys). */
+  function landMotionSwitch() {
+    const S = globalThis.CrankStage;
+    if (!S?.landMotion || !S.landDraw()) return "";
+    if (S.landDraw() !== "engine") return `<div class="cm-board-size"><p class="cm-muted">The Meadow is a still picture on this device: no graphics card is in use.</p></div>`;
+    const on = S.landMotion();
+    return `<div class="cm-board-size"><button type="button" class="v-button cm-chip-toggle" data-stage-land-motion role="switch" aria-checked="${on}">Landscape motion: ${on ? "On" : "Off"}</button><p class="cm-muted">The Meadow's water, wind and cloud shadows. Off, the land stands still and the graphics card rests between moves · this device</p></div>`;
   }
   /* SETTINGS IS A WINDOW (Rob, 2026-10-25: "when I press "Settings" in the dropdown, the settings screen should be a
      pop-up window with close in the top right, and save and cancel in the bottom right. The window should be reactive to
@@ -1338,7 +1349,7 @@ globalThis.CrankBoard = Object.seal({
      (Concede, Recommended actions, …) put back what was set when it opened. */
   const SETTINGS_LEAVE = new Set(["board-skip", "board-coach", "board-callout-demo", "board-concede", "board-vitals", "ai-settings", "board-modules-settings"]);
   let settingsExit=null;
-  const settingsKeys = () => ["cm-mat", HOLD_KEY, SKIP_KEY, SCALE_KEY.board, SCALE_KEY.hand, "cm-card-scale:board", "cm-stage-resolution"];
+  const settingsKeys = () => ["cm-mat", HOLD_KEY, SKIP_KEY, SCALE_KEY.board, SCALE_KEY.hand, "cm-card-scale:board", "cm-stage-resolution", "cm-stage-land-motion"];
   /* PLAY MAT, in Settings (Rob, 2026-10-28): the mat your seat plays on, changed here as well as in the lobby. */
   function matPicker() {
     const mats = C.tableTools?.MATS;
@@ -1357,6 +1368,7 @@ globalThis.CrankBoard = Object.seal({
     if (skipEmpty() !== skipWas) prefer();
     C.setCardScale(C.cardScale(), {save: false});
     globalThis.CrankStage?.previewResolution?.(null);
+    globalThis.CrankStage?.landMotionKept?.();
     if (matPreview !== null) {matPreview = null; draw();}
     document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {live: false}}));
     const a = sound(), v = before.sound;
@@ -1782,7 +1794,7 @@ globalThis.CrankBoard = Object.seal({
   /* PLAY SETTINGS, BACKGROUND AND TABLE DESIGN live here (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
      drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${(appearance.background?CrankStage.backgroundOf(appearance.background).id:"")===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${CrankStage.backgroundOf(appearance.background).id===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
 <label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>`}` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}

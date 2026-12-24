@@ -9,8 +9,9 @@
         is drawn as it was.
      2. The landscape's layout: the stream a fifth of the way down, the other players' boards on screen at every tilt,
         your side screen wide and never past the stage's sides or its foot; a zoom or a pan moves none of it.
-     3. With Meadow chosen through the Table menu the land is drawn and the table is not: no table part in the scene, no
-        room video, the land within its budget (20 draw calls, 600,000 triangles), and no Table design to choose.
+     3. With nothing kept, 3D opens on Meadow (ROB-682): the land is drawn and the table is not: no table part in the
+        scene, no room video, the land within its budget (20 draw calls, 600,000 triangles), and no Table design to
+        choose. A room chosen through the Table menu is a table in that room, and it is kept: a reload draws the room.
      4. The land is where the page says it is: the stream as the engine draws it, against the page's own geometry.
      5. It moves only when it may: drawn by its loop while motion is allowed and the page shows, once per change with
         reduced motion or while a moment is held, never twice for one change.
@@ -18,21 +19,31 @@
      7. Your side starts at its longest, a length you set is kept (the shortest too), and Reset returns to the longest.
         The four corner handles sit on your side's corners, inside the window, and take the press there.
      8. The game fits the window at three sizes, and every word on a board stands on a backing of its own.
-     9. Where the browser draws without a graphics card a landscape is not offered, and a kept one is drawn as a room.
+     9. Where the browser draws without a graphics card the landscape is its still (ROB-682): a picture of the same
+        land laid on the boards' plane as a page element, its corners where the page's geometry puts the rectangle's at
+        rest and after a zoom, a pan and a tilt; the engine draws nothing as the camera moves and nothing moves by
+        itself; the far land is lost in haze at a low camera and not at the default one; a room chosen takes the
+        picture off the page. The picture named in the stage's catalog is the file in the repository.
     10. A lost graphics context: the land stands again when it comes back.
+    11. The landscape's motion has a switch in the table's Settings window: off, the loop stops and a change of the
+        camera draws once; Cancel puts it back, Save keeps it, a reload honors it. Where the landscape is a still the
+        window says so and offers no switch.
 
-   The suite's browser draws in software, where a landscape is a few frames a second: it asks for one through the kept
-   key the stage honors for this (cm-stage-land-draw), holds motion reduced except where the loop itself is the
-   subject, and never asserts a number of frames in a span of time.
+   The suite's browser draws in software, where the engine's landscape is a few frames a second: it asks for one
+   through the kept key the stage honors for this (cm-stage-land-draw: engine), holds motion reduced except where the
+   loop itself is the subject, and never asserts a number of frames in a span of time. Part 9 keeps no such key where
+   the browser draws in software (Actions' runners), so the stage chooses the still by itself there; on a graphics
+   card it asks for the still by the same key.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-landscape.mjs
 */
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync, readFileSync} from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {readCatalog} from "../tools/land-still.mjs";
 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
@@ -59,7 +70,11 @@ const Stage = sandbox.CrankStage;
   }
   checks += 1;
   const catalog = Stage.appearances.backgrounds, meadow = catalog.find((x) => x.id === "meadow");
-  ok(meadow && meadow.land === "meadow" && !meadow.video && catalog[0].video && !catalog[0].land, "Meadow is in the catalog as a landscape, after the rooms: the first background, the default, is still a room");
+  ok(meadow && meadow.land === "meadow" && !meadow.video && catalog[0].video && !catalog[0].land, "Meadow is in the catalog as a landscape, after the rooms");
+  /* 3. the default is named, not the list's first: the landscape, for a device that has kept none or one that is gone */
+  eq(Stage.DEFAULT_BACKGROUND, "meadow", "the default background is the Meadow, by name");
+  eq([Stage.backgroundOf("").id, Stage.backgroundOf(undefined).id, Stage.backgroundOf("a-room-long-gone").id], ["meadow", "meadow", "meadow"], "a device that has kept no background, or one that no longer exists, draws the landscape");
+  eq(catalog.filter((x) => x.video).map((x) => Stage.backgroundOf(x.id).id), catalog.filter((x) => x.video).map((x) => x.id), "and every room that is kept is the room drawn");
   ok(catalog.filter((x) => x.land).every((x) => catalog.indexOf(x) > catalog.findLastIndex((y) => y.video)), "every landscape comes after every room");
   eq(Stage.floorTilt("meadow"), Stage.floorTilt(catalog[0].id), "the Tilt slider means the same camera on the meadow as in the first room");
 
@@ -88,9 +103,52 @@ const Stage = sandbox.CrankStage;
     ok(land(w, h, 40).front.quad[6] >= 11.99 && rest.screenY < room.screenY, "at Tilt 40 your side's near corners are 12px inside, and the picture sits higher than a table's");
   }
   ok(Stage.geometry(1920, 1026, {tilt: camera(52), land: true}).screenY / 1026 < .36 && Stage.geometry(1920, 1026, {tilt: camera(90), land: true}).screenY / 1026 > .36, "the picture sits at 35.5% of the height, and lower only where the far boards would leave the top");
+
+  /* 9. the still: the catalog's picture is the file, and its rectangle is set by the plane's width and the stream's place */
+  const pic = readCatalog(path.join(ROOT, "crankmagic-stage.js")).find((x) => x.id === "meadow");
+  ok(pic && /^assets\/land\/meadow-still\.webp\?v=[0-9]+$/.test(pic.src), `the stage's catalog names Meadow's still, in a folder of its own (${pic?.src})`);
+  const file = path.join(ROOT, pic.src.split("?")[0]), recorded = JSON.parse(readFileSync(path.join(ROOT, "tests/fixtures/asset-versions.json"), "utf8"));
+  ok(existsSync(file), "and that picture is a file in the repository");
+  ok(JSON.stringify(recorded).includes(`"${pic.src.split("?")[0]}"`), "whose ?v= tests/asset-versions.mjs holds to its bytes: a new picture is a new address");
+  const bytes = readFileSync(file);
+  ok(bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP" && bytes.length < 1200 * 1024, `a WebP of ${Math.round(bytes.length / 1024)} KiB, under 1,200`);
+  const P = pic.plane;
+  ok(P.x < 0 && P.y < 0 && P.x + P.width > P.across && P.streamY > 0 && P.y + P.height > P.streamY + 1000 && pic.size[0] / pic.size[1] === P.width / P.height, "the picture shows the plane with land around it, as wide for its height as the rectangle it shows");
+  const still = (w, h, slider, more = {}) => Stage.geometry(w, h, {tilt: camera(slider), zoom: 100, reach: 1, seats: 3, land: {still: P}, ...more});
+  const rect = (r) => [r.x, r.y, r.width, r.height], inside = (pt, r) => pt && pt.x >= r.x && pt.x <= r.x + r.width && pt.y >= r.y && pt.y <= r.y + r.height;
+  for (const [w, h] of SIZES) {
+    for (const reach of [0, .4, 1]) for (const seats of [1, 3]) {
+      const g = still(w, h, 52, {reach, seats}), r = g.land.still, k = w / P.across, plain = land(w, h, 52, {reach, seats});
+      near(r.width / P.width, k, 1e-9, `${w}x${h}, reach ${reach}: the picture is set by the plane's width`); near(r.height / P.height, k, 1e-9, "at the same scale down as across: a tree is as round as it was drawn");
+      near(r.x - P.x * k, 0, 1e-6, "the plane's left edge in the picture lies on the plane's left edge");
+      near(r.y + (P.streamY - P.y) * k, g.land.streamY, 1e-6, "and the picture's stream lies on the stream's line, between the other players' boards and yours");
+      eq([g.screenY, g.planeHeight, g.reachMost, rect(g.front), g.rear.map(rect), g.land.streamY], [plain.screenY, plain.planeHeight, plain.reachMost, rect(plain.front), plain.rear.map(rect), plain.land.streamY], "the still changes nothing of the landscape's layout");
+      ok(!("still" in plain.land) && !("haze" in plain.land), "and a landscape the engine draws carries no still");
+    }
+    /* at the camera a person opens on, and at Tilt 40, the picture is under every corner of the stage */
+    for (const slider of [52, 40]) {
+      const g = still(w, h, slider), r = g.land.still;
+      for (const [px, py] of [[0, 0], [w, 0], [w, h], [0, h], [w / 2, 0], [w / 2, h]]) assert.ok(inside(g.unproject(px, py), r), `at Tilt ${slider}, ${w}x${h}, the picture is under the stage at ${px},${py} (${JSON.stringify(g.unproject(px, py))} in ${JSON.stringify(rect(r).map(Math.round))})`);
+      /* Tilt 52 is the camera a person opens on: no haze on the screen. Twelve steps lower it may just touch the top. */
+      assert.ok(slider === 52 ? g.land.haze[1] <= 0 : g.land.haze[1] <= h * .04, `at Tilt ${slider}, ${w}x${h}, ${slider === 52 ? "no haze is on the screen: it begins above the top" : "the haze no more than touches the top of the stage"} (${g.land.haze[1].toFixed(1)})`);
+    }
+    checks += 2;
+    /* the lower the camera, the farther down the haze comes; at the lowest it is whole above a line inside the stage */
+    let last = -Infinity;
+    for (let slider = 90; slider >= 0; slider -= 2) {
+      const [full, none] = still(w, h, slider).land.haze;
+      assert.ok(full <= none && none >= last - 1e-6, `at Tilt ${slider}, ${w}x${h}, the haze is whole above where it begins, and no higher than at the camera above (${full.toFixed(1)} to ${none.toFixed(1)})`);
+      last = none;
+    }
+    const low = still(w, h, 0).land.haze;
+    ok(low[1] > h * .1 && low[1] < h * .5 && low[0] < low[1] && low[1] - low[0] > 40, `at the lowest camera, ${w}x${h}, the far land fades into haze over the top of the stage, down to ${low[1].toFixed(0)} px (whole at ${low[0].toFixed(0)})`);
+    const moved = still(w, h, 40, {zoom: 160, pan: {x: 200, y: -120}}), rest = still(w, h, 40);
+    eq(rect(moved.land.still), rect(rest.land.still), "a zoom and a pan move the camera, not the picture on the plane");
+  }
 }
 
 /* ------------------------------------------------------------------ the browser */
+const pic = readCatalog(path.join(ROOT, "crankmagic-stage.js")).find((x) => x.id === "meadow");   /* Meadow's still, as the stage's catalog names it */
 const {browser, base, stub, close} = await openBrowser({name: "board-landscape", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[30];
 const html = readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", '<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -98,15 +156,15 @@ const TABLE = "meadow0001";
 const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: [], blockers: [], rules: {},
   seats: sample.state.players.map((p) => ({seatId: p.playerId, name: p.name, kind: p.playerId === sample.seat ? "human" : "ai", you: p.playerId === sample.seat, occupied: true, ready: true}))};
 
-async function board({width = 1440, height = 900, reduced = true, keep = {}, engine = true} = {}) {
+async function board({width = 1440, height = 900, reduced = true, keep = {}, draw = "engine"} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: reduced ? "reduce" : "no-preference", serviceWorkers: "block"});
   await context.addInitScript(([kept, draw]) => {
     if (sessionStorage.getItem("seeded")) return;   /* a reload keeps what the page itself kept */
     sessionStorage.setItem("seeded", "1");
     localStorage.setItem("cm-board-view", "full"); localStorage.setItem("crankmagic-audio-muted", "true");
-    if (draw) localStorage.setItem("cm-stage-land-draw", "engine");
+    if (draw) localStorage.setItem("cm-stage-land-draw", draw);
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-  }, [keep, engine]);
+  }, [keep, draw]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];
@@ -151,12 +209,26 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, eng
 /* ------------------------------------------------------------------ 3, 4, 6, 7: one board, motion reduced */
 {
   const b = await board(), {page} = b;
+  /* 3. nothing kept: the landscape */
+  const opened = await b.settled("Meadow, with nothing kept");
+  ok(opened.land.trees > 200 && opened.parts.length === 0 && opened.quad === null && opened.backdrop.id === "meadow", "with nothing kept, 3D opens on the landscape: the land is drawn and no table");
+  eq(await page.evaluate(() => [localStorage.getItem("cm-stage-background"), document.querySelector(".cm-stage-region").dataset.land]), [null, "meadow"], "nothing is kept for it: it is the default, not a choice");
+  await page.locator("[data-action=board-table-menu]").click();
+  eq(await page.getByLabel("Background", {exact: true}).inputValue(), "meadow", "and the Table menu shows Meadow as the background drawn");
+  /* a room, through the menu: a table in that room, kept */
+  const firstRoom = await page.evaluate(() => CrankStage.appearances.backgrounds[0].id);
+  const tabled = () => page.waitForFunction(() => {const x = CrankStage.diagnostics(); return !x.land && x.parts?.length > 0;}, null, {timeout: 30000});
+  await b.background(firstRoom); await tabled();
   const room = await b.diag();
-  ok(room.land === null && room.parts.length > 0 && !!room.quad, "with nothing kept, 3D is a table in the first room");
+  ok(room.land === null && room.parts.length > 0 && !!room.quad && room.backdrop.id === firstRoom, "a room chosen in the Table menu is a table in that room");
   near(room.center[1], room.graphics.css[1] * .43, .51, "the table's center at 43% of the stage's height");
   ok(await page.evaluate(() => !document.querySelector(".cm-stage-region").hasAttribute("data-land")), "and the stage says nothing of a landscape");
   const roomLength = room.length.reach;
   eq(roomLength, 0, "a table's own length with nothing kept");
+  eq(await page.evaluate(() => localStorage.getItem("cm-stage-background")), firstRoom, "the room is kept on this device");
+  await b.open(); await tabled();
+  const keptRoom = await b.diag();
+  ok(keptRoom.land === null && keptRoom.parts.length > 0 && keptRoom.backdrop.id === firstRoom, "a device that chose a room keeps it: a reload draws that room, not the landscape");
 
   /* 3. Meadow, through the menu */
   await b.background("meadow");
@@ -374,28 +446,131 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720]]) {
   await b.context.close();
 }
 
-/* ------------------------------------------------------------------ 9: no graphics card, no landscape */
+/* ------------------------------------------------------------------ 11: the motion switch, where the engine draws the land */
+const openSettings = async (page) => {
+  if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
+  await page.locator("#cm-board [data-action=board-tools]").first().click();
+  await page.locator("#cm-dialog[open] #cm-board-tools").waitFor({timeout: 5000});
+  await page.locator("#cm-dialog [role=tab][data-tab=video]").click();
+};
 {
-  const b = await board({engine: false, keep: {"cm-stage-background": "meadow"}}), {page} = b;
-  const d = await b.diag();
-  if (!d.graphics.software) console.log("board-landscape: this browser draws on a graphics card, so the software fallback (part 9) has nothing to show here; Actions' runners draw in software and run it.");
-  else {
-    ok(d.land === null && d.parts.length > 0 && d.backdrop.id !== "meadow", `a kept Meadow is drawn as the first room where the browser draws in software (${d.backdrop.id})`);
-    eq(d.length.reach, 0, "at the room's own length, not the landscape's longest");
-    near(d.center[1], d.graphics.css[1] * .43, .51, "and at the room's place on the screen");
-    ok(await page.evaluate(() => !document.querySelector(".cm-stage-region").hasAttribute("data-land")), "the stage carries no landscape mark");
-    await page.locator("[data-action=board-table-menu]").click();
-    const option = await page.evaluate(() => {const o = document.querySelector('[data-stage-style="background"] option[value="meadow"]'), s = o.closest("select"); return {disabled: o.disabled, text: o.textContent, shown: s.value};});
-    ok(option.disabled && /needs a graphics card/.test(option.text) && option.shown !== "meadow", `Meadow is offered disabled, with the reason, and the menu shows the room that is drawn (${JSON.stringify(option)})`);
-    ok(await page.getByLabel("Table design", {exact: true}).count() === 1, "and the Table design is offered: a table is drawn");
-    /* a value set any other way is refused too */
-    await page.evaluate(() => {const s = document.querySelector('[data-stage-style="background"]'), o = s.querySelector('option[value="meadow"]'); o.disabled = false; s.value = "meadow"; s.dispatchEvent(new Event("change", {bubbles: true}));});
-    await page.waitForTimeout(300);
-    ok((await b.diag()).land === null, "a landscape asked for some other way is not taken either");
+  const b = await board({reduced: false}), {page} = b;
+  ok((await b.settled("Meadow by default, with motion allowed")).land.looping, "with nothing kept and motion allowed, the land moves");
+  const sw = page.locator("#cm-dialog [data-stage-land-motion]"), kept = () => page.evaluate(() => localStorage.getItem("cm-stage-land-motion"));
+  await openSettings(page);
+  eq([await sw.getAttribute("role"), await sw.getAttribute("aria-checked"), (await sw.textContent()).trim()], ["switch", "true", "Landscape motion: On"], "Settings, Video, has the landscape's motion as a switch, on");
+  await sw.click();
+  const off = await b.diag();
+  ok(!off.land.looping && !off.land.moving && off.land.trees > 200, "switched off, the loop stops at once and the land still stands");
+  eq([await sw.getAttribute("aria-checked"), (await sw.textContent()).trim(), await kept()], ["false", "Landscape motion: Off", "off"], "the switch says Off and it is kept on this device");
+  await page.waitForTimeout(600);
+  const rested = await b.diag();
+  ok(rested.land.frames === off.land.frames && rested.land.clock === off.land.clock && rested.frame === off.frame, `and nothing more is drawn: the graphics card rests (${rested.frame - off.frame} draws in 600 ms)`);
+  /* Cancel puts it back with the rest */
+  await page.locator("#cm-dialog .cm-play-settings-foot [data-action=close]").click();
+  await page.waitForFunction(() => CrankStage.diagnostics().land.looping, null, {timeout: 10000});
+  eq(await kept(), null, "Cancel puts the switch back: the land moves again and nothing is kept");
+  /* Save keeps it; a change of the camera then draws once; a reload honors it */
+  await openSettings(page); await sw.click(); await page.locator("#cm-dialog [data-action=board-settings-save]").click();
+  ok(!(await b.diag()).land.looping && await kept() === "off", "Save keeps it off");
+  await b.camera();
+  const once = await page.evaluate(() => {const el = document.querySelector('[data-stage-camera="zoom"]'), f0 = CrankStage.diagnostics().frame; el.value = "124"; el.dispatchEvent(new Event("input", {bubbles: true})); return CrankStage.diagnostics().frame - f0;});
+  eq(once, 1, "with the motion off a change of the camera draws exactly once, as on a table");
+  await b.open();
+  const reloaded = await b.settled("Meadow after a reload, its motion kept off");
+  ok(!reloaded.land.looping && !reloaded.land.moving, "a reload honors it: the land is drawn and stands still");
+  await openSettings(page);
+  eq(await sw.getAttribute("aria-checked"), "false", "and the switch opens Off");
+  await sw.click();
+  ok((await b.diag()).land.looping && await kept() === null, "switched on again, the land moves and the key is gone: on is the absence of a choice");
+  await page.locator("#cm-dialog [data-action=board-settings-save]").click();
+  eq(b.errors, [], "no script error on the way");
+  await b.context.close();
+}
+
+/* ------------------------------------------------------------------ 9: no graphics card: the still */
+{
+  /* With no key kept the stage chooses by the machine: the still where the browser draws in software. On a graphics card it is asked for. */
+  let b = await board({draw: "", reduced: false}), auto = true;
+  if (!(await b.diag()).graphics.software) {
+    console.log("board-landscape: this browser draws on a graphics card, so the still is asked for by its key here; Actions' runners draw in software and get it with nothing kept.");
+    await b.context.close(); b = await board({draw: "still", reduced: false}); auto = false;
   }
+  const {page} = b;
+  await page.waitForFunction(() => CrankStage.diagnostics().still?.loaded, null, {timeout: 30000}).catch(() => {throw new Error("the still did not arrive in time");});
+  const d = await b.diag();
+  ok(d.still && d.land === null && d.parts.length === 0 && d.quad === null && d.backdrop.id === "meadow", auto ? "with nothing kept, a browser that draws in software lays the landscape's still: no land in the engine's scene and no table" : "asked for by its key, the landscape is its still: no land in the engine's scene and no table");
+  eq([d.still.src, d.still.size], [pic.src, pic.size], "the picture laid is the one the catalog names, at its own pixels");
+  const dom = await page.evaluate(() => {
+    const region = document.querySelector(".cm-stage-region"), img = region.querySelector("img.cm-stage-still"), haze = region.querySelector(".cm-stage-haze"), kids = [...region.children].slice(0, 3).map((el) => el.className.toString().split(" ")[0]);
+    const cs = getComputedStyle(img);
+    return {kids, natural: [img.naturalWidth, img.naturalHeight], hidden: [img.getAttribute("aria-hidden"), haze.getAttribute("aria-hidden"), img.alt], events: [cs.pointerEvents, getComputedStyle(haze).pointerEvents], ground: getComputedStyle(region).backgroundColor,
+      marks: [region.dataset.land, region.hasAttribute("data-land-still")], video: !!document.querySelector("#cm-board .cm-stage-environment"), stills: region.querySelectorAll(".cm-stage-still").length};
+  });
+  eq(dom.kids, ["cm-stage-still", "cm-stage-haze", "cm-stage-canvas"], "the picture, its haze and then the canvas are first in the stage, under the boards");
+  eq([dom.natural, dom.hidden, dom.events, dom.marks, dom.video, dom.stills], [pic.size, ["true", "true", ""], ["none", "none"], ["meadow", true], false, 1], "one picture, whole, hidden from assistive technology, taking no press; the stage is marked with its landscape and its still, and no room video stands behind it");
+  eq(dom.ground, `rgb(${pic.grass.join(", ")})`, "the page behind the picture is the picture's own flat green: the land goes on past its edges");
+  near(d.center[1], d.graphics.css[1] * .355, .51, "the picture's layout is the landscape's: its center at 35.5% of the stage's height");
+  ok(d.length.most > 0 && d.length.reach === d.length.most, "and your side runs to its longest, as on the engine's land");
+
+  /* where it lies: the picture's own corners through the matrix it is shown with, against the rectangle's as the page's geometry puts them */
+  const placed = async (what) => {
+    const x = await page.evaluate(() => {
+      const st = CrankStage.diagnostics().still, img = document.querySelector("img.cm-stage-still"), region = document.querySelector(".cm-stage-region").getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(img).transform), box = img.getBoundingClientRect();
+      const shown = [[0, 0], [img.width, 0], [img.width, img.height], [0, img.height]].flatMap(([px, py]) => {const q = m.transformPoint(new DOMPoint(px, py, 0, 1)); return [q.x / q.w, q.y / q.w];});
+      return {quad: st.quad, shown, box: [box.left - region.left, box.top - region.top, box.right - region.left, box.bottom - region.top]};
+    });
+    for (let i = 0; i < 8; i += 1) near(x.shown[i], x.quad[i], 1, `${what}: corner ${i >> 1} of the picture is where the page puts the rectangle's, ${i % 2 ? "down" : "across"}`);
+    const xs = [0, 2, 4, 6].map((i) => x.quad[i]), ys = [1, 3, 5, 7].map((i) => x.quad[i]), want = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    for (let i = 0; i < 4; i += 1) near(x.box[i], want[i], 2, `${what}: and the browser draws it there (side ${i} of its box)`);
+    return x;
+  };
+  const rest = await placed("at rest");
+  /* nothing moves by itself, and the engine draws nothing as the camera moves */
+  const f0 = d.frame; await page.waitForTimeout(500);
+  eq((await b.diag()).frame, f0, "with motion allowed nothing in the still moves: no frame is drawn while it rests");
+  await b.camera();
+  const drew = await page.evaluate(() => {const el = document.querySelector('[data-stage-camera="zoom"]'), g0 = CrankStage.diagnostics().frame; for (const v of [104, 112, 120, 128, 135]) {el.value = String(v); el.dispatchEvent(new Event("input", {bubbles: true}));} return CrankStage.diagnostics().frame - g0;});
+  eq(drew, 0, "a zoom moves the picture on the page and the engine draws nothing");
+  const zoomed = await placed("zoomed");
+  ok(Math.abs(zoomed.quad[0] - rest.quad[0]) > 20, "and the picture did move with the camera");
+  const front = await page.locator(".cm-stage-front").boundingBox();
+  await page.mouse.move(front.x + front.width * .6, front.y + front.height * .3); await page.mouse.wheel(0, -240); await page.waitForTimeout(250);
+  await placed("after the wheel zoomed toward the pointer (a zoom and a pan)");
+  await b.camera(); await b.slide('[data-stage-camera="zoom"]', [100]); await page.locator("[data-action=board-camera-reset]").click();
+  await b.camera(); await b.slide('[data-stage-camera="tilt"]', Array.from({length: 13}, (_, i) => 52 - i * 4));
+  await placed("at the lowest camera");
+  const hazed = await page.evaluate(() => {const h = document.querySelector(".cm-stage-haze"), region = document.querySelector(".cm-stage-region"), img = getComputedStyle(h).backgroundImage; return {hidden: h.hidden, shown: getComputedStyle(h).display !== "none", gradient: /linear-gradient/.test(img), lines: CrankStage.diagnostics().still.haze.lines, height: region.clientHeight, full: h.style.getPropertyValue("--haze-full"), none: h.style.getPropertyValue("--haze-none")};});
+  ok(!hazed.hidden && hazed.shown && hazed.gradient && hazed.lines[1] > 0 && hazed.lines[1] < hazed.height && Math.abs(parseFloat(hazed.none) - hazed.lines[1]) <= 1 && Math.abs(parseFloat(hazed.full) - hazed.lines[0]) <= 1, `at the lowest camera the far land fades into haze, down to ${hazed.none} of the stage's ${hazed.height}px (${JSON.stringify(hazed)})`);
+  await b.slide('[data-stage-camera="tilt"]', [52]);
+  ok(await page.evaluate(() => document.querySelector(".cm-stage-haze").hidden), "and at the camera a person opens on there is no haze on the screen");
+  await placed("back at Tilt 52");
+  eq(await page.evaluate(() => {const board = document.getElementById("cm-board"); return [board.scrollHeight - board.clientHeight <= 1, board.scrollWidth - board.clientWidth <= 1];}), [true, true], "the game fits the window on the still");
+
+  /* the Table menu and Settings on a still */
+  await page.evaluate(() => {document.querySelector('.cm-stage-camera [data-action=board-camera][aria-expanded="true"]')?.click();});
+  if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
+  const option = await page.evaluate(() => {const o = document.querySelector('[data-stage-style="background"] option[value="meadow"]'), sel = o.closest("select"); return {disabled: o.disabled, text: o.textContent, shown: sel.value};});
+  eq(option, {disabled: false, text: "Meadow", shown: "meadow"}, "Meadow is offered and chosen in the Table menu: every device can draw it now");
+  ok(await page.getByLabel("Table design", {exact: true}).count() === 0, "and no Table design is offered: there is no table");
+  await openSettings(page);
+  eq([await page.locator("#cm-dialog [data-stage-land-motion]").count(), await page.locator("#cm-dialog [data-tab-panel=video]").getByText("The Meadow is a still picture on this device").count()], [0, 1], "Settings offers no motion switch where nothing moves, and says the Meadow is a still picture here");
+  await page.locator("#cm-dialog .cm-play-settings-foot [data-action=close]").click();
+
+  /* a room takes the picture off the page; Meadow again puts one back */
+  const firstRoom = await page.evaluate(() => CrankStage.appearances.backgrounds[0].id);
+  await b.background(firstRoom);
+  await page.waitForFunction(() => {const x = CrankStage.diagnostics(); return !x.still && x.parts?.length > 0;}, null, {timeout: 30000});
+  eq(await page.evaluate(() => {const region = document.querySelector(".cm-stage-region"); return [region.querySelectorAll(".cm-stage-still, .cm-stage-haze").length, region.hasAttribute("data-land"), region.hasAttribute("data-land-still"), region.style.getPropertyValue("--land-grass")];}), [0, false, false, ""], "a room chosen takes the picture and its haze off the page, and the stage's marks with them");
+  const roomed = await b.diag();
+  for (let i = 0; i < 8; i += 1) near(roomed.quad[i], roomed.domQuad[i], 1, "the room's table is drawn where the page's plane is");
+  await b.background("meadow");
+  await page.waitForFunction(() => CrankStage.diagnostics().still?.loaded, null, {timeout: 30000});
+  ok((await b.diag()).parts.length === 0 && await page.locator(".cm-stage-region img.cm-stage-still").count() === 1, "Meadow again is its still again: one picture, and the table is gone");
+  await placed("Meadow again");
   eq(b.errors, [], "no script error on the way");
   await b.context.close();
 }
 
 await close();
-console.log(`board-landscape: ${checks} checks passed -- a room is laid out as before; the landscape's layout holds at every tilt; Meadow is drawn with no table, where the page says, moving only when it may, built once per rest; your side starts at its longest and keeps a length you set; the corners, the fit and the words hold at three sizes.`);
+console.log(`board-landscape: ${checks} checks passed -- a room is laid out as before; the landscape's layout holds at every tilt; with nothing kept 3D opens on Meadow, and a room chosen is kept; the land is drawn with no table, where the page says, moving only when it may and when its switch is on, built once per rest; your side starts at its longest and keeps a length you set; the corners, the fit and the words hold at three sizes; without a graphics card the landscape is its still, laid where the page puts it, and nothing moves.`);
