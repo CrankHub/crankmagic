@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
  * r4 D1: decisions stay usable when a drawer folds, HUD sizing is a device preference,
  * and the table's destructive actions require confirmation. The room view is a fixture;
- * this suite proves rendering and requests, not engine legality. Table, Focus and 3D are one HUD (header, turn box, action pop-up,
+ * this suite proves rendering and requests, not engine legality. Focus and 3D are one HUD (header, turn box, action pop-up,
  * drawers); Focus's other seats are the rear tiles behind the seat looked at.
  */
 import assert from "node:assert/strict";

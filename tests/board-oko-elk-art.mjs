@@ -12,7 +12,7 @@
      5. The hover's pop-up shows the same picture as the card.
      6. The original art is one press away: the card's menu offers it, and the inspector then draws the card's own picture.
      7. A look with no picture of its own (the token cannot be fetched) falls back to the card's art rather than nothing.
-     8. Every view agrees: Table, Focus and 3D.
+     8. Every view agrees: Focus and 3D.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-oko-elk-art.mjs
@@ -148,7 +148,7 @@ try {
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
     await context.close();
   }
-  console.log(`board-oko-elk-art: ${checks} checks passed -- a permanent that looks like an Elk is drawn from the Elk token in Table, Focus and 3D, in its hover and its pop-up, with its own name and its original one press away, and an ordinary card never changes.`);
+  console.log(`board-oko-elk-art: ${checks} checks passed -- a permanent that looks like an Elk is drawn from the Elk token in Focus and 3D, in its hover and its pop-up, with its own name and its original one press away, and an ordinary card never changes.`);
 } finally {
   await close();
 }

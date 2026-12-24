@@ -5,7 +5,7 @@
  * Elspeth's −7 now makes an emblem (CR 114), an object in her controller's command zone with its two abilities, which the
  * view carries with its text. The board draws it as a tile -- the word Emblem and what it does -- with no picture to fail:
  *   - Rob's command zone shows "Elspeth, Sun's Champion emblem" and reads "Creatures you control get +2/+2 and have flying."
- *     once, in Table and Focus, to Rob and to Maya;
+ *     once, in Focus, to Rob and to Maya;
  *   - it is no broken image and no card button.
  */
 import assert from 'node:assert/strict';

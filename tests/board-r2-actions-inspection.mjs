@@ -1,4 +1,4 @@
-/* R2's shared interactions against seat-projected room frames, in Table, Focus and 3D (all three are the 3D HUD; Table and Focus run it on a
+/* R2's shared interactions against seat-projected room frames, in Focus and 3D (both are the 3D HUD; Focus runs it on a
  * flat stage). Drawers and the inspector are the top layer: they lie over a stage that never moves. No rules are simulated here. */
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync} from "node:fs";
@@ -56,7 +56,7 @@ try{
   eq(sent.filter(x=>x.type==="act").length,0,"pinned inspection does not act");
   /* Rob, 2026-10-28: drawers (and the inspector, which lies at the right edge) are the TOP LAYER. The old guarantee "the game surface stays
      clear of Actions and inspector" is superseded: the stage is the window's whole width and does not move for either; they lie over it
-     (a pointer at their edge finds them), and in Table and Focus the boards keep clear of where the drawers and inspector lie. */
+     (a pointer at their edge finds them), and in Focus the boards keep clear of where the drawers and inspector lie. */
   const bounds=await page.evaluate(()=>{
    const host=document.querySelector('#cm-board'),R=e=>{const b=e.getBoundingClientRect();return {x:Math.round(b.left),y:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height)};};
    const rail=host.querySelector('.cm-stage-rail').getBoundingClientRect(),inspect=host.querySelector('#cm-card-inspector').getBoundingClientRect();
@@ -159,7 +159,7 @@ try{
   eq(all.focus,String(id),'and the focus returns to the card the action started from');
   /* The drawer's open/shut is a thin chevron with no fill, and the drawer's scrollbar a faint track, never white. */
   const quiet=await page.evaluate(()=>{const t=document.querySelector('[data-action="board-actions-toggle"]'),r=t.getBoundingClientRect(),cs=getComputedStyle(t);return {w:r.width,h:r.height,bg:cs.backgroundColor,glyph:/[▸▾]/.test(t.textContent),module:t.classList.contains('cm-module-toggle'),bar:getComputedStyle(document.querySelector('.cm-stage-rail')).scrollbarColor};});
-  /* The 3D HUD's drawers (Table and Focus now share them): the open/shut control is the module's own header row, a thin line of title and
+  /* The 3D HUD's drawers (Focus shares them): the open/shut control is the module's own header row, a thin line of title and
      chevron glyph (▸ ▾) with no fill, as every other module's. */
   ok(quiet.h<=24&&quiet.glyph&&quiet.module&&/rgba\(0, 0, 0, 0\)|transparent/.test(quiet.bg),`the Actions toggle is a thin unfilled header row with a chevron (${quiet.w}×${quiet.h}, ${quiet.bg})`);
   ok(!/255, 255, 255\)|#fff\b|white/i.test(quiet.bar)&&quiet.bar!=='auto',`the drawer's scrollbar is quiet (${quiet.bar})`);

@@ -11,7 +11,7 @@
  *            Ready, Start, the countdown, the board.
  *   Hidden   no frame to one person names a card in another seat's hand or library; every hand but your own is a
  *            count (the room's projection, read from every frame of the game).
- *   Views    at 1280x720, 1400x900, 1920x1080 and 2560x1080: Table, Focus and Full screen, the hand whole in the
+ *   Views    at 1280x720, 1400x900, 1920x1080 and 2560x1080: Focus and Full screen, the hand whole in the
  *            window and nothing scrolling sideways; on the phone held sideways, Focus only and the board the screen.
  *   Coach    opened from the board, a suggested prompt asked, the stub's reply, closed.
  *   Record   Tools > End game, two taps; both boards say so; Rob's own seat's record downloads, with the history and

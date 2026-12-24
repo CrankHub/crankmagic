@@ -1,4 +1,4 @@
-/* Crowded-board zone navigation: recorded projections, real browser input, in Table, Focus and 3D (the 3D HUD, flat in the first two). */
+/* Crowded-board zone navigation: recorded projections, real browser input, in Focus and 3D (the 3D HUD, flat in Focus). */
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";

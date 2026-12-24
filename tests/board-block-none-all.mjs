@@ -1,7 +1,7 @@
 /* ROB-333, kept by ROB-544: one press answers "no blocks", and since ROB-544 the same button sends whatever was assigned.
    Rob, 2026-10-30: he had to press "No block" or "Confirm" once per attacker slot. Rob, 2026-11-24: "allow the user to press
    confirm when there are unconfirmed blockers, and any that are unconfirmed are default to not being blocked."
-   Proved in Table, Focus and 3D (full) at desktop size and in the phone layout: there is no per-attacker Confirm or Don't
+   Proved in Focus and 3D (full) at desktop size and in the phone layout: there is no per-attacker Confirm or Don't
    block and no "No blocks, all"; the one primary button reads "⊘ No blocks" with nothing assigned and "⛨ Send N" otherwise,
    its accessible name whole; with nothing assigned one press (keyboard too) sends []; with one block assigned among seven
    attackers one press sends exactly that pair, nothing cleared; a refused check sends nothing and names the attacker on its row. */

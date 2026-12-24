@@ -1,6 +1,6 @@
 /* ROB-99: exercise the shared desktop shell through the recorded public fixture.
  * A missing Camera, duplicate header, unreachable control, or a drawer that moves the stage or hides a board must fail.
- * Table and Focus are the 3D view's HUD on a flat stage (Rob, 2026-10-28): the drawers are the TOP LAYER over a stage that is the window's whole
+ * Focus is the 3D view's HUD on a flat stage (Rob, 2026-10-28): the drawers are the TOP LAYER over a stage that is the window's whole
  * width, so opening either (Actions included) moves nothing, and the flat views keep their boards clear of where the drawers lie. Phone is recorded as the unchanged baseline for ROB-18.
  * GEOMETRY_REQUIRED=1 makes missing Chromium a failure; no live account is used.
  */

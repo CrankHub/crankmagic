@@ -162,7 +162,7 @@ try {
     eq(errors, [], `${mode}: no page errors`);
     await context.close();
   }
-  console.log(`board-stack-targets: ${checks} checks passed -- a spell's or ability's targets on the stack's list, under its pile, and on the held-up play, in Table, Focus and 3D.`);
+  console.log(`board-stack-targets: ${checks} checks passed -- a spell's or ability's targets on the stack's list, under its pile, and on the held-up play, in Focus and 3D.`);
 } finally {
   await close();
 }

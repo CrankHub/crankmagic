@@ -8,7 +8,7 @@
    move it. The card shows itself large in its own pop-up (the hover), away from the pointer's card, and what the title said
    is kept where it does not cover anything:
 
-     1. No card button on the mat has a `title`, in Table, Focus or 3D.
+     1. No card button on the mat has a `title`, in Focus or 3D.
      2. A card that can be reordered still says how, to a screen reader (`aria-description`), and a targeted card still says by
         what in its name.
      3. Hovering a card still pops the card up.

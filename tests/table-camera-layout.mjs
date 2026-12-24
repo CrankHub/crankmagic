@@ -82,14 +82,14 @@ try {
     await hand.fill('100');await page.locator('[data-action=board-camera]').click();await page.evaluate(()=>scrollTo(0,0));
   }
   /* Focus has the same Cards slider in Camera. At 1920x1080 the focused board has room, and the slider sizes its cards continuously there (below
-     about 1400x900 a board's room, --bc-cap, is under the 16px floor and the slider is inert in Table; see the Table check). */
+     about 1400x900 a board's room, --bc-cap, is under the 16px floor and the slider is inert). */
   await page.setViewportSize({width:1920,height:1080});
   await page.locator('[data-action=board-camera]').click();
-  /* Table at 1920x1080 has the room: Camera's Cards slider is continuous there, from 70% up (the smaller windows above have their cards at the 16px floor already). */
+  /* Focus at 1920x1080 has the room (this was the Table view's reading until ROB-673): Camera's Cards slider is continuous there, from 70% up (the smaller windows above have their cards at the 16px floor already). */
   {
     const slider=page.locator('.cm-stage-camera [data-stage-camera=cards]'),card=page.locator('.cm-stage-slot .cm-board-lands .cm-bcard').first(),size=()=>card.evaluate(el=>el.getBoundingClientRect().width);
     const at={};for(const v of [70,80,100]){await slider.fill(String(v));at[v]=await size();}
-    assert.ok(at[70]>=16-.5&&at[70]<at[80]-1&&at[80]<at[100]-1,`Table at 1920x1080: Camera's Cards changes battlefield card size continuously (${JSON.stringify(at)})`);
+    assert.ok(at[70]>=16-.5&&at[70]<at[80]-1&&at[80]<at[100]-1,`Focus at 1920x1080: Camera's Cards changes battlefield card size continuously (${JSON.stringify(at)})`);
     await slider.fill('100');
   }
   await page.locator('[data-action=board-view][data-view=focus]').click();
@@ -109,7 +109,7 @@ try {
   await page.locator('#cm-board[data-phone=portrait]').waitFor();
   await screenshot(page,'rob-97-phone-baseline',[['P01','#cm-board']]);
   assert.deepEqual(errors,[],'no browser errors');
-  console.log('table-camera-layout: Camera ownership, card sizing (Table and Focus), keyboard, reload, dial separation at 1024/1280/1400 and phone baseline passed');
+  console.log('table-camera-layout: Camera ownership, card sizing (Focus), keyboard, reload, dial separation at 1024/1280/1400 and phone baseline passed');
 } finally {server.kill();await close();}
 async function screenshot(page,name,ids) {
   if(process.env.PLAY_SCREENSHOTS!=='1')return;

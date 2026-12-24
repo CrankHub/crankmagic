@@ -5,14 +5,14 @@
      1. Clicking or double-clicking a card stages its action in every view; confirmation plays it once.
      2. The r4 click map supersedes take-back double click: a just-played land returns through its offered Undo drawer;
         a single click immediately opens the read-only action menu; a native second click activates mana.
-     3. In every view (3D, Focus and Table are one HUD) the pass, Resolve all and Skip to end stand large over the table, at its top, not in the strip.
+     3. In every view (3D and Focus are one HUD) the pass, Resolve all and Skip to end stand large over the table, at its top, not in the strip.
      4. Each card another seat casts or plays is held up at the side for ten seconds, or until its ✕: never your own, never
         twice for one event, three at most, nothing from a view of a game seen for the first time.
      5. Settings: Hold priority after I cast and Skip my priority if no response possible, each a checkbox of its own size,
         the words bold as the Card size label is; turning Skip off tells the room (`prefer`, askStack).
      6. Camera's Cards and Zoom go to 200% in every view; the commander tax sits below the card's title bar.
 
-   Table and Focus are the 3D view's HUD on a flat stage (Rob, 2026-10-28): every note is proved in all three views. In 3D the drawers lie over
+   Focus is the 3D view's HUD on a flat stage (Rob, 2026-10-28): every note is proved in both views. In 3D the drawers lie over
    the table, so the card steps shut the left drawer first.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
@@ -75,7 +75,7 @@ try {
     const {page, context, errors, sent, acts, show} = await board(mode);
     /* The hand is one tray (.cm-stage-fan) in every view now; the old Table/Focus hand row (.cm-board-hand) is gone. */
     const hand = `.cm-stage-fan .cm-bcard[data-card='${ISLAND}']`;
-    /* The drawers are the top layer (Rob, 2026-10-28) and move nothing. Table and Focus keep their boards clear of them, but the 3D view's
+    /* The drawers are the top layer (Rob, 2026-10-28) and move nothing. Focus keeps its boards clear of them, but the 3D view's
        mat runs under them: its leftmost land stack lies under the open left drawer at 1440 wide (a pointer finds the drawer there), so in 3D a
        player shuts the drawer to reach it, as this suite does for the card steps below, and opens it again after. */
     const drawer = async (name, open) => {await page.evaluate(([n, o]) => {const t = document.querySelector(`[data-action="${n}"]`); if (t && (t.getAttribute("aria-expanded") === "true") !== o) t.click();}, [name, open]); await page.waitForTimeout(900);};
@@ -136,7 +136,7 @@ try {
       ok(await page.locator('[data-action=board-stage-rail]').evaluate(el=>{const r=el.getBoundingClientRect();return [[.15,.2],[.5,.5],[.85,.8]].every(([x,y])=>el.contains(document.elementFromPoint(r.x+r.width*x,r.y+r.height*y)));}),`${mode}: previews leave the drawer disclosure natively reachable`);
 
       if (mode !== "full") {
-        /* Table and Focus: the previews of the others' plays stand just past the open left drawer (its tab included), over the flat stage, and
+        /* Focus: the previews of the others' plays stand just past the open left drawer (its tab included), over the flat stage, and
            never over the drawer or its tab. The old Focus case that fitted the whole preview into the gap beside the mat (.cm-board-stage
            .cm-board-mat) is gone with that mat: a flat board is the stage's, and the 310px gutter that keeps boards clear of the drawer is
            narrower than the preview, so a preview is held up over the stage's left edge, as in 3D. */

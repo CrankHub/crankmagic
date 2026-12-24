@@ -13,7 +13,7 @@
  * its place and is cut where the pop-up lies. So no point of the pop-up is the callout's, while the part of a callout outside
  * the pop-up is seen; and once the question is answered the cut is gone.
  *
- * In Full, Table and Focus at 1280x720 and the phone at 390x844. GEOMETRY_REQUIRED=1 refuses a missing browser; SHOTS=<dir>
+ * In Full and Focus at 1280x720 and the phone at 390x844. GEOMETRY_REQUIRED=1 refuses a missing browser; SHOTS=<dir>
  * saves each view as the callouts are shown.
  *   node tests/board-callouts-place.mjs
  */
@@ -172,4 +172,4 @@ try {
     await context.close();
   }
 } finally {await close();}
-console.log(`board-callouts-place: ${checks} checks passed -- with a question on screen, the callouts pass behind its required pop-up (or, docked, lie below it, above it or out of sight), never over it, and are back in their own place, uncut, once it is answered; in Full, Table, Focus and on the phone.`);
+console.log(`board-callouts-place: ${checks} checks passed -- with a question on screen, the callouts pass behind its required pop-up (or, docked, lie below it, above it or out of sight), never over it, and are back in their own place, uncut, once it is answered; in Full, Focus and on the phone.`);

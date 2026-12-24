@@ -232,7 +232,7 @@ try {
     void sock;
     await context.close();
   }
-  console.log(`board-history-full: ${checks} checks passed -- the History module scrolls back through ${TOTAL} lines to turn 1's first, load earlier, names that show the card on hover and focus, in Table, Focus and 3D.`);
+  console.log(`board-history-full: ${checks} checks passed -- the History module scrolls back through ${TOTAL} lines to turn 1's first, load earlier, names that show the card on hover and focus, in Focus and 3D.`);
 } finally {
   await close();
 }

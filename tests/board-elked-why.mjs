@@ -9,7 +9,7 @@
      1. A permanent whose view carries a reason says it in its label, in the words the room sent.
      2. Pressing it opens its menu, and the menu says the same words where it would list actions, not a bare "No actions now".
      3. A permanent with no reason, and nothing to do, still says what it always said.
-     4. Table, Focus and 3D.
+     4. Focus and 3D.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-elked-why.mjs
@@ -98,7 +98,7 @@ try {
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
     await context.close();
   }
-  console.log(`board-elked-why: ${checks} checks passed -- a permanent that lost its abilities says so, to whom, and what to do, in its label and its menu in Table, Focus and 3D.`);
+  console.log(`board-elked-why: ${checks} checks passed -- a permanent that lost its abilities says so, to whom, and what to do, in its label and its menu in Focus and 3D.`);
 } finally {
   await close();
 }

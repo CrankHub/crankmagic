@@ -8,7 +8,7 @@
      3. A token with no `tokenArt` (one no Scryfall token is, or a copy of a card) is drawn by name, as before.
      4. A look's `appearance.art` wins over its name.
      5. The hover's pop-up shows the same picture as the card.
-     6. Every view agrees: Table, Focus and 3D.
+     6. Every view agrees: Focus and 3D.
 
    SHOTS=<folder> also photographs each view with Scryfall's real pictures (no stub), for a person to look at.
    GEOMETRY_REQUIRED=1 refuses a missing browser.
@@ -114,4 +114,4 @@ try {
 } finally {
   await close();
 }
-console.log(`board-token-art: ${checks} checks passed — each token from the printing the view names, a two-sided token's face, a token no Scryfall token is by name, a look's own Elk, in Table, Focus and 3D.`);
+console.log(`board-token-art: ${checks} checks passed — each token from the printing the view names, a two-sided token's face, a token no Scryfall token is by name, a look's own Elk, in Focus and 3D.`);

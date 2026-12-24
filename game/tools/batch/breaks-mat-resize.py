@@ -14,8 +14,8 @@ Browser suites: run with GEOMETRY_REQUIRED=1, from the repository root, with not
 SUITES = ['tests/board-mat-resize.mjs', 'tests/board-mat-maximize.mjs']
 BREAKS = [
     ('a kept rectangle ignored by the layout', 'crankmagic-stage.js',
-     '        if(!box)return fitted;',
-     '        return fitted;'),
+     '      if(!box)return fitted;',
+     '      return fitted;'),
     ('a kept rectangle not held to its room', 'crankmagic-stage.js',
      'const part=v=>clamp(Number(v)||0,0,1), inset=',
      'const part=v=>Number(v)||0, inset='),
@@ -23,8 +23,8 @@ BREAKS = [
      'MAT_MIN=Object.freeze([420,300])',
      'MAT_MIN=Object.freeze([200,120])'),
     ('the other boards laid out while one mat is maximized', 'crankmagic-stage.js',
-     '      if(solo){',
-     '      if(false){'),
+     '    if(solo){',
+     '    if(false){'),
     ('a mat drawn out sizing its cards from its whole width', 'crankmagic-stage.js',
      "if(g.boxed||g.solo)front.style.setProperty('--mat-fit-w',",
      "if(false)front.style.setProperty('--mat-fit-w',"),

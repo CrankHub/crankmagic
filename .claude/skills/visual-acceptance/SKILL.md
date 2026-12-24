@@ -36,7 +36,7 @@ the changed screen with realistic content: long names, a full board, an empty st
 
 ## 3 · Look, at the sizes that matter
 
-At 390 and 1400 wide at least, and in every Play view the change touches (Table, Focus, 3D): open each screenshot and
+At 390 and 1400 wide at least, and in every Play view the change touches (Focus, 3D): open each screenshot and
 check drawers and panel edges, type size at its final displayed size (never under 10px), clipping, overlap,
 truncation, empty space, reachability of every control, and that the game never scrolls (`tests/board-flat-views.mjs`).
 Sliders at both ends.

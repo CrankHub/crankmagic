@@ -4,7 +4,7 @@
  * (game/engine/projection.mjs). The board draws a crown (♛) on that seat's name wherever it names a seat, in a real Chromium
  * on a recorded room view (docs/reference/replit-sample-views.json) whose players are given the key:
  *
- *   1. While Friend is the monarch: a crown on Friend's name, and on no other seat's, in Table, Focus and 3D at 1440x900 and
+ *   1. While Friend is the monarch: a crown on Friend's name, and on no other seat's, in Focus and 3D at 1440x900 and
  *      1024x700, and on the phone at 390x844; it is an image named "the monarch" with its one line on hover, and in 3D the seat's
  *      button says so too.
  *   2. The view moves the crown to Rob: it is on Rob's name, on no one else's, and the callouts say "MONARCH, Friend ⤳ You" once.
@@ -139,4 +139,4 @@ try {
     await context.close();
   }
 } finally {await close();}
-console.log(`board-monarch: ${checks} checks passed — a crown on the monarch's name in Table, Focus, 3D and on the phone, moved by the view, called out once, gone with no monarch (ROB-289).`);
+console.log(`board-monarch: ${checks} checks passed — a crown on the monarch's name in Focus, 3D and on the phone, moved by the view, called out once, gone with no monarch (ROB-289).`);

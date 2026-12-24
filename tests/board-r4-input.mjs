@@ -38,8 +38,8 @@ try{
   if(process.env.UAT_SHOTS){mkdirSync(process.env.UAT_SHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.UAT_SHOTS,`r4-input-${mode}.png`)});}
   eq(errors,[],`${mode}: no browser errors`);await context.close();
  }
- /* Double clicking an empty part of an opponent's board focuses it and sends nothing. The flat Table's boards are four 16:9 slots (.cm-stage-slot), a
-  * double click on one opens Focus on that seat (.cm-stage-big, the seat looked at); in 3D the seat's board comes to the front (.cm-stage-front). In
+ /* Double clicking an empty part of an opponent's board focuses it and sends nothing. In 3D the seat's board comes to the front (.cm-stage-front). (The flat Table's four slots, where a
+  * double click opened Focus on that seat, went with that view: ROB-673.) In
   * Focus the opponents behind the big board are inert mini tiles (a seat-label button, board-focus, is their way in), so there the seat is first
   * brought forward through that action and the double click on its empty field must leave it focused and the reviewed choice untouched. */
  const frontSeat=page=>page.evaluate(()=>document.querySelector('.cm-stage-big>.cm-mat, .cm-stage-front>.cm-mat')?.dataset.seat??null);

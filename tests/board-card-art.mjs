@@ -11,7 +11,7 @@
      4. A picture the image host never gives is asked of the API once before the card gives it up.
      5. One that comes from neither is still asked for (about three minutes, ROB-670), hidden meanwhile, so the card's own
         frame, which names it, shows.
-     6. Every view agrees: Table, Focus and 3D.
+     6. Every view agrees: Focus and 3D.
      7. A release with a Worker (<meta name="crankmagic-pictures" content="on">) draws every picture from this site's
         /pictures/, and the browser asks Scryfall for nothing (ROB-670).
      8. Rob's connection: every address fails for its first eight seconds, then answers -- and the pictures come.
@@ -175,4 +175,4 @@ try {
 } finally {
   await close();
 }
-console.log(`board-card-art: ${checks} checks passed — Rob's two cards and a double-faced card's back drawn from the image host and never the API, a failed picture asked for again until it comes, at each address it has, its frame showing meanwhile; with a Worker, every picture from this site's /pictures/ (ROB-670); in Table, Focus and 3D.`);
+console.log(`board-card-art: ${checks} checks passed — Rob's two cards and a double-faced card's back drawn from the image host and never the API, a failed picture asked for again until it comes, at each address it has, its frame showing meanwhile; with a Worker, every picture from this site's /pictures/ (ROB-670); in Focus and 3D.`);

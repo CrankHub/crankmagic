@@ -11,7 +11,7 @@
  * selected; one press on a creature sends it there (taking back any other pick of it), a press on a sent one brings it back, and
  * a press on your creature on the table does the same. Only Confirm sends the answer.
  *
- * In 3D (full), Table and Focus at 1280x720 and the phone at 390x844, each control reached by elementFromPoint (a Playwright click
+ * In 3D (full) and Focus at 1280x720 and the phone at 390x844, each control reached by elementFromPoint (a Playwright click
  * proves no reach); twenty attackers and three players fit at 1440x900 and 390x844 in every view, the outline scrolling inside the
  * pop-up, the row sideways, Confirm in view. GEOMETRY_REQUIRED=1 refuses a missing browser.
  *   node tests/board-attack-all.mjs
@@ -211,4 +211,4 @@ try {
     await context.close();
   }
 } finally {await close();}
-console.log(`board-attack-all: ${checks} checks passed -- Declare attackers is one pop-up: a header per player with ⚔ All, a selected target, a row of creatures not yet sent; one press sends or brings back (in the row or on the table), a creature at one target at most, a planeswalker a target of its own, a dim creature that cannot attack says why, twenty attackers fit; only Confirm sends; in 3D, Table, Focus and on the phone, by elementFromPoint.`);
+console.log(`board-attack-all: ${checks} checks passed -- Declare attackers is one pop-up: a header per player with ⚔ All, a selected target, a row of creatures not yet sent; one press sends or brings back (in the row or on the table), a creature at one target at most, a planeswalker a target of its own, a dim creature that cannot attack says why, twenty attackers fit; only Confirm sends; in 3D, Focus and on the phone, by elementFromPoint.`);

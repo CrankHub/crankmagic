@@ -5,7 +5,7 @@
  *    order written out again is what pushed Confirm and Cancel out of the pop-up), each chosen row carries its number, a second
  *    press takes a row back out, and Reset, Confirm and Cancel are under the pointer (hit-tested by hand, since a Playwright
  *    click scrolls a clipped control into reach) at a desktop, a short window and a phone.
- * 2. AN ATTACHED CARD RIDES BEHIND ITS PERMANENT, up and to the right, in Table, Focus and 3D: it leaves its own row (an Aura
+ * 2. AN ATTACHED CARD RIDES BEHIND ITS PERMANENT, up and to the right, in Focus and 3D: it leaves its own row (an Aura
  *    of another player's too), its name line shows above the host, and the pointer on that part brings it whole to the front.
  */
 import assert from 'node:assert/strict';import {readFileSync,mkdirSync} from 'node:fs';import path from 'node:path';import {openBrowser,ROOT} from './uat/browser-runner.mjs';
