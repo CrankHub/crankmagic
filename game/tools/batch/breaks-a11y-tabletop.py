@@ -11,6 +11,11 @@ Browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with noth
 """
 SUITES = ['tests/a11y-board.mjs']
 BREAKS = [
+    # ROB-682: a tilted chip's words are read inside the chip (the suite's wordsContrast), so a tapped card's chip that
+    # cannot be read must still fail: only a tapped card's power and toughness made faint.
+    ("a tapped card's power and toughness too faint to read", 'crankmagic-stage.css',
+     '#matrix-v2 .cm-board [data-card-section]>.cm-bcard.is-tapped{transform:rotate(30deg)}',
+     '#matrix-v2 .cm-board [data-card-section]>.cm-bcard.is-tapped{transform:rotate(30deg)}#matrix-v2 .cm-board .cm-bcard.is-tapped .cm-bcard-pt{color:#5a5a58}'),
     # The board has no profile menu of its own since r4 D2 (b3008cb4): its avatar opens the app's Account popover, whose
     # named group is "You", in the page (6b70a600). The suite reads the page as index.html.
     ('the profile menu not a named group', 'index.html',

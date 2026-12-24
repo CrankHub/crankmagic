@@ -246,6 +246,8 @@ const lin = (v) => (Number.isInteger(v) && v >= 0 && v < 256 ? LIN[v] : ((v /= 2
 const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 const STILL = "*,*::before,*::after{transition:none!important;animation-play-state:paused!important;caret-color:transparent!important;text-shadow:none!important}#cm-notice{display:none!important}";
 const HIDE = "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important}";
+/* Whether a point is inside a convex four-cornered box (its corners in order, either way round). */
+const inQuad = (q, x, y) => {let sign = 0; for (let e = 0; e < 4; e += 1) {const [ax, ay] = q[e], [bx, by] = q[(e + 1) % 4], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax); if (c !== 0) {if (sign && Math.sign(c) !== sign) return false; sign = Math.sign(c);}} return true;};
 /* A glyph that is a picture (a color emoji) has no ink color to read: its button is read instead. */
 const EMOJI = /^[\p{Extended_Pictographic}\u{FE0F}\u{200D}\s]+$/u;
 async function wordsContrast(page, scope, label = "") {
@@ -301,7 +303,32 @@ async function wordsContrast(page, scope, label = "") {
       const size = parseFloat(st.fontSize), weight = Number(st.fontWeight) || 400, symbol = !/[\p{L}\p{N}]/u.test(words);
       const where = el.closest(".cm-mat") ? "mat" : el.closest(".cm-board-hand, .cm-stage-hand") ? "hand" : el.closest(".cm-stage-top, .cm-full-pill, .cm-phone-pill") ? "strip"
         : el.closest(".cm-board-pane, .cm-full-side, .cm-full-rail, .cm-stage-rail, .cm-stage-side") ? "side" : el.closest(".cm-board-table") ? "table" : el.closest(".cm-lobby-seat") ? "seat" : el.closest(".cm-table-center") ? "rules" : "page";
-      out.push({text: words.slice(0, 40), cls: String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || el.tagName).slice(0, 40) || el.tagName,
+      /* A TILTED CHIP'S WORDS ARE READ INSIDE THE CHIP (ROB-682). The upright rectangle around a tapped card's chip takes in the chip's edge and the card's face
+         beside its corners, and the browser draws a tilted chip's edge a fraction of a pixel differently from one drawing to the next (it draws the board again
+         when its words change): the chip's own edge then read as a glyph on the face ("2/2", 2.34:1, at a pixel with no ink in it; with the landscape the default
+         and your side larger, at 1400). So where a word is turned, is placed (its box can be asked for its corners) and paints its own ground, its glyphs are
+         read inside its box less one pixel all round: the ring where the browser mixes the chip with what lies beyond is nobody's ground. The corners are
+         where the screen has them, perspective and all: four empty marks set at them and taken away before anything is drawn. Every other word is read as
+         it always was. */
+      let quad = null;
+      {
+        let M = new DOMMatrix();
+        const chain = []; for (let n = el; n && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
+        for (const n of chain) {const t = getComputedStyle(n).transform; if (t === "none") continue; const m = new DOMMatrix(t); if (!m.is2D) continue; M = M.multiply(new DOMMatrix([m.a, m.b, m.c, m.d, 0, 0]));}
+        const turn = Math.atan2(M.b, M.a);
+        ox.clearRect(0, 0, 1, 1); ox.fillStyle = "rgba(0, 0, 0, 0)"; ox.fillStyle = st.backgroundColor; ox.fillRect(0, 0, 1, 1);
+        const grounded = ox.getImageData(0, 0, 1, 1).data[3] > 250;
+        if (Math.abs(Math.sin(turn)) > .02 && Math.abs(Math.cos(turn)) > .02 && st.position !== "static" && grounded) {
+          const pts = [["0", "0"], ["100%", "0"], ["100%", "100%"], ["0", "100%"]].map(([l, t]) => {
+            const mark = document.createElement("i"); mark.style.cssText = `position:absolute;left:${l};top:${t};width:0;height:0;margin:0;padding:0;border:0`;
+            el.append(mark); const r = mark.getBoundingClientRect(); mark.remove(); return [r.left, r.top];
+          });
+          /* a pixel in from each edge: each corner moved one pixel along both of its sides */
+          const unit = (a, b) => {const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];};
+          quad = pts.map((c, k) => {const u = unit(c, pts[(k + 1) % 4]), v = unit(c, pts[(k + 3) % 4]); return [c[0] + u[0] + v[0], c[1] + u[1] + v[1]];});
+        }
+      }
+      out.push({quad, text: words.slice(0, 40), cls: String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || el.tagName).slice(0, 40) || el.tagName,
         where, rgba, op, need: symbol || size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5, rects, nodes: own,
         /* on top where it is drawn (not under a card's picture, say): what is at its middle is it, or holds it */
         seen: (() => {const [l, t, rr, bb] = rects[0], hit = document.elementFromPoint((l + rr) / 2, (t + bb) / 2); return !!hit && (el.contains(hit) || hit.contains(el));})(),
@@ -348,6 +375,7 @@ async function wordsContrast(page, scope, label = "") {
     for (const [l, t, rr, bb] of it.rects) for (let y = t; y < Math.min(bb, shown.h); y += 1) for (let x = l; x < Math.min(rr, shown.w); x += 1) {
       const i = (y * shown.w + x) * 4;
       if (cover[y * shown.w + x] > 1) continue;
+      if (it.quad && !inQuad(it.quad, x + .5, y + .5)) continue;   /* on a tilted chip's edge or beside it: not a glyph on its ground */
       if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) < 24) continue;   /* no glyph here */
       const R = B[i], G = B[i + 1], Bc = B[i + 2];
       /* a glyph of THIS word moves the pixel from what is behind toward its ink, by the share of it the glyph covers; a

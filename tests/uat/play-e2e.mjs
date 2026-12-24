@@ -144,7 +144,7 @@ try {
   const context = await browser.newContext({viewport: {width: 1400, height: 900}, acceptDownloads: true});
   /* ROB-682: with no background kept 3D opens on the landscape, which has no table. The opening-hands check below is about the table's parts, so this
      person keeps a room first, as one who chose it has (once: what the walk keeps afterward stands). */
-  await context.addInitScript((room) => {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (!localStorage.getItem("cm-stage-background")) localStorage.setItem("cm-stage-background", room);}}, firstRoom());
+  await context.addInitScript((room) => {try {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (!localStorage.getItem("cm-stage-background")) localStorage.setItem("cm-stage-background", room);}} catch {/* a document with no storage of its own (the sign-in's blank page) keeps nothing */}}, firstRoom());
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   const {stubNetwork} = await import("./scryfall-stub.mjs"); await stubNetwork(page, []);
