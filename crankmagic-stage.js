@@ -424,13 +424,15 @@
     const g=flatGeometry(s.box.width,s.box.height,{mode:o.grid?"table":"focus",zoom:o.zoom,pan:o.pan,seats:seatsN,reserve:o.reserve||0,top:o.top||0,gapX:o.gapX,gapY:o.gapY,padL:o.padL||0,capB:o.capB||0,stripMin:o.stripMin||0,inL:o.inL||0,inR:o.inR||0,labelH:o.labelH||0,youArea:o.youArea||"",youScale:o.youScale||1,edge:o.edge??GRID_MARGIN});
     s.view=g;
     const hudScale=parseFloat(getComputedStyle(s.host).getPropertyValue('--hud-scale'))||1;   /* the text size the person chose: a badge needs room for it */
+    /* A battlefield card is cut under its type line (ROB-674, --card-keep in crankmagic-stage.css): a row of them turned 30 degrees stands this many card widths tall, 1.27 cut and 1.72 whole. */
+    const cardRow=.5+.866*1.4*(parseFloat(getComputedStyle(s.host).getPropertyValue('--card-keep'))||1);
     const size=(el,r)=>{
       el.style.setProperty('--row-w',`${r.width}px`);el.style.setProperty('--mat-w',`${r.width}px`);el.style.setProperty('--mat-h',`${r.height}px`);el.style.setProperty('--board-scale',String(cards));
-      el.style.setProperty('--rear-card',`${Math.max(12,(r.height-16)/3.6)}px`);   /* a rear board is a whole mat in its own 16:9: two card rows and the divider stand in it, none cut off */
+      el.style.setProperty('--rear-card',`${Math.max(12,(r.height-16)/Math.max(2*cardRow+.176,3.2))}px`);   /* a rear board is a whole mat in its own 16:9: two card rows and the divider stand in it, none cut off; nor its two pairs of piles, whole cards (3.2) */
       /* A board's cards are no larger than its two pairs of piles can stand in its height: a pile is a card (5:7) and its caption, and Focus keeps a band of History between the pairs. */
       const head=el.querySelector('.cm-mat-head')?.offsetHeight||0, band=el.querySelector('.cm-board-band')?64:0;
-      /* ...nor larger than the field and the lands can each stand a row of in what is left (two rows of 1.72 cards, and their labels, about 84px). */
-      const chip=el.querySelector('.cm-board-chip')?.offsetHeight||0, piles=Math.floor(((r.height-head-14-band-chip)/2-26)/1.4), rows=Math.floor((r.height-head-24-84-chip)/3.44);
+      /* ...nor larger than the field and the lands can each stand a row of in what is left (two rows of turned cards and their zones' padding, about 20px; 84px while the rows had headings, until ROB-674). */
+      const chip=el.querySelector('.cm-board-chip')?.offsetHeight||0, piles=Math.floor(((r.height-head-14-band-chip)/2-26)/1.4), rows=Math.floor((r.height-head-24-20-chip)/(2*cardRow));
       /* A board this small has no room for its zones' captions: the cards and piles keep the height. */
       el.toggleAttribute('data-tight',r.height<200);
       el.style.setProperty("--bc-cap",`${Math.max(16,Math.min(piles,rows)*Math.min(cards,1))*Math.max(cards,1)}px`);   /* the cap is the size that fits; Camera's Cards scales it either way (larger cards scroll in their zone) */
