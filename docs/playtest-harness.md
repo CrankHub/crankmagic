@@ -146,7 +146,7 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 **Every view:**
 
 - Life, names and priority are in the turn box at the top left (`.cm-stage-caption`, one `.cm-stage-life` row per seat). Table vitals open from the Table menu (`data-action=board-vitals`).
-- The Table view, its row bar (`[data-drag=rows]`) and its Max button are gone (ROB-673, December 2026).
+- The Table view, the row bar between its boards and its Max button are gone (ROB-673, December 2026).
 - The hand never takes the boards' room: a hand larger than the table's card size runs on below the window, and the
   board scrolls down to it.
 - The card sizes: `[data-board-scale=board|hand]`.
