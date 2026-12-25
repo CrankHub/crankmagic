@@ -212,6 +212,8 @@ const pilotCalls = () => DB.raw.prepare("SELECT email, feature, model, outcome, 
   for (let i = 0; i < 400 && room && room.waitingOn !== "s1"; i += 1) {
     const view = room.view("s0");
     if (room.waitingOn === "s0") await room.act("s0", {actionId: randomUUID(), revision: view.revision, ...rob(view.decision, view.state.turn, view)});
+    /* The AI seats play on without the alarm, which would answer for the LLM seat too, before it is seen waiting (ROB-692). */
+    else if (room.continuing) await room.resume();
     else await table.alarm();
     room = await table.table.currentRoom();
   }
