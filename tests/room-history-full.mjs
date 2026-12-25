@@ -183,7 +183,7 @@ eq((await room.historyBefore({limit: 5})).lines.map((l) => l.seq), [newestSeq - 
   for (const [seat, s] of Object.entries(by)) object.accept(s, seat);
   /* Play it long enough for a segment, through the object's own storage. */
   const live = await object.load(), pilots = Object.fromEntries(HUMANS.map((h) => [h, person(`ws-${h}`)]));
-  for (let n = 0; live.waitingOn && live.view("rob").state.turn <= 14; n += 1) {const who = live.waitingOn, v = live.view(who); await live.act(who, {actionId: randomUUID(), revision: v.revision, ...pilots[who](v.decision)});}
+  for (let n = 0; (live.waitingOn || live.continuing) && live.view("rob").state.turn <= 14; n += 1) {if (live.continuing) {await live.resume(); continue;} const who = live.waitingOn, v = live.view(who); await live.act(who, {actionId: randomUUID(), revision: v.revision, ...pilots[who](v.decision)});}
   const newest = live.view("rob").history;
   ok(newest.at(-1).seq >= HISTORY_VIEW, `the object's game has more lines than a view carries (${newest.at(-1).seq + 1})`);
   const asked = newest[0].seq, counts = Object.fromEntries(Object.entries(by).map(([k, s]) => [k, s.frames.length]));

@@ -70,6 +70,8 @@ checkSpectator();
 
 /* Play on: Maya answers what she is asked; the spectator is sent a view after each change, none with her cards. */
 for (let i = 0; i < 30; i += 1) {
+  /* The AI seat's turn begins in a view of its own, and the alarm plays it on (ROB-692). */
+  for (let n = 0; n < 50 && viewsOf(mayaSock).at(-1).view.continuing; n += 1) await object.alarm();
   const latest = viewsOf(mayaSock).at(-1).view;
   if (!latest.decision) break;
   const before = viewsOf(eveSock).length;
@@ -81,6 +83,7 @@ checkSpectator();
 ok(leakChecks >= 3, `at least three of Maya's hands were checked against what the spectator was sent (${leakChecks})`);
 
 /* 3. A SPECTATOR PLAYS NOTHING. */
+for (let n = 0; n < 50 && viewsOf(mayaSock).at(-1).view.continuing; n += 1) await object.alarm();
 const mayaNow = viewsOf(mayaSock).at(-1).view;
 ok(mayaNow.decision, "Maya has a decision pending");
 const revisionBefore = (await object.load()).view("s0").revision;
