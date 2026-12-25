@@ -80,8 +80,8 @@ BREAKS = [
      ''),
     # His -8: "that player" in what a condition looks for is the opponent the repetition is about.
     ('present that player', CONDITION,
-     '{controller, source, ...(about ? {about} : {})})) continue;',
-     '{controller, source})) continue;'),
+     '{controller, source, ...(about ? {about} : {}), ...(lastKnown ? {lastKnown} : {})})) continue;',
+     '{controller, source, ...(lastKnown ? {lastKnown} : {})})) continue;'),
     # Halvar, God of Battle: the layers read "equipped" and "enchanted" ...
     ('layer equipped', LAYERS,
      '  if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;\n', ''),

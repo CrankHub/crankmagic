@@ -30,7 +30,7 @@ async function assign(p,id,index){await attacker(p,id);await p.locator(pair(inde
 const label=async p=>(await p.locator(send).innerText()).trim();
 async function hit(p,selector){const e=p.locator(selector);await e.scrollIntoViewIfNeeded();const good=await e.evaluate(el=>{const r=el.getBoundingClientRect();return [[.5,.5],[.2,.2],[.8,.8]].every(([x,y])=>el.contains(document.elementFromPoint(r.x+r.width*x,r.y+r.height*y)));});if(!good){console.log(await e.evaluate(el=>{const r=el.getBoundingClientRect();return {box:r.toJSON(),hit:[[.5,.5],[.2,.2],[.8,.8]].map(([x,y])=>document.elementFromPoint(r.x+r.width*x,r.y+r.height*y)?.outerHTML.slice(0,350)),drawer:document.getElementById('cm-actions-drawer')?.getBoundingClientRect().toJSON()};}));if(process.env.UAT_SHOTS)await p.screenshot({path:path.join(process.env.UAT_SHOTS,'r4-combat-hit-failure.png')});}ok(good,`${selector} receives actual pointer`);}
 try{
- for(const [mode,width,skin] of [['table',1440,'sapphire-obsidian'],['focus',1440,'sapphire-obsidian-light'],['full',1440,'bronze-basalt'],['focus',390,'sapphire-obsidian']]){
+ for(const [mode,width,skin] of [['focus',1440,'sapphire-obsidian'],['focus',1440,'sapphire-obsidian-light'],['full',1440,'bronze-basalt'],['focus',390,'sapphire-obsidian']]){
   if(process.env.COMBAT_CASE && process.env.COMBAT_CASE!==`${mode}-${width}`)continue;
   console.log(`combat ${mode}/${width}`);
   const {page,context,frames,errors,emit,publish}=await open(mode,width,skin);await pause(page);
@@ -48,7 +48,7 @@ try{
   await attacker(page,1000);eq((await page.locator(pair(0)+' .cm-block-elsewhere').innerText()).trim(),'⛨ Savannah Lions b',`${mode}: a tile says which attacker it is already blocking`);
   await page.locator(pair(2)).click();await pause(page);await page.locator(send+':not([disabled])').waitFor();eq(frames.filter(f=>f.type==='act').length,0,`${mode}: assigning stays private`);
   const primary=await page.locator('#cm-board .v-button.primary:not([disabled]),#cm-board .cm-btn--primary:not([disabled])').evaluateAll(es=>es.filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>e.textContent.trim()));eq(primary,['⛨ Send 2'],`${mode}: Send is the only enabled primary`);
-  if(width>=500 && mode==='table'){await page.locator('.cm-r4-combat [data-combat-light="1000"]').first().hover();ok(await page.locator('.cm-mat .cm-bcard[data-card="1000"]').evaluate(e=>e.classList.contains('is-lit')),'hover lights exact attacker on table');}
+  if(width>=500 && mode==='focus'){await page.locator('.cm-r4-combat [data-combat-light="1000"]').first().hover();ok(await page.locator('.cm-mat .cm-bcard[data-card="1000"]').evaluate(e=>e.classList.contains('is-lit')),'hover lights exact attacker on table');}
   await attacker(page,1001);await attacker(page,1000);eq(await label(page),'⛨ Send 2',`${mode}: moving between attackers clears no block`);
   await page.locator(send).evaluate(el=>el.dataset.revision='6999');await page.locator(send).click();eq(frames.filter(f=>f.type==='act').length,0,`${mode}: stale Send revision cannot bind`);await page.locator(send).evaluate(el=>el.dataset.revision='7000');await hit(page,send);
   if(process.env.UAT_SHOTS){mkdirSync(process.env.UAT_SHOTS,{recursive:true});await page.mouse.move(3,3);await page.screenshot({path:path.join(process.env.UAT_SHOTS,`r4-combat-${mode}-${width}.png`)});}
@@ -56,16 +56,16 @@ try{
   await publish(v=>v.decision.id+=':new');eq(await page.locator('[data-draft-blocker]').count(),0,`${mode}: a fresh decision clears the draft`);eq(errors,[],`${mode}: no page errors`);await context.close();
  }
  {
-  const f=await open('table',1440);const {page,context,frames}=f;f.hold();await page.locator(pair(0)).click();await pause(page);f.reply({ok:false,reasons:['Global reason remains visible'],byAttacker:[{attackerId:1000,reasons:['Menace needs another blocker']}]});await pause(page);
+  const f=await open('focus',1440);const {page,context,frames}=f;f.hold();await page.locator(pair(0)).click();await pause(page);f.reply({ok:false,reasons:['Global reason remains visible'],byAttacker:[{attackerId:1000,reasons:['Menace needs another blocker']}]});await pause(page);
   ok(await page.locator(send).isDisabled(),'a refused draft cannot be sent');ok(await page.locator('.cm-combat-row[data-combat-attacker="1000"]').evaluate(e=>e.classList.contains('is-refused')),'attributed refusal marks correct attacker');eq((await page.locator('.cm-combat-row[data-combat-attacker="1000"] .cm-combat-reason').innerText()).trim(),'Menace needs another blocker','the refusal is on its attacker\'s row');ok(!await page.locator('.cm-combat-row[data-combat-attacker="1001"]').evaluate(e=>e.classList.contains('is-refused')),'global reasons do not become facts about another attacker');ok((await page.locator('.cm-block-status').textContent()).includes('Global reason'),'global errors remain available in draft status');
   await page.locator(pair(2)).click();await pause(page);f.reply({ok:true,open:true,reasons:[]});await pause(page);f.release();await page.locator(send+':not([disabled])').waitFor();eq(frames.filter(f=>f.type==='act').length,0,'assigning is still private');await page.locator(send).click();eq(frames.filter(f=>f.type==='act').at(-1).indices,[0,2],'several blockers on one attacker sent together');await context.close();
  }
  {
   /* ROB-544: the blocker pop-up is wide, the attackers a list read top to bottom with long names whole, and nothing in it
      scrolls sideways. Nine attackers, one named with 42 characters: the list scrolls inside the pop-up and Send stays in view,
-     measured by hand (elementFromPoint), at 1440x900, 1024x700 and the phone's 390x844, in Table, Focus and 3D. */
+     measured by hand (elementFromPoint), at 1440x900, 1024x700 and the phone's 390x844, in Focus and 3D. */
   const LONG='Ancient Overgrown Sentinel of the Ironwood';
-  for(const [mode,width,height] of [['table',1440,900],['focus',1440,900],['full',1440,900],['table',1024,700],['focus',390,844],['full',390,844]]){
+  for(const [mode,width,height] of [['focus',1440,900],['full',1440,900],['focus',1024,700],['focus',390,844],['full',390,844]]){
    const v=fixture(9);v.state.players[1].zones.Battlefield.cards[8].name=LONG;
    const {page,context:c2}=await open(mode,width,'sapphire-obsidian',v);await page.setViewportSize({width,height});await pause(page);await page.waitForTimeout(200);
    const where=`${mode} ${width}x${height}`;
@@ -104,12 +104,12 @@ try{
 
  {
   const v=fixture();v.state.players[0].zones.Battlefield.cards.push(creature(3000,'Garruk Wildspeaker',0,{types:['Planeswalker'],power:null,toughness:null,counters:{loyalty:3}}));v.state.combat.attacks[0].planeswalker=3000;
-  const {page,context,frames}=await open('table',1440,'sapphire-obsidian',v);const pw=page.locator('.cm-r4-combat [data-action=board-combat-inspect][data-card="3000"]');
+  const {page,context,frames}=await open('focus',1440,'sapphire-obsidian',v);const pw=page.locator('.cm-r4-combat [data-action=board-combat-inspect][data-card="3000"]');
   await hit(page,'.cm-r4-combat [data-action=board-combat-inspect][data-card="3000"]');await pw.focus();await page.keyboard.press('Enter');await page.locator('#cm-dialog[open]').waitFor();ok((await page.locator('#cm-dialog').textContent()).includes('Garruk Wildspeaker'),'attacked permanent has a one-press keyboard inspection path');eq(frames.filter(f=>f.type==='act').length,0,'permanent inspection sends no game action');await context.close();
  }
 
  {
-  const f=await open('table',1440);f.hold();await f.page.locator(pair(0)).click();await pause(f.page);f.emit({type:'refused',of:'check',error:'Transport check failed'});await pause(f.page);
+  const f=await open('focus',1440);f.hold();await f.page.locator(pair(0)).click();await pause(f.page);f.emit({type:'refused',of:'check',error:'Transport check failed'});await pause(f.page);
   ok(await f.page.locator('[data-action=board-block-retry]').isVisible(),'closed transport check exposes quiet retry');const before=f.frames.filter(x=>x.type==='check').length;f.release();await f.page.locator('[data-action=board-block-retry]').click();await pause(f.page);
   eq(f.frames.filter(x=>x.type==='check').length,before+1,'retry asks for fresh validation');eq(f.frames.filter(x=>x.type==='check').at(-1).indices,[0],'retry preserves private pair draft');eq(f.frames.filter(x=>x.type==='act').length,0,'retry never submits a game answer');await f.context.close();
  }

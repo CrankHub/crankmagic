@@ -100,7 +100,7 @@ async function noBlocks(page){if(await page.locator('[data-action="board-block-n
 async function enabled(page){await page.locator(send+':not([disabled])').waitFor();}
 let cases=0;
 try {
- for(const [width,height,mode,tall=false] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"table"],[1280,720,"focus"],[390,844,"focus"],[1280,720,"table",true],[1280,720,"focus",true]]){
+ for(const [width,height,mode,tall=false] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"focus"],[390,844,"focus"],[1280,720,"focus",true]]){
   if(process.env.BLOCK_CASE&&process.env.BLOCK_CASE!==`${mode}-${width}${tall?'-tall':''}`)continue;
   cases++;
   const {page,context,frames,publish,reply,hold,release,drop,emit}=await fixture(width,height,mode,tall);

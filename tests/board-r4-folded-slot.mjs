@@ -26,7 +26,7 @@ const primary=page=>page.locator('#cm-board .v-button.primary:not([disabled]),#c
 async function hit(page,el,label,width){await el.scrollIntoViewIfNeeded();const box=await el.boundingBox();ok(box.y>=0&&box.y+box.height<=(width<500?794:900),`${label}: full control above viewport/tab boundary ${JSON.stringify(box)}`);const misses=await el.evaluate(el=>{const r=el.getBoundingClientRect();return [[.15,.2],[.5,.5],[.85,.8]].flatMap(([x,y])=>{const hit=document.elementFromPoint(r.x+r.width*x,r.y+r.height*y);return el.contains(hit)?[]:[{point:[r.x+r.width*x,r.y+r.height*y],hit:hit?.outerHTML.slice(0,180)}];});});ok(misses.length===0,`${label}: actual three-point pointer hit ${JSON.stringify({box,misses})}`);}
 async function fold(page,kind){eq(await page.locator('.cm-stage-module[data-module=actions]').count(),0,`${kind}: Actions module absent while popup owns the decision`);}
 try{
- for(const [mode,width] of [['table',1440],['focus',1440],['full',1440],['focus',390]])for(const hud of [100,200])for(const kind of ['drawer','module']){
+ for(const [mode,width] of [['focus',1440],['full',1440],['focus',390]])for(const hud of [100,200])for(const kind of ['drawer','module']){
   if(process.env.SLOT_CASE && process.env.SLOT_CASE!==`${mode}-${width}-${hud}-${kind}`)continue;
   const {page,context,sent,errors}=await open(mode,width,mode==='focus'?'bronze-basalt-light':mode==='full'?'chalk-coal':'sapphire-obsidian');const label=`${mode}/${width}/${hud}/${kind}`;
   if(hud===200){await page.locator('[data-action=board-camera]').click();await page.locator('[data-play-hud]').evaluate(el=>{el.value='200';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});await page.locator('[data-action=board-camera]').click();}
