@@ -45,6 +45,7 @@ import {atLeast} from "./odds.mjs";
 import {dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
 import {LADDER, CHEAP} from "./ladder.mjs";
+import {counterChances} from "./counters.mjs";
 import {createRng} from "../rng.mjs";
 
 export const SCORED_PILOT_ID = "house-pilot-l1";
@@ -467,6 +468,8 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
    */
   function respond(view, offered) {
     const pass = offered.find((a) => a.kind === "pass") ?? offered[0];
+    const counter = counterspell(view, offered);
+    if (counter) return counter;
     const casts = sensible(view, offered.filter((a) => a.kind === "cast" && !a.convoke && !(a.payLifeX === true && a.x >= me(view).life)));
     if (!casts.length) return pass;
     const threats = threatsOf(view), prey = preyOf(view), end = endBeforeMine(view, seat);
@@ -492,12 +495,32 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     }
     return best ? best.a : pass;
   }
+  /* A COUNTERSPELL, for the spell most worth it (counters.mjs): at Normal only what wins the game or wipes its board, at Hard whatever is
+     worthy, and there, short of the top, not every time -- drawn once a spell, so being asked again about it changes nothing. */
+  function counterspell(view, offered) {
+    if (!L.counter) return null;
+    for (const c of counterChances(view, seat, offered, known, worth, readOffer)) {
+      if (c.value < L.counter.least) break;
+      if (c.value < 1 && chance(seed, seat, view.turn, "counter", c.entry.stackId) >= L.counter.often) continue;
+      const price = (a) => (Number.isFinite(manaValue(a.label)) ? manaValue(a.label) : 9) + 4 * spentOn(view, a) + (known(a.label)?.use?.counterAll ? 3 : 0);
+      const cheapest = c.offers.slice().sort((a, b) => price(a) - price(b) || a.objectId - b.objectId)[0];
+      if (cheapest) return cheapest;
+    }
+    return null;
+  }
   /* A copy of its own spell worth copying, or an opponent's spell turned away from its things. */
   function redirectWorth(view, a, r) {
     const ids = (a.targets ?? []).flat().map((t) => t?.id), e = (view.stack ?? []).find((x) => ids.includes(x.stackId) || ids.includes(x.cardId));
     if (!e || e.kind !== "spell") return 0;
     if (r.redirect === "copySpell") return e.playerId === seat && manaValue(e.name) >= 3 ? manaValue(e.name) : 0;
     return e.playerId === seat ? 0 : Math.max(0, ...comingAt(view, seat, known).filter((x) => x.entry.stackId === e.stackId).flatMap((x) => x.at).map(worth));
+  }
+  /* The mana of the cheapest instant in hand that would take something worth it now, 0 for none. */
+  function removalWaiting(view) {
+    const prey = preyOf(view), things = battlefield(view).filter((c) => c.controller !== seat && !isLand(c));
+    const costs = zone(me(view), "Hand").map((c) => ({r: known(c.name)?.use, cost: manaValue(c.name)})).filter(({r, cost}) => r?.instant && r.cls === "removal" && Number.isFinite(cost) && r.damage !== "X"
+      && things.some((c) => takesIt(r, c) && prey(c) >= floorOf(r))).map((x) => x.cost);
+    return costs.length ? Math.min(...costs) : 0;
   }
   /* What a cast gives up beside its mana: the permanents it sacrifices, the cards it discards or exiles. */
   function spentOn(view, a) {
@@ -576,8 +599,14 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     }
     const sources = new Set(actions.filter((a) => a.kind === "activate-mana" && !a.costChoice).map((a) => a.objectId)).size;
     /* HARD LEAVES MANA UP for an instant answer, on its own turn, when the table holds a seed worth answering. */
-    const held = U >= 1 && !without.has("hold") && view.turnPlayerId === seat && MAIN.includes(view.phase) && view.turn > view.players.length * 2
-      ? holdFor({hand: zone(self, "Hand"), facts: known, threats}) : 0;
+    const holds = L ? L.hold === "worry" || (L.hold === "leader" && leaderOf(threats) !== null) : U >= 1;
+    const worry = holds && !without.has("hold") && view.turnPlayerId === seat && MAIN.includes(view.phase) && view.turn > view.players.length * 2
+      ? holdFor({hand: zone(self, "Hand"), facts: known, threats: L?.hold === "leader" ? {rows: [{signals: {}, score: 1}]} : threats,
+        ...(L ? {answers: L.hold === "leader" ? (f) => f.use?.cls === "counter" : (f) => f.use?.cls === "counter" || f.use?.cls === "removal"} : {})}) : 0;
+    /* ...AND FOR THE REMOVAL IT IS WAITING TO CAST (ladder.mjs `waits`): with something out there worth the card, its mana is not spent on
+       anything smaller. */
+    const waiting = L?.waits && !without.has("hold") && view.turnPlayerId === seat ? removalWaiting(view) : 0;
+    const held = Math.max(worry, waiting);
     const mana = sources + (self.mana ?? []).reduce((n, m) => n + m.amount, 0) - held;
     /* Every set that fits, scored by the mana it spends and then by what its spells aim at. */
     const plans = [];

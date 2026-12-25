@@ -109,10 +109,10 @@ export const netOf = ({removed, boardWorth = 0, cost, collateral = 0}) => remove
 
 /**
  * The mana to leave up for an instant answer (Hard, on its own turn): the cheapest answer it holds, when the table holds a seed
- * worth answering -- an opponent with an engine link, a commander that is itself an engine, or a seat whose threat reads high.
+ * worth answering (`answers` says what counts as one; removal unless given) -- an opponent with an engine link, a commander that is itself an engine, or a seat whose threat reads high.
  */
-export function holdFor({hand, facts, threats}) {
-  const answers = hand.map((c) => facts(c.name)).filter((f) => f && has(f.flags, "A") && (f.types ?? []).includes("Instant"));
+export function holdFor({hand, facts, threats, answers: isAnswer = (f) => has(f.flags, "A")}) {
+  const answers = hand.map((c) => facts(c.name)).filter((f) => f && isAnswer(f) && (f.types ?? []).includes("Instant"));
   if (!answers.length) return 0;
   const worry = threats.rows.some((r) => r.signals.engine > 0 || r.signals.commander >= 0.8 || r.score >= 0.6);
   return worry ? Math.min(...answers.map((f) => f.manaValue ?? 0)) : 0;

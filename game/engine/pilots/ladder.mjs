@@ -11,10 +11,13 @@
  *   ownTurn     how often removal goes off in its own main phase when it could have waited: a slow line, never a dead one
  *   waits       whether cards and tokens at instant speed wait for the end of the turn before its own
  *   save        the least a permanent of its own is worth before protection is spent on it
+ *   counter     the least a spell is worth stopping before it is countered (counters.mjs, 0 to 1), and how often one short of the top is
+ *   hold        when it leaves mana up on its own turn: "never"; "leader", with a counterspell in hand and a seat clearly ahead; or
+ *               "worry", for any instant answer when the table holds something worth answering (urgency.mjs, holdFor)
  */
 export const LADDER = Object.freeze({
-  easy: Object.freeze({floor: 2.5, ownTurn: 1, waits: false, save: 2}),
-  normal: Object.freeze({floor: 4, ownTurn: 0.25, waits: false, save: 3}),
-  hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5}),
+  easy: Object.freeze({floor: 2.5, ownTurn: 1, waits: false, save: 2, counter: null, hold: "never"}),
+  normal: Object.freeze({floor: 4, ownTurn: 0.25, waits: false, save: 3, counter: Object.freeze({least: 1, often: 1}), hold: "leader"}),
+  hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5, counter: Object.freeze({least: 0.5, often: 0.65}), hold: "worry"}),
 });
 export const CHEAP = 0.6;
