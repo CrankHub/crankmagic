@@ -88,6 +88,6 @@ at your first merge.
 
 - `AGENTS.md` is read natively; the precedence in `docs/ui-lane/astra/README.md` §2 settles conflicts.
 - Playwright 1.56 with Chromium for every browser claim; `tools/play-tabletop-preview.mjs` for recorded views;
-  `tools/board-fixture.mjs` for a crowded board.
+  `tools/board-shots.mjs` for the board at real window sizes (`tools/board-fixture.mjs` went with the Table view, ROB-673).
 - The Linear connector for every status; draft PRs on GitHub; your review command before marking ready.
 - Keep each PR a day or less; a slice, not a wave. The broad draft (PR #735) is a quarry, never a merge.

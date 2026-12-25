@@ -47,7 +47,7 @@ async function open(v,mode,width,height){
 const shot=async(page,name)=>{if(process.env.UAT_SHOTS){mkdirSync(process.env.UAT_SHOTS,{recursive:true});await page.mouse.move(3,3);await page.screenshot({path:path.join(process.env.UAT_SHOTS,name+'.png')});}};
 const exclusive=async page=>{eq(await page.locator('#cm-decision-slot #cm-board-decision').count(),1,'one popup decision');eq(await page.locator('.cm-stage-module[data-module=actions]').count(),0,'drawer Actions module absent throughout sequence');};
 try{
- for(const [mode,width,height] of [['table',1280,720],['full',1920,1080],['focus',390,844]]){
+ for(const [mode,width,height] of [['focus',1280,720],['full',1920,1080],['focus',390,844]]){
   const state=game(),{v,actions}=viewed(state),cardId=v.decision.options.find(o=>o.act==='cast').cardId;
   const {page,context,errors,sent,feed}=await open(v,mode,width,height);
   // Hover previews also use the live region; record announcements rather than sampling after one overwrites it.
@@ -111,7 +111,7 @@ try{
  }
  // Cancel a proposed spell makes no request and restores only the optional drawer.
  {
-  const {v}=viewed(game()),{page,context,sent}=await open(v,'table',1280,720);
+  const {v}=viewed(game()),{page,context,sent}=await open(v,'focus',1280,720);
   const id=v.decision.options.find(o=>o.act==='cast').cardId;
   await page.locator(`[data-action=board-choose][data-card="${id}"]`).first().click();
   await page.locator('[data-action=board-flow-cancel]').click();
@@ -123,7 +123,7 @@ try{
  // Required questions never return to the optional drawer, including Cancel and a sole legal answer.
  {
   const {v}=viewed(game());v.decision={id:'effect:sole',title:'Draw a card',mode:'one',min:1,max:1,options:[{index:7,label:'Draw a card'}]};
-  const {page,context,sent,feed}=await open(v,'table',1280,720);
+  const {page,context,sent,feed}=await open(v,'focus',1280,720);
   await page.locator('[data-action=board-flow-confirm]').waitFor();await exclusive(page);
   await page.locator('[data-action=board-flow-cancel]').focus();await page.keyboard.press('Tab');
   eq(await page.locator('[data-action=board-flow-confirm]').evaluate(el=>el===document.activeElement),true,'Tab stays within required popup');
@@ -143,7 +143,7 @@ try{
   const {v}=viewed(game()),creatures=v.state.players[0].zones.Battlefield.cards.filter(c=>c.types.includes('Creature'));
   v.state.players.push({...structuredClone(v.state.players[1]),playerId:2,name:'Third player'});
   v.decision={id:'declare-attackers:1',title:'Declare attackers',mode:'many',min:0,max:2,exclusiveBy:'cardId',options:creatures.flatMap((c,i)=>[1,2].map((id,j)=>({index:i*2+j,label:`${c.name} → ${id}`,cardId:c.cardId,defenderId:id})))};
-  const {page,context,sent}=await open(v,'table',1280,720);
+  const {page,context,sent}=await open(v,'focus',1280,720);
   await page.locator('[data-action=board-attack-send]').first().waitFor();await exclusive(page);
   eq(await page.locator('[data-action=board-attack-send]').count(),2,'one tile per creature that may attack');
   eq(await page.locator('[data-action=board-attack-target]').count(),2,'a header per player it may attack, in the same pop-up');

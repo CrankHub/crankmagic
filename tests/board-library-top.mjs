@@ -4,7 +4,7 @@
  *
  * The room's view carries a library's top card to every seat that may see it (game/engine/projection.mjs: Snoop's "play with the
  * top card of your library revealed" shows it to everyone). The board drew the Library pile face down whatever the view said.
- * Now, in Table, Focus and 3D:
+ * Now, in Focus and 3D:
  *   - Rob's library under Snoop shows Raging Goblin face up, to Rob and to Maya; pressing it opens its card menu with the cast,
  *     tapped for (#1013, ROB-226), and the cast sends the room's own option;
  *   - a library nobody may see stays face down: no name, no picture;
@@ -54,7 +54,7 @@ const libraryOf=(page,seat)=>page.locator(`.cm-mat[data-seat="${seat}"] .cm-boar
 try{
  const state=game(),goblin=state.zones.library[0][0];
  ok(state.objects[goblin].card==='Raging Goblin','Raging Goblin is on top of Rob\'s library');
- for(const [mode,width,height] of [['table',1440,900],['focus',1440,900],['full',1440,900]]){
+ for(const [mode,width,height] of [['focus',1440,900],['full',1440,900]]){
   const {v}=viewed(state,0);
   const names=v.state.players.map(p=>p.name);
   const {page,context,errors,sent}=await open(v,mode,width,height);
@@ -81,7 +81,7 @@ try{
  /* Maya sees it too: Snoop reveals it to everyone. */
  {
   const {v}=viewed(state,1);
-  const {page,context,errors}=await open(v,'table',1440,900);
+  const {page,context,errors}=await open(v,'focus',1440,900);
   const robs=libraryOf(page,0);await robs.waitFor();
   eq(await robs.locator('.cm-bcard[data-card]').getAttribute('data-card'),String(goblin),'Maya sees Rob\'s revealed top card too');
   eq(errors,[],'no browser errors');await context.close();
@@ -89,7 +89,7 @@ try{
  /* The held draw: the pile is still the draw, the revealed card on its face. */
  {
   const {v}=viewed(state,0);v.decision={id:'draw:1',kind:'draw',title:'Draw a card',mode:'one',min:1,max:1,options:[{index:4,label:'Draw a card'}]};
-  const {page,context,sent,errors}=await open(v,'table',1440,900);
+  const {page,context,sent,errors}=await open(v,'focus',1440,900);
   const pile=libraryOf(page,0);await pile.waitFor();
   const draw=pile.locator('button[data-action=board-draw]');
   eq(await draw.count(),1,'while the draw waits, the library is still the draw');
@@ -100,4 +100,4 @@ try{
   eq(errors,[],'no browser errors');await context.close();
  }
 }finally{await close();}
-console.log(`board-library-top: ${checks} checks passed — a library's revealed top card on the board (ROB-227, Conspicuous Snoop): face up in Table, Focus and 3D, to its owner and an opponent, pressed for its cast; an unseen library face down; the held draw still draws, the card on its face.`);
+console.log(`board-library-top: ${checks} checks passed — a library's revealed top card on the board (ROB-227, Conspicuous Snoop): face up in Focus and 3D, to its owner and an opponent, pressed for its cast; an unseen library face down; the held draw still draws, the card on its face.`);
