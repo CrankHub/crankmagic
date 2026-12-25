@@ -1,4 +1,4 @@
-/* Crowded-board zone navigation: recorded projections, real browser input, in Table, Focus and 3D (the 3D HUD, flat in the first two). */
+/* Crowded-board zone navigation: recorded projections, real browser input, in Focus and 3D (the 3D HUD, flat in Focus). */
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
@@ -42,7 +42,7 @@ async function board(mode, {width = 1440, height = 900, failedArt = false} = {})
 
 try {
  // A crowded battlefield wraps whole cards; planeswalkers share the leading creature group.
- for(const mode of ['focus','table','full']) {
+ for(const mode of ['focus','full']) {
   const {page,context,show,acts}=await board(mode,{width:1440,height:900});
   ok(await page.locator('.cm-bcard-count').evaluateAll(els=>els.length>0&&els.filter(el=>el.getBoundingClientRect().width>0).every(el=>parseFloat(getComputedStyle(el).fontSize)>=10)),`${mode}: pile counts stay at least 10px on every mat`);
   const island=page.locator('.cm-bcard[data-card="469"]').first();
@@ -85,7 +85,7 @@ try {
 
   await context.close();
  }
- for (const [mode,width,height] of [['focus',1280,720],['table',1280,720],['full',1280,720]]) {
+ for (const [mode,width,height] of [['focus',1280,720],['full',1280,720]]) {
   const {page,context,errors,acts,show}=await board(mode,{width,height});
   /* identical lands join one physical stack (r4 C2), so a crowded lands zone needs lands that differ: each of these 60 Islands carries a different number of charge counters (the name stays one whose art loads) */
   const v=structuredClone(sample);v.revision+=100;
@@ -124,7 +124,7 @@ try {
   const pos=await land.evaluate(el=>el.scrollTop);await show({...v,revision:v.revision+1});
   ok(Math.abs(await land.evaluate(el=>el.scrollTop)-pos)<2,'incoming revision preserves the zone position');
   if(width>800){
-   for(const target of [mode==='table'?'focus':'table',mode]){await page.locator('[data-action=board-camera]').click();await page.locator(`[data-action=board-view][data-view="${target}"]`).click();await page.waitForTimeout(100);}
+   for(const target of [mode==='focus'?'full':'focus',mode]){await page.locator('[data-action=board-camera]').click();await page.locator(`[data-action=board-view][data-view="${target}"]`).click();await page.waitForTimeout(100);}
    ok(Math.abs(await land.evaluate(el=>el.scrollTop)-pos)<2,'returning to a view restores its own zone position');
   }
   /* The last card is a tapped one. Flat views: its whole rotated outline is inside the zone (1px). 3D draws the table in perspective and the lands zone

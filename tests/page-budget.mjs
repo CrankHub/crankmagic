@@ -95,8 +95,8 @@ const PAGES = [
      words -> 33, 10, 5 at 1400 and 23, 10, 2 on a phone; To buy at 1400 51, 19, 8 -> 23, 10, 3. Lowered to what it reads, so the
      next control has to argue for itself. */
   ["cards", "Cards · Library", "#cm-roster-table table", [33, 10, 5], [23, 10, 2]],
-  ["cards?tab=buy", "Cards · To buy", "#cm-roster-table table, .cm-shop-strip", [23, 10, 3], [51, 10, 4]],
-  ["cards?view=sheet", "Cards · Sheet", "#cm-sheet-table table", [60, 17, 20], [60, 17, 20]],
+  ["cards?tab=buy", "Cards · To buy", "#cm-roster-table table, .cm-shop-strip", [23, 10, 3], [51, 11, 4]], // ROB-632: Chains, the fourth view, is one control more on the tab row.
+  ["cards?view=sheet", "Cards · Sheet", "#cm-sheet-table table", [60, 18, 20], [60, 18, 20]], // ROB-632: Chains, the fourth view, is one control more on the tab row.
   ["lab", "Build", "#cm-lab-results", [90, 16, 40], [90, 16, 40]],
   /* Explore is two pages now, and this budget used to name only the second of them.
      #discover on its own became the scope chooser in Explore A -- three doors and the recent
@@ -114,7 +114,7 @@ const PAGES = [
   [`discover?commander=${EXPLORE_COMMANDER}`, "Explore · graph", "#cm-graph", [310, 24, 12], [310, 24, 12]],
   [`pull?deck=${DECK}`, "Planned Changes", ".cm-plan-table", [48, 8, 4], [48, 8, 4]],
   ["about-deck-building", "About Deck Building", ".cm-how-flow", [14, 3, 2], [14, 3, 2]],
-  ["cards?tab=orders", "Cards · Orders", ".cm-orders, .cm-table", [35, 12, 4], [35, 12, 4]],
+  ["cards?tab=orders", "Cards · Orders", ".cm-orders, .cm-table", [35, 13, 4], [35, 13, 4]], // ROB-632: Chains, the fourth view, is one control more on the tab row.
   /* Cards · Table (15 September, play space PR 6). Everything above the mat is the page head,
      the three tabs, the view switch and the five filters — the mat itself carries no prose, which
      is the point of it: the words are on the cards. 40 words, 17 controls, and the same at both
@@ -122,7 +122,7 @@ const PAGES = [
   /* 44 / 18, not 40 / 17: "Back to Play Space" is the control Rob asked for by name after the
      corner arrow ended up wherever the open pile had pushed it (15 September). Raised
      deliberately; the next control on this page has to argue for itself. */
-  ["cards?view=tabletop", "Cards · Table", ".cm-tt-mat", [61, 19, 16], [61, 19, 16]],
+  ["cards?view=tabletop", "Cards · Table", ".cm-tt-mat", [61, 20, 16], [61, 20, 16]], // ROB-632: Chains, the fourth view, is one control more on the tab row.
 ];
 const WIDTHS = [[1400, "desktop", 3], [390, "phone", 4]];
 

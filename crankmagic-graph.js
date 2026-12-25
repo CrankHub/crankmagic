@@ -68,6 +68,72 @@
     return r.multiplied.length > 0 || r.multiplies.length > 0;
   }
 
+  /* THE ENGINE'S WORD ON A LOOP PAIR (ROB-624). The walk on 2026-12-09 found Kiki-Jiki joined
+     to legendary Krenko, to Mind Stone and to Splinter Twin: the role says a card copies, never
+     what. crankmagic-chain-engine.js, generated from the game engine's card scripts by
+     tools/build-chain-engine.mjs, says what each untap, copy and blink effect may target, in
+     the engine's own selectors, and resetsOnto holds the other card's type line to them.
+       resets  null    no engine facts loaded, or a loop engine the engine has not scripted
+               []      scripted, and it resets nothing another card can be
+               [...]   {verb, sel, legendOk?}: sel "self" reaches only the card itself
+     A role-tagged engine the engine has not scripted joins nothing while the facts are loaded:
+     it is loaded into the engine instead (ROB-629), so a line is never drawn on a guess. With
+     no facts loaded at all (a page or suite that does not ship them) the role decides, as before. */
+  const ENGINE_CACHE = new WeakMap();
+  const SUPERTYPES = new Set(['Legendary', 'Basic', 'Snow', 'World', 'Ongoing', 'Host']);
+  function facesOf(typeLine) {
+    return String(typeLine || '').split(' // ').map((face) => {
+      const [left, right = ''] = face.split('—');
+      const words = left.trim().split(/\s+/).filter(Boolean);
+      return {
+        supertypes: words.filter((w) => SUPERTYPES.has(w)),
+        types: words.filter((w) => !SUPERTYPES.has(w)),
+        subtypes: right.trim().split(/\s+/).filter(Boolean)
+      };
+    });
+  }
+  function engineOf(c) {
+    if (c && typeof c === 'object' && ENGINE_CACHE.has(c)) return ENGINE_CACHE.get(c);
+    const E = root.CrankChainEngine;
+    let resets = null;
+    if (E && c && c.name) {
+      const key = E.fold(c.name);
+      const isEngine = ENGINES.some((r) => (c.roles || []).includes(r));
+      resets = E.cards[key] || (E.scripted.has(key) ? [] : isEngine ? 'unscripted' : null);
+    }
+    const out = {resets: resets === 'unscripted' ? [] : resets, unscripted: resets === 'unscripted', faces: facesOf(c && (c.type || c.typeLine || c.type_line))};
+    if (c && typeof c === 'object') ENGINE_CACHE.set(c, out);
+    return out;
+  }
+  function selects(sel, face) {
+    if (!sel || sel === 'self') return false;
+    if (Array.isArray(sel.anyOf)) return sel.anyOf.some((one) => selects(one, face));
+    if (sel.what && sel.what !== 'permanent' && sel.what !== 'card') return false;
+    if (sel.token === true) return false;
+    if (face.types.includes('Instant') || face.types.includes('Sorcery')) return false;
+    if ((sel.types || []).some((x) => !face.types.includes(x))) return false;
+    if ((sel.subtypes || []).some((x) => !face.subtypes.includes(x))) return false;
+    if ((sel.supertypes || []).some((x) => !face.supertypes.includes(x))) return false;
+    if ((sel.nonTypes || []).some((x) => face.types.includes(x))) return false;
+    if ((sel.nonSubtypes || []).some((x) => face.subtypes.includes(x))) return false;
+    if ((sel.nonSupertypes || []).some((x) => face.supertypes.includes(x))) return false;
+    return true;
+  }
+  /* The verbs x's engine can give y another go with. A copy of a legendary face meets the
+     legend rule at once (one of the two goes to the graveyard before anyone can tap it) unless
+     the copy is made "except it isn't legendary", as Helm of the Host's is. */
+  function resetsOnto(x, y) {
+    if (!x.engines.size) return NONE;
+    if (!x.resets) return [...x.engines];
+    const out = [];
+    for (const f of x.resets) {
+      if (out.includes(f.verb)) continue;
+      const fits = y.faces.some((face) => selects(f.sel, face) && !(f.verb === 'copy' && !f.legendOk && face.supertypes.includes('Legendary')));
+      if (fits) out.push(f.verb);
+    }
+    return out.length ? out : NONE;
+  }
+
   /* The words a card is joinable on, for a UI to offer as filters: "Atraxa is in focus;
      here are proliferate, counters, ... -- tap one to see the cards joined to it that
      way." Static, because the Card View needs it before a mount has finished. */
@@ -132,6 +198,13 @@
       engines: new Set(ENGINES.filter((r) => (c.roles || []).includes(r))),
       tapAbility: new Set(loopable(c) ? ['tap-ability'] : [])
     };
+    /* WHAT THE ENGINE SAYS IT RESETS (ROB-624; Rob 2026-12-09: "use the engine"). With the
+       engine's facts loaded, an engine card's verbs and targets come from its script, not its
+       role; see engineOf. Not a term set: kept off TERM_KEYS so no index is built on it. */
+    const fromEngine = engineOf(c);
+    t.resets = fromEngine.resets;
+    t.faces = fromEngine.faces;
+    if (t.resets) t.engines = new Set(t.resets.filter((f) => f.sel && f.sel !== 'self').map((f) => f.verb));
     /* What this card OFFERS a multiplier: a resource it makes or an ability it fires.
        Built once per card rather than once per pair -- a depth-3 layout asks about a
        hundred thousand pairs, and a fresh Set per question was most of the frame. */
@@ -193,8 +266,8 @@
       const firedBy = inter(ta.triggers, tb.causes);
       /* THE LOOP PAIR. Thornbite Staff untaps Krenko; Kiki-Jiki copies him; Felidar Guardian
          blinks Kiki-Jiki. The engine names the verb, the other side has the tap ability. */
-      const drives = tb.tapAbility.size ? [...ta.engines] : NONE;
-      const drivenBy = ta.tapAbility.size ? [...tb.engines] : NONE;
+      const drives = tb.tapAbility.size ? resetsOnto(ta, tb) : NONE;
+      const drivenBy = ta.tapAbility.size ? resetsOnto(tb, ta) : NONE;
       /* A feed is a LOOP feed when the supplier makes the demanded thing repeatably. */
       const loopFeeds = feeds.filter((role) => (LOOP_SUPPLY[role] || []).some((x) => ta.produces.has(x) || ta.causes.has(x)));
       const loopFed = fed.filter((role) => (LOOP_SUPPLY[role] || []).some((x) => tb.produces.has(x) || tb.causes.has(x)));
@@ -268,6 +341,9 @@
     ENGINES, LOOP_EVENTS, isLoopLink, loopable,
     /* The scoring the canvas uses, reachable without one. */
     relate: (a, b) => (a && b && a !== b ? relateTerms(termSets(a), termSets(b)) : null),
+    /* The verbs a's engine can reset b with, by the engine's scripts when they are loaded,
+       whether or not b has a tap ability (the chain model's commander-blink rule asks). */
+    engineResets: (a, b) => (a && b && a !== b ? resetsOnto(termSets(a), termSets(b)) : NONE),
 
     /* `owned` is CrankFacets.owns(state): has(row) joins on the oracle id, then the name. */
     mount({canvas, cards, played = [], focus, history = [], owned = null, onSelect, onNeighbors, onPick, onHit, onTrace, type = 'mechanic', depth = 2, breadth = 12, loopMode = false}) {

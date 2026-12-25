@@ -32,7 +32,7 @@ const shot=async(page,name)=>{if(process.env.UAT_SHOTS){mkdirSync(process.env.UA
 try{
  for(const [width,height] of [[1440,900],[390,844]]){
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
-  await context.addInitScript(()=>{localStorage.setItem('cm-board-view','table');localStorage.setItem('crankmagic-audio-muted','true');});
+  await context.addInitScript(()=>{localStorage.setItem('cm-board-view','focus');localStorage.setItem('crankmagic-audio-muted','true');});
   const page=await context.newPage();page.setDefaultTimeout(15000);if(stub)await stub(page);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   /* Every card picture refused, as when Scryfall is down. */

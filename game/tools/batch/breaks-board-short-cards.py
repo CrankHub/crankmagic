@@ -3,7 +3,7 @@
 keep the whole card; no zone of yours clips a card; a mark never sits on power and toughness; 3D opens at Tilt 52 and
 drops an angle kept before; static words are said, not shown. tests/board-short-cards.mjs catches each of those. Three suites that were there before
 catch what was built so the cut card broke nothing: a row of lands that scrolls shows a turned card whole, at rest
-and at its end (tests/board-r3-zone-navigation.mjs), Camera's Cards still sizes a Table board's cards (tests/table-camera-layout.mjs), and
+and at its end (tests/board-r3-zone-navigation.mjs), Camera's Cards still sizes a board's cards (tests/table-camera-layout.mjs, in Focus since the Table view went), and
 a lands row that does not scroll clips no land (tests/table-tabletop.mjs).
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree:
@@ -30,9 +30,8 @@ BREAKS = [
     ('a lands row that scrolls showing less of the next row than a turned card stands past its own', 'crankmagic-board.js',
      'peek=Math.max(10,Math.round(cellHeight*.16),Math.ceil(air));',
      'peek=Math.max(10,Math.round(cellHeight*.16));'),
-    ("Camera's Cards doing nothing to a Table board's cards under the size their marks need", 'crankmagic-stage.css',
-     'calc(var(--caption-card-min,0px) + clamp(30px,var(--row-w,620px)*.074,60px)*(var(--board-scale,1) - var(--board-scale-min,.6))*var(--table-card-growth,1))))}',
-     'var(--caption-card-min,0px)))}'),
+    # ROB-673: "Camera's Cards doing nothing to a Table board's cards under the size their marks need" went with the Table view: the rule it
+    # broke (.cm-mat[data-fit=table]'s --bc) is deleted, so there is nothing left to break.
     ('a mark left on the power and toughness', 'crankmagic-board.js',
      "    fitCardMarks(host);\n    const free=",
      "    const free="),

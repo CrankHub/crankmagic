@@ -50,7 +50,7 @@ it (`appearance`) does, and wins.
   `tools/build-token-art.mjs` writes from Scryfall's token records, `data/engine/tokens.json`, for every token a definition, a
   committed candidate or a predefined token makes). Tests: `tests/engine-token-art.mjs`.
 * **Board** (`crankmagic-board.js`, `pictureOf`): draws `appearance.art`, else `appearance.token` by name, else `tokenArt`, else
-  the card by name. Every view that draws a battlefield card passes the card, so Table, Focus and 3D agree.
+  the card by name. Every view that draws a battlefield card passes the card, so Focus and 3D agree.
 
 ## Keeping it current
 

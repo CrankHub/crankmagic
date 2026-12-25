@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
  * r4 D1: decisions stay usable when a drawer folds, HUD sizing is a device preference,
  * and the table's destructive actions require confirmation. The room view is a fixture;
- * this suite proves rendering and requests, not engine legality. Table, Focus and 3D are one HUD (header, turn box, action pop-up,
+ * this suite proves rendering and requests, not engine legality. Focus and 3D are one HUD (header, turn box, action pop-up,
  * drawers); Focus's other seats are the rear tiles behind the seat looked at.
  */
 import assert from "node:assert/strict";
@@ -90,7 +90,7 @@ async function wholeRowsEachSeat(page,label) {
 }
 
 try {
-  for (const [mode,width,skin] of [["table",1440,"sapphire-obsidian"],["focus",1440,"sapphire-obsidian-light"],["full",1440,"bronze-basalt"],["focus",390,"sapphire-obsidian"]]) {
+  for (const [mode,width,skin] of [["focus",1440,"sapphire-obsidian"],["focus",1440,"sapphire-obsidian-light"],["full",1440,"bronze-basalt"],["focus",390,"sapphire-obsidian"]]) {
     if(process.env.SHELL_CASE&&process.env.SHELL_CASE!==mode)continue;
     const {page,context,errors} = await open(mode,width,skin);
     if (shotRoot) await page.screenshot({path:path.join(shotRoot,`r4-shell-${mode}-${width}-100.png`)});
