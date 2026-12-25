@@ -309,16 +309,22 @@ async function wordsContrast(page, scope, label = "") {
          and your side larger, at 1400). So where a word is turned, is placed (its box can be asked for its corners) and paints its own ground, its glyphs are
          read inside its box less one pixel all round: the ring where the browser mixes the chip with what lies beyond is nobody's ground. The corners are
          where the screen has them, perspective and all: four empty marks set at them and taken away before anything is drawn. Every other word is read as
-         it always was. */
+         it always was.
+         AND A CHIP LAID BACK BY THE 3D VIEW (ROB-682, December 25, 2026). A mat in 3D is drawn through a perspective, so a chip on it has no upright
+         edge either: the rectangle around a land stack's count ("×2 · 2 untapped", a chip of 65% black) takes in a sliver of the card beside it, and on
+         GitHub's browsers a mark there drawn in the words' color was read as the count's glyph on the card's face (1.1:1, at a pixel outside the chip;
+         the same board read 4.69 and over on a Windows machine). So a chip under a 3D transform is read the same way, inside its own box less one
+         pixel, and a chip counts as painting its own ground from half opaque up: inside it, what is behind the glyphs is the chip. */
       let quad = null;
       {
         let M = new DOMMatrix();
         const chain = []; for (let n = el; n && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
-        for (const n of chain) {const t = getComputedStyle(n).transform; if (t === "none") continue; const m = new DOMMatrix(t); if (!m.is2D) continue; M = M.multiply(new DOMMatrix([m.a, m.b, m.c, m.d, 0, 0]));}
+        let deep = false;
+        for (const n of chain) {const t = getComputedStyle(n).transform; if (t === "none") continue; const m = new DOMMatrix(t); if (!m.is2D) {deep = true; continue;} M = M.multiply(new DOMMatrix([m.a, m.b, m.c, m.d, 0, 0]));}
         const turn = Math.atan2(M.b, M.a);
         ox.clearRect(0, 0, 1, 1); ox.fillStyle = "rgba(0, 0, 0, 0)"; ox.fillStyle = st.backgroundColor; ox.fillRect(0, 0, 1, 1);
-        const grounded = ox.getImageData(0, 0, 1, 1).data[3] > 250;
-        if (Math.abs(Math.sin(turn)) > .02 && Math.abs(Math.cos(turn)) > .02 && st.position !== "static" && grounded) {
+        const ground = ox.getImageData(0, 0, 1, 1).data[3], turned = Math.abs(Math.sin(turn)) > .02 && Math.abs(Math.cos(turn)) > .02;
+        if (st.position !== "static" && ((turned && ground > 250) || (deep && ground >= 128))) {
           const pts = [["0", "0"], ["100%", "0"], ["100%", "100%"], ["0", "100%"]].map(([l, t]) => {
             const mark = document.createElement("i"); mark.style.cssText = `position:absolute;left:${l};top:${t};width:0;height:0;margin:0;padding:0;border:0`;
             el.append(mark); const r = mark.getBoundingClientRect(); mark.remove(); return [r.left, r.top];

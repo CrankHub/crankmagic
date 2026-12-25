@@ -16,6 +16,11 @@ BREAKS = [
     ("a tapped card's power and toughness too faint to read", 'crankmagic-stage.css',
      '#matrix-v2 .cm-board [data-card-section]>.cm-bcard.is-tapped{transform:rotate(30deg)}',
      '#matrix-v2 .cm-board [data-card-section]>.cm-bcard.is-tapped{transform:rotate(30deg)}#matrix-v2 .cm-board .cm-bcard.is-tapped .cm-bcard-pt{color:#5a5a58}'),
+    # ROB-682: a chip laid back by the 3D view is read inside the chip too, so a land stack's count that cannot be read
+    # must still fail: only its ink made faint, on its own dark chip.
+    ("a land stack's count too faint to read", 'crankmagic-stage.css',
+     'background:rgb(0 0 0 / .65);color:var(--mat-ink);font:700 calc(15px*var(--hud-scale,1))/1.15',
+     'background:rgb(0 0 0 / .65);color:#5a5a58;font:700 calc(15px*var(--hud-scale,1))/1.15'),
     # The board has no profile menu of its own since r4 D2 (b3008cb4): its avatar opens the app's Account popover, whose
     # named group is "You", in the page (6b70a600). The suite reads the page as index.html.
     ('the profile menu not a named group', 'index.html',
