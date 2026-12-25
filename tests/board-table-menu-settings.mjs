@@ -48,7 +48,7 @@ async function board(mode) {
 }
 
 try {
-  for (const mode of ["full", "focus", "table"]) {
+  for (const mode of ["full", "focus"]) {
     const {page, context, errors} = await board(mode);
     const threeD = mode === "full";
 

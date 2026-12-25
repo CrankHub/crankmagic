@@ -451,8 +451,8 @@ try {
   ok(!errors.length, `no page error (${errors.join(" | ")})`);
   await context.close();
 
-  /* The card's menu in the other views, where a right click is only ever a click. */
-  for (const mode of ["focus", "table"]) {
+  /* The card's menu in the other view, Focus, where a right click is only ever a click. */
+  for (const mode of ["focus"]) {
     const {page, context, errors, acts} = await board(mode);
     const menu = page.locator("#cm-card-menu");
     await rightClickCard(page, ISLAND);

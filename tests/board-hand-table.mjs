@@ -4,7 +4,7 @@
    crankmagic-stage.js, crankmagic-stage.css).
 
      1. "When cursor is over cards in players hand and they scroll, the hand card's size should increase or decrease."
-        Over your own hand -- the one fan tray (.cm-stage-fan) of 3D, Focus and Table, and the phone's hand -- the wheel up grows its cards and
+        Over your own hand -- the one fan tray (.cm-stage-fan) of 3D and Focus, and the phone's hand -- the wheel up grows its cards and
         down shrinks them, continuously, through Hand cards (cm-board-scale:hand): its sliders follow at once, the size is
         kept on this device a moment after the wheel stops, and is there after a reload. It is held between the slider's
         ends, the smallest with no word under 10px and never a card under 84px, the largest inside the window. It comes before 3D's zoom (the wheel
@@ -252,11 +252,11 @@ try {
     await context.close();
   }
 
-  /* ================= 2. Focus and Table ================= */
-  /* The hand is the same tray in every view now (Rob, 2026-10-28: Table and Focus are the 3D view's HUD on a flat stage): .cm-stage-hand with
+  /* ================= 2. Focus ================= */
+  /* The hand is the same tray in every view now (Rob, 2026-10-28: Focus is the 3D view's HUD on a flat stage): .cm-stage-hand with
      .cm-stage-fan-slot cards, sized by the wheel through Camera's Hand cards. The old tray bar (.cm-board-traybar) and hand row
      (.cm-board-hand) are gone, so the slider is read from Camera, which is opened to read it and shut again. */
-  for (const mode of ["focus", "table"]) {
+  for (const mode of ["focus"]) {
     const {page, context, errors, reload} = await board(mode, {hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", HAND = '.cm-stage-camera [data-board-scale="hand"]';
     const camera = () => page.getByRole("button", {name: "Camera", exact: false}).click();
@@ -316,7 +316,7 @@ try {
      width less the drawers' fixed gutters (--gut-l and --gut-r on #cm-board: a drawer's width and the 40px of its tab, open or not). At 1440×900
      that is 750px wide, so 105px at 100% and 63px at 60%; at 1100×700 only 410px, so the floor of 84px binds already at 100%. Either way the
      smallest setting stops at 84px, every word on it at 10px. */
-  for (const [mode, width, height] of [["focus", 1440, 900], ["table", 1440, 900], ["focus", 1100, 700], ["table", 1100, 700]]) {
+  for (const [mode, width, height] of [["focus", 1440, 900], ["focus", 1100, 700]]) {
     const {page, context, errors} = await board(mode, {width, height, hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", at = `${mode} at ${width}×${height}`;
     const at0 = await handNow(page, CARDS);

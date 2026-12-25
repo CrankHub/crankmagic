@@ -245,6 +245,43 @@ Living documents that state the Table view: `AGENTS.md` (`:320` and "Every Play 
 `docs/play-overhaul/INSTRUCTIONS.md:48`, and the suite descriptions at `README.md:1249`, `:1298`, `:1308`. Dated
 plans and `docs/ACTIVE.md` are archives: not edited.
 
+#### A as built (December 24, 2026)
+
+Built on `claude/rob-673-table-view-goes`, stacked on piece C's branch (C and D2 were waiting for Rob's word when A
+began). As the plan above says, with these differences and additions. Each is in the PR.
+
+* **What Rob sees.** Camera's View group has two buttons, Focus and 3D. A device that kept Table opens Focus, and the
+  kept view is rewritten to Focus at that load, so it is Focus from then on. Nothing else in Focus or 3D changes.
+* **A board pressed again in the Boards list.** It used to give the focus back by returning to the Table view. There
+  is no such view to return to, so it gives the focus back to your own board and leaves the view as it was, in Focus
+  as it already did in 3D. The plan did not say; this is the nearest thing to what the press did.
+* **The mana and land-drop reminder** ("0 mana open · land drop used", under your Lands) was drawn, on a desk, in the
+  Table view alone: 3D and the boards behind Focus's hide it, and Focus's own mat is drawn without it. With Table gone
+  the Resources module in the Stack drawer says it, and the phone still draws it. Focus and 3D are left as they were;
+  whether Focus should show it is Rob's call (section 7).
+* **Deleted.** `crankmagic-board.js`: the Table entry of `VIEWS`, `tableMax` and its button and action, the rows'
+  share and its drag (pointer and keyboard), `gridSlots`, the corner fan (`CORNER`, `areaOf`, `fan`), the painted
+  sea's start and stop, `fitTableCardRange`, `mat()`'s `focusButton` option. `crankmagic-stage.js`: `flatGeometry`'s
+  `mode` parameter and its whole grid branch, the grid half of `placeFlat`, `grid` in `diagnostics()`.
+  `crankmagic-stage.css` and `crankmagic.css`: 54 rules and 11 selectors for `[data-fit=table]`, `[data-view=table]`,
+  `.cm-board-table`, `.cm-board-slot`, `.cm-stage-max`, `.cm-board-rowbar`, `.cm-board-fan`, `.cm-board-sea` and
+  `.cm-stage-flat`. `.cm-board-tabletop` is 3D's and the older layout's class, not the Table view's: untouched.
+* **Left in place, already dead before this piece:** the `.cm-board-pie` rules (the old center dial) and the
+  `.cm-board-stage` rules; no script draws either. Removing them is a cleanup of its own. `identityFan` in
+  `crankmagic-seat-art.js` and `crankmagic-sea.js` are not dead: `crankmagic-game.js` and `crankmagic-table.js` still
+  use them. Only the Play board's use of them went.
+* **Tools.** `tools/lag-probe.mjs` measures 3D and Focus. `tools/board-fixture.mjs` is deleted: it waited for an
+  element the board stopped drawing long ago, and `tools/board-shots.mjs` does its job.
+* **Tests.** About 55 suites chose the Table view. Each now reads Focus (or 3D) where the behavior is still there; an
+  assertion about the grid itself is retired with it. Both lists are in the PR, by name. New, in
+  `tests/board-flat-views.mjs`: the View group is exactly Focus and 3D; a kept `table` opens Focus and reads `focus`
+  right after the load; nothing of the grid is in the document in either view; a Boards tile pressed twice gives the
+  focus back and leaves the view, in Focus and in 3D. `game/tools/batch/breaks-rob-673.py` breaks each.
+* **Found on the way, not fixed here.** With three seats at 1440 wide, a board behind Focus's has a card whose first
+  row runs about 2px past the foot of its zone. The check that found it read the Table view's boards; it reads the
+  board looked at now. `tests/uat/play-journeys.mjs` stops mid-game, before its views, on this branch as on main, so
+  its edit for this piece has not been run.
+
 ---
 
 ## 4. Piece B (ROB-674): the look
@@ -1012,6 +1049,8 @@ description (his standing ask: explain a choice by what he sees).
 | 17 | "cards can be moved around on within its given space": a card put anywhere in his space, staying there | Not in D1. Its own piece, right after B. It needs one answer from him first: do the other players see where he put it (then the game's view carries it), or is the arrangement his alone (then it is kept on the device)? |
 | 18 | The landscape's motion and a laptop's battery (D2) | Full rate, with a switch in Settings to stop it. Not measured: battery use. |
 | 19 | Focus and the phone board | Stay on their flat ground. A landscape under Focus is a new issue if he asks. |
+| 20 | The mana and land-drop reminder under the Lands was shown, on a desk, only in the Table view (piece A). Show it in Focus? | Not in A: Focus and 3D stay as they were. The Resources module in the Stack drawer says it. A render of Focus with it goes to him if he asks. |
+| 21 | A board pressed again in the Boards list returned to the Table view. Now? | It gives the focus back to your own board and leaves the view (built so in A). |
 
 ---
 
