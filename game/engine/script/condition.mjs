@@ -484,7 +484,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
          a selector's "that player" is the one a repetition or trigger is about. */
       /* With the player the trigger is about: "at the beginning of the upkeep of enchanted creature's controller" (Dance of the
          Dead) is every upkeep's trigger, while the enchanted creature is the active player's (`controller: "that player"`). */
-      if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {})})) continue;
+      /* With the source as it last existed, when it is gone ("unless you control another creature with power 2 or less", its
+         creature destroyed with the trigger waiting): another than what it was (CR 109.5, 113.7a, 608.2h; ROB-694). */
+      if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {}), ...(lastKnown ? {lastKnown} : {})})) continue;
       n += 1;
       if (condition.atMost === undefined ? n >= least : n > condition.atMost) break;
     }

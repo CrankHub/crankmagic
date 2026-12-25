@@ -4,7 +4,7 @@
    crankmagic-stage.js, crankmagic-stage.css).
 
      1. "When cursor is over cards in players hand and they scroll, the hand card's size should increase or decrease."
-        Over your own hand -- the one fan tray (.cm-stage-fan) of 3D, Focus and Table, and the phone's hand -- the wheel up grows its cards and
+        Over your own hand -- the one fan tray (.cm-stage-fan) of 3D and Focus, and the phone's hand -- the wheel up grows its cards and
         down shrinks them, continuously, through Hand cards (cm-board-scale:hand): its sliders follow at once, the size is
         kept on this device a moment after the wheel stops, and is there after a reload. It is held between the slider's
         ends, the smallest with no word under 10px and never a card under 84px, the largest inside the window. It comes before 3D's zoom (the wheel
@@ -25,7 +25,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-hand-table", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -52,12 +52,13 @@ const settle = (page, ms = 120) => page.waitForTimeout(ms);
 
 async function board(mode, {width = 1440, height = 900, hand = 4, init = {}, ready = `#cm-board .cm-bcard[data-card='${ISLAND}']`} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
-  await context.addInitScript(([m, init]) => {
+  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
+  await context.addInitScript(([m, init, room]) => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
-    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");
+    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-background", room);
     for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v);
-  }, [mode, init]);
+  }, [mode, init, firstRoom()]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [], sent = [], view = viewOf(hand);
@@ -251,11 +252,11 @@ try {
     await context.close();
   }
 
-  /* ================= 2. Focus and Table ================= */
-  /* The hand is the same tray in every view now (Rob, 2026-10-28: Table and Focus are the 3D view's HUD on a flat stage): .cm-stage-hand with
+  /* ================= 2. Focus ================= */
+  /* The hand is the same tray in every view now (Rob, 2026-10-28: Focus is the 3D view's HUD on a flat stage): .cm-stage-hand with
      .cm-stage-fan-slot cards, sized by the wheel through Camera's Hand cards. The old tray bar (.cm-board-traybar) and hand row
      (.cm-board-hand) are gone, so the slider is read from Camera, which is opened to read it and shut again. */
-  for (const mode of ["focus", "table"]) {
+  for (const mode of ["focus"]) {
     const {page, context, errors, reload} = await board(mode, {hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", HAND = '.cm-stage-camera [data-board-scale="hand"]';
     const camera = () => page.getByRole("button", {name: "Camera", exact: false}).click();
@@ -315,7 +316,7 @@ try {
      width less the drawers' fixed gutters (--gut-l and --gut-r on #cm-board: a drawer's width and the 40px of its tab, open or not). At 1440×900
      that is 750px wide, so 105px at 100% and 63px at 60%; at 1100×700 only 410px, so the floor of 84px binds already at 100%. Either way the
      smallest setting stops at 84px, every word on it at 10px. */
-  for (const [mode, width, height] of [["focus", 1440, 900], ["table", 1440, 900], ["focus", 1100, 700], ["table", 1100, 700]]) {
+  for (const [mode, width, height] of [["focus", 1440, 900], ["focus", 1100, 700]]) {
     const {page, context, errors} = await board(mode, {width, height, hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", at = `${mode} at ${width}×${height}`;
     const at0 = await handNow(page, CARDS);
@@ -384,7 +385,7 @@ try {
     await page.mouse.move(spots.mat.x, spots.mat.y);
     eq(await cursor(spots.mat), plain, `and let go, it is the mat's again (${plain})`);
     /* Ctrl + drag down: longer, every frame aligned */
-    const tiltWas = await stored(page, "cm-board-tilt-v4"), cardWas = await page.evaluate(() => getComputedStyle(document.querySelector(".cm-stage-region")).getPropertyValue("--stage-card"));
+    const tiltWas = await stored(page, "cm-board-tilt-v5"), cardWas = await page.evaluate(() => getComputedStyle(document.querySelector(".cm-stage-region")).getPropertyValue("--stage-card"));
     await page.evaluate(() => {globalThis.__frames = []; const loop = () => {const d = CrankStage.diagnostics(); if (d.length) __frames.push({reach: d.length.reach, scale: d.length.scale, builds: d.length.builds, mis: Math.max(...d.quad.map((n, i) => Math.abs(n - d.domQuad[i]))), mm: Math.max(...d.front.shown.map((n, i) => Math.abs(n - d.front.matrix[i])))}); globalThis.__raf = requestAnimationFrame(loop);}; loop();});
     await page.mouse.move(spots.mat.x, spots.mat.y);
     await page.keyboard.down("Control");
@@ -412,7 +413,7 @@ try {
     ok(misalign(longer) < .03 && mismatrix(longer) < .001, `and after it the DOM and Babylon tables agree (${misalign(longer)}px)`);
     const cardNow = await page.evaluate(() => getComputedStyle(document.querySelector(".cm-stage-region")).getPropertyValue("--stage-card"));
     ok(parseFloat(cardNow) > parseFloat(cardWas), `the mat's cards grow with it (${cardWas} → ${cardNow})`);
-    eq([longer.pan, await stored(page, "cm-board-tilt-v4")], [{x: 0, y: 0}, tiltWas], "Ctrl + drag neither moves the view nor tilts it");
+    eq([longer.pan, await stored(page, "cm-board-tilt-v5")], [{x: 0, y: 0}, tiltWas], "Ctrl + drag neither moves the view nor tilts it");
     ok(Number(await stored(page, "cm-stage-reach-v1")) > 0, "the length is kept on this device");
     let length = await slider(page, ".cm-stage-camera [data-stage-length]");
     eq(length, null, "(Camera is shut)");
@@ -458,11 +459,11 @@ try {
     const back = await diag(page);
     ok(Math.abs(back.pan.x) < 1 && Math.abs(back.length.reach - after.length.reach) < 1e-6, `dragged back, the view is where it was and the length unchanged (${JSON.stringify(back.pan)})`);
     await page.mouse.move(spots.ground.x, spots.ground.y); await page.mouse.down(); await page.mouse.move(spots.ground.x, spots.ground.y + 20, {steps: 5}); await page.mouse.up();
-    eq(await stored(page, "cm-board-tilt-v4"), "32", "a plain drag on the bare table still tilts it (40 to 32 from the floor)");
+    eq(await stored(page, "cm-board-tilt-v5"), "44", "a plain drag on the bare table still tilts it (52 to 44 from the floor)");
     const tilted = await diag(page);
     ok(misalign(tilted) < .03 && mismatrix(tilted) < .001, `tilted, the long table is still aligned (${misalign(tilted)}px)`);
     await page.getByRole("button", {name: "Camera", exact: false}).click();
-    await page.getByRole("slider", {name: "Table tilt", exact: true}).fill("40");
+    await page.getByRole("slider", {name: "Table tilt", exact: true}).fill("52");   /* back to the angle the table opened at, where its rest was measured (52 since ROB-674) */
     await page.getByRole("button", {name: "Camera", exact: false}).click();
     await page.mouse.move(region.x + region.width * .8, region.y + region.height * .55);
     await page.mouse.down({button: "right"});

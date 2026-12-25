@@ -58,8 +58,8 @@ try{
   await open('priority');
   /* Optional opportunities retain resizable drawer modules; starting an action uses the popup. */
   await page.locator('[data-action=board-choose][data-card="526"]').click();
-  await page.locator('.cm-flow-card').waitFor();
-  ok(await page.locator('.cm-flow-card').isVisible(),'source card is visible in the action popup');
+  await page.locator('.cm-flow-name').waitFor();
+  ok(await page.locator('.cm-flow-name').isVisible(),'source card is named in the action popup, one press from the card');
   await page.locator('.cm-flow-inspect').click();await page.locator('#cm-dialog[open]').waitFor();
   ok(await page.locator('#cm-dialog .cm-board-zoom').isVisible(),'source is available at inspection size in one press');
   await page.locator('#cm-dialog [data-action=close]').last().click();

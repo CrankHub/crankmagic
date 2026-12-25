@@ -3,12 +3,12 @@
    A TOKEN IS DRAWN FROM THE PRINTING THE VIEW NAMES (ROB-542; Rob, 2026-11-24: "the artwork is correct for the type of token
    created"; docs/ui-lane/token-art-contract.md; crankmagic-board.js `pictureOf`; tests/engine-token-art.mjs for the view).
 
-     1. A token carrying `tokenArt` is drawn from that printing (Scryfall's /cards/<id>), not from a request by its name.
+     1. A token carrying `tokenArt` is drawn from that printing on Scryfall's image host (ROB-660: never its API), not by its name.
      2. The second face of a two-sided token asks for that face.
      3. A token with no `tokenArt` (one no Scryfall token is, or a copy of a card) is drawn by name, as before.
      4. A look's `appearance.art` wins over its name.
      5. The hover's pop-up shows the same picture as the card.
-     6. Every view agrees: Table, Focus and 3D.
+     6. Every view agrees: Focus and 3D.
 
    SHOTS=<folder> also photographs each view with Scryfall's real pictures (no stub), for a person to look at.
    GEOMETRY_REQUIRED=1 refuses a missing browser.
@@ -57,10 +57,11 @@ function viewWith({look = false} = {}) {
   }
   return v;
 }
-const printed = (a) => new RegExp(`/cards/${a.scryfallId}\\?format=image&version=normal${a.face === "back" ? "&face=back" : "(?!&face)"}`);
+/* The printing on the image host, its face's side (ROB-660; it was the API's /cards/<id>?format=image before). */
+const printed = (a) => new RegExp(`^https://cards\\.scryfall\\.io/normal/${a.face === "back" ? "back" : "front"}/${a.scryfallId[0]}/${a.scryfallId[1]}/${a.scryfallId}\\.jpg$`);
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -113,4 +114,4 @@ try {
 } finally {
   await close();
 }
-console.log(`board-token-art: ${checks} checks passed — each token from the printing the view names, a two-sided token's face, a token no Scryfall token is by name, a look's own Elk, in Table, Focus and 3D.`);
+console.log(`board-token-art: ${checks} checks passed — each token from the printing the view names, a two-sided token's face, a token no Scryfall token is by name, a look's own Elk, in Focus and 3D.`);

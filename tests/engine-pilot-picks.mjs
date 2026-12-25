@@ -83,6 +83,25 @@ const rng = createRng("pilot-picks");
 
 /* ---- 1. Searches ---- */
 {
+  /* Ancient Vendetta (ROB-655), named Lightning Bolt, at Maya: four of her five Bolts, the one in her hand first, then her
+     library's, then her graveyard's. Before, none -- the cards on no side -- and the spell spent for nothing. */
+  const s = runScenario({name: "pilot-picks: Ancient Vendetta", library: Array(20).fill("Chaff"),
+    setup: [{seat: 0, zone: "battlefield", cards: ["Swamp", "Swamp", "Swamp", "Swamp"]}, {seat: 0, zone: "hand", cards: ["Ancient Vendetta"]},
+      {seat: 1, zone: "graveyard", cards: ["Lightning Bolt"]}, {seat: 1, zone: "hand", cards: ["Lightning Bolt"]},
+      {seat: 1, zone: "library", cards: ["Lightning Bolt", "Lightning Bolt", "Lightning Bolt"]}],
+    steps: [{tap: "Swamp"}, {tap: "Swamp"}, {tap: "Swamp"}, {tap: "Swamp"}, {cast: "Ancient Vendetta", targets: [{player: 1}]}, {resolve: true},
+      {choose: ["L"]}, {name: "Lightning Bolt"}]}, index.definition, FIX).state;
+  const choice = awaitingChoice(s);
+  eq([choice.title, choice.min, choice.max], ["Search that player's graveyard, hand, and library", 0, 4], "Ancient Vendetta asks a search of Maya's three zones: none to four");
+  const {labels, indices, old} = picked(s, choice, "Ancient Vendetta");
+  eq(old, [], "before: the house pilot took none of them");
+  eq(labels, ["Lightning Bolt, in their hand", "Lightning Bolt, in their library", "Lightning Bolt, in their library", "Lightning Bolt, in their library"],
+    "now: the Bolt in her hand, then her library's -- four, as many as it may");
+  resolveAwaiting(s, indices, null, rng);
+  eq([s.zones.hand[1].length, s.zones.exile.filter((id) => s.objects[id].card === "Lightning Bolt").length, s.zones.graveyard[1].map((id) => s.objects[id].card)],
+    [0, 4, ["Lightning Bolt"]], "and they are exiled, the graveyard's left");
+}
+{
   /* Evolving Wilds, with two Forests in play and a blue spell in hand: the Island. Before, nothing -- and the Wilds gone. */
   const s = table([{seat: 0, zone: "battlefield", cards: ["Forest", "Forest", "Evolving Wilds"]}, {seat: 0, zone: "hand", cards: ["Tidewater Thought"]},
     {seat: 0, zone: "library", cards: ["Forest", "Plains", "Island", "Swamp"]}]);

@@ -5,7 +5,7 @@
  *    order written out again is what pushed Confirm and Cancel out of the pop-up), each chosen row carries its number, a second
  *    press takes a row back out, and Reset, Confirm and Cancel are under the pointer (hit-tested by hand, since a Playwright
  *    click scrolls a clipped control into reach) at a desktop, a short window and a phone.
- * 2. AN ATTACHED CARD RIDES BEHIND ITS PERMANENT, up and to the right, in Table, Focus and 3D: it leaves its own row (an Aura
+ * 2. AN ATTACHED CARD RIDES BEHIND ITS PERMANENT, up and to the right, in Focus and 3D: it leaves its own row (an Aura
  *    of another player's too), its name line shows above the host, and the pointer on that part brings it whole to the front.
  */
 import assert from 'node:assert/strict';import {readFileSync,mkdirSync} from 'node:fs';import path from 'node:path';import {openBrowser,ROOT} from './uat/browser-runner.mjs';
@@ -38,7 +38,7 @@ const reach=el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r
 try{
  /* ---- 1. the order of twelve triggers ---- */
  for(const [name,size] of [['desktop',{width:1440,height:900}],['short',{width:1024,height:600}],['phone',{width:390,height:844,touch:true}]]) {
-  const {page,context,sent,errors}=await open('table',orderView(),size),box=page.locator('#cm-board-decision');
+  const {page,context,sent,errors}=await open('focus',orderView(),size),box=page.locator('#cm-board-decision');
   await box.getByRole('heading',{name:'Choose the order your triggers go on the stack'}).waitFor({timeout:30000});
   const rows=box.locator('[data-action=board-option]'),foot=box.locator('.cm-board-decision-foot');
   const controls=async()=>Object.fromEntries(await Promise.all(['board-reset','board-confirm','board-flow-cancel'].map(async a=>[a,await box.locator(`[data-action=${a}]`).evaluate(reach)])));
@@ -74,7 +74,7 @@ try{
   eq(errors,[],`${name}: no browser errors`);await context.close();
  }
  /* ---- 2. attached cards ride behind their permanent ---- */
- for(const mode of ['table','focus','full']) {
+ for(const mode of ['focus','full']) {
   const {page,context,errors}=await open(mode,attachedView());
   const mat=page.locator('.cm-mat[data-seat="0"]'),group=mat.locator('.cm-attach-group[data-attach-host="485"]');await group.waitFor({timeout:30000});
   if(mode==='full')await page.evaluate(()=>{for(const el of document.querySelectorAll('[data-action=board-stage-rail][aria-expanded=true],[data-action=board-stage-side][aria-expanded=true]'))el.click();});

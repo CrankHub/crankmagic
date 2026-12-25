@@ -1,0 +1,58 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ancient Vendetta",
+    "oracleId": "6f053f0d-c9c7-4fcd-b218-a29d1d080104",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. Then that player shuffles.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. Then that player shuffles.",
+      "targets": [
+        {
+          "what": "player",
+          "who": "opponent"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCardName"
+        },
+        {
+          "effect": "chooseCard",
+          "zones": [
+            "graveyard",
+            "hand",
+            "library"
+          ],
+          "who": {
+            "target": 0
+          },
+          "chooser": "you",
+          "selector": {
+            "named": "$chosenName"
+          },
+          "count": 4,
+          "upTo": true,
+          "to": "exile",
+          "shuffle": true
+        }
+      ]
+    }
+  ]
+}

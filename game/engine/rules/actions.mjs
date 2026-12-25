@@ -65,10 +65,10 @@ import {targetChoices, targetName, isHostile, modalScript, isChoosing, countOf, 
 import {moveOne, sacrificeOne, mill} from "../script/effects/zones.mjs";
 import {compileSelector, matchesSelector, selectMatching} from "../script/filter.mjs";
 import {runEffects} from "../script/effects/index.mjs";
-import {changeLife} from "../script/effects/resources.mjs";
+import {changeLife, addCounters} from "../script/effects/resources.mjs";
 import {unprepare, preparedCopyStays} from "../script/effects/attributes.mjs";
 import {checkStateBasedActions, gameOver} from "./sba.mjs";
-import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, activationForbidden, permanentActivationForbidden, cantBeSacrificed, cantBeBeamedUp, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, landManaDamped, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
+import {costReduction, costIncrease, lifeIncrease, lifeForLess, costsReadTargets, abilityCostIncrease, abilityCostReduction, equipCostReduction, playerStatics, eachPlayerStatics, freeCast, flashGranted, castForbidden, placeCounters, countersPlaced, activationForbidden, permanentActivationForbidden, cantBeSacrificed, cantBeBeamedUp, ruleChanged, sorceryTimeOnly, playerRuleChanged, loyaltyCostIncrease, loyaltyAgain, manaTimes, landManaDamped, lifePaymentForbidden, costSacrificeForbidden} from "./statics.mjs";
 import {countMana, amountOf, countEffect, isCounted, amountProblems, commanderless} from "../script/amount.mjs";
 import {bindEffect} from "../script/bind.mjs";
 import {conditionHolds} from "../script/condition.mjs";
@@ -254,7 +254,9 @@ function convokeCost(state, player, action) {
   return {...paying, generic: paying.generic + x};
 }
 /* A cast's own question, or what it costs, weighed as the card is cast: as its Adventure, when it is cast as one (CR 715.3a). */
-/* And face down, when it is cast with disguise (CR 702.168b). */
+/* And face down, when it is cast with disguise (CR 702.168b) -- a cast alone: turning a face-down permanent face up for its
+   disguise or morph cost (`disguise` on that action too) casts nothing (CR 116.2b, 702.37e, 702.168d), and shown face down a
+   second time its own card, and the cost to pay, were hidden: a question with no answers (ROB-694). */
 /* And face up, a card exiled face down that is being played (CR 406.3a; withFaceUp) -- as an Adventure too, then. */
 /* And as its back face, a modal double-faced card cast so (CR 712.11a). */
 /* And transformed, a transforming double-faced card an effect casts so (CR 712.11a; withTransformed). */
@@ -263,7 +265,7 @@ const asCast = (state, action, fn) => withFaceUp(state, action?.objectId, () => 
   : action?.kind === "cast" && SPLIT_HALVES.includes(action?.half) ? withHalf(state, action.objectId, action.half, fn)
   : action?.kind === "cast" && action?.transformed === true ? withTransformed(state, action.objectId, fn)
   : action?.kind === "cast" && action?.face === "back" ? withBackFace(state, action.objectId, fn)
-  : action?.disguise === true ? withFaceDown(state, action.objectId, fn) : fn()));
+  : action?.kind === "cast" && action?.disguise === true ? withFaceDown(state, action.objectId, fn) : fn()));
 /* The ways the pool pays the rest once the creatures a convoke picked have paid their part (rules/mana.mjs,
    convokePayments): each untapped and the caster's, none twice -- refused otherwise, before anything is tapped, saying what
    to do instead. `cost` is the total cost, as the payment reckons it; the question reckons it as convokeCost does. */
@@ -1418,11 +1420,23 @@ export function manaAlternatives(state, player, given, source = null) {
   /* A LAND TAPPED FOR TWO OR MORE (Damping Sphere; rules/statics.mjs, landManaDamped): one {C} instead, each alternative that
      makes two or more -- before twice as much (Mana Reflection), the order its controller chooses (CR 616.1) that leaves them
      the most. */
-  const printed = printedAlternatives(state, player, given, source);
+  /* "{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge counters on
+     it" (Empowered Autogenerator, ROB-653/665; `countersFirst`): one mana ability (CR 605.3b) -- the counter is put on as it
+     resolves, and the mana counted after -- so every reader counts it so: the offer, the board's Mana Pool and the sources a
+     cast taps for. */
+  const printed = printedAlternatives(countersFirstView(state, player, given, source), player, given, source);
   const made = given?.tapSelf === true && source !== null && landManaDamped(state, source)
     ? printed.map((mana) => (Object.values(mana).reduce((sum, n) => sum + n, 0) >= 2 ? {C: 1} : mana)) : printed;
   const times = given?.tapSelf === true ? manaTimes(state, player) : 1;
   return times === 1 ? made : made.map((mana) => Object.fromEntries(Object.entries(mana).map(([k, n]) => [k, n * times])));
+}
+/* The game as the ability's mana sees it: the counters `countersFirst` puts on its source already there, as many as would be
+   put (rules/statics.mjs, countersPlaced: "twice that many" and the rest) -- a view read, never written. */
+function countersFirstView(state, player, given, source) {
+  const first = given?.countersFirst, object = source === null ? null : state.objects[source];
+  if (!first || !object || object.zone !== "battlefield") return state;
+  const placed = countersPlaced(state, source, first.counter, first.count ?? 1, player);
+  return {...state, objects: {...state.objects, [source]: {...object, counters: {...object.counters, [first.counter]: (object.counters?.[first.counter] ?? 0) + placed}}}};
 }
 function printedAlternatives(state, player, given, source) {
   /* "An amount of mana of that color equal to the number of creatures you control of the chosen type" (Three Tree City):
@@ -1908,7 +1922,13 @@ const manaTappers = (state, player, sourceId, selector, tapsSelf = true) => stat
  * Only a source that makes one mana at a time, unless `bundles` (`pooledTaps`): then a source's other outputs too -- a
  * two-mana rock's `C:2` -- each with the mana it makes, whole, in `outputs`.
  */
-export function tapUnits(state, player, offered = manaOffers(state, player), bundles = false) {
+export function tapUnits(state, player, offered = null, bundles = false) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an answer is taken (castTapPlans),
+     no question is open around it, and with lands that each make any color the whole battlefield was derived again for every
+     way each could be tapped: six to seventeen seconds a cast on a crowded board (ROB-688). */
+  return deriving(state, () => unitsAmong(state, offered ?? manaOffers(state, player), bundles));
+}
+function unitsAmong(state, offered, bundles) {
   const units = new Map();
   for (const offer of offered) {
     /* Nor a tap that asks which type its triggered mana adds (manaPickable): that pick is its tapper's, made when they tap it. */
@@ -3518,7 +3538,7 @@ function performOffered(state, player, action, during) {
     const object = state.objects[action.objectId];
     const ability = abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId);
     /* Recomputed rather than trusted, like a cast's payment: which alternative, and what it costs, now. */
-    const produced = manaAlternatives(state, player, ability, action.objectId)[action.produce ?? 0];
+    let produced = manaAlternatives(state, player, ability, action.objectId)[action.produce ?? 0];
     const payment = manaAbilityPayment(state, player, ability);
     if (!produced || !payment || !withinLimit(state, action.objectId, ability) || !countersPayable(state, action.objectId, ability.counterCost) || !millPayable(state, player, ability))
       throw new Error(`${object.card} cannot add that mana now`);
@@ -3568,6 +3588,13 @@ function performOffered(state, player, action, during) {
     if (ability.discardCost && action.costChoice?.discard !== undefined && moveOne(state, action.costChoice.discard, "graveyard", events, {owner: state.objects[action.costChoice.discard].owner}) !== null) {
       events[events.length - 1].data.fields.discarded = true;
       recordDiscard(state, player);
+    }
+    /* "Put a charge counter on this artifact. Add X mana ..." (Empowered Autogenerator; `countersFirst`): the counter put on
+       first, in the same mana ability (CR 605.3b), and the mana counted with it there -- read again now it is. */
+    if (ability.countersFirst) {
+      addCounters(state, action.objectId, ability.countersFirst.counter, ability.countersFirst.count ?? 1, events, player);
+      const {countersFirst: _first, ...after} = ability;
+      produced = manaAlternatives(state, player, after, action.objectId)[action.produce ?? 0] ?? produced;
     }
     /* "Spend this mana only to cast a creature spell of the chosen type": beside the pool (rules/restricted-mana.mjs). */
     if (ability.spendOnly) addRestricted(state, player, produced, ability.spendOnly, action.objectId);

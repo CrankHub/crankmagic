@@ -53,7 +53,7 @@ const stackOf = () => [
 ];
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -162,7 +162,7 @@ try {
     eq(errors, [], `${mode}: no page errors`);
     await context.close();
   }
-  console.log(`board-stack-targets: ${checks} checks passed -- a spell's or ability's targets on the stack's list, under its pile, and on the held-up play, in Table, Focus and 3D.`);
+  console.log(`board-stack-targets: ${checks} checks passed -- a spell's or ability's targets on the stack's list, under its pile, and on the held-up play, in Focus and 3D.`);
 } finally {
   await close();
 }

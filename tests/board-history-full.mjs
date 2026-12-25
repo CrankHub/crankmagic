@@ -60,7 +60,7 @@ const viewWith = (extra = {}) => {
 };
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -119,9 +119,11 @@ try {
 
     /* ...then the button, until the first line is there. */
     for (let n = 0; n < 8; n += 1) {
-      const more = module.locator(".cm-history-more button");
-      if (!(await more.count())) break;
-      await more.click();
+      /* Pressed where it is, in one step: a mouse click first scrolls the button into view, that scroll asks for the page by itself,
+         and on a busy machine the last page came, and the button went, before the click landed (red on GitHub on 2026-12-24). */
+      const held = (await rows()).length;
+      if (!(await module.evaluate((el) => {const more = el.querySelector(".cm-history-more button"); more?.click(); return !!more;}))) break;
+      await page.waitForFunction((n) => document.querySelectorAll(".cm-board-band[data-whole] ol.cm-history-whole li:not(.cm-history-more)").length > n, held, {timeout: 8000});
       await page.waitForTimeout(350);
     }
     const all = await rows();
@@ -183,7 +185,10 @@ try {
     eq((await cast.innerText()).replace(/\s+/g, " ").trim().replace(/ T\d+$/, ""), /^(Rob|Friend|AI 2|AI 3) cast Lightning Bolt targeting Grizzly Bears$/.exec((await cast.innerText()).replace(/\s+/g, " ").trim().replace(/ T\d+$/, ""))?.[0] ?? "(no match)", `${mode}: and still reads as the sentence it was`);
 
     /* ---- 5. the History menu: the same list, asking the same way ---- */
-    await page.evaluate(() => document.querySelector("[data-action=board-history]").click());
+    /* From the Table menu: the History box's clock is gone (Rob, 2026-12-23: "remove the 'History' header and icon"). */
+    await page.evaluate(() => document.querySelector("[data-action=board-table-menu]").click());
+    await page.waitForTimeout(150);
+    await page.evaluate(() => document.querySelector("#cm-table-menu [data-action=board-history]").click());
     await page.waitForTimeout(500);
     const menu = page.locator("#cm-board-history .cm-history-list");
     ok(await menu.count() === 1, `${mode}: the History menu opens`);
@@ -199,7 +204,7 @@ try {
   /* ---- 6. a room that numbers no lines: its view is all there is ---- */
   {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
-    await context.addInitScript(() => {localStorage.setItem("cm-board-view", "table"); localStorage.setItem("crankmagic-audio-muted", "true");});
+    await context.addInitScript(() => {localStorage.setItem("cm-board-view", "focus"); localStorage.setItem("crankmagic-audio-muted", "true");});
     const page = await context.newPage();
     if (stub) await stub(page);
     let sock = null, asked = 0;
@@ -227,7 +232,7 @@ try {
     void sock;
     await context.close();
   }
-  console.log(`board-history-full: ${checks} checks passed -- the History module scrolls back through ${TOTAL} lines to turn 1's first, load earlier, names that show the card on hover and focus, in Table, Focus and 3D.`);
+  console.log(`board-history-full: ${checks} checks passed -- the History module scrolls back through ${TOTAL} lines to turn 1's first, load earlier, names that show the card on hover and focus, in Focus and 3D.`);
 } finally {
   await close();
 }

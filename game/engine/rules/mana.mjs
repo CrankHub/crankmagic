@@ -32,7 +32,7 @@ export const COLORS = Object.freeze(["W", "U", "B", "R", "G"]);
 import {eventCard, activationsForbidden} from "../state/index.mjs";
 import {permanentActivationForbidden} from "./statics.mjs";
 import {sickForAbilities} from "../keywords/timing.mjs";
-import {abilitiesOf} from "./layers.mjs";
+import {abilitiesOf, deriving} from "./layers.mjs";
 
 /** The pool's keys: the five colors plus colorless. */
 export const MANA_KEYS = Object.freeze([...COLORS, "C"]);
@@ -602,7 +602,10 @@ export function manaAbilityNow(state, id, ability) {
   const {counter: _counter, ...adds} = ability.instead;
   return {...Object.fromEntries(Object.entries(ability).filter(([key]) => !["produces", "instead"].includes(key))), ...adds};
 }
-function plainSources(state, player) {
+/* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an effect resolves, no question
+   is open around it, and "unless you pay {2}" on a crowded board took seventeen seconds (ROB-688). */
+const plainSources = (state, player) => deriving(state, () => plainAmong(state, player));
+function plainAmong(state, player) {
   const out = [];
   for (const id of state.zones.battlefield) {
     const object = state.objects[id];
@@ -616,7 +619,7 @@ function plainSources(state, player) {
     /* Not one that taps another creature too (Jaspera Sentinel), or exiles a card from the graveyard (Rubble Rouser): which
        creature, or which card, is the payer's to choose (rules/actions.mjs). */
     const ability = abilitiesOf(state, id).find((a) => a.kind === "mana" && a.tapSelf && !a.cost && !a.payLife && !a.sacrifice && !a.sacrificeSelf && !a.condition && !a.spendOnly
-      && !a.tapCreature && !a.exileFromGraveyard && (a.produces || a.anyColor === true));
+      && !a.tapCreature && !a.exileFromGraveyard && !a.countersFirst && (a.produces || a.anyColor === true));
     if (ability) out.push({id, ability: manaAbilityNow(state, id, ability)});
   }
   return out;

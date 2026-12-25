@@ -33,7 +33,7 @@ import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplace
 import {proliferate as giveEachAnother, addCounters, putCounter, moveCounters, removeCounter} from "./resources.mjs";
 import {makeCopies, afterwards, joinAttack, attackPlaces, attachTo, createToken, effectUntil, COPY_KEYS, gainControl, attach} from "./permanents.mjs";
 import {payGeneric, canPayGeneric, parseManaCost, manaValue, paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits, unlessPlans, planWords, payPlan} from "../../rules/mana.mjs";
-import {typesOf, characteristicsOf, everyCreatureTypeOf, controllerOf, lastKnown, staticAbilities} from "../../rules/layers.mjs";
+import {typesOf, characteristicsOf, everyCreatureTypeOf, controllerOf, deriving, lastKnown, staticAbilities} from "../../rules/layers.mjs";
 import {isLandType} from "../../keywords/types.mjs";
 import {pushCopy, pushAbilityCopy, becameTarget, specsOf} from "../../rules/stack.mjs";
 import {loseLife, gainLife, DAMAGING, damageQuestion, addMana} from "./resources.mjs";
@@ -466,46 +466,72 @@ function digRevealing(state, awaiting, chosen) {
   if (awaiting.revealed) unshowRevealed(state, awaiting.player);
   return awaiting.revealTaken ? revealedEvents(state, awaiting.player, chosen) : [];
 }
+/* `takeOneOf` (Explore the Vastlands): the cards of the kind now asked about, not taken already, and the next kind with any. */
+const digGroupOffered = (state, awaiting) => {
+  const fits = compileSelector({...awaiting.groups[awaiting.groupAt], what: "card", zone: "library"});
+  return awaiting.cards.filter((id) => !awaiting.picked.includes(id) && fits(state, id, {controller: awaiting.player}));
+};
+function digNextGroup(state, awaiting) {
+  let next = awaiting;
+  while (next.groupAt < next.groups.length && !digGroupOffered(state, next).length) next = {...next, groupAt: next.groupAt + 1};
+  return next;
+}
 export const dig = {
   open(state, params, context, rng = null) {
-    const looked = cardsIn(state, "library", context.controller).slice(0, params.count ?? 1);
+    /* "Each player looks at the top five cards of their library" (Explore the Vastlands, ROB-665; a repetition's `who: "that
+       player"`): that player's library, and that player who chooses. */
+    const [looker] = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
+    if (looker === undefined) return false;
+    const looked = cardsIn(state, "library", looker).slice(0, params.count ?? 1);
     if (params.remember) context.remembered = [];
     if (looked.length === 0) return false;
     const fits = params.selector ? compileSelector({...params.selector, what: "card", zone: "library"}) : null;
     /* And the X its spell was cast with: "permanent cards with mana value X or less from among them" (Genesis Wave; card load 1128
        W2-S01; script/filter.mjs). */
-    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: context.controller, source: context.source ?? null, ...(context.x !== undefined ? {x: context.x} : {})})) : looked;
+    const fitting = fits ? looked.filter((id) => fits(state, id, {controller: looker, source: context.source ?? null, ...(context.x !== undefined ? {x: context.x} : {})})) : looked;
     const budget = params.totalManaValueAtMost;
     const offered = budget === undefined ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Reveal the top four": each card, revealed before anything is taken (CR 701.20a). */
-    const revealed = params.reveal === true ? revealedEvents(state, context.controller, looked) : [];
+    const revealed = params.reveal === true ? revealedEvents(state, looker, looked) : [];
     /* Nothing among them that may be taken: nobody is asked, and the rest go where they go. */
     if (offered.length === 0) {
       const events = [...revealed];
       /* Two or more of them to the bottom in any order: that order is still the looker's to choose (digRestAsked). */
-      if (digRestAsked(state, {player: context.controller, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }
-      digRest(state, context.controller, looked, {rest: params.rest ?? "bottom", random: params.random === true}, rng, events);
+      if (digRestAsked(state, {player: looker, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }
+      digRest(state, looker, looked, {rest: params.rest ?? "bottom", random: params.random === true}, rng, events);
       return {events};
+    }
+    /* "MAY REVEAL A LAND CARD AND/OR AN INSTANT OR SORCERY CARD FROM AMONG THEM" (Explore the Vastlands, ROB-665; `takeOneOf`): up
+       to one card of each kind, asked one kind at a time -- each question "up to one", every answer a legal one -- and taken
+       together once the last kind is answered. A kind none of them is, and nobody is asked about it. */
+    if (Array.isArray(params.takeOneOf)) {
+      const asking = {kind: "effect-choice", effect: "dig", player: looker, cards: looked, groups: structuredClone(params.takeOneOf), groupAt: 0, picked: [],
+        to: params.to ?? "hand", rest: params.rest ?? "bottom", ...(params.reveal === "taken" ? {revealTaken: true} : {}), ...(params.random === true ? {random: true} : {})};
+      const next = digNextGroup(state, asking);
+      if (next.groupAt < next.groups.length) { state.awaiting = next; return true; }
+      const taken = digTaken(state, next, [], rng);
+      if (taken?.again) { state.resolving?.events.push(...taken.events); return true; }
+      return {events: Array.isArray(taken) ? taken : taken.events};
     }
     /* "REVEAL THE TOP X CARDS OF YOUR LIBRARY. PUT ALL LAND CARDS FROM AMONG THEM ONTO THE BATTLEFIELD TAPPED and the rest on
        the bottom of your library in a random order" (Animist's Awakening; `all`): every card the selector fits is taken --
        nobody chooses, so nobody is asked -- and what it took is remembered for the effects after it ("untap those lands"). */
     if (params.all === true) {
       const events = [...revealed];
-      const taking = {player: context.controller, cards: looked, to: params.to ?? "hand", rest: params.rest ?? "bottom", random: params.random === true,
+      const taking = {player: looker, cards: looked, to: params.to ?? "hand", rest: params.rest ?? "bottom", random: params.random === true,
         ...(Array.isArray(params.toByType) ? {toByType: structuredClone(params.toByType)} : {})};
       const found = digMoved(state, taking, offered, events);
       if (params.remember) context.remembered = found;
       if (digRestAsked(state, taking, looked.filter((id) => !offered.includes(id)), found)) { state.resolving?.events.push(...events); return true; }
-      digRest(state, context.controller, looked.filter((id) => !offered.includes(id)), taking, rng, events);
+      digRest(state, looker, looked.filter((id) => !offered.includes(id)), taking, rng, events);
       return {events};
     }
-    if (revealed.length) { state.resolving?.events.push(...revealed); showRevealed(state, context.controller, looked); }
+    if (revealed.length) { state.resolving?.events.push(...revealed); showRevealed(state, looker, looked); }
     /* "YOU MAY PUT ANY NUMBER OF PERMANENT CARDS WITH MANA VALUE X OR LESS FROM AMONG THEM ONTO THE BATTLEFIELD" (Genesis Wave; card
        load 1128 W2-S01): `take: "any"` beside `upTo` -- as many of those offered as the player chooses, none of them too. */
     const take = params.take === "any" ? offered.length : Math.min(params.take ?? 1, offered.length);
     state.awaiting = {
-      kind: "effect-choice", effect: "dig", player: context.controller, cards: looked, offered,
+      kind: "effect-choice", effect: "dig", player: looker, cards: looked, offered,
       ...(budget !== undefined ? {budget, picked: []} : {}),
       take, min: params.upTo === true ? 0 : take,
       to: params.to ?? "hand", rest: params.rest ?? "bottom",
@@ -525,6 +551,11 @@ export const dig = {
     /* The rest's order on the bottom (digRestAsked): all of them, the first chosen highest. */
     if (awaiting.step === "order") return {id: `dig-order:${awaiting.cards.join(",")}`, title: "Put the rest on the bottom of your library in any order, the first you choose highest",
       mode: "order", min: awaiting.cards.length, max: awaiting.cards.length, options: cardOptions(state, awaiting.cards)};
+    if (awaiting.groups) {
+      const offered = digGroupOffered(state, awaiting);
+      return {id: `dig:${awaiting.cards.join(",")}:${awaiting.groupAt}`, title: `You may reveal ${noun(awaiting.groups[awaiting.groupAt])} card and put it into your ${awaiting.to}`,
+        mode: "many", min: 0, max: 1, options: cardOptions(state, offered)};
+    }
     const offered = awaiting.offered ?? awaiting.cards;
     if (awaiting.budget !== undefined) {
       const left = budgetLeft(state, awaiting);
@@ -554,6 +585,13 @@ export const dig = {
       digRest(state, awaiting.player, inOrder(awaiting.cards, indices).filter((id) => state.objects[id]?.zone === "library"), {rest: "bottom", random: false}, rng, events);
       return awaiting.remember ? {events, remembered: (awaiting.found ?? []).filter((id) => state.objects[id])} : events;
     }
+    if (awaiting.groups) {
+      const offered = digGroupOffered(state, awaiting), chosen = (indices ?? []).map((index) => offered[index]);
+      if (chosen.length > 1 || chosen.some((id) => id === undefined)) throw new Error("Invalid selection");
+      const next = digNextGroup(state, {...awaiting, picked: [...awaiting.picked, ...chosen], groupAt: awaiting.groupAt + 1});
+      if (next.groupAt < next.groups.length) { state.awaiting = next; return {events: [], again: true}; }
+      return digTaken(state, next, next.picked, rng);
+    }
     if (awaiting.budget !== undefined) {
       const left = budgetLeft(state, awaiting);
       if ((indices ?? []).length !== 1 || !(indices[0] >= 0 && indices[0] <= left.length)) throw new Error("Invalid selection");
@@ -575,6 +613,12 @@ export const dig = {
     if (digRestAsked(state, awaiting, awaiting.cards.filter((id) => !taken.has(id)), found)) return {events, again: true};
     digRest(state, awaiting.player, awaiting.cards.filter((id) => !taken.has(id)), awaiting, rng, events);
     return awaiting.remember ? {events, remembered: found} : events;
+  },
+  /* The player looking has left the game (CR 800.4a; Explore the Vastlands, `who: "that player"`): their library left with
+     them, so there is nothing to choose -- what they were shown is no longer shown, and the resolution carries on. */
+  left(state, awaiting) {
+    if (awaiting.revealed) unshowRevealed(state, awaiting.player);
+    return [];
   },
 };
 
@@ -968,7 +1012,8 @@ const powerOf = (state, id) => characteristicsOf(state, id).power ?? 0;
    type in the card's order -- one permanent of that type that player controls, which must be chosen if there is one, and
    may be the one already chosen for another type (an artifact creature). Where only one could be, it is kept without
    asking, the rules leaving no choice. Then every player sacrifices at once the rest the selector describes (CR 608.2c). */
-const keepCandidates = (state, player, type) => state.zones.battlefield.filter((id) => controllerOf(state, id) === player && typesOf(state, id).includes(type));
+/* It only reads: every object it derives, derived once (rules/layers.mjs, deriving; ROB-688). */
+export const keepCandidates = (state, player, type) => deriving(state, () => state.zones.battlefield.filter((id) => controllerOf(state, id) === player && typesOf(state, id).includes(type)));
 function nextKeepType(state, awaiting) {
   const kept = structuredClone(awaiting.kept);
   let at = awaiting.at;
@@ -1274,7 +1319,7 @@ const exileWords = (state, awaiting) => {
 function costWords(awaiting, state) {
   if (awaiting.exileFromGraveyard) return exileWords(state, awaiting);
   if (awaiting.opponentGainsLife) return gainsWords(awaiting.opponentGainsLife);
-  if (awaiting.amountX) return "pay {X}";
+  if (awaiting.amountX) return `pay {X}${awaiting.mana ?? ""}`;
   if (awaiting.timesAny) return `pay ${awaiting.mana} any number of times`;
   const paid = [awaiting.mana ?? null, awaiting.amount > 0 ? `{${awaiting.amount}}` : null, lifeAsked(awaiting) ? `${awaiting.life} life` : null].filter(Boolean);
   const other = awaiting.discard && awaiting.sacrifice ? `sacrifice ${awaiting.sacrifice.nonTypes?.includes("Land") ? "a nonland permanent" : noun(awaiting.sacrifice)} or discard ${discardNoun(awaiting.discard)}`
@@ -1295,9 +1340,12 @@ const gainsWords = ({amount, times}) => `have an opponent gain ${amount} life${t
    and plain mana sources could pay, from {0}, its own option -- and what follows knows it (`paidX`, script/resolution.mjs). */
 /* "You may pay {X}, where X is less than or equal to the amount of life you gained" (Well of Lost Dreams): `atMost`, the most X
    may be, counted as it is asked (`mostX`). */
-function xOptions(state, player, most = Infinity) {
+/* "You may pay {X}{R}" (Tilonalli's Summoner, ROB-665): `mana`, the colored mana paid with it, so each X offered is one the payer
+   can pay together with it. */
+function xOptions(state, player, most = Infinity, mana = "") {
   const options = [];
-  for (let x = 0; x <= most && canPayGeneric(state, player, x); x += 1) options.push({label: `Pay {${x}}`, pay: true, x});
+  const payable = (x) => (mana ? unlessPlans(state, player, `${x > 0 ? `{${x}}` : ""}${mana}`, 1).plans.length > 0 : canPayGeneric(state, player, x));
+  for (let x = 0; x <= most && payable(x); x += 1) options.push({label: mana ? `Pay ${x > 0 ? `{${x}}` : ""}${mana}` : `Pay {${x}}`, pay: true, x});
   return options;
 }
 /* "YOU MAY PAY {2}{R} ANY NUMBER OF TIMES" (Bloodthirsty Adversary; `timesAny`, CR 118.12a, 601.2g-h's payment repeated):
@@ -1311,7 +1359,7 @@ function timesOptions(state, awaiting) {
   return options;
 }
 function payOptions(state, awaiting) {
-  if (awaiting.amountX && awaiting.amount === undefined) return xOptions(state, awaiting.player, awaiting.mostX ?? Infinity);
+  if (awaiting.amountX && awaiting.amount === undefined) return xOptions(state, awaiting.player, awaiting.mostX ?? Infinity, awaiting.mana ?? "");
   if (awaiting.timesAny && awaiting.paidTimes === undefined) return timesOptions(state, awaiting);
   /* Having said they pay, which opponent gains the next of it; else, to pay it at all, an opponent to gain it. */
   if (awaiting.gaining) return opponentsOf(state, awaiting.player).map((id) => ({label: state.players[id].name, gainer: id}));
@@ -1524,7 +1572,7 @@ export const unlessPays = {
       state.awaiting = {...awaiting, gaining: {option, chosen: []}};
       return {events: [], again: true};
     }
-    /* The X chosen is the amount paid. */
+    /* The X chosen is the amount paid -- and the mana with colors beside it, {X}{R}, paid first (paid, below). */
     if (option.x !== undefined) return unlessPays.paid(state, {...awaiting, amount: option.x}, option);
     /* So many times: the cost that many times over, paid as one (CR 601.2h). */
     if (option.times !== undefined) return unlessPays.paid(state, {...awaiting, mana: awaiting.mana.repeat(option.times), paidTimes: option.times}, option);
@@ -2373,6 +2421,12 @@ export const replacedDraw = {
 
 /* What the search may find: the selector's cards, in the zone it searches, the searcher's own. */
 const ZONE_WORD = {library: "library", graveyard: "graveyard", hand: "hand"};
+/* "Graveyard and library"; three or more as a list, "graveyard, hand, and library" (Ancient Vendetta). */
+const zoneWords = (zones) => (zones.length < 3 ? zones.map((z) => ZONE_WORD[z]).join(" and ")
+  : `${zones.slice(0, -1).map((z) => ZONE_WORD[z]).join(", ")}, and ${ZONE_WORD[zones.at(-1)]}`);
+/* Whose cards a question offers: the asked player's own, or -- chosen by "you" from another player's (Salt Vampire, Ancient
+   Vendetta; `searcher`, not Opposition Agent's) -- that player's. */
+const theirs = (awaiting) => awaiting.searcher !== undefined && awaiting.opposition === undefined;
 const hasQuality = (selector) => Object.keys(selector ?? {}).some((k) => !["what", "zone"].includes(k));
 /* CR 701.23: what the search was for. */
 
@@ -2517,12 +2571,16 @@ export const chooseCard = {
        exile each card they find" (Opposition Agent; CR 722.1, 701.23): the search of this player's library is put to that
        permanent's controller, who chooses what it finds -- the searcher's still (`searcher`), from their library, shuffled
        after -- and what is found there goes to exile, playable by them (apply, below). */
-    const agent = zone === "library" || zones?.includes("library") ? searchController(state, player) : null;
+    /* "SEARCH TARGET OPPONENT'S GRAVEYARD, HAND, AND LIBRARY" (Ancient Vendetta, ROB-655): the ability's controller searches
+       another player's zones -- that player is not searching their own library, so Opposition Agent's control of it does not
+       apply (CR 701.23a), and what is found goes where the effect puts it. */
+    const choosingTheirs = params.chooser === "you" && player !== context.controller;
+    const agent = !choosingTheirs && (zone === "library" || zones?.includes("library")) ? searchController(state, player) : null;
     if (agent !== null) Object.assign(awaiting, {searcher: player, player: state.objects[agent].controller, opposition: state.objects[agent].card});
     /* "LOOK AT TARGET OPPONENT'S HAND. YOU MAY CHOOSE A NONLAND CARD FROM IT" (Salt Vampire, ROB-636 c5; CR 608.2d): the cards are
        that player's (`who`), the choice the ability's controller's (`chooser: "you"`) -- kept as Opposition Agent's search is
        (`searcher`, whose cards they are), so the card chosen goes where the effect puts it as that player's own. */
-    else if (params.chooser === "you" && player !== context.controller) Object.assign(awaiting, {searcher: player, player: context.controller});
+    else if (choosingTheirs) Object.assign(awaiting, {searcher: player, player: context.controller});
     if (Array.isArray(params.searches) || params.sharing === "land type") {
       state.awaiting = {...awaiting, cards: pool, steps: {searches: params.searches ?? null, sharing: params.sharing ?? null, selector: params.selector ?? null, pool,
         step: 0, total: params.searches ? params.searches.length : count, found: [], source: context.source ?? null}};
@@ -2561,11 +2619,12 @@ export const chooseCard = {
         /* Your commander, from the command zone (Command Beacon): chosen there, not searched for. */
         : awaiting.zone === "command" ? "Choose a card in your command zone"
         /* Another player's hand, chosen from by this one (Salt Vampire): theirs, not "your". */
-        : awaiting.zone === "hand" && awaiting.searcher !== undefined && awaiting.opposition === undefined ? "Choose a card in that player's hand"
+        : awaiting.zone === "hand" && !awaiting.zones && theirs(awaiting) ? "Choose a card in that player's hand"
         /* Among cards wherever they went (Spirit of Resilience): chosen, not searched for. */
         : awaiting.zone === "any" ? (awaiting.max > 1 ? "Choose cards from among them" : "Choose a card from among them")
         /* Two zones searched as one (Finale of Devastation): both named. */
-        : awaiting.zones ? `Search your ${awaiting.zones.map((z) => ZONE_WORD[z]).join(" and ")}`
+        /* Another player's, searched by "you" (Ancient Vendetta): theirs, not "your". */
+        : awaiting.zones ? `Search ${theirs(awaiting) ? "that player's" : "your"} ${zoneWords(awaiting.zones)}`
         : awaiting.max === 0 ? `Search your ${ZONE_WORD[awaiting.zone]}: nothing to find`
         /* A budget (Protean Hulk; ROB-594): said in the question, so the searcher knows the limit before choosing. */
         : awaiting.totalManaValue !== undefined ? `Search your ${ZONE_WORD[awaiting.zone]}: cards with total mana value ${awaiting.totalManaValue} or less`
@@ -2580,7 +2639,7 @@ export const chooseCard = {
         /* Searched in two zones at once: where each card is, said beside it ("Bear, in your graveyard"). */
         /* A permanent among them (Nicol Bolas, Dragon-God's "a card from their hand or a permanent they control"): "on the battlefield". */
         if (awaiting.zones && object?.zone === "battlefield") return {...option, label: `${option.label}, on the battlefield`};
-        if (awaiting.zones) return {...option, label: `${option.label}, in your ${ZONE_WORD[object?.zone] ?? object?.zone}`};
+        if (awaiting.zones) return {...option, label: `${option.label}, in ${theirs(awaiting) ? "their" : "your"} ${ZONE_WORD[object?.zone] ?? object?.zone}`};
         /* Beheld from the hand: said so, as a behold cost's is (rules/actions.mjs). */
         if (awaiting.behold && object?.zone === "hand") return {...option, label: `${option.label} (reveal it from your hand)`};
         return object?.faceDown === true && (object.lookers ?? []).includes(awaiting.player) ? {...option, label: object.faceDownCard?.card ?? option.label} : option;

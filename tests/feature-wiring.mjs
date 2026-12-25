@@ -274,7 +274,8 @@ const features = readdirSync(ROOT).filter((f) => /^crankmagic-.*\.js$/.test(f) &
   const tracked = execFileSync("git", ["ls-files", "--", "*.md", "*.mjs", "*.js", "*.css", "*.html"], {cwd: ROOT, encoding: "utf8"}).split(/\r?\n/).filter((f) => f && !f.startsWith("vendor/") && !f.includes("design_handoff_") && !(f.startsWith("docs/uat/") && f.split("/").length > 3) && f !== "tests/feature-wiring.mjs" /* the word list lives here */ && f !== "docs/design/BRIEF.md" /* and the designers' "never write" column */ && f !== "game/engine/cards/definitions.mjs" /* generated from the card JSON, which this does not read: printed names and Oracle text (The Grey Havens) */ && f !== "game/engine/cards/candidates.mjs" /* generated the same way from the oracle data: printed names (Grey Havens Navigator) */
     && f !== "game/engine/pilots/roles-data.mjs" /* generated from the card corpus, keyed by folded printed names (gandalf the grey) */
     && f !== "game/engine/cards/card-names.mjs" /* generated from the oracle data (game/tools/engine-card-names.mjs): every printed card name a player may choose, CR 201.3 (Rules wave RW-4, ROB-586) */
-    && f !== "cloud/advise-cards.mjs" /* generated from data/cards.json, which this does not read: printed names and type lines */);
+    && f !== "cloud/advise-cards.mjs" /* generated from data/cards.json, which this does not read: printed names and type lines */
+    && f !== "crankmagic-chain-engine.js" /* generated from the game engine's card scripts (tools/build-chain-engine.mjs): printed names and ability text (Gandalf the Grey, The Grey Havens) */);
   let total = 0; const byFile = [];
   /* Two event names the Java engine adapter emits (ForgeBrowserBridge.java) keep their spelling: they are
      protocol, not prose, and a journal written before today carries them. Nothing else is exempt. */

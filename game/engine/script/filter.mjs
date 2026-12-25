@@ -33,7 +33,7 @@
  */
 
 import {usesThisTurn, valueCostOf} from "../state/index.mjs";
-import {typesOf, keywordsOf, controllerOf, characteristicsOf, colorsOf, everyCreatureTypeOf, subtypesOf, supertypesOf, staticAbilities, isModified, partsApplied} from "../rules/layers.mjs";
+import {typesOf, keywordsOf, controllerOf, characteristicsOf, colorsOf, everyCreatureTypeOf, subtypesOf, supertypesOf, staticAbilities, isModified, partsApplied, deriving} from "../rules/layers.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {hasSubtype, isCreatureType} from "../keywords/types.mjs";
 import {protectedFrom, hexproofFrom, playerHexproofFrom} from "../rules/protection.mjs";
@@ -78,6 +78,9 @@ export const SELECTOR_KEYS = Object.freeze([
   /* "Each other attacking creature that shares a creature type with it" (Shared Animosity): relative to the creature a
      trigger is about -- not it, and sharing one of its creature types. */
   "otherThan", "sharesCreatureTypeWith",
+  /* "Another permanent you control that shares a permanent type with it" (Cloudstone Curio, ROB-665): relative to the permanent
+     a trigger is about, one of artifact, creature, enchantment, land, planeswalker and battle (CR 110.4) in common. */
+  "sharesPermanentTypeWith",
   /* "Each equipped creature" (Hemlock Vial). */
   "equipped",
   /* "Creatures you control that are enchanted or equipped" (Halvar, God of Battle; card load 1128 W2-S03): an Aura attached to it. */
@@ -139,6 +142,8 @@ export const SELECTOR_KEYS = Object.freeze([
 
 /** The card types (CR 205.2a). */
 export const CARD_TYPES = Object.freeze(["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"]);
+/* The permanent types (CR 110.4): the card types a permanent can have, Kindred not one of them. */
+const PERMANENT_TYPES = Object.freeze(["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"]);
 
 /* THE SOURCE A LINK IS KEPT AGAINST (CR 607.2a; effects/zones.mjs, `link`): the ability's source -- or, gone from the
    battlefield since its ability was put on the stack, that object as it last was (CR 113.7a): "if there are cards exiled
@@ -350,7 +355,7 @@ function assertGrammar(selector) {
   /* Or "exiled": a card type of a card this source's linked ability exiled (Semblance Anvil's imprint; card load 1128 W2-S08). */
   if (shared !== undefined && shared !== "moved" && shared !== "exiled" && !(Array.isArray(shared) && shared.every((type) => CARD_TYPES.includes(type))))
     throw new Error("A selector's sharesCardTypeWith is \"moved\": a card type of what the effect before it moved, as it last existed; or \"exiled\": of a card this source's linked ability exiled");
-  for (const key of ["otherThan", "sharesCreatureTypeWith"])
+  for (const key of ["otherThan", "sharesCreatureTypeWith", "sharesPermanentTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
   /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
@@ -864,6 +869,14 @@ export function compileSelector(selector) {
       const shares = mine.every ? theirs.every || theirs.types.length > 0 : theirs.every ? mine.types.length > 0 : mine.types.some((t) => theirs.types.includes(t));
       if (!shares) return false;
     }
+    /* `sharesPermanentTypeWith`: one of its permanent types is one of that permanent's, through the layers (CR 110.4, 613.1d) --
+       a kindred card type, not a permanent type, shared alone is not. That permanent gone, and nothing shares a type with it. */
+    if (selector.sharesPermanentTypeWith === "that card") {
+      const other = context.about?.card;
+      if (other === undefined || other === null || !state.objects[other]) return false;
+      const theirs = typesOf(state, other).filter((type) => PERMANENT_TYPES.includes(type));
+      if (!typesOf(state, id).some((type) => theirs.includes(type))) return false;
+    }
     /* "A card exiled with this artifact", "target card exiled with Quintorius" (CR 607.2a, 406.6): one this source's linked
        ability exiled, still that card in exile. */
     if (selector.exiledThisTurn === true && !(object.zone === "exile" && object.exiledTurn === state.turn)) return false;
@@ -885,6 +898,11 @@ export function compileSelector(selector) {
  * the same candidates in the same order.
  */
 export function selectMatching(state, selector, context = {}) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an effect resolves or a
+     trigger's targets are taken, no question is open around it, and the whole board was read again at each candidate (ROB-688). */
+  return deriving(state, () => matching(state, selector, context));
+}
+function matching(state, selector, context) {
   const match = compileSelector(selector);
   const what = selector.what ?? "permanent";
   if (what === "player") return state.players.map((p) => p.id).filter((id) => match(state, id, context));
