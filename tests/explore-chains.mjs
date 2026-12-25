@@ -333,8 +333,43 @@ try {
   ok(await page.locator("#cm-graph").isVisible(), "back in Inspect, the radial canvas returns");
   ok(!(await page.locator("#cm-chain-host").isVisible()), "and the chain canvas goes");
   eq(errors, [], "no page errors");
+
+  /* 6. THE LIBRARY'S FOURTH VIEW (ROB-632; Rob, 2026-12-11: "a fourth view option within the library"). Chains sits
+     beside List, Sheet and Table and mounts the same canvas for a deck (crankmagic-chains-view.js). */
+  await page.goto(`${base}/index.html#cards?view=sheet`);
+  const libSwitch = page.locator(".cm-view-switch").first();
+  await libSwitch.waitFor({timeout: 60000});
+  eq(await libSwitch.locator("button").allTextContents(), ["List", "Sheet", "Table", "Chains"], "ROB-632: the Library's views are List, Sheet, Table and Chains");
+  await libSwitch.getByRole("button", {name: "Chains"}).click();
+  await page.locator("[name=chainsDeck]").waitFor();
+  eq(await page.locator(".cm-view-switch").first().getByRole("button", {name: "Chains"}).getAttribute("aria-pressed"), "true", "ROB-632: Chains is the view shown");
+  ok(await page.locator(".cm-lib-chains-pick").isVisible() && !(await page.locator(".cm-chains").count()), "ROB-632: with no deck chosen, it asks for one and draws nothing");
+  await page.locator("[name=chainsDeck]").selectOption(D6);
+  await page.locator(".cm-lib-chains [data-chain-mode=lanes]").waitFor({timeout: 90000});
+  eq(await page.locator(".cm-lib-chains [data-chain-mode=lanes]").getAttribute("aria-pressed"), "true", "ROB-632: the deck's saved state is shared with Explore: it left D6 in Lanes, and the Library opens it there");
+  await page.locator(".cm-lib-chains [data-chain-mode=steps]").click();
+  await page.locator(".cm-lib-chains .cm-steps-head h3").waitFor();
+  ok((await page.evaluate(() => location.hash)).includes("view=chains") && (await page.evaluate(() => decodeURIComponent(location.hash))).includes(`deck=${D6}`), "ROB-632: the address keeps the view and the deck");
+  eq(await page.$$eval(".cm-lib-chains [data-chain-pick]", (bs) => bs.map((b) => b.closest("label").textContent.trim())), options.map((o) => o.text), "ROB-632: the same chains as Explore's Chains mode for D6");
+  const libUntap = options.find((o) => o.text.startsWith("Untap · Krenko"));
+  await page.locator(".cm-lib-chains .cm-chains-pick").click();
+  await page.locator(`.cm-lib-chains [data-chain-pick][value="${libUntap.value}"]`).check();
+  if (await page.locator(".cm-lib-chains .cm-chains-pickmenu").evaluate((d) => d.open)) await page.locator(".cm-lib-chains .cm-chains-pick").click();
+  await page.locator(".cm-lib-chains .cm-steps-head h3", {hasText: "Untap · Krenko"}).waitFor();
+  eq(await page.$$eval(".cm-lib-chains .cm-steps-step .cm-steps-name", (bs) => bs.map((b) => b.textContent)), ["Krenko, Mob Boss", "Goblin Bombardment", "Thornbite Staff"], "ROB-632: Krenko's Untap chain reads start to end in the Library, as in Explore");
+  const libBox = await page.locator(".cm-lib-chains .cm-chain-host").boundingBox();
+  ok(libBox && libBox.height >= 520, "ROB-632: the canvas takes the window's height under the tabs");
+  await page.locator(".cm-lib-chains [data-chain-mode=lanes]").click();
+  await page.locator(".cm-lib-chains .cm-chains-tile").first().waitFor();
+  eq(await page.$$eval(".cm-lib-chains .cm-chains-lane h3", (hs) => hs.map((h) => h.textContent)), ["Starter", "Engine", "Multiplier", "Payoff"], "ROB-632: Lanes too");
+  await page.locator(".cm-lib-chains [data-chain-mode=steps]").click();
+  await page.locator(".cm-view-switch").first().getByRole("button", {name: "List"}).click();
+  await page.waitForFunction(() => !location.hash.includes("view=chains"));
+  await page.locator(".cm-chains").first().waitFor({state: "detached", timeout: 10000}).catch(() => {});
+  ok(!(await page.locator(".cm-chains").count()), "ROB-632: List leaves Chains, and the canvas goes with it");
+  eq(errors, [], "no page errors in the Library's Chains view");
   await context.close();
 } finally {
   await close();
 }
-console.log(`explore-chains: ${checks} checks passed — D6's chains in Explore's fourth mode, picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group, then shown with Death payoff, bridged and capped.`);
+console.log(`explore-chains: ${checks} checks passed — D6's chains in Explore's fourth mode, picked, read, dragged and zoomed, extended, undone, reloaded, exported and saved to a group, then shown with Death payoff, bridged and capped; and the same chains as the Library's fourth view, Chains (ROB-632).`);
