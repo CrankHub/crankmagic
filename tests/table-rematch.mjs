@@ -201,7 +201,8 @@ eq(REMATCH_WINDOW, 2 * 60 * 1000, "a finished game's players have two minutes to
   const room = await object.load(), rob = sock();
   object.accept(rob, "s0");
   const people = answerer("again-room");
-  for (let guard = 0; guard < 3000 && room.status !== "finished" && room.waitingOn === "s0"; guard += 1) {
+  for (let guard = 0; guard < 3000 && room.status !== "finished" && (room.waitingOn === "s0" || room.continuing); guard += 1) {
+    if (room.continuing) {await room.resume(); continue;}
     const v = room.view("s0");
     await object.webSocketMessage(rob, JSON.stringify({type: "act", actionId: randomUUID(), revision: v.revision, ...people(v.decision)}));
   }

@@ -78,6 +78,15 @@ globalThis.CrankBoard = Object.seal({
     const el = document.createElement('strong'); el.className = 'cm-countdown-callout';
     el.setAttribute('role', 'status'); el.textContent = String(number); host.append(el);
   },
+  /** Whether a view is a later one of the same game: its revision moved -- or, between two slices of the AI seats' turns, when
+      nobody is asked and the revision stands still (cloud/game-room.mjs, SLICE_STEPS), it says something new has happened.
+      The same view sent again (someone reconnected) is not. */
+  movedOn(was, next) {
+    if (!was || !next || was.matchId !== next.matchId) return false;
+    if (next.revision !== was.revision) return next.revision > was.revision;
+    const last = (v) => Math.max(-1, ...(v.events || []).map((x) => Number(String(x.eventId).slice("event:".length))));
+    return was.continuing === true && last(next) > last(was);
+  },
   turnsWentBy(was, next) {
     if (!was || !next || was.matchId !== next.matchId || !was.state || !next.state) return null;
     const from = was.state.turn, to = next.state.turn;
@@ -717,7 +726,7 @@ globalThis.CrankBoard = Object.seal({
       wentTimer = setTimeout(() => {if (wentBy === went) {wentBy = null; draw();}}, WENT_MS);
     } else if (wentBy && (next.matchId !== (was && was.matchId) || next.state.turn !== wentBy.now)) wentBy = null;
     listen(was, next);
-    motionFor = was && was.matchId === next.matchId && next.revision > was.revision ? next.revision : null;
+    motionFor = globalThis.CrankBoard.movedOn(was, next) ? next.revision : null;
     if (was && was.matchId === next.matchId && was.state.turnPlayerId !== next.state.turnPlayerId) turnLit = performance.now();
     if (motionFor !== null && attached) callouts(calloutsFor(was, next));
     plays(was, next);

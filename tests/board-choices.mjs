@@ -160,6 +160,7 @@ const send = (v, payload) => serial(() => object.webSocketMessage(node, JSON.str
 async function playUntil(at, view, act, ready) {
   for (let i = 0; i < 3000 && view() && view().status !== "finished" && !ready(view()); i += 1) {
     const v = view(), d = v.decision;
+    if (!d && v.continuing) {await serial(() => at.alarm()); continue;}
     if (!d) {await serial(async () => at.broadcast()); if (view() === v) break; continue;}
     let indices;
     if (d.kind === "priority") {
