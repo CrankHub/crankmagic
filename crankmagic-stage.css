@@ -336,7 +336,28 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 #matrix-v2 .cm-board .cm-mat.is-hand-drop-no{outline:3px dashed #e07a72;outline-offset:-3px}
 #matrix-v2 .cm-board .is-hand-drop-row{background:#a8dfbf33;outline:2px solid #a8dfbf;outline-offset:-2px}
 .cm-stage-fan .cm-bcard[data-card],.cm-board-hand-cards .cm-bcard[data-card]{touch-action:manipulation}
-.cm-bcard[data-arrange-card]{cursor:grab}.cm-bcard[data-arrange-card]:active{cursor:grabbing}.cm-bcard.cm-card-drop{outline:3px solid #a8dfbf;outline-offset:2px}
+.cm-bcard[data-arrange-card],.cm-attached>.cm-bcard,.cm-stage-fan .cm-bcard[data-card]{cursor:grab}.cm-bcard[data-arrange-card]:active{cursor:grabbing}
+/* ROB-689: while a card is held, what it can target is ringed and what it would act on is filled; a bar shows its place in a row or the hand; a dashed card shows where it would stand. */
+.cm-hand-ghost-tag[hidden]{display:none}
+.cm-hand-ghost:is([data-landing=target],[data-landing=attack],[data-landing=block],[data-landing=spot],[data-landing=row],[data-landing=hand])>:not(.cm-hand-ghost-tag){opacity:.55}
+.cm-hand-ghost:is([data-landing=target],[data-landing=attack],[data-landing=block],[data-landing=spot],[data-landing=row],[data-landing=hand]){background:#1c222780}
+.cm-bcard[data-arrange-card]{touch-action:manipulation}
+#matrix-v2 .cm-board .cm-bcard.is-drop-target{outline:3px dashed #a8dfbf;outline-offset:2px}
+#matrix-v2 .cm-board .is-drop-on{outline:4px solid #a8dfbf;outline-offset:2px;filter:brightness(1.15)}
+#matrix-v2 .cm-board .is-drop-before{box-shadow:-6px 0 0 #a8dfbf}
+#matrix-v2 .cm-board .is-drop-after{box-shadow:6px 0 0 #a8dfbf}
+#matrix-v2 .cm-board .cm-stage-fan-slot:is(.is-drop-before,.is-drop-after),#matrix-v2 .cm-board .cm-hand-slot:is(.is-drop-before,.is-drop-after){box-shadow:none}
+#matrix-v2 .cm-board .cm-stage-fan-slot.is-drop-before .cm-bcard,#matrix-v2 .cm-board .cm-hand-slot.is-drop-before .cm-bcard{box-shadow:-6px 0 0 #a8dfbf}
+#matrix-v2 .cm-board .cm-stage-fan-slot.is-drop-after .cm-bcard,#matrix-v2 .cm-board .cm-hand-slot.is-drop-after .cm-bcard{box-shadow:6px 0 0 #a8dfbf}
+/* A card that stands where the player put it: its middle at --fx, --fy of the battlefield, kept whole inside it. The layer covers the battlefield's cell and lets every press through but the cards'. */
+#matrix-v2 .cm-board .cm-board-placed[data-card-section]{grid-column:1;grid-row:1;position:relative;display:block;width:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;z-index:6}
+#matrix-v2 .cm-board .cm-board-placed>*{pointer-events:auto}
+#matrix-v2 .cm-board .cm-board-placed>.cm-placed,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{position:absolute;left:clamp(0px,calc(var(--fx)*100% - var(--bc)/2),calc(100% - var(--bc)));top:clamp(0px,calc(var(--fy)*100% - var(--bc)*var(--card-tall)/2),calc(100% - var(--bc)*var(--card-tall)));line-height:0}
+#matrix-v2 .cm-board .cm-board-placed>:is(.cm-placed,.cm-placed-reset):is(:hover,:focus-within){z-index:9;position:absolute}
+#matrix-v2 .cm-board .cm-placed>.cm-bcard,#matrix-v2 .cm-board .cm-placed>.cm-card-slot>.cm-bcard{margin:0}
+#matrix-v2 .cm-board .cm-placed .cm-bcard.is-tapped{transform:rotate(30deg)}
+#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{grid-column:1 / 2;grid-row:1 / 2;z-index:7;width:var(--bc);height:calc(var(--bc)*var(--card-tall));box-sizing:border-box;border:3px dashed #a8dfbf;border-radius:6px;background:#a8dfbf33;pointer-events:none}
+#matrix-v2 .cm-board .cm-board-placed>.cm-placed-reset{position:absolute;right:4px;bottom:4px;width:28px;height:28px;padding:0;border:1px solid var(--color-line-strong);border-radius:6px;background:var(--color-panel);color:var(--color-ink);font:700 17px/1 var(--font-body);cursor:pointer}
 
 .cm-stack-list{max-height:calc(var(--module-card-w)*1.4 + 24px);overflow-y:auto;scrollbar-width:thin}
 
@@ -677,7 +698,7 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 #matrix-v2 .cm-board .cm-stage-region :is(.cm-board-group,.cm-board-lands){overflow:hidden}
 #matrix-v2 .cm-board .cm-stage-region .cm-board-group{overflow:visible}
 #matrix-v2 .cm-board .cm-stage-region .cm-mat-grid{grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)}
-#matrix-v2 .cm-board .cm-mat:is([data-fit="table"],[data-fit="focus"]) .cm-mat-grid{grid-template-rows:var(--pile-row) minmax(0,1fr) calc(var(--pile-row) + var(--land-turn,0px) + clamp(10px,calc(var(--bc)*.3),28px)) auto}
+#matrix-v2 .cm-board .cm-mat[data-fit="focus"] .cm-mat-grid{grid-template-rows:var(--pile-row) minmax(0,1fr) calc(var(--pile-row) + var(--land-turn,0px) + clamp(10px,calc(var(--bc)*.3),28px)) auto}
 /* Sparse phone boards leave room for both partners; crowded zones keep their own bounded scroll. */
 #matrix-v2 .cm-phone-battlefield .cm-board-field{height:auto;max-height:clamp(calc(var(--bc)*var(--card-row) + 20px),25dvh,220px);min-height:calc(var(--bc)*var(--card-row) + 20px)}   /* a row of turned cards and its air: 130px while a card was whole, 101px cut (ROB-674) */
 #matrix-v2 .cm-phone-battlefield .cm-board-lands{height:auto;max-height:clamp(calc(var(--bc)*var(--card-row) + 10px),22dvh,180px);min-height:calc(var(--bc)*var(--card-row) + 10px)}
@@ -840,7 +861,7 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-drawer{transition:none}
 #matrix-v2 .cm-board[data-phone] .cm-phone-battlefield .cm-mat-grid{overflow:visible;overscroll-behavior:auto}
 #matrix-v2 .cm-board .cm-board-field{min-height:calc(var(--bc)*var(--card-tall) + 100px*var(--hud-scale,1))}
 #matrix-v2 .cm-board .cm-board-lands{min-height:calc(var(--bc)*var(--card-row) + 48px*var(--hud-scale,1))}
-#matrix-v2 .cm-board .cm-mat:is([data-fit="table"],[data-fit="focus"]) .cm-mat-grid,
+#matrix-v2 .cm-board .cm-mat[data-fit="focus"] .cm-mat-grid,
 #matrix-v2 .cm-board .cm-stage-region .cm-mat-grid{grid-template-rows:minmax(calc(var(--bc)*var(--card-tall) + 100px*var(--hud-scale,1)),auto) 0px minmax(calc(var(--bc)*var(--card-row) + 48px*var(--hud-scale,1)),auto) auto}
 
 /* r4 decisions: the spell, task, pick, consequence and one binding action. */
@@ -1029,7 +1050,6 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-seat--stack.is-turn{box-shadow:inset 3px 0 var(--color-accent)}
 #matrix-v2 .cm-board .cm-board-stage{top:calc(8px + var(--seats-strip-h,0px))}
 #matrix-v2 .cm-board .cm-seat-resources{font-size:calc(15px*var(--hud-scale,1));white-space:normal}
-#matrix-v2 .cm-board .cm-board-table{--pie:calc(180px*var(--hud-scale,1))}
 #matrix-v2 .cm-board .cm-board-pie-life{display:grid;justify-items:center;gap:3px;font-size:calc(24px*var(--hud-scale,1));max-width:46%;text-align:center}
 #matrix-v2 .cm-board .cm-board-pie-life small{font-size:calc(15px*var(--hud-scale,1));font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #matrix-v2 .cm-board .cm-board-pie-life.is-active{filter:drop-shadow(0 0 5px var(--color-accent))}
@@ -1058,20 +1078,12 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-top .v-button{font-size:calc(15px*var(--hud-scale,1))!important;height:auto;white-space:normal}
 #matrix-v2 .cm-board .cm-other-seats>header,#matrix-v2 .cm-board .cm-other-seats>header :is(b,.v-button),#matrix-v2 .cm-board .cm-stage-handle>span{font-size:calc(15px*var(--hud-scale,1))}
 /* The dial is in the row gap; it never covers a card's pixels or pointer target. */
-#matrix-v2 .cm-board .cm-board-table{row-gap:calc(var(--pie) + 16px);overflow:auto;overscroll-behavior:contain}
-#matrix-v2 .cm-board .cm-board-table[data-seats="2"]{column-gap:calc(var(--pie) + 16px)}
 #matrix-v2 .cm-board .cm-board-pie{pointer-events:none}
 #matrix-v2 .cm-board .cm-board-pie .cm-board-center{pointer-events:auto}
-#matrix-v2 .cm-board[data-hud-large] .cm-board-table{grid-template-rows:repeat(2,var(--hud-row-h));align-content:start}
-#matrix-v2 .cm-board[data-hud-large] .cm-board-table[data-seats="2"]{grid-template-rows:var(--hud-row-h)}
-#matrix-v2 .cm-board[data-hud-large] .cm-board-table[data-seats="2"] .cm-board-slot{height:var(--hud-row-h)}
 
 /* A compact center retains the original Table allocation; large HUD rows scroll as a whole. */
-#matrix-v2 .cm-board .cm-board-table{--pie:calc(130px*var(--hud-scale,1));row-gap:22px}
-#matrix-v2 .cm-board .cm-board-table[data-seats="2"]{column-gap:22px}
 #matrix-v2 .cm-board .cm-board-pie .cm-board-center{width:calc(24px*var(--hud-scale,1));height:calc(24px*var(--hud-scale,1))}
 #matrix-v2 .cm-board .cm-board-pie-priority{top:calc(50% + 18px*var(--hud-scale,1))}
-#matrix-v2 .cm-board .cm-board-table[data-seats="2"] .cm-board-pie-priority{top:105%}
 #matrix-v2 .cm-board .cm-zone-divider{z-index:10;pointer-events:auto}
 
 #matrix-v2 .cm-board .cm-mat-grid{overflow-anchor:none}
@@ -1092,23 +1104,17 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-board-band h3 .v-button{min-height:32px;height:32px;font-size:15px}
 
 /* The center dial uses a column gutter, retaining the normal board rows. */
-#matrix-v2 .cm-board .cm-board-table{--pie:calc(144px*var(--hud-scale,1));column-gap:calc(var(--pie) + 8px)}
-#matrix-v2 .cm-board .cm-board-table[data-seats="2"]{column-gap:calc(var(--pie) + 8px)}
 #matrix-v2 .cm-board .cm-board-pie-life{width:42%;gap:calc(2px*var(--hud-scale,1));line-height:1}
 #matrix-v2 .cm-board .cm-board-pie-life>b,#matrix-v2 .cm-board .cm-board-pie-life small{line-height:1;padding:0 calc(3px*var(--hud-scale,1))}
 #matrix-v2 .cm-board .cm-board-pie .cm-board-center{top:41.5%;width:calc(32px*var(--hud-scale,1));height:calc(32px*var(--hud-scale,1))}
-#matrix-v2 .cm-board .cm-board-pie-priority,#matrix-v2 .cm-board .cm-board-table[data-seats="2"] .cm-board-pie-priority{top:54%;padding:0 4px;line-height:1.1}
+#matrix-v2 .cm-board .cm-board-pie-priority{top:54%;padding:0 4px;line-height:1.1}
 #matrix-v2 .cm-board .cm-board-tabletop{padding-top:60px}
 #matrix-v2 .cm-board .cm-other-seats>header{min-height:48px;padding-right:216px;box-sizing:border-box}
-#matrix-v2 .cm-board .cm-board-table[data-seats="3"] .cm-board-slot[data-area="c"] .cm-board-field{padding-top:calc(var(--pie)/2 + 6px)}
 
 #matrix-v2 .cm-board .cm-board-tabletop{padding-left:56px;padding-right:56px}
 
 /* Captions are in flow: reserve real card rows instead of clipping Lands to a strip. */
 #matrix-v2 .cm-board .cm-board-field,#matrix-v2 .cm-board .cm-board-lands{padding-bottom:4px}
-#matrix-v2 .cm-board .cm-board-table,#matrix-v2 .cm-board[data-hud-large] .cm-board-table{grid-template-rows:var(--table-top-h) var(--table-bot-h)}
-#matrix-v2 .cm-board .cm-board-table[data-seats="2"],#matrix-v2 .cm-board[data-hud-large] .cm-board-table[data-seats="2"]{grid-template-rows:var(--table-top-h)}
-#matrix-v2 .cm-board .cm-board-table[data-seats="2"] .cm-board-slot,#matrix-v2 .cm-board[data-hud-large] .cm-board-table[data-seats="2"] .cm-board-slot{height:var(--table-top-h)}
 #matrix-v2 .cm-board .cm-mat .cm-board-chip{grid-row:4;align-self:start}
 #matrix-v2 .cm-board .cm-phone-battlefield .cm-board-pile{grid-row:5}
 
@@ -1139,7 +1145,6 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 
 /* Keep the existing art scale, with only the minimum needed to contain the actual scaled
    public badge. The same --bc drives pile columns and measured usable zone rows. */
-#matrix-v2 .cm-board .cm-mat[data-fit=table]{--table-card-base:clamp(30px,var(--row-w,var(--board-w,620px))*.074,60px);--bc:max(calc(var(--table-card-base)*var(--board-scale,1)),calc(var(--caption-card-min,0px) + var(--table-card-base)*(var(--board-scale,1) - var(--board-scale-min,.6))*var(--table-card-growth,1)))}
 #matrix-v2 .cm-board .cm-mat[data-fit=focus]{--bc:max(calc(clamp(92px,var(--mat-w,1060px)*.078,136px)*var(--board-scale,1)),var(--caption-card-min,0px))}
 #matrix-v2 .cm-board .cm-mat[data-fit=full]{--bc:max(calc(clamp(64px,var(--full-w,1200px)*.075,112px)*var(--board-scale,1)),var(--caption-card-min,0px))}
 #matrix-v2 .cm-board .cm-mat[data-fit=opp]{--bc:max(min(calc(clamp(28px,var(--opp-w,400px)*.11,48px)*var(--board-scale,1)),var(--opp-bc-max,48px)),var(--caption-card-min,0px))}
@@ -1189,6 +1194,10 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-life{display:flex;gap:6px;min-width:0;white-space:nowrap}
 #matrix-v2 .cm-board .cm-stage-life>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #matrix-v2 .cm-board .cm-stage-life>b{flex:none}
+/* While one mat is maximized a row is a button that shows that player's mat (ROB-675): the same line, pressable, the mat shown underlined. */
+#matrix-v2 .cm-board button.cm-stage-life{width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;pointer-events:auto}   /* the turn box lets the pointer through to the table; its controls take it */
+#matrix-v2 .cm-board button.cm-stage-life[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+#matrix-v2 .cm-board button.cm-stage-life:focus-visible{outline:2px solid var(--v-accent);outline-offset:1px}
 
 /* CAMERA (Rob, 2026-10-26). The sliders are bare ranges, not fields: the general input rule's 10px 12px padding and 42px
    height kept each thumb short of both ends. Each slider row is 25% closer to the next than it was (49px to 37px). */
@@ -1209,6 +1218,24 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-corner{position:absolute;z-index:4;width:22px;height:22px;margin:-11px 0 0 -11px;background:none;border:0;box-shadow:none;touch-action:none}
 #matrix-v2 .cm-board .cm-stage-corner:is([data-corner="0"],[data-corner="2"]){cursor:nwse-resize}
 #matrix-v2 .cm-board .cm-stage-corner:is([data-corner="1"],[data-corner="3"]){cursor:nesw-resize}
+/* FOCUS'S MAT BY ITS EDGES (ROB-675): eight handles over the selected mat's border, four corners and four sides, placed by the board (placeMatControls). Each shows a
+   short mark so it can be found, brighter under the pointer. While anything else is pressed (a card carried, the table moved) they stand aside, so a card let go at the
+   mat's edge lands on the mat. */
+#matrix-v2 .cm-board .cm-mat-handle{position:absolute;z-index:4;background:none;border:0;touch-action:none}
+#matrix-v2 .cm-board .cm-mat-handle:is([data-edge=n],[data-edge=s]){cursor:ns-resize}
+#matrix-v2 .cm-board .cm-mat-handle:is([data-edge=e],[data-edge=w]){cursor:ew-resize}
+#matrix-v2 .cm-board .cm-mat-handle:is([data-edge=nw],[data-edge=se]){cursor:nwse-resize}
+#matrix-v2 .cm-board .cm-mat-handle:is([data-edge=ne],[data-edge=sw]){cursor:nesw-resize}
+#matrix-v2 .cm-board .cm-mat-handle::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:4px;margin:-2px 0 0 -18px;border-radius:2px;background:#eef4ea;opacity:.5}
+#matrix-v2 .cm-board .cm-mat-handle:is([data-edge=e],[data-edge=w])::after{width:4px;height:36px;margin:-18px 0 0 -2px}
+#matrix-v2 .cm-board .cm-mat-handle:is([data-edge=nw],[data-edge=ne],[data-edge=se],[data-edge=sw])::after{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%}
+#matrix-v2 .cm-board .cm-mat-handle:hover::after,#matrix-v2 .cm-board .cm-stage-region.is-resizing .cm-mat-handle::after{background:var(--color-aether,#4aa8ff);opacity:1}
+body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
+/* MAXIMIZE (ROB-675): one small button at the selected mat's top right, on the line of its name in Focus and just over its far edge in 3D; lit while it is on. */
+#matrix-v2 .cm-board .cm-mat-max{position:absolute;z-index:5;display:grid;place-items:center;width:26px;height:24px;padding:0;border:1px solid #4a7770;border-radius:6px;background:#0a1d20e6;color:#e4efe6;cursor:pointer}   /* the stage's ground is dark in every theme, so this does not follow the theme (as .cm-stage-max) */
+#matrix-v2 .cm-board .cm-mat-max:hover{background:#142e32}
+#matrix-v2 .cm-board .cm-mat-max.is-on{background:var(--color-aether,#4aa8ff);border-color:var(--color-aether,#4aa8ff);color:#06161a}
+#matrix-v2 .cm-board .cm-mat-max:focus-visible{outline:2px solid var(--color-aether,#4aa8ff);outline-offset:2px}
 /* THE HOVER CARD IS FOR READING (Rob, 2026-10-26): no power/toughness badge over its text; the card on the table keeps it. */
 #cm-board .cm-board-peek .cm-bcard-pt{display:none}
 /* The life list: the turn's seat in bold after a small turn symbol, in aether (whose turn it is, as on the portraits). */
@@ -1344,11 +1371,11 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-top .cm-board-ribbon .is-now{padding-top:5px;padding-bottom:5px}
 /* Card size by Alt + drag: the pointer is the size's while it is dragged. */
 .cm-board[data-cardsize] *{cursor:ns-resize!important}
-/* Contrast repairs (a11y-board): what is written on a mat stands on its own scrim; a card with no picture yet prints its name on a light chip; Camera's size sliders sit on the panel, not on a dark pill; in Table and Focus the drawer's tab no longer covers the first card (the content starts after it). */
+/* Contrast repairs (a11y-board): what is written on a mat stands on its own scrim; a card with no picture yet prints its name on a light chip; Camera's size sliders sit on the panel, not on a dark pill; in Focus the drawer's tab no longer covers the first card (the content starts after it). */
 #matrix-v2 .cm-board .cm-full-corner .cm-seat-header{background:var(--mat-scrim);color:var(--mat-ink);border-radius:var(--radius-control);padding:0 8px}
 #matrix-v2 .cm-board .cm-mat .cm-board-cards>.cm-bcard .cm-bcard-name{background:#f6f1e4;color:#1f1c18;border-radius:2px;padding:1px 4px}
 #matrix-v2 .cm-board .cm-stage-camera .cm-board-scale{background:transparent;border:0}
-#matrix-v2 .cm-board:is([data-view=focus],[data-view=table])[data-shell="shared"]:has(>.cm-stage-rail.is-open){--play-left:calc(var(--stage-left-width) + 40px)}
+#matrix-v2 .cm-board[data-view=focus][data-shell="shared"]:has(>.cm-stage-rail.is-open){--play-left:calc(var(--stage-left-width) + 40px)}
 #matrix-v2 .cm-board .cm-board-pie-priority{padding:3px 4px;margin-top:-6px}   /* the scrim reaches the descenders of its words, and stands clear of the dial below it */
 #matrix-v2 .cm-board .cm-mat .cm-board-cards>.cm-bcard.is-tapped .cm-bcard-name{right:34%}   /* a tapped card's neighbor lies over its right side: the name wraps clear of it */
 #matrix-v2 .cm-board .cm-board-pie-life small{padding:3px 5px;line-height:1.2}   /* the scrim reaches the descender of "Maya" */
@@ -1723,6 +1750,24 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
   #matrix-v2 .cm-lb-grid .cm-table-center{position:relative;left:auto;top:auto;transform:none;width:auto;order:-1;margin:0}
 }
 
+/* IN FULL SCREEN IT IS THE GAME, NOT THE WEBSITE (ROB-696; Rob, 2026-12-24: "In full screen mode, it's all about the game, not the website").
+   `display-mode: fullscreen` is the browser's own full screen (F11) and a page's alike. A table's page, its lobby and its board, then has no
+   rail, no legal footer and no page margins; every other page keeps the website, and leaving full screen brings it all back.
+   The account menu is not in the rail (crankmagic-app.js moves it out at the start), so the board's own profile button still opens it. */
+/* The board covers the website in any window, so the page under it never scrolls: its scrollbar kept the board 15px short of the screen's right edge. */
+html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
+@media (display-mode:fullscreen){
+  #matrix-v2:has(>.cm-layout>#cm-main>:is(#cm-board,.cm-lb)) :is(.cm-skip,.cm-sidebar,.cm-legal){display:none}
+  #matrix-v2 .cm-layout:has(>#cm-main>:is(#cm-board,.cm-lb)){grid-template-columns:minmax(0,1fr)}
+  /* The lobby's table takes the height the screen leaves it, and follows it; under 560px it stops shrinking, so a seat's controls stay whole. */
+  #matrix-v2 #cm-main:has(>.cm-lb){display:flex;flex-direction:column;min-height:100dvh;padding:16px 20px}
+  #matrix-v2 #cm-main>.cm-lb{flex:1}
+}
+@media (display-mode:fullscreen) and (min-width:901px){
+  #matrix-v2 #cm-main>.cm-lb>.cm-lb-frame{flex:1 0 560px;height:auto}
+  #matrix-v2 #cm-main>.cm-lb .cm-lb-grid{position:absolute;inset:12px;height:auto}
+}
+
 /* THE LOBBY'S TOUR (Rob, 2026-10-28): a card, the page dimmed round the control it names, that control ringed. */
 #matrix-v2 .cm-tour-block{position:fixed;inset:0;z-index:49}
 #matrix-v2 .cm-tour-dim{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.5);pointer-events:none}
@@ -1810,14 +1855,10 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 .cm-stage-slot{position:absolute;z-index:1;min-width:0;min-height:0}
 .cm-stage-slot>*{zoom:var(--mat-zoom,1)}
 .cm-stage-slot>.cm-mat{width:100%;height:100%}
-#matrix-v2 .cm-stage-region>.cm-board-table.cm-stage-flat{position:absolute;inset:0;display:block;padding:0;margin:0;gap:0;isolation:isolate;pointer-events:none}
-.cm-stage-flat>*{pointer-events:auto}
-.cm-stage-flat>.cm-board-fan{pointer-events:none}
 
 /* THE FLAT STAGE'S BOARDS (Rob, 2026-10-28; the Focus board, as he asked it): the four piles are the size of a playing card -- Command and Exile at the top, Library and Graveyard at
    the foot -- with the History between them, not a pane along the bottom; and no board's cards are larger than its height can hold. */
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table]{--bc:min(var(--bc-cap,60px),max(calc(clamp(30px,var(--row-w,620px)*.074,60px)*var(--board-scale,1)),calc(var(--caption-card-min,0px) + clamp(30px,var(--row-w,620px)*.074,60px)*(var(--board-scale,1) - var(--board-scale-min,.6))*var(--table-card-growth,1))))}   /* above the size its marks need, a card still grows with Camera's Cards (as the rule for a board off the stage, above): cut short, a card is no longer held under that size by the board's height (ROB-674) */
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]{--bc:min(var(--bc-cap,136px),max(calc(clamp(60px,var(--mat-w,1060px)*.078,136px)*var(--board-scale,1)),var(--caption-card-min,0px)))}
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]{--bc:min(var(--bc-cap,136px),max(calc(clamp(60px,var(--mat-fit-w,var(--mat-w,1060px))*.078,136px)*var(--board-scale,1)),var(--caption-card-min,0px)))}   /* --mat-fit-w: a mat drawn out of 16:9 (ROB-675) keeps the cards of the largest 16:9 inside it */
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]>.cm-mat-grid{grid-template-rows:var(--field-px) 8px var(--lands-px)}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-pile{grid-row:1 / -1;height:var(--pile-row)}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-pile:is([data-zone=command],[data-zone=exile]){align-self:start}
@@ -1826,19 +1867,12 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-band h3{font-size:clamp(11px,calc(var(--bc) * .22),15px);white-space:nowrap;gap:4px}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-band :is(ol,li){font-size:clamp(10px,calc(var(--bc) * .2),13px)}
 #matrix-v2 .cm-board .cm-tab-count.cm-tab-chat{background:var(--color-money,#2f8f6b)}
-/* A board on the flat Table is a 16:9 of its own size: its seat's facts take one line, not three, so the piles and the cards have the height. */
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table] .cm-mat-head{padding:3px 8px;gap:6px}
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table] .cm-mat-head .cm-seat-header{flex-wrap:nowrap;gap:6px;min-width:0}
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table] .cm-seat-commander,#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table] .cm-seat-state{display:none}
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table] .cm-seat-portrait{width:24px;height:24px;flex:none}
 #matrix-v2 .cm-board .cm-stage-slot[data-tight] .cm-mat :is(.cm-board-field,.cm-board-lands)>.cm-mat-label,#matrix-v2 .cm-board .cm-stage-slot[data-tight] .cm-mat .cm-board-group>h3{display:none}
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=table] .cm-seat-identity{flex:0 1 auto;min-width:0;padding-right:8px}
-#matrix-v2 .cm-board .cm-stage-slot[data-tight] .cm-mat[data-fit=table] .cm-seat-portrait{display:none}
 /* On a card this small the power/toughness and counts take less room, so they stay on it. */
 #matrix-v2 .cm-board .cm-stage-slot[data-tight] :is(.cm-bcard-pt,.cm-bcard-count){padding:0 2px;border-radius:3px}
 #matrix-v2 .cm-board .cm-stage-slot[data-tight] .cm-bcard-tax{top:2px;padding:0 3px}
 #matrix-v2 .cm-board .cm-stage-slot[data-tight] .cm-bcard-name{display:none}   /* at this size its letters are a smear, and the badge stands where they were: the card is named by its label for a reader */
-/* THE QUICK ACTION TAB (Rob, 2026-10-28): the undo drawer under a card, holding Tap, Cast, Play and Undo, each once; the same in Table, Focus and 3D. */
+/* THE QUICK ACTION TAB (Rob, 2026-10-28): the undo drawer under a card, holding Tap, Cast, Play and Undo, each once; the same in Focus and 3D. */
 #matrix-v2 .cm-board .cm-quick-drawer{display:flex;align-items:center;justify-content:center;gap:6px;padding:2px 4px}
 #matrix-v2 .cm-board .cm-quick-do{flex:none;min-height:0;height:auto;padding:2px 5px;border:1px solid color-mix(in srgb,var(--mat-ink) 40%,transparent);border-radius:4px;background:rgb(0 0 0 / .5);color:var(--mat-ink);font:700 calc(15px*var(--hud-scale,1)/var(--mat-mag,1))/1.15 var(--font-body);cursor:pointer;white-space:nowrap}   /* 15px as drawn on the page: the board is drawn at --mat-mag of its size */
 #matrix-v2 .cm-board .cm-quick-do:hover,#matrix-v2 .cm-board .cm-quick-do:focus-visible{background:var(--color-aether,#4aa8ff);color:#06161a}
@@ -1853,22 +1887,18 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 .cm-stage-fan[hidden]{display:none}
 .cm-stage-hand-label{pointer-events:auto;cursor:pointer;border:0;font-family:inherit}
 .cm-stage-hand.is-hidden{overflow:visible}
-#matrix-v2 .cm-board .cm-stage-max{height:22px;margin-left:4px;padding:0 8px;border:1px solid #4a7770;border-radius:6px;background:#0a1d20e6;color:#e4efe6;font:700 11px/1 var(--font-body);letter-spacing:.04em;cursor:pointer}
-#matrix-v2 .cm-board .cm-stage-max:hover{background:#142e32}
-#matrix-v2 .cm-board .cm-stage-max.is-on{background:var(--color-aether,#4aa8ff);border-color:var(--color-aether,#4aa8ff);color:#06161a}
 .cm-stage-hand.is-hidden .cm-stage-hand-label{top:auto;bottom:0}
 /* A pile's count never reads under 10px, however small its card (the boards fit the window). */
 /* On a small card the quick action tab is as short as its words allow, so a press in the middle of the card still reaches the card; its focus ring and the hand tab's are not clipped. */
 #matrix-v2 .cm-board .cm-stage-slot .cm-quick-drawer{min-height:0;padding:0 2px;gap:3px}
 #matrix-v2 .cm-board .cm-stage-slot .cm-quick-do{padding:0 4px;border-radius:3px;font-size:calc(15px*var(--hud-scale,1)/var(--mat-mag,1));line-height:1.2}
 .cm-stage-hand-label:focus-visible{clip-path:none;border-radius:6px 6px 0 0;outline:0;box-shadow:0 0 0 1px #0b1213,0 0 0 3px var(--focus-halo,#fff),0 0 0 6px var(--v-accent,#4aa8ff)}   /* the card's own two-tone ring, which a trapezoid's clip-path would cut off */
-#matrix-v2 .cm-board .cm-stage-max{font-size:calc(15px*var(--hud-scale,1));height:auto;padding:2px 8px;line-height:1.2}
 /* THE LOBBY'S BUTTONS (Rob, 2026-10-28): Start (and Cancel, once it counts down) takes the full-width place End game had, under the "n to Ready Up" box, which now runs the panel's whole width; End game is at the top right, beside Leave lobby. */
 #matrix-v2 .cm-lb-grid .cm-table-action-row .v-button{flex:1 1 auto;width:100%}
 #matrix-v2 .cm-pl-head .cm-lb-end-top{height:40px;padding:0 16px;margin-left:auto;font-size:14px}
 #matrix-v2 .cm-pl-head .cm-lb-end-top + .cm-lb-leave{margin-left:16px}
 
-/* THE PILES ARE THE SHAPE OF A CARD (Rob, 2026-10-28: "The commander, exile, graveyard and library squares on the mat should be the aspect ratio of the card"): on the flat Table and Focus a pile's frame is one card, 5:7, its top card filling it, its count (and name, where they fit) along the foot of it. Command and Exile stand at the top right of the mat, Library and Graveyard at the bottom right, whatever the divider does. */
+/* THE PILES ARE THE SHAPE OF A CARD (Rob, 2026-10-28: "The commander, exile, graveyard and library squares on the mat should be the aspect ratio of the card"): in Focus a pile's frame is one card, 5:7, its top card filling it, its count (and name, where they fit) along the foot of it. Command and Exile stand at the top right of the mat, Library and Graveyard at the bottom right, whatever the divider does. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit]>.cm-mat-grid{--pile-row:calc(var(--bc) * 7 / 5);grid-template-columns:minmax(0,1fr) var(--bc) var(--bc)}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit] .cm-board-pile{position:relative;display:block;grid-row:1 / -1;width:var(--bc);height:var(--pile-row);padding:0;border-radius:calc(var(--bc) * .07);overflow:hidden}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit] .cm-board-pile:is([data-zone=command],[data-zone=exile]){align-self:start}
@@ -1877,6 +1907,14 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit] .cm-board-pile>.cm-board-partners>:is(.cm-bcard,.cm-card-slot){position:absolute;left:0;top:0;margin:0}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit] .cm-board-pile>.cm-board-partners>:is(.cm-bcard,.cm-card-slot)+:is(.cm-bcard,.cm-card-slot){left:22%;top:30%;z-index:2}   /* the second partner over the first like a small pile, inside the one frame */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit] .cm-board-pile figcaption{position:absolute;left:0;right:0;bottom:0;z-index:3;width:auto;padding:0 2px;background:#091b1dd9;pointer-events:none}
+/* THE DIVIDER BESIDE THE PILES AND HISTORY (ROB-675): Focus's two pile columns are as wide as the board says (--side-col; a card each where nothing is kept), the piles a
+   card wide in their middles, and the History spans them. The grip lies on the columns' left edge, the mat's whole height, over the cards as the lands divider is. */
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]>.cm-mat-grid{grid-template-columns:minmax(0,1fr) var(--side-col,var(--bc)) var(--side-col,var(--bc))}
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-pile{justify-self:center}
+#matrix-v2 .cm-board .cm-side-divider{grid-column:2;grid-row:1 / -1;justify-self:start;position:relative;display:block;width:8px;margin-left:calc(-4px - var(--side-gap,6px) / 2);z-index:10;pointer-events:auto}
+#matrix-v2 .cm-board .cm-side-divider>.cm-board-grip{display:block;position:absolute;inset:0;width:8px;height:100%;cursor:col-resize;background:none;border:0;margin:0;padding:0}
+#matrix-v2 .cm-board .cm-side-divider>.cm-board-grip::before{left:3px;right:auto;top:0;bottom:0;width:1px;height:auto;transform:none;border-radius:0;background:var(--color-line-strong)}
+#matrix-v2 .cm-board .cm-side-divider>.cm-board-grip:is(:hover,:focus-visible)::before,.cm-dragging #matrix-v2 .cm-board .cm-side-divider>.cm-board-grip::before{left:2px;width:4px;border-radius:2px;background:var(--v-accent)}
 
 /* THE LAYERS, bottom to top (Rob, 2026-10-28: "cards shouldn't cut off at the edge of the mat ... background > table > mat > cards > card HUD > game HUD"): the mat, its grid and its zones clip nothing, so a card lies over the edge of its zone and of the mat as it would on a table (a tapped one's turned corners too); the card's own HUD -- power and toughness, counts, the quick tab -- stands over the cards beside it, and the game's HUD (drawers, header, pop-ups) over all. A row or zone clips only while its cards really outgrow it and it scrolls them (is-scrolling, is-scrolling-rows, is-scrolling-zone). */
 #matrix-v2 .cm-board .cm-stage-region :is(.cm-stage-front,.cm-stage-mini,.cm-mat,.cm-mat-grid):not(.cm-phone-battlefield *,[data-fit=phone],[data-fit=phone] *){overflow:visible}
@@ -1888,7 +1926,7 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 /* A rear board in Focus is a whole mat in its own 16:9: its two rows share its height, so nothing of it is cut off. */
 #matrix-v2 .cm-board .cm-flat-rear .cm-stage-mini .cm-mat[data-fit]>.cm-mat-grid{grid-template-rows:minmax(0,1fr) 8px minmax(0,1fr);min-height:0}
 #matrix-v2 .cm-board .cm-flat-rear .cm-board-empty{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* read, not seen: a thumbnail has no room for it */
-/* The 3D view's far boards are drawn on the table's plane, small and behind: they keep their edge (the near board and Table and Focus lay their cards over theirs). */
+/* The 3D view's far boards are drawn on the table's plane, small and behind: they keep their edge (the near board and Focus lay their cards over theirs). */
 #matrix-v2 .cm-board .cm-stage-region .cm-stage-rear:not(.cm-flat-rear) .cm-stage-mini{overflow:hidden}
 /* LEGIBLE OR ABSENT (Rob, 2026-10-29): a card under 30px wide on the page has no room for a badge at the text floor (15px), so its power/toughness, counts, tax and marks stand down -- the card's label still says them, and Focus, 3D, Max and the zoom pop-up show them. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-stage-rear)[data-tiny] :is(.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax){display:none}
@@ -1906,7 +1944,7 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-mat[data-fit] .cm-board-pile:focus-within{overflow:visible;z-index:6}
 /* The land stack's count is legible on any mat: on a scrim, as the piles' counts are. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-land-count{background:#091b1dd9;border-radius:3px;padding:0 3px}
-/* On Table and Focus the quick tab hangs under its card (Rob: "under each of the user's mat cards"), over the table, never over the card it belongs to. */
+/* In Focus the quick tab hangs under its card (Rob: "under each of the user's mat cards"), over the table, never over the card it belongs to. */
 #matrix-v2 .cm-board .cm-stage-slot .cm-card-slot>.cm-undo-drawer{bottom:auto;top:100%}
 /* A pile's count is said once, on its caption: the card's own count (a library's back) stands down, so two numbers never lie one over the other. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-board-pile .cm-bcard-count{display:none}
@@ -2164,6 +2202,15 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 .cm-stage-region[data-land]{--land-haze:rgb(168 196 189);--mat-scrim:rgb(0 0 0 / .9);background:var(--land-haze)}
 #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-front>.cm-mat,
 #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-mini>.cm-mat{background:rgb(8 22 12 / .22)!important;outline:1.5px solid rgb(255 255 255 / .28);outline-offset:-1px;border-radius:18px}
+/* THE LAND AS A STILL (ROB-682): where the browser draws without a graphics card the landscape is a picture of the same
+   land from straight overhead, laid on the boards' plane by one matrix (crankmagic-stage.js, picture and place) and kept
+   at its own pixels. The page behind it is the picture's flat green, not the haze: the land goes on past the picture's
+   edges. The haze is a band of its own over the picture, from the top of the stage down to where the far land clears. */
+.cm-stage-region[data-land][data-land-still]{background:var(--land-grass,var(--land-haze))}
+.cm-stage-ground{position:absolute;inset:0;overflow:hidden;overflow:clip;z-index:0;pointer-events:none}
+.cm-stage-still{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none;user-select:none;will-change:transform}
+.cm-stage-haze{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,var(--land-haze) var(--haze-full,0px),transparent var(--haze-none,0px))}
+.cm-stage-haze[hidden]{display:none}
 
 /* A CARD ON THE BATTLEFIELD ENDS UNDER ITS TYPE LINE (ROB-674; Rob, 2026-12-21: "when a card is on the mat, I want to cut
    off the card ... right below the card type row ... This should make all the cards about 30 to 40% less tall"). One
@@ -2182,6 +2229,15 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks{max-width:92%}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-pt{z-index:4}
+/* The count a card turns on (ROB-690): its devotion symbols, how many now and how many it needs; bright once it has them. Beside it, in small print, whether it is a creature now. */
+#matrix-v2 .cm-board .cm-bcard .cm-bcard-marks>.cm-bcard-mark.is-gauge{display:flex;align-items:center;gap:3px;width:max-content}
+#matrix-v2 .cm-board .cm-bcard-mark.is-gauge .cm-mana{display:inline-flex;flex:none}
+#matrix-v2 .cm-board .cm-bcard-mark.is-gauge .cm-mana :is(img,svg){position:static;display:block;width:12px;height:12px;margin:0}
+#matrix-v2 .cm-board .cm-bcard-mark:is(.is-gauge,.is-kind){background:var(--table-ink)}
+#matrix-v2 .cm-board :is(.cm-stage-rail,.cm-board-decision) .cm-bcard-mark:is(.is-gauge,.is-kind){display:none}   /* a thumbnail beside the card's own words has no room for them */
+#matrix-v2 .cm-board .cm-bcard-mark.is-gauge.is-met{outline:1px solid #a8dfbf}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-kind{font-weight:500;font-size:calc(11px*var(--hud-scale,1));line-height:1.05;white-space:normal;width:fit-content}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-gauge{font-size:calc(13px*var(--hud-scale,1))}
 
 /* STATIC WORDS ARE SAID, NOT SHOWN (ROB-674). What crankmagic-board.js marks read-not-seen inside the board stays unseen
    whatever its own rule gives it (a hand's "No cards in hand" has 50px of padding). The hand's tab is a chevron and the
