@@ -314,7 +314,7 @@ try {
   const link = page.locator(".cm-coach-msg.is-coach .cm-coach-chips a").last();
   await link.waitFor({timeout: 20000});
   eq(await link.getAttribute("href"), `/api/ai/login?to=${encodeURIComponent(`#table?id=${TABLE}`)}`, "signed out of the AI door: a link to sign in, which comes back to this table");
-  for (const mode of ["full", "table", "focus"]) {
+  for (const mode of ["full", "focus"]) {
     await page.locator('[data-action="board-camera"]').click();
     await page.locator(`[data-action="board-view"][data-view="${mode}"]`).click();
     /* A drawer keeps its scroll per view (crankmagic-board.js, drawerPositions), so after a view change the open Coach may be

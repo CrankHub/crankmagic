@@ -1,15 +1,8 @@
 # ROB-97: restore either duplicate or put Camera over the life dial.
 SUITES = ['tests/table-camera-layout.mjs', 'tests/table-board.mjs']
-# Since 74418ce0 Table has no row bar, and one function (gridSlots) draws it for any number of seats: each break puts
-# Camera's own Cards slider on the Table a second time, for the tables of its size alone.
-SLIDER = '<label>Cards <input type="range" min="70" max="${CAMERA_MAX}" value="${camera.cards}" data-stage-camera="cards" aria-label="Tabletop card size"></label>'
+# ROB-673: the two breaks that put Camera's Cards slider on the Table view's grid a second time ("four-seat Table restores its
+# duplicate slider", "two-seat Table restores its duplicate slider") went with the grid: gridSlots, the function they broke, is deleted.
 BREAKS = [
-    ('four-seat Table restores its duplicate slider', 'crankmagic-board.js',
-     '${active === null ? "" : fan(active)}${slots}</div>`;',
-     '${active === null ? "" : fan(active)}${slots}${ps.length > 2 ? `' + SLIDER + '` : ""}</div>`;'),
-    ('two-seat Table restores its duplicate slider', 'crankmagic-board.js',
-     '${active === null ? "" : fan(active)}${slots}</div>`;',
-     '${active === null ? "" : fan(active)}${slots}${ps.length === 2 ? `' + SLIDER + '` : ""}</div>`;'),
     ('Camera covers the life dial', 'crankmagic-stage.css',
      # ROB-695: Camera is a control in the header now and its sliders drop from it. The rule this break changed
      # (.cm-board[data-shell="shared"]>.cm-stage-camera) matches nothing on a desktop, so the break was missed. What the

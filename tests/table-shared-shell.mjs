@@ -1,6 +1,6 @@
 /* ROB-99: exercise the shared desktop shell through the recorded public fixture.
  * A missing Camera, duplicate header, unreachable control, or a drawer that moves the stage or hides a board must fail.
- * Table and Focus are the 3D view's HUD on a flat stage (Rob, 2026-10-28): the drawers are the TOP LAYER over a stage that is the window's whole
+ * Focus is the 3D view's HUD on a flat stage (Rob, 2026-10-28): the drawers are the TOP LAYER over a stage that is the window's whole
  * width, so opening either (Actions included) moves nothing, and the flat views keep their boards clear of where the drawers lie. Phone is recorded as the unchanged baseline for ROB-18.
  * GEOMETRY_REQUIRED=1 makes missing Chromium a failure; no live account is used.
  */
@@ -22,7 +22,7 @@ try {
   await page.locator('.cm-stage-region').waitFor();
   for(const width of [1280,1400,1024]) {
   await page.setViewportSize({width,height:720});
-  for(const view of ['full','table','focus']) {
+  for(const view of ['full','focus']) {
     if(!await page.locator('.cm-stage-camera [data-action=board-view]').count()) await page.locator('[data-action=board-camera]').click();
     await page.locator(`.cm-stage-camera [data-action=board-view][data-view=${view}]`).focus();
     await page.keyboard.press('Enter');
@@ -31,7 +31,7 @@ try {
     assert.equal(await page.locator('#cm-board > header').count(),1,'one shared header');
     assert.equal(await page.locator('.cm-stage-top [data-action=board-profile]').count(),1,'one profile control');
     await page.locator('[data-action=board-camera]').click();
-    assert.equal(await page.locator('.cm-stage-camera [data-action=board-view]').count(),3,'Camera offers every desktop view');
+    assert.equal(await page.locator('.cm-stage-camera [data-action=board-view]').count(),2,'Camera offers every desktop view: Focus and 3D (the Table view is gone, ROB-673)');
     assert.equal(await page.locator('[data-stage-camera=tilt]').count(),view==='full'?1:0,'Tilt only in Full');
     if(width===1280) await screenshot(page,view+'-camera');
     await page.locator('[data-action=board-camera]').click();

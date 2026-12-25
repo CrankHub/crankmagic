@@ -26,7 +26,7 @@ view.decision={sourceId:461,id:"choose-cost:461",kind:"choice",title:"Everflowin
   {index:0,label:"Access Tunnel",cardId:459},{index:1,label:"Island",cardId:469},{index:2,label:"Command Tower",cardId:502}]};
 for(const id of [459,469,502])view.state.players[view.seat].zones.Battlefield.cards.find(c=>c.cardId===id).tapped=false;
 try{
-  for(const mode of ["full","focus","table"]){
+  for(const mode of ["full","focus"]){
     const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce",serviceWorkers:"block"});
     await context.addInitScript(m=>{localStorage.setItem("cm-board-view",m);localStorage.setItem("crankmagic-audio-muted","true");},mode);
     const page=await context.newPage();if(stub)await stub(page);
@@ -68,5 +68,5 @@ try{
     eq(errors,[],`${mode}: no page errors`);
     await context.close();
   }
-  console.log(`board-hover-during-choice: ${checks} checks passed — required choices keep source inspection and offered-card previews available in 3D, Focus and Table.`);
+  console.log(`board-hover-during-choice: ${checks} checks passed — required choices keep source inspection and offered-card previews available in 3D and Focus.`);
 }finally{await close();}

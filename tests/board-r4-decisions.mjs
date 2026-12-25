@@ -27,7 +27,7 @@ const primary=page=>page.locator('#cm-board .v-button.primary:not([disabled]),#c
 const choose=(p,index)=>p.locator(`[data-action=board-flow-choice][data-indices~="${index}"]`).click();
 const confirm='[data-action=board-flow-confirm]';
 try{
- for(const [mode,width,skin] of [['table',1440,'sapphire-obsidian'],['focus',1440,'sapphire-obsidian-light'],['full',1440,'bronze-basalt'],['focus',390,'sapphire-obsidian']]){
+ for(const [mode,width,skin] of [['focus',1440,'sapphire-obsidian'],['focus',1440,'sapphire-obsidian-light'],['full',1440,'bronze-basalt'],['focus',390,'sapphire-obsidian']]){
   const {page,context,errors,sent,posts}=await open(mode,width,skin);
   eq(await page.locator('.cm-required-popup').count(),1,`${mode}: mandatory target question owns one popup`);
   eq(await page.locator('.cm-stage-module[data-module=actions]').count(),0,`${mode}: no duplicate Actions drawer`);

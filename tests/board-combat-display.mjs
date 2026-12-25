@@ -77,7 +77,7 @@ async function inspectPoint(page,id) {
 /* The card's inspection (C.modal, #cm-dialog): since ROB-319 the combat question is a dialog too, the pop-up. */
 const inspection=page=>page.locator("#cm-dialog[open]");
 try{
-  for(const [width,height,mode] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"table"],[1280,720,"focus"],[390,844,"focus"]]){
+  for(const [width,height,mode] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"focus"],[390,844,"focus"]]){
     const {page,context,frames,publish}=await fixture(width,height,mode);
     const where=`${mode} ${width}x${height}`, strip=page.locator(".cm-combat");
     console.log(where);
@@ -92,7 +92,7 @@ try{
     if(width<600) {const tile='.cm-required-popup [data-action=board-block-pair][data-block-object="70013"]';await page.locator(tile).first().scrollIntoViewIfNeeded();await point(page,tile);}
     /* Declaring blockers is the pop-up's (ROB-319), and the combat picture is in it, over the table: nothing is drawn over the
        picture, so every control in it can be reached. (It had its own room above the board, the shell's 188px combat row; docking
-       the pop-up there, Rob's call of 2026-10-30, left the hand over the mat in Table and Focus, and waits for a wireframe:
+       the pop-up there, Rob's call of 2026-10-30, left the hand over the mat in Focus, and waits for a wireframe:
        2026-10-31.) */
     if(width>=1024){
       const over=await strip.evaluate(el=>{const r=el.getBoundingClientRect();return [[.5,.5],[.1,.2],[.9,.2]].map(([fx,fy])=>document.elementFromPoint(r.x+r.width*fx,r.y+r.height*fy)).filter(h=>!h||!h.closest('.cm-required-popup')).map(h=>h?h.className:'nothing');});

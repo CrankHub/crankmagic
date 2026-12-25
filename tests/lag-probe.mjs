@@ -4,8 +4,8 @@
  * with the receipt and then the view right behind it, sent "by" the message; a view the alarm sent is never taken for
  * it; a refusal and an action still waiting are counted, not guessed; a ping's wire is its round trip less the room's
  * time; a trace's tasks count once however Chrome nests them. Then the probe itself, against a local table in Chromium:
- * a person plays through the board, pings between, and one action is traced in each view (3D at 200%, Table at 100%,
- * Focus at 150%) and on a phone; every phase of every action is there, in order, and the room's time inside the
+ * a person plays through the board, pings between, and one action is traced in each view (3D at 200%, Focus at 150%)
+ * and on a phone; every phase of every action is there, in order, and the room's time inside the
  * browser's.
  *
  *   UAT_CHROME=<chromium> GEOMETRY_REQUIRED=1 node tests/lag-probe.mjs
@@ -74,8 +74,8 @@ eq(traceSummary(trace), {window: 8, tasks: 4, longestTask: 3, style: 0.2, layout
   "a trace is read on the page's main thread between its marks: tasks counted once though nested, style, layout and paint inside the window only");
 eq(traceSummary({traceEvents: trace.traceEvents.filter((e) => e.name !== "lag:send")}), null, "a trace with no action in it says so (null), not zero");
 
-eq(CELLS.map((c) => c.name), ["full-100", "full-150", "full-200", "table-100", "table-150", "table-200", "focus-100", "focus-150", "focus-200", "phone-focus"],
-  "the command's cells: 3D, Table and Focus at 100, 150 and 200% Graphics resolution, and a phone (Focus only there)");
+eq(CELLS.map((c) => c.name), ["full-100", "full-150", "full-200", "focus-100", "focus-150", "focus-200", "phone-focus"],
+  "the command's cells: 3D and Focus at 100, 150 and 200% Graphics resolution, and a phone (Focus only there)");
 
 /* ---- the probe, against a local table ---- */
 const out = mkdtempSync(path.join(os.tmpdir(), "lag-probe-suite-"));

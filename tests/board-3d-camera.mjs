@@ -25,7 +25,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-3d-camera", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -51,7 +51,8 @@ const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m} (${a} against ${
 
 async function board(mode, {width = 1440, height = 900, reduced = false} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: reduced ? "reduce" : "no-preference", serviceWorkers: "block"});
-  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
+  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite sets the camera against the table's mesh, so it keeps a room first; the camera over the landscape is tests/board-landscape.mjs. */
+  await context.addInitScript(([m, room]) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); localStorage.setItem("cm-stage-background", room);}}, [mode, firstRoom()]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [], sent = [];
@@ -450,8 +451,8 @@ try {
   ok(!errors.length, `no page error (${errors.join(" | ")})`);
   await context.close();
 
-  /* The card's menu in the other views, where a right click is only ever a click. */
-  for (const mode of ["focus", "table"]) {
+  /* The card's menu in the other view, Focus, where a right click is only ever a click. */
+  for (const mode of ["focus"]) {
     const {page, context, errors, acts} = await board(mode);
     const menu = page.locator("#cm-card-menu");
     await rightClickCard(page, ISLAND);
