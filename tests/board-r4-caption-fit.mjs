@@ -62,6 +62,15 @@ try{
   }
   eq(errors,[],`${mode}/${width}/${hud}/${seats}seats: no browser errors`);await context.close();
  }
+ if(!process.env.CAPTION_CASE||process.env.CAPTION_CASE==='focus-1280-200'){
+  /* ROB-695: THE ENLARGED PHASE STRIP IN A NARROW HEADER. Under 1400 wide the header keeps the seat's whole identity beside the strip, so at HUD 200% the
+     strip's group is at its narrowest (525px at 1280) and the seven steps fit it only at their tight padding. The 1440 scenarios above cannot see a strip
+     outgrow its group: since the priority text left the header, the group there is 936px wide and the steps take 345. */
+  scenarios++;const f=await open('focus',1280,false,fixture(),200),{page,context}=f;
+  eq(await page.locator('.cm-stage-top .cm-board-ribbon').evaluate(el=>({large:el.closest('#cm-board').hasAttribute('data-hud-large'),steps:el.children.length})),{large:true,steps:7},'Focus1280/HUD200: the enlarged header shows every step of the turn');
+  eq(await tableClearance(page),[],'Focus1280/HUD200: every step of the enlarged phase strip stays inside its group, and no header group lies over another');
+  eq(f.errors,[],'Focus1280/HUD200: no browser errors');await context.close();
+ }
  if(!process.env.CAPTION_CASE||process.env.CAPTION_CASE==='focus-1280-draw'){
   scenarios++;const v=fixture();v.state.phase='DRAW';v.state.turn=2;v.state.priorityPlayerId=null;v.yourTurn=1;v.decision={id:'draw:1280',kind:'draw',mode:'one',min:1,max:1,title:'Draw card',options:[{index:0,label:'Draw card'}]};const f=await open('focus',1280,false,v,100,800),{page,context}=f,library=page.locator('.cm-stage-big [data-action=board-draw]');
   /* Focus is the flat stage now: the seat looked at is .cm-stage-big, the hand is the stage's tray (.cm-stage-hand with .cm-stage-fan-slot cards), and the page does not scroll, so "the mat, the hand and the scroll position stay put" is read as rectangles */
