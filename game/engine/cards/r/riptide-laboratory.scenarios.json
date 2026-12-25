@@ -1,0 +1,240 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Riptide Laboratory",
+  "fixtures": {
+    "Wizard Adept": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "manaCost": "{1}{U}",
+      "colors": [
+        "U"
+      ],
+      "power": 1,
+      "toughness": 1
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Rob returns his Wizard Adept to his hand; Maya's Wizard and his Bear are no targets",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Riptide Laboratory",
+            "Island",
+            "Wastes",
+            "Wizard Adept",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Wizard Adept"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Riptide Laboratory"
+              },
+              "count": 1,
+              "targets": [
+                [
+                  "Wizard Adept"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Riptide Laboratory",
+          "targets": [
+            {
+              "card": "Wizard Adept",
+              "seat": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Wizard Adept"
+          ]
+        },
+        {
+          "seat": 1,
+          "controls": [
+            "Wizard Adept"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Riptide Laboratory"
+        }
+      ]
+    },
+    {
+      "name": "{T}: Add {C}",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Riptide Laboratory"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Riptide Laboratory",
+          "mana": {
+            "C": 1
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "pool": {
+                "C": 1
+              }
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "From untapped lands (the table's way): the return is offered, the Laboratory not paying for itself",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Riptide Laboratory",
+            "Island",
+            "Island",
+            "Wizard Adept"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Riptide Laboratory"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Riptide Laboratory",
+          "targets": [
+            {
+              "card": "Wizard Adept"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Wizard Adept"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Island"
+        }
+      ]
+    },
+    {
+      "name": "With only the Laboratory and one Island it cannot pay {1}{U} and {T} at once: not offered",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Riptide Laboratory",
+            "Island",
+            "Wizard Adept"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Riptide Laboratory"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
+    }
+  ]
+}

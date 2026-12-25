@@ -1,0 +1,60 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Tandem Lookout",
+    "oracleId": "1576f031-57ca-4894-b461-8ea57b6cefdc",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Scout"
+    ],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "Soulbond (You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.)\nAs long as Tandem Lookout is paired with another creature, each of those creatures has \"Whenever this creature deals damage to an opponent, draw a card.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Soulbond (You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.)",
+      "keyword": "soulbond"
+    },
+    {
+      "kind": "static",
+      "text": "As long as Tandem Lookout is paired with another creature, each of those creatures has \"Whenever this creature deals damage to an opponent, draw a card.\"",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "pairedWithSource": true
+      },
+      "apply": {
+        "addAbilities": [
+          {
+            "kind": "triggered",
+            "text": "Whenever this creature deals damage to an opponent, draw a card.",
+            "trigger": {
+              "on": "damage dealt",
+              "who": "self",
+              "to": "opponent"
+            },
+            "effects": [
+              {
+                "effect": "draw",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

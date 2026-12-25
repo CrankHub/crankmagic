@@ -1,0 +1,465 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Ugin, the Spirit Dragon",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Ogre": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ogre"
+      ],
+      "manaCost": "{2}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 6,
+      "toughness": 6
+    },
+    "Rock": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "colors": [],
+      "abilities": []
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from eight untapped lands (the table's way): Ugin enters with 7 loyalty",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ugin, the Spirit Dragon"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Ugin, the Spirit Dragon"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Ugin, the Spirit Dragon"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Ugin, the Spirit Dragon",
+            "counter": "loyalty",
+            "count": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "+2: 3 damage to Maya; Ugin has 9",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a0",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 37
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Ugin, the Spirit Dragon",
+            "counter": "loyalty",
+            "count": 9
+          }
+        }
+      ]
+    },
+    {
+      "name": "+2: 3 damage to Maya's Ogre, which dies",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a0",
+          "targets": [
+            {
+              "card": "Ogre"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Ogre"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-X with X of 3: every colored permanent of mana value 3 or less exiled, Rob's too; the Giant, the colorless Rock and the lands stay; Ugin has 4",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon",
+            "Bear",
+            "Forest"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Ogre",
+            "Giant",
+            "Rock",
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a1",
+          "x": 3
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "exile",
+          "cards": [
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "exile",
+          "cards": [
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Giant",
+            "Rock",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon",
+            "Forest"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Ugin, the Spirit Dragon",
+            "counter": "loyalty",
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "-X with X of 0: nothing colored has mana value 0 here; Ugin stays at 7",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a1",
+          "x": 0
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Ugin, the Spirit Dragon",
+            "counter": "loyalty",
+            "count": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "-X with X of 7: the Giant too; Ugin at 0 is put into the graveyard",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Giant"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a1",
+          "x": 7
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "exile",
+          "cards": [
+            "Giant"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Ugin, the Spirit Dragon"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-10 after two +2s: Rob gains 7, draws seven, and puts the Bear, the Ogre and a Wastes from his hand onto the battlefield (up to seven, of permanent cards: not the Bolt)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Ogre",
+            "Lightning Bolt"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a0",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a0",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 5,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Ugin, the Spirit Dragon",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Bear",
+            "Ogre",
+            "Wastes"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 47
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Ugin, the Spirit Dragon",
+            "Bear",
+            "Ogre",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 9
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Ugin, the Spirit Dragon",
+            "counter": "loyalty",
+            "count": 1
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Basking Broodscale",
+    "oracleId": "a7c69802-99c4-4778-934e-cc09ba58c267",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Eldrazi",
+      "Lizard"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Devoid (This card has no color.)\n{1}{G}: Adapt 1. (If this creature has no +1/+1 counters on it, put a +1/+1 counter on it.)\nWhenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Devoid",
+      "keyword": "devoid"
+    },
+    {
+      "kind": "activated",
+      "text": "{1}{G}: Adapt 1. (If this creature has no +1/+1 counters on it, put a +1/+1 counter on it.)",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "+1/+1",
+          "count": 1,
+          "condition": {
+            "present": {
+              "self": true,
+              "countersAtLeast": {
+                "counter": "+1/+1",
+                "count": 1
+              }
+            },
+            "atMost": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"",
+      "trigger": {
+        "on": "counter added",
+        "counter": "+1/+1"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Eldrazi Spawn",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Eldrazi",
+              "Spawn"
+            ],
+            "colors": [],
+            "power": 0,
+            "toughness": 1,
+            "abilities": [
+              {
+                "id": "spawn",
+                "kind": "mana",
+                "tapSelf": false,
+                "produces": {
+                  "C": 1
+                },
+                "sacrificeSelf": true,
+                "text": "Sacrifice this token: Add {C}."
+              }
+            ]
+          }
+        }
+      ],
+      "optional": true
+    }
+  ]
+}

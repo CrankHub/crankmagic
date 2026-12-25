@@ -404,12 +404,19 @@ Titles vary, and the sample has 19 kinds. Among them:
 - `{type: "view", after: "event:N"}`: the latest view, its `events` everything since event N (see Events, below). The
   room takes `after` (`room.view(seatId, {after})`); the socket passes it once its one line is added in
   `cloud/game-room.mjs` (asked in ROB-11). Until then a `view` frame's `after` is ignored.
+- `{type: "ping", id}`: answered at once with `{type: "pong", id}`, before the room is opened: the idle round trip (ROB-617). A
+  seat's socket and a spectator's take it; nothing about the game changes.
 
 **Received by the screen:**
 - `view`: the whole `CrankRoomView@1` below.
 - `receipt` `{accepted, actionId}`.
 - `refused` `{actionId, status, error, view}`. A refused preference carries `of: "prefer"`, a refused yield `of: "yield"`.
 - `away` `{seatId, until}`.
+- `pong` `{id}`: the answer to a ping.
+- **Every reply and every view the room sends carries `t`** `{held, colo, cold, by}` (ROB-617, for measuring lag; a board may
+  ignore it): `held` is the ms the object spent since the event it answers (`by`: `"message"`, `"alarm"` or `"fetch"`), counting
+  its storage and network waits but not its CPU (Cloudflare's clock stands still while code runs); `colo` is where the object
+  runs, null until known; `cold` is true for the first event after the object woke. The first view sent on connecting has none.
 
 **Rules of the conversation:**
 - **Views:** a view arrives on connecting and after every change, to every seat. Each carries `revision`, and a view
@@ -496,6 +503,7 @@ cast and resolved between two views (an opponent passed for, `passStack`) arrive
   - `counters: {kind: n}`, an open set (+1/+1, −1/−1, loyalty, lore, charge and more);
   - `types`, `power`, `toughness`, `keywords`;
   - `commander`, and sometimes `commanderKey`, `level`, `monstrous`, `prepared` or `face` (`"back"` for a double-faced permanent whose back face is up, Linear ROB-207; the front says nothing);
+  - `tokenArt` (Linear ROB-542, `docs/ui-lane/token-art-contract.md`): `{scryfallId, oracleId, face?}` on a battlefield token, the Scryfall printing that is this token (a name is not a token: 22 Spirits); drawn instead of a request by name. A look's `appearance` carries the same as `appearance.art`.
   - `appearance` (Linear ROB-329, `docs/ui-lane/view-appearance-contract.md`): `{token, colors, subtypes, power, toughness}` on a battlefield permanent an effect has made look like a token (creature types set and all abilities lost: Oko's Elk); the board draws that token's picture, the name stays the card's. Absent otherwise, and when the effect ends;
   - `why` (Linear ROB-24, Oct 21): on the viewing seat's own hand and command-zone cards, while that seat holds priority,
     for each one no option plays. It's a short sentence saying why it can't be played now: its time, its mana and the

@@ -1,0 +1,111 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Tezzeret the Seeker",
+    "oracleId": "4aeafdf3-7828-4114-8c74-3bd46357caec",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Tezzeret"
+    ],
+    "manaCost": "{3}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "+1: Untap up to two target artifacts.\n−X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.\n−5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: Untap up to two target artifacts.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "untap",
+          "targets": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Artifact"
+          ],
+          "count": {
+            "min": 0,
+            "max": 2
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": "-X"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "types": [
+              "Artifact"
+            ],
+            "manaValue": {
+              "max": "X"
+            }
+          },
+          "to": "battlefield",
+          "shuffle": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -5
+        }
+      ],
+      "effects": [
+        {
+          "effect": "animateAll",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Artifact"
+            ],
+            "controller": "you"
+          },
+          "power": 5,
+          "toughness": 5,
+          "until": "end-of-turn"
+        }
+      ]
+    }
+  ]
+}

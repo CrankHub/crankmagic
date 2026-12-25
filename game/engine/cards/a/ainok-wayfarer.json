@@ -1,0 +1,74 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ainok Wayfarer",
+    "oracleId": "8134f3fd-197a-4b44-a370-311cc955dea3",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dog",
+      "Scout"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "When this creature enters, mill three cards. You may put a land card from among them into your hand. If you don't, put a +1/+1 counter on this creature. (To mill three cards, put the top three cards of your library into your graveyard.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, mill three cards. You may put a land card from among them into your hand. If you don't, put a +1/+1 counter on this creature. (To mill three cards, put the top three cards of your library into your graveyard.)",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 3,
+          "remember": true
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "graveyard",
+          "among": "remembered",
+          "selector": {
+            "types": [
+              "Land"
+            ]
+          },
+          "upTo": true,
+          "to": "hand",
+          "remember": true
+        },
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "+1/+1",
+          "count": 1,
+          "condition": {
+            "compare": {
+              "count": {
+                "rememberedCount": true,
+                "filter": {
+                  "types": [
+                    "Land"
+                  ]
+                }
+              },
+              "atMost": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

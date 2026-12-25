@@ -106,8 +106,9 @@ const library = createLibrary(scripts);
 const byName = new Map(scripts.map((s) => [s.identity.name, s]));
 {
   ok(library.cards >= 2400 && library.templates.size >= 5000, `${library.templates.size} templates from the ${library.cards} cards with only abilities`);
-  eq(scripts.filter((s) => !isSimple(s)).every((s) => s.adventure || s.back || s.prepare || s.layout), true,
-    "a card with an Adventure, a back face, a prepare spell or a layout is the only kind left out");
+  /* A split card's halves (`split`, ROB-560; Expansion // Explosion) are another card with two parts, left out the same way. */
+  eq(scripts.filter((s) => !isSimple(s)).every((s) => s.adventure || s.back || s.prepare || s.layout || s.split), true,
+    "a card with an Adventure, a back face, a prepare spell, a layout or split halves is the only kind left out");
   const sledge = translate(byName.get("Behemoth Sledge"), library, {except: "Behemoth Sledge"});
   eq(sledge.script.abilities.map((a) => [a.kind, a.layer ?? null]), [["static", 7], ["static", 6], ["activated", null]],
     "a sentence the definitions write as two abilities (a layer 7c pump and a layer 6 grant) translates as both");

@@ -22,7 +22,7 @@
  */
 
 import {conditionHolds} from "../script/condition.mjs";
-import {staticAffects, powerOf, toughnessOf, abilitiesOf, controllerOf, staticAbilities} from "./layers.mjs";
+import {staticAffects, powerOf, toughnessOf, abilitiesOf, controllerOf, staticAbilities, characteristicsOf} from "./layers.mjs";
 import {compileSelector, matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {amountOf} from "../script/amount.mjs";
 import {usesThisTurn} from "../state/index.mjs";
@@ -54,6 +54,11 @@ export const STATIC_RULES = Object.freeze({
       of the game, which nothing in a game reads: the compiler holds it to the card's own name (cards/index.mjs), and it stays
       among the definition's abilities for a deck held to the rule that every card but a basic land has a different name. */
   "any-number-in-deck": "cards/index.mjs",
+  /** CR 604.3, 105.2: "Transguild Courier is all colors" -- a characteristic-defining ability, which works in every zone: the
+      card's identity colors are all five (the oracle data agrees), so every reader of colors sees them, in a hand and on the
+      stack too, and a color-changing effect applies after it in layer 5 (CR 613.3), as after a printed color. Nothing else
+      reads the rule; it stays among the definition's abilities as the card's words. */
+  "all-colors": "cards/index.mjs",
   /** CR 510.1a's exception: assigns combat damage equal to its toughness rather than its power. combat.mjs. */
   "combat-damage-by-toughness": "rules/combat.mjs",
   /** CR 510.1a's other exception: "If Loot's power is negative, he assigns combat damage as though his power were positive"
@@ -96,7 +101,8 @@ export const STATIC_RULES = Object.freeze({
   /** CR 602.2b, 601.2f: "Activated abilities of Foods you control cost {1} less to activate" (Sam, Loyal Attendant; Rob's
       lists P2): `affects`, a selector of the permanents whose abilities cost less ("you" the static's controller), `amount` generic
       mana -- only generic mana, never below none (CR 601.2f). Read as an activated ability's cost is, beside its own
-      `costLess`: actions.mjs, abilityLess, through abilityCostReduction below. */
+      `costLess`: actions.mjs, abilityLess, through abilityCostReduction below. `ninjutsu: true`, "ninjutsu abilities you
+      activate cost {1} less" (Silver-Fur Master): `affects` then the players activating them, a player selector. */
   "abilities-cost-less": "rules/actions.mjs",
   /** CR 601.2f, the card's own: "This spell costs {1} less to cast for each creature on the battlefield" (Vanquish the
       Horde), "{X} less, where X is the total power of creatures you control" (Ghalta). Read from the card wherever it
@@ -104,11 +110,34 @@ export const STATIC_RULES = Object.freeze({
       a tapped creature" (Magnificent End): `targeting`, a selector one of its chosen targets must fit -- its targets are
       chosen before its total cost is determined (CR 601.2c, 601.2f), so each way to choose them is costed on its own. */
   "this-costs-less": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "This spell costs {2} more to cast if it targets a Dragon"
+      (Dragon's Prey; ROB-636 c13): `amount` generic mana, `targeting` a selector one of its chosen targets must fit -- each way to
+      choose them costed on its own, as `this-costs-less`'s are (actions.mjs aimsFor; costIncrease below). */
+  "this-costs-more": "rules/actions.mjs",
+  /** CR 601.2f, the card's own, read with its targets (CR 601.2c): "Strive -- This spell costs {2}{R} more to cast for each target
+      beyond the first" (Twinflame; strive is an ability word, CR 207.2c). `cost`, the mana added for each target beyond the first;
+      the card compiler makes it an additional cost of the spell's (`atom: "strive"`, cards/index.mjs), each number of targets
+      beyond the first a cast of its own (actions.mjs, additionalVariants), its counted target's count then exact (`strive`,
+      script/bind.mjs countOf). */
+  "strive": "rules/actions.mjs",
+  /** CR 702.47a-b, the card's own: "Splice onto Arcane {1}{R}" (Desperate Ritual; card load 1128 W1-S03). `onto`, the subtype
+      the spell spliced onto must have; `mana`, the splice cost. The compiler makes it from the keyword (cards/index.mjs); each set
+      of splice cards in hand is a cast variant of that spell, its costs added (rules/actions.mjs), and their effects ride on
+      the stack entry (rules/stack.mjs). */
+  "splice": "rules/actions.mjs",
   /** CR 602.2b, 601.2f: "Equip abilities you activate that target this creature cost {2} less to activate" (Dwarven
       Mauler): `affects`, what one of the ability's chosen targets must be ("this creature", `self`), `amount` generic mana,
       for its controller's equip abilities (CR 702.6a). actions.mjs, as each way to choose an equip ability's target is costed
       (equipCostReduction, below). */
   "equip-costs-less": "rules/actions.mjs",
+  /** CR 702.6a, 602.5d (ROB-601; Forge Anew): "During your turn, you may activate equip abilities any time you could cast an
+      instant" -- `affects` the Equipment whose equip abilities may be (yours), `condition` when ("during your turn",
+      `yourTurn`). Read where a permanent's abilities are offered (rules/actions.mjs). */
+  "equip-as-flash": "rules/actions.mjs",
+  /** CR 118.9, 702.6a (ROB-600; Bruenor Battlehammer, Forge Anew): "You may pay {0} rather than pay the equip cost of the first
+      equip ability you activate each turn" -- `affects` the player (`who: "you"`), `condition` when ("during each of your
+      turns", `yourTurn`). The first equip each turn counted whether or not it was paid so (rules/actions.mjs, freeEquip). */
+  "first-equip-free": "rules/actions.mjs",
   /** CR 509.1b: "Target creature can't be blocked this turn" (Rogue's Passage), "creatures with power 2 or less can't be
       blocked". keywords/combat.mjs, as each blocker is checked. */
   "cant-be-blocked": "keywords/combat.mjs",
@@ -143,6 +172,21 @@ export const STATIC_RULES = Object.freeze({
   /** "You may cast this spell as though it had flash if it targets a commander" (Timely Ward; library load L2): the card's own,
       `targeting` what one of its targets must be, its targets then chosen as it is offered. rules/actions.mjs, flashAims. */
   "flash-if-targets": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash if you behold a Dragon as an additional cost to cast it" (Molten Exhale;
+      CR 601.2b, 701.4a): the card's own, `selector` what it beholds (and `count`, one if unsaid), beheld only by a cast at a
+      time only it allows. rules/actions.mjs, flashIfBehold. */
+  "flash-if-behold": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash if you pay {2} more to cast it" (Harbinger of the Tides; card load 1128
+      W1-S02; CR 601.3, 601.2f): the card's own, `amount` the mana added, paid only by a cast at a time only it allows.
+      rules/actions.mjs, flashForMore. */
+  "flash-for-more": "rules/actions.mjs",
+  /** "You may cast this spell as though it had flash" (Necromancy; rules wave RW-6, ROB-597; CR 702.8a by permission): the card's
+      own, wherever it is cast from. flashGranted, below. */
+  "this-as-though-flash": "rules/statics.mjs",
+  /** "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the
+      beginning of the next cleanup step" (Necromancy; rules wave RW-6, ROB-597; CR 307.1, 514.3a, 603.7): the card's own, read
+      as the spell becomes a permanent. rules/stack.mjs. */
+  "cleanup-sacrifice-unless-sorcery-time": "rules/stack.mjs",
   /** "This token crews Vehicles as though its power were 2 greater" (Shorikai's Pilot): `amount` added as it crews.
       rules/actions.mjs, crewChoices. */
   "crews-with-more": "rules/actions.mjs",
@@ -175,6 +219,14 @@ export const STATIC_RULES = Object.freeze({
       614.1a): `affects` the players, from its controller's side, `times`, and `duringYourTurn`. lifeLost, read in changeLife
       (script/effects/resources.mjs) -- every loss, life paid too (its rulings), never the damage dealt. */
   "more-life-loss": "script/effects/resources.mjs",
+  /** "If you tap a permanent for mana, it produces twice as much of that mana instead" (Mana Reflection; CR 614.1a, 106.12):
+      `affects` the players, from its controller's side -- the player who taps it -- `times`. manaTimes, read where a mana
+      ability's mana is reckoned: rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost (CR 106.12). */
+  "more-mana": "rules/actions.mjs",
+  /** "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount" (Damping Sphere; CR
+      614.1a, 106.12): every land's, whoever controls it. landManaDamped, read where a mana ability's mana is reckoned:
+      rules/actions.mjs, manaAlternatives -- only an ability with {T} in its cost, as more-mana is. */
+  "land-mana-colorless": "rules/actions.mjs",
   /** "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead"
       (Anointed Procession; CR 614.1a): `affects` the player whose tokens they are -- "you", or anyone's (Primal Vigor) --
       `times`. tokensCreated, read where tokens are made (script/effects/permanents.mjs). */
@@ -183,6 +235,10 @@ export const STATIC_RULES = Object.freeze({
       614.1a): `affects` the players whose draws it replaces, from its controller's side. drawsInstead, read by the draw
       effect (script/effects/zones.mjs). */
   "draws-instead": "script/effects/zones.mjs",
+  /** "Players can't draw cards" (Mornsong Aria; CR 101.2, 121.1; ROB-636): `affects` the players it binds, from its controller's
+      side. drawForbidden, as cant-draw-more-than-one is read: no card is drawn, the draw step's or an effect's, nor a "you may
+      draw" offered. */
+  "cant-draw": "script/effects/zones.mjs",
   /** "Each opponent can't draw more than one card each turn" (Narset, Parter of Veils; CR 121.2b): `affects` the players it
       binds, from its controller's side. drawForbidden, read where a card is drawn -- the draw step's (rules/turn.mjs), an
       effect's (script/effects/zones.mjs) -- and where a "you may draw" is offered (script/effects/asking.mjs, modal). */
@@ -196,10 +252,19 @@ export const STATIC_RULES = Object.freeze({
       instead, `exceptFirstInDrawStep`. drawsMore, read where an effect's card is drawn (script/effects/zones.mjs); the draw
       step's own draw is always the first of that step (CR 504.1, 504.2), so rules/turn.mjs never asks. */
   "draws-more": "script/effects/zones.mjs",
+  /** "Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities" (Yasharn, Implacable Earth;
+      CR 118.3, 119.4, 601.2h, 602.2b, 701.21a): `affects` the players it binds, from its controller's side; `forbids`, what
+      they can't pay -- `life` (any amount above none, CR 119.4b), and `sacrifice`, a selector of the permanents they can't
+      sacrifice. Only a cost of a spell cast or an ability activated, mana abilities too (CR 605.1a): never what a
+      resolving effect asks. rules/actions.mjs, payableLife and the cost sacrifices (sacrificeChoices). */
+  "cant-pay-costs": "rules/actions.mjs",
   /** "Alexios ... can't be sacrificed" (Alexios, Deimos of Kosmos; CR 701.21a): `affects` what can't. cantBeSacrificed, read
       where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) and where one is chosen to be: the
       sacrifice effect and an "unless" cost (script/effects/asking.mjs), a cost (rules/actions.mjs). */
   "cant-be-sacrificed": "script/effects/zones.mjs",
+  /** "Enchanted permanent ... can't be beamed up" (Marooned; ROB-636): `affects` what can't -- never the creature a beam me up
+      cost returns to its owner's hand. cantBeBeamedUp, read where that cost's creature is chosen (rules/actions.mjs). */
+  "cant-be-beamed-up": "rules/actions.mjs",
   /** "The legend rule doesn't apply to permanents you control" (Mirror Box) or "to creature tokens you control" (The Master,
       Multiplied; CR 704.5j, 101.2): `affects` the permanents it does not apply to, from its controller's side. A permanent it
       names is in no group of one name, so it is never one of two. legendRuleOff, read where the rule is checked (rules/sba.mjs). */
@@ -209,6 +274,18 @@ export const STATIC_RULES = Object.freeze({
       says nothing). triggerRemovalBlocked, read where a permanent would be sacrificed (script/effects/zones.mjs, sacrificeOne) or
       exiled (moveZone, moveZoneAll) while a triggered ability of its controller's is resolving -- one of an opponent's still can. */
   "triggers-cant-remove": "script/effects/zones.mjs",
+  /** "Spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents" (Tamiyo, Collector of
+      Tales; ROB-587, CR 101.2, 701.9, 701.21): `how` the ways ("discard", "sacrifice"), from its controller's side.
+      opponentCantCause, read where a player would discard or sacrifice as an effect resolves (script/effects/asking.mjs, the
+      discard and sacrifice effects and an "unless" payment; script/effects/zones.mjs, sacrificeOne). */
+  "opponents-cant-cause": "script/effects/asking.mjs",
+  /** "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest
+      into your graveyard" (Underrealm Lich; ROB-602, CR 614.1a, 614.11, 121.6): `affects` the players whose draws it replaces,
+      from its controller's side, `instead` what is done in each one's place -- `{look, put, rest}`, the top `look` cards seen,
+      `put` of them, the drawing player's choice, into their hand, the rest into `rest` -- and `optional`, a "you may instead".
+      drawReplacements, read as each single draw is made: an effect's (script/resolution.mjs; effects/asking.mjs, replacedDraw)
+      and the draw step's (rules/turn.mjs, "replaced-draw"). */
+  "draw-replaced": "script/effects/zones.mjs",
   /** "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
       flying are created instead" (Draconic Visitor): `affects` the tokens it replaces, `token` what is made instead.
       tokensCreated (script/effects/permanents.mjs). */
@@ -237,6 +314,10 @@ export const STATIC_RULES = Object.freeze({
   /** "As long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those
       creatures" (Archangel of Tithes; CR 509.1d-f): blockTax, paid as blockers are declared. rules/combat.mjs. */
   "block-tax": "rules/combat.mjs",
+  /** "Enchanted creature ... can't become untapped" (Frozen in Ice; CR 101.2, 701.26b; ROB-636): `affects` what stays tapped --
+      in its controller's untap step and by an untap effect alike, read where a permanent becomes untapped (untapOne,
+      script/effects/resources.mjs; ruleChanged). A stun counter is not removed for it: it would not become untapped (CR 122.1d). */
+  "cant-untap": "script/effects/resources.mjs",
   /** "This artifact doesn't untap during your untap step", "creatures with power 3 or greater don't untap during their
       controllers' untap steps": `affects` what stays tapped, read in the untap step (ruleChanged). rules/turn.mjs. */
   "doesnt-untap": "rules/turn.mjs",
@@ -246,6 +327,13 @@ export const STATIC_RULES = Object.freeze({
       the permanents. removeCounter, wherever a stun counter would be removed -- the untap it replaces too, so one of those
       permanents with a stun counter doesn't untap (script/effects/resources.mjs). */
   "stun-counters-stay": "script/effects/resources.mjs",
+  /** "It can't have counters put on it for as long as this creature remains on the battlefield" (Suncleanser; ROB-636, CR
+      101.2, 611.2b): an effect with a duration only (effectUntil), about the permanents it `targets` -- no counter of any kind
+      is put on them, by an effect, a cost or damage (placeCounters, below). */
+  "cant-have-counters": "rules/statics.mjs",
+  /** "That player can't get counters for as long as this creature remains on the battlefield" (Suncleanser; CR 101.2,
+      611.2b, 122.1): the same for players (effectUntil's `players`) -- poison counters too (placeCounters, below). */
+  "cant-get-counters": "rules/statics.mjs",
   /** "Permanents entering don't cause abilities of permanents your opponents control to trigger" (Elesh Norn, Mother of
       Machines; CR 603.2, 603.6a): `affects` the permanents whose abilities don't trigger on an arrival. rules/trigger.mjs. */
   "entering-doesnt-trigger": "rules/trigger.mjs",
@@ -270,6 +358,14 @@ export const STATIC_RULES = Object.freeze({
   /** A restriction on blocking (CR 509.1b): "This token can't block" (White Sun's Twilight's Mites), "target creature
       can't block this turn" given until end of turn: `affects` what can't. rules/combat.mjs, canBlock. */
   "cant-block": "rules/combat.mjs",
+  /** "You may exert this creature as it attacks" (Glorybringer; CR 701.43d): the permanent's own (`affects` itself), and "if this
+      creature hasn't been exerted this turn" (Combat Celebrant; `notExertedThisTurn`). mayExert, read as attackers are
+      declared, where the attacking player is asked which to exert. rules/combat.mjs. */
+  "exert-as-attacks": "rules/combat.mjs",
+  /** "Each creature you control can block an additional creature each combat" (Brave the Sands; CR 509.1a): `affects` the
+      creatures that may each block one more attacker, every instance one more (blocksAllowed, below). rules/combat.mjs, as
+      blockers are declared. */
+  "blocks-additional": "rules/combat.mjs",
   /** Flashback (CR 702.34a): the card's own, from its keyword and cost (cards/index.mjs), or given until end of turn
       (Past in Flames: effectUntil, its cards fixed as it resolves, their mana costs the cost). rules/actions.mjs offers
       the cast from its owner's graveyard; rules/stack.mjs and effects/zones.mjs exile it as it leaves the stack. */
@@ -279,6 +375,16 @@ export const STATIC_RULES = Object.freeze({
       mana each card's own mana cost). rules/actions.mjs offers the cast from its owner's graveyard and asks which cards to
       exile; rules/stack.mjs marks what escaped (702.138b). */
   "escape": "rules/actions.mjs",
+  /** Ninjutsu given (CR 702.49a): "each creature card in your hand has ninjutsu {2}{U}{B}" (Satoru Umezawa) -- `affects` the
+      cards in a hand that have it, `cost` its ninjutsu cost. rules/layers.mjs, ninjutsuGiven, reads it as a card in a hand's
+      abilities are read; rules/actions.mjs offers it as the card's own. */
+  "grants-ninjutsu": "rules/layers.mjs",
+  /** Sneak given (CR 702.190a): "creature cards in your graveyard have sneak {3}{B}" (Ninja Teen) -- `affects` which cards,
+      `cost` the mana and the unblocked attacker returned. And "you may cast creature spells from your graveyard using their
+      sneak abilities" (`sneak-from-graveyard`, `affects` which cards; CR 601.3): rules/actions.mjs, alternativeCosts, offers
+      the cast from the graveyard for a sneak cost alone. */
+  "sneak": "rules/actions.mjs",
+  "sneak-from-graveyard": "rules/actions.mjs",
   /** Storm (CR 702.40a): the keyword kept as this static, read as the spell is cast (cards/index.mjs; batch 77 names it
       here, where every rule a definition carries is named). */
   "storm": "rules/actions.mjs",
@@ -305,8 +411,9 @@ export const STATIC_RULES = Object.freeze({
       trigger made the first time a spell of its name resolves for its controller, and the spell exiled. rules/stack.mjs. */
   "paradigm": "rules/stack.mjs",
   /** "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability
-      triggers an additional time" (Panharmonicon, CR 603.2d): `affects` whose abilities, `cause` {event: enters, dies or
-      attacks, filter} what caused it, if the card says. rules/trigger.mjs, as triggers are collected. */
+      triggers an additional time" (Panharmonicon, CR 603.2d): `affects` whose abilities, `cause` {event: enters, dies,
+      attacks, enters or leaves, cast or copy, or gains life (Dr. Beverly Crusher), filter} what caused it, if the card says.
+      rules/trigger.mjs, as triggers are collected. */
   "triggers-again": "rules/trigger.mjs",
   /** CR 118.9, the card's own: "you may pay 1 life and exile a blue card from your hand rather than pay this spell's mana
       cost" -- `condition` ("if you control a commander"), `cost` atoms (mana or none, payLife, exileFromHand, sacrifice).
@@ -328,9 +435,16 @@ export const STATIC_RULES = Object.freeze({
   /** "If that creature would die this turn, exile it instead" (Essence Burn, Combustion Technique): an effect with a
       duration only (effectUntil), about its `targets`; rules/replacement.mjs, applicable. */
   "exile-if-dies": "rules/replacement.mjs",
+  /** "Exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
+      beginning of the next end step" (Feather, the Redeemed; CR 608.2n, 614.1a, 603.7; card load 1128 W2-S01): an effect with
+      a duration only (effectUntil), about the spell it names (`targets`); rules/stack.mjs, finishTop -- a spell that resolves
+      is exiled instead of put into its owner's graveyard, and returned at the next end step; one countered, or with every
+      target illegal, goes where any spell would. */
+  "exile-as-it-resolves": "rules/stack.mjs",
   /** CR 509.1b: "Slivers can't be blocked except by Slivers", "can't be blocked by creatures with power 2 or less" (`by`, the
       blockers it can't be blocked by), "creatures with power less than this creature's power can't block creatures you
-      control" (`byPowerBelowSource`). keywords/combat.mjs, as each blocker is checked. */
+      control" (`byPowerBelowSource`), "this creature can't be blocked by creatures with greater power" (`byPowerAboveSource`,
+      Prehistoric Pet). keywords/combat.mjs, as each blocker is checked. */
   "cant-be-blocked-by": "keywords/combat.mjs",
   /** CR 509.1b: "This token can block only creatures with flying" (Pinnacle Emissary's Drones): `affects` the blockers, and
       `attackers` the only ones each may block, a selector. keywords/combat.mjs, as each blocker is checked (blocksOnlyOthers). */
@@ -364,6 +478,13 @@ export const STATIC_RULES = Object.freeze({
   /** CR 606.3 changed: "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only
       once" (Oath of Teferi): `affects` the planeswalkers, "you" its controller. Twice, however many say so. rules/actions.mjs. */
   "loyalty-twice": "rules/actions.mjs",
+  /** CR 606.3 changed for a turn: "For each planeswalker you control, you may activate one of its loyalty abilities once this
+      turn as though none of its loyalty abilities have been activated this turn" (The Chain Veil): an effect with a duration
+      only (effectUntil), its planeswalkers fixed as it resolves; each such effect one more activation. loyaltyAgain, below. */
+  "loyalty-again": "rules/actions.mjs",
+  /** "You draw a card during each opponent's draw step" (Teferi, Who Slows the Sunset's emblem; CR 504.1): no trigger, a draw
+      made in that step after its own, by the ability's controller (playerStatics). rules/turn.mjs. */
+  "draws-in-others-draw-step": "rules/turn.mjs",
   /** CR 606.4's cost modified: "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate" (Carth the
       Lion): `affects` the players, "you" its controller, `amount` the loyalty counters added. loyaltyCostIncrease, below. */
   "loyalty-costs-more": "rules/actions.mjs",
@@ -727,10 +848,55 @@ export function cantBeSacrificed(state, id) {
     const holder = state.objects[holderId];
     for (const ability of held(holderId))
       if (ability.kind === "static" && ability.rule === "cant-be-sacrificed"
+        && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})
+        /* "During your end step, Warrior tokens you control have 'This token can't be sacrificed'" (Zurgo, Thunder's Decree; ROB-636,
+           CR 611.3a): only while its condition holds. */
+        && conditionHolds(state, ability.condition, {controller: holder.controller, source: holderId})) return true;
+  }
+  return false;
+}
+
+/**
+ * WHETHER A PERMANENT CAN'T BE BEAMED UP (Marooned; ROB-636, CR 101.2): a `cant-be-beamed-up` static's `affects` names it. Beam me
+ * up's cost is "return a creature you control to its owner's hand" (its reminder text): a permanent named can't be the one returned
+ * -- "can't" beats "may" (CR 101.2) -- while any other cost that returns a creature to its owner's hand (sneak's) still may.
+ */
+export function cantBeBeamedUp(state, id) {
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId))
+      if (ability.kind === "static" && ability.rule === "cant-be-beamed-up"
         && matchesSelector({what: "permanent", ...ability.affects}, state, id, {controller: holder.controller, source: holderId})) return true;
   }
   return false;
 }
+
+/**
+ * WHAT A COST CAN'T PAY (`cant-pay-costs`; CR 118.3, 101.2): "players can't pay life or sacrifice nonland permanents to cast
+ * spells or activate abilities" (Yasharn, Implacable Earth). Each such static whose `affects` names the paying player says what,
+ * in `forbids`: life -- a cost of more than none can't be paid (CR 119.4, 119.4b), so a spell or ability that asks it is not
+ * offered, a Phyrexian symbol is paid with mana alone and X life is only 0 -- and `sacrifice`, the permanents no cost of theirs
+ * may sacrifice (CR 701.21a), a land still may. Read for a cost of a spell cast or an ability activated, a mana ability's too
+ * (CR 605.1a); a resolving effect that asks a player to pay life or sacrifice is no such cost (rules/actions.mjs).
+ */
+function costForbids(state, player, check) {
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "cant-pay-costs") continue;
+      const context = {controller: holder.controller, source: holderId};
+      if (compileSelector({what: "player", ...(ability.affects ?? {})})(state, player, context) && check(ability.forbids ?? {}, context)) return true;
+    }
+  }
+  return false;
+}
+/** Whether this player can't pay life to cast a spell or activate an ability now. */
+export const lifePaymentForbidden = (state, player) => costForbids(state, player, (forbids) => forbids.life === true);
+/** Whether this player can't sacrifice this permanent to cast a spell or activate an ability now. */
+export const costSacrificeForbidden = (state, player, id) => costForbids(state, player, (forbids, context) => forbids.sacrifice !== undefined
+  && matchesSelector({...forbids.sacrifice, what: "permanent"}, state, id, context));
 
 /**
  * WHETHER THE LEGEND RULE DOES NOT APPLY TO A PERMANENT (CR 704.5j, 101.2): a `legend-rule-off` static's `affects` names it
@@ -770,6 +936,19 @@ export function triggerRemovalBlocked(state, id, how, context = state.resolving?
 }
 
 /**
+ * "SPELLS AND ABILITIES YOUR OPPONENTS CONTROL CAN'T CAUSE YOU TO DISCARD CARDS OR SACRIFICE PERMANENTS" (Tamiyo, Collector of Tales;
+ * ROB-587, CR 101.2): whether `player` is kept from `how` ("discard" or "sacrifice") by the spell or ability now resolving
+ * (`context`, rules/stack.mjs) -- an `opponents-cant-cause` static of theirs says so, and that spell or ability is another
+ * player's (in a game without teams every other player is an opponent, CR 102.3). Their own spell or ability still can, and so
+ * can a cost they pay as they cast or activate (nothing is resolving then) and a state-based action (none is a spell or ability).
+ */
+export function opponentCantCause(state, player, how, context = state.resolving?.context) {
+  const by = context?.controller;
+  if (by === undefined || by === null || by === player || !state.players[player]) return false;
+  return playerStatics(state, "opponents-cant-cause", player).some(({ability}) => [].concat(ability.how ?? ["discard", "sacrifice"]).includes(how));
+}
+
+/**
  * "EACH OPPONENT CAN'T DRAW MORE THAN ONE CARD EACH TURN" (Narset, Parter of Veils; CR 121.2b, 101.2): whether `player` may not
  * draw `count` more cards now -- a `cant-draw-more-than-one` static's `affects` names them, from its controller's side, and
  * this turn's draws (state/index.mjs, recordDraw: those before the static was there among them, its ruling) and these would
@@ -777,6 +956,8 @@ export function triggerRemovalBlocked(state, id, how, context = state.resolving?
  * choice to draw two is no choice the player may take (121.2b). A draw replaced was never made (CR 614.6), so is not counted.
  */
 export function drawForbidden(state, player, count = 1) {
+  /* "Players can't draw cards" (Mornsong Aria; CR 101.2: a can't beats any instruction to draw): not one, whatever was drawn. */
+  if (count > 0 && playerRuleChanged(state, "cant-draw", player)) return true;
   if ((state.players[player]?.drawnThisTurn ?? 0) + count <= 1) return false;
   return playerRuleChanged(state, "cant-draw-more-than-one", player);
 }
@@ -810,6 +991,26 @@ export function drawsMore(state, player) {
       if (ability.exceptFirstInDrawStep === true && first) continue;
       if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
         found.push({key: `${holderId}:${ability.id}`, count: ability.count});
+    }
+  }
+  return found;
+}
+
+/**
+ * A DRAW REPLACED BY WHAT ITS PLAYER IS ASKED (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6): each `draw-replaced`
+ * static whose `affects` names `player`, "you" its controller -- `{key, source, controller, ability}` -- for one draw. Each
+ * card drawn is its own draw (CR 121.2), so each is replaced, or not, as it is made; a player who has left draws nothing.
+ */
+export function drawReplacements(state, player) {
+  if (!state.players[player] || state.players[player].lost) return [];
+  const found = [];
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "draw-replaced") continue;
+      if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
+        found.push({key: `${holderId}:${ability.id}`, source: holderId, controller: holder.controller, ability});
     }
   }
   return found;
@@ -859,6 +1060,34 @@ export function lifeGained(state, player, amount) {
     }
   }
   return (amount + plus) * times;
+}
+
+/**
+ * HOW MUCH MANA A PERMANENT TAPPED FOR MANA PRODUCES (`more-mana`; CR 614.1a, 106.12): "if you tap a permanent for mana, it
+ * produces twice as much of that mana instead" (Mana Reflection) -- each such static whose `affects` names the player who taps
+ * it, "you" its controller, multiplies what the ability makes by its `times`; two are four times, each applied once (CR 614.5),
+ * and multipliers alone end the same in any order (CR 616.1). The caller asks it only for a mana ability with {T} in its cost
+ * (CR 106.12): a triggered mana ability's mana (Zendikar Resurgent) is no permanent tapped for mana, and is never multiplied.
+ */
+export function manaTimes(state, player) {
+  let times = 1;
+  const held = staticAbilities(state);
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId)) {
+      if (ability.kind !== "static" || ability.rule !== "more-mana") continue;
+      if (compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId})) times *= ability.times ?? 2;
+    }
+  }
+  return times;
+}
+
+/** WHETHER A LAND TAPPED FOR MANA MAKES ONE {C} WHEN IT WOULD MAKE TWO OR MORE (`land-mana-colorless`; Damping Sphere, CR 614.1a,
+    106.12): any such static on the battlefield, and the source a land as it is now (CR 613.1d). */
+export function landManaDamped(state, source) {
+  if (!state.objects[source] || !(characteristicsOf(state, source).types ?? []).includes("Land")) return false;
+  const held = staticAbilities(state);
+  return state.zones.battlefield.some((holderId) => held(holderId).some((a) => a.kind === "static" && a.rule === "land-mana-colorless"));
 }
 
 /** How much life a player loses (`more-life-loss`; CR 614.1a): each static that affects them, during its controller's turn
@@ -955,6 +1184,9 @@ export const counterEffectKey = ({holderId, ability}) => `${holderId}:${ability.
  */
 export function placeCounters(state, {id = null, player = null}, kind, count, by = null, {orders = [], askable = false, cost = false, entering = false} = {}) {
   if (!(count > 0) || (player !== null ? !state.players[player] : !state.objects[id])) return {count};
+  /* "Can't have counters put on it" / "can't get counters" (Suncleanser; CR 101.2, a "can't" beats what would put them): none
+     put, whatever would have changed how many. */
+  if (player !== null ? playerRuleChanged(state, "cant-get-counters", player) : ruleChanged(state, "cant-have-counters", id)) return {count: 0};
   const affected = player !== null ? player : controllerOf(state, id);
   let rest = counterCandidates(state, {id, player}, kind, by, {cost, entering}), n = count, used = 0;
   while (rest.length && n > 0) {
@@ -1206,6 +1438,8 @@ export function isGoaded(state, id) {
 export function attackTax(state, picked) {
   let total = 0;
   const held = staticAbilities(state);
+  /* An attack on a battle is no attack on its protector (CR 506.3, 310.9): "creatures can't attack you unless" asks nothing of it. */
+  picked = picked.filter((o) => o.battleId === undefined);
   for (const {defenderId, planeswalkerId} of picked) for (const holderId of state.zones.battlefield) {
     const holder = state.objects[holderId];
     if (holder.controller !== defenderId) continue;
@@ -1271,7 +1505,7 @@ export function cantBeCountered(state, spellId) {
 /**
  * Whether this blocker is one a static ability says can't block this attacker (CR 509.1b, "cant-be-blocked-by"): the
  * attacker is one the ability affects, and the blocker is one its `by` describes -- or, for `byPowerBelowSource`, has
- * less power than the ability's source. "You" is the ability's controller throughout.
+ * less power than the ability's source, and for `byPowerAboveSource`, greater. "You" is the ability's controller throughout.
  */
 export function cantBeBlockedBy(state, attackerId, blockerId) {
   /* The Ring's first ability belongs to its emblem (CR 701.54c), even if the bearer loses its abilities. */
@@ -1286,6 +1520,9 @@ export function cantBeBlockedBy(state, attackerId, blockerId) {
       if (!matchesSelector(ability.affects, state, attackerId, context)) continue;
       if (ability.by && matchesSelector(ability.by, state, blockerId, context)) return true;
       if (ability.byPowerBelowSource === true && powerOf(state, blockerId) < powerOf(state, holderId)) return true;
+      /* "This creature can't be blocked by creatures with greater power" (Prehistoric Pet; CR 509.1b): skulk's rule without the
+         keyword (702.118b), each power as it is now. */
+      if (ability.byPowerAboveSource === true && powerOf(state, blockerId) > powerOf(state, holderId)) return true;
     }
   }
   /* And an effect for a while (effectUntil's `rule: "cant-be-blocked-by"`): "it can't be blocked by creatures of that color
@@ -1327,6 +1564,8 @@ export function untapsDuringOthers(state, id) {
 export function flashGranted(state, player, id) {
   const object = state.objects[id];
   if (!object) return false;
+  /* "You may cast this spell as though it had flash" (Necromancy; rules wave RW-6, ROB-597): the card's own permission. */
+  if ((object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "this-as-though-flash")) return true;
   /* Or an effect with a duration, for the players it names: "Until your next turn, you may cast sorcery spells as though they
      had flash" (Teferi, Time Raveler's +1; effects/permanents.mjs, effectUntil's `players`). */
   if ((state.effects ?? []).some((effect) => effect.rule === "cast-as-though-flash" && (effect.players ?? []).includes(player)
@@ -1357,7 +1596,9 @@ export function searchController(state, player) {
 export function playerStatics(state, rule, player) {
   const found = [];
   const held = staticAbilities(state);
-  for (const holderId of state.zones.battlefield) {
+  /* A permanent's, and an emblem's from the command zone, where its abilities function (CR 114.4): "untap all permanents you
+     control during each opponent's untap step" (Teferi, Who Slows the Sunset's emblem), "you" the player who got it. */
+  for (const holderId of withEmblems(state)) {
     const holder = state.objects[holderId];
     if (holder.controller !== player) continue;
     for (const ability of held(holderId)) if (ability.kind === "static" && ability.rule === rule) found.push({ability: chosenFor(ability, holder), source: holderId});
@@ -1420,6 +1661,13 @@ export function costReduction(state, player, cardId, targets = null) {
       total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
     }
   }
+  /* A RESOLVED EFFECT'S (Ral, Leyline Prodigy's +1: "until your next turn, instant and sorcery spells you cast cost {1} less";
+     CR 601.2f, 611.2a): its player's spells the selector fits, for as long as it lasts (script/effects/permanents.mjs, effectUntil). */
+  for (const effect of state.effects ?? []) {
+    if (effect.rule !== "spells-cost-less" || !(effect.players ?? []).includes(player)) continue;
+    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: player, source: null})) continue;
+    total += effect.amount ?? 1;
+  }
   for (const ability of object.abilities ?? []) {
     if (ability.kind !== "static" || ability.rule !== "this-costs-less") continue;
     /* "This spell costs {3} less to cast if it targets a tapped creature" (Magnificent End): only for targets that fit. */
@@ -1466,6 +1714,8 @@ export function equipCostReduction(state, player, targets) {
     for (const ability of abilitiesOf(state, holderId)) {
       if (ability.kind !== "static" || ability.rule !== "equip-costs-less") continue;
       const context = {controller: player, source: holderId};
+      /* At a Class level (Fighter Class's level 2, CR 716.2a; ROB-590's card): had only once the Class is that level. */
+      if (!conditionHolds(state, ability.condition, context)) continue;
       if (targetsFit(state, ability.affects, targets, context)) total += amountOf(state, ability.amount ?? 0, context);
     }
   }
@@ -1524,7 +1774,16 @@ export function costIncrease(state, player, cardId, targets = null) {
   for (const {ability, holderId, holder} of increasesOn(state, player, cardId, targets)) {
     /* One in life is paid in life (lifeIncrease, below), not in mana. */
     if (ability.life !== undefined) continue;
-    total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId});
+    /* "For each other spell THAT PLAYER has cast this turn" (Damping Sphere): the caster, bound as `that player` (CR 601.2f) --
+       this spell not yet among their casts, which are kept as each is cast (CR 601.2i). */
+    total += amountOf(state, ability.amount ?? 1, {controller: holder.controller, source: holderId, about: {player}});
+  }
+  /* The card's own (`this-costs-more`): "this spell costs {2} more to cast if it targets a Dragon" (Dragon's Prey) -- only for
+     targets that fit, read wherever it is cast from (CR 601.2f). */
+  for (const ability of object.abilities ?? []) {
+    if (ability.kind !== "static" || ability.rule !== "this-costs-more") continue;
+    if (ability.targeting && !targetsFit(state, ability.targeting, (targets ?? []).flat(1), {controller: player, source: cardId})) continue;
+    total += amountOf(state, ability.amount ?? 1, {controller: player, source: cardId}); /* this-costs-more */
   }
   /* And for a while (effects/permanents.mjs, effectUntil): "noncreature spells your opponents cast cost {2} more to cast
      until your next turn" (Elspeth Conquers Death, batch 79) -- the caster and the amount in what it applies, whose
@@ -1594,7 +1853,7 @@ export function loyaltyCostIncrease(state, player) {
  * abilities of Foods you control cost {1} less to activate" (Sam, Loyal Attendant). Generic mana, summed; what the cost has
  * no generic mana to take it from it does not take (rules/actions.mjs, costPayment).
  */
-export function abilityCostReduction(state, objectId) {
+export function abilityCostReduction(state, objectId, activated, player) {
   let total = 0;
   const held = staticAbilities(state);
   for (const holderId of state.zones.battlefield) {
@@ -1602,6 +1861,12 @@ export function abilityCostReduction(state, objectId) {
     for (const ability of held(holderId)) {
       if (ability.kind !== "static" || ability.rule !== "abilities-cost-less") continue;
       const context = {controller: holder.controller, source: holderId};
+      /* "Ninjutsu abilities you activate cost {1} less to activate" (Silver-Fur Master; CR 702.49, 601.2f): `ninjutsu`, of a
+         ninjutsu ability (rules/layers.mjs, ninjutsuAbility) wherever its card is, `affects` the players activating it. */
+      if (ability.ninjutsu === true) {
+        if (activated?.ninjutsu === true && compileSelector({...(ability.affects ?? {}), what: "player"})(state, player, context)) total += amountOf(state, ability.amount ?? 1, context);
+        continue;
+      }
       if (!matchesSelector({...(ability.affects ?? {}), what: "permanent"}, state, objectId, context)) continue;
       total += amountOf(state, ability.amount ?? 1, context);
     }
@@ -1653,10 +1918,38 @@ export function playerRuleChanged(state, rule, player) {
   return (state.effects ?? []).some((effect) => effect.rule === rule && (effect.players ?? []).includes(player));
 }
 
+/* The permanents on the battlefield, and the emblems in the command zone, where an emblem's abilities function (CR 114.4):
+   the battlefield's own list, not a copy, while nobody has an emblem -- this is asked on every offer. */
+function withEmblems(state) {
+  let emblems = null;
+  for (const seat of state.zones.command ?? []) for (const id of seat) if (state.objects[id]?.emblem === true) (emblems ??= []).push(id);
+  return emblems ? [...state.zones.battlefield, ...emblems] : state.zones.battlefield;
+}
+
+/**
+ * HOW MANY ATTACKERS THIS CREATURE MAY BLOCK (CR 509.1a): one, "unless an effect says otherwise" -- and one more for each static
+ * `blocks-additional` whose `affects` takes it in as it is now ("each creature you control can block an additional creature
+ * each combat", Brave the Sands), its holder's controller "you". Two such abilities give two more.
+ */
+export function blocksAllowed(state, id) {
+  const held = staticAbilities(state);
+  let most = 1;
+  for (const holderId of state.zones.battlefield) {
+    const holder = state.objects[holderId];
+    for (const ability of held(holderId))
+      if (ability.kind === "static" && ability.rule === "blocks-additional"
+        && matchesSelector(chosenFor(ability, holder).affects, state, id, {controller: holder.controller, source: holderId})) most += 1;
+  }
+  return most;
+}
+
 /** Whether any static ability on the battlefield -- or an effect with a duration ("can't be blocked this turn") -- changes `rule` for this object. */
 export function ruleChanged(state, rule, id) {
   const held = staticAbilities(state);
-  for (const holderId of state.zones.battlefield) {
+  /* A permanent's, and an emblem's from the command zone, where its abilities function (CR 114.4): "you may activate loyalty
+     abilities of planeswalkers you control on any player's turn any time you could cast an instant" (Teferi, Temporal
+     Archmage's emblem), "you" the player who got it. */
+  for (const holderId of withEmblems(state)) {
     const holder = state.objects[holderId];
     for (const ability of held(holderId)) {
       if (ability.kind !== "static" || ability.rule !== rule) continue;
@@ -1672,6 +1965,10 @@ export function ruleChanged(state, rule, id) {
   }
   return false;
 }
+
+/** How many more loyalty activations this permanent has this turn (CR 606.3; The Chain Veil): one for each `loyalty-again`
+    effect that reaches it, so the Veil activated twice gives two. */
+export const loyaltyAgain = (state, id) => (state.effects ?? []).filter((effect) => effect.rule === "loyalty-again" && staticAffects(state, effect, id, effect.sourceController)).length;
 
 /**
  * How much combat damage this creature assigns (CR 510.1a): its power, or its toughness when a static ability says

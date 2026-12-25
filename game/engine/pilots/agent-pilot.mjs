@@ -30,9 +30,9 @@ export const AGENT_PILOT_ID = "agent";
 export const CLOSE = 3;
 export const CLOSE_HAND = 0.1;
 
-/** @param {{seat: number, cards?: Function, deck?: string[], seed?: string, close?: number, picks?: boolean, disposition?: object}} options */
-export function agentPilot({seat, cards = () => null, deck = [], seed = "", close = CLOSE, picks = false, disposition = null} = {}) {
-  const hard = scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition});
+/** @param {{seat: number, cards?: Function, deck?: string[], seed?: string, close?: number, picks?: boolean, disposition?: object, pressured?: boolean}} options */
+export function agentPilot({seat, cards = () => null, deck = [], seed = "", close = CLOSE, picks = false, disposition = null, pressured = true} = {}) {
+  const hard = scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition, pressured});
   return {
     ...hard,
     id: AGENT_PILOT_ID,

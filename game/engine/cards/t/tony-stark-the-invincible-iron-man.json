@@ -1,0 +1,152 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Tony Stark // The Invincible Iron Man",
+    "oracleId": "4a46ea59-6c5d-4bed-9951-b5590f9a1bdb",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Artificer",
+      "Hero"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": 1,
+    "toughness": 3
+  },
+  "oracleText": "{1}, {T}: Look at the top four cards of your library. You may reveal an artifact card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\n{4}{U}{R}: Transform Tony Stark. Activate only as a sorcery.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{1}, {T}: Look at the top four cards of your library. You may reveal an artifact card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}"
+        },
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 4,
+          "take": 1,
+          "selector": {
+            "types": [
+              "Artifact"
+            ]
+          },
+          "upTo": true,
+          "to": "hand",
+          "reveal": "taken",
+          "rest": "bottom",
+          "random": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{4}{U}{R}: Transform Tony Stark. Activate only as a sorcery.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{4}{U}{R}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true
+        }
+      ],
+      "timing": "sorcery"
+    }
+  ],
+  "back": {
+    "identity": {
+      "name": "The Invincible Iron Man",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact",
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Hero"
+      ],
+      "manaCost": "{4}{U}{R}",
+      "colors": [
+        "R",
+        "U"
+      ],
+      "power": 5,
+      "toughness": 5
+    },
+    "oracleText": "Flying, haste\nAt the beginning of combat on your turn, you may put an artifact card from your hand onto the battlefield. If it's an Equipment, attach it to The Invincible Iron Man.",
+    "abilities": [
+      {
+        "kind": "keyword",
+        "text": "Flying, haste",
+        "keyword": "flying"
+      },
+      {
+        "kind": "keyword",
+        "text": "Flying, haste",
+        "keyword": "haste"
+      },
+      {
+        "kind": "triggered",
+        "text": "At the beginning of combat on your turn, you may put an artifact card from your hand onto the battlefield. If it's an Equipment, attach it to The Invincible Iron Man.",
+        "trigger": {
+          "on": "step",
+          "step": "COMBAT_BEGIN"
+        },
+        "effects": [
+          {
+            "effect": "chooseCard",
+            "zone": "hand",
+            "selector": {
+              "types": [
+                "Artifact"
+              ]
+            },
+            "count": 1,
+            "upTo": true,
+            "to": "battlefield",
+            "remember": true
+          },
+          {
+            "effect": "attach",
+            "source": "remembered",
+            "targets": "self",
+            "condition": {
+              "about": "remembered",
+              "is": {
+                "subtypes": [
+                  "Equipment"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ranger-Captain of Eos",
+    "oracleId": "cada3481-cc2b-4412-b9b5-0436af53aad2",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Soldier",
+      "Ranger"
+    ],
+    "manaCost": "{1}{W}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nSacrifice this creature: Your opponents can't cast noncreature spells this turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+      "trigger": {
+        "on": "enters"
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "types": [
+              "Creature"
+            ],
+            "manaValue": {
+              "max": 1
+            }
+          },
+          "upTo": true,
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "Sacrifice this creature: Your opponents can't cast noncreature spells this turn.",
+      "cost": [
+        {
+          "atom": "sacrifice",
+          "self": true
+        }
+      ],
+      "effects": [
+        {
+          "effect": "effectUntil",
+          "rule": "cant-cast",
+          "who": "opponent",
+          "spells": {
+            "nonTypes": [
+              "Creature"
+            ]
+          },
+          "until": "end-of-turn"
+        }
+      ]
+    }
+  ]
+}

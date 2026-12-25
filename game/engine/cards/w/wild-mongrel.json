@@ -1,0 +1,55 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Wild Mongrel",
+    "oracleId": "e9441ab3-7a17-4f9b-a873-e5e82f6e9690",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dog"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+      "cost": [
+        {
+          "atom": "discard"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseColor"
+        },
+        {
+          "effect": "pump",
+          "targets": "self",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "effect": "animate",
+          "targets": "self",
+          "addTypes": [],
+          "colors": [
+            "$chosenColor"
+          ],
+          "until": "end-of-turn"
+        }
+      ]
+    }
+  ]
+}

@@ -127,9 +127,29 @@ const named = (s, ids) => ids.map((id) => s.objects[id].card);
   eq(recheckTargets(s, [spec], chosen, {controller: 0}).targets, [[{kind: "object", id: b}]], "one gone: the other, alone, shares with nothing and stays");
 }
 
+/* ---- "two target nonland permanents that share a card type" (Burglar's Plot; CR 205.2a): a way for each card type, the
+   choices held to it as cast and again as it resolves (CR 608.2b) ---- */
+{
+  const s = createState({matchId: "m", seed: "card-type", players: [{name: "Rob"}, {name: "Maya"}]});
+  const put = (card, types) => addObject(s, {card, types, subtypes: [], manaCost: "{1}", colors: [], power: 1, toughness: 1, owner: 1, controller: 1}, "battlefield");
+  const golem = put("Golem", ["Artifact", "Creature"]), relic = put("Relic", ["Artifact"]), aura = put("Aura", ["Enchantment"]);
+  const spec = {what: "permanent", count: {min: 2, max: 2}, share: "card type"};
+  const ways = targetChoices(s, [spec], {controller: 0, source: null});
+  eq(ways.map((w) => (w[0].group ?? []).map((id) => s.objects[id].card).sort()), [["Golem", "Relic"]],
+    "one way, the artifacts together: Creature and Enchantment each have one permanent, too few, and the Aura shares with neither");
+  eq([targetName(s, ways[0][0]), ways[0][0].of], ["two targets that share a card type: Artifact", 2], "named for the type they share");
+  eq(shareProblem(s, spec, [{kind: "object", id: golem}, {kind: "object", id: relic}], "Burglar's Plot"), null, "an artifact creature and an artifact share Artifact");
+  ok(/must share a card type/.test(shareProblem(s, spec, [{kind: "object", id: relic}, {kind: "object", id: aura}], "Burglar's Plot") ?? ""),
+    "an artifact and an enchantment are refused, with what to do instead");
+  const chosen = [[{kind: "object", id: golem}, {kind: "object", id: relic}]];
+  eq(recheckTargets(s, [spec], chosen, {controller: 1}).targets, chosen, "as it resolves, both still share Artifact");
+  s.objects[relic].types = ["Enchantment"];
+  eq(recheckTargets(s, [spec], chosen, {controller: 1}), {targets: [[]], fizzles: true}, "the Relic no longer an artifact: neither is legal, and it fizzles");
+}
+
 /* ---- the grammar ---- */
 {
-  eq(SHARES, ["graveyard", "creature type"], "what may be shared");
+  eq(SHARES, ["graveyard", "creature type", "card type"], "what may be shared");
   const hearse = JSON.parse(readFileSync(new URL("../game/engine/cards/u/unlicensed-hearse.json", import.meta.url), "utf8"));
   const unbury = JSON.parse(readFileSync(new URL("../game/engine/cards/u/unbury.json", import.meta.url), "utf8"));
   eq([validateScript(hearse).valid, validateScript(unbury).valid], [true, true], "both definitions are valid scripts");

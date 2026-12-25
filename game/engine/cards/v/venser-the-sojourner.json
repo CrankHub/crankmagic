@@ -1,0 +1,121 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Venser, the Sojourner",
+    "oracleId": "a8bf8ff8-d924-4fd2-b5ed-05b38f55325a",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Venser"
+    ],
+    "manaCost": "{3}{W}{U}",
+    "colors": [
+      "U",
+      "W"
+    ],
+    "colorIdentity": [
+      "U",
+      "W"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 3
+  },
+  "oracleText": "+2: Exile target permanent you own. Return it to the battlefield under your control at the beginning of the next end step.\n−1: Creatures can't be blocked this turn.\n−8: You get an emblem with \"Whenever you cast a spell, exile target permanent.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+2: Exile target permanent you own. Return it to the battlefield under your control at the beginning of the next end step.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "exile",
+          "andReturn": "end step",
+          "under": "you"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−1: Creatures can't be blocked this turn.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "effectUntil",
+          "rule": "cant-be-blocked",
+          "affects": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "until": "end-of-turn"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: You get an emblem with \"Whenever you cast a spell, exile target permanent.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -8
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "Whenever you cast a spell, exile target permanent.",
+              "trigger": {
+                "on": "spell cast",
+                "caster": "you"
+              },
+              "effects": [
+                {
+                  "effect": "moveZone",
+                  "targets": {
+                    "target": 0
+                  },
+                  "to": "exile"
+                }
+              ],
+              "targets": [
+                {
+                  "what": "permanent"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

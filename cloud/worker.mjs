@@ -1,6 +1,7 @@
 /* THE ACCOUNT CLOUD'S DOOR: the Worker behind crankmagic.com/api/*.
  *
- * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*"]), so
+ * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*", "/pictures/*"]; a card's
+ * picture, /pictures/, is cloud/pictures.mjs's: asked of Scryfall and kept in Cloudflare's cache, ROB-670), so
  * the pages stay free to serve and this file stays small: who is asking (access.mjs), and their library
  * (library.mjs). Rob's calls, 2026-09-24: invite-only, Google sign-in, staging first, and a conflict is put
  * to the person rather than settled here.
@@ -37,6 +38,8 @@
  *                                  service token for its own Access application (FEEDBACK_AGENT_AUD)
  *   PATCH /api/admin/feedback/:id  the same two move a report along new -> triaged -> approved -> in-progress ->
  *                                  released -> notified, with the issue, PR, release commit and message id
+ *   GET   /api/admin/games?hours=24  every game that ended in the last hours (1-168), whole, as one file to save: the
+ *                                  administrator alone, a person never a service token (ROB-668; cloud/game-export.mjs)
  */
 import {verifyAccess, Unauthorized, groupOf} from "./access.mjs";
 import {setMember, roster, AccessApiError} from "./access-groups.mjs";
@@ -50,6 +53,8 @@ import {gameInvitations} from "./game-invites.mjs";
 import {searchUsers, leaderboard, SEATABLE_LEVELS} from "./lounge.mjs";
 import {social, ShareError, sharedIdentity} from "./sharing.mjs";
 import {createFeedback, FeedbackInvalid, FeedbackRefused, isOwner, feedbackGroup} from "./feedback.mjs";
+import {PICTURE_PREFIX, servePicture} from "./pictures.mjs";
+import {gameExportResponse} from "./game-export.mjs";
 
 /** Whether this person may seat an AI on Claude: the same gates as the table's object checks when it seats one. */
 /* AI COACH SETTINGS (AI-6): the person's own spending over the last 24 hours against their cap, from the call log, for
@@ -236,7 +241,8 @@ async function adminRead(path, url, env, now) {
   return reply(404,{error:'No such administration endpoint.'});
 }
 
-/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}. */
+/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}, and for the new table's id
+   (newTableId), whose match is dealt from it: a suite that needs one game every run names it (ROB-538). */
 export async function handle(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const ms = () => deps.now ?? Date.now();
@@ -282,7 +288,7 @@ export async function handle(request, env, deps = {}) {
     const origin = request.headers.get("origin");
     if (method !== "GET" && !fromTheApp(request, url, "play")) return reply(403, {error: "That request did not come from CrankMagic."});
     if (request.headers.get("upgrade") === "websocket" && origin !== url.origin) return reply(403, {error: "That request did not come from CrankMagic."});
-    return tables(request, env, who, {fetchImpl: deps.fetchImpl, invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
+    return tables(request, env, who, {fetchImpl: deps.fetchImpl, ...(deps.newTableId ? {newId: deps.newTableId} : {}), invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
   }
   /* FEEDBACK (the feedback loop, PR 1; cloud/feedback.mjs): any signed-in person, from the app's own sheet. The reporter
      is who Access named, never a name in the report; a screenshot is not kept until R2 is on. */
@@ -312,6 +318,8 @@ export async function handle(request, env, deps = {}) {
       if (!administrator(who,person,env)) return reply(403,{error:'Only the CrankMagic administrator can open this page.'});
       if (method !== 'GET') return new Response(JSON.stringify({error:'Administration is read-only in this version.'}),
         {status:405,headers:{...HEADERS,allow:'GET'}});
+      /* THE OWNER'S GAME EXPORT (ROB-668): each table checks the owner again before it hands a game over. */
+      if (path === '/api/admin/games') return gameExportResponse(env, {email: who.email, url, now: ms()});
       return adminRead(path,url,env,ms());
     }
     if (path.startsWith('/api/social/')) {
@@ -532,6 +540,9 @@ export function opsLine(request, status, error = null) {
 
 /** The Worker's answer to one request, with its monitoring line. */
 export async function serve(request, env, options = {}, log = console) {
+  /* A card's picture (ROB-670, cloud/pictures.mjs): asked of Scryfall here and kept in Cloudflare's cache, so a player whose own
+     connection to Scryfall fails a picture still gets it. Before the API's door: no sign-in and no rate limit, by design. */
+  if (new URL(request.url).pathname.startsWith(PICTURE_PREFIX)) return servePicture(request, {wait: options.wait});
   /* The platform runs this script for /api/* -- and for any path that matches no file, since a Worker
      with assets gets what the assets cannot answer. Those are not the API's: they go back to the files,
      so a mistyped address is an honest 404, not a request to sign in. */
@@ -540,11 +551,15 @@ export async function serve(request, env, options = {}, log = console) {
   try {response = await handle(request, env, options);}
   catch (error) {
     failure = error;
-    response = reply(500, {error: "The cloud library had a problem, and nothing was changed. Try again in a moment."});
+    /* Whose problem it was, in the words of what the person was using (ROB-575): a table's call that threw -- its object reset
+       or out of CPU, or the rules engine -- is the table's, never "the cloud library". */
+    const table = new URL(request.url).pathname.startsWith("/api/tables");
+    response = reply(500, {error: table ? "The game table had a problem, and nothing was changed. Try again in a moment."
+      : "The cloud library had a problem, and nothing was changed. Try again in a moment."});
   }
   const line = opsLine(request, response.status, failure);
   if (line) log[line.status >= 500 ? "error" : "log"](line);
   return response;
 }
 
-export default {fetch: (request, env) => serve(request, env)};
+export default {fetch: (request, env, ctx) => serve(request, env, ctx && typeof ctx.waitUntil === "function" ? {wait: (p) => ctx.waitUntil(p)} : {})};

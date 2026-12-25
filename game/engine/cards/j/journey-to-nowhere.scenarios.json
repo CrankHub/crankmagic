@@ -1,0 +1,123 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Journey to Nowhere",
+  "fixtures": {
+    "Bear": {"types": ["Creature"], "subtypes": ["Bear"], "manaCost": "{1}{G}", "colors": ["G"], "power": 2, "toughness": 2},
+    "Giant": {"types": ["Creature"], "subtypes": ["Giant"], "manaCost": "{3}{G}", "colors": ["G"], "power": 3, "toughness": 3},
+    "Relic": {"types": ["Artifact"], "manaCost": "{1}", "colors": []},
+    "Unweave": {"types": ["Instant"], "manaCost": "{W}", "colors": ["W"], "spell": {"id": "s", "text": "Destroy target enchantment.",
+      "targets": [{"what": "permanent", "types": ["Enchantment"]}], "effects": [{"effect": "destroy", "targets": {"target": 0}}]}}
+  },
+  "scenarios": [
+    {
+      "name": "Enters: Maya's Bear exiled; Journey destroyed, the Bear back under Maya's control",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Journey to Nowhere", "Unweave"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Journey to Nowhere"},
+        {"resolve": true},
+        {"expect": [{"asks": {"seat": 0, "options": ["Bear"], "min": 1}}]},
+        {"choose": ["Bear"]},
+        {"resolve": true},
+        {"expect": [{"seat": 1, "zone": "battlefield", "cards": []}, {"seat": 1, "zone": "exile", "cards": ["Bear"]}]},
+        {"tap": "Plains"},
+        {"cast": "Unweave", "targets": [{"card": "Journey to Nowhere"}]},
+        {"resolve": true},
+        {"expect": [{"seat": 0, "zone": "graveyard", "cards": ["Journey to Nowhere", "Unweave"]}, {"stack": 1}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]},
+        {"seat": 1, "controls": ["Bear"]},
+        {"seat": 1, "zone": "exile", "cards": []},
+        {"stack": 0}
+      ]
+    },
+    {
+      "name": "Any creature is a target, Rob's own Giant too, and not an artifact; Rob's Giant exiled, nothing asked",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Giant", "Relic"]},
+        {"seat": 0, "zone": "hand", "cards": ["Journey to Nowhere"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Journey to Nowhere"},
+        {"resolve": true},
+        {"expect": [{"asks": {"seat": 0, "options": ["Bear", "Giant"], "min": 1}}]},
+        {"choose": ["Giant"]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "zone": "exile", "cards": ["Giant"]},
+        {"seat": 0, "controls": ["Plains", "Plains", "Relic", "Journey to Nowhere"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]},
+        {"stack": 0}
+      ]
+    },
+    {
+      "name": "No creature on the battlefield: no target, the trigger does nothing",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Relic"]},
+        {"seat": 0, "zone": "hand", "cards": ["Journey to Nowhere"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Journey to Nowhere"},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "controls": ["Plains", "Plains", "Relic", "Journey to Nowhere"]}
+      ]
+    },
+    {
+      "name": "Journey destroyed with its enters trigger on the stack: the leaves trigger returns nothing, then the Bear is exiled for good (CR 610.3c)",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Journey to Nowhere", "Unweave"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Journey to Nowhere"},
+        {"resolve": true},
+        {"choose": ["Bear"]},
+        {"tap": "Plains"},
+        {"cast": "Unweave", "targets": [{"card": "Journey to Nowhere"}]},
+        {"resolve": true},
+        {"resolve": true},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 1, "zone": "exile", "cards": ["Bear"]},
+        {"seat": 1, "zone": "battlefield", "cards": []},
+        {"stack": 0}
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered once",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Journey to Nowhere"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]}
+      ],
+      "steps": [
+        {"expect": [{"offers": {"kind": "cast", "card": "Journey to Nowhere"}, "count": 1}]},
+        {"cast": "Journey to Nowhere"},
+        {"resolve": true},
+        {"choose": ["Bear"]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 1, "zone": "exile", "cards": ["Bear"]},
+        {"seat": 0, "controls": ["Plains", "Plains", "Journey to Nowhere"]}
+      ],
+      "pooledTaps": true, "xTaps": true, "phyrexianTaps": true, "preparedTaps": true, "permittedTaps": true, "abilityTaps": true, "hybridTaps": true
+    }
+  ]
+}

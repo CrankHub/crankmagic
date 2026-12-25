@@ -1,0 +1,147 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "V'Ger, the Intruder",
+    "oracleId": "f50ec16b-13f5-4e20-ae09-9c7dee9d223b",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Artifact",
+      "Creature"
+    ],
+    "subtypes": [
+      "Construct"
+    ],
+    "manaCost": "{6}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 5,
+    "toughness": 7
+  },
+  "oracleText": "Flying\nWhenever V'Ger enters or attacks, choose one —\n• Look at target opponent's hand, then draw a card.\n• Creatures your opponents control get -1/-0 until your next turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "flying",
+      "text": "Flying"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever V'Ger enters or attacks, choose one —\n• Look at target opponent's hand, then draw a card.\n• Creatures your opponents control get -1/-0 until your next turn.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Look at target opponent's hand, then draw a card.",
+              "targets": [
+                {
+                  "what": "player",
+                  "who": "opponent"
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "peekAndReveal",
+                  "zone": "hand",
+                  "who": {
+                    "target": 0
+                  }
+                },
+                {
+                  "effect": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "text": "Creatures your opponents control get -1/-0 until your next turn.",
+              "effects": [
+                {
+                  "effect": "pumpAll",
+                  "selector": {
+                    "what": "permanent",
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "opponent"
+                  },
+                  "power": -1,
+                  "toughness": 0,
+                  "until": "your-next-turn"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever V'Ger enters or attacks, choose one —\n• Look at target opponent's hand, then draw a card.\n• Creatures your opponents control get -1/-0 until your next turn.",
+      "trigger": {
+        "on": "attacks",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Look at target opponent's hand, then draw a card.",
+              "targets": [
+                {
+                  "what": "player",
+                  "who": "opponent"
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "peekAndReveal",
+                  "zone": "hand",
+                  "who": {
+                    "target": 0
+                  }
+                },
+                {
+                  "effect": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "text": "Creatures your opponents control get -1/-0 until your next turn.",
+              "effects": [
+                {
+                  "effect": "pumpAll",
+                  "selector": {
+                    "what": "permanent",
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "opponent"
+                  },
+                  "power": -1,
+                  "toughness": 0,
+                  "until": "your-next-turn"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

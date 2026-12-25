@@ -1,0 +1,394 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Garruk, Primal Hunter",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Big": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 6,
+      "toughness": 6
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from five untapped lands (the table's way): Garruk enters with 3 loyalty",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest",
+            "Forest",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Garruk, Primal Hunter"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Garruk, Primal Hunter"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Garruk, Primal Hunter",
+            "counter": "loyalty",
+            "count": 3
+          }
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Garruk, Primal Hunter"
+          },
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "+1: a 3/3 green Beast token; Garruk has 4",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Beast",
+            "token": true,
+            "power": 3,
+            "toughness": 3
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Garruk, Primal Hunter",
+            "counter": "loyalty",
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "-3 with a Bear and a 6/6 Giant: Rob draws six (the greatest power); Garruk has 0 and is put into the graveyard",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Garruk, Primal Hunter",
+            "Bear",
+            "Big"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Big"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 6
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-3 with no creature: Rob draws none (Maya's 6/6 is not his)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Big"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "-3 after a +1: the Beast's power, three cards; Garruk has 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a1"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 4
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Garruk, Primal Hunter",
+            "counter": "loyalty",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "-6 after three +1s with three lands: three 6/6 green Wurms (Maya's lands are not counted)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Garruk, Primal Hunter",
+            "Forest",
+            "Forest",
+            "Island"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 5,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 7,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Garruk, Primal Hunter",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Beast",
+            "Beast",
+            "Beast",
+            "Forest",
+            "Forest",
+            "Island",
+            "Wurm",
+            "Wurm",
+            "Wurm"
+          ]
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Wurm",
+            "token": true,
+            "power": 6,
+            "toughness": 6
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "At 3 loyalty the -6 is not offered: the +1 and the -3 are",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Garruk, Primal Hunter"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Garruk, Primal Hunter"
+          },
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

@@ -300,6 +300,65 @@ try {
     eq([by2.rob.frames.length > n[0], by2.maya.frames.length > n[1]], [true, true], "Rob's yield moves every seat's view");
     eq(by2.rob.frames.filter((f) => f.type === "view").at(-1).view.yielding, true, "and his own says he is yielding");
   }
+  {
+    /* THE LAG STAMPS (ROB-617; cloud/game-room.mjs, wake and stamp). Each reply and each broadcast view says how long the object
+       held the event, where it runs, whether it had just woken, and which event it answers; a ping is answered before the room
+       is opened. Storage here is slowed by 40 ms a write, so a stamp that did not span the object's I/O would read under it. */
+    const SLOW = 40, m3 = new Map(), socks3 = [];
+    const slowStorage = {get: async (k) => m3.get(k), put: async (k, v) => {await new Promise((r) => setTimeout(r, SLOW)); m3.set(k, v);},
+      delete: async (k) => m3.delete(k), list: async ({prefix}) => new Map([...m3].filter(([k]) => k.startsWith(prefix)).sort()), setAlarm: async () => {}};
+    const ctx3 = {storage: slowStorage, acceptWebSocket: (s, tags) => {s.tags = tags; socks3.push(s);}, getWebSockets: () => socks3, getTags: (s) => s.tags};
+    ok(new GameRoom(ctx3, {}, {cards}).locate === null, "outside Cloudflare the object does not ask where it runs: no fetch from a suite");
+    let located = 0;
+    const where = async () => {located += 1; return "TST";};
+    const empty = new GameRoom(ctx3, {}, {cards, locate: where}), lone = {...socket(), tags: ["rob"]};
+    await empty.webSocketMessage(lone, JSON.stringify({type: "ping", id: "p-1"}));
+    const pong = lone.frames.at(-1);
+    eq([pong.type, pong.id, pong.t?.cold, pong.t?.by], ["pong", "p-1", true, "message"], "a ping to a table with no game yet is answered with a pong, its id, and cold: the first event since construction");
+    ok(typeof pong.t.held === "number" && pong.t.held >= 0 && pong.t.held < SLOW, `and at once, before the room is opened (held ${pong.t.held} ms)`);
+    eq(pong.t.colo, null, "where it runs is not known yet on the first reply: it is asked for, not waited on");
+    await new Promise((r) => setTimeout(r, 0));
+    await empty.webSocketMessage(lone, JSON.stringify({type: "ping", id: 7}));
+    eq([lone.frames.at(-1).id, lone.frames.at(-1).t.cold, lone.frames.at(-1).t.colo], [7, false, "TST"], "the next is warm, and says where the object runs");
+    await empty.webSocketMessage(lone, JSON.stringify({type: "ping", id: {not: "an id"}}));
+    eq(lone.frames.at(-1).id, null, "an id that is not a short string or a number is not echoed");
+    eq(located, 1, "the object asks where it runs once per construction");
+    await empty.webSocketMessage(lone, JSON.stringify({type: "view"}));
+    eq([lone.frames.at(-1).type, lone.frames.at(-1).t?.by], ["refused", "message"], "a refusal is stamped too");
+
+    const o3 = new GameRoom(ctx3, {}, {cards, locate: where});
+    eq((await post(o3, "/start", {matchId: "do-stamps", seed: "seed-5", pod: POD})).status, 201, "a table to time");
+    const by3 = {rob: socket(), maya: socket()};
+    for (const [seat, x] of Object.entries(by3)) o3.accept(x, seat);
+    /* Evicted: the next message wakes a new object, which plays the AI seats on one step a slice, so its alarm has views to send. */
+    const woken = new GameRoom(ctx3, {}, {cards, locate: where, slice: 1});
+    const current = (await o3.load()).waitingOn, s3 = by3[current], other3 = by3[current === "rob" ? "maya" : "rob"];
+    const v3 = s3.frames.filter((f) => f.type === "view").at(-1).view, n3 = [s3.frames.length, other3.frames.length];
+    await woken.webSocketMessage(s3, JSON.stringify({type: "act", actionId: randomUUID(), revision: v3.revision, ...person("stamp-0")(v3.decision)}));
+    const receipt3 = s3.frames.slice(n3[0]).find((f) => f.type === "receipt");
+    ok(receipt3 && receipt3.t && receipt3.t.held >= SLOW - 1, `a receipt's held spans the object's storage writes (${receipt3?.t?.held} ms, each write ${SLOW} ms)`);
+    eq([receipt3.t.cold, receipt3.t.by], [true, "message"], "and an object woken by the action says it was cold");
+    const views3 = [...s3.frames.slice(n3[0]), ...other3.frames.slice(n3[1])].filter((f) => f.type === "view");
+    ok(views3.length === 2 && views3.every((f) => f.t && f.t.by === "message" && f.t.cold === true && f.t.held >= receipt3.t.held),
+      "every seat's broadcast view after the action is stamped with the same event, no earlier than the receipt");
+    const v4 = by3[(await woken.load()).waitingOn].frames.filter((f) => f.type === "view").at(-1).view, asker = by3[(await woken.load()).waitingOn];
+    await woken.webSocketMessage(asker, JSON.stringify({type: "check", choiceId: v4.decision.id, indices: [0]}));
+    eq([asker.frames.at(-1).type, asker.frames.at(-1).t?.cold, asker.frames.at(-1).t?.by], ["checked", false, "message"], "a checked draft is stamped, and warm");
+    await woken.webSocketMessage(asker, JSON.stringify({type: "history"}));
+    ok(asker.frames.at(-1).t?.by === "message", `a history reply is stamped (${asker.frames.at(-1).type})`);
+    for (let i = 0; i < 200 && !(await woken.load()).continuing; i += 1) {
+      const waiting = (await woken.load()).waitingOn;
+      if (!by3[waiting]) break;
+      const v = by3[waiting].frames.filter((f) => f.type === "view").at(-1).view;
+      await woken.webSocketMessage(by3[waiting], JSON.stringify({type: "act", actionId: randomUUID(), revision: v.revision, ...person(`stamp-${i + 1}`)(v.decision)}));
+    }
+    ok((await woken.load()).continuing, "the AI seats are playing on in slices, so the alarm will send views");
+    const beforeAlarm = Object.values(by3).map((x) => x.frames.length);
+    await woken.alarm();
+    const fromAlarm = Object.values(by3).flatMap((x, i) => x.frames.slice(beforeAlarm[i]));
+    ok(fromAlarm.length > 0 && fromAlarm.every((f) => f.type === "view" && f.t?.by === "alarm" && f.t.cold === false),
+      `every view the alarm sends is stamped "alarm", not the last message's (${fromAlarm.length} views)`);
+  }
   await object.webSocketMessage(byRoom.rob, "{not json");
   eq(byRoom.rob.frames.at(-1).type, "refused", "a message that is not JSON is refused");
   await object.webSocketMessage(byRoom.rob, JSON.stringify({type: "view", pad: "x".repeat(20000)}));

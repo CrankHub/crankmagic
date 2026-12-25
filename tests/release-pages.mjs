@@ -66,7 +66,7 @@ for (const p of PAGES) {
 }
 eq(version.origin, "https://crankmagic.com/", "version.json says where it is published");
 const wrangler = JSON.parse(built.get("wrangler.jsonc").toString("utf8"));
-eq([wrangler.name, wrangler.assets, wrangler.main], ["crankmagic", {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*"]}, "cloud/worker.mjs"], "wrangler.jsonc serves every page as a file from the Worker named crankmagic, running its script for /api/* only");
+eq([wrangler.name, wrangler.assets, wrangler.main], ["crankmagic", {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*", "/pictures/*"]}, "cloud/worker.mjs"], "wrangler.jsonc serves every page as a file from the Worker named crankmagic, running its script for /api/* and /pictures/* only");
 eq([wrangler.routes, wrangler.workers_dev, wrangler.preview_urls], [[{pattern: "crankmagic.com", custom_domain: true}], false, false],
   "on crankmagic.com alone: no workers.dev or preview address, each of which would be another origin with its own browser library");
 eq(wrangler.ratelimits, [
@@ -146,10 +146,10 @@ for (const f of ["cloud-sync.js", "crankmagic-account.js", "cloud/worker.mjs", "
 ok(verify(new Map([...built].filter(([f]) => f !== "feedback-schema.js")), profile).includes("feedback-schema.js is imported by the Worker and is not in the commit"), "a release missing a module the Worker imports is refused, naming it");
 ok(PAGES.every((p) => built.get(p).toString("utf8").includes('<meta name="crankmagic-accounts" content="on">')), "and both production pages are marked accounts-on");
 const pw = JSON.parse(built.get("wrangler.jsonc").toString("utf8"));
-eq([pw.name, pw.main, pw.assets, pw.routes], ["crankmagic", "cloud/worker.mjs", {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*"]}, [{pattern: "crankmagic.com", custom_domain: true}]],
-  "production: the Worker crankmagic on crankmagic.com, its API script run for /api/* only, every page still served as a file");
+eq([pw.name, pw.main, pw.assets, pw.routes], ["crankmagic", "cloud/worker.mjs", {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*", "/pictures/*"]}, [{pattern: "crankmagic.com", custom_domain: true}]],
+  "production: the Worker crankmagic on crankmagic.com, its script run for /api/* and /pictures/* only, every page still served as a file");
 eq(pw.d1_databases, [{binding: "DB", database_name: "crankmagic", database_id: "131b2c74-70a0-471e-8474-b8d079b0d322", migrations_dir: "cloud/migrations"}], "production's own database");
-eq(pw.vars, {ACCESS_TEAM_DOMAIN: "crankmagic.cloudflareaccess.com", ACCESS_AUD: "ff51f3bcda0f6f50d2f48bb9d3d96b76530c128a23cdb1cc33aa4fa6d68611a3"},
+eq(pw.vars, {CLOUDFLARE_ACCOUNT_ID: "02e7ae6d703281008f546c63378c6ddb", ACCESS_TEAM_DOMAIN: "crankmagic.cloudflareaccess.com", ACCESS_AUD: "ff51f3bcda0f6f50d2f48bb9d3d96b76530c128a23cdb1cc33aa4fa6d68611a3"},
   "and it trusts the CrankMagic accounts application (crankmagic.com/api/*, the invite list), read from its sign-in redirect");
 const staging = build({source: worktreeSource(), profileName: "cloud-staging"});
 eq(staging.problems, [], "the staging build is complete, its Access application's team and audience included");
@@ -157,13 +157,17 @@ eq(JSON.parse(staging.built.get("wrangler.jsonc").toString("utf8")).vars, {ACCES
   AI_ACCESS_AUD: "213cb6b10352e5ed5525d6337f355cd5190dec402e86debd30971d3bd5bda1f5", AI_CAP_TOTAL_CENTS: "300", AI_CAP_PERSON_CENTS: "300", AI_MODEL: "claude-haiku-5-5", AI_COACH: "on", AI_CAP_COACH_CENTS: "150", AI_PILOT: "on", AI_CAP_PILOT_GAME_CENTS: "25", AI_ADVISE: "on", AI_EVERYONE: "on"},
   "and the Worker trusts that team's keys for that application only (read from the sign-in redirect's kid, and confirmed by Rob from the dashboard); its tables are playtest tables (M8b)");
 const sb = staging.built, sw2 = JSON.parse(sb.get("wrangler.jsonc").toString("utf8"));
-eq([sw2.name, sw2.main, sw2.assets, sw2.routes], ["crankmagic-staging", PLAY_WORKER, {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*"]}, [{pattern: "staging.crankmagic.com", custom_domain: true}]],
-  "staging: its own Worker on staging.crankmagic.com, Play's, the API script run for /api/* only");
+eq([sw2.name, sw2.main, sw2.assets, sw2.routes], ["crankmagic-staging", PLAY_WORKER, {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*", "/pictures/*"]}, [{pattern: "staging.crankmagic.com", custom_domain: true}]],
+  "staging: its own Worker on staging.crankmagic.com, Play's, the script run for /api/* and /pictures/* only");
 eq(sw2.d1_databases, [{binding: "DB", database_name: "crankmagic-staging", database_id: "b7f806ec-c9e8-4265-9f23-7d9705db9a26", migrations_dir: "cloud/migrations"}], "its own database, never production's");
 ok(["cloud/worker.mjs", "cloud/access.mjs", "cloud/library.mjs", "cloud/migrations/0001_accounts.sql", "cloud-sync.js", "crankmagic-account.js"].every((f) => sb.has(f)), "the Worker, its migration and the account module are all in it");
 ok(sb.get(".assetsignore").toString("utf8").split("\n").includes("cloud/"), "and the Worker's source is not published as files");
 ok(PAGES.every((p) => sb.get(p).toString("utf8").includes('<meta name="crankmagic-accounts" content="on">')), "both staging pages are marked accounts-on");
-ok(verify(new Map([...sb, ["wrangler.jsonc", Buffer.from(JSON.stringify({...sw2, assets: {...sw2.assets, run_worker_first: ["/*"]}}))]]), PROFILES["cloud-staging"]).some((p) => p.includes("/api/* only")),
+/* ROB-670: a release with a Worker draws its pictures from /pictures/, and says so on both pages; one that says nothing is named. */
+ok(PAGES.every((p) => sb.get(p).toString("utf8").includes('<meta name="crankmagic-pictures" content="on">')), "both staging pages draw their pictures from this site's Worker");
+ok(verify(new Map([...sb, ["index.html", Buffer.from(sb.get("index.html").toString().replace('<meta name="crankmagic-pictures" content="on">', ""))]]), PROFILES["cloud-staging"]).some((p) => p.includes("crankmagic-pictures")),
+  "a page that would not use the Worker's pictures is named");
+ok(verify(new Map([...sb, ["wrangler.jsonc", Buffer.from(JSON.stringify({...sw2, assets: {...sw2.assets, run_worker_first: ["/*"]}}))]]), PROFILES["cloud-staging"]).some((p) => p.includes("/api/* and /pictures/* only")),
   "a Worker that would run for every path, not just the API, is named");
 ok(verify(new Map([...sb, ["wrangler.jsonc", Buffer.from(JSON.stringify({...sw2, vars: {...sw2.vars, ACCESS_JWKS: "{\"keys\":[]}"}}))]]), PROFILES["cloud-staging"]).some((p) => p.includes("ACCESS_JWKS")),
   "a release that would hand the Worker its own signing keys is refused");
@@ -177,10 +181,12 @@ const stagingProfile = PROFILES["cloud-staging"];
   eq(names(vars(stagingProfile.sharing)), [], "staging passes no invitation policy id and no Access API token");
   eq(names(vars({...stagingProfile.sharing, accessPolicyId: "p-1,p-2", accessPolicyIdGeneral: "g-1,g-2", accessPolicyIdInsider: "i-1,i-2"})), [], "a profile still naming the retired policy ids passes none of them through");
 }
-ok(["crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"].every(f => sb.has(f)), "staging carries the live Babylon renderer, table geometry, its skins' painter and upstream license");
-ok(![...built.keys()].some(f => f === "vendor/babylon.js" || f === "vendor/BABYLON-LICENSE.txt" || f === "crankmagic-stage-tables.js" || f === "crankmagic-stage-paint.js"), "the non-Play profile does not include the tabletop renderer");
+ok(["crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "crankmagic-stage-land.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"].every(f => sb.has(f)), "staging carries the live Babylon renderer, table geometry, its skins' painter, the landscape's builder and upstream license");
+ok(![...built.keys()].some(f => f === "vendor/babylon.js" || f === "vendor/BABYLON-LICENSE.txt" || f === "crankmagic-stage-tables.js" || f === "crankmagic-stage-paint.js" || f === "crankmagic-stage-land.js"), "the non-Play profile does not include the tabletop renderer");
 
 eq([sw2.durable_objects, sw2.migrations], [{bindings: [{name: "TABLES", class_name: "GameTable"}]}, [{tag: "tables-v1", new_sqlite_classes: ["GameTable"]}]], "staging binds TABLES to the table's Durable Object, made once by a SQLite-class migration");
+/* ROB-575: past 30 s of CPU in one request, message or alarm the object is reset and every player at the table dropped. */
+eq(sw2.limits, {cpu_ms: 300000}, "staging gives the table 5 minutes of CPU a request, the most the platform allows");
 ok(PAGES.every((p) => sb.get(p).toString("utf8").includes('<meta name="crankmagic-play" content="cloud">')), "both staging pages are marked Play in the cloud");
 ok(["crankmagic-table.js", "crankmagic-board.js"].every((f) => sb.has(f)), "the table's lobby and its board are in it");
 /* Rob's artwork mats (2026-09-29): Play only, every one with its picture and thumbnail; none in production. */
@@ -200,11 +206,12 @@ ok(engine.files.every((f) => /\.mjs$/.test(f) || ['collection-model.js','collect
 ok(engine.files.includes("game/engine/cards/definitions.mjs") && sb.has("game/engine/cards/definitions.mjs"),
   "and the cards the table plays are one of them (M5): every definition in the directory, generated as a module and bundled with the engine");
 ok(sb.get(".assetsignore").toString("utf8").split("\n").includes("game/"), "and none of it is published as a file");
-eq([pw.durable_objects, pw.migrations, pw.vars.PLAYTEST_TABLES, built.has("crankmagic-table.js"), [...built.keys()].some((f) => f.startsWith("game/"))], [undefined, undefined, undefined, false, false], "production binds no table, has no playtest tables, and carries neither the lobby nor the engine: Play there waits on Rob's go");
+eq([pw.durable_objects, pw.migrations, pw.limits, pw.vars.PLAYTEST_TABLES, built.has("crankmagic-table.js"), [...built.keys()].some((f) => f.startsWith("game/"))], [undefined, undefined, undefined, undefined, false, false], "production binds no table, has no playtest tables, and carries neither the lobby nor the engine: Play there waits on Rob's go");
 const without = (map, name) => new Map([...map].filter(([f]) => f !== name));
 const playConfig = (map, change) => new Map([...map, ["wrangler.jsonc", Buffer.from(JSON.stringify(change(JSON.parse(map.get("wrangler.jsonc").toString("utf8")))))]]);
 ok(verify(playConfig(sb, (c) => ({...c, durable_objects: undefined})), stagingProfile).some((p) => p.includes("does not bind TABLES")), "a Play release that binds no table is named");
 ok(verify(playConfig(sb, (c) => ({...c, migrations: []})), stagingProfile).some((p) => p.includes("no migration")), "and one with no migration to make the class");
+ok(verify(playConfig(sb, (c) => ({...c, limits: undefined})), stagingProfile).some((p) => p.includes("minutes of CPU")), "and one that leaves the table the platform's 30 s");
 ok(verify(playConfig(sb, (c) => ({...c, main: "cloud/worker.mjs"})), stagingProfile).some((p) => p.includes(`does not run ${PLAY_WORKER}`)), "and one that runs the Worker without the table");
 ok(verify(playConfig(sb, (c) => ({...c, vars: {...c.vars, PLAYTEST_TABLES: "off"}})), stagingProfile).some((p) => p.includes("playtest tables are not switched on")), "and staging's playtest tables switched off");
 ok(verify(playConfig(built, (c) => ({...c, vars: {...c.vars, PLAYTEST_TABLES: "on"}})), profile).some((p) => p.includes("full record would be downloadable")), "production with playtest tables on is refused: every finished game's full record would be downloadable");
@@ -276,6 +283,8 @@ for (const name of ["cloud-production", "cloud-production-standby"]) {
   eq([c.name, c.d1_databases, c.ratelimits, c.vars.ACCESS_TEAM_DOMAIN, c.vars.ACCESS_AUD],
     [pw.name, pw.d1_databases, pw.ratelimits, pw.vars.ACCESS_TEAM_DOMAIN, pw.vars.ACCESS_AUD], `${name} retains the same production account resources`);
   eq([c.main, c.durable_objects, c.migrations], [sw2.main, sw2.durable_objects, sw2.migrations], `${name} keeps the exact table class and migration`);
+  /* ROB-440: production names the account, so the rule groups are its list once Rob installs ACCESS_API_TOKEN on it. */
+  eq(c.vars.CLOUDFLARE_ACCOUNT_ID, sw2.vars.CLOUDFLARE_ACCOUNT_ID, `${name} names the account whose Access rule groups it reads`);
   eq([c.vars.PLAYTEST_TABLES, c.vars.SERVICE_SEATS, c.vars.PLAY_TABLES_CLOSED], [undefined, undefined, closed ? "on" : undefined], `${name} has no service seats or full-record exposure`);
   eq(b.has("crankmagic-board.js"), !closed, `${name} public Play modules match its entry state`);
   eq(JSON.parse(b.get("version.json")).profile, name, `${name} is identified for exact readback`);

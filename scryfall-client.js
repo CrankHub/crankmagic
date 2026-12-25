@@ -355,12 +355,32 @@
       return Array.isArray(data?.data) ? data.data : [];
     }
 
+    /* A NAME CAN BELONG TO A PLAYTEST CARD TOO (ROB-626, 2026-12-09). Scryfall answers a name -- /cards/named and
+       /cards/collection alike -- with whichever card of that name it ranks first, and for "Joven and Chandler" that is
+       the 2023 playtest card (promo type "playtest", not legal in Commander), not the Mystery Booster Commander card
+       that is. Read as the card, it turned a legal card illegal on every deck that held it. So a name that meets a
+       playtest card asks once more for the printed card of that exact name, and keeps the playtest card only when
+       there is no other. A lookup by id or by set and number asked for that printing, and is answered as asked. */
+    const isPlaytest = (raw) => Array.isArray(raw?.promo_types) && raw.promo_types.includes("playtest");
+    async function printedCard(raw, signal) {
+      if (!isPlaytest(raw) || !raw.name) return raw;
+      let data = null;
+      try {
+        data = await request(`/cards/search?q=${encodeURIComponent(`!"${raw.name}" -is:playtest`)}&unique=cards&order=edhrec`, {signal});
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        return raw;
+      }
+      const same = (data?.data || []).filter((c) => c.name === raw.name && !isPlaytest(c));
+      return same.find((c) => c.legalities?.commander === "legal") || same[0] || raw;
+    }
+
     async function named(name, namedOptions = {}) {
       const clean = String(name || "").trim();
       if (!clean) return null;
       const key = namedOptions.exact ? "exact" : "fuzzy";
       const data = await request(`/cards/named?${key}=${encodeURIComponent(clean)}`, {signal: namedOptions.signal});
-      return normalizeCard(data);
+      return normalizeCard(data && data.object !== "error" ? await printedCard(data, namedOptions.signal) : data);
     }
 
     /* One exact printing: /cards/<set>/<collector number>. A Scryfall card page URL is
@@ -394,10 +414,12 @@
           body: JSON.stringify({identifiers: batch}),
           signal: collectionOptions.signal
         });
-        (data?.data || []).forEach((raw) => {
-          const card = normalizeCard(raw);
+        const byName = new Set(batch.filter((entry) => entry.name).map((entry) => String(entry.name).trim().toLowerCase()));
+        for (const raw of data?.data || []) {
+          const asked = raw && byName.has(String(raw.name || "").toLowerCase());
+          const card = normalizeCard(asked ? await printedCard(raw, collectionOptions.signal) : raw);
           if (card) found.push(card);
-        });
+        }
         (data?.not_found || []).forEach((entry) => missing.push(entry.name || entry.id || ""));
       }
       return {cards: found, missing};

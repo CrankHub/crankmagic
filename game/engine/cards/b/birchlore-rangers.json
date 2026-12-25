@@ -1,0 +1,61 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Birchlore Rangers",
+    "oracleId": "667c5676-7a18-4fa9-b965-b26797538e23",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Druid",
+      "Ranger"
+    ],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Tap two untapped Elves you control: Add one mana of any color.\nMorph {G} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "mana": true,
+      "text": "Tap two untapped Elves you control: Add one mana of any color.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "count": 2,
+          "selector": {
+            "subtypes": [
+              "Elf"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "anyColor": true
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Morph {G}",
+      "keyword": "morph",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{G}"
+        }
+      ]
+    }
+  ]
+}

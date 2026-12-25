@@ -47,7 +47,9 @@
         "saltCap": 4,
         "grudge": 0.5,
         "risk": -0.1,
-        "politics": "join"
+        "politics": "join",
+        "walkerPressure": 0.3,
+        "ultimateWatch": 0.3
       },
       "deckCriteria": {
         "saltiness": 4,
@@ -72,7 +74,8 @@
         "saltCap": -2,
         "groupHug": 0.8,
         "risk": 0.1,
-        "politics": "avoid"
+        "politics": "avoid",
+        "ultimateWatch": 0.2
       },
       "deckCriteria": {
         "saltiness": 1,
@@ -96,7 +99,9 @@
       "overrides": {
         "saltCap": 1,
         "risk": -0.15,
-        "politics": "neutral"
+        "politics": "neutral",
+        "walkerPressure": 0.3,
+        "ultimateWatch": 0.3
       },
       "deckCriteria": {
         "saltiness": 3,
@@ -121,13 +126,98 @@
         "saltCap": -1,
         "temperatureDelta": 1,
         "groupHug": 0.3,
-        "politics": "neutral"
+        "politics": "neutral",
+        "walkerPressure": 0.3,
+        "ultimateWatch": 0.3
       },
       "deckCriteria": {
         "saltiness": 2,
         "competitiveness": 2,
         "speed": 2,
         "playStyle": "Tribal"
+      }
+    },
+    {
+      "schema": "CrankPersona@1",
+      "id": "vera",
+      "name": "Vera",
+      "sex": "female",
+      "avatar": "assets/personas/vera.svg",
+      "blurb": "Goes after the thing that wins the game for you, before it does.",
+      "disposition": {
+        "saltiness": 0,
+        "friendliness": -1,
+        "competitiveness": 1
+      },
+      "overrides": {
+        "saltCap": 1,
+        "politics": "neutral",
+        "walkerPressure": 0.8,
+        "ultimateWatch": 1,
+        "engineFocus": 0.8,
+        "leaderFocus": 0.3
+      },
+      "deckCriteria": {
+        "saltiness": 3,
+        "competitiveness": 4,
+        "speed": 3,
+        "playStyle": "Combo"
+      }
+    },
+    {
+      "schema": "CrankPersona@1",
+      "id": "dane",
+      "name": "Dane",
+      "sex": "male",
+      "avatar": "assets/personas/dane.svg",
+      "blurb": "Polices the table. Whoever is ahead hears about it.",
+      "disposition": {
+        "saltiness": 0,
+        "friendliness": 0,
+        "competitiveness": 1
+      },
+      "overrides": {
+        "saltCap": 1,
+        "politics": "join",
+        "leaderFocus": 0.8,
+        "wipeBehind": 0.8,
+        "engineFocus": 0.5,
+        "walkerPressure": 0.3,
+        "ultimateWatch": 0.8
+      },
+      "deckCriteria": {
+        "saltiness": 3,
+        "competitiveness": 3,
+        "speed": 3,
+        "playStyle": "Control"
+      }
+    },
+    {
+      "schema": "CrankPersona@1",
+      "id": "rook",
+      "name": "Rook",
+      "sex": "male",
+      "avatar": "assets/personas/rook.svg",
+      "blurb": "Hits whoever left the door open.",
+      "disposition": {
+        "saltiness": 1,
+        "friendliness": -1,
+        "competitiveness": 1
+      },
+      "overrides": {
+        "saltCap": 1,
+        "risk": 0.15,
+        "politics": "neutral",
+        "openBoard": 0.9,
+        "walkerPressure": 0.5,
+        "ultimateWatch": 0.8,
+        "leaderFocus": 0.3
+      },
+      "deckCriteria": {
+        "saltiness": 3,
+        "competitiveness": 4,
+        "speed": 4,
+        "playStyle": "Aggro"
       }
     }
   ],
@@ -170,6 +260,30 @@
       "join",
       "neutral",
       "avoid"
-    ]
+    ],
+    "walkerPressure": {
+      "min": 0,
+      "max": 1
+    },
+    "ultimateWatch": {
+      "min": 0,
+      "max": 1
+    },
+    "engineFocus": {
+      "min": 0,
+      "max": 1
+    },
+    "wipeBehind": {
+      "min": 0,
+      "max": 1
+    },
+    "leaderFocus": {
+      "min": 0,
+      "max": 1
+    },
+    "openBoard": {
+      "min": 0,
+      "max": 1
+    }
   }
 }

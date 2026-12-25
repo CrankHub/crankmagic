@@ -1,0 +1,93 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Terastodon",
+    "oracleId": "17975a20-2c13-4325-be1e-0bcda5063a2d",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elephant"
+    ],
+    "manaCost": "{6}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 9,
+    "toughness": 9
+  },
+  "oracleText": "When this creature enters, you may destroy up to three target noncreature permanents. For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant creature token.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may destroy up to three target noncreature permanents. For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant creature token.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          },
+          "remember": true
+        },
+        {
+          "effect": "repeatFor",
+          "each": "player",
+          "effects": [
+            {
+              "effect": "createToken",
+              "controller": "that player",
+              "count": {
+                "rememberedCount": true,
+                "controlledBy": "that player"
+              },
+              "token": {
+                "name": "Elephant",
+                "types": [
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Elephant"
+                ],
+                "colors": [
+                  "G"
+                ],
+                "power": 3,
+                "toughness": 3
+              },
+              "condition": {
+                "compare": {
+                  "count": {
+                    "rememberedCount": true,
+                    "controlledBy": "that player"
+                  },
+                  "atLeast": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "nonTypes": [
+            "Creature"
+          ],
+          "count": {
+            "min": 0,
+            "max": 3
+          }
+        }
+      ],
+      "optional": true
+    }
+  ]
+}

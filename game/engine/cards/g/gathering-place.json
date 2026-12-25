@@ -1,0 +1,85 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Gathering Place",
+    "oracleId": "36b58705-c5a5-4547-8d8b-a7c35e1f69ae",
+    "types": [
+      "Land"
+    ],
+    "subtypes": [],
+    "manaCost": "",
+    "colors": [],
+    "colorIdentity": [
+      "G",
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "{T}: Add {C}.\n{T}: Add {G} or {W}. Activate only if this land entered this turn or if you control a basic land.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "mana": true,
+      "text": "{T}: Add {C}.",
+      "cost": [
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "C": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "mana": true,
+      "text": "{T}: Add {G} or {W}. Activate only if this land entered this turn or if you control a basic land.",
+      "cost": [
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "choice": [
+            {
+              "G": 1
+            },
+            {
+              "W": 1
+            }
+          ]
+        }
+      ],
+      "condition": {
+        "present": {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "self": true,
+              "enteredThisTurn": true
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Land"
+              ],
+              "supertypes": [
+                "Basic"
+              ],
+              "controller": "you"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

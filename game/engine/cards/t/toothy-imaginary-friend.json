@@ -1,0 +1,68 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Toothy, Imaginary Friend",
+    "oracleId": "41d6cce0-b852-4d0e-aee2-081df13dd9b8",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Illusion"
+    ],
+    "manaCost": "{3}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Partner with Pir, Imaginative Rascal (When this creature enters, target player may put Pir into their hand from their library, then shuffle.)\nWhenever you draw a card, put a +1/+1 counter on Toothy.\nWhen Toothy leaves the battlefield, draw a card for each +1/+1 counter on it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Partner with Pir, Imaginative Rascal",
+      "keyword": "partner with",
+      "name": "Pir, Imaginative Rascal"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever you draw a card, put a +1/+1 counter on Toothy.",
+      "trigger": {
+        "on": "drawn",
+        "drawer": "you"
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "+1/+1",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When Toothy leaves the battlefield, draw a card for each +1/+1 counter on it.",
+      "trigger": {
+        "on": "leaves",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "draw",
+          "count": {
+            "countersOn": "self",
+            "counter": "+1/+1"
+          }
+        }
+      ]
+    }
+  ]
+}

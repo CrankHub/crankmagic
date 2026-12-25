@@ -1,0 +1,82 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Legion Loyalist",
+    "oracleId": "560a5452-0dc3-421d-bf16-8843a35dae6f",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Goblin",
+      "Soldier"
+    ],
+    "manaCost": "{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Haste\nBattalion — Whenever this creature and at least two other creatures attack, creatures you control gain first strike and trample until end of turn and can't be blocked by creature tokens this turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Haste",
+      "keyword": "haste"
+    },
+    {
+      "kind": "triggered",
+      "text": "Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain first strike and trample until end of turn and can't be blocked by creature tokens this turn.",
+      "trigger": {
+        "on": "attackers declared",
+        "attacker": "you",
+        "atLeast": 3,
+        "filter": {
+          "self": true
+        }
+      },
+      "effects": [
+        {
+          "effect": "pumpAll",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "controller": "you"
+          },
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+            "First Strike",
+            "Trample"
+          ],
+          "until": "end-of-turn"
+        },
+        {
+          "effect": "effectUntil",
+          "rule": "cant-be-blocked-by",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "controller": "you"
+          },
+          "by": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "token": true
+          },
+          "until": "end-of-turn"
+        }
+      ]
+    }
+  ]
+}

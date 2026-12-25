@@ -1,0 +1,59 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Galecaster Colossus",
+    "oracleId": "d8379d8f-df17-4473-938d-7ac198d17980",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Giant",
+      "Wizard"
+    ],
+    "manaCost": "{5}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 5,
+    "toughness": 6
+  },
+  "oracleText": "Tap an untapped Wizard you control: Return target nonland permanent you don't control to its owner's hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Tap an untapped Wizard you control: Return target nonland permanent you don't control to its owner's hand.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "selector": {
+            "subtypes": [
+              "Wizard"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "hand"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "nonTypes": [
+            "Land"
+          ],
+          "controller": "opponent"
+        }
+      ]
+    }
+  ]
+}

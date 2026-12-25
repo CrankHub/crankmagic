@@ -1,0 +1,100 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Inalla, Archmage Ritualist",
+    "oracleId": "21bdba6e-3f9d-4ead-8212-0cbb0ce7f8cc",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{2}{U}{B}{R}",
+    "colors": [
+      "B",
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "B",
+      "R",
+      "U"
+    ],
+    "power": 4,
+    "toughness": 5
+  },
+  "oracleText": "Eminence — Whenever another nontoken Wizard you control enters, if Inalla is in the command zone or on the battlefield, you may pay {1}. If you do, create a token that's a copy of that Wizard. The token gains haste. Exile it at the beginning of the next end step.\nTap five untapped Wizards you control: Target player loses 7 life.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Eminence — Whenever another nontoken Wizard you control enters, if Inalla is in the command zone or on the battlefield, you may pay {1}. If you do, create a token that's a copy of that Wizard. The token gains haste. Exile it at the beginning of the next end step.",
+      "trigger": {
+        "on": "enters",
+        "who": "another",
+        "filter": {
+          "types": [
+            "Creature"
+          ],
+          "subtypes": [
+            "Wizard"
+          ],
+          "controller": "you",
+          "token": false
+        }
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "you",
+          "amount": 1,
+          "ifPaid": true,
+          "effects": [
+            {
+              "effect": "copyPermanent",
+              "targets": "that card",
+              "gains": [
+                "Haste"
+              ],
+              "atEndStep": "exile"
+            }
+          ]
+        }
+      ],
+      "eminence": true
+    },
+    {
+      "kind": "activated",
+      "text": "Tap five untapped Wizards you control: Target player loses 7 life.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "count": 5,
+          "selector": {
+            "subtypes": [
+              "Wizard"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "loseLife",
+          "amount": 7,
+          "who": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "player"
+        }
+      ]
+    }
+  ]
+}

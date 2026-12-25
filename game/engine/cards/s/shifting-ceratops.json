@@ -1,0 +1,109 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Shifting Ceratops",
+    "oracleId": "6cac6f76-f3c6-4b00-a468-166b07853401",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur"
+    ],
+    "manaCost": "{2}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 5,
+    "toughness": 4
+  },
+  "oracleText": "This spell can't be countered.\nProtection from blue (This creature can't be blocked, targeted, dealt damage, enchanted, or equipped by anything blue.)\n{G}: This creature gains your choice of reach, trample, or haste until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "This spell can't be countered.",
+      "rule": "cant-be-countered",
+      "affects": {
+        "what": "spell",
+        "self": true
+      }
+    },
+    {
+      "kind": "keyword",
+      "text": "Protection from blue",
+      "keyword": "protection",
+      "from": {
+        "colors": [
+          "U"
+        ]
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "{G}: This creature gains your choice of reach, trample, or haste until end of turn.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "modal",
+          "chooser": "you",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Reach",
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": "self",
+                  "power": 0,
+                  "toughness": 0,
+                  "keywords": [
+                    "Reach"
+                  ],
+                  "until": "end-of-turn"
+                }
+              ]
+            },
+            {
+              "text": "Trample",
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": "self",
+                  "power": 0,
+                  "toughness": 0,
+                  "keywords": [
+                    "Trample"
+                  ],
+                  "until": "end-of-turn"
+                }
+              ]
+            },
+            {
+              "text": "Haste",
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": "self",
+                  "power": 0,
+                  "toughness": 0,
+                  "keywords": [
+                    "Haste"
+                  ],
+                  "until": "end-of-turn"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

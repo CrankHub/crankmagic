@@ -1,0 +1,52 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Burgeoning",
+    "oracleId": "88cf4c1a-5863-45fc-b76d-7ad33b175b2b",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Whenever an opponent plays a land, you may put a land card from your hand onto the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever an opponent plays a land, you may put a land card from your hand onto the battlefield.",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "played": true,
+        "filter": {
+          "types": [
+            "Land"
+          ],
+          "controller": "opponent"
+        }
+      },
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "selector": {
+            "types": [
+              "Land"
+            ]
+          },
+          "to": "battlefield",
+          "upTo": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Mycoloth",
+    "oracleId": "d7fd16ce-282d-49cd-b2b4-0d25935e7a72",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Fungus"
+    ],
+    "manaCost": "{3}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "Devour 2 (As this creature enters, you may sacrifice any number of creatures. It enters with twice that many +1/+1 counters on it.)\nAt the beginning of your upkeep, create a 1/1 green Saproling creature token for each +1/+1 counter on this creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Devour 2",
+      "keyword": "devour",
+      "amount": 2
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of your upkeep, create a 1/1 green Saproling creature token for each +1/+1 counter on this creature.",
+      "trigger": {
+        "on": "upkeep"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": {
+            "countersOn": "self",
+            "counter": "+1/+1"
+          },
+          "token": {
+            "name": "Saproling",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Saproling"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    }
+  ]
+}

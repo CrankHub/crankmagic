@@ -18,12 +18,12 @@
  *   {schema: "CrankCardScenarios@1", card, fixtures?: {name: object}, scenarios: [{
  *     name, seats?: 2..4, at?: {turn, phase}, library?: [names],
  *     setup: [{seat, zone, cards, sick?}]   (a card put in the command zone is that seat's commander),
- *     steps: [ {play|tap|cast|activate|turnFaceUp|suspend|plot: name, seat?, targets?: [{card, seat?} | {player} | {ability}] | "any", ability?, mana?, x?, optional?, gift?}
+ *     steps: [ {play|tap|cast|activate|turnFaceUp|suspend|plot: name, seat?, targets?: [{card, seat?} | {player} | {ability}] | "any", ability?, mana?, x?, optional?, gift?, splice?}
  *            | {resolve: true} | {settle: true} | {pass: n} | {to: {turn, phase}} | {answer: [indices], amounts?: [n]} | {expect: [...]}
- *            | {attack: [names], at?} | {block: [[blocker, attacker], ...]} | {choose: [labels]} ],
+ *            | {attack: [names], at?, offered?} | {block: [[blocker, attacker], ...]} | {choose: [labels]} | {name: cardName} ],
  *   (`targets: "any"` takes the first legal aim; `optional` skips a move the rules do not offer; `settle` answers every
  *   question with its first legal answer and resolves the stack until it is empty -- the card loader's smoke test.)
- *     expect: [ {seat, of?, zone, cards?, count?, faceDown?} | {seat, life} | {seat, poison} | {stack} | {seat, tapped, is}
+ *     expect: [ {seat, of?, zone, cards?, count?, faceDown?} | {seat, life} | {seat, speed} | {seat, poison} | {stack} | {seat, tapped, is}
  *             | {seat, pool} | {seat, counters: {card, counter, count}} | {offers: {kind, card, seat?}, count, targets?} | {event, where}
  *             | {monarch: seat | null} ] }]}
  */
@@ -38,6 +38,11 @@ import {projectFor} from "../projection.mjs";
 import {createRng} from "../rng.mjs";
 import {targetName, isChoosing} from "../script/bind.mjs";
 import {meetRequirements} from "../pilots/house-pilot.mjs";
+import {loadCardNames, stepTowardName} from "../script/effects/asking.mjs";
+
+/* The card names, for a scenario of a card that names a card (ROB-634): the runner is synchronous and the tools are not the
+   table, so it loads them once, as it is imported (effects/asking.mjs, loadCardNames). */
+await loadCardNames();
 
 export const SCENARIOS_SCHEMA = "CrankCardScenarios@1";
 
@@ -96,7 +101,7 @@ export function runScenario(scenario, cards, fixtures = {}) {
   /* `startingLife`: a table's house-rule starting life (game/room/table.mjs) -- "your starting life total" (Happily Ever After). */
   const state = createState({matchId: "scenario", seed: scenario.name, players: names.map((name) => ({name})),
     ...(scenario.skipFirstDraw === false ? {skipFirstDraw: false} : {}), ...(scenario.pooledTaps === true ? {pooledTaps: true} : {}),
-    ...(scenario.xTaps === true ? {xTaps: true} : {}), ...(scenario.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(scenario.preparedTaps === true ? {preparedTaps: true} : {}), ...(scenario.permittedTaps === true ? {permittedTaps: true} : {}), ...(scenario.abilityTaps === true ? {abilityTaps: true} : {}), ...(scenario.hybridTaps === true ? {hybridTaps: true} : {}), ...(Number.isInteger(scenario.startingLife) ? {startingLife: scenario.startingLife} : {})});
+    ...(scenario.xTaps === true ? {xTaps: true} : {}), ...(scenario.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(scenario.preparedTaps === true ? {preparedTaps: true} : {}), ...(scenario.permittedTaps === true ? {permittedTaps: true} : {}), ...(scenario.abilityTaps === true ? {abilityTaps: true} : {}), ...(scenario.hybridTaps === true ? {hybridTaps: true} : {}), ...(scenario.flashbackTaps === true ? {flashbackTaps: true} : {}), ...(Number.isInteger(scenario.startingLife) ? {startingLife: scenario.startingLife} : {})});
   /* `rolls`: the results of the dice and the coins this game throws, in order, pinned -- a die's result as it is (1 to its sides),
      a flip of a coin as 1 to win it and 2 to lose it. Past the last, the game's own stream (rng.mjs, roll). */
   const base = createRng(scenario.name), pinned = [...(scenario.rolls ?? [])];
@@ -215,6 +220,9 @@ export function runScenario(scenario, cards, fixtures = {}) {
     found = found.filter((a) => (a.waterbend ?? false) === (step.waterbend ?? false));
     /* A gift promised (CR 702.174a): `gift`, the seat of the opponent chosen; without it, the cast that promises none. */
     found = found.filter((a) => (a.gift ?? null) === (step.gift ?? null));
+    /* Spliced onto (CR 702.47a; Desperate Ritual): `splice: [names]`, the cast that reveals those cards and pays their splice
+       costs; without it, the cast that splices none. */
+    found = found.filter((a) => JSON.stringify(a.splicedNames ?? []) === JSON.stringify(step.splice ?? []));
     /* An optional behold (Dispelling Exhale; CR 701.4a, 601.2b): `behold: true` takes the cast that beholds -- what, a question
        once it is taken, answered by the next step's `choose` -- and `behold: false` the one that does not. */
     if (step.behold !== undefined) found = found.filter((a) => ((a.behold ?? 0) > 0) === step.behold);
@@ -224,11 +232,17 @@ export function runScenario(scenario, cards, fixtures = {}) {
     /* Cast face down with disguise (CR 702.168a), or turned face up for its disguise cost (702.168d): `disguise: true`;
        without it, the card cast as itself, or turned face up for its mana cost. */
     found = found.filter((a) => (a.disguise ?? false) === (step.disguise ?? false));
+    /* Cast using teamwork (ROB-593): `teamwork: [names]` takes the cast that taps those creatures; without it, the cast that taps none. */
+    found = found.filter((a) => JSON.stringify((a.teamwork ?? []).map((c) => state.objects[c].card).sort()) === JSON.stringify([...(step.teamwork ?? [])].sort()));
+    /* An equip ability for {0} rather than its equip cost (ROB-600): `freeEquip: true` takes that offer; without it, the one that pays. */
+    found = found.filter((a) => (a.freeEquip ?? false) === (step.freeEquip ?? false));
     for (const key of ["exile"]) if (step[key] !== undefined) found = found.filter((a) => (a.costNames ?? []).includes(step[key]));
     /* Which permanent a "Sacrifice a creature" cost takes, which card a discard does, which creature an "untap a tapped
        creature you control" cost untaps, or which one a "Blight 1" cost puts its counter on: the offer that names it. */
     /* A set ("sacrifice two other creatures"): the offer that names every one of them. */
-    for (const key of ["sacrifice", "discard", "untap", "blight"]) if (step[key] !== undefined) found = found.filter((a) => [].concat(step[key]).every((n) => (a.costNames ?? []).includes(n)));
+    /* And which lands a "return two lands you control to their owner's hand" cost returns (Multani): `returnToHand`. */
+    /* And which creature a "return a creature you control to its owner's hand" cost returns (`return`; beam me up, card load 1128 W2-S07). */
+    for (const key of ["sacrifice", "discard", "untap", "blight", "returnToHand", "return"]) if (step[key] !== undefined) found = found.filter((a) => [].concat(step[key]).every((n) => (a.costNames ?? []).includes(n)));
     /* Which creature a "tap another untapped creature you control" cost taps (station), or which ones "tap three untapped
        creatures you control" does (a list): the offer that names every one of them. */
     if (step.tapping !== undefined) found = found.filter((a) => (a.costChoice?.tap !== undefined || a.costChoice?.tapAll !== undefined)
@@ -294,6 +308,11 @@ export function runScenario(scenario, cards, fixtures = {}) {
         const life = projectFor(state, e.seat).players[e.seat].life;
         if (life !== e.life) fail(`${names[e.seat]} is at ${life} life, not ${e.life}`);
         passed.push(`${names[e.seat]} at ${e.life} life`);
+      } else if (e.speed !== undefined) {
+        /* A player's speed (CR 702.179), as the board shows it: null for none. */
+        const speed = projectFor(state, e.seat).players[e.seat].speed ?? null;
+        if (speed !== e.speed) fail(`${names[e.seat]}'s speed is ${speed ?? "none"}, not ${e.speed ?? "none"}`);
+        passed.push(`${names[e.seat]} at speed ${e.speed ?? "none"}`);
       } else if (e.poison !== undefined) {
         /* Poison counters, as the board shows them. */
         const poison = projectFor(state, e.seat).players[e.seat].health?.poison ?? 0;
@@ -405,6 +424,13 @@ export function runScenario(scenario, cards, fixtures = {}) {
       for (let n = 0; n < STEP_LIMIT && state.awaiting?.kind !== "declare-attackers"; n += 1) stepOnce();
       if (state.awaiting?.kind !== "declare-attackers") fail("the game never asked who attacks");
       const choice = awaitingChoice(state), picked = [];
+      /* `offered`: every attack the question offers, by its label ("Bear → Maya", "Bear → Invasion of Dominaria (Maya)") -- a
+         battle its protector may not attack is not among them (CR 310.9b). */
+      if (step.offered !== undefined) {
+        const got = choice.options.map((o) => o.label).sort();
+        if (JSON.stringify(got) !== JSON.stringify([...step.offered].sort())) fail(`the attacks offered are ${JSON.stringify(got)}, not ${JSON.stringify(step.offered)}`);
+        passed.push(`attacks offered: ${step.offered.join(", ") || "none"}`);
+      }
       for (const [k, name] of step.attack.entries()) {
         /* At whom (`at`, a player's name, or one for each attacker in turn), or its first defender. */
         const at = Array.isArray(step.at) ? step.at[k] : step.at;
@@ -438,6 +464,15 @@ export function runScenario(scenario, cards, fixtures = {}) {
       if (!choice) fail("nothing is being asked");
       const indices = step.choose.map((label) => { const o = choice.options.find((x) => x.label === label); if (!o) fail(`no option ${label}: ${choice.options.map((x) => x.label).join(", ")}`); return o.index; });
       record(resolveAwaiting(state, indices, null, rng, step.extra ?? {}));
+    } else if (step.name) {
+      /* A card name chosen (CR 201.3; ROB-635): the question walked to it -- its letter, the range holding it, the name --
+         answered as a player would, without the ranges the card data decides spelled out in the scenario. */
+      for (let n = 0; n < 12 && state.awaiting?.effect === "chooseCardName"; n += 1) {
+        const index = stepTowardName(state.awaiting, step.name);
+        if (index < 0) fail(`${step.name} is not a name this question allows`);
+        record(resolveAwaiting(state, [index], null, rng));
+      }
+      if (state.awaiting?.effect === "chooseCardName") fail(`${step.name} was not reached`);
     }
     /* An amount for each option (`amounts`): a division (CR 601.2d), answered as the room answers one. */
     else if (step.answer) record(resolveAwaiting(state, step.answer, step.amounts ?? null, rng, step.extra ?? {}));

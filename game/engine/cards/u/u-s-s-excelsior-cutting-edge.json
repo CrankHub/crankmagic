@@ -1,0 +1,100 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "U.S.S. Excelsior, Cutting Edge",
+    "oracleId": "9f4ae54b-f77d-43df-87d5-792ac0905058",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [
+      "Spacecraft"
+    ],
+    "manaCost": "{3}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "When U.S.S. Excelsior enters, destroy target tapped creature an opponent controls.\nStation (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.)\n8+ | Flying",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When U.S.S. Excelsior enters, destroy target tapped creature an opponent controls.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "opponent",
+          "tapped": true
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "keyword": "station",
+      "text": "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.)"
+    },
+    {
+      "kind": "static",
+      "text": "It's an artifact creature at 8+.",
+      "layer": 4,
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "addTypes": [
+          "Creature"
+        ]
+      },
+      "condition": {
+        "selfCounters": {
+          "counter": "charge",
+          "atLeast": 8
+        }
+      }
+    },
+    {
+      "kind": "static",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "addKeywords": [
+          "Flying"
+        ]
+      },
+      "condition": {
+        "selfCounters": {
+          "counter": "charge",
+          "atLeast": 8
+        }
+      },
+      "text": "8+ | Flying"
+    }
+  ]
+}

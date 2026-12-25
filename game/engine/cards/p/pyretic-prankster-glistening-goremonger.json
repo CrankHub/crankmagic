@@ -1,0 +1,97 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Pyretic Prankster // Glistening Goremonger",
+    "oracleId": "f810e185-4498-483b-ab37-0c583dae0eaf",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Devil"
+    ],
+    "manaCost": "{1}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "B",
+      "R"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "{3}{B/P}: Transform this creature. Activate only as a sorcery. ({B/P} can be paid with either {B} or 2 life.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{3}{B/P}: Transform this creature. Activate only as a sorcery. ({B/P} can be paid with either {B} or 2 life.)",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}{B/P}"
+        }
+      ],
+      "targets": [],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true
+        }
+      ],
+      "timing": "sorcery"
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Glistening Goremonger",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Phyrexian",
+        "Devil"
+      ],
+      "manaCost": null,
+      "colors": [
+        "B",
+        "R"
+      ],
+      "power": 3,
+      "toughness": 2
+    },
+    "oracleText": "When this creature dies, each opponent sacrifices an artifact or creature of their choice.",
+    "abilities": [
+      {
+        "kind": "triggered",
+        "text": "When this creature dies, each opponent sacrifices an artifact or creature of their choice.",
+        "trigger": {
+          "on": "dies"
+        },
+        "effects": [
+          {
+            "effect": "sacrifice",
+            "who": "opponent",
+            "count": 1,
+            "selector": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Artifact"
+                  ]
+                },
+                {
+                  "types": [
+                    "Creature"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

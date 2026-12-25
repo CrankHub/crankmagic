@@ -1,0 +1,200 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Ignite the Beacon",
+  "fixtures": {
+    "Walker One": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Test"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "power": null,
+      "toughness": null
+    },
+    "Walker Two": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Test"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "power": null,
+      "toughness": null
+    },
+    "Walker Three": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Test"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "power": null,
+      "toughness": null
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Three planeswalkers in the library: Rob takes two of them, and the library shuffles",
+      "library": [
+        "Walker One",
+        "Walker Two",
+        "Walker Three"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ignite the Beacon"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Ignite the Beacon"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "answer": [
+            0,
+            1
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Walker One",
+            "Walker Two"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 18
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Ignite the Beacon"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Up to two: he may take none",
+      "library": [
+        "Walker One"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Ignite the Beacon"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Ignite the Beacon"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": []
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 20
+        }
+      ]
+    }
+  ]
+}

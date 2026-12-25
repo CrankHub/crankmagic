@@ -33,7 +33,7 @@
  */
 
 import {usesThisTurn, valueCostOf} from "../state/index.mjs";
-import {typesOf, keywordsOf, controllerOf, characteristicsOf, colorsOf, everyCreatureTypeOf, subtypesOf, supertypesOf, staticAbilities, isModified, partsApplied} from "../rules/layers.mjs";
+import {typesOf, keywordsOf, controllerOf, characteristicsOf, colorsOf, everyCreatureTypeOf, subtypesOf, supertypesOf, staticAbilities, isModified, partsApplied, deriving} from "../rules/layers.mjs";
 import {parseManaCost, manaValue} from "../rules/mana.mjs";
 import {hasSubtype, isCreatureType} from "../keywords/types.mjs";
 import {protectedFrom, hexproofFrom, playerHexproofFrom} from "../rules/protection.mjs";
@@ -48,7 +48,7 @@ const BLOCKERS_DECLARED = ["COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAG
 export const SELECTOR_KEYS = Object.freeze([
   "what", "types", "subtypes", "supertypes", "nonTypes", "nonSubtypes", "zone", "controller", "who", "another", "target", "token", "manaValue", "named",
   "attachedBy", "colors", "tapped", "counters", "power", "self", "keywords", "nonSupertypes", "colorless", "attacking", "toughness", "countersAtLeast", "attackedThisTurn", "commander", "nonColors", "owner", "enteredThisTurn", "toughnessOverPower",
-  "unblocked", "singleTarget", "abilityKind", "goaded", "uniqueName", "sharesCreatureType", "multicolored", "monocolored", "sharesColor",
+  "unblocked", "singleTarget", "abilityKind", "fromSource", "goaded", "uniqueName", "sharesNameWith", "sharesCreatureType", "multicolored", "monocolored", "sharesColor",
   /* "Whenever a modified creature you control deals combat damage" (Kodama of the West Tree; CR 700.15, rules/layers.mjs). */
   "modified",
   /* Bludgeon Brawl (wave 4d L3): "attached to it", the object a layer-7 amount is counted for (rules/layers.mjs, counted's
@@ -58,6 +58,9 @@ export const SELECTOR_KEYS = Object.freeze([
   /* "Each other creature you control with the same name as that creature" (Mirror Box; CR 201.2): another object with the name of the one
      a layer-7 amount is counted for (rules/layers.mjs, counted's `affected`). */
   "sharesNameWithIt",
+  /* "Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it" (Coat of
+     Arms; ROB-605, CR 613.4c, 205.3m): another object than the one a layer-7 amount is counted for, sharing a creature type with it. */
+  "sharesCreatureTypeWithIt",
   /* SOULBOND (CR 702.95; Mirage Phalanx): a creature paired with another or not (`paired`), and the two a source's pairing joins. */
   "paired", "pairedWithSource",
   /* "Return each OTHER card exiled with this artifact" (Mimic Vat; CR 607.2a): not the cards the effect before it remembered. */
@@ -69,11 +72,19 @@ export const SELECTOR_KEYS = Object.freeze([
   "exiledWith", "exiledThisTurn", "unequalPowerToughness",
   /* "Target creature that was dealt damage this turn" (Mirrodin Avenged; CR 120.3). */
   "dealtDamageThisTurn",
+  /* "Target planeswalker that was activated this turn" (Cut Short; ROB-636, CR 606.3): a loyalty ability of it activated this
+     turn, as this object (rules/actions.mjs records it, CR 400.7). */
+  "loyaltyActivatedThisTurn",
   /* "Each other attacking creature that shares a creature type with it" (Shared Animosity): relative to the creature a
      trigger is about -- not it, and sharing one of its creature types. */
   "otherThan", "sharesCreatureTypeWith",
+  /* "Another permanent you control that shares a permanent type with it" (Cloudstone Curio, ROB-665): relative to the permanent
+     a trigger is about, one of artifact, creature, enchantment, land, planeswalker and battle (CR 110.4) in common. */
+  "sharesPermanentTypeWith",
   /* "Each equipped creature" (Hemlock Vial). */
   "equipped",
+  /* "Creatures you control that are enchanted or equipped" (Halvar, God of Battle; card load 1128 W2-S03): an Aura attached to it. */
+  "enchanted",
   /* "Each with power greater than its base power" (Kutzil, Malamet Exemplar; CR 208.4b). */
   "powerAboveBase",
   /* "Cards in your hand drawn this turn" (Sylvan Library; CR 121.1). */
@@ -82,6 +93,9 @@ export const SELECTOR_KEYS = Object.freeze([
   "prepared",
   /* "Target attacking or blocking creature" (Gideon's Memorial): declared as a blocker in this combat (CR 509.1g). */
   "blocking",
+  /* "Blocking or blocked by a Goblin or Orc" (Sting, the Glinting Dagger; CR 509.1g, 509.1h): in a block with the creature
+     this selector's source is attached to. */
+  "blockingOrBlockedByAttached",
   /* "Creatures your opponents control without flying or reach" (Sidar Kondo of Jamuraa), "a creature without flanking"
      (CR 702.25a): none of these keywords, through the layers. */
   "nonKeywords",
@@ -95,6 +109,10 @@ export const SELECTOR_KEYS = Object.freeze([
   "arrivedThisTurn",
   /* "Counter target spell with {X} in its mana cost" (Frontline Medic; CR 107.3, 202.1). */
   "xInManaCost",
+  /* "If it's a land or double-faced card" (Invasion of Pyrulea; CR 712.1): a card with a face on each side, modal or
+     transforming, whichever is up. "Other transformed permanents you control" (Gargantuan Slabhorn; CR 701.27a): a
+     transforming double-faced permanent with its back face up, by transforming or by entering transformed (CR 712.14a). */
+  "doubleFaced", "transformed",
   /* "A permanent of their choice that shares a card type with it" (Braids, Arisen Nightmare; CR 205.2a): with what an effect
      before it moved, as it last existed. */
   "sharesCardTypeWith",
@@ -114,6 +132,9 @@ export const SELECTOR_KEYS = Object.freeze([
      B, CR 510.2): a permanent controlled by a player this source dealt combat damage to this turn (rules/combat.mjs keeps
      the source's record), the source as it last was if it has left the battlefield since (CR 113.7a). */
   "controllerDealtCombatDamageBy",
+  /* "If an opponent protects it" (Etched Host Doombringer; ROB-636): a battle whose protector (CR 310.9a; chosen as it
+     entered, rules/entering.mjs) is an opponent of this selector's controller ("opponent"). Only a battle has one. */
+  "protector",
   /* "Unless ... it's only the color its controller chose" (Selective Obliteration; CR 105.2): the one color its controller chose
      as this resolution did (effects/asking.mjs, chooseColor's `chooser`), and no other. */
   "onlyChosenColor",
@@ -121,6 +142,8 @@ export const SELECTOR_KEYS = Object.freeze([
 
 /** The card types (CR 205.2a). */
 export const CARD_TYPES = Object.freeze(["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"]);
+/* The permanent types (CR 110.4): the card types a permanent can have, Kindred not one of them. */
+const PERMANENT_TYPES = Object.freeze(["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"]);
 
 /* THE SOURCE A LINK IS KEPT AGAINST (CR 607.2a; effects/zones.mjs, `link`): the ability's source -- or, gone from the
    battlefield since its ability was put on the stack, that object as it last was (CR 113.7a): "if there are cards exiled
@@ -147,6 +170,11 @@ const LAST_KNOWN_KEYS = ["what", "types", "subtypes", "supertypes", "nonTypes", 
   /* `manaValue` (Vindictive Triumph: "if that permanent's mana value was 3 or less"): its mana value as it last existed, at most
      `max` (rules/layers.mjs, lastKnown). */
   "manaValue",
+  /* `owner` (Nim Deathmantle: "whenever a nontoken creature is put into YOUR graveyard from the battlefield", W2-S01; Nether
+     Traitor: "whenever another creature is put into your graveyard from the battlefield", W2-S04; card load 1128): whose card
+     it was -- a card goes to its owner's graveyard (CR 404.2, 400.3), its owner never changes (CR 108.3), read as it last
+     existed (CR 603.10a). */
+  "owner",
   "keywords", "counters", "colors"];
 export function matchesLastKnown(selector, lki, context = {}) {
   if (!lki) return false;
@@ -164,6 +192,8 @@ export function matchesLastKnown(selector, lki, context = {}) {
   if (s.supertypes && !s.supertypes.every((t) => (lki.supertypes ?? []).includes(t))) return false;
   if (s.controller === "you" && lki.controller !== context.controller) return false;
   if (s.controller === "opponent" && lki.controller === context.controller) return false;
+  if (s.owner === "you" && lki.owner !== context.controller) return false;
+  if (s.owner === "opponent" && lki.owner === context.controller) return false;
   if (s.token !== undefined && (lki.token === true) !== s.token) return false;
   if (s.attacking !== undefined) {
     if (s.attacking !== true) throw new Error("A filter on something that has left the battlefield can say attacking: true -- it was attacking as it left");
@@ -204,18 +234,29 @@ const WHAT = ["permanent", "card", "player", "spell", "ability"];
    controls it (`controller`), and "with a single target" (`singleTarget`, CR 115.9a: one object or player chosen in all).
    Nothing gives an ability hexproof or protection, so being a target asks nothing more (`target`). */
 /* `abilityKind`: "triggered" -- "copy target triggered ability you control" (Strionic Resonator; CR 113.3c, card load w4d
-   L1). */
-const ABILITY_KEYS = ["what", "controller", "singleTarget", "target", "abilityKind"];
+   L1). Or "activated" -- "counter target activated ability" (Squelch; CR 113.3b, 701.6b; ROB-636 c13): an activated ability's
+   entry (`kind: "ability"`, rules/actions.mjs), never a trigger's; a mana ability is never on the stack to target (CR 605.3b). */
+/* `fromSource`: "from another legendary source that's not a commander" (The Peregrine Dynamo; CR 113.7, 113.8, 903.3) -- a
+   selector of the ability's source as it is now, wherever it is; an ability with no source object (an emblem's, the game's
+   own) is from none. */
+const ABILITY_KEYS = ["what", "controller", "singleTarget", "target", "abilityKind", "fromSource"];
 const abilityMatcher = (selector) => {
   const extra = Object.keys(selector).filter((key) => !ABILITY_KEYS.includes(key));
   if (extra.length) throw new Error(`An ability on the stack is chosen by ${ABILITY_KEYS.join(", ")}, not ${extra.join(", ")}`);
+  /* Read where it is: a legendary creature's "when this creature dies" from its graveyard (CR 113.7a). */
+  const fromSource = new Map(), sourceIn = (zone) => fromSource.get(zone) ?? fromSource.set(zone, compileSelector({...selector.fromSource, what: "card", zone})).get(zone);
   return (state, id, context = {}) => {
     const entry = state.stack.find((e) => e.stackId === id);
     if (!entry || entry.kind === "spell") return false;
+    if (selector.fromSource) {
+      const source = entry.cardId === null || entry.cardId === undefined ? null : state.objects[entry.cardId];
+      if (!source || !sourceIn(source.zone)(state, entry.cardId, context)) return false;
+    }
     if (selector.controller === "you" && entry.playerId !== context.controller) return false;
     if (selector.controller === "opponent" && entry.playerId === context.controller) return false;
     if (selector.singleTarget === true && (entry.targets ?? []).flat().filter(Boolean).length !== 1) return false;
     if (selector.abilityKind === "triggered" && entry.kind !== "trigger") return false;
+    if (selector.abilityKind === "activated" && entry.kind !== "ability") return false;
     return true;
   };
 };
@@ -241,12 +282,22 @@ function assertGrammar(selector) {
     if (selector[key] !== undefined && !Array.isArray(selector[key])) throw new Error(`A selector's ${key} are a list`);
   /* What it shares a creature type with: a selector of permanents, held to the same grammar. */
   if (selector.sharesCreatureType !== undefined) compileSelector({...selector.sharesCreatureType, what: "permanent"});
+  /* What it shares a name with: a selector of permanents, held to the same grammar (Key to the Side-Door). */
+  if (selector.sharesNameWith !== undefined) {
+    if (!selector.sharesNameWith || typeof selector.sharesNameWith !== "object" || Array.isArray(selector.sharesNameWith))
+      throw new Error("A selector's sharesNameWith is a selector of permanents: one of them has its name");
+    compileSelector({...selector.sharesNameWith, what: "permanent"});
+  }
   if (selector.multicolored !== undefined && selector.multicolored !== true) throw new Error("A selector's multicolored is true: two or more colors");
   if (selector.otherThanRemembered !== undefined && selector.otherThanRemembered !== true) throw new Error("A selector's otherThanRemembered is true: not what the effect before it remembered");
   if (selector.paired !== undefined && typeof selector.paired !== "boolean") throw new Error("A selector's paired is true or false: a creature paired with another, or not (soulbond)");
   if (selector.pairedWithSource !== undefined && selector.pairedWithSource !== true) throw new Error("A selector's pairedWithSource is true: the source and the creature it is paired with (soulbond)");
   if (selector.sharesNameWithIt !== undefined && selector.sharesNameWithIt !== true) throw new Error("A selector's sharesNameWithIt is true: another with the name of the object a layer-7 amount is counted for");
+  if (selector.sharesCreatureTypeWithIt !== undefined && selector.sharesCreatureTypeWithIt !== true)
+    throw new Error("A selector's sharesCreatureTypeWithIt is true: another sharing a creature type with the object a layer-7 amount is counted for");
   if (selector.monocolored !== undefined && selector.monocolored !== true) throw new Error("A selector's monocolored is true: exactly one color");
+  if (selector.doubleFaced !== undefined && selector.doubleFaced !== true) throw new Error("A selector's doubleFaced is true: a card with a face on each side");
+  if (selector.transformed !== undefined && selector.transformed !== true) throw new Error("A selector's transformed is true: a transforming double-faced permanent with its back face up");
   /* A color of its source's ("self"), or of a permanent a selector describes ("a card that shares a color with a legendary creature
      you control", Ringsight): held to the same grammar as what a creature type is shared with. */
   if (selector.sharesColor !== undefined && selector.sharesColor !== "self") {
@@ -259,6 +310,12 @@ function assertGrammar(selector) {
   /* A mana value's most may be an amount counted (Betor): one of the amount grammar's (script/amount.mjs). */
   const most = selector.manaValue?.max;
   if (most !== null && typeof most === "object" && amountProblems(most).length) throw new Error(`A selector's manaValue.max: ${amountProblems(most).join("; ")}`);
+  /* And its least (Mizzix of the Izmagnus). */
+  const least = selector.manaValue?.min;
+  if (least !== null && typeof least === "object" && amountProblems(least).length) throw new Error(`A selector's manaValue.min: ${amountProblems(least).join("; ")}`);
+  /* And exactly that (Blast Zone): an amount too. */
+  const exactly = selector.manaValue?.exactly;
+  if (exactly !== null && typeof exactly === "object" && amountProblems(exactly).length) throw new Error(`A selector's manaValue.exactly: ${amountProblems(exactly).join("; ")}`);
   /* Odd or even: named, or the quality its permanent chose ("$chosen"; none chosen yet, NONE_CHOSEN). */
   if (selector.manaValue?.parity !== undefined && !["Odd", "Even", "$chosen", NONE_CHOSEN].includes(selector.manaValue.parity))
     throw new Error("A selector's manaValue.parity is \"Odd\", \"Even\" or \"$chosen\", the quality its permanent chose");
@@ -266,12 +323,14 @@ function assertGrammar(selector) {
   if (selector.exiledThisTurn !== undefined && selector.exiledThisTurn !== true) throw new Error("exiledThisTurn is true");
   if (selector.exiledWith !== undefined && selector.exiledWith !== "self") throw new Error("A selector's exiledWith is \"self\": a card this source's linked ability exiled");
   if (selector.dealtDamageThisTurn !== undefined && typeof selector.dealtDamageThisTurn !== "boolean") throw new Error("A selector's dealtDamageThisTurn is true or false");
+  if (selector.loyaltyActivatedThisTurn !== undefined && selector.loyaltyActivatedThisTurn !== true) throw new Error("A selector's loyaltyActivatedThisTurn is true: a loyalty ability of it activated this turn");
   for (const key of ["hasDealtDamage", "hasDealtCombatDamage"])
     if (selector[key] !== undefined && typeof selector[key] !== "boolean") throw new Error(`A selector's ${key} is true or false`);
   if (selector.fromBattlefieldThisTurn !== undefined && selector.fromBattlefieldThisTurn !== true) throw new Error("A selector's fromBattlefieldThisTurn is true: a graveyard card put there from the battlefield this turn");
   if (selector.xInManaCost !== undefined && selector.xInManaCost !== true) throw new Error("A selector's xInManaCost is true: {X} among the symbols of its mana cost");
   if (selector.onlyChosenColor !== undefined && typeof selector.onlyChosenColor !== "boolean") throw new Error("A selector's onlyChosenColor is true or false: only the color its controller chose");
   if (selector.monarch !== undefined && typeof selector.monarch !== "boolean") throw new Error("A selector's monarch is true or false: whether its controller is the monarch (CR 725)");
+  if (selector.protector !== undefined && selector.protector !== "opponent") throw new Error("A selector's protector is \"opponent\": a battle an opponent protects (CR 310.9a)");
   if (selector.controllerDealtCombatDamageBy !== undefined && selector.controllerDealtCombatDamageBy !== "self")
     throw new Error("A selector's controllerDealtCombatDamageBy is \"self\": its controller was dealt combat damage by this source this turn");
   /* What a spell targets (Rebuff the Wicked): a permanent, by a selector of its own -- only a spell's, the one thing that has
@@ -293,11 +352,22 @@ function assertGrammar(selector) {
   if (selector.attacking !== undefined && ![true, "you", "you directly"].includes(selector.attacking))
     throw new Error("A selector says attacking: true, or attacking: \"you\" -- attacking you or a planeswalker you control -- or \"you directly\", you alone");
   const shared = selector.sharesCardTypeWith;
-  if (shared !== undefined && shared !== "moved" && !(Array.isArray(shared) && shared.every((type) => CARD_TYPES.includes(type))))
-    throw new Error("A selector's sharesCardTypeWith is \"moved\": a card type of what the effect before it moved, as it last existed");
-  for (const key of ["otherThan", "sharesCreatureTypeWith"])
+  /* Or "exiled": a card type of a card this source's linked ability exiled (Semblance Anvil's imprint; card load 1128 W2-S08). */
+  if (shared !== undefined && shared !== "moved" && shared !== "exiled" && !(Array.isArray(shared) && shared.every((type) => CARD_TYPES.includes(type))))
+    throw new Error("A selector's sharesCardTypeWith is \"moved\": a card type of what the effect before it moved, as it last existed; or \"exiled\": of a card this source's linked ability exiled");
+  for (const key of ["otherThan", "sharesCreatureTypeWith", "sharesPermanentTypeWith"])
     if (selector[key] !== undefined && selector[key] !== "that card") throw new Error(`A selector's ${key} is "that card": the object a trigger is about`);
   if (selector.equipped !== undefined && selector.equipped !== true) throw new Error("A selector's equipped is true: an Equipment is attached to it");
+  /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+  if (selector.enchanted !== undefined && typeof selector.enchanted !== "boolean")
+    throw new Error("A selector's enchanted is true: an Aura is attached to it; or false: none is");
+  /* "Target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): "it" (a layer-7 amount's object), or
+     a selector of the permanent it is attached to. */
+  if (selector.attachedTo !== undefined && selector.attachedTo !== "it") {
+    if (!selector.attachedTo || typeof selector.attachedTo !== "object" || Array.isArray(selector.attachedTo))
+      throw new Error("A selector's attachedTo is \"it\", or a selector of the permanent it is attached to");
+    compileSelector({...selector.attachedTo, what: "permanent"});
+  }
   if (selector.powerAboveBase !== undefined && selector.powerAboveBase !== true) throw new Error("A selector's powerAboveBase is true: its power greater than its base power");
   if (selector.prepared !== undefined && typeof selector.prepared !== "boolean") throw new Error("A selector's prepared is true or false: whether the permanent is prepared (CR 722.3)");
   /* "With power less than this creature's power" (mentor, CR 702.134a): `power.lessThan` "self". */
@@ -351,13 +421,19 @@ function matchesManaValue(state, id, rule, context = {}) {
   const x = state.objects[id]?.zone === "stack" ? state.stack.find(e => e.objectId === id)?.x ?? 0 : 0;
   const value = cost ? manaValue(parseManaCost(cost), {x}) : 0;
   /* "With mana value X" (Likeness Looter): the X paid, as it is targeted and as it resolves. */
+  /* "Equal to the number of charge counters on this land" (Blast Zone; card load 1128 W2-S05): an amount counted as the selector is
+     asked (script/amount.mjs) -- its source as it last was, sacrificed as the cost (CR 608.2h). */
+  if (rule.exactly !== null && typeof rule.exactly === "object") return value === amountOf(state, rule.exactly, context);
   if (rule.exactly !== undefined) return value === (rule.exactly === "X" ? context.x ?? 0 : rule.exactly);
   /* "With even mana values" (Void Winnower): zero is even. */
   if (rule.even !== undefined && (value % 2 === 0) !== rule.even) return false;
   /* "A spell with mana value of the chosen quality" (Gollum, Riddle Master): "Odd" or "Even" as its permanent chose as it
      entered (`parity: "$chosen"`, script/chosen.mjs) -- zero is even; before anything is chosen, none. */
   if (rule.parity !== undefined && rule.parity !== (value % 2 === 0 ? "Even" : "Odd")) return false;
-  if (rule.min !== undefined && value < rule.min) return false;
+  /* "With mana value greater than the number of experience counters you have" (Mizzix of the Izmagnus): a least counted as the
+     selector is asked (script/amount.mjs), as the most may be. */
+  const least = rule.min !== null && typeof rule.min === "object" ? amountOf(state, rule.min, context) : rule.min;
+  if (rule.min !== undefined && value < least) return false;
   /* "With mana value X or less" (Rally the Ancestors): the X paid, as `exactly` reads it. "Less than or equal to the amount
      of life you lost this turn" (Betor, Ancestor's Voice): an amount counted as the selector is asked (script/amount.mjs) --
      as the target is chosen, and again as it resolves (CR 608.2b). */
@@ -499,8 +575,22 @@ export function compileSelector(selector) {
         const defender = (state.combat?.attacks ?? []).find((attack) => attack.attacker === attacker)?.defender;
         if (defender === undefined || holder !== defender) return false;
       }
+      /* "The number of cards in its controller's graveyard" (Disturbing Conversion; ROB-636, CR 613.4c, 404.2): the player who
+         controls the permanent a layer-7 amount is counted for (`affected`, rules/layers.mjs), as it now is -- a card in a
+         graveyard its owner's (CR 108.4a). Counted for nothing, it is no one's. */
+      if (selector.controller === "its controller") {
+        const it = context.affected;
+        if (it === undefined || it === null || !state.objects[it] || holder !== controllerOf(state, it)) return false;
+      }
       /* A player itself, bound from a target ("exile target player's graveyard", script/bind.mjs). */
       if (Number.isInteger(selector.controller) && holder !== selector.controller) return false;
+    }
+    /* "If an opponent protects it" (Etched Host Doombringer; CR 310.9a): the battle's protector, set as it entered
+       (rules/entering.mjs), is one of the selector's controller's opponents -- not its controller, which may be a third
+       player. A permanent with none -- anything but a battle -- is protected by nobody. */
+    if (selector.protector === "opponent") {
+      const protector = state.objects[id].protector;
+      if (!Number.isInteger(protector) || protector === chooser) return false;
     }
     /* "Unless that player is the monarch" (Fall from Favor; CR 725): its controller holds the designation now, or not. */
     if (selector.monarch !== undefined && ((state.monarch ?? null) === controllerOf(state, id)) !== selector.monarch) return false;
@@ -515,6 +605,12 @@ export function compileSelector(selector) {
     /* "Equipped creature gets +X/+0, where X is that artifact's mana value" (Bludgeon Brawl): attached to "it", the creature
        the amount is counted for -- none, and nothing is. */
     if (selector.attachedTo === "it" && (context.affected === undefined || context.affected === null || state.objects[id]?.attachedTo !== context.affected)) return false;
+    /* "Attached to a creature you control" (Halvar, God of Battle; CR 301.5, 303.4): the permanent it is attached to, as it now is. */
+    if (selector.attachedTo && typeof selector.attachedTo === "object") {
+      const host = state.objects[id]?.attachedTo;
+      if (host === null || host === undefined || state.objects[host]?.zone !== "battlefield"
+        || !compileSelector({...selector.attachedTo, what: "permanent"})(state, host, context)) return false;
+    }
     /* An ability of the source's applies to it now (CR 613.6): "each noncreature, non-Equipment artifact is an Equipment"
        (Bludgeon Brawl) -- the artifacts it made so, not those printed Equipment. */
     if (selector.affectedBy === "self" && !partsApplied(state, id).some((part) => part.startsWith(`${context.source}|`))) return false;
@@ -524,6 +620,14 @@ export function compileSelector(selector) {
       const it = context.affected;
       if (it === undefined || it === null || id === it || !state.objects[it] || state.objects[it].faceDown === true || state.objects[id]?.faceDown === true
         || state.objects[id]?.card !== state.objects[it].card) return false;
+    }
+    /* "That shares at least one creature type with it" (Coat of Arms; ROB-605, CR 613.4c): another object than the one the amount
+       is counted for (CR 109.5's "other"), one of its creature types one of that object's, through the layers (CR 205.3m), a
+       changeling having every one (CR 702.73a). None counted for, and nothing shares a type with it. */
+    if (selector.sharesCreatureTypeWithIt === true) {
+      const it = context.affected;
+      if (it === undefined || it === null || it === id || !state.objects[it]) return false;
+      if (!shareCreatureType(state, [id, it])) return false;
     }
     /* SOULBOND (CR 702.95a-b): paired with another creature (state.objects[id].pairedWith, effects/permanents.mjs, pair; ended by
        rules/sba.mjs, endPairings) or not; and, of the source, "each of those creatures" -- it and the one it is paired with. */
@@ -567,6 +671,14 @@ export function compileSelector(selector) {
       const holder = controllerOf(state, id);
       /* Nameless -- face down (CR 708.2a) -- it shares a name with nothing. */
       if (object.card !== null && state.zones.battlefield.some((other) => other !== id && state.objects[other].card === object.card && controllerOf(state, other) === holder)) return false;
+    }
+    /* "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door; CR 201.2): a
+       permanent the selector describes, itself aside, has its name -- a face-down one has none (CR 708.2a), and a nameless card
+       shares a name with nothing. */
+    if (selector.sharesNameWith) {
+      if (object.card === null || object.faceDown === true) return false;
+      if (!selectMatching(state, {what: "permanent", ...selector.sharesNameWith}, context)
+        .some((other) => other !== id && state.objects[other].faceDown !== true && state.objects[other].card === object.card)) return false;
     }
     /* "A creature card that shares a creature type with a creature you control" (Descendants' Path, batch 73): one of its
        subtypes is one of a permanent's the selector describes, itself aside -- a creature's subtypes are creature types
@@ -632,16 +744,25 @@ export function compileSelector(selector) {
     /* "Each equipped creature" (Hemlock Vial; CR 301.5a): an Equipment attached to it -- an Aura is not one -- and still there:
        one that has left the battlefield is a new object, the old one gone (CR 400.7). */
     if (selector.equipped === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Equipment"))) return false;
+    /* "Enchanted" (Halvar, God of Battle; CR 303.4): an Aura attached to it, whoever controls the Aura. */
+    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
+    /* "Except ... enchanted creatures" (Inspire Awe; ROB-636, CR 303.4): false, no Aura attached to it. */
+    if (selector.enchanted === false && (object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;
     /* "Permanents you don't own" (Agent of Treachery): whose it is, not who controls it (CR 108.3). */
     if (Number.isInteger(selector.owner) && object.owner !== selector.owner) return false;
     if (selector.owner === "you" && object.owner !== chooser) return false;
     if (selector.owner === "opponent" && object.owner === chooser) return false;
     /* "If you control a commander" (CR 903.3): a card designated a commander. */
     if (selector.commander === true && object.commander !== true) return false;
+    /* "That's not a commander" (The Peregrine Dynamo; CR 903.3): a card not designated one. */
+    if (selector.commander === false && object.commander === true) return false;
     /* "Target creature that was dealt damage this turn" (Mirrodin Avenged; CR 120.3): any damage, by anything, since this
        turn began -- still so once the damage is gone (regenerated, CR 701.19a), never so for damage before this object was
        (CR 400.7) or before this turn (effects/resources.mjs, damagePermanent). */
     if (selector.dealtDamageThisTurn !== undefined && (usesThisTurn(state, id, "dealt damage") > 0) !== selector.dealtDamageThisTurn) return false;
+    /* "A planeswalker that was activated this turn" (Cut Short): one of its loyalty abilities activated this turn (CR 606.3; the
+       use rules/actions.mjs records as it is activated) -- a new object has none (CR 400.7). */
+    if (selector.loyaltyActivatedThisTurn === true && usesThisTurn(state, id, "loyalty") === 0) return false;
     /* "Hasn't dealt damage yet" (Ratonhnhaké꞉ton), "haven't dealt combat damage yet" (Ruric Thar): any damage it dealt, or
        combat damage (CR 510.2), as this object -- effects/resources.mjs and rules/combat.mjs mark it as it is dealt; a new
        object has dealt none (CR 400.7). */
@@ -657,10 +778,20 @@ export function compileSelector(selector) {
        107.3, 202.1) -- a spell's on the stack, its X chosen or not; an Adventure cast as one, the Adventure's (CR 715.3b); a
        copy, the one it copied (CR 707.2). No mana cost, no {X}. */
     if (selector.xInManaCost === true && !parseManaCost(object.manaCost).symbols.some((symbol) => symbol.kind === "variable" && symbol.name === "X")) return false;
+    /* A double-faced card (CR 712.1; `doubleFaced`): both faces kept with the object (`mdfc`, state/index.mjs), whichever is up --
+       an adventurer or a split card has one face (CR 715.1, 709.1) and is none. */
+    if (selector.doubleFaced === true && !object.mdfc) return false;
+    /* A transformed permanent (CR 701.27a, 712.14a; `transformed`): a transforming double-faced one (CR 712.2) with its back face up. A
+       modal one played with its back face up never transformed (CR 712.12), and is none. */
+    if (selector.transformed === true && !(object.mdfc?.transforming === true && object.face === "back")) return false;
     /* "That shares a card type with it" (Braids, Arisen Nightmare; CR 205.2a): one of the card types of what the effect before
        it moved, as each last existed there (CR 608.2h) -- bound to that list as the effect reaches the head of its resolution
        (script/bind.mjs) -- through the layers now. Unbound ("moved", no card type), it matches nothing. */
-    if (selector.sharesCardTypeWith !== undefined && !typesOf(state, id).some((type) => [].concat(selector.sharesCardTypeWith).includes(type))) return false;
+    /* "Spells you cast that share a card type with the exiled card cost {2} less to cast" (Semblance Anvil; card load 1128 W2-S08;
+       CR 607.2a, 205.2a): "exiled", the card types of the cards this source's imprint exiled, each still that card in exile (CR
+       400.7) -- none there, and it shares nothing. */
+    const sharedWith = selector.sharesCardTypeWith === "exiled" ? exiledWithSource(state, linkSource(context)).flatMap((card) => typesOf(state, card)) : selector.sharesCardTypeWith;
+    if (sharedWith !== undefined && !typesOf(state, id).some((type) => [].concat(sharedWith).includes(type))) return false;
     /* "Untap all creatures that attacked this turn" (Relentless Assault): declared as an attacker in a combat this turn. */
     if (selector.attackedThisTurn === true && usesThisTurn(state, id, "attacked") === 0) return false;
     /* "Four or more +1/+1 counters on it": a number of counters of a kind. */
@@ -673,14 +804,23 @@ export function compileSelector(selector) {
     /* "Target creature attacking you" (Lulu, Stern Guardian; `attacking: "you directly"`): declared as an attacker of this combat
        at this selector's controller -- one attacking a planeswalker of theirs is not attacking them (CR 506.3). */
     if (selector.attacking === "you directly" && !(state.combat?.attacks ?? []).some((attack) => attack.attacker === id
-      && attack.planeswalker === undefined && attack.defender === context.controller)) return false;
+      && attack.planeswalker === undefined && attack.battle === undefined && attack.defender === context.controller)) return false;
     if (selector.attacking === "you" && !(state.combat?.attacks ?? []).some((attack) => attack.attacker === id && (attack.planeswalker !== undefined
       ? state.objects[attack.planeswalker]?.zone === "battlefield" && controllerOf(state, attack.planeswalker) === context.controller
-      : attack.defender === context.controller))) return false;
+      /* Nor a battle they protect (CR 506.3, 310.9): attacking it is not attacking them. */
+      : attack.battle === undefined && attack.defender === context.controller))) return false;
     /* "Target attacking or blocking creature" (Gideon's Memorial; CR 509.1g): declared as a blocker in this combat, and still
        one -- a blocking creature until it is removed from combat or combat ends (CR 506.4), whatever became of what it
        blocks. */
     if (selector.blocking === true && !(state.combat?.attacks ?? []).some((attack) => (attack.blockers ?? []).includes(id))) return false;
+    /* "As long as it's blocking or blocked by a Goblin or Orc" (Sting, the Glinting Dagger; CR 509.1g, 509.1h, 506.4): a
+       creature blocking the one this selector's source is attached to, or an attacker that one blocks -- in this combat's
+       blocks as they now stand, so one removed from combat no longer is. */
+    if (selector.blockingOrBlockedByAttached === true) {
+      const host = state.objects[context.source]?.attachedTo;
+      if (!(state.combat?.attacks ?? []).some((attack) => (attack.attacker === host && (attack.blockers ?? []).includes(id))
+        || (attack.attacker === id && (attack.blockers ?? []).includes(host)))) return false;
+    }
     /* "An unblocked attacking creature" (CR 509.1h): its blockers declared -- from the declare blockers step on -- and
        none blocking it. */
     if (selector.unblocked === true && !(BLOCKERS_DECLARED.includes(state.phase) && (state.combat?.attacks ?? []).some((attack) => attack.attacker === id && !attack.blocked))) return false;
@@ -729,6 +869,14 @@ export function compileSelector(selector) {
       const shares = mine.every ? theirs.every || theirs.types.length > 0 : theirs.every ? mine.types.length > 0 : mine.types.some((t) => theirs.types.includes(t));
       if (!shares) return false;
     }
+    /* `sharesPermanentTypeWith`: one of its permanent types is one of that permanent's, through the layers (CR 110.4, 613.1d) --
+       a kindred card type, not a permanent type, shared alone is not. That permanent gone, and nothing shares a type with it. */
+    if (selector.sharesPermanentTypeWith === "that card") {
+      const other = context.about?.card;
+      if (other === undefined || other === null || !state.objects[other]) return false;
+      const theirs = typesOf(state, other).filter((type) => PERMANENT_TYPES.includes(type));
+      if (!typesOf(state, id).some((type) => theirs.includes(type))) return false;
+    }
     /* "A card exiled with this artifact", "target card exiled with Quintorius" (CR 607.2a, 406.6): one this source's linked
        ability exiled, still that card in exile. */
     if (selector.exiledThisTurn === true && !(object.zone === "exile" && object.exiledTurn === state.turn)) return false;
@@ -750,15 +898,23 @@ export function compileSelector(selector) {
  * the same candidates in the same order.
  */
 export function selectMatching(state, selector, context = {}) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). Asked as an effect resolves or a
+     trigger's targets are taken, no question is open around it, and the whole board was read again at each candidate (ROB-688). */
+  return deriving(state, () => matching(state, selector, context));
+}
+function matching(state, selector, context) {
   const match = compileSelector(selector);
   const what = selector.what ?? "permanent";
   if (what === "player") return state.players.map((p) => p.id).filter((id) => match(state, id, context));
   /* Abilities on the stack, by their entries' stack ids, from the bottom of the stack up. */
   if (what === "ability") return state.stack.map((e) => e.stackId).filter((id) => match(state, id, context));
 
-  const zone = selector.zone ?? DEFAULT_ZONE[what];
-  const candidates = zone === "battlefield" || zone === "stack" || zone === "exile"
+  /* "From your hand, from your graveyard, or from among cards you own in exile" (Kaya the Inexorable's emblem; CR 400.1): a
+     choice whose alternatives each name a zone is looked for in each of those zones, every alternative held to its own. */
+  const zones = selector.zone === undefined && Array.isArray(selector.anyOf) && selector.anyOf.some((one) => one?.zone !== undefined)
+    ? [...new Set(selector.anyOf.map((one) => one?.zone ?? DEFAULT_ZONE[what]))] : [selector.zone ?? DEFAULT_ZONE[what]];
+  const candidates = zones.flatMap((zone) => (zone === "battlefield" || zone === "stack" || zone === "exile"
     ? state.zones[zone]
-    : state.zones[zone].flat();
+    : state.zones[zone].flat()));
   return candidates.filter((id) => match(state, id, context));
 }

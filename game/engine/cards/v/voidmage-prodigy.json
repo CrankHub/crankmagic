@@ -1,0 +1,69 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Voidmage Prodigy",
+    "oracleId": "7e2cacae-2934-4ff5-81c6-dfce7a2820ef",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "{U}{U}, Sacrifice a Wizard: Counter target spell.\nMorph {U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{U}{U}, Sacrifice a Wizard: Counter target spell.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{U}{U}"
+        },
+        {
+          "atom": "sacrifice",
+          "selector": {
+            "subtypes": [
+              "Wizard"
+            ]
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "spell"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "counterSpell",
+          "spells": {
+            "target": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Morph {U}",
+      "keyword": "morph",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{U}"
+        }
+      ]
+    }
+  ]
+}

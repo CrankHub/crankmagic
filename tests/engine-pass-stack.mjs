@@ -65,6 +65,10 @@ const idle = (s) => nothingToDo(s, 0, legalActions(s, 0), {stack: true});
   eq(idle(s), false, "an Opt and a Wastes: something to do -- colors are not matched, so a doubtful case is asked");
   const t = overHers((u) => { put(u, card("Counterspell"), 0, "hand"); put(u, WASTES, 0, "battlefield"); });
   eq(idle(t), true, "a Counterspell and one land: two mana it needs, one he has -- nothing to do");
+  /* "As though it had flash if you behold a Dragon" (Molten Exhale; ROB-636): a Dragon to behold makes the sorcery a response. */
+  const two = (u) => { put(u, card("Molten Exhale"), 0, "hand"); put(u, WASTES, 0, "battlefield"); put(u, WASTES, 0, "battlefield"); };
+  eq(idle(overHers((u) => { two(u); put(u, card("Shivan Dragon"), 0, "hand"); })), false, "Molten Exhale and a Dragon card to reveal: something to do");
+  eq(idle(overHers(two)), true, "Molten Exhale with no Dragon to behold: a sorcery, nothing to do");
 }
 {
   const s = overHers((t) => { put(t, LESSON, 0, "hand"); put(t, card("Phyrexian Altar"), 0, "battlefield"); put(t, card("Llanowar Elves"), 0, "battlefield"); });

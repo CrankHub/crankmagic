@@ -1,0 +1,359 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Urza's Bauble",
+  "scenarios": [
+    {
+      "name": "Cast for {0} and activated with nothing tapped (the table's way): Rob looks at one card at random in Maya's hand -- he sees that card, she sees her hand, nobody is told which",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Urza's Bauble"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Island",
+            "Forest",
+            "Swamp"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Urza's Bauble"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Urza's Bauble"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Urza's Bauble"
+              },
+              "count": 2
+            }
+          ]
+        },
+        {
+          "activate": "Urza's Bauble",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Swamp"
+                ],
+                "min": 0
+              }
+            },
+            {
+              "seat": 0,
+              "of": 1,
+              "zone": "hand",
+              "cards": [
+                "Swamp"
+              ]
+            },
+            {
+              "seat": 1,
+              "zone": "hand",
+              "cards": [
+                "Island",
+                "Forest",
+                "Swamp"
+              ]
+            },
+            {
+              "seat": 0,
+              "zone": "graveyard",
+              "cards": [
+                "Urza's Bauble"
+              ]
+            }
+          ]
+        },
+        {
+          "answer": []
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "of": 1,
+              "zone": "hand",
+              "cards": []
+            },
+            {
+              "seat": 1,
+              "zone": "hand",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "DRAW"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 1
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "name": "At a table of three: Trey sees none of Maya's cards while Rob looks, and Maya's own view names no card as the one looked at",
+      "seats": 3,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Urza's Bauble"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Island",
+            "Forest",
+            "Swamp"
+          ]
+        },
+        {
+          "seat": 2,
+          "zone": "hand",
+          "cards": [
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Urza's Bauble",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Forest"
+                ],
+                "min": 0
+              }
+            },
+            {
+              "seat": 0,
+              "of": 1,
+              "zone": "hand",
+              "cards": [
+                "Forest"
+              ]
+            },
+            {
+              "seat": 2,
+              "of": 1,
+              "zone": "hand",
+              "cards": []
+            },
+            {
+              "seat": 0,
+              "of": 2,
+              "zone": "hand",
+              "cards": []
+            },
+            {
+              "seat": 1,
+              "zone": "hand",
+              "cards": [
+                "Island",
+                "Forest",
+                "Swamp"
+              ]
+            }
+          ]
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "of": 1,
+          "zone": "hand",
+          "cards": []
+        },
+        {
+          "seat": 2,
+          "of": 1,
+          "zone": "hand",
+          "cards": []
+        }
+      ]
+    },
+    {
+      "name": "An empty hand has no card to look at: nothing is asked, and Rob still draws at the next turn's upkeep",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Urza's Bauble"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Urza's Bauble",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            },
+            {
+              "seat": 0,
+              "zone": "graveyard",
+              "cards": [
+                "Urza's Bauble"
+              ]
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "DRAW"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "Rob targets himself: his own hand is already his to see, so nothing is asked; the draw still comes",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Urza's Bauble"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Urza's Bauble",
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            },
+            {
+              "seat": 1,
+              "of": 0,
+              "zone": "hand",
+              "cards": []
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "DRAW"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Zopandrel, Hunger Dominus",
+    "oracleId": "b168e4e6-f572-4d9f-b98f-95b2611354cb",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Phyrexian",
+      "Horror"
+    ],
+    "manaCost": "{5}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 4,
+    "toughness": 6
+  },
+  "oracleText": "Reach\nAt the beginning of each combat, double the power and toughness of each creature you control until end of turn.\n{G/P}{G/P}, Sacrifice two other creatures: Put an indestructible counter on Zopandrel. ({G/P} can be paid with either {G} or 2 life.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Reach",
+      "keyword": "reach"
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn.",
+      "trigger": {
+        "on": "step",
+        "step": "COMBAT_BEGIN",
+        "yours": false
+      },
+      "effects": [
+        {
+          "effect": "repeatFor",
+          "each": "creature",
+          "effects": [
+            {
+              "effect": "branch",
+              "if": {
+                "about": "that card",
+                "is": {
+                  "controller": "you"
+                }
+              },
+              "then": [
+                {
+                  "effect": "pump",
+                  "targets": "that card",
+                  "power": {
+                    "powerOf": "that card",
+                    "signed": true
+                  },
+                  "toughness": {
+                    "toughnessOf": "that card",
+                    "signed": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{G/P}{G/P}, Sacrifice two other creatures: Put an indestructible counter on Zopandrel.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{G/P}{G/P}"
+        },
+        {
+          "atom": "sacrifice",
+          "selector": {
+            "types": [
+              "Creature"
+            ],
+            "another": true
+          },
+          "count": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "indestructible",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

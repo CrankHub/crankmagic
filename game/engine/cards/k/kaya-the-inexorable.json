@@ -1,0 +1,224 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Kaya the Inexorable",
+    "oracleId": "13a4f88b-6832-43a1-b4fa-c1ee60560bad",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Kaya"
+    ],
+    "manaCost": "{3}{W}{B}",
+    "colors": [
+      "B",
+      "W"
+    ],
+    "colorIdentity": [
+      "B",
+      "W"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 5
+  },
+  "oracleText": "+1: Put a ghostform counter on up to one target nontoken creature. It gains \"When this creature dies or is put into exile, return it to its owner's hand and create a 1/1 white Spirit creature token with flying.\"\n−3: Exile target nonland permanent.\n−7: You get an emblem with \"At the beginning of your upkeep, you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: Put a ghostform counter on up to one target nontoken creature. It gains \"When this creature dies or is put into exile, return it to its owner's hand and create a 1/1 white Spirit creature token with flying.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": {
+            "target": 0
+          },
+          "counter": "ghostform",
+          "count": 1
+        },
+        {
+          "effect": "effectUntil",
+          "targets": {
+            "target": 0
+          },
+          "layer": 6,
+          "until": "ever",
+          "apply": {
+            "addAbilities": [
+              {
+                "kind": "triggered",
+                "text": "When this creature dies or is put into exile, return it to its owner's hand and create a 1/1 white Spirit creature token with flying.",
+                "trigger": {
+                  "on": "dies",
+                  "who": "self"
+                },
+                "effects": [
+                  {
+                    "effect": "moveZone",
+                    "targets": "that card",
+                    "to": "hand"
+                  },
+                  {
+                    "effect": "createToken",
+                    "count": 1,
+                    "token": {
+                      "name": "Spirit",
+                      "types": [
+                        "Creature"
+                      ],
+                      "subtypes": [
+                        "Spirit"
+                      ],
+                      "colors": [
+                        "W"
+                      ],
+                      "power": 1,
+                      "toughness": 1,
+                      "keywords": [
+                        "Flying"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "triggered",
+                "text": "When this creature dies or is put into exile, return it to its owner's hand and create a 1/1 white Spirit creature token with flying.",
+                "trigger": {
+                  "on": "exiled",
+                  "who": "self"
+                },
+                "effects": [
+                  {
+                    "effect": "moveZone",
+                    "targets": "that card",
+                    "to": "hand"
+                  },
+                  {
+                    "effect": "createToken",
+                    "count": 1,
+                    "token": {
+                      "name": "Spirit",
+                      "types": [
+                        "Creature"
+                      ],
+                      "subtypes": [
+                        "Spirit"
+                      ],
+                      "colors": [
+                        "W"
+                      ],
+                      "power": 1,
+                      "toughness": 1,
+                      "keywords": [
+                        "Flying"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "token": false,
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Exile target nonland permanent.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "exile"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "nonTypes": [
+            "Land"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−7: You get an emblem with \"At the beginning of your upkeep, you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -7
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "At the beginning of your upkeep, you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost.",
+              "trigger": {
+                "on": "upkeep"
+              },
+              "effects": [
+                {
+                  "effect": "play",
+                  "from": "selector",
+                  "free": true,
+                  "selector": {
+                    "supertypes": [
+                      "Legendary"
+                    ],
+                    "owner": "you",
+                    "anyOf": [
+                      {
+                        "zone": "hand"
+                      },
+                      {
+                        "zone": "graveyard"
+                      },
+                      {
+                        "zone": "exile"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

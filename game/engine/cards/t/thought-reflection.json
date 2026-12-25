@@ -1,0 +1,34 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Thought Reflection",
+    "oracleId": "692a6833-3014-42f6-b1ad-333bb3292c65",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{4}{U}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "If you would draw a card, draw two cards instead.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "If you would draw a card, draw two cards instead.",
+      "rule": "draws-more",
+      "affects": {
+        "what": "player",
+        "who": "you"
+      },
+      "count": 2
+    }
+  ]
+}

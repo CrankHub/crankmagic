@@ -1,0 +1,107 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Etched Host Doombringer",
+    "oracleId": "85c799e9-74d5-459e-b168-b95ed78cd4e9",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Phyrexian",
+      "Demon"
+    ],
+    "manaCost": "{4}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 3,
+    "toughness": 5
+  },
+  "oracleText": "When this creature enters, choose one —\n• Target opponent loses 2 life and you gain 2 life.\n• Choose target battle. If an opponent protects it, remove three defense counters from it. Otherwise, put three defense counters on it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, choose one —\n• Target opponent loses 2 life and you gain 2 life.\n• Choose target battle. If an opponent protects it, remove three defense counters from it. Otherwise, put three defense counters on it.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Target opponent loses 2 life and you gain 2 life.",
+              "targets": [
+                {
+                  "what": "player",
+                  "who": "opponent"
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "loseLife",
+                  "amount": 2,
+                  "who": {
+                    "target": 0
+                  }
+                },
+                {
+                  "effect": "gainLife",
+                  "amount": 2
+                }
+              ]
+            },
+            {
+              "text": "Choose target battle. If an opponent protects it, remove three defense counters from it. Otherwise, put three defense counters on it.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Battle"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "branch",
+                  "if": {
+                    "about": "target",
+                    "is": {
+                      "protector": "opponent"
+                    }
+                  },
+                  "then": [
+                    {
+                      "effect": "removeCounter",
+                      "targets": {
+                        "target": 0
+                      },
+                      "counter": "defense",
+                      "count": 3
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "effect": "putCounter",
+                      "targets": {
+                        "target": 0
+                      },
+                      "counter": "defense",
+                      "count": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

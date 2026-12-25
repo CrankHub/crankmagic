@@ -1,0 +1,220 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Heritage Druid",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Heritage Druid and two summoning-sick Elves tapped for {G}{G}{G} (no {T} of its own, CR 302.6)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Heritage Druid",
+            "Llanowar Elves",
+            "Elvish Mystic"
+          ],
+          "sick": true
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Heritage Druid"
+              },
+              "count": 1,
+              "costs": [
+                [
+                  "Heritage Druid",
+                  "Llanowar Elves",
+                  "Elvish Mystic"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "tap": "Heritage Druid"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "G": 3
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Elvish Mystic"
+        },
+        {
+          "seat": 0,
+          "tapped": "Bear",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "Four Elves: four ways to choose three, Rob's choice",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Heritage Druid",
+            "Llanowar Elves",
+            "Elvish Mystic",
+            "Fyndhorn Elves"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Heritage Druid"
+              },
+              "count": 4
+            }
+          ]
+        },
+        {
+          "tap": "Heritage Druid",
+          "tapping": [
+            "Llanowar Elves",
+            "Elvish Mystic",
+            "Fyndhorn Elves"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Heritage Druid",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "pool": {
+            "G": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two Elves and a Bear: not three Elves, so not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Heritage Druid",
+            "Llanowar Elves",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Heritage Druid"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "At the table (new-match flags): cast from an untapped Forest, and its mana offered",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Llanowar Elves",
+            "Elvish Mystic"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Heritage Druid"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Heritage Druid"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Heritage Druid"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Heritage Druid"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "expect": []
+    }
+  ]
+}

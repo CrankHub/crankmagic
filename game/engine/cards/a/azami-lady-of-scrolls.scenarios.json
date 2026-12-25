@@ -1,0 +1,205 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Azami, Lady of Scrolls",
+  "fixtures": {
+    "Wizard": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "manaCost": "{1}{U}",
+      "colors": [
+        "U"
+      ],
+      "power": 1,
+      "toughness": 1
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from five untapped lands (the table's way), then Azami taps herself the turn she enters (no {T} in the cost, CR 302.6): Rob draws",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Azami, Lady of Scrolls"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Azami, Lady of Scrolls"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Azami, Lady of Scrolls"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Azami, Lady of Scrolls",
+          "tapping": "Azami, Lady of Scrolls"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 1
+        },
+        {
+          "seat": 0,
+          "tapped": "Azami, Lady of Scrolls"
+        }
+      ]
+    },
+    {
+      "name": "Each untapped Wizard is a card: Azami and a Wizard tapped, two cards; the Bear is no Wizard",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Azami, Lady of Scrolls",
+            "Wizard",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Azami, Lady of Scrolls"
+              },
+              "count": 2,
+              "costs": [
+                [
+                  "Azami, Lady of Scrolls"
+                ],
+                [
+                  "Wizard"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Azami, Lady of Scrolls",
+          "tapping": "Wizard"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Azami, Lady of Scrolls",
+          "tapping": "Azami, Lady of Scrolls"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 2
+        },
+        {
+          "seat": 0,
+          "tapped": "Wizard"
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Azami, Lady of Scrolls"
+          },
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "Maya's Wizard is not Rob's to tap",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Azami, Lady of Scrolls"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Wizard"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Azami, Lady of Scrolls"
+          },
+          "count": 1,
+          "costs": [
+            [
+              "Azami, Lady of Scrolls"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

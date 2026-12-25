@@ -1,0 +1,77 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Confusticate and Bebother",
+    "oracleId": "7a7d9887-3cc4-4fb9-9109-1315903ace45",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose one —\n• Counter target spell unless its controller pays {4}.\n• Draw two cards, then discard a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose one —\n• Counter target spell unless its controller pays {4}.\n• Draw two cards, then discard a card.",
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Counter target spell unless its controller pays {4}.",
+              "targets": [
+                {
+                  "what": "spell"
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "unlessPays",
+                  "who": {
+                    "controllerOf": {
+                      "target": 0
+                    }
+                  },
+                  "amount": 4,
+                  "effects": [
+                    {
+                      "effect": "counterSpell",
+                      "spells": {
+                        "target": 0
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Draw two cards, then discard a card.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "draw",
+                  "count": 2
+                },
+                {
+                  "effect": "discard",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

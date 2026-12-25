@@ -1,0 +1,43 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Temple Altisaur",
+    "oracleId": "1f499d39-b963-45c0-9604-d3cab98c9e05",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur"
+    ],
+    "manaCost": "{4}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 3,
+    "toughness": 4
+  },
+  "oracleText": "If a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "replacement",
+      "text": "If a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage.",
+      "watches": {
+        "event": "damage",
+        "toCard": {
+          "subtypes": [
+            "Dinosaur"
+          ],
+          "controller": "you",
+          "another": true
+        }
+      },
+      "change": {
+        "preventAllBut": 1
+      }
+    }
+  ]
+}

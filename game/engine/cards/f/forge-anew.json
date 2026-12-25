@@ -1,0 +1,78 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Forge Anew",
+    "oracleId": "4df579df-fdbb-418a-af2d-709e140ee569",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "When this enchantment enters, return target Equipment card from your graveyard to the battlefield.\nDuring your turn, you may activate equip abilities any time you could cast an instant.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this enchantment enters, return target Equipment card from your graveyard to the battlefield.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "battlefield"
+        }
+      ],
+      "targets": [
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "controller": "you",
+          "subtypes": [
+            "Equipment"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "During your turn, you may activate equip abilities any time you could cast an instant.",
+      "rule": "equip-as-flash",
+      "affects": {
+        "what": "permanent",
+        "subtypes": [
+          "Equipment"
+        ],
+        "controller": "you"
+      },
+      "condition": {
+        "yourTurn": true
+      }
+    },
+    {
+      "kind": "static",
+      "text": "You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.",
+      "rule": "first-equip-free",
+      "affects": {
+        "what": "player",
+        "who": "you"
+      },
+      "condition": {
+        "yourTurn": true
+      }
+    }
+  ]
+}

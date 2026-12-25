@@ -24,5 +24,7 @@ BREAKS = [
  ('Coach ignores availability', 'crankmagic-board.js', 'available:coachGate.available,thread:', 'available:true,thread:'),
  ('Coach rebuilds actual textarea', 'crankmagic-board.js', 'replacement.replaceWith(input);', 'replacement.value=input.value;'),
  ('Settings Coach handoff runs before dialog restoration', 'crankmagic-board.js', 'if(leaving&&!leaving.closed)leaving.afterClose=arm;else arm();', 'arm();'),
+ # ROB-695: missed since Settings moved from Camera's menu to Table's (ROB-220): the suite still pressed Camera, which the keyboard no longer
+ # comes back to, so the moved focus alone stopped the Coach. The suite presses Table again now ("same"), where only this listener stops it.
  ('same-control pointer intent leaves late Coach focus armed', 'crankmagic-board.js', "if(coachFocusRequest?.armed&&!event.target.closest?.('#cm-board-coach'))coachFocusRequest=null;", ''),
 ]

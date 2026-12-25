@@ -1,0 +1,162 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Joraga Treespeaker",
+    "oracleId": "a011aefe-5853-4435-b686-179e931ba897",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Druid"
+    ],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Level up {1}{G} ({1}{G}: Put a level counter on this. Level up only as a sorcery.)\nLEVEL 1-4\n1/2\n{T}: Add {G}{G}.\nLEVEL 5+\n1/4\nElves you control have \"{T}: Add {G}{G}.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Level up {1}{G}",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "level",
+          "count": 1
+        }
+      ],
+      "timing": "sorcery"
+    },
+    {
+      "kind": "static",
+      "text": "LEVEL 1-4\n1/2",
+      "layer": 7,
+      "sublayer": "b",
+      "affects": {
+        "self": true
+      },
+      "apply": {
+        "setPower": 1,
+        "setToughness": 2
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "countersOn": "self",
+            "counter": "level"
+          },
+          "atLeast": 1,
+          "atMost": 4
+        }
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "{T}: Add {G}{G}.",
+      "mana": true,
+      "cost": [
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "G": 2
+          }
+        }
+      ],
+      "condition": {
+        "compare": {
+          "count": {
+            "countersOn": "self",
+            "counter": "level"
+          },
+          "atLeast": 1,
+          "atMost": 4
+        }
+      }
+    },
+    {
+      "kind": "static",
+      "text": "LEVEL 5+\n1/4",
+      "layer": 7,
+      "sublayer": "b",
+      "affects": {
+        "self": true
+      },
+      "apply": {
+        "setPower": 1,
+        "setToughness": 4
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "countersOn": "self",
+            "counter": "level"
+          },
+          "atLeast": 5
+        }
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Elves you control have \"{T}: Add {G}{G}.\"",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "subtypes": [
+          "Elf"
+        ],
+        "controller": "you"
+      },
+      "apply": {
+        "addAbilities": [
+          {
+            "kind": "activated",
+            "text": "{T}: Add {G}{G}.",
+            "mana": true,
+            "cost": [
+              {
+                "atom": "{T}"
+              }
+            ],
+            "effects": [
+              {
+                "effect": "addMana",
+                "mana": {
+                  "G": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "countersOn": "self",
+            "counter": "level"
+          },
+          "atLeast": 5
+        }
+      }
+    }
+  ]
+}

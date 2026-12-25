@@ -1,0 +1,67 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Mornsong Aria",
+    "oracleId": "8ca2f668-2a4d-4a1e-abcc-093ccbc29295",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Players can't draw cards or gain life.\nAt the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "rule": "cant-draw",
+      "affects": {
+        "what": "player"
+      },
+      "text": "Players can't draw cards or gain life."
+    },
+    {
+      "kind": "static",
+      "rule": "cant-gain-life",
+      "affects": {
+        "what": "player"
+      },
+      "text": "Players can't draw cards or gain life."
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+      "trigger": {
+        "on": "step",
+        "step": "DRAW",
+        "yours": false
+      },
+      "effects": [
+        {
+          "effect": "loseLife",
+          "amount": 3,
+          "who": "that player"
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {},
+          "to": "hand",
+          "shuffle": true,
+          "who": "that player"
+        }
+      ]
+    }
+  ]
+}

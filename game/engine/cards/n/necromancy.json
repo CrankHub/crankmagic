@@ -1,0 +1,108 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Necromancy",
+    "oracleId": "699b192c-f3f2-4ac5-9ca9-e35bcf08ad8a",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nWhen this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature's controller sacrifices it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "You may cast this spell as though it had flash.",
+      "rule": "this-as-though-flash",
+      "affects": {
+        "what": "card",
+        "self": true
+      }
+    },
+    {
+      "kind": "static",
+      "text": "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.",
+      "rule": "cleanup-sacrifice-unless-sorcery-time",
+      "affects": {
+        "what": "card",
+        "self": true
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "When this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "effectUntil",
+          "targets": "self",
+          "layer": 4,
+          "apply": {
+            "addSubtypes": [
+              "Aura"
+            ]
+          },
+          "until": "this leaves"
+        },
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "battlefield",
+          "controller": "you",
+          "remember": true,
+          "link": true
+        },
+        {
+          "effect": "attach",
+          "targets": "remembered",
+          "enchants": true
+        }
+      ],
+      "targets": [
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "types": [
+            "Creature"
+          ]
+        }
+      ],
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "self": true
+        }
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "When this enchantment leaves the battlefield, that creature's controller sacrifices it.",
+      "trigger": {
+        "on": "leaves",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "linked": true,
+          "sacrifice": true
+        }
+      ]
+    }
+  ]
+}

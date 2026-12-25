@@ -641,7 +641,8 @@ Tier 0 (the seven decks), grouped, with the Forge ruler in parentheses only to s
   revealed: a land to its hand, else a +1/+1 counter and the card may go to the graveyard, CR 701.44; a Map token's;
   Train E, 2026-10-12), `rearrangeTop` (the top N cards of a library looked at and put back in any order, the looker's
   choice; Ponder, Sensei's Divining Top; wave 4b, 2026-10-12).
-- Mana and cost: `addMana`, `addManaReflected`, `tap`, `untap`, `untapAll`, `costReduction`, `alternativeCost`.
+- Mana and cost: `addMana`, `addManaReflected`, `tap`, `untap`, `untapAll`, `tapAll` (every untapped permanent a selector
+  matches tapped, CR 701.26a; Turnabout, card load 1128 R4, 2026-12-01), `costReduction`, `alternativeCost`.
 - Life and damage: `gainLife`, `loseLife`, `dealDamage`, `damageEach`, `damageAll`, `exchangeLife`, `fight`.
 - Counters: `putCounter`, `putCounterAll`, `removeCounter`, `proliferate`, `multiplyCounters`, `moveCounters`,
   `replaceCounters`, `amass`, `poison` (a player's poison counters; added in M4 phase 3, batch 64), `winGame` ("you win
@@ -654,7 +655,7 @@ Tier 0 (the seven decks), grouped, with the Forge ruler in parentheses only to s
   row and a row that "may roll again" asking first, the Rakdos copy deck of 2026-11-05 for Delina, Wild Mage), `flipCoin` ("flip a coin", "flip a
   coin until you lose a flip", CR 705: from the game's random stream, the call a table makes not changing the odds so none asked, the flips won
   counted by what follows as flipsWon; Mirror March, 2026-11-05).
-- Permanents: `createToken`, `copyPermanent`, `becomeCopy`, `pair` (soulbond, CR 702.95: the source creature and another of its controller's paired, ended by itself as either leaves, stops being a creature or changes control; Mirage Phalanx, 2026-11-05), `earthbend` (added in M4 phase 3, batch 65), `animate`, `animateAll`, `attach`, `gainControl`, `setState` (transform,
+- Permanents: `createToken`, `copyPermanent`, `becomeCopy`, `pair` (soulbond, CR 702.95: the source creature and another of its controller's paired, ended by itself as either leaves, stops being a creature or changes control; Mirage Phalanx, 2026-11-05), `earthbend` (added in M4 phase 3, batch 65), `animate`, `animateAll`, `attach`, `unattach` (reconfigure's "unattach this permanent", CR 702.151a, 701.3d; Lion Sash, card load 1128 W2-S07), `gainControl`, `setState` (transform,
   flip), `phaseOut`, `exchangeControl` (control of two permanents exchanged, CR 701.12b: both still there and controlled by
   different players, or nothing happens; Train D, 2026-10-12), `incubate` (an Incubator token, a double-faced token that
   transforms for {2} into a 0/0 Phyrexian artifact creature, entering with N +1/+1 counters, CR 701.53, 111.10i; Train E,
@@ -668,13 +669,13 @@ Tier 0 (the seven decks), grouped, with the Forge ruler in parentheses only to s
   combat, main or beginning phase, CR 500.8; added in M4 phase 3, batch 33), `changeTargets` (a spell's single target
   changed, CR 115.7; batch 65; new targets chosen, and a target changed to this creature, wave 4b), `chooseSource` ("a source of your choice", CR 609.7a: a permanent, a spell, an object
   one on the stack refers to; Train C phase 2, 2026-10-11), `vote` (each player in turn order from you votes for one of
-  the choices, counted by choice, CR 701.38; Train C phase 2, 2026-10-11), `choosePlayer` ("choose an opponent", a player chosen as the effect resolves and never targeted, so a hexproof opponent may be chosen; none asked with only one opponent left; a delayed trigger made after it may wait for that player's own turn; the Master Table column AL load, 2026-11-04, for Faramir, Prince of Ithilien).
+  the choices, counted by choice, CR 701.38; Train C phase 2, 2026-10-11), `choosePlayer` ("choose an opponent", a player chosen as the effect resolves and never targeted, so a hexproof opponent may be chosen; none asked with only one opponent left; a delayed trigger made after it may wait for that player's own turn; the Master Table column AL load, 2026-11-04, for Faramir, Prince of Ithilien), `chooseCardName` ("choose a nonland card name", CR 201.3: any card's name from the oracle data that its selector allows, asked as the name's first letter and then the name, never picked in code; what the effects after it name as "$chosenName"; the rules wave RW-4, 2026-12-04, ROB-586, for Tamiyo, Collector of Tales).
 - Triggers: zone change (enters, dies, leaves, exiled), phase and step, attacks, attackers declared, blocks, spell
   cast, damage dealt (and once), discarded, drawn, land played, becomes target, sacrificed, tapped for mana (added in
   M4 phase 3, batch 51; one that adds mana is a mana ability, CR 605.1b), counter added (and once), life gained, life
   lost, token created (once), becomes monstrous, chapter (a Saga's, CR 714.2c; added in M4 phase 3, batch 60),
   proliferated (CR 701.34a), crime committed (CR 700.13), a state trigger (CR 603.8) and transformed (CR 701.27e; all four
-  added in Train C), becomes level (a Class's, CR 716.2a; wave 4c).
+  added in Train C), becomes level (a Class's, CR 716.2a; wave 4c), ninjutsu activated (CR 702.49; card load ROB-540), ability activated (a non-mana ability, CR 602.2, 605.3a; card load ROB-541).
 - Statics: continuous characteristic changes, combat damage by toughness, can't attack, can attack as though no
   defender, attack restriction, can't be cast, can't be blocked by, must attack, cost reduction, alternative cost,
   activate as though haste, Panharmonicon-style trigger doubling.

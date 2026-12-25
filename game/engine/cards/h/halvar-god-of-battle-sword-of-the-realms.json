@@ -1,0 +1,210 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Halvar, God of Battle // Sword of the Realms",
+    "oracleId": "acfc3e07-757f-4ccf-a65e-bee07ce87f40",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "God"
+    ],
+    "manaCost": "{2}{W}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "Creatures you control that are enchanted or equipped have double strike.\nAt the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Creatures you control that are enchanted or equipped have double strike.",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "controller": "you",
+        "anyOf": [
+          {
+            "enchanted": true
+          },
+          {
+            "equipped": true
+          }
+        ]
+      },
+      "apply": {
+        "addKeywords": [
+          "Double Strike"
+        ]
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control.",
+      "trigger": {
+        "on": "step",
+        "step": "COMBAT_BEGIN",
+        "yours": false
+      },
+      "effects": [
+        {
+          "effect": "attach",
+          "source": {
+            "target": 0
+          },
+          "targets": {
+            "target": 1
+          }
+        }
+      ],
+      "optional": true,
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "subtypes": [
+                "Aura"
+              ],
+              "attachedTo": {
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you"
+              }
+            },
+            {
+              "what": "permanent",
+              "subtypes": [
+                "Equipment"
+              ],
+              "attachedTo": {
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you"
+              }
+            }
+          ]
+        },
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        }
+      ]
+    }
+  ],
+  "back": {
+    "identity": {
+      "name": "Sword of the Realms",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "manaCost": "{1}{W}",
+      "colors": [
+        "W"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Equipped creature gets +2/+0 and has vigilance.\nWhenever equipped creature dies, return it to its owner's hand.\nEquip {1}{W}",
+    "abilities": [
+      {
+        "kind": "static",
+        "text": "Equipped creature gets +2/+0 and has vigilance.",
+        "layer": 7,
+        "sublayer": "c",
+        "affects": {
+          "what": "permanent",
+          "attachedBy": "self"
+        },
+        "apply": {
+          "power": 2,
+          "toughness": 0
+        }
+      },
+      {
+        "kind": "static",
+        "text": "Equipped creature gets +2/+0 and has vigilance.",
+        "layer": 6,
+        "affects": {
+          "what": "permanent",
+          "attachedBy": "self"
+        },
+        "apply": {
+          "addKeywords": [
+            "Vigilance"
+          ]
+        }
+      },
+      {
+        "kind": "triggered",
+        "text": "Whenever equipped creature dies, return it to its owner's hand.",
+        "trigger": {
+          "on": "dies",
+          "who": "any",
+          "filter": {
+            "attachedBy": "self"
+          }
+        },
+        "effects": [
+          {
+            "effect": "moveZone",
+            "targets": "that card",
+            "to": "hand"
+          }
+        ]
+      },
+      {
+        "kind": "activated",
+        "text": "Equip {1}{W}",
+        "cost": [
+          {
+            "atom": "mana",
+            "cost": "{1}{W}"
+          }
+        ],
+        "timing": "sorcery",
+        "equip": true,
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "controller": "you"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "attach",
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 """The right drawer's resize line on its edge (Rob, Oct 18; Codex's fix, carried in ROB-98's PR): it sat 17px inside the
-drawer, over its modules. tests/table-shared-shell.mjs measures the line against the drawer's edge in Table and Focus.
+drawer, over its modules. tests/table-shared-shell.mjs measures the line against the drawer's edge in Focus.
 
 Run from the repository root, with nothing else editing the worktree:
 

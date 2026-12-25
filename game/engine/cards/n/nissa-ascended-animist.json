@@ -1,0 +1,158 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Nissa, Ascended Animist",
+    "oracleId": "9c8845d6-fa65-4731-b348-dc724fc2d285",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Nissa"
+    ],
+    "manaCost": "{3}{G}{G}{G/P}{G/P}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 7
+  },
+  "oracleText": "Compleated ({G/P} can be paid with {G} or 2 life. For each {G/P} paid with life, this planeswalker enters with two fewer loyalty counters.)\n+1: Create an X/X green Phyrexian Horror creature token, where X is Nissa's loyalty.\n−1: Destroy target artifact or enchantment.\n−7: Until end of turn, creatures you control get +1/+1 for each Forest you control and gain trample.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Compleated",
+      "keyword": "compleated"
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Create an X/X green Phyrexian Horror creature token, where X is Nissa's loyalty.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Phyrexian Horror",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Phyrexian",
+              "Horror"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": {
+              "countersOn": "self",
+              "counter": "loyalty"
+            },
+            "toughness": {
+              "countersOn": "self",
+              "counter": "loyalty"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−1: Destroy target artifact or enchantment.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -1
+        }
+      ],
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "permanent",
+              "types": [
+                "Artifact"
+              ]
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Enchantment"
+              ]
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−7: Until end of turn, creatures you control get +1/+1 for each Forest you control and gain trample.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -7
+        }
+      ],
+      "effects": [
+        {
+          "effect": "pumpAll",
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "controller": "you"
+          },
+          "power": {
+            "count": {
+              "what": "permanent",
+              "types": [
+                "Land"
+              ],
+              "subtypes": [
+                "Forest"
+              ],
+              "controller": "you"
+            }
+          },
+          "toughness": {
+            "count": {
+              "what": "permanent",
+              "types": [
+                "Land"
+              ],
+              "subtypes": [
+                "Forest"
+              ],
+              "controller": "you"
+            }
+          },
+          "keywords": [
+            "Trample"
+          ],
+          "until": "end-of-turn"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,335 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Theorist's Sanctum",
+  "fixtures": {
+    "Jace Card": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Jace"
+      ],
+      "manaCost": "{2}{U}{U}",
+      "colors": [
+        "U"
+      ],
+      "loyalty": 3,
+      "supertypes": [
+        "Legendary"
+      ]
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Beholding a Jace card from the hand: it enters untapped, and taps for {U}",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Theorist's Sanctum",
+            "Jace Card"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Theorist's Sanctum"
+        },
+        {
+          "choose": [
+            "Behold Jace Card (reveal it): Theorist's Sanctum enters untapped"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Theorist's Sanctum",
+              "is": false
+            }
+          ]
+        },
+        {
+          "tap": "Theorist's Sanctum"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "U": 1
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Jace Card"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Not beholding: it enters tapped",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Theorist's Sanctum",
+            "Jace Card"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Theorist's Sanctum"
+        },
+        {
+          "choose": [
+            "Don't behold: Theorist's Sanctum enters tapped"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Theorist's Sanctum",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "No Jace to behold: nothing is asked, and it enters tapped",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Theorist's Sanctum",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "play": "Theorist's Sanctum"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Theorist's Sanctum",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "{2}{U}, {T}: empower Jace 2 makes a Jace token with two loyalty; a second Sanctum beholds that Jace it controls",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Theorist's Sanctum",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Theorist's Sanctum"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Theorist's Sanctum"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Jace",
+                "counter": "loyalty",
+                "count": 2
+              }
+            }
+          ]
+        },
+        {
+          "play": "Theorist's Sanctum"
+        },
+        {
+          "choose": [
+            "Behold Jace (you control it): Theorist's Sanctum enters untapped"
+          ]
+        },
+        {
+          "tap": "Theorist's Sanctum"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "U": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empower offered from untapped lands (the table's way), and activated so",
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Theorist's Sanctum",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Theorist's Sanctum"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Theorist's Sanctum"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Jace",
+            "counter": "loyalty",
+            "count": 2
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Island",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "A second empower puts two more loyalty on the Jace token Rob already controls",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Theorist's Sanctum",
+            "Theorist's Sanctum",
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Theorist's Sanctum"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Theorist's Sanctum"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Jace",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "count": 9
+        }
+      ]
+    }
+  ]
+}

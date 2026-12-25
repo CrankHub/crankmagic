@@ -68,11 +68,11 @@ export const ROOTS = ["index.html", "crankmagic.html", "graph.html", "not-invite
    the two files stay in the repository for the tools that build them and are never served. */
 export const NEVER = /^(game|tools|tests|docs|design|prototype|graph|payload|payload_v3|schema|\.github|\.claude)\/|^data\/(engine|source|archive|game-logs)\/|^data\/live-(state|load)\.json$/;
 
-const PLAY = ["crankmagic-mats.css", "crankmagic-seat-art.js", "crankmagic-game.js", "crankmagic-lobby.js", "crankmagic-online.js", "crankmagic-online.css", "collection-lobby-draft.js", "crankmagic-table.js", "crankmagic-lounge.js", "crankmagic-choice-flow.js", "crankmagic-board.js", "crankmagic-coach.js", "crankmagic-coach.css", "crankmagic-audio.js", "crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"];
+const PLAY = ["crankmagic-mats.css", "crankmagic-seat-art.js", "crankmagic-game.js", "crankmagic-lobby.js", "crankmagic-online.js", "crankmagic-online.css", "collection-lobby-draft.js", "crankmagic-table.js", "crankmagic-lounge.js", "crankmagic-choice-flow.js", "crankmagic-board.js", "crankmagic-coach.js", "crankmagic-coach.css", "crankmagic-audio.js", "crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "crankmagic-stage-land.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"];
 /* PLAY IN THE CLOUD (M5): the table's lobby, the seats it draws, Rob's artwork mats, the board, and its sound (B8: the pack
    in assets/audio/, reached only from crankmagic-audio.js), over the Worker's /api/tables. The rest of PLAY is the
    local game host's (a Node server on this machine or a tunnel), which no release carries. */
-const PLAY_CLOUD = ["crankmagic-mats.css", "crankmagic-seat-art.js", "crankmagic-table.js", "crankmagic-lounge.js", "crankmagic-choice-flow.js", "crankmagic-board.js", "crankmagic-coach.js", "crankmagic-coach.css", "crankmagic-audio.js", "crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"];
+const PLAY_CLOUD = ["crankmagic-mats.css", "crankmagic-seat-art.js", "crankmagic-table.js", "crankmagic-lounge.js", "crankmagic-choice-flow.js", "crankmagic-board.js", "crankmagic-coach.js", "crankmagic-coach.css", "crankmagic-audio.js", "crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "crankmagic-stage-land.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"];
 const LOCAL_PLAY = PLAY.filter((f) => !PLAY_CLOUD.includes(f));
 const ACCOUNTS = ["cloud-sync.js", "crankmagic-account.js", "crankmagic-sharing.js", "crankmagic-admin.js"];
 /* What every release shares: Play says Coming Soon, no game host, served by Cloudflare. */
@@ -94,6 +94,10 @@ export const PENDING = "pending";
 
 /* Production profiles share one origin, account database and Access audience. Selecting Play
    never creates another library or borrows staging's service identity. */
+/* The Cloudflare account every cloud release names as CLOUDFLARE_ACCOUNT_ID (ROB-440): with the ACCESS_API_TOKEN secret Rob
+   installs on a Worker, it is what lets that Worker read the "Admin" and "Game Theory Insiders" rule groups (cloud/access.mjs
+   groupOf). Without the token nothing changes: the copy keeps OWNER_EMAIL and the old ai_allowlist table. An id, not a secret. */
+const ACCOUNT_ID = "02e7ae6d703281008f546c63378c6ddb";
 const PRODUCTION = {
   worker: "crankmagic", origin: "https://crankmagic.com/", accounts: "on",
   cloud: {database: {name: "crankmagic", id: "131b2c74-70a0-471e-8474-b8d079b0d322"}, limits: {ip: "1001", person: "1002"},
@@ -156,7 +160,7 @@ export const PROFILES = {
        Worker only confirms each application has an Allow policy including that group (Rob's reusable Admin, Insiders and
        Invitees policies, Nov 4). It reads and writes the groups with ACCESS_API_TOKEN, a secret Rob installs on the Worker,
        never a variable here; no policy id is configured. */
-    sharing: {adminId: "1", accountId: "02e7ae6d703281008f546c63378c6ddb",
+    sharing: {adminId: "1",
       accessAppIds: "16fef6e1-0437-4bbd-b7fe-a81419dc09fa,23915d70-d40d-4f6f-9170-d43b3bf412d8",
       linkOrigin: "https://crankmagic.com"}, // Staging only; secret tokens are deployed separately.
   },
@@ -198,7 +202,7 @@ export const aiVars = (profile) => (profile.ai ? {
    times a minute at the busiest, and a household can share one address. Each profile counts in its own
    namespaces, so staging never spends production's allowance. */
 export const LIMITS_PER_MINUTE = Object.freeze({ip: 240, person: 120});
-/* A profile with a cloud gets the API Worker (cloud/worker.mjs) in front of /api/* only -- every other path
+/* A profile with a cloud gets the API Worker (cloud/worker.mjs) in front of /api/* and /pictures/* only -- every other path
    is still served straight from the assets, uninvoiced -- with its D1 database and its Access settings.
    The Worker's source ships in the release tree for wrangler to bundle, and .assetsignore keeps it (and the
    migrations) from being published as files. */
@@ -208,19 +212,29 @@ export const OBSERVABILITY = {enabled: true, head_sampling_rate: 1, logs: {enabl
 /* ROB-320's per-group Access policies (ACCESS_INVITE_POLICY_ID_GENERAL / _INSIDER) and the per-application ACCESS_INVITE_POLICY_ID
    are retired by ROB-440: an invitation is written into a Cloudflare Access rule group, and the Worker never writes a policy, so a
    release passes no policy id at all. */
+/* THE TABLE'S CPU, A REQUEST AT A TIME (ROB-575, Rob 2026-12-03: "I often get kicked out of game and told it was a cloud
+   problem"). A Durable Object may use 30 s of CPU for each request, WebSocket message or alarm unless its Worker says more, up
+   to 5 minutes; past it the object is reset, and every socket at the table drops with it. An AI slice on a crowded board (300
+   to 900 ms a step, cloud/game-room.mjs SLICE_STEPS) can pass 30 s. The limit is a ceiling, not a charge: what is billed is
+   the CPU used. It holds for the whole Worker, the table's own requests among them. */
+export const TABLE_CPU_MS = 300000;
+/* WHERE THE WORKER RUNS FIRST: the API, and a card's picture (ROB-670, cloud/pictures.mjs), which the Worker asks of Scryfall and
+   Cloudflare keeps, so a player whose own connection to Scryfall fails a picture still gets it. Every other path is a file. */
+export const WORKER_FIRST = Object.freeze(["/api/*", "/pictures/*"]);
+
 export const HOST_FILES = {
   cloudflare: ({date, origin, profile}) => ({
     "wrangler.jsonc": JSON.stringify({
       name: profile.worker,
       ...(profile.cloud ? {main: profile.tables ? PLAY_WORKER : "cloud/worker.mjs"} : {}),
       compatibility_date: date,
-      assets: profile.cloud ? {directory: "./", binding: "ASSETS", run_worker_first: ["/api/*"]} : {directory: "./"},
+      assets: profile.cloud ? {directory: "./", binding: "ASSETS", run_worker_first: [...WORKER_FIRST]} : {directory: "./"},
       routes: [{pattern: new URL(origin).host, custom_domain: true}],
       workers_dev: false,
       preview_urls: false,
       ...(profile.cloud ? {
         d1_databases: [{binding: "DB", database_name: profile.cloud.database.name, database_id: profile.cloud.database.id, migrations_dir: "cloud/migrations"}],
-        vars: {...(profile.sharing ? {SHARING_ENABLED: "on", INVITE_ADMIN_ID: profile.sharing.adminId, CLOUDFLARE_ACCOUNT_ID: profile.sharing.accountId, ACCESS_INVITE_APP_IDS: profile.sharing.accessAppIds, ...(profile.sharing.linkOrigin ? {INVITE_LINK_ORIGIN: profile.sharing.linkOrigin} : {})} : {}), ACCESS_TEAM_DOMAIN: profile.cloud.access.team, ACCESS_AUD: profile.cloud.access.aud, ...(profile.tables?.playtest ? {PLAYTEST_TABLES: "on"} : {}), ...(profile.serviceSeats ? {SERVICE_SEATS: "on"} : {}), ...(profile.tables?.closed ? {PLAY_TABLES_CLOSED: "on"} : {}), ...aiVars(profile)},
+        vars: {...(profile.sharing ? {SHARING_ENABLED: "on", INVITE_ADMIN_ID: profile.sharing.adminId, ACCESS_INVITE_APP_IDS: profile.sharing.accessAppIds, ...(profile.sharing.linkOrigin ? {INVITE_LINK_ORIGIN: profile.sharing.linkOrigin} : {})} : {}), CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID, ACCESS_TEAM_DOMAIN: profile.cloud.access.team, ACCESS_AUD: profile.cloud.access.aud, ...(profile.tables?.playtest ? {PLAYTEST_TABLES: "on"} : {}), ...(profile.serviceSeats ? {SERVICE_SEATS: "on"} : {}), ...(profile.tables?.closed ? {PLAY_TABLES_CLOSED: "on"} : {}), ...aiVars(profile)},
         ratelimits: [
           {name: "LIMIT_IP", namespace_id: profile.cloud.limits.ip, simple: {limit: LIMITS_PER_MINUTE.ip, period: 60}},
           {name: "LIMIT_PERSON", namespace_id: profile.cloud.limits.person, simple: {limit: LIMITS_PER_MINUTE.person, period: 60}},
@@ -230,10 +244,12 @@ export const HOST_FILES = {
            carries its headers, Access's signed assertion of who is asking among them. */
         observability: OBSERVABILITY,
       } : {}),
-      /* Play: each table is a Durable Object (SQLite-backed, which every plan has), made once by this migration. */
+      /* Play: each table is a Durable Object (SQLite-backed, which every plan has), made once by this migration -- with the
+         most CPU a request, message or alarm may use (TABLE_CPU_MS). */
       ...(profile.cloud && profile.tables ? {
         durable_objects: {bindings: [{name: "TABLES", class_name: "GameTable"}]},
         migrations: [{tag: "tables-v1", new_sqlite_classes: ["GameTable"]}],
+        limits: {cpu_ms: TABLE_CPU_MS},
       } : {}),
     }, null, 2) + "\n",
     ".assetsignore": `.git\n.wrangler\n.assetsignore\nwrangler.jsonc\n.nojekyll\nnode_modules\n${profile.cloud ? "cloud/\n" : ""}${profile.cloud && profile.tables ? "game/\n" : ""}`,
@@ -387,7 +403,9 @@ export function transform(file, text, {profile, version, origin}) {
       out = out.replace(tag, "");
     }
     const accounts = profile.accounts === "on" ? `  <meta name="crankmagic-accounts" content="on">\n` : "";
-    out = must(out, out.replace(/(<meta charset="utf-8">\r?\n?)/i, `$1  <meta name="crankmagic-play" content="${profile.play}">\n  <meta name="crankmagic-version" content="${version}">\n${accounts}`), "insert the play and version marks after <meta charset>");
+    /* A release with a Worker answers /pictures/ (ROB-670): its pages say so, and draw every card's picture from this site. */
+    const pictures = profile.cloud ? `  <meta name="crankmagic-pictures" content="on">\n` : "";
+    out = must(out, out.replace(/(<meta charset="utf-8">\r?\n?)/i, `$1  <meta name="crankmagic-play" content="${profile.play}">\n  <meta name="crankmagic-version" content="${version}">\n${accounts}${pictures}`), "insert the play and version marks after <meta charset>");
     /* The policy text is cut at its ';', so the last source is followed by nothing: hence the |$. */
     out = out.replace(/(connect-src[^;"]*)/, (csp) => profile.dropConnect.reduce((s, src) => s.replace(new RegExp(`\\s+${escape(src)}(?=[\\s;"]|$)`, "g"), ""), csp));
     if (profile.scriptSources?.length) out = must(out, out.replace(/script-src 'self'(?=[;"])/, `script-src 'self' ${profile.scriptSources.join(" ")}`), "add the profile's script sources to a script-src of 'self' alone");
@@ -423,6 +441,7 @@ export function verify(built, profile) {
     const text = built.get(p)?.toString("utf8") || "";
     if (!text.includes(`<meta name="crankmagic-play" content="${profile.play}">`)) problems.push(`${p} is not marked ${profile.play}`);
     if (!/<meta name="crankmagic-version" content="[^"]+">/.test(text)) problems.push(`${p} does not say which version it is`);
+    if (text.includes(`<meta name="crankmagic-pictures" content="on">`) !== !!profile.cloud) problems.push(profile.cloud ? `${p} does not draw its pictures from this site's Worker (crankmagic-pictures)` : `${p} asks for pictures from a Worker this release does not have`);
     for (const src of profile.dropConnect) if (text.includes(src)) problems.push(`${p} still allows ${src}`);
     /* Scripts come from this site and the profile's named sources, and from nowhere else. */
     const scripts = (/script-src ([^;"]*)/.exec(text) || [])[1]?.trim().split(/\s+/) || [];
@@ -443,13 +462,14 @@ export function verify(built, profile) {
         /* Play: the table as a Durable Object, the engine it carries, and nothing of game/ published as a file. */
         if (JSON.stringify(config?.durable_objects) !== JSON.stringify({bindings: [{name: "TABLES", class_name: "GameTable"}]})) problems.push("wrangler.jsonc does not bind TABLES to the GameTable Durable Object");
         if (JSON.stringify(config?.migrations) !== JSON.stringify([{tag: "tables-v1", new_sqlite_classes: ["GameTable"]}])) problems.push("wrangler.jsonc has no migration that makes the GameTable class");
+        if (config?.limits?.cpu_ms !== TABLE_CPU_MS) problems.push(`wrangler.jsonc does not give the table ${TABLE_CPU_MS / 60000} minutes of CPU a request (limits.cpu_ms ${TABLE_CPU_MS}): a long AI slice would reset it and drop the players`);
         problems.push(...engine.problems);
         for (const f of ["cloud/game-room.mjs", "game/room/table.mjs", "game/room/room.mjs"]) if (!engine.files.includes(f)) problems.push(`${f} is missing, so the table cannot be bundled`);
         if (!(built.get(".assetsignore")?.toString("utf8") || "").split("\n").includes("game/")) problems.push(".assetsignore would publish the engine's source as files");
         for (const f of profile.play === "cloud" ? PLAY_CLOUD : []) if (!files.has(f)) problems.push(`${f} is Play in the cloud, and is not in this release`);
-      } else if (config?.durable_objects || config?.migrations) problems.push("wrangler.jsonc binds a Durable Object in a release without Play");
+      } else if (config?.durable_objects || config?.migrations || config?.limits) problems.push("wrangler.jsonc binds a Durable Object, or sets its limits, in a release without Play");
       if ((config?.vars?.PLAYTEST_TABLES === "on") !== !!profile.tables?.playtest) problems.push(profile.tables?.playtest ? "the playtest tables are not switched on (PLAYTEST_TABLES)" : "PLAYTEST_TABLES is on in a release whose tables are not playtest tables: every finished game's full record would be downloadable");
-      if (config?.assets?.binding !== "ASSETS" || JSON.stringify(config?.assets?.run_worker_first) !== JSON.stringify(["/api/*"])) problems.push("wrangler.jsonc must run the Worker for /api/* only, with the assets bound as ASSETS");
+      if (config?.assets?.binding !== "ASSETS" || JSON.stringify(config?.assets?.run_worker_first) !== JSON.stringify(WORKER_FIRST)) problems.push("wrangler.jsonc must run the Worker for /api/* and /pictures/* only, with the assets bound as ASSETS");
       const db = (config?.d1_databases || [])[0];
       if (!db || db.binding !== "DB" || db.database_name !== profile.cloud.database.name || db.database_id !== profile.cloud.database.id || !/^[0-9a-f-]{36}$/.test(db.database_id || "")) problems.push(`wrangler.jsonc does not bind the ${profile.cloud.database.name} database as DB`);
       for (const [name, value] of Object.entries(config?.vars || {})) if (value === PENDING) problems.push(`${name} is pending: create the Access application for ${profile.origin} and put its value in PROFILES["${Object.keys(PROFILES).find((k) => PROFILES[k] === profile)}"]`);

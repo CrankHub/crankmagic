@@ -1,0 +1,71 @@
+{
+  "schema": "library-load-lane@1",
+  "lane": "RW-5",
+  "theme": "mana, zones & hidden information",
+  "label": "Rules wave RW (2026-12-04), RW-5: mana, zones & hidden information",
+  "source": {
+    "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+    "engine": "CrankHub/crankmagic main ade3379c",
+    "tiers": [
+      "T3",
+      "T4"
+    ],
+    "parent": "Rules wave RW (Linear)"
+  },
+  "owns": [
+    "mana (any-combination, until end of turn)",
+    "zone-change records",
+    "per-seat projection"
+  ],
+  "cards": [
+    {
+      "name": "Klauth, Unrivaled Ancient",
+      "tier": "T3",
+      "band": "B",
+      "theme": "combat",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Whenever Klauth attacks, add X mana in any combination of colors, where X is the total power of attacking creatures.",
+        "Spend this mana only to cast spells.",
+        "Until end of turn, you don't lose this mana as steps and phases end."
+      ],
+      "rules": [
+        "ROB-604"
+      ],
+      "stoppedIn": "W2-S06"
+    },
+    {
+      "name": "Kodama of the East Tree",
+      "tier": "T4",
+      "band": "A",
+      "theme": "spells",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Whenever another permanent you control enters, if it wasn't put onto the battlefield with this ability, you may put a permanent card with equal or lesser mana value from your hand onto the battlefield."
+      ],
+      "rules": [
+        "ROB-612"
+      ],
+      "stoppedIn": "W2-S10"
+    },
+    {
+      "name": "Urza's Bauble",
+      "tier": "T4",
+      "band": "A",
+      "theme": "tokens",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "{T}, Sacrifice this artifact: Look at a card at random in target player's hand.",
+        "You draw a card at the beginning of the next turn's upkeep."
+      ],
+      "rules": [
+        "ROB-609"
+      ],
+      "stoppedIn": "W2-S09"
+    }
+  ],
+  "review": []
+}

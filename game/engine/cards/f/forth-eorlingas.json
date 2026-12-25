@@ -1,0 +1,78 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Forth Eorlingas!",
+    "oracleId": "35807c14-4647-482f-9ba1-6d640fd5e8d8",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{X}{R}{W}",
+    "colors": [
+      "R",
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Create X 2/2 red Human Knight creature tokens with trample and haste.\nWhenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Create X 2/2 red Human Knight creature tokens with trample and haste.\nWhenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": "X",
+          "token": {
+            "name": "Human Knight",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Human",
+              "Knight"
+            ],
+            "colors": [
+              "R"
+            ],
+            "power": 2,
+            "toughness": 2,
+            "keywords": [
+              "Trample",
+              "Haste"
+            ]
+          }
+        },
+        {
+          "effect": "delayedTrigger",
+          "when": {
+            "on": "damage dealt once",
+            "who": "any",
+            "filter": {
+              "types": [
+                "Creature"
+              ],
+              "controller": "you"
+            },
+            "combat": true,
+            "to": "player"
+          },
+          "thisTurn": true,
+          "text": "Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.",
+          "effects": [
+            {
+              "effect": "becomeMonarch"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

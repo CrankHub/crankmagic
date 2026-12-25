@@ -1,0 +1,326 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S10",
+ "theme": "tokens, counters, sacrifice + combat & equipment",
+ "label": "Card load 2026-11-28, W2-S10: tokens, counters, sacrifice + combat & equipment",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Gearbane Orangutan",
+   "tier": "T3",
+   "band": "C",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters",
+    "choose one —",
+    "• Destroy up to one target artifact.",
+    "• Sacrifice an artifact.",
+    "If you do, put two +1/+1 counters on this creature."
+   ]
+  },
+  {
+   "name": "Eldritch Evolution",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Search your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value.",
+    "Put that card onto the battlefield, then shuffle.",
+    "Exile Eldritch Evolution."
+   ]
+  },
+  {
+   "name": "Magma Opus",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Magma Opus deals 4 damage divided as you choose among any number of targets.",
+    "Tap two target permanents.",
+    "Create a 4/4 blue and red Elemental creature token.",
+    "{U/R}{U/R}, Discard this card: Create a Treasure token."
+   ]
+  },
+  {
+   "name": "Ravenous Amulet",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{1}, {T}, Sacrifice a creature: Draw a card and put a soul counter on this artifact.",
+    "Activate only as a sorcery.",
+    "{4}, {T}, Sacrifice this artifact: Each opponent loses life equal to the number of soul counters on this artifact."
+   ]
+  },
+  {
+   "name": "Rite of Replication",
+   "tier": "T3",
+   "band": "B",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "kicker"
+   ],
+   "gaps": [
+    "Kicker {5} (You may pay an additional {5} as you cast this spell.)",
+    "Create a token that's a copy of target creature.",
+    "If this spell was kicked, create five of those tokens instead."
+   ]
+  },
+  {
+   "name": "Antagonist Incorporator",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Artifact creatures you control have \"Whenever this creature deals combat damage to a player, you may pay {1}.",
+    "If you do, create a 1/1 colorless Borg artifact creature token.\""
+   ]
+  },
+  {
+   "name": "Batterskull",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{3}: Return this Equipment to its owner's hand."
+   ]
+  },
+  {
+   "name": "Bloodforged Battle-Axe",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever equipped creature deals combat damage to a player, create a token that's a copy of this Equipment."
+   ]
+  },
+  {
+   "name": "Bruenor Battlehammer",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Each creature you control gets +2/+0 for each Equipment attached to it.",
+    "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn."
+   ]
+  },
+  {
+   "name": "Kaldra Compleat",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and \"Whenever this creature deals combat damage to a creature, exile that creature.\""
+   ]
+  },
+  {
+   "name": "Maul of the Skyclaves",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Equip {2}{W}{W}"
+   ]
+  },
+  {
+   "name": "Pathbreaker Ibex",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever this creature attacks, creatures you control gain trample and get +X/+X until end of turn, where X is the greatest power among creatures you control."
+   ]
+  },
+  {
+   "name": "Raging Swordtooth",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, it deals 1 damage to each other creature."
+   ]
+  },
+  {
+   "name": "Ral's Reinforcements",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Create two 1/1 blue and red Elemental creature tokens."
+   ]
+  },
+  {
+   "name": "Selesnya Guildmage",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{3}{G}: Create a 1/1 green Saproling creature token."
+   ]
+  },
+  {
+   "name": "Skirge Familiar",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Discard a card: Add {B}."
+   ]
+  },
+  {
+   "name": "Song of the Worldsoul",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you cast a spell, populate. (Create a token that's a copy of a creature token you control.)"
+   ]
+  },
+  {
+   "name": "Tendershoot Dryad",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "At the beginning of each upkeep, create a 1/1 green Saproling creature token.",
+    "Saprolings you control get +2/+2 as long as you have the city's blessing."
+   ]
+  },
+  {
+   "name": "Urban Evolution",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "You may play an additional land this turn."
+   ]
+  },
+  {
+   "name": "Wirewood Lodge",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{G}, {T}: Untap target Elf."
+   ]
+  },
+  {
+   "name": "Wooded Bastion",
+   "tier": "T3",
+   "band": "A",
+   "theme": "mana",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}."
+   ]
+  },
+  {
+   "name": "Call the Coppercoats",
+   "tier": "T4",
+   "band": "C",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [
+    "strive"
+   ],
+   "gaps": [
+    "Strive — This spell costs {1}{W} more to cast for each target beyond the first.",
+    "Choose any number of target opponents.",
+    "Create X 1/1 white Human Soldier creature tokens, where X is the number of creatures those opponents control."
+   ]
+  },
+  {
+   "name": "Knight of the Stampede",
+   "tier": "T4",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Dinosaur spells you cast cost {2} less to cast."
+   ]
+  },
+  {
+   "name": "Kodama of the East Tree",
+   "tier": "T4",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another permanent you control enters, if it wasn't put onto the battlefield with this ability, you may put a permanent card with equal or lesser mana value from your hand onto the battlefield."
+   ]
+  },
+  {
+   "name": "Otepec Huntmaster",
+   "tier": "T4",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Dinosaur spells you cast cost {1} less to cast.",
+    "{T}: Target Dinosaur gains haste until end of turn."
+   ]
+  },
+  {
+   "name": "Runic Armasaur",
+   "tier": "T4",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever an opponent activates an ability of a creature or land that isn't a mana ability, you may draw a card."
+   ]
+  }
+ ],
+ "review": []
+}

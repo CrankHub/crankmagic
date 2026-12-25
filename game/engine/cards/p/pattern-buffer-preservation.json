@@ -1,0 +1,62 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Pattern Buffer Preservation",
+    "oracleId": "690d0d8f-48b9-40a6-b881-6f17ac19bf3b",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.\nBeam me up {1}{B} (You may cast this card from your graveyard for {1}{B} if you also return a creature you control to its owner's hand. Then exile this spell.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.",
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 2,
+          "take": 1,
+          "to": "hand",
+          "rest": "graveyard"
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Beam me up {1}{B} (You may cast this card from your graveyard for {1}{B} if you also return a creature you control to its owner's hand. Then exile this spell.)",
+      "rule": "alternative-cost",
+      "zone": "graveyard",
+      "affects": {
+        "what": "card",
+        "self": true
+      },
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{B}"
+        },
+        {
+          "atom": "returnToHand",
+          "selector": {
+            "types": [
+              "Creature"
+            ]
+          }
+        }
+      ],
+      "graveyardToExile": true
+    }
+  ]
+}

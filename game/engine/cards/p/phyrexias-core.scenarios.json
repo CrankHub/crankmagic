@@ -1,0 +1,191 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Phyrexia's Core",
+  "fixtures": {
+    "Trinket": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{1}",
+      "colors": []
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "{T}: Add {C}",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Phyrexia's Core"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Phyrexia's Core"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "C": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "{1}, {T}, sacrifice the Trinket (the Bear is no artifact): Rob gains 1 life",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Phyrexia's Core",
+            "Wastes",
+            "Trinket",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Phyrexia's Core"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Phyrexia's Core",
+          "sacrifice": "Trinket"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 41
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Trinket"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Phyrexia's Core",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "No artifact to sacrifice: the life ability is not offered (CR 118.3)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Phyrexia's Core",
+            "Wastes",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Phyrexia's Core"
+          },
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "From an untapped Wastes and no mana floating: the life ability is offered, the Wastes tapped for it",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Phyrexia's Core",
+            "Wastes",
+            "Trinket"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Phyrexia's Core"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Phyrexia's Core",
+          "sacrifice": "Trinket"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 41
+        },
+        {
+          "seat": 0,
+          "tapped": "Wastes",
+          "is": true
+        }
+      ],
+      "pooledTaps": true,
+      "preparedTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    }
+  ]
+}

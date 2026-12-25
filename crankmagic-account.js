@@ -219,8 +219,11 @@
     line.textContent = running ? "Syncing…" : trouble || (syncedAt ? `Synced · ${S.ago(syncedAt)}` : "Not synced yet");
   }
 
+  /* WHO YOU ARE, ASKED ONCE A PAGE LOAD (ROB-677): the read is shared as C.meRead, so Admin's menu row (crankmagic-admin.js)
+     takes its answer rather than asking again: every load asked twice, and a busy minute -- a reload, a restore, a second
+     table -- went over the 120 a person may ask (cloud/worker.mjs, LIMIT_PERSON). Opening Admin still asks afresh. */
   (async () => {
-    try {const me = await api("GET", "/api/me"); who = {checked: true, email: me.email};}
+    try {const me = await (C.meRead = api("GET", "/api/me")); who = {checked: true, email: me.email};}
     catch {who = {checked: true, email: null};}
     draw();
     /* The landing page is everyone's front door now (Rob, 2026-09-29); signed in, it says so, so it is drawn again. */

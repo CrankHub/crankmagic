@@ -42,8 +42,10 @@ for(const entry of [...selected,...sampled]){
  for(const scenario of entry.scenarios.scenarios){
   runScenario(scenario,index.definition,entry.scenarios.fixtures || {});scenarios++;checks++;
   // Observe the real states before and after each scripted decision, including pending costs and triggers.
-  for(let i=0;i<=scenario.steps.length;i++){
-   const {state}=runScenario({...scenario,steps:scenario.steps.slice(0,i),expect:[]},index.definition,entry.scenarios.fixtures || {});
+  // A scenario with no moves (a static ability read at rest) has no `steps`: only the state it starts in.
+  const steps=scenario.steps ?? [];
+  for(let i=0;i<=steps.length;i++){
+   const {state}=runScenario({...scenario,steps:steps.slice(0,i),expect:[]},index.definition,entry.scenarios.fixtures || {});
    verify(state);
   }
  }

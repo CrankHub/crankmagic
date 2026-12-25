@@ -19,9 +19,10 @@ export function decisionPath(state, choice, option, action, script) {
       add('payment-method',methods,methods.length ? methods.map(key=>({convoke:'Convoke',delve:'Delve'})[key]).join(' / ') : 'Mana cost','casting');
     }
     // These facts choose a spell's face or its alternative casting method before its modes.
-    for(const field of ['adventure','face','disguise','alternative','free','flashback','escape']) if(action[field]!==undefined && action[field]!==false) {
+    // A split card's half (CR 709.3; Expansion // Explosion) is chosen the same way, named by the offer's label.
+    for(const field of ['adventure','face','half','disguise','alternative','free','flashback','escape']) if(action[field]!==undefined && action[field]!==false) {
       const ability=field==='alternative' ? state.objects[action.objectId]?.abilities?.[action[field]] : null;
-      add(`cast:${field}`,action[field],ability?.text || ({adventure:option.label,face:option.label,disguise:'Face down',free:'Without paying its mana cost',flashback:'Flashback',escape:'Escape'})[field] || field,'casting');
+      add(`cast:${field}`,action[field],ability?.text || ({adventure:option.label,face:option.label,half:option.label,disguise:'Face down',free:'Without paying its mana cost',flashback:'Flashback',escape:'Escape'})[field] || field,'casting');
     }
   }
   const modes=action?.modes ?? option.modes;
@@ -50,6 +51,21 @@ export function decisionPath(state, choice, option, action, script) {
   }
   if(action?.extraMana)add('extra-mana',action.extraMana,action.extraMana,'mana');
   if(action?.harmonize!==undefined)card('cost:harmonize:0',action.harmonize,'harmonize');
+  /* The other facts that make one cast or activation another offer (offerEquals in rules/actions.mjs), each its own node,
+     so two legal offers never share a path: beholding (CR 701.4a; Dispelling Exhale) against paying the other choice, life
+     paid for an additional cost, a cost paid more times (CR 702.56a), offspring (CR 702.175a), escalate (CR 702.120a),
+     teamwork's creatures (ROB-593), a {0} equip (ROB-600), the permission it is cast through, and the type it is cast as. */
+  if(action?.behold)add('cost:behold',action.behold,`Behold ${action.behold}`,'cost');
+  if(action?.extraLife)add('cost:life',action.extraLife,`Pay ${action.extraLife} life`,'cost');
+  if(action?.replicated)add('cost:replicated',action.replicated,`Paid ${action.replicated} time${action.replicated===1?'':'s'}`,'cost');
+  if(action?.offspring)add('cost:offspring',true,'Offspring','cost');
+  if(action?.escalate)add('cost:escalate',[action.escalate,action.escalateTap ?? 0],`Escalate ${action.escalate}`,'cost');
+  if(action?.teamwork!==undefined && action.teamwork!==null)add('cost:teamwork',action.teamwork,'Teamwork','cost');
+  if(action?.freeEquip)add('cost:free-equip',true,'Equip for {0}','cost');
+  if(action?.via!==undefined && action.via!==null)card('via',action.via,'permission');
+  if(action?.asType)add('cast:as-type',action.asType,`As ${action.asType}`,'casting');
+  // Cards spliced onto an Arcane spell (CR 702.47a; Desperate Ritual), each named.
+  (action?.spliced || []).forEach((id,i)=>card(`cost:splice:${i}`,id,'splice'));
   if(action?.produce!==undefined)add('produce',action.produce,paymentWords({mana:action.mana || {},life:0}),'mana');
   if(action?.payWith!==undefined)add('payment',action.payWith,paymentWords(action.payment || {mana:{},life:0}),'mana');
   // Cost questions carry their exact tap plan. Source identity and output are separate layers.

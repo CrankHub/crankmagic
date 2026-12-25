@@ -1,0 +1,142 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sword of the Paruns",
+    "oracleId": "cc33444e-da8c-4af5-b3ed-552e91b0e656",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [
+      "Equipment"
+    ],
+    "manaCost": "{4}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "As long as equipped creature is tapped, tapped creatures you control get +2/+0.\nAs long as equipped creature is untapped, untapped creatures you control get +0/+2.\n{3}: You may tap or untap equipped creature.\nEquip {3}",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "As long as equipped creature is tapped, tapped creatures you control get +2/+0.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "controller": "you",
+        "tapped": true
+      },
+      "apply": {
+        "power": 2,
+        "toughness": 0
+      },
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "attachedBy": "self",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "kind": "static",
+      "text": "As long as equipped creature is untapped, untapped creatures you control get +0/+2.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "controller": "you",
+        "tapped": false
+      },
+      "apply": {
+        "power": 0,
+        "toughness": 2
+      },
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "attachedBy": "self",
+          "tapped": false
+        }
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "{3}: You may tap or untap equipped creature.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "modal",
+          "chooser": "you",
+          "choose": 1,
+          "title": "{3}: You may tap or untap equipped creature.",
+          "modes": [
+            {
+              "text": "Tap equipped creature",
+              "effects": [
+                {
+                  "effect": "tap",
+                  "targets": "equipped"
+                }
+              ]
+            },
+            {
+              "text": "Untap equipped creature",
+              "effects": [
+                {
+                  "effect": "untap",
+                  "targets": "equipped"
+                }
+              ]
+            },
+            {
+              "text": "Neither",
+              "effects": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "Equip {3}",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}"
+        }
+      ],
+      "timing": "sorcery",
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "attach",
+          "targets": {
+            "target": 0
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sage of the Skies",
+    "oracleId": "cfc7cef7-0a95-49f8-970f-abff2cacd82d",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Monk"
+    ],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "When you cast this spell, if you've cast another spell this turn, copy this spell. (The copy becomes a token.)\nFlying, lifelink",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When you cast this spell, if you've cast another spell this turn, copy this spell. (The copy becomes a token.)",
+      "trigger": {
+        "on": "spell cast",
+        "who": "self"
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "spellsCastThisTurn": "you"
+          },
+          "atLeast": 2
+        }
+      },
+      "effects": [
+        {
+          "effect": "copySpell",
+          "spells": "self"
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "keyword",
+      "text": "lifelink",
+      "keyword": "lifelink"
+    }
+  ]
+}

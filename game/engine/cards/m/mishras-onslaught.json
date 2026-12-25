@@ -1,0 +1,77 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Mishra's Onslaught",
+    "oracleId": "3684edb5-bbf1-4ed7-b5b7-f24b452dbd64",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose one —\n• Create two 1/1 colorless Soldier artifact creature tokens.\n• Creatures you control get +2/+0 until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose one —\n• Create two 1/1 colorless Soldier artifact creature tokens.\n• Creatures you control get +2/+0 until end of turn.",
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Create two 1/1 colorless Soldier artifact creature tokens.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "createToken",
+                  "count": 2,
+                  "token": {
+                    "name": "Soldier",
+                    "types": [
+                      "Artifact",
+                      "Creature"
+                    ],
+                    "subtypes": [
+                      "Soldier"
+                    ],
+                    "colors": [],
+                    "power": 1,
+                    "toughness": 1
+                  }
+                }
+              ]
+            },
+            {
+              "text": "Creatures you control get +2/+0 until end of turn.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "pumpAll",
+                  "selector": {
+                    "what": "permanent",
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "you"
+                  },
+                  "power": 2,
+                  "toughness": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

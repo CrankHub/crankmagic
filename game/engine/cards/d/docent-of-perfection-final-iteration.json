@@ -1,0 +1,192 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Docent of Perfection // Final Iteration",
+    "oracleId": "85e797de-da27-4cd5-8fa4-4aef948988b2",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Insect",
+      "Horror"
+    ],
+    "manaCost": "{3}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 5,
+    "toughness": 4
+  },
+  "oracleText": "Flying\nWhenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature token. Then if you control three or more Wizards, transform this creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature token. Then if you control three or more Wizards, transform this creature.",
+      "trigger": {
+        "on": "spell cast",
+        "caster": "you",
+        "filter": {
+          "anyOf": [
+            {
+              "types": [
+                "Instant"
+              ]
+            },
+            {
+              "types": [
+                "Sorcery"
+              ]
+            }
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Human Wizard",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Human",
+              "Wizard"
+            ],
+            "colors": [
+              "U"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        },
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true,
+          "condition": {
+            "present": {
+              "what": "permanent",
+              "subtypes": [
+                "Wizard"
+              ],
+              "controller": "you"
+            },
+            "atLeast": 3
+          }
+        }
+      ]
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Final Iteration",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Eldrazi",
+        "Insect"
+      ],
+      "manaCost": null,
+      "colors": [],
+      "power": 6,
+      "toughness": 5
+    },
+    "oracleText": "Flying\nWizards you control get +2/+1 and have flying.\nWhenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature token.",
+    "abilities": [
+      {
+        "kind": "keyword",
+        "text": "Flying",
+        "keyword": "flying"
+      },
+      {
+        "kind": "static",
+        "text": "Wizards you control get +2/+1 and have flying.",
+        "layer": 7,
+        "sublayer": "c",
+        "affects": {
+          "what": "permanent",
+          "subtypes": [
+            "Wizard"
+          ],
+          "controller": "you"
+        },
+        "apply": {
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      {
+        "kind": "static",
+        "text": "Wizards you control get +2/+1 and have flying.",
+        "layer": 6,
+        "affects": {
+          "what": "permanent",
+          "subtypes": [
+            "Wizard"
+          ],
+          "controller": "you"
+        },
+        "apply": {
+          "addKeywords": [
+            "Flying"
+          ]
+        }
+      },
+      {
+        "kind": "triggered",
+        "text": "Whenever you cast an instant or sorcery spell, create a 1/1 blue Human Wizard creature token.",
+        "trigger": {
+          "on": "spell cast",
+          "caster": "you",
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "Instant"
+                ]
+              },
+              {
+                "types": [
+                  "Sorcery"
+                ]
+              }
+            ]
+          }
+        },
+        "effects": [
+          {
+            "effect": "createToken",
+            "count": 1,
+            "token": {
+              "name": "Human Wizard",
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Human",
+                "Wizard"
+              ],
+              "colors": [
+                "U"
+              ],
+              "power": 1,
+              "toughness": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

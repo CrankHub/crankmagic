@@ -1,0 +1,271 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Wirewood Lodge",
+  "fixtures": {
+    "Elf Druid": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Elf",
+        "Druid"
+      ],
+      "manaCost": "{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "abilities": [
+        {
+          "id": "m",
+          "kind": "mana",
+          "tapSelf": true,
+          "produces": {
+            "G": 1
+          }
+        }
+      ]
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "{G}, {T}: an Elf tapped for mana untapped again",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wirewood Lodge",
+            "Elf Druid",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Elf Druid"
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Elf Druid"
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Wirewood Lodge"
+              },
+              "count": 1,
+              "targets": [
+                [
+                  "Elf Druid"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Wirewood Lodge",
+          "targets": [
+            {
+              "card": "Elf Druid"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Elf Druid",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "tapped": "Wirewood Lodge"
+        }
+      ]
+    },
+    {
+      "name": "An opponent's Elf is an Elf too; a Bear is no target",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wirewood Lodge",
+            "Forest",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Elf Druid"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Wirewood Lodge"
+              },
+              "count": 1,
+              "targets": [
+                [
+                  "Elf Druid"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "No Elf: the untap is not offered, {T}: Add {C} is",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wirewood Lodge",
+            "Forest",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Wirewood Lodge"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "tap": "Wirewood Lodge",
+          "mana": {
+            "C": 1
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "C": 1,
+            "G": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Offered from untapped lands with an empty pool: the Forest pays {G} as it is activated",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wirewood Lodge",
+            "Forest",
+            "Elf Druid"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Elf Druid"
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "pool": {
+                "G": 0
+              }
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Wirewood Lodge"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Wirewood Lodge",
+          "targets": [
+            {
+              "card": "Elf Druid"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Elf Druid",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "tapped": "Forest"
+        },
+        {
+          "seat": 0,
+          "tapped": "Wirewood Lodge"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Repudiate // Replicate",
+    "oracleId": "a43ecf8b-5dc9-4ac4-ae1f-b663aa8c9d7b",
+    "types": [
+      "Instant",
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{G/U}{G/U} // {1}{G}{U}",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "",
+  "source": "hand",
+  "abilities": [],
+  "split": {
+    "left": {
+      "identity": {
+        "name": "Repudiate",
+        "types": [
+          "Instant"
+        ],
+        "subtypes": [],
+        "manaCost": "{G/U}{G/U}",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "power": null,
+        "toughness": null
+      },
+      "oracleText": "Counter target activated or triggered ability. (Mana abilities can't be targeted.)",
+      "abilities": [
+        {
+          "kind": "spell",
+          "text": "Counter target activated or triggered ability.",
+          "targets": [
+            {
+              "what": "ability"
+            }
+          ],
+          "effects": [
+            {
+              "effect": "counterSpell",
+              "stack": {
+                "target": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "right": {
+      "identity": {
+        "name": "Replicate",
+        "types": [
+          "Sorcery"
+        ],
+        "subtypes": [],
+        "manaCost": "{1}{G}{U}",
+        "colors": [
+          "U",
+          "G"
+        ],
+        "power": null,
+        "toughness": null
+      },
+      "oracleText": "Create a token that's a copy of target creature you control.",
+      "abilities": [
+        {
+          "kind": "spell",
+          "text": "Create a token that's a copy of target creature you control.",
+          "targets": [
+            {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ],
+              "controller": "you"
+            }
+          ],
+          "effects": [
+            {
+              "effect": "copyPermanent",
+              "targets": {
+                "target": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
