@@ -40,6 +40,8 @@
  *                                      keeps it, CR 608.2h); never greater than a noncreature permanent (702.100c)
  *   {citysBlessing: true|false}        its controller has the city's blessing, or has not (CR 702.131c; ascend,
  *                                      keywords/designations.mjs): "unless you have the city's blessing" (Wayward Swordtooth)
+ *   {maxSpeed: true}                   its controller's speed is 4 (CR 702.178, 702.179; keywords/designations.mjs): "Max
+ *                                      speed -- [ability]" (Perilous Snare), the ability only while it is
  *   {prowl: true}                      prowl's "if a player was dealt combat damage this turn by a source that, at the time
  *                                      it dealt that damage, was under your control and had any of this spell's creature
  *                                      types" (CR 702.76a): its own object's creature types against what rules/combat.mjs
@@ -69,7 +71,13 @@
  *   {sneak: true}                      sneak's "during your declare blockers step" (CR 702.190a): its controller's turn, that
  *                                      step (Leonardo, Leader in Blue)
  *   {duringStep: "COMBAT_DECLARE_ATTACKERS"}  the game is in that step, anyone's turn: "when this artifact enters during the
- *                                      declare attackers step" (Misleading Signpost; CR 508)
+ *                                      declare attackers step" (Misleading Signpost; CR 508); or "END_OF_TURN", the end step
+ *                                      (Zurgo, Thunder's Decree, with `yourTurn`; CR 513)
+ *   {spellsCastLastTurn: "none"}       "if no spells were cast last turn": no player cast a spell in the turn before this one
+ *                                      (rules/turn.mjs keeps each player's count as a turn ends) -- with no turn before it,
+ *                                      none were (Duskwatch Recruiter's transform, CR 701.27a)
+ *   {spellsCastLastTurn: "two by a player"}  "if a player cast two or more spells last turn": one player did (Krallenhorde
+ *                                      Howler's transform back)
  *   {monarch: "you"}                   "if you're the monarch" (CR 725; Ginger, Queen of Sweets): its controller is the
  *                                      monarch now (`state.monarch`, effects/resources.mjs) -- with no monarch in the game, nobody
  *                                      is (725.1)
@@ -88,6 +96,8 @@
  *   {firstResolution: true}            "if this is the first time this ability has resolved this turn" (Nissa, Leyline
  *                                      Tamer): an effect's own, of a triggered or activated ability -- its ability resolved
  *                                      no time before this one this turn (rules/stack.mjs counts them)
+ *   {nthResolution: n}                 "then if this is the second time this ability has resolved this turn" (Nissa, Resurgent
+ *                                      Animist; ROB-595): the same count, this resolution the nth -- n a whole number, 2 or more
  *   {giftPromised: true|false}         its spell's gift was promised, or its permanent's (CR 702.174b, 702.174k; Dawn's Truce:
  *                                      "if the gift was promised") -- the spell resolving, a copy of it too (CR 707.10), or the
  *                                      permanent the spell became (rules/stack.mjs)
@@ -122,7 +132,7 @@ import {matchesSelector, compileSelector, matchesLastKnown} from "./filter.mjs";
 import {amountOf, amountProblems} from "./amount.mjs";
 import {characteristicsOf, subtypesOf, everyCreatureTypeOf} from "../rules/layers.mjs";
 import {isCreatureType} from "../keywords/types.mjs";
-import {hasCitysBlessing, isSaddled} from "../keywords/designations.mjs";
+import {hasCitysBlessing, isSaddled, SPEED_MAX} from "../keywords/designations.mjs";
 import {isRingBearer} from "../keywords/ring.mjs";
 
 /* THE PLAYER WITH THE MOST LIFE OR TIED FOR MOST LIFE (dethrone, CR 702.105a): at least as much life as each other player still
@@ -132,10 +142,14 @@ export const hasMostLife = (state, player) => Boolean(state.players[player]) && 
 
 const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTurn", "firstCombat", "graveyardTypes", "yourTurn", "notYourTurn", "about", "is", "chosen", "selfCounters", "lifeAtLeast", "cast", "compare", "escaped", "evoked", "spent", "enduringStory", "loyaltyThisTurn", "impending",
   "uniqueCreatureName", "cameFrom", "sinceYourLastUpkeep", "level", "opponentPoisonAtLeast", "searched",
+  /* Kodama of the East Tree's "if it wasn't put onto the battlefield with this ability" (CR 603.6a; ROB-612). */
+  "enteredWithThisAbility",
   /* Evolve's comparison (CR 702.100a); prowl's damage, and its cost paid (CR 702.76a). */
   "evolves", "prowl", "prowled",
   /* Ascend's city's blessing (CR 702.131). */
   "citysBlessing",
+  /* Max speed (CR 702.178): its controller's speed, 4 (702.179). */
+  "maxSpeed",
   /* A Mount's saddled designation (CR 702.171b). */
   "saddled",
   /* Surge (CR 702.117a) and freerunning (CR 702.173a), and the cost a spell was cast for. */
@@ -150,10 +164,15 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
   "void", "sneak",
   /* "If you're the monarch" (CR 725). */
   "monarch",
+  /* The werewolves' "if no spells were cast last turn" and "if a player cast two or more spells last turn" (Duskwatch
+     Recruiter; card load 1128 W2-S02). */
+  "spellsCastLastTurn",
   /* Misleading Signpost's "when this artifact enters during the declare attackers step" (CR 508; precons B). */
   "duringStep",
   /* Nissa, Leyline Tamer's "if this is the first time this ability has resolved this turn". */
   "firstResolution",
+  /* Rules wave RW-1 (ROB-595): Nissa, Resurgent Animist's "if this is the second time this ability has resolved this turn". */
+  "nthResolution",
   /* Goblin Welder's "if both targets are still legal as this ability resolves" (CR 608.2b). */
   "targetsLegal",
   /* Summon: Fenrir's "if you control the creature with the greatest power or tied for the greatest power" (CR 208.1). */
@@ -204,6 +223,8 @@ const CONDITION_KEYS = ["present", "atLeast", "atMost", "handEmpty", "notTheirTu
 /** Whether these effects, nested ones included, ask `firstResolution` -- so their ability's resolutions are counted
     (rules/stack.mjs). */
 export const asksFirstResolution = (effects) => JSON.stringify(effects ?? []).includes('"firstResolution"');
+/** Whether they ask `nthResolution` (Nissa, Resurgent Animist; ROB-595) -- so their ability's resolutions are counted too (rules/stack.mjs). */
+export const asksNthResolution = (effects) => JSON.stringify(effects ?? []).includes('"nthResolution"');
 /* The alternative costs a spell may be marked as cast for (cards/index.mjs; rules/actions.mjs): sneak's (CR 702.190a) too --
    "if his sneak cost was paid" (Leonardo, Leader in Blue). */
 const PAID_FOR = ["surge", "freerunning", "sneak"];
@@ -293,8 +314,19 @@ function castHolds(rule, cast) {
 
 /** Whether a condition holds now, for an ability controlled by `controller` on object `source`. No condition holds. */
 export function conditionHolds(state, condition, {controller, source = null, about = undefined, remembered = undefined, targets = undefined, cast = undefined, x = undefined, spent = undefined, excessDamage = undefined, rememberedControllers = undefined,
-  movedWas = undefined, searched = undefined, lastKnown = undefined, paidFor = undefined, resolvedBefore = undefined, gift = undefined, offspring = undefined, squad = undefined, kicked = undefined, rolled = undefined, flipsWon = undefined} = {}) {
+  movedWas = undefined, searched = undefined, lastKnown = undefined, paidFor = undefined, resolvedBefore = undefined, gift = undefined, offspring = undefined, squad = undefined, kicked = undefined, rolled = undefined, flipsWon = undefined,
+  ability = undefined} = {}) {
   if (!condition) return true;
+  /* "IF IT WASN'T PUT ONTO THE BATTLEFIELD WITH THIS ABILITY" (Kodama of the East Tree; rules wave RW-5, ROB-612; CR 603.4, 603.6a):
+     whether the permanent the trigger is about entered as this ability resolved -- this ability its source object and id
+     (`ability`, rules/trigger.mjs as it triggers and rules/stack.mjs as it resolves), the permanent's record its own
+     (effects/zones.mjs, `enteredWith`) or, gone, as the trigger saw it. Another object's ability of the same card -- a second
+     Kodama's -- is not this one, so what one Kodama puts onto the battlefield triggers the other. */
+  if (condition.enteredWithThisAbility !== undefined) {
+    const entered = (about?.card !== undefined && about.card !== null ? state.objects[about.card]?.enteredWith : undefined) ?? about?.enteredWith;
+    const byThis = Boolean(entered && ability && entered.cardId === ability.cardId && entered.abilityId === ability.abilityId);
+    if (byThis !== condition.enteredWithThisAbility) return false;
+  }
   /* "IF there are five colors among permanents you control, there are six or more card types among ..., AND your life total is
      greater than or equal to your starting life total" (Happily Ever After): every one of them, each a condition of its own --
      two counted comparisons cannot share one `compare`. Asked with what this one is asked with. */
@@ -320,6 +352,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
   /* "IF THIS IS THE FIRST TIME THIS ABILITY HAS RESOLVED THIS TURN" (Nissa, Leyline Tamer): asked as one of its effects is
      reached, of the times its ability resolved before this one this turn (rules/stack.mjs counts them) -- none. */
   if (condition.firstResolution === true && resolvedBefore !== 0) return false;
+  /* "THEN IF THIS IS THE SECOND TIME THIS ABILITY HAS RESOLVED THIS TURN" (Nissa, Resurgent Animist; rules wave RW-1, ROB-595):
+     the same count, n - 1 times before this one -- uncounted, it is no time at all. */
+  if (condition.nthResolution !== undefined && resolvedBefore !== condition.nthResolution - 1) return false;
   /* "If you search your library this way" (Claim Jumper): a search made earlier in this resolution (script/resolution.mjs). */
   if (condition.searched === true && searched !== true) return false;
   /* Guardian Project (CR 603.4, 201.2a): compare the entering creature's current name,
@@ -445,7 +480,13 @@ export function conditionHolds(state, condition, {controller, source = null, abo
        it of every derivation); "at most" stops one past. */
     let n = 0;
     for (const id of state.zones.battlefield) {
-      if (!matchesSelector(condition.present, state, id, {controller, source})) continue;
+      /* "Each opponent who doesn't control a legendary creature or planeswalker" (Nicol Bolas, Dragon-God; card load 1128 W2-S03):
+         a selector's "that player" is the one a repetition or trigger is about. */
+      /* With the player the trigger is about: "at the beginning of the upkeep of enchanted creature's controller" (Dance of the
+         Dead) is every upkeep's trigger, while the enchanted creature is the active player's (`controller: "that player"`). */
+      /* With the source as it last existed, when it is gone ("unless you control another creature with power 2 or less", its
+         creature destroyed with the trigger waiting): another than what it was (CR 109.5, 113.7a, 608.2h; ROB-694). */
+      if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {}), ...(lastKnown ? {lastKnown} : {})})) continue;
       n += 1;
       if (condition.atMost === undefined ? n >= least : n > condition.atMost) break;
     }
@@ -477,6 +518,9 @@ export function conditionHolds(state, condition, {controller, source = null, abo
       /* "If you lose the flip, ... If you win the flip, ..." (Ral, Monsoon Mage; CR 705.2): the flips the flipCoin before it in
          this resolution won ({flipsWon}). */
       ...(flipsWon !== undefined ? {flipsWon} : {}),
+      /* "If that card's mana value is less than or equal to the number of experience counters you have" (Meren of Clan Nel Toth;
+         card load 1128 W2-S01): a target of the resolving ability, counted as it now is (script/amount.mjs, objectOf). */
+      ...(targets !== undefined ? {targets} : {}),
       ...(cast !== undefined ? {cast} : {})};
     const than = (v) => amountOf(state, v, counted);
     /* "If a land entered the battlefield under your control this turn and you control a prime number of lands" (Zimone): a
@@ -501,6 +545,8 @@ export function conditionHolds(state, condition, {controller, source = null, abo
   /* "Unless you have the city's blessing" (Wayward Swordtooth; CR 702.131c): its controller's designation, or theirs this
      moment by a permanent's ascend (keywords/designations.mjs). */
   if (condition.citysBlessing !== undefined && hasCitysBlessing(state, controller) !== condition.citysBlessing) return false;
+  /* "Max speed -- [ability]" (CR 702.178; Perilous Snare, ROB-636): its controller's speed is 4 now (CR 702.179). */
+  if (condition.maxSpeed === true && state.players[controller]?.speed !== SPEED_MAX) return false;
   /* "While saddled" (Bounding Felidar; CR 702.171b): the source, a Mount, saddled now (keywords/designations.mjs). */
   if (condition.saddled !== undefined && isSaddled(state, source) !== condition.saddled) return false;
   /* Prowl's cost may be paid (CR 702.76a): asked of the card as its cast is offered (rules/actions.mjs, alternativeCosts). */
@@ -518,6 +564,15 @@ export function conditionHolds(state, condition, {controller, source = null, abo
      was promised to, whether or not they are still in the game -- or the permanent the trigger is its own was. */
   if (condition.giftPromised !== undefined
     && Number.isInteger(gift ?? (source !== null && source !== undefined ? state.objects[source]?.gift : undefined)) !== condition.giftPromised) return false;
+  /* "IF NO SPELLS WERE CAST LAST TURN" / "IF A PLAYER CAST TWO OR MORE SPELLS LAST TURN" (Duskwatch Recruiter // Krallenhorde
+     Howler; card load 1128 W2-S02): each player's spells in the turn before this one, as rules/turn.mjs kept them when it
+     ended -- the first turn has none before it, so none were cast. Asked as the upkeep trigger would trigger and again as it
+     resolves (CR 603.4), the same both times within a turn. */
+  if (condition.spellsCastLastTurn !== undefined) {
+    const counts = state.spellsLastTurn ?? [];
+    if (condition.spellsCastLastTurn === "none" && counts.some((n) => n > 0)) return false;
+    if (condition.spellsCastLastTurn === "two by a player" && !counts.some((n) => n >= 2)) return false;
+  }
   /* "If you're the monarch" (CR 725.1, 725.3): its controller holds the game's designation now. */
   if (condition.monarch === "you" && state.monarch !== controller) return false;
   /* "If an opponent is the monarch" (Queen Marchesa; CR 725.1, 725.3): some other player holds it now -- nobody does, and none is. */
@@ -658,6 +713,7 @@ export function conditionProblems(condition) {
   if ("enduringStory" in condition && typeof condition.enduringStory !== "boolean") problems.push("enduringStory is true or false");
   if ("activePlayerAttackedYou" in condition && typeof condition.activePlayerAttackedYou !== "boolean") problems.push("activePlayerAttackedYou is true or false: whether the player whose turn it is attacked the controller this turn");
   if ("citysBlessing" in condition && typeof condition.citysBlessing !== "boolean") problems.push("citysBlessing is true or false");
+  if ("maxSpeed" in condition && condition.maxSpeed !== true) problems.push("maxSpeed is true");
   if ("saddled" in condition && typeof condition.saddled !== "boolean") problems.push("saddled is true or false");
   if ("lifeAboveAnotherOpponent" in condition && condition.lifeAboveAnotherOpponent !== "that player") problems.push("lifeAboveAnotherOpponent is \"that player\": the player the trigger is about");
   if ("spentFrom" in condition) {
@@ -672,7 +728,10 @@ export function conditionProblems(condition) {
   if ("surge" in condition && condition.surge !== true) problems.push("surge is true");
   if ("void" in condition && condition.void !== true) problems.push("void is true");
   if ("sneak" in condition && condition.sneak !== true) problems.push("sneak is true");
-  if ("duringStep" in condition && condition.duringStep !== "COMBAT_DECLARE_ATTACKERS") problems.push("duringStep is \"COMBAT_DECLARE_ATTACKERS\": the step the game is in");
+  /* And the end step: "during your end step, Warrior tokens you control have ..." (Zurgo, Thunder's Decree; ROB-636, CR 513), beside
+     `yourTurn`. */
+  if ("duringStep" in condition && !["COMBAT_DECLARE_ATTACKERS", "END_OF_TURN"].includes(condition.duringStep)) problems.push("duringStep is \"COMBAT_DECLARE_ATTACKERS\" or \"END_OF_TURN\": the step the game is in");
+  if ("spellsCastLastTurn" in condition && !["none", "two by a player"].includes(condition.spellsCastLastTurn)) problems.push("spellsCastLastTurn is \"none\" (no spells were cast last turn) or \"two by a player\" (a player cast two or more)");
   if ("monarch" in condition && !["you", "opponent"].includes(condition.monarch)) problems.push("monarch is \"you\" (its controller is the monarch) or \"opponent\" (another player is)");
   if ("descended" in condition && condition.descended !== true) problems.push("descended is true: its controller descended this turn");
   if ("combatDamagedBy" in condition && !(typeof condition.combatDamagedBy?.named === "string" && Object.keys(condition.combatDamagedBy).length === 1))
@@ -693,6 +752,8 @@ export function conditionProblems(condition) {
     problems.push("attackedWithPowerAtLeast is a whole number: the total power the attackers had as they were declared");
   if ("powerAboveOthers" in condition && condition.powerAboveOthers !== "that card") problems.push("powerAboveOthers is \"that card\": the creature a trigger is about has more power than each other creature");
   if ("firstResolution" in condition && condition.firstResolution !== true) problems.push("firstResolution is true: the first time this ability has resolved this turn");
+  if ("nthResolution" in condition && !(Number.isInteger(condition.nthResolution) && condition.nthResolution >= 2))
+    problems.push("nthResolution is a whole number, 2 or more: the time this ability has resolved this turn (the first is firstResolution)");
   if ("freerunning" in condition && condition.freerunning !== true) problems.push("freerunning is true");
   if ("paidFor" in condition && !PAID_FOR.includes(condition.paidFor)) problems.push(`paidFor is the alternative cost a spell was cast for: ${PAID_FOR.join(", ")}`);
   if ("opponentPoisonAtLeast" in condition && !(Number.isInteger(condition.opponentPoisonAtLeast) && condition.opponentPoisonAtLeast >= 1))
@@ -703,6 +764,7 @@ export function conditionProblems(condition) {
   if ("evoked" in condition && typeof condition.evoked !== "boolean") problems.push("evoked is true or false");
   if ("impending" in condition && typeof condition.impending !== "boolean") problems.push("impending is true or false");
   if ("cameFrom" in condition && !CAME_FROM.includes(condition.cameFrom)) problems.push(`cameFrom is the zone the permanent came from: ${CAME_FROM.join(", ")}`);
+  if ("enteredWithThisAbility" in condition && typeof condition.enteredWithThisAbility !== "boolean") problems.push("enteredWithThisAbility is true or false");
   if ("sinceYourLastUpkeep" in condition && condition.sinceYourLastUpkeep !== true) problems.push("sinceYourLastUpkeep is true");
   if ("castFromYourHand" in condition && typeof condition.castFromYourHand !== "boolean") problems.push("castFromYourHand is true or false");
   if ("castByYou" in condition && typeof condition.castByYou !== "boolean") problems.push("castByYou is true or false");

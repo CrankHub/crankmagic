@@ -66,8 +66,9 @@ BREAKS = [
      '          && (effect.count === undefined || (Number.isInteger(effect.count) && effect.count >= 1) || isCounted(effect.count))\n',
      '          && (effect.count === undefined || Number.isInteger(effect.count) || isCounted(effect.count))\n'),
     ('nothing beside it but a restriction', 'game/engine/cards/index.mjs',
-     '          && ["mana", "anyColor", "oneColor", "colors", "distinct", "cantSpend", "whenSpent", "untilEndOfCombat", "untilEndOfTurn", "choice", "chosenColor", "reflect", "among", "instead"].every((k) => effect[k] === undefined)))\n',
-     '          && true))\n'),
+     # Re-anchored by RW-5 (ROB-604): untilEndOfTurn left the list for a line of its own after it (true allowed).
+     '          && ["mana", "anyColor", "oneColor", "colors", "distinct", "cantSpend", "whenSpent", "untilEndOfCombat", "choice", "chosenColor", "reflect", "among", "instead"].every((k) => effect[k] === undefined)\n',
+     '          && true\n'),
     ('schema refuses distinct as it resolves', 'game/engine/script/schema.mjs',
      'effect.anyCombination !== undefined && (effect.distinct !== undefined || !(effect.anyCombination === true',
      'effect.anyCombination !== undefined && (!(effect.anyCombination === true'),

@@ -70,6 +70,8 @@ checkSpectator();
 
 /* Play on: Maya answers what she is asked; the spectator is sent a view after each change, none with her cards. */
 for (let i = 0; i < 30; i += 1) {
+  /* The AI seat's turn begins in a view of its own, and the alarm plays it on (ROB-692). */
+  for (let n = 0; n < 50 && viewsOf(mayaSock).at(-1).view.continuing; n += 1) await object.alarm();
   const latest = viewsOf(mayaSock).at(-1).view;
   if (!latest.decision) break;
   const before = viewsOf(eveSock).length;
@@ -81,6 +83,7 @@ checkSpectator();
 ok(leakChecks >= 3, `at least three of Maya's hands were checked against what the spectator was sent (${leakChecks})`);
 
 /* 3. A SPECTATOR PLAYS NOTHING. */
+for (let n = 0; n < 50 && viewsOf(mayaSock).at(-1).view.continuing; n += 1) await object.alarm();
 const mayaNow = viewsOf(mayaSock).at(-1).view;
 ok(mayaNow.decision, "Maya has a decision pending");
 const revisionBefore = (await object.load()).view("s0").revision;
@@ -98,6 +101,14 @@ eq(eveSock.frames.at(-1).type, "refused", "and so is a frame that is not JSON");
 eq((await object.load()).view("s0").revision, revisionBefore, "still nothing moved");
 await object.webSocketMessage(eveSock, JSON.stringify({type: "view"}));
 eq([eveSock.frames.at(-1).type, eveSock.frames.at(-1).view.spectator, eveSock.frames.at(-1).view.decision], ["view", true, null], "a spectator may ask for the view again, and it is the public one");
+/* The lag stamps (ROB-617; cloud/game-room.mjs): a spectator's replies and the views broadcast to it are stamped like a seat's, and
+   its ping is answered, through the table's own spectator path. */
+eq([eveSock.frames.at(-1).t?.by, typeof eveSock.frames.at(-1).t?.held], ["message", "number"], "the spectator's view reply is stamped");
+ok(viewsOf(eveSock).some((f) => f.t?.by === "message") && viewsOf(mayaSock).slice(1).every((f) => f.t && typeof f.t.held === "number"),
+  "the views broadcast as Maya played are stamped, hers and the spectator's");
+await object.webSocketMessage(eveSock, JSON.stringify({type: "ping", id: "eve-1"}));
+eq([eveSock.frames.at(-1).type, eveSock.frames.at(-1).id, eveSock.frames.at(-1).t?.by], ["pong", "eve-1", "message"], "a spectator's ping is answered with a pong");
+eq((await object.load()).view("s0").revision, revisionBefore, "and the ping moved nothing");
 await object.webSocketMessage(eveSock, JSON.stringify({type: "view", after: "event:not-a-number"}));
 eq(eveSock.frames.at(-1).view.eventsReset, true, "with an event it cannot place, told to start from the view");
 ok(!JSON.stringify(eveSock.frames).includes('"secret"'), "no event a seat was told in secret");

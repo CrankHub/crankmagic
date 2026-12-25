@@ -1,0 +1,248 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Battle Cry Goblin",
+  "fixtures": {
+    "Ridge Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{3}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 4,
+      "toughness": 4
+    },
+    "Field Ox": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ox"
+      ],
+      "manaCost": "{2}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 3
+    }
+  },
+  "scenarios": [
+    {
+      "name": "From untapped lands: cast it",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Battle Cry Goblin"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Battle Cry Goblin"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Battle Cry Goblin"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Battle Cry Goblin",
+            "Mountain",
+            "Wastes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "From untapped lands: {1}{R} -- its controller's Goblins +1/+0 and haste, the Ox not",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Battle Cry Goblin",
+            "Raging Goblin"
+          ],
+          "sick": true
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Wastes",
+            "Field Ox"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Battle Cry Goblin"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Battle Cry Goblin"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Battle Cry Goblin",
+            "power": 3,
+            "toughness": 2
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Battle Cry Goblin",
+            "has": [
+              "Haste"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Raging Goblin",
+            "power": 2,
+            "toughness": 1
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Field Ox",
+            "power": 2,
+            "toughness": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pack tactics: it and a 4/4 attack, 6 power -- a 1/1 Goblin tapped and attacking",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Battle Cry Goblin",
+            "Ridge Giant"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Battle Cry Goblin",
+            "Ridge Giant"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Battle Cry Goblin",
+            "Ridge Giant",
+            "Goblin"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Goblin",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "Pack tactics: 4 power attacking -- no Goblin",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Battle Cry Goblin",
+            "Field Ox"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Battle Cry Goblin",
+            "Field Ox"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "stack": 0
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Battle Cry Goblin",
+            "Field Ox"
+          ]
+        }
+      ]
+    }
+  ]
+}

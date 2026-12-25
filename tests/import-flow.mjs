@@ -102,7 +102,7 @@ const shot = async (page, name) => {if (SHOTS) await page.screenshot({path: path
 
 /* ---- GROUP: Explore's two group forms use the same rule ---- */
 {
-  const src = readFileSync(path.join(ROOT, "crankmagic-discover.js"), "utf8");
+  const src = ["crankmagic-discover.js", "crankmagic-chains-view.js"].map((f) => readFileSync(path.join(ROOT, f), "utf8")).join("\n");
   eq((src.match(/C\.newGroupName\(form\(`Add \$\{chosen\.length\}/g) || []).length, 2, "Explore's two Add-to-a-group forms show New group name only for a new group, through the same helper");
 }
 

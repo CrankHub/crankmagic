@@ -1,0 +1,670 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Liliana of the Veil",
+  "fixtures": {
+    "Their Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Their Elk": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{2}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Oath Stone": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{0}",
+      "colors": [],
+      "power": null,
+      "toughness": null,
+      "abilities": [
+        {
+          "id": "x0",
+          "kind": "activated",
+          "text": "Put four loyalty counters on target planeswalker you control.",
+          "cost": [],
+          "targets": [
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ],
+              "controller": "you"
+            }
+          ],
+          "effects": [
+            {
+              "effect": "putCounter",
+              "targets": {
+                "target": 0
+              },
+              "counter": "loyalty",
+              "count": 4
+            }
+          ]
+        }
+      ]
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Elk": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{2}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 3,
+      "toughness": 3
+    }
+  },
+  "scenarios": [
+    {
+      "name": "-6: Rob separates Maya's four permanents, Bear and Forest the first pile; she chooses that pile and sacrifices both",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil",
+            "Oath Stone"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Their Elk",
+            "Forest",
+            "Swamp"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Oath Stone",
+          "targets": [
+            {
+              "card": "Liliana of the Veil"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Liliana of the Veil",
+          "ability": "a2",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Their Bear",
+                  "Their Elk",
+                  "Forest",
+                  "Swamp"
+                ],
+                "min": 0
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Their Bear",
+            "Forest"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 1,
+                "options": [
+                  "Pile 1: Their Bear, Forest",
+                  "Pile 2: Their Elk, Swamp"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Pile 1: Their Bear, Forest"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Swamp",
+            "Their Elk"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Forest",
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Liliana of the Veil",
+            "counter": "loyalty",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "-6: the other pile chosen -- the Elk and the Swamp sacrificed, the Bear and the Forest stay",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil",
+            "Oath Stone"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Their Elk",
+            "Forest",
+            "Swamp"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Oath Stone",
+          "targets": [
+            {
+              "card": "Liliana of the Veil"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Liliana of the Veil",
+          "ability": "a2",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Their Bear",
+            "Forest"
+          ]
+        },
+        {
+          "choose": [
+            "Pile 2: Their Elk, Swamp"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Forest",
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Swamp",
+            "Their Elk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-6: a pile may be empty -- everything in one pile; she chooses the empty one and sacrifices nothing",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil",
+            "Oath Stone"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Oath Stone",
+          "targets": [
+            {
+              "card": "Liliana of the Veil"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Liliana of the Veil",
+          "ability": "a2",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 1,
+                "options": [
+                  "Pile 1: no cards",
+                  "Pile 2: Their Bear, Forest"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Pile 1: no cards"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Forest",
+            "Their Bear"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-6 aimed at a player with no permanents: two empty piles, nobody asked",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil",
+            "Oath Stone"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Oath Stone",
+          "targets": [
+            {
+              "card": "Liliana of the Veil"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Liliana of the Veil",
+          "ability": "a2",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "stack": 0
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Liliana of the Veil",
+            "Oath Stone"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-6 is not offered at three loyalty: the +1 once, the -2 once for each player",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Liliana of the Veil"
+              },
+              "count": 3
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Liliana of the Veil"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "+1: each player discards a card of their choice",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Elk"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Their Bear",
+            "Their Elk"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Liliana of the Veil",
+          "ability": "a0"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Bear",
+                  "Elk"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Elk"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 1,
+                "options": [
+                  "Their Bear",
+                  "Their Elk"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Their Bear"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Elk"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Liliana of the Veil",
+            "counter": "loyalty",
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "-2: target player sacrifices a creature of their choice; Liliana at 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Liliana of the Veil"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Their Elk"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Liliana of the Veil",
+          "ability": "a1",
+          "targets": [
+            {
+              "player": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 1,
+                "options": [
+                  "Their Bear",
+                  "Their Elk"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Their Elk"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Liliana of the Veil",
+            "counter": "loyalty",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "From untapped lands: cast her",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Liliana of the Veil"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Swamp",
+            "Swamp",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Liliana of the Veil"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Liliana of the Veil"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Liliana of the Veil",
+            "counter": "loyalty",
+            "count": 3
+          }
+        }
+      ]
+    }
+  ]
+}

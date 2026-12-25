@@ -77,13 +77,15 @@ export const PRIMITIVES = Object.freeze({
   counters: Object.freeze([
     "putCounter", "putCounterAll", "removeCounter", "proliferate", "multiplyCounters",
     "moveCounters", "replaceCounters", "amass", "poison", "winGame", "loseGame", "goad", "empowerJace", "becomeMonarch",
+    /* ROB-636: speed (CR 702.179; Perilous Snare), a player's, risen by 1 to at most 4 (keywords/designations.mjs). */
+    "increaseSpeed",
     /* Wave 4c: "roll a d20" (CR 706; Forge's RollDice; Ancient Copper Dragon), its result counted by what follows. */
     "rollDie",
     /* The Rakdos copy deck of 2026-11-05: "flip a coin until you lose a flip" (Mirror March; CR 705), the flips won counted by what follows. */
     "flipCoin",
   ]),
   permanents: Object.freeze([
-    "createToken", "copyPermanent", "becomeCopy", "earthbend", "populate", "unlessPays", "animate", "animateAll", "attach", "gainControl", "setState",
+    "createToken", "copyPermanent", "becomeCopy", "earthbend", "populate", "unlessPays", "animate", "animateAll", "attach", "unattach", "gainControl", "setState",
     "phaseOut", "exchangeControl", "incubate",
     /* The library load's L1: "you get an emblem with ..." (CR 114), an object in the command zone, not a permanent (114.5). */
     "emblem", "mergePermanent", "ringTempts",
@@ -101,6 +103,8 @@ export const PRIMITIVES = Object.freeze({
     "modal", "sequence", "repeatFor", "branch", "delayedTrigger", "immediateTrigger", "counterSpell",
     "copySpell", "addTurn", "chooseCard", "chooseType", "chooseColor", "genericChoice", "twoPiles", "connive",
     "investigate", "cleanup", "addPhase", "changeTargets", "chooseSource", "vote",
+    /* Rules wave RW-4: "choose a nonland card name" (CR 201.3; ROB-586, Tamiyo, Collector of Tales), any card's name, asked as it resolves. */
+    "chooseCardName",
     /* Master Table column AL load: "choose an opponent" (Faramir, Prince of Ithilien), a player chosen as it resolves, not targeted. */
     "choosePlayer",
   ]),
@@ -138,6 +142,8 @@ export const TRIGGER_EVENTS = Object.freeze([
   "proliferated",
   /* "Whenever you commit a crime" (CR 700.13; Train C, w2c-hands-triggers). */
   "crime committed",
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636): modes chosen for a spell or ability (CR 700.2a). */
+  "dilemma faced",
   /* A state trigger, "when this artifact has twenty or more charge counters on it" (CR 603.8; Train C, w2c-hands-triggers). */
   "state",
   /* "Whenever this creature transforms into Ashling, Rimebound" (CR 701.27e; Train C, w2c-hands-triggers). */
@@ -149,8 +155,14 @@ export const TRIGGER_EVENTS = Object.freeze([
   "countered",
   /* "You may exert this creature as it attacks. When you do, ..." (CR 701.43a; Glorybringer, Combat Celebrant; ROB-559). */
   "exerted",
+  /* "Whenever this creature saddles a Mount or crews a Vehicle" (CR 702.122d, 702.171c; Canyon Vaulter, ROB-636). */
+  "crews",
+  /* "Whenever this creature becomes saddled for the first time each turn" (CR 702.171b; Stubborn Burrowfiend, ROB-636). */
+  "becomes saddled",
   /* "Whenever this Equipment becomes unattached from a permanent" (CR 701.3d, 603.10a; Grafted Exoskeleton; ROB-566). */
   "becomes unattached",
+  /* "When this creature exploits a creature" (CR 702.110; Fell Stinger, ROB-636): this creature's own exploit ability's sacrifice. */
+  "exploits",
   /* "Whenever a permanent becomes untapped" (CR 701.26b; Mesmeric Orb; card load w4d, L2). */
   "becomes untapped",
 ]);
@@ -197,6 +209,8 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "islandwalk",
   /* Wave 4d L3: nonbasic landwalk (CR 702.14; Trailblazer's Boots), a land without the supertype basic. */
   "nonbasic landwalk",
+  /* Card load 1128 W2-S07: swampwalk (Sheoldred, Whispering One) and mountainwalk (Goblin King), the rule's other land types. */
+  "swampwalk", "mountainwalk",
   /* M4 phase 3, batch 54: an ability of the card in hand (cards/index.mjs). Batch 58: station (CR 702.184). */
   "ninjutsu", "station",
   /* Batch 60: a Saga's reminder line, the lore counter it enters with (CR 714.3a). */
@@ -213,6 +227,8 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   "commander ninjutsu",
   /* Rob's Priority Batch 10.3, its seventeenth slice: storied (CR 702.195), an enduring story (keywords/designations.mjs). */
   "storied",
+  /* ROB-636: start your engines! (CR 702.179; Perilous Snare), a player's speed (keywords/designations.mjs). */
+  "start your engines!",
   /* Its twentieth: fear (CR 702.36), printed (Shriekmaw). The blocking rule has been keywords/combat.mjs's since batch 59,
      reached only by a static granting it ("has fear"); a card printed with it could not say so. */
   "fear",
@@ -311,12 +327,26 @@ const BEYOND_TIER0 = ["shroud", "ward", "forestwalk",
   /* Card load 2026-11-28, W1-S03: splice onto Arcane (CR 702.47; Desperate Ritual), revealed from the hand as an Arcane spell is
      cast, its cost paid besides and its effects added to that spell's (cards/index.mjs, rules/actions.mjs, rules/stack.mjs). */
   "splice",
+  /* Card load 1128 W2-S01: retrace (CR 702.81a; Worm Harvest), the card's own cast from its owner's graveyard, a land card
+     discarded besides (cards/index.mjs, rules/actions.mjs); intimidate (CR 702.13; Mikaeus, the Unhallowed, Nim Deathmantle),
+     evasion (keywords/combat.mjs). */
+  "retrace", "intimidate",
+  /* Card load 2026-11-28, W2-S09: outlast (CR 702.107a; Abzan Falconer), a sorcery-speed "[cost], {T}: put a +1/+1 counter on
+     this creature" (cards/index.mjs); and miracle (CR 702.94a; Entreat the Angels), the first card drawn in a turn revealed
+     as it is drawn and cast for its miracle cost as its trigger resolves (rules/trigger.mjs, script/effects/asking.mjs). */
+  "outlast", "miracle",
   /* And cascade (CR 702.85a; Apex Devastator), a cast trigger: cards exiled until a nonland one that costs less, cast free
      (cards/index.mjs). */
   "cascade",
   /* Rob's lists P2: devour (CR 702.82; Feasting Hobbit's "Devour Food 3"), permanents sacrificed as it enters for +1/+1
      counters (cards/index.mjs, rules/entering.mjs); skulk (CR 702.118; Gollum, Obsessed Stalker), evasion (keywords/combat.mjs). */
   "devour", "skulk"];
+/* Rules wave RW-2 (ROB-593): teamwork (We Say Thee Nay!), an optional additional cost of creatures tapped with total power N or
+   more, its sets offered as crew's are, and "if this spell was cast using teamwork" (cards/index.mjs, rules/actions.mjs). */
+BEYOND_TIER0.push("teamwork");
+/* ROB-636 (Fell Stinger): exploit (CR 702.110), a triggered ability as it enters -- "you may sacrifice a creature" -- and the
+   creature "exploits" the one its controller sacrifices as it resolves (cards/index.mjs, script/effects/asking.mjs). */
+BEYOND_TIER0.push("exploit");
 
 /** Every keyword the engine will accept in a card script. */
 export const KEYWORDS = Object.freeze([...TIER0_KEYWORDS, ...BEYOND_TIER0]);

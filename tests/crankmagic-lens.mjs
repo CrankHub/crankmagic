@@ -25,7 +25,10 @@ const records = JSON.parse(readFileSync(path.join(ROOT, "data/cards.json"), "utf
 const byName = new Map(records.map((c) => [Catalog.folded(c.name), c]));
 const byOracle = new Map(records.map((c) => [c.oracleId, {...c, id: Catalog.key(c.name)}]));
 /* The app reads a library card through the catalog: the record's facts under the reference's identity. */
-const cardOf = (id) => { const ref = state.cards[id]; if (!ref) return null; const rec = byName.get(Catalog.folded(ref.name)); return rec ? {...rec, ...ref, id, roles: rec.roles || []} : ref; };
+/* As C.card does (`catalog.get(id) || state.cards[id]`), the record wins over what the library saved: a card saved before
+   it had a record carries stand-in facts and no oracle id (Red Elemental Blast, until ROB-626 gave it a record), and the
+   reference's own fields must not hide the record's. */
+const cardOf = (id) => { const ref = state.cards[id]; if (!ref) return null; const rec = byName.get(Catalog.folded(ref.name)); return rec ? {...ref, ...rec, id, roles: rec.roles || []} : ref; };
 const deckNamed = (word) => state.decks.find((d) => d.name.includes(word));
 const D6 = deckNamed("Krenko"), D5 = deckNamed("Shadrix"), D4 = deckNamed("Felothar");
 const deps = {cardOf, coPlay: () => null, byOracle: (oid) => byOracle.get(oid) || null};

@@ -1,0 +1,139 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Vraska, Golgari Queen",
+    "oracleId": "131096a3-2d53-4ec2-96d3-fcb58e698a13",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Vraska"
+    ],
+    "manaCost": "{2}{B}{G}",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "colorIdentity": [
+      "B",
+      "G"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "+2: You may sacrifice another permanent. If you do, you gain 1 life and draw a card.\n−3: Destroy target nonland permanent with mana value 3 or less.\n−9: You get an emblem with \"Whenever a creature you control deals combat damage to a player, that player loses the game.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+2: You may sacrifice another permanent. If you do, you gain 1 life and draw a card.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "sacrifice",
+          "who": "you",
+          "count": 1,
+          "optional": true,
+          "selector": {
+            "what": "permanent",
+            "another": true
+          },
+          "remember": true
+        },
+        {
+          "effect": "gainLife",
+          "amount": 1,
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          }
+        },
+        {
+          "effect": "draw",
+          "count": 1,
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−3: Destroy target nonland permanent with mana value 3 or less.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -3
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "nonTypes": [
+            "Land"
+          ],
+          "manaValue": {
+            "max": 3
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−9: You get an emblem with \"Whenever a creature you control deals combat damage to a player, that player loses the game.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -9
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "text": "Whenever a creature you control deals combat damage to a player, that player loses the game.",
+              "trigger": {
+                "on": "damage dealt",
+                "who": "any",
+                "to": "player",
+                "combat": true,
+                "filter": {
+                  "types": [
+                    "Creature"
+                  ],
+                  "controller": "you"
+                }
+              },
+              "effects": [
+                {
+                  "effect": "loseGame",
+                  "who": "that player"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

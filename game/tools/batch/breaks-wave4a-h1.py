@@ -134,7 +134,7 @@ BREAKS = [
     ('life for mana: as cast', ACTIONS, FREE_LIFE_TERMS, FREE_LIFE_TERMS.replace('free ? freeLife(object, free)', 'free ? null')),
     ("life for mana: only the Demon's free cast", ACTIONS, FREE_LIFE, 'const freeLife = (object, free) => (free ?'),
     ('life for mana: offered for it', ACTIONS, PAID_LIFE, '  const paidLife = lifeCost;'),
-    ('life for mana: within his life', ACTIONS, '  if (paidLife !== null && paidLife > state.players[player].life) continue;\n', ''),
+    ('life for mana: within his life', ACTIONS, '  if (paidLife !== null && paidLife > payableLife(state, player)) continue;\n', ''),
     ('life for mana: the free cast says so', STATICS, '...(ability.payLife ? {payLife: ability.payLife} : {})};', '};'),
 
     # "You may cast this card from your graveyard as long as you control a Zombie" (Gravecrawler).

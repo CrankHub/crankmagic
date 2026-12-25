@@ -151,7 +151,8 @@
      the deck at your seat, or brings it to the table you are already seated at; New from Wizards' Play it makes the precon
      a deck and does the same. Only where Play is in the cloud: elsewhere C.play is never open, and nothing is shown. */
   const knownNames = new Map();   /* a card name -> whether a table can play it, as the Worker said */
-  const KNOWN_BATCH = 1000;   /* names per question: well under the table's 2000 and the door's 64 KB */
+  const KNOWN_BATCH = 2000;   /* names per question: the table's 2000 at most; every precon's names in parts of 2000 are 42 KB
+     at the largest, under the door's 64 KB (tests/table-setup.mjs measures the real precons), so a first question is 4 parts, not 7 (ROB-677) */
   async function unknownOf(names) {
     const ask = [...new Set(names)].filter((n) => n && !knownNames.has(n));
     for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
@@ -178,9 +179,12 @@
       const slots = [...document.querySelectorAll("[data-play-for]")];
       const decks = slots.map((el) => (C.state.decks || []).find((d) => d.id === el.dataset.playFor)).filter((d) => d && playable(d));
       try {await unknownOf(decks.flatMap((d) => {const r = deckForTable(d); return [...r.commander, ...r.cards];}));} catch {return;}
+      /* Each line is written where it was read. A save redraws the hub while this answer is on its way, and the redrawn lines
+         wait for their own answer: one written by an answer asked before the save would count as theirs, and a deck the save
+         made unplayable would keep "Playable at the table" (ROB-582). A line no longer on the page is left alone. */
       for (const d of decks) {
-        const el = document.querySelector(`[data-play-for="${CSS.escape(d.id)}"]`), r = await readiness(d);
-        if (!el) continue;
+        const el = slots.find((s) => s.dataset.playFor === d.id), r = await readiness(d);
+        if (!el || !el.isConnected) continue;
         el.textContent = r.count ? `${r.count} card${r.count === 1 ? "" : "s"} to learn for the table` : "Playable at the table";
         el.classList.toggle("is-playable", !r.count);
         el.hidden = false;
@@ -809,9 +813,13 @@
     cards: [["Plains", 20], ["Island", 20], ["Swamp", 20], ["Mountain", 20], ["Forest", 19]].flatMap(([land, n]) => Array(n).fill(land))});
   /* WHAT A SEAT MAY CHOOSE (Rob, 2026-10-25: "Make the precons public, available to anyone with access to play, and no
      other decks other than those they make, shared with them or public. This removes the prior auto sharing of my
-     decks."): the precons the Decks screen lists as New from Wizards (data/precons-latest.json, their lists from
-     data/precons.json), the decks shared with this person or made public (cloud/sharing.mjs), and their own library's.
-     Rob's six decks were bundled here for everyone from October 15; they reach another person now only as he shares them. */
+     decks."): the public precons, the decks shared with this person or made public (cloud/sharing.mjs), and their own
+     library's. Rob's six decks were bundled here for everyone from October 15; they reach another person now only as he
+     shares them.
+     EVERY PRECON LOADED, NOT ONLY THE NEWEST (Rob, 2026-12-21, ROB-666: "I want the precons for not just the latest load,
+     but all of the precons that we have loaded in the game available for AI players to use"): every deck of
+     data/precons.json, newest release first; those of the release the Decks screen lists as New from Wizards
+     (data/precons-latest.json) are marked `latest`, so the chooser can show them first and fold the rest away. */
   let preconsOnce = null;
   const tablePrecons = () => preconsOnce ||= (async () => {
     const A = globalThis.CrankAssets, get = async (key) => {
@@ -820,29 +828,91 @@
       return A.expect(await r.json(), key);
     };
     const [latest, all] = await Promise.all([get("preconsLatest"), get("precons")]);
-    const lists = new Map(all.decks.map((d) => [d.id, d]));
-    return latest.decks.map((p) => lists.get(p.id)).filter(Boolean).map((d) => {
-      const commander = d.commander.map((c) => c.name);
-      return {id: `precon:${d.id}`, name: d.name, commander, setName: d.setName || "", notes: "",
-        cards: d.cards.filter(([n]) => !commander.includes(n)).flatMap(([n, q]) => Array(q).fill(n))};
+    const newest = new Map((latest.decks || []).map((p, i) => [p.id, {order: i, setName: p.setName || ""}]));
+    const when = (d) => String(d.releaseDate || "");
+    /* The newest release in its own order (the Decks screen's), then every other deck, the most recently released first. */
+    const ordered = [...all.decks].sort((a, b) => (newest.has(a.id) ? 0 : 1) - (newest.has(b.id) ? 0 : 1)
+      || (newest.has(a.id) ? newest.get(a.id).order - newest.get(b.id).order : 0)
+      || when(b).localeCompare(when(a)) || String(a.name).localeCompare(String(b.name)));
+    const listOf = (d, commander) => d.cards.filter(([n]) => !commander.includes(n)).flatMap(([n, q]) => Array(q).fill(n));
+    return ordered.map((d) => {
+      const commander = d.commander.map((c) => c.name), fresh = newest.get(d.id);
+      return {id: `precon:${d.id}`, name: d.name, commander, setName: (fresh && fresh.setName) || d.setName || d.code || "", releaseDate: when(d), latest: !!fresh, notes: "", cards: listOf(d, commander)};
     });
   })().catch((error) => {preconsOnce = null; throw error;});
-  /* AI seats start with an engine-known public precon. This is the same host-authorized deck
-     assignment the chooser uses; a failed or unsupported list never becomes a pretend choice. */
+  /* WHICH NAMES A TABLE CANNOT PLAY, ASKED IN PARTS: every precon together names some 6,600 cards, and a table answers at
+     most 2000 names a question (game/room/table.mjs, unknown) through a door that takes 64 KB (cloud/tables.mjs); so the
+     names go KNOWN_BATCH at a time and the answers are joined. A table's question records no card demand (only the
+     table-free /api/tables/known does). A malformed answer is a failure, never an assumed playable deck.
+     EACH NAME ONCE A SESSION, FOR EVERY TABLE OF ITS KIND (ROB-677): which names a table can play depends only on the
+     engine's cards and whether it is a playtest table (game/room/table.mjs, cardsAt), so every table of one kind answers
+     alike. Each answer is kept for that kind in this tab's session (sessionStorage), and a reload, a second table or another
+     chooser asks nothing again: a host's first table cost 7 questions of the 120 a person may ask a minute (cloud/worker.mjs,
+     LIMIT_PERSON), and every reload and table after it 7 more, until the release's play walk was refused (429). Questions of
+     one kind wait their turn, so two at once never ask the same names twice. A kept answer can only be overtaken by a
+     release: a card added since is passed over until the tab closes, and a card removed since is refused when its deck is
+     seated (the table checks every deck), so a kept answer never seats a deck the table cannot play. Only a well-formed
+     answer is kept. */
+  const KNOWN_KEY = "crankmagic-known-";   /* + "playtest" or "table": {card name: whether that kind of table can play it} */
+  const knownKinds = new Map();
+  const knownOf = (table) => {
+    const kind = table && table.playtest ? "playtest" : "table";
+    if (!knownKinds.has(kind)) {
+      let kept = null;
+      try {kept = JSON.parse(sessionStorage.getItem(KNOWN_KEY + kind) || "null");} catch {/* nothing kept: ask */}
+      const answers = new Map(kept && typeof kept === "object" ? Object.entries(kept).filter(([, v]) => typeof v === "boolean") : []);
+      knownKinds.set(kind, {kind, answers, turn: Promise.resolve()});
+    }
+    return knownKinds.get(kind);
+  };
+  function tableUnknown(table, names) {
+    const known = knownOf(table), wanted = [...new Set(names)].filter(Boolean);
+    const asked = known.turn.then(async () => {
+      const kept = known.answers, ask = wanted.filter((n) => !kept.has(n));
+      for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
+        const part = ask.slice(i, i + KNOWN_BATCH), answer = await api("POST", `${tableUrl(table.tableId)}/known`, {names: part});
+        if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");
+        const unknown = new Set(answer.unknown);
+        for (const n of part) kept.set(n, !unknown.has(n));
+        try {sessionStorage.setItem(KNOWN_KEY + known.kind, JSON.stringify(Object.fromEntries(kept)));} catch {/* kept for this page only */}
+      }
+      return new Set(wanted.filter((n) => kept.get(n) === false));
+    });
+    known.turn = asked.catch(() => {});
+    return asked;
+  }
+  /* A uniformly random order (Fisher-Yates), from the browser's own random source where there is one. */
+  const shuffled = (list) => {
+    const out = [...list], c = globalThis.crypto;
+    const below = (n) => {if (c && c.getRandomValues) {const v = new Uint32Array(1); c.getRandomValues(v); return v[0] % n;} return Math.floor(Math.random() * n);};
+    for (let i = out.length - 1; i > 0; i--) {const j = below(i + 1); [out[i], out[j]] = [out[j], out[i]];}
+    return out;
+  };
+  /* What a seat is sent for a precon: its name and its list. */
+  const seatDeck = (d) => ({name: d.name, commander: [...d.commander], cards: [...d.cards]});
+  /* AI SEATS START WITH A RANDOM PRECON (Rob, 2026-12-21, ROB-666: "I want AI players' deck selection to be random among
+     all of the decks that are available to them, limited to the precons. I could then change their deck to one of mine if
+     I wanted to, or to one of the other precons."): each AI seat without a deck is given one of the complete 100-card
+     precons this table can play every card of, chosen at random, a different one for each seat while there are enough.
+     It is the same host-authorized deck assignment the chooser uses, so Change deck replaces it; a failed or unsupported
+     list never becomes a pretend choice.
+     ONLY THE PRECONS (Rob, 2026-12-21, ROB-669: "only the precons are the population AI randomly selects from. I can then
+     choose to select one of my own decks if I want to, if I change it. But by default, only precons."): no other deck is in
+     this pool, and a seat's persona does not choose among them. */
   async function autoDeckAI(table){const seats=(table.seats||[]).filter(s=>s.kind==='ai'&&s.occupied&&!s.deck);
     if(!table.youAreHost||table.phase!=='selecting'||!seats.length)return [];
     const failures=[];let candidates;
     try{const lists=(await tablePrecons()).filter(d=>d.commander.length+d.cards.length===100);
-      const names=[...new Set(lists.flatMap(d=>[...d.commander,...d.cards]))];
-      const answer=await api('POST',`${tableUrl(table.tableId)}/known`,{names});
-      if(!Array.isArray(answer.unknown))throw Error('Deck verification is unavailable. Choose its deck when the table can be checked.');
-      const unknown=new Set(answer.unknown);
-      candidates=lists.filter(d=>[...d.commander,...d.cards].every(name=>!unknown.has(name)));
+      const unknown=await tableUnknown(table,lists.flatMap(d=>[...d.commander,...d.cards]));
+      candidates=shuffled(lists.filter(d=>[...d.commander,...d.cards].every(name=>!unknown.has(name))));
     }catch(error){return seats.map(s=>`${s.name||'AI'} needs a deck: ${error.message}`);}
+    const taken=new Set();
     for(const seat of seats){if(!candidates.length){failures.push(`${seat.name||'AI'} needs a deck: no public precon is fully known by this table. Choose its deck.`);continue;}
+      /* Decks no other AI seat was just given come first; only when every one is taken does a seat repeat one. */
+      const order=[...candidates.filter(d=>!taken.has(d.id)),...candidates.filter(d=>taken.has(d.id))];
       let assigned=false,last='No eligible precon.';
-      for(let i=0;i<candidates.length;i++){const deck=candidates[(Math.max(0,seat.seatId-1)+i)%candidates.length];
-        try{await api('POST',`${tableUrl(table.tableId)}/deck`,{seatId:seat.seatId,deck:{name:deck.name,commander:[...deck.commander],cards:[...deck.cards]}});assigned=true;break;}
+      for(const deck of order){
+        try{await api('POST',`${tableUrl(table.tableId)}/deck`,{seatId:seat.seatId,deck:seatDeck(deck)});assigned=true;taken.add(deck.id);break;}
         catch(error){last=error.message;if(error.signedOut||error.status>=500)break;}}
       if(!assigned)failures.push(`${seat.name||'AI'} needs a deck: ${last} Choose its deck.`);
     }
@@ -873,6 +943,8 @@
   async function fillAbout() {
     if (!C.catalog || !C.catalog.details) return;
     for (const el of document.querySelectorAll("[data-about-for]")) {
+      /* A row folded away is filled when its list is opened (the toggle below), not before. */
+      if (el.closest?.("details:not([open])")) continue;
       let names;
       try {names = JSON.parse(el.dataset.aboutFor);} catch {continue;}
       const texts = [];
@@ -941,22 +1013,26 @@
        before restoring the host's backup, saw only the test deck). A restore keeps this page, so the seat is still
        theirs when it is done. */
     const empty = decks.length ? "" : `<div class="cm-table-deck-empty"><p>You can play a public precon without adding anything to your library.</p><p class="cm-muted">To use your own deck later, build or import one in Decks.</p></div>`;
-    const precons = `<details class="cm-table-precon-catalog" open><summary>Public precons</summary><p>Wizards' newest Commander decks, open to everyone. Choose one and play; nothing is added to your library.</p>${preconError ? `<p class="cm-note cm-warning">${e(preconError)}</p>` : `<ul class="cm-table-decks">${availablePrecons.map(d => `<li><button type="button" class="cm-table-deck" data-action="table-use-precon" data-precon="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-precon-status="${d.id}"`)}</button></li>`).join("")}</ul>`}</details>`;
+    /* Every precon loaded (ROB-666): the newest release first, open; every other one, newest first, folded away under its
+       own heading, so a long list does not bury the decks most people come for. */
+    const preconRow = (d) => `<li><button type="button" class="cm-table-deck" data-action="table-use-precon" data-precon="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-precon-status="${d.id}"`)}</button></li>`;
+    const newestPrecons = availablePrecons.filter((d) => d.latest), olderPrecons = availablePrecons.filter((d) => !d.latest);
+    const olderList = olderPrecons.length ? `<details class="cm-table-precon-older"><summary>Every other precon (${olderPrecons.length})</summary><p class="cm-muted">Earlier Commander decks from Wizards, newest first.</p><ul class="cm-table-decks" data-precon-group="older">${olderPrecons.map(preconRow).join("")}</ul></details>` : "";
+    const precons = `<details class="cm-table-precon-catalog" open><summary>Public precons</summary><p>Every Commander precon in CrankMagic, open to everyone. Choose one and play; nothing is added to your library.</p>${preconError ? `<p class="cm-note cm-warning">${e(preconError)}</p>` : `<ul class="cm-table-decks" data-precon-group="latest">${newestPrecons.map(preconRow).join("")}</ul>${olderList}`}</details>`;
     const shared = availableSharedDecks.length ? `<section aria-label="Shared with the table"><h3>Shared with the table</h3><p>Other shared lists available to your account. Choosing one does not import it or change its access.</p><ul class="cm-table-decks">${availableSharedDecks.map(d => `<li><button type="button" class="cm-table-deck" data-action="table-use-shared-deck" data-shared-deck="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-shared-status="${d.id}"`)}</button></li>`).join("")}</ul></section>` : "";
     const only = `<label class="cm-checkbox cm-table-deck-only"><input type="checkbox" data-table-deck-playable${onlyPlayable() ? " checked" : ""}>Only table-legal decks</label><p class="cm-muted">Complete lists supported by this server and within this table's bracket limit. The server checks your choice before seating it.</p>`;
     C.modal(`Choose a deck · Seat ${seatId + 1}`, `<div class="cm-table-deck-choose${onlyPlayable() ? " is-playable-only" : ""}">${only}<section aria-label="Your decks"><h3>Your decks</h3>${list}${empty}</section>${shared}${precons}</div><div id="cm-table-deck-error" class="cm-note cm-warning" hidden></div><div class="cm-form-footer">${b("Cancel", "close")}</div>`);
     deckTitles();
     knownCounts(decks);
-    checkSharedDecks(current.tableId);
+    checkSharedDecks(current);
     fillAbout();
+    document.querySelector(".cm-table-precon-older")?.addEventListener("toggle", (event) => {if (event.target.open) fillAbout();});
   };
-  async function checkSharedDecks(tableId) {
+  async function checkSharedDecks(table) {
+    const tableId = table.tableId;
     sharedReady.clear();
     try {
-      const names = [...new Set([...availablePrecons, ...availableSharedDecks].flatMap(d => [...d.commander, ...d.cards]))];
-      const response = await api("POST", `${tableUrl(tableId)}/known`, {names});
-      if (!Array.isArray(response.unknown)) throw Error("Deck verification is unavailable. Close this window and try again.");
-      const unknown = new Set(response.unknown);
+      const unknown = await tableUnknown(table, [...availablePrecons, ...availableSharedDecks].flatMap(d => [...d.commander, ...d.cards]));
       if (current?.tableId !== tableId) return;
       for (const [d, attr] of [...availablePrecons.map((d) => [d, "data-precon-status"]), ...availableSharedDecks.map((d) => [d, "data-shared-status"])]) {
         const status = document.querySelector(`[${attr}="${d.id}"]`);
@@ -995,7 +1071,7 @@
     const d = availablePrecons.find((x) => x.id === el.dataset.precon);
     if (!d || !sharedReady.has(d.id)) return;
     try {
-      await api("POST", `${tableUrl(current.tableId)}/deck`, {seatId: Number(el.dataset.seat), deck: {name: d.name, commander: [...d.commander], cards: [...d.cards]}});
+      await api("POST", `${tableUrl(current.tableId)}/deck`, {seatId: Number(el.dataset.seat), deck: seatDeck(d)});
       actions.close();
       await refresh(current.tableId);
     } catch (error) {
@@ -1011,7 +1087,7 @@
     const read = decks.map((d) => ({id: d.id, deck: deckForTable(d)}));
     const names = [...new Set(read.flatMap((r) => [...r.deck.commander, ...r.deck.cards]))];
     let unknown;
-    try {unknown = new Set((await api("POST", `${tableUrl(current.tableId)}/known`, {names})).unknown || []);} catch {return;}
+    try {unknown = await tableUnknown(current, names);} catch {return;}
     for (const r of read) {
       const el = document.querySelector(`[data-known-for="${CSS.escape(r.id)}"]`);
       if (!el) continue;

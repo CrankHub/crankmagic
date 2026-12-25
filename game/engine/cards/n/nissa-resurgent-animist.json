@@ -1,0 +1,75 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Nissa, Resurgent Animist",
+    "oracleId": "c1fc5923-c3cd-448a-98d1-c154661c2812",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Scout"
+    ],
+    "manaCost": "{2}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "Landfall — Whenever a land you control enters, add one mana of any color. Then if this is the second time this ability has resolved this turn, reveal cards from the top of your library until you reveal an Elf or Elemental card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, add one mana of any color. Then if this is the second time this ability has resolved this turn, reveal cards from the top of your library until you reveal an Elf or Elemental card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Land"
+          ],
+          "controller": "you"
+        }
+      },
+      "effects": [
+        {
+          "effect": "addMana",
+          "anyColor": true
+        },
+        {
+          "effect": "digUntil",
+          "selector": {
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Elf"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Elemental"
+                ]
+              }
+            ]
+          },
+          "count": 1,
+          "found": {
+            "to": "hand"
+          },
+          "rest": "bottom",
+          "condition": {
+            "nthResolution": 2
+          }
+        }
+      ]
+    }
+  ]
+}

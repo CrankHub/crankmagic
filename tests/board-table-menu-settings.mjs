@@ -16,7 +16,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-table-menu-settings", flag: "GEOMETRY_REQUIRED"});
 const views = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views;
@@ -30,7 +30,8 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
 async function board(mode) {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
-  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
+  /* ROB-682: with no background kept 3D opens on the landscape, where the Table menu offers no Table design (there is no table). This suite is about the menu's pickers, so it keeps a room first. */
+  await context.addInitScript(([m, room]) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); localStorage.setItem("cm-stage-background", room);}}, [mode, firstRoom()]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];
@@ -47,7 +48,7 @@ async function board(mode) {
 }
 
 try {
-  for (const mode of ["full", "focus", "table"]) {
+  for (const mode of ["full", "focus"]) {
     const {page, context, errors} = await board(mode);
     const threeD = mode === "full";
 

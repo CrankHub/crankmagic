@@ -1,0 +1,125 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ajani, Mentor of Heroes",
+    "oracleId": "a612bd38-069f-4bdc-9aa6-c172435e3841",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Ajani"
+    ],
+    "manaCost": "{3}{G}{W}",
+    "colors": [
+      "G",
+      "W"
+    ],
+    "colorIdentity": [
+      "G",
+      "W"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "+1: Distribute three +1/+1 counters among one, two, or three target creatures you control.\n+1: Look at the top four cards of your library. You may reveal an Aura, creature, or planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library in any order.\n−8: You gain 100 life.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: Distribute three +1/+1 counters among one, two, or three target creatures you control.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you",
+          "count": {
+            "min": 1,
+            "max": 3
+          }
+        }
+      ],
+      "divided": {
+        "target": 0,
+        "total": 3
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": {
+            "target": 0
+          },
+          "counter": "+1/+1",
+          "divided": 0
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Look at the top four cards of your library. You may reveal an Aura, creature, or planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 4,
+          "take": 1,
+          "upTo": true,
+          "selector": {
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Aura"
+                ]
+              },
+              {
+                "types": [
+                  "Creature"
+                ]
+              },
+              {
+                "types": [
+                  "Planeswalker"
+                ]
+              }
+            ]
+          },
+          "reveal": "taken",
+          "to": "hand",
+          "rest": "bottom"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: You gain 100 life.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -8
+        }
+      ],
+      "effects": [
+        {
+          "effect": "gainLife",
+          "amount": 100
+        }
+      ]
+    }
+  ]
+}

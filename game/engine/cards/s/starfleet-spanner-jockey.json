@@ -1,0 +1,54 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Starfleet Spanner Jockey",
+    "oracleId": "d41ff489-7d74-4b06-b3a1-638f3e3303d1",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Artificer"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "Defender\nAs long as you've cast a noncreature spell this turn, this creature can attack as though it didn't have defender.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "defender",
+      "text": "Defender"
+    },
+    {
+      "kind": "static",
+      "text": "As long as you've cast a noncreature spell this turn, this creature can attack as though it didn't have defender.",
+      "rule": "attacks-despite-defender",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "spellsCastThisTurn": "you",
+            "filter": {
+              "nonTypes": [
+                "Creature"
+              ]
+            }
+          },
+          "atLeast": 1
+        }
+      }
+    }
+  ]
+}

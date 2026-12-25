@@ -1,0 +1,127 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sarkhan, Fireblood",
+    "oracleId": "074cbe14-a0c8-4772-955a-b4052333d6ce",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Sarkhan"
+    ],
+    "manaCost": "{1}{R}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 3
+  },
+  "oracleText": "+1: You may discard a card. If you do, draw a card.\n+1: Add two mana in any combination of colors. Spend this mana only to cast Dragon spells.\n−7: Create four 5/5 red Dragon creature tokens with flying.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: You may discard a card. If you do, draw a card.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "modal",
+          "title": "You may discard a card. If you do, draw a card.",
+          "modes": [
+            {
+              "text": "Yes",
+              "effects": [
+                {
+                  "effect": "discard",
+                  "count": 1,
+                  "remember": true
+                },
+                {
+                  "effect": "draw",
+                  "count": 1,
+                  "condition": {
+                    "about": "remembered",
+                    "is": {}
+                  }
+                }
+              ]
+            },
+            {
+              "text": "No",
+              "effects": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Add two mana in any combination of colors. Spend this mana only to cast Dragon spells.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "anyCombination": true,
+          "count": 2,
+          "spendOnly": {
+            "spell": {
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−7: Create four 5/5 red Dragon creature tokens with flying.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -7
+        }
+      ],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 4,
+          "token": {
+            "name": "Dragon",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Dragon"
+            ],
+            "colors": [
+              "R"
+            ],
+            "power": 5,
+            "toughness": 5,
+            "keywords": [
+              "Flying"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -44,6 +44,15 @@ import {readSeatAi} from "../engine/pilots/roster.mjs";
    (game/engine/pilots/roster.mjs): a level that is available, "normal" unless one was chosen; a persona on the roster, or none. */
 const levelOf = (s) => readSeatAi(s).level;
 const personaOf = (s) => readSeatAi(s).persona;
+/* THE RECORD'S PRESSURE BLOCK (ROB-687): what the AI seats did to press the table, and what each was set to and played, so a reader sees
+   at once whether a deck was tested. Null for a game launched before it was kept. */
+const pressureOf = (game, deckName) => {
+  const p = game.pressure;
+  return p ? {...p, seats: p.seats.map((s) => ({...s, deck: deckName(s.seatId)}))} : null;
+};
+/* ...AND WHAT EACH DID WITH WHAT IT HELD (ROB-693): its hand and unspent mana at the end of each of its turns, the cards it held at the end,
+   its counterspells' chances and uses, its blockers and how many blocked. */
+const extrasOf = (game, deckName) => {const pressure = pressureOf(game, deckName), behavior = game.behavior; return {...(pressure ? {pressure} : {}), ...(behavior ? {behavior} : {})};};
 /** Whether the room is waiting on an LLM seat, whose answer the table's object gives (cloud/game-room.mjs). */
 export const llmWaiting = (room) => !!room && !!room.waitingOn && room.status !== "finished" && room.seats.some((s) => s.seatId === room.waitingOn && s.level === "llm");
 
@@ -502,6 +511,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,
+      /* A flashback cast tapped for too, as a cast from the hand is (ROB-630: Faithless Looting and Sevinne's Reclamation, in Rob's
+         D6 and D8, were offered only with their mana already floating): new matches only (rules/actions.mjs, `flashbackTaps`). */
+      flashbackTaps: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,
@@ -524,12 +536,29 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          just played put back in the hand while nothing has happened since (`takeBackLand`), and a spell or ability aimed at
          a person asked of them before it resolves (`askAimed`). New matches only, so one launched before plays as it did. */
       landAnyStep: true, takeBackLand: true, askAimed: true,
+      /* And Rob's 2026-12-16 notes (room.mjs): a person may go back a step in their own turn while nothing has happened since
+         they moved on (`stepBack`), and Cancel on their own cast or activation stopped for its payment leaves them holding
+         priority in the same step (`backOutHolds`). New matches only, so one launched before plays and replays as it did. */
+      stepBack: true, backOutHolds: true,
+      /* And Rob's 2026-12-17 note (room.mjs, answer-back.mjs): Cancel on the legend rule goes back to the choice in their own
+         spell or ability that led to it (Inalla's "pay {1}?"), while nothing else has happened since (`answerBack`). */
+      answerBack: true,
       /* r4: a new match keeps its undo house rule, so older matches retain their original choices. */
       ...(rulesOf().houseRules === false ? {} : {houseRules: {undoLastPlay: true}, keepStepMana: true}),
       /* Its AI seats take what a choice they may answer with none is for -- the land Evolving Wilds finds, the counters
          proliferate adds -- where they took none (Linear ROB-164, 2026-10-19): new matches only, so one launched
          before replays as it was played (room.mjs, `pilotPicks`). */
       pilotPicks: true,
+      /* Its Salty seats weigh actual public damage, decayed, as provocation, and spread or follow threat rather than piling onto
+         the softest seat (Linear ROB-211, Luke's playtest of 2026-10-28; pilots/provocation.mjs): new matches only, so one
+         launched before replays with the targets it chose (room.mjs, `pilotProvocation`). */
+      pilotProvocation: true,
+      /* Its AI seats play their personas' pressure -- planeswalkers attacked, a close ultimate answered -- and finish a second seat they
+         can kill (Linear ROB-687; pilots/pressure.mjs): new matches only, as the rest (room.mjs, `pilotPressure`). */
+      pilotPressure: true,
+      /* They cast an instant in its window and never for nothing, counter what is worth countering, and each level plays by its own
+         numbers (Linear ROB-693; pilots/windows.mjs, ladder.mjs): new matches only, as the rest (room.mjs, `pilotLadder`). */
+      pilotLadder: true,
       /* A playtest table seats the card compiler's candidates, labeled (Rob's decision 2; card load step 5): new matches only,
          so one launched before replays with the cards it was dealt (room.mjs, `candidates`). */
       ...(record.playtest === true ? {candidates: true} : {})};
@@ -636,6 +665,15 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
     /** Who made the table: whose AI features an LLM seat's calls are, and whose caps hold them. */
     async host() {await load(); return record.host;},
 
+    /** Let go of the room held in memory, so the next ask reopens it from what storage holds (ROB-575): after an AI slice that
+        failed part-way (cloud/game-room.mjs, alarm), what it changed before it threw was never saved, and the room in memory
+        is no longer the game. `steps`: the slice the reopened room plays from now on -- smaller while a slice keeps failing,
+        so the AI seats get as far as they can before the step that fails, and each try costs less; given again to go back. */
+    forgetRoom({steps} = {}) {
+      room = null;
+      if (Number.isInteger(steps) && steps > 0) slice = steps;
+    },
+
     /** The room of the game being played, whoever asks (the object's own sockets), or null. */
     async currentRoom() {
       await load();
@@ -691,8 +729,35 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
         gameRecord: structuredClone(record.gameRecords?.[id]?.[seatId] ?? null), chat: await lounge.chatRecord()};
       if (!record.playtest) return {...base, kind: "seat", seatId, view: mine};
       const store = createMatchStore(storage, id), meta = await store.loadMatch();
+      const extras = extrasOf(game, (seatId) => record.decks?.[Number(seatId.slice(1))]?.name ?? null);
       const cardReports = (record.cardReports || []).filter((r) => r.matchId === id);
-      return {...base, kind: "full", seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...(cardReports.length ? {cardReports} : {})};
+      return {...base, kind: "full", seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...extras, ...(cardReports.length ? {cardReports} : {})};
+    },
+
+    /**
+     * A FINISHED GAME FOR THE OWNER'S EXPORT (Rob, 2026-12-21, ROB-668: "export game logs from the prior 24 hours for all
+     * games played on Crank Magic ... the detail that an AI system would need to evaluate and fine-tune the decks"): the
+     * whole game, as a playtest table's record is -- the pod (each seat's deck list), the seed, the engine's journal, the
+     * decision tape -- with the result, the departures and the refused AI answers. `admin` is the caller's own check of the
+     * owner (cloud/game-room.mjs, isAdmin); anyone else is refused, seated or not. No chat and no address: the room knows
+     * seats as "s0".."s3", and a deck's name is the seat's current deck's only while its commander is the one played.
+     */
+    async exportGame(matchId, {admin = false} = {}) {
+      if (admin !== true) throw new TableError(403, "Only CrankMagic's owner exports games.");
+      await load();
+      if (!MATCH_ID.test(String(matchId))) throw new TableError(404, "There is no such game at this table.");
+      const game = room && room.matchId === matchId ? room : await openRoom({storage, matchId, cards, candidates});
+      if (game.status !== "finished") throw new TableError(409, "A game is exported once it is over.");
+      const store = createMatchStore(storage, matchId), meta = await store.loadMatch();
+      const shown = game.view(game.seats[0].seatId);
+      const deckNames = Object.fromEntries(game.seats.map((s) => {
+        const now = record.decks?.[Number(s.seatId.slice(1))], played = (meta.pod.seats || []).find((p) => p.seatId === s.seatId);
+        const same = now && played && JSON.stringify(now.commander) === JSON.stringify(played.commander);
+        return [s.seatId, same ? (now.name ?? null) : null];
+      }));
+      const extras = extrasOf(game, (seatId) => deckNames[seatId] ?? null);
+      return {schema: RECORD_SCHEMA, kind: "export", tableId: record.tableId, matchId, playtest: !!record.playtest, result: shown.result, departures: shown.departures,
+        seats: game.seats, deckNames, refusals: game.refusals, seed: meta.seed, pod: meta.pod, tape: await store.readTape(), journal: await store.readJournal(), ...extras};
     },
 
     /** The table as one person sees it: every seat's state, but only their own deck's cards. */

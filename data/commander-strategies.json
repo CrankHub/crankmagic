@@ -1,8 +1,8 @@
 {
  "schema": "commander-strategies@1",
- "generatedAt": "2026-11-25T01:12:28.938Z",
+ "generatedAt": "2026-12-09T03:45:13.653Z",
  "generator": "tools/commander-strategies.mjs",
- "count": 2746,
+ "count": 3032,
  "source": "data/graph.json (classified terms), data/live-load.json (definition.mechanics), data/deck-guides.json (archetype)",
  "vocabulary": [
   {
@@ -87,22 +87,22 @@
   }
  ],
  "perStrategy": {
-  "untap-loop": 462,
-  "copy-loop": 172,
-  "blink-loop": 175,
-  "sacrifice-supply": 771,
-  "etb-payoff": 729,
-  "death-payoff": 351,
-  "counters": 729,
-  "team-quality": 561,
-  "tribal-payoff": 539,
-  "stat-payoff": 137,
-  "tutor-chain": 39,
-  "recursion-loop": 530,
-  "extra-turns": 4,
-  "draw-payoff": 610,
-  "landfall": 37,
-  "spellslinger": 301
+  "untap-loop": 514,
+  "copy-loop": 190,
+  "blink-loop": 197,
+  "sacrifice-supply": 854,
+  "etb-payoff": 805,
+  "death-payoff": 377,
+  "counters": 812,
+  "team-quality": 604,
+  "tribal-payoff": 577,
+  "stat-payoff": 146,
+  "tutor-chain": 44,
+  "recursion-loop": 583,
+  "extra-turns": 5,
+  "draw-payoff": 697,
+  "landfall": 54,
+  "spellslinger": 318
  },
  "commanders": [
   {
@@ -475,6 +475,16 @@
    "derived": [
     "tribal-payoff",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "172a8f58-c420-4497-b962-c5853f923667",
+   "name": "Aerid Konstrari",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
    ]
   },
   {
@@ -852,6 +862,18 @@
    ]
   },
   {
+   "id": "d629311f-a7fc-4af5-91ce-5bf506a3cdb3",
+   "name": "Alexander, Ship's Fool",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "3f60de36-ed63-4d08-a012-fc16e91da46d",
    "name": "Alexi, Zephyr Mage",
    "strategies": [
@@ -1038,6 +1060,18 @@
    ]
   },
   {
+   "id": "13d4a70f-c48c-4739-8f3e-5f0302c5484c",
+   "name": "Amanda Grayson, Logic's Link",
+   "strategies": [
+    "counters",
+    "landfall"
+   ],
+   "derived": [
+    "counters",
+    "landfall"
+   ]
+  },
+  {
    "id": "8cccc8d0-bdd8-4853-8330-6f6a57695d11",
    "name": "Amareth, the Lustrous",
    "strategies": [
@@ -1057,6 +1091,18 @@
    ],
    "derived": [
     "stat-payoff"
+   ]
+  },
+  {
+   "id": "ce60a1a4-1e53-4985-a54f-3627dd35c5f2",
+   "name": "Ambassador K'Ehleyr",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
    ]
   },
   {
@@ -1884,6 +1930,16 @@
    ]
   },
   {
+   "id": "42c77c4d-90bb-45d6-a9e0-36704b5a2b11",
+   "name": "Armus, Skin of Evil",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "436e7548-f8d5-43af-947d-b382da0d19b3",
    "name": "Arna Kennerüd, Skycaptain",
    "strategies": [
@@ -1914,6 +1970,36 @@
   {
    "id": "d799e58a-0032-4df8-a77f-0d824ec15214",
    "name": "Arni Metalbrow",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "a680d1ab-99f2-43d0-b289-5fdba4083d03",
+   "name": "Arni, Humble Scribe",
+   "strategies": [
+    "untap-loop",
+    "blink-loop",
+    "etb-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "blink-loop",
+    "etb-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "1a929c4f-ae1f-44d9-a0a7-2ca2dc928dee",
+   "name": "Arni, Renowned Champion",
    "strategies": [
     "blink-loop",
     "etb-payoff"
@@ -2039,6 +2125,16 @@
     "etb-payoff",
     "death-payoff",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "a95d29b9-c30b-4e63-afcb-dec7ed522c5a",
+   "name": "Arzakon",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
    ]
   },
   {
@@ -2474,6 +2570,18 @@
    ]
   },
   {
+   "id": "01f9cfd9-47da-4dbe-a21e-53eccad3864a",
+   "name": "Autumn Willow, Harmony",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
    "id": "216cb26e-8da9-478b-bfbc-8030f7adee72",
    "name": "Avacyn, Angel of Hope",
    "strategies": [
@@ -2481,6 +2589,18 @@
    ],
    "derived": [
     "team-quality"
+   ]
+  },
+  {
+   "id": "4af61d45-7114-4eb4-a905-9e03caf87454",
+   "name": "Avacyn, Angel of Horror",
+   "strategies": [
+    "etb-payoff",
+    "death-payoff"
+   ],
+   "derived": [
+    "etb-payoff",
+    "death-payoff"
    ]
   },
   {
@@ -2710,6 +2830,22 @@
    ]
   },
   {
+   "id": "c905227d-b5fe-42e6-a11d-5008b7a7922f",
+   "name": "B'Elanna Torres, Scrapper",
+   "strategies": [
+    "untap-loop",
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "d6cd4aa1-ff3a-4453-8735-e5ace5cbe386",
    "name": "Baba Lysaga, Night Witch",
    "strategies": [
@@ -2763,6 +2899,16 @@
    ],
    "derived": [
     "stat-payoff"
+   ]
+  },
+  {
+   "id": "195d1f2a-0d71-475b-9dd1-0c8efe64ad8f",
+   "name": "Balefang the Unslayable",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
    ]
   },
   {
@@ -2969,6 +3115,22 @@
     "blink-loop",
     "etb-payoff",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "24e3d781-88a2-485f-b86a-3078594ba331",
+   "name": "Baron Vladimir Harkonnen",
+   "strategies": [
+    "untap-loop",
+    "sacrifice-supply",
+    "death-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "sacrifice-supply",
+    "death-payoff",
+    "draw-payoff"
    ]
   },
   {
@@ -3248,6 +3410,16 @@
    ]
   },
   {
+   "id": "1033a0cb-1a00-46c4-83d5-68a6eac85feb",
+   "name": "Beckett Mariner, Impetuous Ensign",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "87972de1-c1d7-408e-8d56-995590f639b8",
    "name": "Beetle, Legacy Criminal",
    "strategies": [
@@ -3430,6 +3602,18 @@
    "derived": [
     "untap-loop",
     "stat-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "7a33edc3-e938-463f-8568-7d7a458427c8",
+   "name": "Beverly Crusher, Ship's Doctor",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
     "draw-payoff"
    ]
   },
@@ -4034,6 +4218,22 @@
    ]
   },
   {
+   "id": "92eeedc6-a331-445f-af56-c91dac69412b",
+   "name": "Boss Uramon, Shadow's Reach",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "31d572b8-2c5e-4819-b2a6-e7ef90872d9e",
    "name": "Bounteous Kirin",
    "strategies": [
@@ -4043,6 +4243,16 @@
    "derived": [
     "tribal-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "10af9cd9-1700-48f9-97e1-61e239536fef",
+   "name": "Brad Boimler, Eager Ensign",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -4776,6 +4986,24 @@
    ]
   },
   {
+   "id": "f997ad8a-6903-47b1-83af-837b3b55a3d4",
+   "name": "Captain Benjamin Sisko",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "46c99d67-8307-4af0-afd0-377714806614",
    "name": "Captain Howler, Sea Scourge",
    "strategies": [
@@ -4783,6 +5011,82 @@
    ],
    "derived": [
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "19edde54-153f-46b8-8a8d-a20fdef0667f",
+   "name": "Captain James T. Kirk",
+   "strategies": [
+    "blink-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "488ff0d9-a74c-4ba9-9c10-3aa88230c2bd",
+   "name": "Captain Janeway, Endgame",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "04624f75-5981-4607-aa8f-706554f826e1",
+   "name": "Captain Jean-Luc Picard",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff",
+    "tutor-chain",
+    "spellslinger"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff",
+    "tutor-chain",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "85df3564-5134-4dc2-9021-40ec84ee6d08",
+   "name": "Captain Jonathan Archer",
+   "strategies": [
+    "untap-loop",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "tribal-payoff"
+   ]
+  },
+  {
+   "id": "d77d1895-ce02-4302-87c9-649e852fd0ea",
+   "name": "Captain Kathryn Janeway",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff"
    ]
   },
   {
@@ -4827,6 +5131,18 @@
    ],
    "derived": [
     "stat-payoff"
+   ]
+  },
+  {
+   "id": "9a71aa6c-2d5f-468d-b588-252fae37ccbb",
+   "name": "Captain Michael Burnham",
+   "strategies": [
+    "counters",
+    "landfall"
+   ],
+   "derived": [
+    "counters",
+    "landfall"
    ]
   },
   {
@@ -5148,6 +5464,20 @@
    ]
   },
   {
+   "id": "029f91b8-f5da-4ebb-835d-b6e42cffceaa",
+   "name": "Chani, Blade of Sietch Tabr",
+   "strategies": [
+    "counters",
+    "team-quality",
+    "landfall"
+   ],
+   "derived": [
+    "counters",
+    "team-quality",
+    "landfall"
+   ]
+  },
+  {
    "id": "161ff063-b784-43c7-b608-f78be3daa5b2",
    "name": "Chase Stein, Runaway",
    "strategies": [
@@ -5172,6 +5502,18 @@
    ]
   },
   {
+   "id": "058a5b8b-08bc-4021-8a8b-8e149941e775",
+   "name": "Chekov and McCoy",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "50863075-a30b-4238-8e31-5af32a39d886",
    "name": "Chevill, Bane of Monsters",
    "strategies": [
@@ -5181,6 +5523,56 @@
    "derived": [
     "counters",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "02583549-b618-4d41-9f46-209a99e30cd7",
+   "name": "Chief Kyle, Transporter Tech",
+   "strategies": [
+    "etb-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "etb-payoff",
+    "landfall"
+   ]
+  },
+  {
+   "id": "6b4544d8-0579-4621-8660-4adb3b2a90be",
+   "name": "Chief Magistrate of Mercadia",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "c98d476a-2646-4171-bab7-4a4624fce917",
+   "name": "Chief Miles O'Brien",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "07f9c121-8a12-4f28-ae89-ec71f073b9ba",
+   "name": "Chief Montgomery Scott",
+   "strategies": [
+    "untap-loop",
+    "counters"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters"
    ]
   },
   {
@@ -5197,6 +5589,18 @@
     "etb-payoff",
     "counters",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "f6552921-f949-4f3c-b75d-718c106d712b",
+   "name": "Chira, All In",
+   "strategies": [
+    "sacrifice-supply",
+    "counters"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "counters"
    ]
   },
   {
@@ -5235,6 +5639,16 @@
    "derived": [
     "counters",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "330e8a18-d224-4416-b59d-02b749c3a674",
+   "name": "Christine Chapel, Combat Medic",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -5424,6 +5838,20 @@
    ]
   },
   {
+   "id": "b80879d3-5abd-47e5-8b8c-61db120854e4",
+   "name": "Cleveland Booker, Empath",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "landfall"
+   ]
+  },
+  {
    "id": "ceba3d03-be5a-4dd7-b829-7db216a0f44e",
    "name": "Clive, Ifrit's Dominant // Ifrit, Warden of Inferno",
    "strategies": [
@@ -5502,6 +5930,30 @@
    "derived": [
     "tribal-payoff",
     "recursion-loop",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "9a52cb6b-b0d8-4649-b65a-5f9a9d2a7eb2",
+   "name": "Cmdr. Troi, Outgoing Empath",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "a17e414c-8de0-47fd-bcbc-540c7fec7642",
+   "name": "Codie, Ravenous Codex",
+   "strategies": [
+    "untap-loop",
+    "spellslinger"
+   ],
+   "derived": [
+    "untap-loop",
     "spellslinger"
    ]
   },
@@ -5596,6 +6048,16 @@
    ]
   },
   {
+   "id": "4f8a70cb-2487-4e6d-9a3f-c6c5313b8e82",
+   "name": "Commander Raffi Musiker",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
+   ]
+  },
+  {
    "id": "a3fdb633-7fe9-4e72-a3a3-aa17b6f17864",
    "name": "Commander Sofia Daguerre",
    "strategies": [
@@ -5603,6 +6065,28 @@
    ],
    "derived": [
     "sacrifice-supply"
+   ]
+  },
+  {
+   "id": "60644afe-9645-45a1-9eac-70f327daa6a7",
+   "name": "Commander Spock",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "cef73cb5-88c2-43cd-8648-1baca085b8a4",
+   "name": "Commander William Riker",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
    ]
   },
   {
@@ -5639,6 +6123,18 @@
     "etb-payoff",
     "counters",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "74b58f31-7634-4b51-a900-6fbfccfb3cd2",
+   "name": "Constable Odo",
+   "strategies": [
+    "sacrifice-supply",
+    "counters"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "counters"
    ]
   },
   {
@@ -5804,6 +6300,16 @@
    ]
   },
   {
+   "id": "5b8e8ef2-2f04-4485-ae12-08f52dac81a2",
+   "name": "Culber and Stamets, Star-Crossed",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "1cf40a30-5b42-4dce-ae4f-699bc879e180",
    "name": "Cult of Skaro",
    "strategies": [
@@ -5846,6 +6352,18 @@
    ]
   },
   {
+   "id": "035bee4c-6f79-4123-9b6c-feba190052e8",
+   "name": "Curzon Dax, Bound by Blood",
+   "strategies": [
+    "death-payoff",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "death-payoff",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "5a2fa420-c27f-4c14-b285-e0bb2828e053",
    "name": "Cyan, Vengeful Samurai",
    "strategies": [
@@ -5868,6 +6386,28 @@
    ]
   },
   {
+   "id": "6bb42689-b169-43cb-b787-f0e348063cd6",
+   "name": "D'Vana Tendi, Optimistic Ensign",
+   "strategies": [
+    "untap-loop",
+    "recursion-loop"
+   ],
+   "derived": [
+    "untap-loop",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "3b21abb0-9a58-4e62-9650-4b04ce2bfb12",
+   "name": "Dack Fayden, Helping Hand",
+   "strategies": [
+    "etb-payoff"
+   ],
+   "derived": [
+    "etb-payoff"
+   ]
+  },
+  {
    "id": "9924c189-3c82-431a-b570-7805b2a406f0",
    "name": "Dáin Ironfoot",
    "strategies": [
@@ -5877,6 +6417,22 @@
    "derived": [
     "sacrifice-supply",
     "team-quality"
+   ]
+  },
+  {
+   "id": "7cecf129-3df9-4ebf-b194-28d1b34faaab",
+   "name": "Dal R'El, Augment Orphan",
+   "strategies": [
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff",
+    "landfall"
    ]
   },
   {
@@ -5912,6 +6468,16 @@
    ]
   },
   {
+   "id": "2e44a02f-af94-4696-b979-cdf68285c87a",
+   "name": "Daniels, Temporal Agent",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "971b30a8-4ab4-4e96-9d50-597da4d52994",
    "name": "Danitha, New Benalia's Light",
    "strategies": [
@@ -5919,6 +6485,30 @@
    ],
    "derived": [
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "4b5c7f11-75f2-4bad-86cd-f0232861f569",
+   "name": "Danitha, Spear of Agony",
+   "strategies": [
+    "counters",
+    "spellslinger"
+   ],
+   "derived": [
+    "counters",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "f7b754d3-9863-420d-895d-00e70b8b078a",
+   "name": "Danitha, Sword of Hope",
+   "strategies": [
+    "draw-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "draw-payoff",
+    "spellslinger"
    ]
   },
   {
@@ -6018,6 +6608,68 @@
    ]
   },
   {
+   "id": "93bfb762-e69e-4d8e-a5b7-e13dd12cd42a",
+   "name": "Data, Exploring Humanity",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "010630c6-5d7b-43e0-90a9-3e3cef9a4e6b",
+   "name": "Data, New Life",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "25ecd09e-d8bf-4929-96e2-e5132ea4f718",
+   "name": "Data, Professor of Humanities",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "8de259a9-99d0-4f07-8dbc-f065e3af352b",
+   "name": "Dathon, His Heart Open",
+   "strategies": [
+    "draw-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "draw-payoff",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "15885e58-76a9-49fa-ae67-a0482aacd81c",
+   "name": "David and Carol Marcus, Creators",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
+   ]
+  },
+  {
    "id": "25c0bbc8-b0c3-4166-967f-e8b096487a6c",
    "name": "Davros, Dalek Creator",
    "strategies": [
@@ -6031,6 +6683,18 @@
     "etb-payoff",
     "recursion-loop",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "e4aca279-b144-4517-acef-d925f4f552e2",
+   "name": "Davvol, Evincar of Rath",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff"
    ]
   },
   {
@@ -6191,6 +6855,18 @@
    "derived": [
     "blink-loop",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "0f8de7f0-c61d-415d-b4db-4959374343da",
+   "name": "Denzilore Fatehold",
+   "strategies": [
+    "counters",
+    "recursion-loop"
+   ],
+   "derived": [
+    "counters",
+    "recursion-loop"
    ]
   },
   {
@@ -6692,6 +7368,20 @@
    ]
   },
   {
+   "id": "5fe6f4ae-3fb1-4df6-8760-88c8666068df",
+   "name": "Dr. Beverly Crusher",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
+   ]
+  },
+  {
    "id": "fb68c1ae-a129-4c17-81fa-be5da2c32ec5",
    "name": "Dr. Eggman",
    "strategies": [
@@ -6703,6 +7393,32 @@
     "tribal-payoff",
     "recursion-loop",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "046c4052-4c3c-4207-b44e-e9a98a8c017f",
+   "name": "Dr. Joseph M'Benga",
+   "strategies": [
+    "counters",
+    "team-quality"
+   ],
+   "derived": [
+    "counters",
+    "team-quality"
+   ]
+  },
+  {
+   "id": "0157faee-f307-43c0-b308-bbf36ce02e32",
+   "name": "Dr. Leonard \"Bones\" McCoy",
+   "strategies": [
+    "etb-payoff",
+    "tribal-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "etb-payoff",
+    "tribal-payoff",
+    "recursion-loop"
    ]
   },
   {
@@ -6721,6 +7437,26 @@
     "recursion-loop",
     "draw-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "df8a0737-5841-4c17-b567-e9296541c3c9",
+   "name": "Dr. McCoy, Surly Surgeon",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
+   "id": "686d8449-e132-4478-b4f5-f5cadc8971c8",
+   "name": "Dr. Pulaski, Cynical Clinician",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
    ]
   },
   {
@@ -6954,6 +7690,20 @@
    ]
   },
   {
+   "id": "ab23a9e4-2d62-4b01-9d52-593de40811b0",
+   "name": "Dyfed, the Guiding Hand",
+   "strategies": [
+    "untap-loop",
+    "sacrifice-supply",
+    "tutor-chain"
+   ],
+   "derived": [
+    "untap-loop",
+    "sacrifice-supply",
+    "tutor-chain"
+   ]
+  },
+  {
    "id": "a968524a-3d2d-4c0c-8f66-bfbfb9ff3c36",
    "name": "Dynaheir, Invoker Adept",
    "strategies": [
@@ -7046,6 +7796,24 @@
    ]
   },
   {
+   "id": "cab2bc93-f38b-4301-ac42-05765615586b",
+   "name": "Edgar, Ancient Bloodlord",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff",
+    "counters",
+    "team-quality",
+    "recursion-loop"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff",
+    "counters",
+    "team-quality",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "96cb97ca-4ce0-4d33-86fb-4db4ce1956be",
    "name": "Edgar, Charmed Groom // Edgar Markov's Coffin",
    "strategies": [
@@ -7079,6 +7847,16 @@
    ],
    "derived": [
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "1917bda6-c0e1-4c80-8009-74c28cf6b8e9",
+   "name": "Edgar, Moonlit Sovereign",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -7139,6 +7917,20 @@
    ],
    "derived": [
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "e298a2a4-0e04-4af9-8638-7c01668d97d0",
+   "name": "Ekthi, Contaminator Priest",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff"
    ]
   },
   {
@@ -7602,6 +8394,18 @@
    ]
   },
   {
+   "id": "4421ab7d-6d9b-4edd-b5a0-53a8ed84da6f",
+   "name": "Emrakul, the Exigent Doom",
+   "strategies": [
+    "untap-loop",
+    "recursion-loop"
+   ],
+   "derived": [
+    "untap-loop",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "4e7a8817-1a66-45c3-ade9-eac79b40b89f",
    "name": "Emrakul, the Promised End",
    "strategies": [
@@ -7666,6 +8470,32 @@
    ],
    "derived": [
     "etb-payoff",
+    "counters"
+   ]
+  },
+  {
+   "id": "d9bc0f83-c522-44c9-baa6-fffdeb02a0f5",
+   "name": "Ensign Harry Kim, Operations",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "947729a8-f8b0-4e08-9a87-6602af0e3c0a",
+   "name": "Enterprise NX-01",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
     "counters"
    ]
   },
@@ -8500,6 +9330,16 @@
    ]
   },
   {
+   "id": "17e7212e-69d8-4014-af98-447baed2cae7",
+   "name": "Fblthp, Impossibly Lost",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "ba5a7ac0-b625-42e9-af05-2680a01a95ed",
    "name": "Fblthp, the Lost",
    "strategies": [
@@ -8615,6 +9455,20 @@
    ],
    "derived": [
     "counters"
+   ]
+  },
+  {
+   "id": "724bcd6b-4deb-49c0-aa0e-1245bb40dd56",
+   "name": "Feroz, Ulgrotha's Warden",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
    ]
   },
   {
@@ -8842,6 +9696,26 @@
    ]
   },
   {
+   "id": "e0a9a7a2-c996-4e3e-817d-9283be690c39",
+   "name": "Fleet Captain Christopher Pike",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
+   ]
+  },
+  {
+   "id": "e8a9dddd-4527-46cd-8b7e-4f83c5b51e48",
+   "name": "Flitwing, Lyev Detective",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
+   ]
+  },
+  {
    "id": "a8966245-501c-47e4-8ce0-849dcb532eb2",
    "name": "Flopsie, Bumi's Buddy",
    "strategies": [
@@ -9016,6 +9890,16 @@
    ]
   },
   {
+   "id": "6349eecb-dabd-4dcb-a8fb-c8ee66f61461",
+   "name": "Gabriel Lorca, Mirror Menace",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "42d7ec93-0943-43e2-9b65-b7edc3349410",
    "name": "Gadrak, the Crown-Scourge",
    "strategies": [
@@ -9139,6 +10023,30 @@
     "tribal-payoff",
     "recursion-loop",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "87f39199-3e4b-44fa-8406-62019eb43c10",
+   "name": "Gallia, the Merrymaker",
+   "strategies": [
+    "untap-loop",
+    "counters",
+    "team-quality"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters",
+    "team-quality"
+   ]
+  },
+  {
+   "id": "58285b70-0d13-4723-b5a4-91fb6f9ccf03",
+   "name": "Gallia, Tragic Host",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
    ]
   },
   {
@@ -9398,6 +10306,24 @@
    ]
   },
   {
+   "id": "72217c2e-4f6b-41da-8de1-bb6892d3c452",
+   "name": "General Chang, Cold Warrior",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff",
+    "counters",
+    "tribal-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff",
+    "counters",
+    "tribal-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "64c15098-f893-44f2-bf7f-162db8ab80e9",
    "name": "General Ferrous Rokiric",
    "strategies": [
@@ -9520,6 +10446,26 @@
    ]
   },
   {
+   "id": "adbef171-3640-4f77-8c92-b50c109ca303",
+   "name": "Geordi La Forge, Innovator",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "31932df4-0be8-45c4-8b22-84119d9c20ba",
+   "name": "Georgiou, Terran Emperor",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "a62e6cf4-1adb-4c28-b24b-91287bb23e96",
    "name": "Geralf, the Fleshwright",
    "strategies": [
@@ -9620,6 +10566,28 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff",
+    "stat-payoff"
+   ]
+  },
+  {
+   "id": "0d496c6e-8f7b-420f-9197-dacd2feb528f",
+   "name": "Ghalta the Immovable",
+   "strategies": [
+    "stat-payoff"
+   ],
+   "derived": [
+    "stat-payoff"
+   ]
+  },
+  {
+   "id": "8e5ea773-a60b-4502-9db5-ce93fa61cc89",
+   "name": "Ghalta the Unstoppable",
+   "strategies": [
+    "team-quality",
+    "stat-payoff"
+   ],
+   "derived": [
+    "team-quality",
     "stat-payoff"
    ]
   },
@@ -9774,6 +10742,20 @@
    ]
   },
   {
+   "id": "7afa530f-ea51-4bee-af3b-59b83ea5cb25",
+   "name": "Gideon the Oathless",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "4bda947d-493f-47a0-b0d2-516a6ef6b2c0",
    "name": "Gilanra, Caller of Wirewood",
    "strategies": [
@@ -9863,6 +10845,20 @@
     "death-payoff",
     "counters",
     "team-quality"
+   ]
+  },
+  {
+   "id": "5ea93956-085d-409b-bd95-dd669fa69eeb",
+   "name": "Ginger, Queen of Sweets",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
    ]
   },
   {
@@ -9979,6 +10975,16 @@
    "derived": [
     "untap-loop",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "94d9a596-96b3-4fd6-b3f9-62920929c668",
+   "name": "Glava, Five-Advents Mage",
+   "strategies": [
+    "spellslinger"
+   ],
+   "derived": [
+    "spellslinger"
    ]
   },
   {
@@ -10456,6 +11462,28 @@
    ]
   },
   {
+   "id": "40616029-e1a8-4e7c-bc7b-e381779c57cc",
+   "name": "Gowron, Eager for Battle",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff",
+    "counters",
+    "team-quality",
+    "tribal-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff",
+    "counters",
+    "team-quality",
+    "tribal-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "aebfdcc0-c5b9-4737-8498-764a5021b087",
    "name": "Graaz, Unstoppable Juggernaut",
    "strategies": [
@@ -10474,6 +11502,18 @@
    ],
    "derived": [
     "sacrifice-supply",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "56277f60-67b0-41fa-a363-c64e2d794d01",
+   "name": "Grakk the Pacifist",
+   "strategies": [
+    "draw-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "draw-payoff",
     "spellslinger"
    ]
   },
@@ -10506,6 +11546,32 @@
    ]
   },
   {
+   "id": "654ce8c5-b329-4046-9728-7fa276bc8695",
+   "name": "Grand Nagus Zek",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff"
+   ]
+  },
+  {
+   "id": "2d29c40a-4e13-4d99-bb5a-e991e385b8c2",
+   "name": "Grandmother Goby",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "spellslinger"
+   ]
+  },
+  {
    "id": "4f92804f-a231-4406-9a16-f4e102517b06",
    "name": "Grandmother Sengir",
    "strategies": [
@@ -10525,6 +11591,22 @@
    "derived": [
     "team-quality",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "34a39862-c18b-4c1b-8920-207627c40934",
+   "name": "Gray and Adira, Forever Joined",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality"
    ]
   },
   {
@@ -10616,6 +11698,20 @@
    ]
   },
   {
+   "id": "20b90808-0279-46eb-ae51-6990ac679a83",
+   "name": "Greensleeves",
+   "strategies": [
+    "sacrifice-supply",
+    "team-quality",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "team-quality",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "2ac2d483-2d2a-4912-8db4-04a5a2080831",
    "name": "Greensleeves, Maro-Sorcerer",
    "strategies": [
@@ -10703,6 +11799,20 @@
    ],
    "derived": [
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "d8366080-dd0c-40cf-84e9-f628dfe8f45c",
+   "name": "Grilka, Widowed Warrior",
+   "strategies": [
+    "untap-loop",
+    "sacrifice-supply",
+    "team-quality"
+   ],
+   "derived": [
+    "untap-loop",
+    "sacrifice-supply",
+    "team-quality"
    ]
   },
   {
@@ -10830,6 +11940,22 @@
    ]
   },
   {
+   "id": "3f5db55a-8bae-4e97-86bd-f2a2dacf07a4",
+   "name": "Grizzlegom, Hurloon Hero",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "53029460-50a0-4934-8fa9-0271517cd5d0",
    "name": "Grolnok, the Omnivore",
    "strategies": [
@@ -10888,6 +12014,20 @@
    ]
   },
   {
+   "id": "b93915ac-744b-4b59-8f16-ae68d6d898c6",
+   "name": "Guinan, Ancient Advisor",
+   "strategies": [
+    "untap-loop",
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "4dcd7b78-ce5a-43eb-a16d-3b9ea411795d",
    "name": "Guru Pathik",
    "strategies": [
@@ -10896,6 +12036,18 @@
    ],
    "derived": [
     "counters",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "a0a8c04e-3ce7-4945-a6af-7e40a990c82c",
+   "name": "Gustha Ebbasdotter",
+   "strategies": [
+    "draw-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "draw-payoff",
     "spellslinger"
    ]
   },
@@ -10994,6 +12146,18 @@
    ]
   },
   {
+   "id": "852c38fe-8bfa-420b-b961-7b91af9b38d1",
+   "name": "Gwyndala, the Progeny",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply"
+   ]
+  },
+  {
    "id": "e7dfe47f-41fc-4071-9ad3-96cd8d9be52e",
    "name": "Gylwain, Casting Director",
    "strategies": [
@@ -11049,6 +12213,22 @@
    "derived": [
     "untap-loop",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "eaa47a9b-79ad-4f42-a98b-dcf76138207c",
+   "name": "H.M.S. Bounty, Unlikely Timeship",
+   "strategies": [
+    "tribal-payoff",
+    "tutor-chain",
+    "extra-turns",
+    "draw-payoff"
+   ],
+   "derived": [
+    "tribal-payoff",
+    "tutor-chain",
+    "extra-turns",
+    "draw-payoff"
    ]
   },
   {
@@ -11285,6 +12465,28 @@
     "death-payoff",
     "tribal-payoff",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "6894345f-52a6-46e4-b278-0783087daee1",
+   "name": "Hapatra, the Desert Fang",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
+   "id": "ac0f161a-e5ec-4a95-9f37-305bdf1ac900",
+   "name": "Hapatra, the Desert Frost",
+   "strategies": [
+    "untap-loop",
+    "counters"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters"
    ]
   },
   {
@@ -11720,6 +12922,20 @@
    ]
   },
   {
+   "id": "83d8e98d-ab97-40b1-820a-2d193a5ed261",
+   "name": "Hemmer, Fixing What Is Broken",
+   "strategies": [
+    "team-quality",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "0c0845c3-f4b5-444e-8f42-da0c7dbf2841",
    "name": "Henrika Domnathi // Henrika, Infernal Seer",
    "strategies": [
@@ -11956,6 +13172,32 @@
    ]
   },
   {
+   "id": "b572be16-ad13-4f9f-bcf6-085f81e5292c",
+   "name": "Hologram Janeway",
+   "strategies": [
+    "counters",
+    "stat-payoff"
+   ],
+   "derived": [
+    "counters",
+    "stat-payoff"
+   ]
+  },
+  {
+   "id": "a13aa603-8709-43aa-b69a-ee74de79561f",
+   "name": "Homer, the Hermit",
+   "strategies": [
+    "tribal-payoff",
+    "recursion-loop",
+    "landfall"
+   ],
+   "derived": [
+    "tribal-payoff",
+    "recursion-loop",
+    "landfall"
+   ]
+  },
+  {
    "id": "fa023c32-2cec-416c-90b7-07b7a19c82d4",
    "name": "Homura, Human Ascendant // Homura's Essence",
    "strategies": [
@@ -11997,6 +13239,16 @@
    "derived": [
     "tribal-payoff",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "39426cd1-8c0d-4ec6-8747-f0693080f8f2",
+   "name": "Hoshi Sato, Exolinguist",
+   "strategies": [
+    "tribal-payoff"
+   ],
+   "derived": [
+    "tribal-payoff"
    ]
   },
   {
@@ -12184,6 +13436,18 @@
    ],
    "derived": [
     "counters",
+    "tribal-payoff"
+   ]
+  },
+  {
+   "id": "373e2b58-ccf0-444b-aeb2-0b6e8d4e80e7",
+   "name": "I.K.S. Negh'Var, Imperial Flagship",
+   "strategies": [
+    "team-quality",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "team-quality",
     "tribal-payoff"
    ]
   },
@@ -12517,6 +13781,20 @@
    ],
    "derived": [
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "bda098cb-31ec-41a1-a9d7-122877cc69d2",
+   "name": "Ingris Stingerquill",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality"
    ]
   },
   {
@@ -12916,6 +14194,18 @@
    ]
   },
   {
+   "id": "5e277de5-793a-4364-923a-a55b53c0fa85",
+   "name": "Istvan, Butcher of Eln",
+   "strategies": [
+    "death-payoff",
+    "counters"
+   ],
+   "derived": [
+    "death-payoff",
+    "counters"
+   ]
+  },
+  {
    "id": "b34823a3-7bee-4e71-a3df-9b533c8ddf15",
    "name": "Isu the Abominable",
    "strategies": [
@@ -13042,6 +14332,28 @@
    ]
   },
   {
+   "id": "723959e1-8356-4fdb-99e2-818df317dc72",
+   "name": "Jabs, Mistress of Mockery",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "3321c134-bf5b-4f63-8035-fca0bbdfa86b",
+   "name": "Jace, Multiverse Architect",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "594f6881-c059-46f8-aa4e-7151d502de73",
    "name": "Jace, Vryn's Prodigy // Jace, Telepath Unbound",
    "strategies": [
@@ -13162,6 +14474,16 @@
    ]
   },
   {
+   "id": "67601646-f906-4824-9269-3cf89766d25f",
+   "name": "Jadzia Dax, Living Legacy",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "0aeeb0d7-15a3-4722-ad67-8fc7fe89220d",
    "name": "Jaheira, Friend of the Forest",
    "strategies": [
@@ -13169,6 +14491,18 @@
    ],
    "derived": [
     "untap-loop"
+   ]
+  },
+  {
+   "id": "f0c1c97f-b8e1-49ec-b369-3d2694c33f29",
+   "name": "Jake Sisko, War Correspondent",
+   "strategies": [
+    "sacrifice-supply",
+    "landfall"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "landfall"
    ]
   },
   {
@@ -13229,6 +14563,34 @@
     "etb-payoff",
     "death-payoff",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "8c05de43-6f9e-46c1-bc01-551a7fc570d0",
+   "name": "Jandor, Fortuned Traveler",
+   "strategies": [
+    "sacrifice-supply",
+    "tribal-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "tribal-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "2130193c-3518-4a7d-9cb3-ea65aec845b4",
+   "name": "Janice Rand, Essential Aide",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
    ]
   },
   {
@@ -13373,6 +14735,28 @@
    "derived": [
     "untap-loop",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "b95a6001-2773-43c1-a5ad-a37ef7c9f054",
+   "name": "Jean-Luc Picard, Luminary",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "3855cb66-2e29-4d4b-a752-214843b647ff",
+   "name": "Jean-Luc, Mon Capitaine",
+   "strategies": [
+    "tribal-payoff"
+   ],
+   "derived": [
+    "tribal-payoff"
    ]
   },
   {
@@ -13602,6 +14986,20 @@
    ]
   },
   {
+   "id": "492ba01e-c0fa-414c-95fd-df5b59212d2a",
+   "name": "Jett Reno, Problem Solver",
+   "strategies": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "ad3f4ec9-9905-421b-98ed-78bb6fc9b450",
    "name": "Jhoira of the Ghitu",
    "strategies": [
@@ -13633,6 +15031,30 @@
    "derived": [
     "draw-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "fa8b3557-b35a-4a68-ab85-cf09683f3bc5",
+   "name": "Jiang Yanggu, Alone",
+   "strategies": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "4ba661d7-1cb8-4fec-bfaa-5f2797235fcf",
+   "name": "Jiang Yanggu, Never Alone",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
    ]
   },
   {
@@ -13924,6 +15346,22 @@
    ]
   },
   {
+   "id": "11db8545-eca6-43f5-b9e8-f302acef53a5",
+   "name": "Joven and Chandler",
+   "strategies": [
+    "untap-loop",
+    "counters",
+    "team-quality",
+    "recursion-loop"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters",
+    "team-quality",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "1a846ad6-15c9-4bf9-9127-612018a557b9",
    "name": "Judge Magister Gabranth",
    "strategies": [
@@ -13972,6 +15410,20 @@
    ]
   },
   {
+   "id": "bbc8c2b4-9949-416f-a722-b1645eff64d7",
+   "name": "Julian Bashir, Frontier Doctor",
+   "strategies": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "1779869a-5e54-4ab5-86b8-d4d20e2e1ba4",
    "name": "June, Bounty Hunter",
    "strategies": [
@@ -13997,6 +15449,20 @@
     "etb-payoff",
     "tribal-payoff",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "4dc4c8a3-17d6-4c2d-bcbf-9cebf261eda6",
+   "name": "Jurati, Cordial Queen",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff"
    ]
   },
   {
@@ -14340,6 +15806,16 @@
    ]
   },
   {
+   "id": "1ce8bc83-3cda-4ac5-ad9a-2a2a327c5193",
+   "name": "Kang, Suspicious Captain",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "b43350a8-fc4d-41ed-becd-f0277512bb5f",
    "name": "Kang, Temporal Tyrant",
    "strategies": [
@@ -14433,6 +15909,16 @@
    ],
    "derived": [
     "counters"
+   ]
+  },
+  {
+   "id": "20b90a18-ff62-4995-b0d6-fbef44dca357",
+   "name": "Karn, Gilded Guardian",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
    ]
   },
   {
@@ -14932,6 +16418,18 @@
    ]
   },
   {
+   "id": "714dcaf0-442b-4849-917a-7e6af2ea0210",
+   "name": "Kes, Evolving Telepath",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "e665acb1-a839-46c6-b5ae-ad189213bee4",
    "name": "Keskit, the Flesh Sculptor",
    "strategies": [
@@ -14993,6 +16491,20 @@
     "draw-payoff"
    ],
    "derived": [
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "d2a86d0c-a4fe-434c-a45c-812cdec9169f",
+   "name": "Khan, Vengeful Heart",
+   "strategies": [
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "death-payoff",
     "recursion-loop",
     "draw-payoff"
    ]
@@ -15272,6 +16784,34 @@
    ]
   },
   {
+   "id": "02b41d0e-82e7-4307-8cc4-8175ff78ea1f",
+   "name": "Kiora of Fire and Ashes",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "e70bb7f8-8098-49c5-929c-68f63cd821c5",
+   "name": "Kiora of Salt and Sand",
+   "strategies": [
+    "untap-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality"
+   ],
+   "derived": [
+    "untap-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality"
+   ]
+  },
+  {
    "id": "95df54e2-0196-4e54-8144-de5982ce07f5",
    "name": "Kiora, Sovereign of the Deep",
    "strategies": [
@@ -15293,6 +16833,38 @@
    "derived": [
     "recursion-loop",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "ff9f5bbb-43c4-481e-9bd7-db9f246355ae",
+   "name": "Kira Nerys, Firebrand",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "e85ad29a-ebd6-4f81-af99-556deaedbfe0",
+   "name": "Kirk, Commanding Officer",
+   "strategies": [
+    "stat-payoff"
+   ],
+   "derived": [
+    "stat-payoff"
+   ]
+  },
+  {
+   "id": "6a70e571-6932-45d8-9f14-ede4a561cc49",
+   "name": "Kirk, Enterprising Captain",
+   "strategies": [
+    "stat-payoff"
+   ],
+   "derived": [
+    "stat-payoff"
    ]
   },
   {
@@ -15504,6 +17076,18 @@
    ]
   },
   {
+   "id": "01b7ced9-5dcb-45ce-bcda-ffdc1afefb2a",
+   "name": "Koloth, Tribble Hunter",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
    "id": "490ac985-79b5-438d-a2e7-f47683b29683",
    "name": "Kolvori, God of Kinship // The Ringhart Crest",
    "strategies": [
@@ -15553,6 +17137,22 @@
    ],
    "derived": [
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "fc8d8c51-428c-4b2f-965d-c43ec94997c3",
+   "name": "Kor, Cause of Vengeance",
+   "strategies": [
+    "death-payoff",
+    "tribal-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "death-payoff",
+    "tribal-payoff",
+    "recursion-loop",
+    "draw-payoff"
    ]
   },
   {
@@ -15613,6 +17213,32 @@
    ],
    "derived": [
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "567aeb60-a441-41b1-98f4-54510d299317",
+   "name": "Koth of the Homestead",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "landfall"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "landfall"
+   ]
+  },
+  {
+   "id": "3b17da84-ae4d-4fc1-a327-85e54e6156c6",
+   "name": "Koth, the Geomancer",
+   "strategies": [
+    "landfall"
+   ],
+   "derived": [
+    "landfall"
    ]
   },
   {
@@ -15948,6 +17574,16 @@
    ]
   },
   {
+   "id": "61cef71a-d38b-4b6f-8401-aa4fc861bf52",
+   "name": "Kruge, Genesis Seeker",
+   "strategies": [
+    "tribal-payoff"
+   ],
+   "derived": [
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "77212081-0b49-4d92-9c5a-1f21e6907fce",
    "name": "Krydle of Baldur's Gate",
    "strategies": [
@@ -16022,6 +17658,28 @@
    ]
   },
   {
+   "id": "2a078705-4afe-4887-94cc-f12f4690fb01",
+   "name": "Kurn, Son of Mogh",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "ce70f16c-ea45-4f1d-aafb-34a5d05d31e7",
+   "name": "Kuroki, Thief of Talents",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "3233af43-7826-4895-b67e-03c6102c2cd5",
    "name": "Kutzil, Malamet Exemplar",
    "strategies": [
@@ -16051,6 +17709,20 @@
    ],
    "derived": [
     "team-quality"
+   ]
+  },
+  {
+   "id": "07a28621-e617-46b0-af3e-2efb03b5056a",
+   "name": "Kwia Vigorbloom",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
    ]
   },
   {
@@ -16167,6 +17839,60 @@
     "untap-loop",
     "team-quality",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "ea684e78-483c-4b89-b184-b2aeede83cc7",
+   "name": "L'Rell, Fierce Visionary",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "338619f2-bb33-4988-bafe-7460f86acef8",
+   "name": "La Forge, Perceptive Engineer",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
+   ]
+  },
+  {
+   "id": "d5e2ca35-053e-4155-97e7-73f75ae87d52",
+   "name": "La Forge, Thoughtful as Ever",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "counters"
+   ]
+  },
+  {
+   "id": "ed3b80eb-8915-4428-89b8-90f4278f2733",
+   "name": "La'An Noonien-Singh, Security",
+   "strategies": [
+    "stat-payoff"
+   ],
+   "derived": [
+    "stat-payoff"
    ]
   },
   {
@@ -16714,6 +18440,40 @@
    ]
   },
   {
+   "id": "ebe988c1-96e0-4a99-86b5-d948837545de",
+   "name": "Lieutenant Commander Data",
+   "strategies": [
+    "counters",
+    "draw-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "565cfa73-8c6b-4296-bcb8-388de8c960ff",
+   "name": "Lieutenant Hikaru Sulu",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
+   ]
+  },
+  {
+   "id": "d55f0074-2772-48b1-8d60-ca2da52d4c9d",
+   "name": "Lieutenant Nyota Uhura",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
+   ]
+  },
+  {
    "id": "1718a442-b878-4690-b608-a013de3d79fc",
    "name": "Light-Paws, Emperor's Voice",
    "strategies": [
@@ -16731,6 +18491,40 @@
    ],
    "derived": [
     "spellslinger"
+   ]
+  },
+  {
+   "id": "22c2e66d-a2a1-46db-a70a-dff5ad5d6c14",
+   "name": "Liliana the Faultless",
+   "strategies": [
+    "untap-loop",
+    "blink-loop",
+    "etb-payoff",
+    "team-quality",
+    "recursion-loop"
+   ],
+   "derived": [
+    "untap-loop",
+    "blink-loop",
+    "etb-payoff",
+    "team-quality",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "5eb4403f-f199-4f75-a7c6-e76783f9b07d",
+   "name": "Liliana the Repentant",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "recursion-loop"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "recursion-loop"
    ]
   },
   {
@@ -17010,6 +18804,18 @@
    ]
   },
   {
+   "id": "d0cff43a-2a22-4e05-9f71-983cb297989f",
+   "name": "Locutus of Borg",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
    "id": "9c78778a-6335-4949-8ade-11d0f085cb2b",
    "name": "Loki Laufeyson",
    "strategies": [
@@ -17130,6 +18936,30 @@
   {
    "id": "f6476884-f73f-465f-8e7f-ea312a5b306d",
    "name": "Loot, Exuberant Explorer",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
+   ]
+  },
+  {
+   "id": "e0142e7d-7b0b-4290-a56c-5fa950fdccf8",
+   "name": "Loot, the Anomaly",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "a99ce9db-9b7d-45a0-bee7-0875fc62ca48",
+   "name": "Loot, the Nexus",
    "strategies": [
     "untap-loop"
    ],
@@ -17276,6 +19106,18 @@
    ]
   },
   {
+   "id": "ee712451-01de-4486-9048-fafb5aa5a584",
+   "name": "Lore, Positronic Provocateur",
+   "strategies": [
+    "team-quality",
+    "recursion-loop"
+   ],
+   "derived": [
+    "team-quality",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "61a41cf1-60cc-45ba-aa98-493c14e87d9d",
    "name": "Lorehold, the Historian",
    "strategies": [
@@ -17331,6 +19173,26 @@
    "derived": [
     "tribal-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "51a2671b-677e-434c-9f1a-d768fe1190c9",
+   "name": "Lt. Arex, Ever-Adapting",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "cb3b4cfe-fd8d-4a26-905e-8ccd30f033a3",
+   "name": "Lt. Cmdr. Geordi La Forge",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -17472,6 +19334,20 @@
    ]
   },
   {
+   "id": "e56472ec-6ae8-48b2-a4ce-0ed154161c06",
+   "name": "Lwaxana Troi, Charming Guest",
+   "strategies": [
+    "untap-loop",
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "blink-loop",
+    "etb-payoff"
+   ]
+  },
+  {
    "id": "0315f5e7-2867-428e-8e43-66dda0db57a0",
    "name": "Lydia Frye",
    "strategies": [
@@ -17488,6 +19364,18 @@
   {
    "id": "b7fb0141-4fbd-4269-a2e9-92f75ec95271",
    "name": "Lyla, Holographic Assistant",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "82321fa9-7a95-4c9d-988e-2140eaf1a083",
+   "name": "Lyna, Veil of Vengeance",
    "strategies": [
     "counters",
     "draw-payoff"
@@ -17521,6 +19409,32 @@
    "derived": [
     "team-quality",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "0fca3328-484f-4050-925e-91840710b5d6",
+   "name": "Lyra, Archangel of Dawn",
+   "strategies": [
+    "counters",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "counters",
+    "tribal-payoff"
+   ]
+  },
+  {
+   "id": "d9060fff-0b65-4b3d-930d-6e36315b802c",
+   "name": "Lyra, Tolarian Archangel",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
    ]
   },
   {
@@ -17570,6 +19484,20 @@
    ]
   },
   {
+   "id": "a33f6ec8-5992-43a1-a16c-d8e83c4017fa",
+   "name": "M'Ress, Crew Coordinator",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "landfall"
+   ]
+  },
+  {
    "id": "a46f9f5c-775c-470d-8935-9556e1bbb23d",
    "name": "Maarika, Brutal Gladiator",
    "strategies": [
@@ -17587,6 +19515,20 @@
    ],
    "derived": [
     "team-quality"
+   ]
+  },
+  {
+   "id": "ab56f7cf-9538-45b5-a657-1e2ebef1e92b",
+   "name": "Mabel, Valley Hero",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
    ]
   },
   {
@@ -18107,6 +20049,16 @@
    ]
   },
   {
+   "id": "d17c3079-372d-4e4f-8214-12a9893088ff",
+   "name": "Martok, Hero of the Empire",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "7a315db3-e66c-4648-b7a0-5aef2ce9b580",
    "name": "Marvel Boy, Noh-Varr",
    "strategies": [
@@ -18131,6 +20083,24 @@
    ]
   },
   {
+   "id": "aff4e43d-cafa-47de-8e39-011f9254a26a",
+   "name": "Marwyn, the Clearcutter",
+   "strategies": [
+    "untap-loop",
+    "sacrifice-supply",
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "sacrifice-supply",
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "ee35de1c-aef1-4bd4-85fd-fe77bc927790",
    "name": "Marwyn, the Nurturer",
    "strategies": [
@@ -18148,6 +20118,18 @@
     "counters",
     "tribal-payoff",
     "stat-payoff"
+   ]
+  },
+  {
+   "id": "eb03f6c1-c94f-4f09-b2e9-a55ce5533653",
+   "name": "Marwyn, the Preserver",
+   "strategies": [
+    "team-quality",
+    "recursion-loop"
+   ],
+   "derived": [
+    "team-quality",
+    "recursion-loop"
    ]
   },
   {
@@ -18221,6 +20203,30 @@
    ]
   },
   {
+   "id": "81f35914-73bf-429f-ba20-32e23ac30159",
+   "name": "Massacre Girl, Most Wanted",
+   "strategies": [
+    "death-payoff",
+    "counters"
+   ],
+   "derived": [
+    "death-payoff",
+    "counters"
+   ]
+  },
+  {
+   "id": "aa27c281-b909-4274-8216-6fd0be78b3c9",
+   "name": "Massimo, the Magician",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff"
+   ]
+  },
+  {
    "id": "9eab87ff-82a0-4655-b6ea-00b27e882449",
    "name": "Master Chef",
    "strategies": [
@@ -18286,6 +20292,16 @@
    "derived": [
     "draw-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "bbe79ca2-8f05-4f1b-b5d3-84724d3eff3a",
+   "name": "Matoc, Lavamancer",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
    ]
   },
   {
@@ -18399,6 +20415,24 @@
    ]
   },
   {
+   "id": "c71c7e0c-64d8-486a-9e66-1b343868eb0a",
+   "name": "McCoy, Not a Bricklayer",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "team-quality",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "team-quality",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "26ad696e-9f17-4110-9c59-b9211e662900",
    "name": "Me, the Immortal",
    "strategies": [
@@ -18406,6 +20440,20 @@
    ],
    "derived": [
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "57994ace-3dd6-407f-b465-c70b552bd466",
+   "name": "Meatsqueak, Hoard Lord",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff",
+    "tribal-payoff"
    ]
   },
   {
@@ -18470,6 +20518,20 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "f2630b02-fb48-4167-8a47-8284f7d4c484",
+   "name": "Memnarch, the Warden",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
    ]
   },
   {
@@ -18787,6 +20849,16 @@
    ]
   },
   {
+   "id": "31e3f39f-8b18-4316-984f-4d57d2d480ca",
+   "name": "Miles O'Brien, Transporter Ops",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "71766a05-62a5-4839-b9bf-f5dcde710251",
    "name": "Millicent, Restless Revenant",
    "strategies": [
@@ -19001,6 +21073,22 @@
    ]
   },
   {
+   "id": "75d7f864-1240-43f5-8dd5-a5f7577bfa5b",
+   "name": "Miss Highwater",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "905610cd-1461-4f5a-b9c8-19b193b9d513",
    "name": "Missy",
    "strategies": [
@@ -19180,6 +21268,16 @@
    "derived": [
     "death-payoff",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "6d920b96-eb3e-447a-b6c1-34c3d9cb1403",
+   "name": "Mohiam, Imperial Truthsayer",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
    ]
   },
   {
@@ -19519,6 +21617,16 @@
    ]
   },
   {
+   "id": "869bde03-8813-43a9-9df5-a21c62511b4b",
+   "name": "Mr. Spock, Science Officer",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "25636214-c6ea-4655-a5e8-98e735da5b05",
    "name": "Ms. Bumbleflower",
    "strategies": [
@@ -19568,6 +21676,16 @@
     "sacrifice-supply",
     "team-quality",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "61a6317a-6abb-4899-a7e4-36035042f8e4",
+   "name": "Muad'Dib, Prophet Foretold",
+   "strategies": [
+    "landfall"
+   ],
+   "derived": [
+    "landfall"
    ]
   },
   {
@@ -20149,6 +22267,18 @@
    ]
   },
   {
+   "id": "7fba522b-a292-4d1f-9999-f787ba2d5fd1",
+   "name": "Neelix, Moral Support",
+   "strategies": [
+    "sacrifice-supply",
+    "counters"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "counters"
+   ]
+  },
+  {
    "id": "88fb1dd1-60fb-4f51-ac4d-30b43156a474",
    "name": "Neera, Wild Mage",
    "strategies": [
@@ -20264,6 +22394,18 @@
     "death-payoff",
     "tribal-payoff",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "c1198033-47bc-4bee-a3a5-3917dae5cba3",
+   "name": "Nephilim Epochal",
+   "strategies": [
+    "tribal-payoff",
+    "tutor-chain"
+   ],
+   "derived": [
+    "tribal-payoff",
+    "tutor-chain"
    ]
   },
   {
@@ -20521,6 +22663,18 @@
    ]
   },
   {
+   "id": "6067b8d0-5b00-402c-967d-e35a1304fafc",
+   "name": "Nissa, Leyline Tamer",
+   "strategies": [
+    "draw-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "draw-payoff",
+    "landfall"
+   ]
+  },
+  {
    "id": "c1fc5923-c3cd-448a-98d1-c154661c2812",
    "name": "Nissa, Resurgent Animist",
    "strategies": [
@@ -20587,6 +22741,18 @@
    ]
   },
   {
+   "id": "a5350327-e84c-44b6-8359-87882e521048",
+   "name": "Niv-Mizzet, Ghost Counsel",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "46570366-5e58-40b7-b725-833321a3b7b1",
    "name": "Niv-Mizzet, Guildpact",
    "strategies": [
@@ -20631,6 +22797,16 @@
    ]
   },
   {
+   "id": "2a5376aa-8996-476e-9ee8-1426b0944091",
+   "name": "Nivea, Beloved Battlemage",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
+   ]
+  },
+  {
    "id": "2e342aa3-2590-4b59-852a-9adb31bafe5c",
    "name": "Noble Heritage",
    "strategies": [
@@ -20663,6 +22839,18 @@
    ],
    "derived": [
     "counters",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "5a8ae1c0-1935-4d03-aa94-9e9088650821",
+   "name": "Nog, Ambitious Cadet",
+   "strategies": [
+    "tribal-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "tribal-payoff",
     "recursion-loop"
    ]
   },
@@ -20775,6 +22963,16 @@
    ]
   },
   {
+   "id": "d89f34e4-8628-4faf-89e6-c9c16023ae8b",
+   "name": "Nyota Uhura, Communications",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "07802bd6-29ca-40c5-beba-c2baf7a92555",
    "name": "Nyssa of Traken",
    "strategies": [
@@ -20820,6 +23018,18 @@
    ],
    "derived": [
     "counters"
+   ]
+  },
+  {
+   "id": "3a49b518-61c8-4dea-8008-c5edf8384581",
+   "name": "Ob Nixilis, the Ascended",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
    ]
   },
   {
@@ -21063,6 +23273,22 @@
    ]
   },
   {
+   "id": "d117825e-fb7d-44dc-a17d-71bd610a6078",
+   "name": "Olag and Miau, New Friends",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "f95bdf0d-5bd1-4215-b143-0930973807ce",
    "name": "Old Flitterfang",
    "strategies": [
@@ -21138,6 +23364,20 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "6ec8a9b8-233f-4de5-8f4c-3d677fbf2f30",
+   "name": "Olinda the Oblivious",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "counters"
    ]
   },
   {
@@ -21275,6 +23515,16 @@
    ]
   },
   {
+   "id": "579225b5-50e2-4891-8871-0bf6dbc07e33",
+   "name": "Omnath, Locus of the Void",
+   "strategies": [
+    "landfall"
+   ],
+   "derived": [
+    "landfall"
+   ]
+  },
+  {
    "id": "021b91ea-18d8-4b50-97da-dd003380cd68",
    "name": "Omo, Queen of Vesuva",
    "strategies": [
@@ -21282,6 +23532,16 @@
    ],
    "derived": [
     "counters"
+   ]
+  },
+  {
+   "id": "eecdf18b-7a85-4b29-9a8a-26ee40da9e7a",
+   "name": "One, Borg Evolved",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
    ]
   },
   {
@@ -21685,6 +23945,20 @@
    ]
   },
   {
+   "id": "9726cf0e-5fd2-4699-8192-2fafa2b36963",
+   "name": "Padishah Emperor Shaddam IV",
+   "strategies": [
+    "sacrifice-supply",
+    "death-payoff",
+    "stat-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "death-payoff",
+    "stat-payoff"
+   ]
+  },
+  {
    "id": "3bbad38b-7d88-4ff2-9fd3-5081536e7c56",
    "name": "Page, Loose Leaf",
    "strategies": [
@@ -21847,6 +24121,28 @@
    ]
   },
   {
+   "id": "c23ecf92-eda4-43b3-a5e7-7235b936b02b",
+   "name": "Paul Atreides, Ducal Heir",
+   "strategies": [
+    "untap-loop",
+    "counters"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters"
+   ]
+  },
+  {
+   "id": "473aba5a-5c87-4294-a556-f8aca0e5fe39",
+   "name": "Pavel Chekov, First Posting",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "9bdc1e63-1cf9-4ddb-a7d5-f2a2eb91bdfd",
    "name": "Pearl-Ear, Imperial Advisor",
    "strategies": [
@@ -21985,6 +24281,16 @@
    ]
   },
   {
+   "id": "b04cb333-ca7a-464f-a084-03cf8f468baf",
+   "name": "Phlox, Unorthodox Doctor",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "2d0aa801-1227-4226-8c27-3bdd441857aa",
    "name": "Photon, Lady of Light",
    "strategies": [
@@ -22068,6 +24374,50 @@
     "etb-payoff",
     "team-quality",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "6519dc16-4960-4220-aaa8-7e4279743714",
+   "name": "Pia, Aether Ascetic",
+   "strategies": [
+    "tutor-chain",
+    "recursion-loop"
+   ],
+   "derived": [
+    "tutor-chain",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "a49c0c64-ea87-44f4-9acf-e7181962aeb2",
+   "name": "Pia, Determined Rebuilder",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "4b36f8e2-ba7d-4bc7-890f-dd6ab73eef17",
+   "name": "Picard, Leading by Example",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
+   ]
+  },
+  {
+   "id": "cda786aa-1259-45e8-a834-21c7ad0259a6",
+   "name": "Picard, Steadfast Captain",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -22317,6 +24667,18 @@
    ]
   },
   {
+   "id": "85f20d9d-588a-4b18-8cc3-3796150630ba",
+   "name": "Princess Irulan Corrino",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "dd1d21f5-f5cd-43e4-8155-3cca85da80a9",
    "name": "Princess Lucrezia",
    "strategies": [
@@ -22366,6 +24728,20 @@
    ],
    "derived": [
     "untap-loop",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "45473bdb-b96f-4213-a46d-b2dbdf6b5e56",
+   "name": "Proft, Consulting Detective",
+   "strategies": [
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
     "recursion-loop",
     "draw-payoff"
    ]
@@ -22513,6 +24889,16 @@
    ]
   },
   {
+   "id": "e4e96682-1130-49cc-b1e5-04a774024f7a",
+   "name": "Q, Your Illustrious Host",
+   "strategies": [
+    "tribal-payoff"
+   ],
+   "derived": [
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "1fc1b0d7-7f15-4d00-bc8f-e06489afd425",
    "name": "Qala, Ajani's Pridemate",
    "strategies": [
@@ -22530,6 +24916,16 @@
    ],
    "derived": [
     "spellslinger"
+   ]
+  },
+  {
+   "id": "61703e94-cb57-44d8-b37b-7b14b3cfd86d",
+   "name": "Quark, Humble Proprietor",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
    ]
   },
   {
@@ -22574,6 +24970,16 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "44837c9b-971a-44b6-8e55-301cebc3a361",
+   "name": "Queen's Diamond",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
    ]
   },
   {
@@ -23452,6 +25858,26 @@
    ]
   },
   {
+   "id": "adcf571f-c465-44c6-8941-48313810e732",
+   "name": "Reg Barclay, Fidgety Fantasist",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "tribal-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "tribal-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "0e14f59f-021a-4ad3-a26b-8f79e680c426",
    "name": "Regna, the Redeemer",
    "strategies": [
@@ -23529,6 +25955,16 @@
    "derived": [
     "team-quality",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "df6fc0b4-333b-4f6c-804c-ba6c8e29c88e",
+   "name": "Rescue Girl, First Responder",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
    ]
   },
   {
@@ -23739,6 +26175,16 @@
    "derived": [
     "counters",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "45284633-8aab-4078-ae5c-7b0d75efe2f5",
+   "name": "Rikala, Homarid King",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -23962,6 +26408,20 @@
    ]
   },
   {
+   "id": "6f10f6bf-f889-4c3d-a6cf-04cf74f1b4bd",
+   "name": "Ro Laren, Double Agent",
+   "strategies": [
+    "untap-loop",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "ca4936cf-48d4-4469-9243-8dbf8ec4cdca",
    "name": "Roalesk, Apex Hybrid",
    "strategies": [
@@ -24045,6 +26505,28 @@
     "etb-payoff",
     "tribal-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "ef919269-043f-45ab-a5da-403cdaa4da23",
+   "name": "Rok-Tahk, Budding Scientist",
+   "strategies": [
+    "untap-loop"
+   ],
+   "derived": [
+    "untap-loop"
+   ]
+  },
+  {
+   "id": "b98ab107-3908-4425-89d3-634043bb4d4b",
+   "name": "Rom and Leeta, Unlikely Pair",
+   "strategies": [
+    "sacrifice-supply",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "draw-payoff"
    ]
   },
   {
@@ -24362,12 +26844,44 @@
    ]
   },
   {
+   "id": "873fa095-5662-407a-bd24-9a1c4712a428",
+   "name": "Ruric Thar, Biomagus",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "453b2b3c-7df5-4515-9565-82f603cf451b",
+   "name": "Ruric Thar, Magecrusher",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
+   ]
+  },
+  {
    "id": "6ed13a89-4284-4c01-8099-75e2d68c8c63",
    "name": "Ruric Thar, the Unbowed",
    "strategies": [
     "spellslinger"
    ],
    "derived": [
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "42258216-fe2b-42d0-a6ce-76ecf8104c10",
+   "name": "Rutherford, Upgraded Ensign",
+   "strategies": [
+    "counters",
+    "spellslinger"
+   ],
+   "derived": [
+    "counters",
     "spellslinger"
    ]
   },
@@ -24397,6 +26911,30 @@
     "recursion-loop",
     "draw-payoff",
     "landfall"
+   ]
+  },
+  {
+   "id": "8284c6ae-d86e-4f72-81da-7d3f9861fd12",
+   "name": "S.S. Botany Bay",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "etb-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "53aaa919-d08f-4b76-8583-bc2d4635f991",
+   "name": "Saavik, Stoic Student",
+   "strategies": [
+    "tribal-payoff"
+   ],
+   "derived": [
+    "tribal-payoff"
    ]
   },
   {
@@ -24454,6 +26992,38 @@
    ]
   },
   {
+   "id": "dfa95c0e-393d-4b22-9de3-45a7efc0ba14",
+   "name": "Saheeli, Consul of Oversight",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "83705258-1f42-41db-a32e-de99ffd759eb",
+   "name": "Saheeli, Jewel of Avishkar",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "tribal-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "tribal-payoff",
+    "spellslinger"
+   ]
+  },
+  {
    "id": "20f602b3-814f-406c-b7eb-2d1fc98f8cf1",
    "name": "Saheeli, Radiant Creator",
    "strategies": [
@@ -24505,6 +27075,18 @@
     "sacrifice-supply",
     "etb-payoff",
     "team-quality"
+   ]
+  },
+  {
+   "id": "e1a8f5cf-9b59-46c6-8e41-6e44225ec0f4",
+   "name": "Sahir, Visitor in Darkness",
+   "strategies": [
+    "counters",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff"
    ]
   },
   {
@@ -24566,6 +27148,16 @@
    ]
   },
   {
+   "id": "eec55307-8525-4dae-a030-d210f3895138",
+   "name": "Sam Kirk, Xenoanthropologist",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
+   ]
+  },
+  {
    "id": "2837be10-23ad-49d2-943e-b1e00edbbbd9",
    "name": "Sam, Loyal Attendant",
    "strategies": [
@@ -24585,6 +27177,16 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "add02a36-8811-438b-a8e1-f5c8a8146b4e",
+   "name": "Samut, Hazoret's Champion",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
    ]
   },
   {
@@ -24694,6 +27296,32 @@
    ]
   },
   {
+   "id": "22b86863-c992-405b-949a-bdf8859884ef",
+   "name": "Sarcophagus, Ship of the Dead",
+   "strategies": [
+    "death-payoff",
+    "counters"
+   ],
+   "derived": [
+    "death-payoff",
+    "counters"
+   ]
+  },
+  {
+   "id": "72c51539-5f15-4636-8cb8-b688cf53f431",
+   "name": "Sarek, Federation Ambassador",
+   "strategies": [
+    "counters",
+    "tribal-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "counters",
+    "tribal-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "71cb48e2-2328-471c-a04a-7b6461f378f4",
    "name": "Sarkhan, Dragon Ascendant",
    "strategies": [
@@ -24725,6 +27353,16 @@
     "blink-loop",
     "etb-payoff",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "b6a21e53-6f62-4874-b9cc-84ae177a0da6",
+   "name": "Saru, Unthreatened",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
    ]
   },
   {
@@ -24988,6 +27626,16 @@
    ]
   },
   {
+   "id": "3bd553db-2c7d-42cd-8ded-ab2c955b8f4e",
+   "name": "Scotty, Chief Engineer",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
+   ]
+  },
+  {
    "id": "64c986f0-e786-419c-9b51-8c316c8fae0e",
    "name": "Scriv, the Obligator",
    "strategies": [
@@ -25074,6 +27722,42 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "0cbf0f7a-7f5e-4819-9a9f-f655f92fd5f1",
+   "name": "Sela, Tal Shiar Paradox",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "7126be80-cebc-4868-b39d-8b215410f575",
+   "name": "Selenia, the Cursed Heart",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
+   ]
+  },
+  {
+   "id": "dbbf6379-01b4-400d-a277-5887e6be1d0f",
+   "name": "Seluma, Light of Aysen",
+   "strategies": [
+    "etb-payoff",
+    "tribal-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "etb-payoff",
+    "tribal-payoff",
     "recursion-loop"
    ]
   },
@@ -25287,6 +27971,44 @@
    ],
    "derived": [
     "sacrifice-supply"
+   ]
+  },
+  {
+   "id": "3c037865-d38c-48da-aee9-308975e12638",
+   "name": "Seven of Nine",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "22c3b484-0f96-4051-807c-fc0fcb7cd1a8",
+   "name": "Seven of Nine, Tertiary Adjunct",
+   "strategies": [
+    "untap-loop",
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "af9c9b8a-0713-4904-8e86-2b3331ec5495",
+   "name": "Seven of Nine, Unassimilated",
+   "strategies": [
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "recursion-loop",
+    "draw-payoff"
    ]
   },
   {
@@ -25964,6 +28686,22 @@
    ]
   },
   {
+   "id": "12e4e6b6-e684-49df-9373-d1e057664272",
+   "name": "Shuttlecraft Galileo",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "landfall"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "landfall"
+   ]
+  },
+  {
    "id": "b229f314-a5e5-41a3-a8c6-217a3c5a61c3",
    "name": "Sidar Jabari of Zhalfir",
    "strategies": [
@@ -26037,6 +28775,16 @@
     "sacrifice-supply",
     "death-payoff",
     "counters"
+   ]
+  },
+  {
+   "id": "9a3d148c-e1bb-4e7a-a588-00a24041ebf7",
+   "name": "Sifa Grent",
+   "strategies": [
+    "death-payoff"
+   ],
+   "derived": [
+    "death-payoff"
    ]
   },
   {
@@ -27121,6 +29869,46 @@
    ]
   },
   {
+   "id": "a877820f-8999-4dfe-a50d-09f63c885ce3",
+   "name": "Spock, Logical Choice",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "4d338db9-e968-49ec-8959-141480b17b8f",
+   "name": "Spock, Voice of Reason",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "25fe4df1-abf7-4f17-9e0d-57e414697400",
+   "name": "Spot, Felis catus",
+   "strategies": [
+    "blink-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff"
+   ]
+  },
+  {
    "id": "880c2b0a-b708-4f11-a88a-ec990c904602",
    "name": "Squall, Gunblade Duelist",
    "strategies": [
@@ -27230,6 +30018,20 @@
    ],
    "derived": [
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "9b627fa4-af4c-482b-b1cf-2ad15938602c",
+   "name": "Starship Enterprise",
+   "strategies": [
+    "counters",
+    "draw-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "counters",
+    "draw-payoff",
+    "landfall"
    ]
   },
   {
@@ -27451,6 +30253,16 @@
    ]
   },
   {
+   "id": "e6973668-4ea7-4920-82a5-73abfc1c9fd5",
+   "name": "Subcommander T'Pol",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "9e2e3272-d4e1-4329-b1d2-f393b3511b82",
    "name": "Subira, Tulzidi Caravanner",
    "strategies": [
@@ -27498,6 +30310,16 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "d090131d-428c-4a98-afc5-595b9bc7adce",
+   "name": "Sulu, Space Swashbuckler",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
    ]
   },
   {
@@ -27729,6 +30551,18 @@
    ]
   },
   {
+   "id": "d4c1dbc8-23d8-49e0-bc2d-d005e9215172",
+   "name": "Sylvia Tilly, Joy of Discovery",
+   "strategies": [
+    "counters",
+    "recursion-loop"
+   ],
+   "derived": [
+    "counters",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "bc681ecf-2a52-4782-9a47-90f5a9f435d8",
    "name": "Symbiote Spider-Man",
    "strategies": [
@@ -27898,6 +30732,28 @@
     "sacrifice-supply",
     "counters",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "e8a548e8-057e-4023-ac20-bac973dbce09",
+   "name": "T'Pol, Vulcan Representative",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
+   "id": "29775eb6-f658-4839-a434-2fa063069f1c",
+   "name": "T'Pring, Never Parted",
+   "strategies": [
+    "death-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "death-payoff",
+    "draw-payoff"
    ]
   },
   {
@@ -28071,6 +30927,18 @@
    ]
   },
   {
+   "id": "c92c7744-0c92-4a36-9ada-4ffca812009e",
+   "name": "Tam, the Possibility",
+   "strategies": [
+    "untap-loop",
+    "counters"
+   ],
+   "derived": [
+    "untap-loop",
+    "counters"
+   ]
+  },
+  {
    "id": "b47b3cfe-7005-4b33-9d41-83b60808e12b",
    "name": "Tameshi, Reality Architect",
    "strategies": [
@@ -28094,6 +30962,16 @@
     "sacrifice-supply",
     "recursion-loop",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "8e0f2e26-1e14-422a-aafe-e1da38ab10a3",
+   "name": "Tamiyo, Upriser Crowned",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -28182,6 +31060,20 @@
    ],
    "derived": [
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "1a9607a2-58cb-4bb8-b454-4813528221f8",
+   "name": "Tasha Yar, Out of Time",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff"
    ]
   },
   {
@@ -28629,6 +31521,30 @@
    ]
   },
   {
+   "id": "a3bfbe1a-7831-45bd-9e42-790c28f6054c",
+   "name": "Teyo, Diamondblade Mage",
+   "strategies": [
+    "counters",
+    "team-quality"
+   ],
+   "derived": [
+    "counters",
+    "team-quality"
+   ]
+  },
+  {
+   "id": "77a9fac6-3c26-4456-9e0b-f5839a3dcae2",
+   "name": "Teyo, Lightshield Expert",
+   "strategies": [
+    "counters",
+    "team-quality"
+   ],
+   "derived": [
+    "counters",
+    "team-quality"
+   ]
+  },
+  {
    "id": "644eeefd-e684-4ca8-8aef-a892ca130c07",
    "name": "Teysa Karlov",
    "strategies": [
@@ -29021,6 +31937,16 @@
    ]
   },
   {
+   "id": "3b04f5b9-40d9-49aa-a38d-0f946401263c",
+   "name": "The Doctor, EMH",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "1c55047d-badc-49bb-b791-e9759577e4eb",
    "name": "The Duke, Rebel Sentry",
    "strategies": [
@@ -29032,6 +31958,18 @@
     "untap-loop",
     "counters",
     "team-quality"
+   ]
+  },
+  {
+   "id": "03973bad-1b3c-4488-a23e-232b192c95cc",
+   "name": "The Duras Sisters",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
    ]
   },
   {
@@ -29086,6 +32024,16 @@
     "sacrifice-supply",
     "death-payoff",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "b8354ac6-5285-43dd-9ba5-93064def2e96",
+   "name": "The Everforger",
+   "strategies": [
+    "spellslinger"
+   ],
+   "derived": [
+    "spellslinger"
    ]
   },
   {
@@ -29300,6 +32248,20 @@
    "derived": [
     "counters",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "5144361a-0308-49b8-96e6-c948d4beae09",
+   "name": "The Guardian of Forever",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff"
    ]
   },
   {
@@ -30071,6 +33033,22 @@
    ]
   },
   {
+   "id": "c7ea2ce7-f684-44a2-94b2-d4aa7353f6fc",
+   "name": "The Unluckiest Planeswalker",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "64e413c9-96e5-43c3-a182-84d53fef4327",
    "name": "The Unspeakable",
    "strategies": [
@@ -30090,6 +33068,18 @@
    "derived": [
     "tribal-payoff",
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "4a3fdb8e-4699-4bd9-84e6-3cc7fea0e1ef",
+   "name": "The Ur-Sphinx",
+   "strategies": [
+    "tribal-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "tribal-payoff",
+    "recursion-loop"
    ]
   },
   {
@@ -30207,6 +33197,16 @@
    ]
   },
   {
+   "id": "ed1a6d06-436b-45c0-979c-7802246eeb9e",
+   "name": "The Weaver King",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "7656f93b-336f-49cb-b8fe-c2b5c014258f",
    "name": "The Wise Mothman",
    "strategies": [
@@ -30252,6 +33252,22 @@
     "etb-payoff",
     "team-quality",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "fd769cfb-668c-4557-a907-c6c17539c96a",
+   "name": "Thomil, the Destroyer",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "death-payoff",
+    "recursion-loop"
    ]
   },
   {
@@ -30581,6 +33597,16 @@
    ]
   },
   {
+   "id": "97dcf9fb-3f2f-4aa6-959a-e3c4889c1673",
+   "name": "Tinybones, Pocket Nuisance",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "008eda1f-b913-4f04-8c29-5e87c270149e",
    "name": "Tinybones, Trinket Thief",
    "strategies": [
@@ -30610,6 +33636,16 @@
    ],
    "derived": [
     "draw-payoff"
+   ]
+  },
+  {
+   "id": "510bccb1-61cd-49f1-a54a-80352653d1e3",
+   "name": "Titanbones, Towering Heart",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -30787,6 +33823,20 @@
    ]
   },
   {
+   "id": "56d71eda-4037-45fb-9e98-1725147af6fc",
+   "name": "Tolabow, Loch Rascal",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "spellslinger"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "spellslinger"
+   ]
+  },
+  {
    "id": "30ee2790-1f5d-4073-aae7-5e7ae30421d2",
    "name": "Tolsimir Wolfblood",
    "strategies": [
@@ -30831,6 +33881,18 @@
    ]
   },
   {
+   "id": "327458f1-d3c4-4e66-8abd-a6533bef63f7",
+   "name": "Tom Paris, Risk-Taker",
+   "strategies": [
+    "team-quality",
+    "draw-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "0ea58cfe-b37c-49a6-a3be-7e60065b8238",
    "name": "Tom, Bert, and William",
    "strategies": [
@@ -30860,6 +33922,18 @@
    "derived": [
     "tribal-payoff",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "7a501f7e-eec8-45f7-9ac3-483fd8f5ca5e",
+   "name": "Tomik, Orzhov Lawmage",
+   "strategies": [
+    "untap-loop",
+    "team-quality"
+   ],
+   "derived": [
+    "untap-loop",
+    "team-quality"
    ]
   },
   {
@@ -31109,6 +34183,16 @@
    ]
   },
   {
+   "id": "acf4abde-4034-4fcf-b531-78c935aecd8c",
+   "name": "Traxos, Scourge Eternal",
+   "strategies": [
+    "spellslinger"
+   ],
+   "derived": [
+    "spellslinger"
+   ]
+  },
+  {
    "id": "c1c78144-b335-4d22-a668-9173ab6a0d04",
    "name": "Traxos, Scourge of Kroog",
    "strategies": [
@@ -31143,6 +34227,20 @@
    ]
   },
   {
+   "id": "11cc638c-b1c5-4b73-8eac-00cac6ae32b6",
+   "name": "Tresserhorn's Lord, Returned",
+   "strategies": [
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "death-payoff",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "d9cc9fc9-522e-4598-9a09-c95824d77acd",
    "name": "Tri-Sentinel, Act of Vengeance",
    "strategies": [
@@ -31169,6 +34267,20 @@
     "blink-loop",
     "etb-payoff",
     "counters",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "38561191-ecd1-4028-a0fd-4bca6a7eab58",
+   "name": "Troi, Winging It",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
     "draw-payoff"
    ]
   },
@@ -31280,6 +34392,16 @@
    ],
    "derived": [
     "untap-loop"
+   ]
+  },
+  {
+   "id": "3194c964-1693-40b6-b4f2-64fe056e7cd9",
+   "name": "Tsagan, Raider Warlord",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
    ]
   },
   {
@@ -31423,6 +34545,68 @@
    ]
   },
   {
+   "id": "472eac8f-2b82-4fa9-a40c-af11ec40f19e",
+   "name": "U.S.S. Cerritos, Following Up",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "5e2958fd-ede6-4563-babc-4924d3e95754",
+   "name": "U.S.S. Enterprise-A, Free Spirit",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "f2768bab-a6a4-490a-a676-fbfbfefdd8b8",
+   "name": "U.S.S. Enterprise-C, Time-Tossed",
+   "strategies": [
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "3b2e3deb-1f21-4311-b8a9-4153089ac5ff",
+   "name": "U.S.S. Farragut, Bold Explorer",
+   "strategies": [
+    "etb-payoff",
+    "team-quality",
+    "draw-payoff",
+    "landfall"
+   ],
+   "derived": [
+    "etb-payoff",
+    "team-quality",
+    "draw-payoff",
+    "landfall"
+   ]
+  },
+  {
+   "id": "edaa05ba-8b15-4156-b725-1e0c418a9ae5",
+   "name": "U.S.S. Reliant, From Hell's Heart",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "36bfcc4a-7f66-4649-ab6b-18d360299d46",
    "name": "Uchbenbak, the Great Mistake",
    "strategies": [
@@ -31444,6 +34628,22 @@
     "death-payoff",
     "counters",
     "tribal-payoff"
+   ]
+  },
+  {
+   "id": "5d5c4a17-fa04-4889-819e-408fc2ff112e",
+   "name": "Uhura, Xenolinguist",
+   "strategies": [
+    "blink-loop",
+    "etb-payoff",
+    "tribal-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "blink-loop",
+    "etb-payoff",
+    "tribal-payoff",
+    "draw-payoff"
    ]
   },
   {
@@ -31661,6 +34861,18 @@
    ]
   },
   {
+   "id": "0529c6fa-a35f-4d33-b274-93446ce68419",
+   "name": "Una Chin-Riley, Number One",
+   "strategies": [
+    "team-quality",
+    "stat-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "stat-payoff"
+   ]
+  },
+  {
    "id": "54c18f09-5c5a-46e7-9f66-ff91bc12537c",
    "name": "Unctus, Grand Metatect",
    "strategies": [
@@ -31861,6 +35073,22 @@
    ]
   },
   {
+   "id": "df9bb1fc-135d-4efb-b143-81950fc95a27",
+   "name": "Uugguu, the Omniplasm",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "death-payoff",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "death-payoff",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "0191a93a-f304-4c20-9af4-7cdea82c07cf",
    "name": "Uurg, Spawn of Turg",
    "strategies": [
@@ -31884,6 +35112,16 @@
     "untap-loop",
     "counters",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "f50ec16b-13f5-4e20-ae09-9c7dee9d223b",
+   "name": "V'Ger, the Intruder",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
    ]
   },
   {
@@ -31999,6 +35237,18 @@
    ]
   },
   {
+   "id": "8023d419-8fd2-4b92-b6ea-f25fd67e6410",
+   "name": "Valko Indorian",
+   "strategies": [
+    "team-quality",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "a3023de2-61e7-4f46-aa4a-09d08ee7d939",
    "name": "Valor's Flagship",
    "strategies": [
@@ -32088,6 +35338,18 @@
     "death-payoff",
     "counters",
     "recursion-loop"
+   ]
+  },
+  {
+   "id": "ec5a9dde-b89d-4c54-8563-4a7170f5cefd",
+   "name": "Vash, Freelance Archaeologist",
+   "strategies": [
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "recursion-loop",
+    "draw-payoff"
    ]
   },
   {
@@ -32211,6 +35473,32 @@
    ]
   },
   {
+   "id": "9b1ae6d8-0cf3-4a67-9241-37f4bc5ddbdd",
+   "name": "Venser, Fervent Forger",
+   "strategies": [
+    "copy-loop",
+    "sacrifice-supply",
+    "team-quality"
+   ],
+   "derived": [
+    "copy-loop",
+    "sacrifice-supply",
+    "team-quality"
+   ]
+  },
+  {
+   "id": "f4a64308-5f24-47c0-83f9-ee16a3b4f143",
+   "name": "Venser, Visionary Traveler",
+   "strategies": [
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "etb-payoff",
+    "counters"
+   ]
+  },
+  {
    "id": "7b3d364d-6581-43de-a80a-d5b07f5d21ed",
    "name": "Venus, Torn Between Worlds",
    "strategies": [
@@ -32328,6 +35616,18 @@
    "derived": [
     "blink-loop",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "1d6f4573-d2f6-4771-a748-291846ef14b9",
+   "name": "Vic Fontaine, One Night Only",
+   "strategies": [
+    "team-quality",
+    "draw-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "draw-payoff"
    ]
   },
   {
@@ -32657,6 +35957,18 @@
    ]
   },
   {
+   "id": "1b8be000-e2fd-4157-ace2-7b8603c03fba",
+   "name": "Voq, Torchbearer",
+   "strategies": [
+    "team-quality",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "3001f971-c4db-4176-89b5-e7f4a8890c0f",
    "name": "Vorel of the Hull Clade",
    "strategies": [
@@ -32700,6 +36012,36 @@
    ],
    "derived": [
     "death-payoff"
+   ]
+  },
+  {
+   "id": "cad63b31-667b-4518-bc49-be4ffb82bc63",
+   "name": "Vraska, Soul of Stone",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "spellslinger"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "team-quality",
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "580de511-863c-4b7a-9d2e-fcdf6e12d54b",
+   "name": "Vraska, the Cutting Glare",
+   "strategies": [
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "sacrifice-supply"
    ]
   },
   {
@@ -32907,6 +36249,20 @@
    ]
   },
   {
+   "id": "5c3cbb08-cbe1-42f5-9ac7-e558b85648bb",
+   "name": "Wesley Crusher, Starfleet Cadet",
+   "strategies": [
+    "team-quality",
+    "recursion-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "team-quality",
+    "recursion-loop",
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "496ab82e-24a9-4a74-ba4b-992c7309b44a",
    "name": "Whisper, Blood Liturgist",
    "strategies": [
@@ -32966,6 +36322,18 @@
    ],
    "derived": [
     "counters"
+   ]
+  },
+  {
+   "id": "73ba7ed0-0f08-4ba4-9f51-42c48f1b62ea",
+   "name": "Whtz, the Bibliophile",
+   "strategies": [
+    "untap-loop",
+    "draw-payoff"
+   ],
+   "derived": [
+    "untap-loop",
+    "draw-payoff"
    ]
   },
   {
@@ -33052,6 +36420,16 @@
    "derived": [
     "draw-payoff",
     "spellslinger"
+   ]
+  },
+  {
+   "id": "a479b8b6-79de-4810-9165-992a6a10dc1d",
+   "name": "Will Riker, Assuming Command",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
    ]
   },
   {
@@ -33161,6 +36539,28 @@
    ]
   },
   {
+   "id": "254f133a-eee5-48b9-b19f-110555e49300",
+   "name": "Winter, Team Player",
+   "strategies": [
+    "spellslinger"
+   ],
+   "derived": [
+    "spellslinger"
+   ]
+  },
+  {
+   "id": "84eaac2e-74ce-4a16-9faa-409df7c58eb3",
+   "name": "Winter, Tormented Loner",
+   "strategies": [
+    "death-payoff",
+    "recursion-loop"
+   ],
+   "derived": [
+    "death-payoff",
+    "recursion-loop"
+   ]
+  },
+  {
    "id": "2eb1b429-8d11-42f3-8815-5a60b6a4e2d5",
    "name": "Witch-king of Angmar",
    "strategies": [
@@ -33227,6 +36627,72 @@
    ]
   },
   {
+   "id": "a7fcdbab-491f-40d9-be40-409af0d6c3f5",
+   "name": "Worf, Defiant Commander",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff"
+   ]
+  },
+  {
+   "id": "2ecda53d-ac24-4b28-aed8-2a5fb1449f85",
+   "name": "Worf, Honor-Bound Warrior",
+   "strategies": [
+    "counters",
+    "stat-payoff"
+   ],
+   "derived": [
+    "counters",
+    "stat-payoff"
+   ]
+  },
+  {
+   "id": "dfff6f8f-b038-4619-8190-7a6918afab1e",
+   "name": "Worf, Intelligence Contractor",
+   "strategies": [
+    "untap-loop",
+    "team-quality"
+   ],
+   "derived": [
+    "untap-loop",
+    "team-quality"
+   ]
+  },
+  {
+   "id": "a2249af3-2e3e-484b-a31a-26432edd13ae",
+   "name": "Worf, Son of Mogh",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff",
+    "draw-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff",
+    "draw-payoff"
+   ]
+  },
+  {
+   "id": "8153cd58-cb8b-461c-a2c9-aaa9e2ea1b31",
+   "name": "Worf, Still Not Merry",
+   "strategies": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff"
+   ],
+   "derived": [
+    "sacrifice-supply",
+    "etb-payoff",
+    "tribal-payoff"
+   ]
+  },
+  {
    "id": "6f477e2e-220e-48d9-9236-9564478e796a",
    "name": "Wort, Boggart Auntie",
    "strategies": [
@@ -33248,6 +36714,24 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "15084803-8470-469b-8cd9-154c2341b96d",
+   "name": "Worzel, the Protector",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "counters"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply",
+    "etb-payoff",
+    "counters"
    ]
   },
   {
@@ -33689,6 +37173,16 @@
    ]
   },
   {
+   "id": "c00a0be5-d9a9-4263-a87e-7bf2d128ab3a",
+   "name": "Yoshimaru, Beloved Companion",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
+    "counters"
+   ]
+  },
+  {
    "id": "963834c8-42df-4ee6-9b45-b9de88ce2eac",
    "name": "Yoshimaru, Ever Faithful",
    "strategies": [
@@ -33699,6 +37193,16 @@
    "derived": [
     "blink-loop",
     "etb-payoff",
+    "counters"
+   ]
+  },
+  {
+   "id": "c87da757-3daa-4874-a1e4-be0aa2adcb28",
+   "name": "Yoshimaru, Scrappy Stray",
+   "strategies": [
+    "counters"
+   ],
+   "derived": [
     "counters"
    ]
   },
@@ -33739,6 +37243,16 @@
    ]
   },
   {
+   "id": "f6841a6f-7dd3-4976-9891-539189c0e148",
+   "name": "Yume, Chronicler of Valor",
+   "strategies": [
+    "draw-payoff"
+   ],
+   "derived": [
+    "draw-payoff"
+   ]
+  },
+  {
    "id": "ba72d4a9-6f36-4796-bd71-2342fa9b4a30",
    "name": "Yuna, Grand Summoner",
    "strategies": [
@@ -33761,6 +37275,26 @@
    ],
    "derived": [
     "team-quality",
+    "recursion-loop"
+   ]
+  },
+  {
+   "id": "f89b0143-4b19-4ab1-a96b-356b21e435ef",
+   "name": "Yuriko, Blade of the Mighty",
+   "strategies": [
+    "team-quality"
+   ],
+   "derived": [
+    "team-quality"
+   ]
+  },
+  {
+   "id": "983f4fde-ab04-44f0-a294-c3b472de0b19",
+   "name": "Yuriko, Hope from the Shadows",
+   "strategies": [
+    "recursion-loop"
+   ],
+   "derived": [
     "recursion-loop"
    ]
   },
@@ -33848,6 +37382,20 @@
    "derived": [
     "sacrifice-supply",
     "etb-payoff"
+   ]
+  },
+  {
+   "id": "e444c824-6b9c-4b72-8aa9-a86489c47cbe",
+   "name": "Zagorka, Mother of Sanctum",
+   "strategies": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
+   ],
+   "derived": [
+    "untap-loop",
+    "copy-loop",
+    "sacrifice-supply"
    ]
   },
   {

@@ -1,0 +1,78 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Call the Coppercoats",
+    "oracleId": "73d8c33d-916a-4220-96ae-9622aad36210",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Strive — This spell costs {1}{W} more to cast for each target beyond the first.\nChoose any number of target opponents. Create X 1/1 white Human Soldier creature tokens, where X is the number of creatures those opponents control.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Strive — This spell costs {1}{W} more to cast for each target beyond the first.",
+      "rule": "strive",
+      "affects": {
+        "self": true
+      },
+      "cost": "{1}{W}"
+    },
+    {
+      "kind": "spell",
+      "text": "Choose any number of target opponents. Create X 1/1 white Human Soldier creature tokens, where X is the number of creatures those opponents control.",
+      "targets": [
+        {
+          "what": "player",
+          "who": "opponent",
+          "count": {
+            "min": 0,
+            "strive": true
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": {
+            "count": {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ],
+              "controller": {
+                "target": 0
+              }
+            }
+          },
+          "token": {
+            "name": "Human Soldier",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Human",
+              "Soldier"
+            ],
+            "colors": [
+              "W"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    }
+  ]
+}

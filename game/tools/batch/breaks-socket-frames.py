@@ -20,7 +20,7 @@ BREAKS = [
      'send({type: "refused", of: "yield",',
      'send({type: "refused", of: "prefer",'),
     ('a yield that moves only the sender', W,
-     'of: "yield", status: error.status, error: error.message, view: room.view(seatId)});}\n      this.broadcast();\n      return this.schedule();\n',
+     'of: "yield", status: error.status, error: error.message, view: room.view(seatId)});}\n      this.broadcast(w);\n      return this.schedule();\n',
      'of: "yield", status: error.status, error: error.message, view: room.view(seatId)});}\n      return send({type: "view", view: room.view(seatId)});\n'),
     ('a draft checked as always open and legal', W,
      '...room.check(seatId, {choiceId: frame.choiceId, indices: frame.indices})',

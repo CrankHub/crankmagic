@@ -1,0 +1,142 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ral, Storm Conduit",
+    "oracleId": "b7da26c9-78a6-41c5-a5ef-6555e8274d7a",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Ral"
+    ],
+    "manaCost": "{2}{U}{R}",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "Whenever you cast or copy an instant or sorcery spell, Ral deals 1 damage to target opponent or planeswalker.\n+2: Scry 1.\n−2: When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you cast or copy an instant or sorcery spell, Ral deals 1 damage to target opponent or planeswalker.",
+      "trigger": {
+        "on": "spell cast",
+        "caster": "you",
+        "orCopy": true,
+        "filter": {
+          "anyOf": [
+            {
+              "types": [
+                "Instant"
+              ]
+            },
+            {
+              "types": [
+                "Sorcery"
+              ]
+            }
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "dealDamage",
+          "amount": 1,
+          "targets": {
+            "target": 0
+          },
+          "who": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "player",
+              "who": "opponent"
+            },
+            {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+2: Scry 1.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "scry",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−2: When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "delayedTrigger",
+          "when": {
+            "on": "spell cast",
+            "caster": "you",
+            "filter": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Instant"
+                  ]
+                },
+                {
+                  "types": [
+                    "Sorcery"
+                  ]
+                }
+              ]
+            }
+          },
+          "thisTurn": true,
+          "once": true,
+          "text": "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+          "effects": [
+            {
+              "effect": "copySpell",
+              "spells": "that card",
+              "newTargets": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

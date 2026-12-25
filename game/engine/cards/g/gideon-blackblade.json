@@ -1,0 +1,209 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Gideon Blackblade",
+    "oracleId": "813c19f5-3580-488d-9eee-c7a563def532",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Gideon"
+    ],
+    "manaCost": "{1}{W}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "During your turn, Gideon Blackblade is a 4/4 Human Soldier creature with indestructible that's still a planeswalker.\nPrevent all damage that would be dealt to Gideon Blackblade during your turn.\n+1: Up to one other target creature you control gains your choice of vigilance, lifelink, or indestructible until end of turn.\n−6: Exile target nonland permanent.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "During your turn, Gideon Blackblade is a 4/4 Human Soldier creature with indestructible that's still a planeswalker.",
+      "layer": 4,
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "addTypes": [
+          "Creature"
+        ],
+        "addSubtypes": [
+          "Human",
+          "Soldier"
+        ]
+      },
+      "condition": {
+        "yourTurn": true
+      }
+    },
+    {
+      "kind": "static",
+      "text": "During your turn, Gideon Blackblade is a 4/4 Human Soldier creature with indestructible that's still a planeswalker.",
+      "layer": 7,
+      "sublayer": "b",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "setPower": 4,
+        "setToughness": 4
+      },
+      "condition": {
+        "yourTurn": true
+      }
+    },
+    {
+      "kind": "static",
+      "text": "During your turn, Gideon Blackblade is a 4/4 Human Soldier creature with indestructible that's still a planeswalker.",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "self": true
+      },
+      "apply": {
+        "addKeywords": [
+          "Indestructible"
+        ]
+      },
+      "condition": {
+        "yourTurn": true
+      }
+    },
+    {
+      "kind": "replacement",
+      "text": "Prevent all damage that would be dealt to Gideon Blackblade during your turn.",
+      "watches": {
+        "event": "damage",
+        "toCard": {
+          "self": true
+        }
+      },
+      "change": {
+        "prevent": true
+      },
+      "condition": {
+        "yourTurn": true
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Up to one other target creature you control gains your choice of vigilance, lifelink, or indestructible until end of turn.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "modal",
+          "chooser": "you",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Vigilance",
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": {
+                    "target": 0
+                  },
+                  "power": 0,
+                  "toughness": 0,
+                  "keywords": [
+                    "Vigilance"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Lifelink",
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": {
+                    "target": 0
+                  },
+                  "power": 0,
+                  "toughness": 0,
+                  "keywords": [
+                    "Lifelink"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Indestructible",
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": {
+                    "target": 0
+                  },
+                  "power": 0,
+                  "toughness": 0,
+                  "keywords": [
+                    "Indestructible"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you",
+          "another": true,
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−6: Exile target nonland permanent.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -6
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "exile"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "nonTypes": [
+            "Land"
+          ]
+        }
+      ]
+    }
+  ]
+}

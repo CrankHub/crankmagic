@@ -102,6 +102,19 @@ export function summoningSick(state, id) {
   const object = state.objects[id];
   if (!object || !typesOf(state, id).includes("Creature")) return false;
   if (keywordsOf(state, id).includes("Haste")) return false;
+  return newToController(state, id);
+}
+
+/**
+ * CR 302.6's test itself, of any permanent: whether its controller has NOT controlled it continuously since their most recent
+ * turn began -- it came under their control (entering, or a change of control: state/index.mjs, controlledSinceTurn) during
+ * that turn or after. Summoning sickness is this test of a creature without haste (above); "activate only if you've controlled
+ * this artifact continuously since the beginning of your most recent turn" (Rocket Launcher; ROB-607) is it of any permanent,
+ * by its words, haste or none (rules/actions.mjs, `sinceTurnBegan`).
+ */
+export function newToController(state, id) {
+  const object = state.objects[id];
+  if (!object) return false;
   const turnBegan = state.players[controllerOf(state, id)]?.turnBegan ?? 0;
   return object.controlledSinceTurn >= turnBegan;
 }

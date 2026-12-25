@@ -1,0 +1,371 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Bruenor Battlehammer",
+  "fixtures": {
+    "Smoke Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands (the table's way): a 5/3, nothing equipped",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bruenor Battlehammer"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Bruenor Battlehammer"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Bruenor Battlehammer"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Bruenor Battlehammer",
+            "power": 5,
+            "toughness": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "The first equip for {0} (CR 118.9): offered beside paying {1} from untapped lands; taken, the Bear is 6/2 -- then the Warhammer is offered only for {3}",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bruenor Battlehammer",
+            "Smoke Bear",
+            "Bonesplitter",
+            "Loxodon Warhammer",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Bonesplitter"
+              },
+              "count": 4,
+              "targets": [
+                [
+                  "Bruenor Battlehammer"
+                ],
+                [
+                  "Bruenor Battlehammer"
+                ],
+                [
+                  "Smoke Bear"
+                ],
+                [
+                  "Smoke Bear"
+                ]
+              ]
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Loxodon Warhammer"
+              },
+              "count": 4
+            }
+          ]
+        },
+        {
+          "activate": "Bonesplitter",
+          "freeEquip": true,
+          "targets": [
+            {
+              "card": "Smoke Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Smoke Bear",
+                "power": 6,
+                "toughness": 2
+              }
+            },
+            {
+              "seat": 0,
+              "tapped": "Wastes",
+              "is": false
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Loxodon Warhammer"
+              },
+              "count": 2,
+              "targets": [
+                [
+                  "Bruenor Battlehammer"
+                ],
+                [
+                  "Smoke Bear"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Loxodon Warhammer",
+          "targets": [
+            {
+              "card": "Smoke Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Smoke Bear",
+            "power": 11,
+            "toughness": 2
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Bruenor Battlehammer",
+            "power": 5,
+            "toughness": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "\"You may\" declined: the first equip paid in full uses the turn's first up -- the second is not offered for {0}",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bruenor Battlehammer",
+            "Smoke Bear",
+            "Bonesplitter",
+            "Loxodon Warhammer",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "activate": "Bonesplitter",
+          "targets": [
+            {
+              "card": "Bruenor Battlehammer"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Bruenor Battlehammer",
+                "power": 9,
+                "toughness": 3
+              }
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Loxodon Warhammer"
+              },
+              "count": 2
+            }
+          ]
+        },
+        {
+          "activate": "Loxodon Warhammer",
+          "freeEquip": true,
+          "optional": true,
+          "targets": [
+            {
+              "card": "Bruenor Battlehammer"
+            }
+          ]
+        },
+        {
+          "activate": "Loxodon Warhammer",
+          "targets": [
+            {
+              "card": "Bruenor Battlehammer"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Bruenor Battlehammer",
+            "power": 14,
+            "toughness": 3
+          }
+        },
+        {
+          "seat": 0,
+          "pool": {
+            "C": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "His creatures only: Maya's equipped Bear gets nothing from his Bruenor",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bruenor Battlehammer"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Smoke Bear",
+            "Bonesplitter",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "tap": "Wastes",
+          "seat": 1
+        },
+        {
+          "activate": "Bonesplitter",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Smoke Bear"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "stats": {
+            "card": "Smoke Bear",
+            "power": 4,
+            "toughness": 2
+          }
+        }
+      ]
+    }
+  ]
+}

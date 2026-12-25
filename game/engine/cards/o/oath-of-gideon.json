@@ -1,0 +1,74 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Oath of Gideon",
+    "oracleId": "ea168acc-22a1-4ba5-affd-fb813b93535a",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "When Oath of Gideon enters, create two 1/1 white Kor Ally creature tokens.\nEach planeswalker you control enters with an additional loyalty counter on it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When Oath of Gideon enters, create two 1/1 white Kor Ally creature tokens.",
+      "trigger": {
+        "on": "enters"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 2,
+          "token": {
+            "name": "Kor Ally",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Kor",
+              "Ally"
+            ],
+            "colors": [
+              "W"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "replacement",
+      "text": "Each planeswalker you control enters with an additional loyalty counter on it.",
+      "watches": {
+        "event": "enters",
+        "filter": {
+          "types": [
+            "Planeswalker"
+          ],
+          "controller": "you"
+        }
+      },
+      "change": {
+        "entersWithCounters": {
+          "counter": "loyalty",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

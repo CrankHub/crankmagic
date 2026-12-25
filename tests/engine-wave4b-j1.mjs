@@ -53,13 +53,21 @@ const animated = () => play([at(0, "hand", "Animate Dead"), at(0, "battlefield",
   eq((s.links ?? {})[aura], [ogre], "and the creature it put onto the battlefield is kept against the Aura, for \"that creature\"");
 }
 {
-  /* "Enchant creature put onto the battlefield with this Aura": moved onto another creature, it is attached to an illegal
-     object (CR 704.5m) and goes -- and its leaving makes Rob sacrifice the Ogre. */
+  /* "Enchant creature put onto the battlefield with this Aura": an effect that would attach it to another creature does not
+     move it (CR 701.3b; card load 1128 W2-S03, Halvar, God of Battle -- before, it moved and then went to the graveyard). */
   const s = animated();
   drive(s, (st) => st.stack.length === 0 && st.priorityPlayer !== null);
   happen(s, {effect: "attach", source: idOf(s, "Animate Dead"), targets: [idOf(s, "Bear")]}, {controller: 0, source: null});
   settled(s);
-  eq([names(s, "graveyard", 0), names(s, "graveyard", 1)], [["Animate Dead"], ["Ogre"]], "moved onto the Bear it is illegal: to the graveyard, and the Ogre sacrificed");
+  eq([s.objects[idOf(s, "Animate Dead")].attachedTo, names(s, "graveyard", 0), names(s, "graveyard", 1)], [idOf(s, "Ogre"), [], []],
+    "attached to the Bear it may not be: it stays on the Ogre (CR 701.3b)");
+  /* Found on another creature all the same, it is attached to an illegal object (CR 704.5m) and goes -- and its leaving makes
+     Rob sacrifice the Ogre. */
+  const aura = idOf(s, "Animate Dead"), ogre = idOf(s, "Ogre"), bear = idOf(s, "Bear");
+  s.objects[ogre].attachments = (s.objects[ogre].attachments ?? []).filter((id) => id !== aura);
+  s.objects[aura].attachedTo = bear; s.objects[bear].attachments = [...(s.objects[bear].attachments ?? []), aura];
+  settled(s);
+  eq([names(s, "graveyard", 0), names(s, "graveyard", 1)], [["Animate Dead"], ["Ogre"]], "on the Bear it is illegal: to the graveyard, and the Ogre sacrificed");
   ok(idOf(s, "Bear") !== undefined, "the Bear stays");
 }
 {

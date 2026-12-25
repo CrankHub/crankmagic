@@ -1,0 +1,115 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Descendant of Storms",
+    "oracleId": "ca773c52-ca64-463c-99cf-e71b59d2cff7",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Soldier"
+    ],
+    "manaCost": "{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "Whenever this creature attacks, you may pay {1}{W}. If you do, it endures 1. (Put a +1/+1 counter on it or create a 1/1 white Spirit creature token.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever this creature attacks, you may pay {1}{W}. If you do, it endures 1. (Put a +1/+1 counter on it or create a 1/1 white Spirit creature token.)",
+      "trigger": {
+        "on": "attacks",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "you",
+          "mana": "{1}{W}",
+          "ifPaid": true,
+          "effects": [
+            {
+              "effect": "branch",
+              "if": {
+                "present": {
+                  "self": true
+                }
+              },
+              "otherwise": [
+                {
+                  "effect": "createToken",
+                  "count": 1,
+                  "token": {
+                    "name": "Spirit",
+                    "types": [
+                      "Creature"
+                    ],
+                    "subtypes": [
+                      "Spirit"
+                    ],
+                    "colors": [
+                      "W"
+                    ],
+                    "power": 1,
+                    "toughness": 1
+                  }
+                }
+              ],
+              "then": [
+                {
+                  "effect": "modal",
+                  "title": "Endure 1",
+                  "modes": [
+                    {
+                      "text": "Put a +1/+1 counter on it",
+                      "effects": [
+                        {
+                          "effect": "putCounter",
+                          "targets": "self",
+                          "counter": "+1/+1",
+                          "count": 1
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Create a 1/1 white Spirit creature token",
+                      "effects": [
+                        {
+                          "effect": "createToken",
+                          "count": 1,
+                          "token": {
+                            "name": "Spirit",
+                            "types": [
+                              "Creature"
+                            ],
+                            "subtypes": [
+                              "Spirit"
+                            ],
+                            "colors": [
+                              "W"
+                            ],
+                            "power": 1,
+                            "toughness": 1
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

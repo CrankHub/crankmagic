@@ -36,7 +36,7 @@
 
 import {holdArrival, enteredWith} from "./entering.mjs";
 import {ascendAsItResolves} from "../keywords/designations.mjs";
-import {conditionHolds, asksFirstResolution} from "../script/condition.mjs";
+import {conditionHolds, asksFirstResolution, asksNthResolution} from "../script/condition.mjs";
 import {moveObject, addObject, removeObject, eventCard} from "../state/index.mjs";
 import {enteringModifications, graveyardBound, placeReplacedCounters} from "./replacement.mjs";
 import {enteringCountersPlaced} from "./statics.mjs";
@@ -87,6 +87,17 @@ export function crimeCommitted(state, entry) {
     return object.zone === "graveyard" && opponent(object.owner);
   });
   return crime ? [event("GameEventCrimeCommitted", state, {player: {playerId: criminal, name: state.players[criminal]?.name}, stackId: entry.stackId})] : [];
+}
+
+/**
+ * A DILEMMA FACED (Melkotian Adjudicator; ROB-636): "you face a dilemma as you choose one or more modes for a spell or ability"
+ * -- a modal spell cast (CR 700.2a, 601.2b), a modal ability activated (602.2b) or a modal triggered ability put on the stack
+ * (603.3c), its modes chosen by its controller; one the game picks at random is chosen by no player (CR 700.2). Said once for
+ * the entry, as its modes are chosen (rules/actions.mjs, rules/trigger.mjs). `modes`: the modes chosen, the entry's by default.
+ */
+export function dilemmaFaced(state, entry, modes = entry?.modes) {
+  if (!Array.isArray(modes) || modes.length === 0 || Number.isInteger(entry?.randomMode)) return [];
+  return [event("GameEventDilemmaFaced", state, {player: {playerId: entry.playerId, name: state.players[entry.playerId]?.name}, stackId: entry.stackId})];
 }
 
 /** How many objects are on the stack. */
@@ -261,6 +272,9 @@ function ownScriptOf(state, entry) {
     if (entry.kicked && spell?.kicked) return spell.kicked;
     /* Its gift promised, when the card says what it does then (CR 702.174a; Consumed by Greed): its targets and effects so. */
     if (entry.gift !== undefined && spell?.promised) return spell.promised;
+    /* Cast using teamwork, when the card says what it does then (Cruel Alliance; ROB-636, CR 601.2b): teamwork is its only
+       additional cost (cards/index.mjs), so "cast using teamwork" is that cost paid (rules/actions.mjs). */
+    if (entry.cast?.additionalPaid === true && spell?.teamworked) return spell.teamworked;
     /* Its modes, chosen as it was cast (CR 700.2): their targets in order, their effects aimed at them. */
     if (spell?.modal && Array.isArray(entry.modes)) return modalScript(spell.modal, entry.modes);
     return spell && (spell.effects ?? []).length ? spell : null;
@@ -280,7 +294,14 @@ export function specsOf(state, entry) {
    and a source that has left and returned is a new object with abilities of its own (CR 400.7); a new turn counts afresh.
    Returns how many times it resolved before this one. */
 function resolutionsBefore(state, entry, script) {
+  /* "If this is the second time this ability has resolved this turn" (Nissa, Resurgent Animist; rules wave RW-1, ROB-595;
+     script/condition.mjs, `nthResolution`): counted the same way. */
+  if (asksNthResolution(script.effects)) return resolutionCounted(state, entry);
   if (!asksFirstResolution(script.effects)) return undefined;
+  return resolutionCounted(state, entry);
+}
+/* One more resolution of this ability this turn, and how many there were before it (resolutionsBefore, above). */
+function resolutionCounted(state, entry) {
   if (state.resolutions?.turn !== state.turn) state.resolutions = {turn: state.turn, counts: {}};
   const key = `${entry.cardId}:${entry.abilityId}`, before = state.resolutions.counts[key] ?? 0;
   state.resolutions.counts[key] = before + 1;
@@ -295,6 +316,10 @@ function resolutionsBefore(state, entry, script) {
  *                            stack. Phase 2 passes the compiled card script here.
  * @returns {Array} events for the caller to journal
  */
+/* An ability on the stack as "this ability" (CR 603.6a; ROB-612): the object it came from, as it was when the ability was put on
+   the stack, and which of its abilities -- the same as a triggered ability's own source and id as it triggers (rules/trigger.mjs). */
+const thisAbility = (entry) => ({cardId: entry.cardId, abilityId: entry.abilityId});
+
 export function resolveTop(state, effect = null, rng = null) {
   const entry = peekStack(state);
   if (!entry) throw new Error("There is nothing on the stack to resolve");
@@ -351,6 +376,10 @@ export function resolveTop(state, effect = null, rng = null) {
     /* How many times its source's squad cost was paid, as its trigger remembered it: that many token copies (CR 702.157a;
        script/amount.mjs, `squad`). */
     ...(entry.sourceSquad ? {squad: entry.sourceSquad} : {}),
+    /* WHICH ABILITY IS RESOLVING (Kodama of the East Tree; rules wave RW-5, ROB-612; CR 603.6a): its source object as it was put on
+       the stack and its ability's id -- what a permanent this resolution puts onto the battlefield records it entered with
+       (effects/zones.mjs, `enteredWith`). A spell is no ability. */
+    ...(entry.kind !== "spell" ? {ability: thisAbility(entry)} : {}),
     /* What its permanent chose as it entered: "draw a card for each creature of the chosen type". */
     ...(source !== null && state.objects[source]?.chosen !== undefined ? {chosen: state.objects[source].chosen} : {})};
   /* "Another target" asked again with its source gone (Oblivion Ring destroyed with its trigger waiting): another than the
@@ -368,6 +397,8 @@ export function resolveTop(state, effect = null, rng = null) {
      ability's own condition only -- "activate only if" was asked as it was activated (CR 602.5b) and is not again. */
   if (entry.kind === "trigger" && script.condition && !conditionHolds(state, script.condition, {controller: entry.playerId, source, about: entry.about ?? undefined,
     ...(entry.spent ? {spent: entry.spent} : {}), ...(entry.paidFor ? {paidFor: entry.paidFor} : {}), ...(entry.offspring ? {offspring: true} : {}),
+    /* "If it wasn't put onto the battlefield with this ability" (Kodama of the East Tree; ROB-612): this ability, asked again. */
+    ability: thisAbility(entry),
     ...(entry.sourceKicked ? {kicked: entry.sourceKicked} : {}),
     ...(entry.sourceSquad ? {squad: entry.sourceSquad} : {}),
     ...(entry.lastKnown ? {lastKnown: entry.lastKnown} : {})})) return finishTop(state, entry, events, false);
@@ -475,6 +506,17 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
        where another rule already exiles it (flashback, rebound): those win here, as no card yet has both. */
     const boughtBack = entry.buyback === true && !fizzled;
     let planned = entry.permanent && !fizzled ? "battlefield" : entry.flashback || entry.graveyardToExile || rebound || adventured || exiles ? "exile" : entry.graveyardToLibraryBottom ? "library" : "graveyard";
+    /* "EXILE THAT CARD INSTEAD OF PUTTING IT INTO YOUR GRAVEYARD AS IT RESOLVES. IF YOU DO, RETURN IT TO YOUR HAND AT THE
+       BEGINNING OF THE NEXT END STEP" (Feather, the Redeemed; CR 608.2n, 614.1a; card load 1128 W2-S01): an effect a resolved
+       trigger made about this spell (effectUntil's `rule: "exile-as-it-resolves"`). It resolved and would go to the graveyard,
+       and it is exiled instead -- the return made below, once it is in exile; countered, or every target illegal, it did not
+       resolve and goes where any spell would (the card's ruling). Used up either way, as the spell leaves the stack. Beside
+       another rule that sends it elsewhere as it resolves (flashback, rebound, buyback), Feather's is applied: no card yet has
+       both, and which first is its controller's choice (CR 616.1) -- an ignore, named in the path's handoff. */
+    const feathers = (state.effects ?? []).filter((e) => e.rule === "exile-as-it-resolves" && e.affects?.ids?.includes(entry.objectId));
+    if (feathers.length) state.effects = state.effects.filter((e) => !feathers.includes(e));
+    const feathered = feathers.length > 0 && !fizzled;
+    if (feathered) planned = "exile";
     if (planned === "graveyard" && boughtBack) planned = "hand";
     /* Into its owner's graveyard, as the replacement effects have it (CR 608.2n, 614.1a): "if a card would be put into an
        opponent's graveyard from anywhere, instead exile it" (Dauthi Voidwalker). */
@@ -530,6 +572,12 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     if (rebound && state.objects[arrived]?.zone === "exile")
       delayedTrigger(state, {at: "upkeep", yours: true, text: `Rebound: you may cast ${card.name} from exile without paying its mana cost.`,
         effects: [{effect: "play", from: "targets", targets: [arrived], free: true}]}, {controller: entry.playerId, source: arrived});
+    /* Feather's return (CR 603.7, 603.7c): a delayed trigger of the effect's controller's, at the beginning of the next end
+       step, the card in exile -- the object it now is, so one that leaves exile meanwhile is not returned (CR 400.7) -- put into
+       its owner's hand. */
+    if (feathered)
+      delayedTrigger(state, {at: "end step", text: `Return ${card.name} to its owner's hand.`, effects: [{effect: "moveZone", targets: [arrived], to: "hand"}]},
+        {controller: feathers[0].sourceController ?? entry.playerId, source: arrived});
     /* "Or was cast from your library" (Fblthp, the Lost; script/condition.mjs, `cameFrom`): a permanent spell cast from a library. */
     if (to === "battlefield" && entry.cast?.from === "library") state.objects[arrived].cameFrom = {zone: "library", owner, cast: true};
     /* And where it was cast from, and by whom (CR 601.2a): "if you didn't cast it from your hand" (Chainer, Nightmare Adept;
@@ -584,6 +632,14 @@ function finishTop(state, entry, events, fizzled, attachTo = null) {
     if (to === "battlefield" && entry.cast?.paidFor === "warp" && state.objects[arrived])
       delayedTrigger(state, {at: "end step", text: `Warp: exile ${card.name} at the beginning of the next end step.`,
         effects: [{effect: "moveZone", targets: [arrived], to: "exile", warped: state.turn}]}, {controller: entry.playerId, source: arrived});
+    /* "IF YOU CAST IT ANY TIME A SORCERY COULDN'T HAVE BEEN CAST, THE CONTROLLER OF THE PERMANENT IT BECOMES SACRIFICES IT AT THE
+       BEGINNING OF THE NEXT CLEANUP STEP" (Necromancy; rules wave RW-6, ROB-597; CR 514.3a, 603.7): a delayed trigger, made as the
+       spell becomes that permanent -- that one, so one that has left the battlefield meanwhile is a new object and stays (CR 400.7);
+       its controller then sacrifices it. Cast at a time a sorcery could have been, nothing is made. */
+    if (to === "battlefield" && entry.cast?.notSorceryTime === true
+      && (object.abilities ?? []).some((a) => a.kind === "static" && a.rule === "cleanup-sacrifice-unless-sorcery-time"))
+      delayedTrigger(state, {at: "cleanup", text: `Sacrifice ${card.name} at the beginning of the next cleanup step.`,
+        effects: [{effect: "moveZone", sacrifice: true, targets: [arrived]}]}, {controller: entry.playerId, source: arrived});
     /* DASH (CR 702.109a, 603.7d; Ragavan, Nimble Pilferer): cast for its dash cost, the permanent has haste as long as it is
        this permanent, and a delayed trigger returns it to its owner's hand at the beginning of the next end step -- that
        permanent, so one that left the battlefield meanwhile is a new object and stays where it is (CR 400.7). */

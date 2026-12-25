@@ -2,23 +2,6 @@
   "schema": "CrankCardScenarios@1",
   "card": "Pir, Imaginative Rascal",
   "fixtures": {
-    "Toothy, Imaginary Friend": {
-      "types": [
-        "Creature"
-      ],
-      "subtypes": [
-        "Illusion"
-      ],
-      "manaCost": "{3}{U}",
-      "colors": [
-        "U"
-      ],
-      "power": 1,
-      "toughness": 1,
-      "supertypes": [
-        "Legendary"
-      ]
-    },
     "Grow Ray": {
       "types": [
         "Instant"

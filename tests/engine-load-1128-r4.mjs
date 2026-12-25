@@ -140,7 +140,9 @@ const spell = (addMana) => [{kind: "spell", text: "Add two mana in any combinati
   const problems = (abilities) => compileScript(script(abilities)).problems.filter((p) => /any combination of colors, as it resolves/.test(p));
   ok(problems(spell({anyCombination: true, mana: {R: 1}})).length === 1, "beside a fixed mana: refused");
   ok(problems(spell({anyCombination: true, count: 0})).length === 1, "a count of none: refused");
-  ok(problems(spell({anyCombination: true, untilEndOfTurn: true})).length === 1, "with a rider the question does not carry: refused");
+  /* RW-5 (ROB-604): untilEndOfTurn is a rider the question now carries (Klauth, Unrivaled Ancient); untilEndOfCombat still is not. */
+  ok(problems(spell({anyCombination: true, untilEndOfCombat: true})).length === 1, "with a rider the question does not carry: refused");
+  ok(problems(spell({anyCombination: true, untilEndOfTurn: true})).length === 0, "kept until end of turn: the question carries it (RW-5, ROB-604)");
   /* An activated ability that targets is no mana ability (CR 605.1a): its "of different colors" resolves, and is refused. */
   const targeted = [{kind: "activated", text: "{T}: Target player gains 1 life. Add two mana of different colors.", cost: [{atom: "{T}"}], targets: [{what: "player"}],
     effects: [{effect: "gainLife", amount: 1, who: {target: 0}}, {effect: "addMana", anyCombination: true, distinct: true, count: 2}]}];

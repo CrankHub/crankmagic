@@ -1,0 +1,349 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Conquest Mission",
+  "fixtures": {
+    "Smoke Trinket": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{0}"
+    },
+    "Smoke Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands; then Rob's nontoken artifact enters: a quest counter and one 1/1 Borg -- the Borg token itself does not trigger it",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Conquest Mission",
+            "Smoke Trinket"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Conquest Mission"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Conquest Mission"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Conquest Mission",
+            "counter": "quest",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Borg",
+            "power": 1,
+            "toughness": 1
+          }
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Plains",
+            "Wastes",
+            "Wastes",
+            "Conquest Mission",
+            "Smoke Trinket",
+            "Borg"
+          ]
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true
+    },
+    {
+      "name": "Six or more quest counters: the sixth artifact makes two Borgs (five before it made one each)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Conquest Mission"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Conquest Mission",
+                "counter": "quest",
+                "count": 5
+              }
+            },
+            {
+              "seat": 0,
+              "zone": "battlefield",
+              "cards": [
+                "Conquest Mission",
+                "Smoke Trinket",
+                "Smoke Trinket",
+                "Smoke Trinket",
+                "Smoke Trinket",
+                "Smoke Trinket",
+                "Borg",
+                "Borg",
+                "Borg",
+                "Borg",
+                "Borg"
+              ]
+            }
+          ]
+        },
+        {
+          "cast": "Smoke Trinket"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Conquest Mission",
+            "counter": "quest",
+            "count": 6
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Conquest Mission",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Smoke Trinket",
+            "Borg",
+            "Borg",
+            "Borg",
+            "Borg",
+            "Borg",
+            "Borg",
+            "Borg"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Not a creature that is no artifact, nor Maya's artifact: no counter, no Borg",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Conquest Mission",
+            "Forest",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Trinket"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Smoke Bear"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "cast": "Smoke Trinket",
+          "seat": 1
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Conquest Mission",
+            "counter": "quest",
+            "count": 0
+          }
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Conquest Mission",
+            "Forest",
+            "Wastes",
+            "Smoke Bear"
+          ]
+        }
+      ]
+    }
+  ]
+}

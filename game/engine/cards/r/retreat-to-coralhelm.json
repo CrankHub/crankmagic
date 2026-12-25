@@ -1,0 +1,102 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Retreat to Coralhelm",
+    "oracleId": "c450f6b7-bb2a-4b8c-aec7-d27555137b63",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Landfall — Whenever a land you control enters, choose one —\n• You may tap or untap target creature.\n• Scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, choose one —\n• You may tap or untap target creature.\n• Scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Land"
+          ],
+          "controller": "you"
+        }
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "You may tap or untap target creature.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "modal",
+                  "chooser": "you",
+                  "choose": 1,
+                  "title": "You may tap or untap target creature.",
+                  "modes": [
+                    {
+                      "text": "Tap target creature",
+                      "effects": [
+                        {
+                          "effect": "tap",
+                          "targets": {
+                            "target": 0
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Untap target creature",
+                      "effects": [
+                        {
+                          "effect": "untap",
+                          "targets": {
+                            "target": 0
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Neither",
+                      "effects": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Scry 1.",
+              "effects": [
+                {
+                  "effect": "scry",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

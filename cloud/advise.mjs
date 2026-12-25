@@ -71,7 +71,10 @@ export function cardOfFor(state) {
     const facts = factsOf(ref.name);
     if (!facts) return {...ref, id, roles: []};
     const {legal: _legal, ...rest} = facts;
-    return {...rest, ...ref, id, oracleId: ref.oracleId || facts.oracleId};
+    /* The roles are the catalog's, as the app's and the eval's join take them. A library saved while a card had no record
+       carries stand-in roles read off its type line (Red Elemental Blast saved as ["instants"]); once the catalog has the
+       card, those must not hide its own (["instants", "removal"]). ROB-626, 2026-12-09: 173 such cards got records. */
+    return {...rest, ...ref, id, oracleId: ref.oracleId || facts.oracleId, roles: rest.roles || []};
   };
 }
 

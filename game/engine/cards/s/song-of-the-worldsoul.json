@@ -1,0 +1,36 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Song of the Worldsoul",
+    "oracleId": "fbb70f54-8c33-4de0-b05c-f0bff9ffa6ce",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{4}{W}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Whenever you cast a spell, populate. (Create a token that's a copy of a creature token you control.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you cast a spell, populate. (Create a token that's a copy of a creature token you control.)",
+      "trigger": {
+        "on": "spell cast"
+      },
+      "effects": [
+        {
+          "effect": "populate"
+        }
+      ]
+    }
+  ]
+}

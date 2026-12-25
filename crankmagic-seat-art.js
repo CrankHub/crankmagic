@@ -160,19 +160,19 @@
     }
   }
 
+  /* A seat's commander picture (ROB-670): asked of this site's /pictures/ in a release with a Worker, with Scryfall's own
+     addresses kept for asking again (crankmagic-pictures.js); Rob's lobby showed Krenko, Mob Boss as a broken image. */
   function commanderArtUrl(seat) {
     const cmd = (seat.commanders && seat.commanders[0]) || null;
     if (!cmd) return "";
+    const named = cmd.name ? `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(cmd.name)}&format=image&version=normal` : "";
+    let image = "";
     if (cmd.cardId && C.card) {
       const c = C.card(cmd.cardId);
-      if (c && c.image) {
-        return String(c.image)
-          .replace("/small/", "/normal/")
-          .replace("/large/", "/normal/");
-      }
+      if (c && c.image) image = String(c.image).replace("/small/", "/normal/").replace("/large/", "/normal/");
     }
-    if (cmd.name) return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(cmd.name)}&format=image&version=normal`;
-    return "";
+    const P = globalThis.CrankPictures;
+    return P ? P.choose(image, named) : image || named;
   }
 
   /* THE SEAT'S FIGURE (wireframe 2b). The card and the reading beside it, as one row that
@@ -186,7 +186,7 @@
     const name = seat ? (((seat.commanders && seat.commanders[0]) || {}).name || seat.name || 'Commander') : '';
     const card = seat
       ? (art
-        ? `<button type="button" class="cm-seat-card" data-action="lobby-art-zoom" data-art="${e(art)}" data-name="${e(name)}" aria-label="Enlarge ${e(name)}"><img src="${e(art)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`
+        ? `<button type="button" class="cm-seat-card" data-action="lobby-art-zoom" data-art="${e(art)}" data-name="${e(name)}" aria-label="Enlarge ${e(name)}"><img src="${e(art)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-picture-retry></button>`
         : `<div class="cm-seat-card is-blank" aria-hidden="true"><span>${e(name.slice(0, 2))}</span></div>`)
       : `<div class="cm-seat-card is-empty" aria-hidden="true"><span>?</span></div>`;
     return `<div class="cm-seat-figure">${card}<div class="cm-seat-detail">${detail}${controls || ''}</div></div>`;
@@ -210,7 +210,7 @@
     pop.style.setProperty("--cm-pop-w", popWidth + "px");
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-label", name);
-    pop.innerHTML = `<button type="button" class="cm-lobby-art-pop-backdrop" data-action="lobby-art-close" aria-label="Close"></button><button type="button" class="cm-lobby-art-pop-card" data-action="lobby-art-close" aria-label="Close enlarged art"><img src="${e(src)}" alt="${e(name)}"></button>`;
+    pop.innerHTML = `<button type="button" class="cm-lobby-art-pop-backdrop" data-action="lobby-art-close" aria-label="Close"></button><button type="button" class="cm-lobby-art-pop-card" data-action="lobby-art-close" aria-label="Close enlarged art"><img src="${e(src)}" alt="${e(name)}" data-picture-retry></button>`;
     document.body.appendChild(pop);
     /* Size pop card to 1.5× the seat art that was clicked. */
     const img = el.tagName === "IMG" ? el : el.querySelector("img");

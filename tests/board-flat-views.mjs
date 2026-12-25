@@ -1,20 +1,23 @@
-/* TABLE AND FOCUS ARE THE 3D VIEW'S HUD ON A FLAT STAGE (Rob, 2026-10-28), in a real Chromium on the recorded room views of
+/* FOCUS IS THE 3D VIEW'S HUD ON A FLAT STAGE (Rob, 2026-10-28), AND THERE IS NO TABLE VIEW (ROB-673; Rob, 2026-12-21: "First, let's get rid of
+ * the table view"), in a real Chromium on the recorded room views of
  * docs/reference/replit-sample-views.json (the cloud board over a stubbed socket, as tests/uat/browser-runner.mjs stands it in):
  *
- *   1. One HUD: the header, the turn box, the action pop-up, the Camera and Table menus and the drawers are the same in Table, Focus and 3D;
+ *   0. Two views: Camera's View group is Focus and 3D; a device that kept Table opens Focus and keeps Focus; nothing of the grid is drawn.
+ *   1. One HUD: the header, the turn box, the action pop-up, the Camera and Table menus and the drawers are the same in Focus and 3D;
  *      the header carries no End turn or Skip to end (the pop-up over the stage has them).
- *   2. The drawers are the top layer: opening or closing either moves neither the stage nor the hand nor a board, in all three views; a drawer
+ *   2. The drawers are the top layer: opening or closing either moves neither the stage nor the hand nor a board, in both views; a drawer
  *      lies over the stage (its edge is what a pointer finds), and a flat view's boards keep clear of where the drawers lie.
- *   3. Table: every seat's board the same 16:9, none under a drawer, none over another. Focus: the board looked at 16:9 with the others behind it.
+ *   3. Focus: the board looked at 16:9 with the others behind it, none under a drawer, none over another.
  *   4. The 3D view's zoom and pan move the flat boards: the wheel zooms, a drag across the table pans, Camera's slider zooms.
  *   5. Chat is a default module of the right drawer.
- *   6. No dial at Table's center (Rob: the top left box has the life, names and priority); the boards meet with a hair between them.
- *   8. A double click on a board focuses it; a board in the Boards module focuses it and, pressed again, gives the focus back; Focus's others are boards
+ *   6. No dial at the center (Rob: the top left box has the life, names and priority).
+ *   8. A double click on a board focuses it; a board in the Boards module focuses it and, pressed again, gives the focus back to your own, the view
+ *      staying the view it was; Focus's others are boards
  *      with only their name above them.
- *   9. The quick action tab under a card of yours (Tap, Cast, Play, Undo) in all three views; the card pop-up is 20 percent smaller.
+ *   9. The quick action tab under a card of yours (Tap, Cast, Play, Undo) in both views; the card pop-up is 20 percent smaller.
  *  10. The peek: the right button held on a board moves the view over it and zooms in, and letting go puts the view back.
  *   7. THE GAME FITS THE WINDOW: at small windows, in every view, nothing scrolls; the boards shrink to fit.
- *  11. Table's Max (the boards out to the open drawers, the hand put away) and the hand's tab.
+ *  11. The hand's tab puts the hand away and shows it. (Table's Max went with the view.)
  * Needs Playwright and Chromium; GEOMETRY_REQUIRED=1 (CI) turns a missing browser into a failure. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -62,8 +65,29 @@ const hud = (page) => page.evaluate(() => ({
   headerText: document.querySelector(".cm-stage-top")?.textContent || "", popup: document.querySelector(".cm-stage-actions")?.textContent || "",
   modules: [...document.querySelectorAll(".cm-stage-module")].map((m) => m.dataset.module)}));
 
+/* TWO VIEWS (ROB-673). The View group; a device that kept Table; nothing of the grid in the document. */
+{
+  const {page, context, errors} = await open("table", 1440, 900);
+  eq(await page.evaluate(() => document.getElementById("cm-board").dataset.view), "focus", "a device that kept Table opens Focus");
+  eq(await page.evaluate(() => localStorage.getItem("cm-board-view")), "focus", "and the kept view reads Focus right after the load: it keeps Focus from then on");
+  eq(await page.locator("#cm-board .cm-stage-big").count(), 1, "what is drawn is Focus: one board looked at");
+  await page.evaluate(() => document.querySelector('[data-action="board-camera"]')?.click()); await page.waitForTimeout(400);
+  eq(await page.locator("#cm-board .cm-board-views [data-action=board-view]").evaluateAll((bs) => bs.map((b) => [b.dataset.view, b.textContent.replace(/\s+/g, " ").trim().replace(/^\S+\s/, "")])), [["focus", "Focus"], ["full", "3D"]],
+    "Camera's View group offers Focus and 3D, and nothing else");
+  eq(await page.locator("#cm-board [data-view=table], #cm-board [data-action=board-table-max], #cm-board .cm-stage-max").count(), 0, "no Table button and no Max button anywhere on the board");
+  await page.evaluate(() => document.querySelector('[data-action="board-camera"]')?.click()); await page.waitForTimeout(300);
+  for (const view of ["focus", "full"]) {
+    await page.evaluate((v) => {document.querySelector('[data-action="board-camera"]')?.click(); document.querySelector(`[data-action="board-view"][data-view="${v}"]`)?.click();}, view); await page.waitForTimeout(900);
+    eq(await page.evaluate(() => document.getElementById("cm-board").dataset.view), view, `${view}: the view is chosen`);
+    eq(await page.locator(".cm-board-table, .cm-board-slot, [data-layout=grid], .cm-stage-slot[data-area], .cm-board-rowbar").count(), 0, `${view}: nothing of the grid is in the document`);
+    eq(await page.locator(".cm-stage-region").getAttribute("data-layout"), "stage", `${view}: the stage is the one layout there is`);
+  }
+  ok(errors.length === 0, `two views: no page error (${errors.join("; ")})`);
+  await context.close();
+}
+
 const results = {};
-for (const mode of ["table", "focus", "full"]) {
+for (const mode of ["focus", "full"]) {
   const {page, context, errors} = await open(mode, 1440, 900);
   const h = results[mode] = await hud(page);
   ok(h.top && h.caption && h.actions && h.camera && h.rail && h.side, `${mode}: the header, turn box, action pop-up, Camera and both drawers are drawn`);
@@ -97,27 +121,17 @@ for (const mode of ["table", "focus", "full"]) {
   if (mode !== "full") {
     const g = await rects(page), left = g.rail.x + g.rail.w, right = g.side.x;
     for (const b of g.slots) ok(b.x >= left && b.x + b.w <= right, `${mode}: a board lies between the drawers (${b.x}..${b.x + b.w} within ${left}..${right})`);
-    if (mode === "table") {
-      eq(g.slots.length, 4, "table: four boards for four seats");
-      eq(await page.locator(".cm-board-pie, .cm-board-center").count(), 0, "table: no dial at the center");
-      const sizes = await page.evaluate(() => [...document.querySelectorAll(".cm-stage-slot")].map((e) => {const r = e.getBoundingClientRect(); return {you: e.classList.contains("is-you"), x: r.left, y: r.top, w: r.width, h: r.height};}));
-      const others = sizes.filter((x) => !x.you), you = sizes.find((x) => x.you);
-      for (const b of sizes) ok(Math.abs(b.w * 9 / 16 - b.h) <= 1.5, `table: a board is 16:9 (${Math.round(b.w)}x${Math.round(b.h)})`);
-      ok(others.every((x) => Math.abs(x.w - others[0].w) <= 1.5), "table: the three others are the same size");
-      ok(you.w / others[0].w >= 1.09 && you.w / others[0].w <= 1.16, `table: yours is 10 to 15 percent larger (${(you.w / others[0].w).toFixed(3)})`);
-      const sorted = [...sizes].sort((a, b) => a.x - b.x), across = sorted[2].x - (sorted[0].x + sorted[0].w);
-      ok(across <= 14, `table: the boards meet with a hair between them across (${Math.round(across)}px)`);
-      eq(await page.locator(".cm-stage-slot .cm-mat-head, .cm-stage-slot [data-action=board-focus]").count(), 0, "table: no header chip and no Focus button on a board");
-      eq(await page.locator(".cm-stage-slot > .cm-stage-boardname").count(), 4, "table: each board has its name as plain text above it");
-      const flat = await page.evaluate(() => [...document.querySelectorAll(".cm-stage-boardname")].every((e) => {const c = getComputedStyle(e); return c.backgroundColor === "rgba(0, 0, 0, 0)" && c.borderTopWidth === "0px";}));
-      ok(flat, "the name has no container or fill");
-      for (const [i, a] of g.slots.entries()) for (const b of g.slots.slice(i + 1)) ok(a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1, "table: no board lies over another");
-      for (const b of g.slots) ok(b.y + b.h <= g.hand.y + g.hand.h && b.y >= g.region.y, "table: a board lies inside the stage");
-    } else {
-      const big = g.slots.find((s) => s.w === Math.max(...g.slots.map((x) => x.w)));
-      ok(Math.abs(big.w * 9 / 16 - big.h) <= 1.5, `focus: the board looked at is 16:9 (${big.w}x${big.h})`);
-      ok(g.slots.length === 4 && g.slots.filter((s) => s.y + s.h <= big.y + 2).length === 3, "focus: the three others lie behind it");
-    }
+    eq(await page.locator(".cm-board-pie, .cm-board-center").count(), 0, `${mode}: no dial at the center`);
+    eq(await page.locator(".cm-stage-slot .cm-mat-head, .cm-stage-slot [data-action=board-focus], .cm-flat-rear .cm-mat-head").count(), 0, `${mode}: no header chip and no Focus button on a board`);
+    eq(await page.locator(".cm-stage-slot > .cm-stage-boardname, .cm-flat-rear > .cm-stage-boardname").count(), 4, `${mode}: each board has its name as plain text above it`);
+    const flat = await page.evaluate(() => [...document.querySelectorAll(".cm-stage-boardname")].every((e) => {const c = getComputedStyle(e); return c.backgroundColor === "rgba(0, 0, 0, 0)" && c.borderTopWidth === "0px";}));
+    ok(flat, "the name has no container or fill");
+    for (const [i, a] of g.slots.entries()) for (const b of g.slots.slice(i + 1)) ok(a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1, `${mode}: no board lies over another`);
+    for (const b of g.slots) ok(b.y + b.h <= g.hand.y + g.hand.h && b.y >= g.region.y, `${mode}: a board lies inside the stage`);
+    const big = g.slots.find((s) => s.w === Math.max(...g.slots.map((x) => x.w))), rest = g.slots.filter((s) => s !== big);
+    ok(Math.abs(big.w * 9 / 16 - big.h) <= 1.5, `focus: the board looked at is 16:9 (${big.w}x${big.h})`);
+    ok(g.slots.length === 4 && g.slots.filter((s) => s.y + s.h <= big.y + 2).length === 3, "focus: the three others lie behind it");
+    ok(rest.every((x) => Math.abs(x.w - rest[0].w) <= 1.5 && Math.abs(x.w * 9 / 16 - x.h) <= 1.5), `focus: the three others are the same size, each 16:9 (${rest.map((x) => `${x.w}x${x.h}`).join(", ")})`);
     /* nothing of a board is cut off inside its own board: its cards and piles keep to it */
     const cut = await page.evaluate(() => [...document.querySelectorAll(".cm-stage-slot .cm-mat")].filter((m) => m.scrollHeight > m.clientHeight + 1).map((m) => `${m.dataset.seat}:${m.scrollHeight}>${m.clientHeight}`));
     eq(cut, [], `${mode}: no board's content runs past its own edge`);
@@ -125,24 +139,16 @@ for (const mode of ["table", "focus", "full"]) {
   ok(errors.length === 0, `${mode}: no page error (${errors.join("; ")})`);
   await context.close();
 }
-eq(results.table.modules, results.full.modules, "the same drawer modules in Table and 3D");
 eq(results.focus.modules, results.full.modules, "the same drawer modules in Focus and 3D");
-eq(results.table.headerText.replace(/\s+/g, " "), results.full.headerText.replace(/\s+/g, " "), "the header reads the same in Table and 3D");
 eq(results.focus.headerText.replace(/\s+/g, " "), results.full.headerText.replace(/\s+/g, " "), "the header reads the same in Focus and 3D");
-eq(results.table.popup.replace(/\s+/g, " "), results.full.popup.replace(/\s+/g, " "), "the action pop-up reads the same in Table and 3D");
+eq(results.focus.popup.replace(/\s+/g, " "), results.full.popup.replace(/\s+/g, " "), "the action pop-up reads the same in Focus and 3D");
 
 /* focusing: a double click, the Boards module, and Focus's others */
 {
-  const {page, context} = await open("table", 1440, 900);
+  const {page, context} = await open("focus", 1440, 900);
   const seatOf = (sel) => page.evaluate((q) => document.querySelector(q)?.dataset.seat ?? null, sel);
-  const empty = async (area) => page.evaluate((a) => {const slot = document.querySelector(`.cm-stage-slot[data-area="${a}"]`), m = slot.querySelector(".cm-mat"), r = m.getBoundingClientRect();
-    for (let y = r.top + 6; y < r.bottom - 6; y += 6) for (let x = r.left + 6; x < r.right - 6; x += 6) {const el = document.elementFromPoint(x, y);
-      if (el && slot.contains(el) && !el.closest(".cm-bcard, button, a, [data-zone-scroll], [data-drag]")) return [x, y, slot.dataset.seat];} return null;}, area);
-  const pt = await empty("a");
-  ok(pt, "table: there is empty board to double-click");
-  await page.mouse.dblclick(pt[0], pt[1]); await page.waitForTimeout(700);
-  eq(await page.evaluate(() => document.getElementById("cm-board").dataset.view), "focus", "a double click on a board in Table focuses it");
-  eq(await seatOf(".cm-stage-big"), pt[2], "and it is that board that is looked at");
+  const mine = String(sample.seat);
+  eq(await seatOf(".cm-stage-big"), mine, "focus opens on your own board");
   eq(await page.locator(".cm-flat-rear > .cm-stage-boardname").count(), 3, "focus: each of the others is a board with its name above it");
   eq(await page.locator(".cm-flat-rear .cm-stage-seat-label, .cm-flat-rear .cm-seat-header, [data-action=board-focus].cm-stage-seat-label").count(), 0, "and no chip of life, hand and a Focus button");
   const rear = await page.evaluate(() => {const e = document.querySelector(".cm-flat-rear .cm-stage-mini .cm-mat"), r = e.getBoundingClientRect(), s = e.closest(".cm-flat-rear").dataset.seat;
@@ -156,12 +162,20 @@ eq(results.table.popup.replace(/\s+/g, " "), results.full.popup.replace(/\s+/g, 
   await tile.scrollIntoViewIfNeeded(); await tile.click(); await page.waitForTimeout(600);
   eq([await page.evaluate(() => document.getElementById("cm-board").dataset.view), await seatOf(".cm-stage-big")], ["focus", "2"], "a board pressed in the Boards module is focused");
   await page.locator('.cm-board-tile[data-seat="2"] [data-action="board-focus"]').first().click(); await page.waitForTimeout(600);
-  eq(await page.evaluate(() => document.getElementById("cm-board").dataset.view), "table", "pressed again it returns to the unfocused view");
+  eq([await page.evaluate(() => document.getElementById("cm-board").dataset.view), await seatOf(".cm-stage-big")], ["focus", mine], "pressed again it gives the focus back to your own board, and the view is the view it was");
+  eq(await page.evaluate(() => localStorage.getItem("cm-board-view")), "focus", "and the kept view is the one it was");
+  /* the same two presses in 3D: the board in front, then your own again, the view 3D throughout */
+  await page.evaluate(() => {document.querySelector('[data-action="board-camera"]')?.click(); document.querySelector('[data-action="board-view"][data-view="full"]')?.click();}); await page.waitForTimeout(1200);
+  const tile3 = page.locator('.cm-board-tile[data-seat="2"] [data-action="board-focus"]').first();
+  await tile3.scrollIntoViewIfNeeded(); await tile3.click(); await page.waitForTimeout(700);
+  eq([await page.evaluate(() => document.getElementById("cm-board").dataset.view), await seatOf(".cm-stage-front > .cm-mat")], ["full", "2"], "3D: a board pressed in the Boards module is the one in front");
+  await page.locator('.cm-board-tile[data-seat="2"] [data-action="board-focus"]').first().click(); await page.waitForTimeout(700);
+  eq([await page.evaluate(() => document.getElementById("cm-board").dataset.view), await seatOf(".cm-stage-front > .cm-mat")], ["full", mine], "3D: pressed again your own board is in front, and the view is still 3D");
   await context.close();
 }
 
 /* the quick action tab and the card pop-up, in every view */
-for (const mode of ["table", "focus", "full"]) {
+for (const mode of ["focus", "full"]) {
   const {page, context} = await open(mode, 1440, 900);
   await page.evaluate(() => document.querySelector('[data-action="board-stage-rail"][aria-expanded="true"]')?.click()); await page.waitForTimeout(600);
   const target = await page.evaluate(() => {const slot = [...document.querySelectorAll(".cm-card-slot")].find((s) => s.querySelector(".cm-quick-drawer") && s.getBoundingClientRect().width > 4); if (!slot) return null;
@@ -180,11 +194,11 @@ for (const mode of ["table", "focus", "full"]) {
 }
 
 /* the peek */
-for (const mode of ["table", "focus"]) {
+for (const mode of ["focus"]) {
   const {page, context} = await open(mode, 1440, 900);
-  const width = () => page.evaluate(() => document.querySelector(".cm-stage-big, .cm-stage-slot").getBoundingClientRect().width);
+  const width = () => page.evaluate(() => document.querySelector(".cm-stage-big").getBoundingClientRect().width);
   const w0 = await width();
-  const pt = await page.evaluate(() => {const slot = document.querySelector(".cm-stage-big, .cm-stage-slot[data-area=a]"); for (const m of [slot.querySelector(".cm-mat")]) {const r = m.getBoundingClientRect();
+  const pt = await page.evaluate(() => {const slot = document.querySelector(".cm-stage-big"); for (const m of [slot.querySelector(".cm-mat")]) {const r = m.getBoundingClientRect();
     for (let y = r.top + 6; y < r.bottom - 6; y += 6) for (let x = r.left + 6; x < r.right - 6; x += 6) {const el = document.elementFromPoint(x, y); if (el && m.contains(el) && !el.closest(".cm-bcard, button, a, [data-zone-scroll], [data-drag]")) return [x, y];}} return null;});
   await page.mouse.move(pt[0], pt[1]); await page.mouse.down({button: "right"}); await page.waitForTimeout(900);
   const held = await width();
@@ -195,7 +209,7 @@ for (const mode of ["table", "focus"]) {
 }
 
 /* THE GAME FITS THE WINDOW (Rob, 2026-10-28, a standing rule): in every view, at small windows, nothing scrolls -- the board and the stage are the window, and the boards shrink to fit */
-for (const mode of ["table", "focus", "full"]) for (const [w, h] of [[1280, 720], [1100, 640], [1440, 560]]) {
+for (const mode of ["focus", "full"]) for (const [w, h] of [[1280, 720], [1100, 640], [1440, 560]]) {
   const {page, context} = await open(mode, w, h);
   const m = await page.evaluate(() => {const b = document.getElementById("cm-board"), r = document.querySelector(".cm-stage-region").getBoundingClientRect(), hand = document.querySelector(".cm-stage-hand").getBoundingClientRect();
     return {over: b.scrollHeight - b.clientHeight, overX: b.scrollWidth - b.clientWidth, overflow: getComputedStyle(b).overflowY, regionBottom: r.bottom, windowH: innerHeight, handBottom: hand.bottom,
@@ -206,36 +220,23 @@ for (const mode of ["table", "focus", "full"]) for (const [w, h] of [[1280, 720]
   await context.close();
 }
 
-/* Table's Max, and the hand's tab */
+/* The hand's tab (Table's Max, which also put the hand away, went with the view: ROB-673) */
 {
-  const {page, context} = await open("table", 1440, 900);
+  const {page, context} = await open("focus", 1440, 900);
   const state = () => page.evaluate(() => {const R = (s) => {const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.left, y: b.top, w: b.width, h: b.height};};
-    const rail = R(".cm-stage-rail.is-open"), side = R(".cm-stage-side.is-open"), you = R(".cm-stage-slot.is-you"), others = [...document.querySelectorAll(".cm-stage-slot:not(.is-you)")].map((e) => e.getBoundingClientRect());
-    const all = [...document.querySelectorAll(".cm-stage-slot")].map((e) => e.getBoundingClientRect());
-    return {rail, side, you, left: Math.min(...all.map((r) => r.left)), right: Math.max(...all.map((r) => r.right)), hand: R(".cm-stage-hand"), fan: document.querySelector(".cm-stage-fan")?.hidden === false, tab: R(".cm-stage-hand-label"), bc: document.querySelector(".cm-stage-slot.is-you .cm-bcard")?.getBoundingClientRect().width || 0,
-      on: document.querySelector(".cm-stage-max")?.getAttribute("aria-pressed"), windowH: innerHeight};});
+    return {hand: R(".cm-stage-hand"), fan: document.querySelector(".cm-stage-fan")?.hidden === false, tab: R(".cm-stage-hand-label"), windowH: innerHeight};});
   const base = await state();
-  eq(base.on, "false", "table: Max is off to begin with");
-  ok(base.fan && base.hand.h > 100, "table: the hand is shown to begin with");
-  await page.click('[data-action="board-table-max"]'); await page.waitForTimeout(800);
-  const max = await state();
-  eq(max.on, "true", "table: Max pressed once is on");
-  ok(Math.abs(max.left - (max.rail.x + max.rail.w)) <= 2 && Math.abs(max.right - max.side.x) <= 2, `table: with Max the boards run out to the open drawers (${Math.round(max.left)} to ${Math.round(max.right)} between ${Math.round(max.rail.x + max.rail.w)} and ${Math.round(max.side.x)})`);
-  ok(max.you.w > base.you.w * 1.15 && max.bc > base.bc * 1.15, `table: the boards and their cards scale up together (${Math.round(base.you.w)} to ${Math.round(max.you.w)}, cards ${Math.round(base.bc)} to ${Math.round(max.bc)})`);
-  ok(!max.fan && max.tab && max.tab.y + max.tab.h <= max.windowH + 1 && max.tab.y > max.windowH - 80, "table: Max puts the hand away, its tab left at the foot of the window");
-  await page.click('[data-action="board-table-max"]'); await page.waitForTimeout(800);
-  const back = await state();
-  ok(back.on === "false" && back.fan && Math.abs(back.you.w - base.you.w) <= 2, "table: Max pressed again returns to the default, the hand shown");
+  ok(base.fan && base.hand.h > 100, "focus: the hand is shown to begin with");
   await page.click('[data-action="board-hand-toggle"]'); await page.waitForTimeout(600);
   const hid = await state();
-  ok(!hid.fan && hid.tab.y > hid.windowH - 80, "table: the hand's tab puts the hand away");
+  ok(!hid.fan && hid.tab.y > hid.windowH - 80 && hid.tab.y + hid.tab.h <= hid.windowH + 1, "focus: the hand's tab puts the hand away, the tab left at the foot of the window");
   await page.click('[data-action="board-hand-toggle"]'); await page.waitForTimeout(600);
-  ok((await state()).fan, "table: and shows it again");
+  ok((await state()).fan, "focus: and shows it again");
   await context.close();
 }
 
 /* zoom and pan, the 3D view's, on the flat boards */
-for (const mode of ["table", "focus"]) {
+for (const mode of ["focus"]) {
   const {page, context} = await open(mode, 1440, 900);
   /* a board is drawn at its sharp size and set by one matrix to the zoom: what is seen is the board's width on the page */
   const first = () => page.evaluate(() => {const b = document.querySelector(".cm-stage-slot").getBoundingClientRect(); return {w: b.width, x: b.left, y: b.top};});
@@ -261,5 +262,5 @@ for (const mode of ["table", "focus"]) {
   const p1 = await first(); ok(p1.x < p0.x - 60 && p1.y < p0.y - 20, `${mode}: a drag across the table pans the boards (${p0.x},${p0.y} to ${p1.x},${p1.y})`);
   await context.close();
 }
-console.log(`board-flat-views: ${checks} checks passed — one HUD in Table, Focus and 3D, the drawers over a stage that never moves, Table's boards identical 16:9, zoom and pan on the flat boards, Chat a default module`);
+console.log(`board-flat-views: ${checks} checks passed — two views and no Table, one HUD in Focus and 3D, the drawers over a stage that never moves, Focus's board 16:9 with the others behind it, zoom and pan on the flat boards, Chat a default module`);
 await close();

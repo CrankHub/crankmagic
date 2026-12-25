@@ -1,0 +1,39 @@
+{
+  "schema": "library-load-lane@1",
+  "lane": "RW-6",
+  "theme": "Necromancy (solo)",
+  "label": "Rules wave RW (2026-12-04), RW-6: Necromancy (solo)",
+  "source": {
+    "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+    "engine": "CrankHub/crankmagic main ade3379c",
+    "tiers": [
+      "T3",
+      "T4"
+    ],
+    "parent": "Rules wave RW (Linear)"
+  },
+  "owns": [
+    "Necromancy alone, after RW-4 lands"
+  ],
+  "cards": [
+    {
+      "name": "Necromancy",
+      "tier": "T4",
+      "band": "B",
+      "theme": "stack",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "You may cast this spell as though it had flash.",
+        "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.",
+        "When this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it.",
+        "When this enchantment leaves the battlefield, that creature's controller sacrifices it."
+      ],
+      "rules": [
+        "ROB-597"
+      ],
+      "stoppedIn": "W2-S05"
+    }
+  ],
+  "review": []
+}

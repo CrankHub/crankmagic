@@ -32,6 +32,13 @@ try {
   if (stub) await stub(page);
   await page.addInitScript(() => (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cm = C;}));
   await loadLiveState(page, base);
+  /* The library as the app leaves it once it has opened under this catalog. Start-up reconciles the library's cards with the
+     shipped records (crankmagic-app.js, `reconcileCards`), but a restore made after start-up waits for the next one, so the
+     reload in NAME below wrote that repair and read as "the library changed" once the 2026-12-09 refresh (ROB-626) gave
+     173 of the library's cards a record. The same filter and the same commit, made here first. */
+  await page.evaluate(async () => {const C = globalThis.__cm;
+    const ids = Object.values(C.state.cards).filter((c) => (c.shipped !== true && C.catalog.get(c.id)?.shipped) || (c.shipped === true && !c.oracleId && C.catalog.get(c.id)?.oracleId)).map((c) => c.id);
+    if (ids.length) await C.commit({type: "reconcileCards", ids}, {renderView: false});});
   const trade = await page.evaluate(() => globalThis.__cm.state.groups.find((g) => g.template === "trade").id);
   const revision = () => page.evaluate(() => globalThis.__cm.state.revision);
   const pending = () => page.evaluate(() => {const sb = globalThis.__cm.sandbox; return sb && sb.open ? sb.size : 0;});

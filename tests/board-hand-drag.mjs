@@ -4,7 +4,7 @@
    "I also want to be able to grab a card from my hand and drag it over the mat, release it to play it."; crankmagic-board.js,
    crankmagic-stage.css).
 
-     * The card lifts with the real mouse, in 3D, Focus and Table, and your mat shows where it lands (a land to the lands
+     * The card lifts with the real mouse, in 3D and Focus, and your mat shows where it lands (a land to the lands
        row, a creature to the battlefield, a spell to the table).
      * Released on your mat it opens exactly what pressing the card opens (the same pop-up, the same words), and sends
        NOTHING: a land, a creature, a spell, and a card with two ways to cast each ask; the drop chooses no way.
@@ -140,7 +140,7 @@ async function pressed(page, id) {
 }
 
 try {
-  for (const [mode, size] of [["full", {}], ["table", {}], ["focus", {}]]) {
+  for (const [mode, size] of [["full", {}], ["focus", {}]]) {
     const {page, context, errors, acts} = await board(mode, size);
     const where = `${mode}: `;
     const mat = await ownMatPoint(page), off = {x: 8, y: 8};
@@ -248,7 +248,7 @@ try {
 
   /* ---- the real answer path: the question the drop opens is answered by the player, and then the table gets it ---- */
   {
-    const {page, context, acts} = await board("table");
+    const {page, context, acts} = await board("focus");
     const mat = await ownMatPoint(page);
     await liftOver(page, ISLAND, mat);
     await page.mouse.up(); await settle(page, 300);
@@ -263,7 +263,7 @@ try {
 
   /* ---- touch: a held finger lifts it, a quick swipe does not ---- */
   {
-    const {page, context, acts} = await board("table");
+    const {page, context, acts} = await board("focus");
     const mat = await ownMatPoint(page), from = await cardPoint(page, ISLAND);
     const cdp = await context.newCDPSession(page);
     const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x, y, id: 1}]});
@@ -279,7 +279,7 @@ try {
     eq(await page.locator(".cm-hand-ghost").count(), 0, "a finger that swipes before the hold lifts nothing (the tray's own swipe)");
     await context.close();
   }
-  console.log(`board-hand-drag: ${checks} checks passed -- a hand card dragged over your mat lifts in 3D, Focus and Table, shows where it lands (or why it cannot), and on release opens what pressing it opens, sending nothing; off the mat and Escape put it back; a finger held lifts it.`);
+  console.log(`board-hand-drag: ${checks} checks passed -- a hand card dragged over your mat lifts in 3D and Focus, shows where it lands (or why it cannot), and on release opens what pressing it opens, sending nothing; off the mat and Escape put it back; a finger held lifts it.`);
 } finally {
   await close();
 }

@@ -54,9 +54,9 @@ import {changeLife, crown} from "../script/effects/resources.mjs";
 import {runFollowUps} from "../script/effects/index.mjs";
 import {mergedOrderToAsk} from "../state/index.mjs";
 import {checkRingBearers} from "../keywords/ring.mjs";
-import {enduringStories, citysBlessings} from "../keywords/designations.mjs";
+import {enduringStories, citysBlessings, startEngines} from "../keywords/designations.mjs";
 import {preparedCopyStays} from "../script/effects/attributes.mjs";
-import {endControlChange, nextRecord, endCounterDurations, controlByAuras} from "../script/effects/permanents.mjs";
+import {endControlChange, nextRecord, endCounterDurations, controlByAuras, controlWhileControlled} from "../script/effects/permanents.mjs";
 import {protectedFrom} from "./protection.mjs";
 import {legendRuleOff} from "./statics.mjs";
 import {answerForDeparted, goOnWithout} from "./turn.mjs";
@@ -259,11 +259,14 @@ export function checkStateBasedActions(state) {
     rememberExileLooker(state, source, controllerOf(state, source));
   /* Storied (CR 702.195a): "any time" its controller has three artifacts, Sagas or legendaries -- read as the game is
      checked, before the actions, which never add a permanent (keywords/designations.mjs). Ascend (CR 702.131b) the same
-     way: ten permanents, and the city's blessing for the rest of the game. Both in one question, every object derived once. */
-  const events = deriving(state, () => [...enduringStories(state), ...citysBlessings(state)]);
+     way: ten permanents, and the city's blessing for the rest of the game. Start your engines! (CR 702.179) the same way: a
+     player with none has speed 1, and keeps speed for the rest of the game. All in one question, every object derived once. */
+  const events = deriving(state, () => [...enduringStories(state), ...citysBlessings(state), ...startEngines(state)]);
   /* "You control enchanted permanent" (Tractor Beam; CR 613.1b): an Aura's control change made or ended as it now applies,
      before any action reads who controls what (effects/permanents.mjs). */
   controlByAuras(state, events);
+  /* "For as long as you control this creature" (Roil Elemental; CR 611.2b): ended once its source is another player's. */
+  controlWhileControlled(state, events);
   /* A creature dying can put a player to zero, and that player leaving can empty a zone. Ten passes
      is far more than any real position needs; reaching it would mean two actions were undoing each
      other, which is a bug worth an exception rather than an infinite loop. */
@@ -297,7 +300,11 @@ export function checkStateBasedActions(state) {
        graveyard" still sees it. Unlike an Equipment, it does not stay. */
     for (const id of [...state.zones.battlefield]) {
       const object = state.objects[id];
-      if (!object.enchant) continue;
+      /* Or an enchantment that became an Aura as it resolved its own ability, its Enchant "enchant creature put onto the
+         battlefield with Necromancy" (`enchantOnly` alone; rules wave RW-6, ROB-597; CR 303.4, effects/permanents.mjs attach): legal
+         on that one creature alone, while it is one, as below -- its host, while there is one, is on the battlefield. */
+      const becameAura = !object.enchant && object.enchantOnly !== undefined;
+      if (!object.enchant && !becameAura) continue;
       const host = object.attachedTo === null || object.attachedTo === undefined ? null : state.objects[object.attachedTo];
       /* "Enchant creature card in a graveyard" (Animate Dead; CR 303.4a): a card in the zone its Enchant names, still that card
          (CR 400.7) -- and, once "it loses 'enchant creature card in a graveyard' and gains 'enchant creature put onto the
@@ -335,7 +342,9 @@ export function checkStateBasedActions(state) {
       const host = state.objects[object.attachedTo];
       /* Its subtypes as they now are: an artifact an effect made an Equipment (Bludgeon Brawl; CR 205.1b) is one. */
       const equipment = subtypesOf(state, id).includes("Equipment");
-      const attachable = !typesOf(state, id).includes("Creature") && (Boolean(object.enchant) || equipment);
+      const attachable = !typesOf(state, id).includes("Creature") && (Boolean(object.enchant) || equipment
+        /* An enchantment that became an Aura (Necromancy; ROB-597), legal where the check above found it so. */
+        || object.enchantOnly !== undefined);
       /* An Aura enchanting a card in a graveyard (Animate Dead) stays attached to it, as the check above found legal. */
       const there = host && (host.zone === "battlefield" || (object.enchant?.what === "card" && host.zone === object.enchant.zone));
       if (there && attachable && (!equipment || typesOf(state, object.attachedTo).includes("Creature"))

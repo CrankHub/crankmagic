@@ -1,0 +1,85 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Harried Artisan // Phyrexian Skyflayer",
+    "oracleId": "c4e51cba-e5f7-4f44-9ae9-9223a2efd004",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Artificer"
+    ],
+    "manaCost": "{2}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "Haste\n{3}{W/P}: Transform this creature. Activate only as a sorcery. ({W/P} can be paid with either {W} or 2 life.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Haste",
+      "keyword": "haste"
+    },
+    {
+      "kind": "activated",
+      "text": "{3}{W/P}: Transform this creature. Activate only as a sorcery. ({W/P} can be paid with either {W} or 2 life.)",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}{W/P}"
+        }
+      ],
+      "targets": [],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true
+        }
+      ],
+      "timing": "sorcery"
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Phyrexian Skyflayer",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Phyrexian",
+        "Artificer"
+      ],
+      "manaCost": null,
+      "colors": [
+        "R",
+        "W"
+      ],
+      "power": 3,
+      "toughness": 4
+    },
+    "oracleText": "Flying, haste",
+    "abilities": [
+      {
+        "kind": "keyword",
+        "text": "Flying",
+        "keyword": "flying"
+      },
+      {
+        "kind": "keyword",
+        "text": "haste",
+        "keyword": "haste"
+      }
+    ]
+  }
+}

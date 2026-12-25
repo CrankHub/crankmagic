@@ -100,16 +100,24 @@ const MELD_REMINDER = /^\(Melds with [^()]+\.\)$/;
    310.12): its protector, who may attack it, and its own trigger -- the engine's for every Siege (rules/entering.mjs,
    rules/combat.mjs, rules/trigger.mjs), so the line claims nothing. */
 const SIEGE_REMINDER = /^\(As a Siege enters, choose an opponent to protect it\. You and others can attack it\. When it['’]s defeated, exile it, then cast it transformed\.\)$/;
+/* A legendary instant's or sorcery's first line explains the rule every one of them has (CR 205.4e), the engine's from the
+   type line (rules/actions.mjs, legendarySpellBarred; Urza's Ruinous Blast, ROB-608), so the line claims nothing. */
+const LEGENDARY_SPELL_REMINDER = /^\(You may cast a legendary (sorcery|instant) only if you control a legendary creature or planeswalker\.\)$/;
 const withoutReminders = (line) => {
   const t = line.trim();
+  if (LEGENDARY_SPELL_REMINDER.test(t)) return "";
   if (PHYREXIAN_REMINDER.test(t) || CLASS_REMINDER.test(t) || MELD_REMINDER.test(t) || SIEGE_REMINDER.test(t)) return "";
   if (/^\(.*\)$/.test(t)) return t.slice(1, -1);
   return t.replace(/\s*\([^)]*\)/g, "").trim();
 };
+/* A card's lines (CR 113.2c: a paragraph is an ability). A line break inside parentheses breaks no paragraph: reminder text
+   (CR 207.2a) is one reminder however the oracle wraps it -- Those Old Scientists' Saga line, "(As this Saga enters and after
+   your draw\nstep, add a lore counter. Sacrifice after III.)", is one line, all reminder (ROB-636). */
+const linesOf = (text) => String(text ?? "").replace(/\([^()]*\)/g, (m) => m.replace(/\n/g, " ")).split("\n");
 /** The clauses of a card's oracle text: its lines, each line's sentences, a keyword line's comma-separated words. */
 export function oracleClauses(text) {
   const clauses = [];
-  for (const raw of String(text ?? "").split("\n")) {
+  for (const raw of linesOf(text)) {
     const line = withoutReminders(raw);
     if (!line) continue;
     const sentences = line.split(/(?<=\.)\s+(?=[A-Z{])/).map((s) => s.trim()).filter(Boolean);
@@ -151,7 +159,7 @@ function faceFidelity(script) {
      though they had flash" (Rob's lists P2, 2026-10-24, where a writer that left that sentence out passed). A line that
      is all reminder text has no rules meaning (CR 207.2a), so an ability inside it claims it: Dryad Arbor's "{T}: Add
      {G}." in "(This land isn't a spell, ... and it has "{T}: Add {G}.")", whose rest its types already say. */
-  const reminderLines = String(script.oracleText ?? "").split("\n").filter((line) => /^\(.*\)$/.test(line.trim()));
+  const reminderLines = linesOf(script.oracleText).filter((line) => /^\(.*\)$/.test(line.trim()));
   const reminder = new Set(oracleClauses(reminderLines.join("\n")).map(normalize));
   const covered = (c) => {
     const inside = texts.filter((t) => t && c.includes(t));

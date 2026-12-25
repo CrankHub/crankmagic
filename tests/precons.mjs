@@ -163,10 +163,16 @@ try {
     ok(true, "and it goes when the pointer moves off the precon");
     await context.close();
   }
-  /* 6. A PRECON'S OWN PATH. */
+  /* 6. A PRECON'S OWN PATH. A deck made without the marker is recognized from the latest release (preconOf reads
+     precons-latest.json), and the Cost card below reads Multiverse Reforged's own list price. So this page is served a
+     latest release that is Multiverse Reforged's, whatever a refresh has made newest since: the 2026-12-09 refresh
+     (ROB-626) moved the latest to the Star Trek decks of 2026-11-13, and the check stopped meaning what it says. */
   {
     const {context, page} = await fresh();
     await page.addInitScript(() => (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cm = C;}));
+    const frc = byId.get("MultiverseReforged_FRC");
+    await page.route(/\/data\/precons-latest\.json/, (route) => route.fulfill({contentType: "application/json",
+      body: JSON.stringify({...latest, releaseDate: frc.releaseDate || latest.releaseDate, decks: data.decks.filter((d) => d.releaseDate === frc.releaseDate)})}));
     await loadLiveState(page, base);
     await page.goto(`${base}/index.html#decks`);
     await page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 60000});

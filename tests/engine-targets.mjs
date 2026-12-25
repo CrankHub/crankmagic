@@ -111,6 +111,13 @@ const names = (s, zone, seat) => cardsIn(s, zone, seat).map((id) => s.objects[id
   eq(bindEffect({effect: "draw", count: 2, who: "opponent"}, bctx), {effect: "draw", count: 2, who: "opponent"}, "anything else passes through untouched");
   const bound = bindEffect({effect: "destroy", targets: {target: 0}}, bctx);
   eq(bindEffect(bound, bctx), bound, "binding twice is binding once: an effect bound before a question is not bound again into nothing");
+  /* A fact about a target scaled (Animist's Might, "damage equal to twice its power"; CR 608.2h): `times` and `plus` beside it,
+     as an amount's count is (script/amount.mjs) -- at least 0 unless `signed`. */
+  const scaled = (amount, power, x) => bindEffect({effect: "dealDamage", targets: {target: 1}, amount}, {...bctx, facts: [{powerOf: power}], ...(x !== undefined ? {x} : {})}).amount;
+  eq([scaled({powerOf: {target: 0}}, 3), scaled({powerOf: {target: 0}, times: 2}, 3), scaled({powerOf: {target: 0}, times: 2, plus: 1}, 3), scaled({powerOf: {target: 0}, times: "X"}, 3, 4)],
+    [3, 6, 7, 12], "a target's power as it is, twice it, twice it plus one, and X times it");
+  eq([scaled({powerOf: {target: 0}, times: 2}, -2), scaled({powerOf: {target: 0}, times: 2, signed: true}, -2), scaled({powerOf: {target: 0}}, -2)], [0, -4, -2],
+    "twice a power below zero is none, unless signed; unscaled, the fact as it is, as before");
   eq(targetRefs([{effect: "modal", modes: [{effects: [{effect: "destroy", targets: {target: 1}}]}]}]), [1], "a reference inside a mode is found");
   ok(isHostile(BOLT.spell.effects) && !isHostile([{effect: "pump", targets: {target: 0}, power: 2}]), "damage is hostile; a pump is not");
 }

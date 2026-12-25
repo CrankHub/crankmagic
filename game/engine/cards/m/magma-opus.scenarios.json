@@ -1,0 +1,533 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Magma Opus",
+  "fixtures": {
+    "Their Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Their Elk": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [],
+      "manaCost": "{2}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Their Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [],
+      "manaCost": "{2}{B}",
+      "colors": [
+        "B"
+      ],
+      "power": null,
+      "toughness": null,
+      "loyalty": 4
+    }
+  },
+  "scenarios": [
+    {
+      "name": "2 to Maya and 2 to her Bear, players among its targets; her Elk and Forest tapped; a 4/4 Elemental; two cards drawn",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Magma Opus"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Mountain",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Their Elk",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Mountain"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Magma Opus",
+          "targets": [
+            [
+              {
+                "player": 1
+              },
+              {
+                "card": "Their Bear"
+              }
+            ],
+            [
+              {
+                "card": "Their Elk"
+              },
+              {
+                "card": "Forest"
+              }
+            ]
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Maya",
+                  "Their Bear"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "answer": [],
+          "amounts": [
+            2,
+            2
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 38
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Their Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "tapped": "Their Elk"
+        },
+        {
+          "seat": 1,
+          "tapped": "Forest"
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Elemental",
+            "power": 4,
+            "toughness": 4,
+            "token": true
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 2
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Magma Opus"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "One target, a player: all 4 to Maya, nobody asked how",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Magma Opus"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Mountain",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Elk",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Mountain"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Magma Opus",
+          "targets": [
+            [
+              {
+                "player": 1
+              }
+            ],
+            [
+              {
+                "card": "Their Elk"
+              },
+              {
+                "card": "Forest"
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 36
+        },
+        {
+          "seat": 1,
+          "controls": [
+            "Forest",
+            "Their Elk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Four targets, 1 each: Rob, Maya, her Bear and her walker -- a player may divide damage onto himself",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Magma Opus"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Mountain",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Bear",
+            "Their Walker",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Mountain"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Magma Opus",
+          "targets": [
+            [
+              {
+                "player": 0
+              },
+              {
+                "player": 1
+              },
+              {
+                "card": "Their Bear"
+              },
+              {
+                "card": "Their Walker"
+              }
+            ],
+            [
+              {
+                "card": "Their Bear"
+              },
+              {
+                "card": "Forest"
+              }
+            ]
+          ]
+        },
+        {
+          "answer": [],
+          "amounts": [
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 39
+        },
+        {
+          "seat": 1,
+          "life": 39
+        },
+        {
+          "seat": 1,
+          "counters": {
+            "card": "Their Walker",
+            "counter": "loyalty",
+            "count": 3
+          }
+        },
+        {
+          "seat": 1,
+          "controls": [
+            "Forest",
+            "Their Bear",
+            "Their Walker"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Discarded for {U/R}{U/R}: a Treasure",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Magma Opus"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Mountain"
+        },
+        {
+          "activate": "Magma Opus"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Magma Opus"
+          ]
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Island",
+            "Mountain",
+            "Treasure"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "From untapped lands: its discard is offered, and the cast with eight lands",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Magma Opus"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Mountain",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Their Elk",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Magma Opus"
+              },
+              "count": 1
+            },
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Magma Opus"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Magma Opus"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -126,6 +126,153 @@ Found outside the groups' rules and filed as their own issues, not fixed here: f
 at the table (W1-S02, W1-S04); `chooseCard` ignores selector keys beside `anyOf` (W1-S03); cast planning does not count
 triggered mana such as Nissa, Who Shakes the World's (W1-S01).
 
+## Wave 2 (ROB-558): batch 2a, W2-S01 to S05
+
+Wave 2 is the 257 Tier 3–4 cards, in ten groups integrated in two batches of five (ROB-558's notes allow it): 2a, W2-S01
+to S05, here; 2b, W2-S06 to S10, after. Each group branched from main `ad03b6e5` (Wave 1 at 94 of 94).
+`tests/engine-handoff-load-1128-w2.mjs` holds the groups integrated so far; 2b adds its lanes and its stopped cards to it.
+
+| | T3 | T4 | Total |
+| --- | ---: | ---: | ---: |
+| On the list (2a's five lanes, review included) | 91 | 33 | 124 |
+| Promoted from the compiler's candidates | 2 | 1 | 3 |
+| **Loaded** | **83** | **29** | **112** |
+| Stopped on | 8 | 4 | 12 |
+
+`--check-lane` on the merged tree: S01 23 of 24, S02 19 of 24, S03 21 of 25, S04 25 of 25, S05 24 of 26.
+
+| Group | Theme | Cards | Loaded | Stopped on | Branch |
+| --- | --- | ---: | ---: | --- | --- |
+| W2-S01 | graveyard & recursion; tokens | 24 | 23 | Deeproot Wayfinder | `claude/engine-load-1128-w2-s01` |
+| W2-S02 | planeswalkers & multi-face; graveyard | 24 | 19 | Liliana of the Veil; Tamiyo, Collector of Tales; Fighter Class; Lady Octopus, Inspired Inventor; Protean Hulk | `claude/engine-load-1128-w2-s02` |
+| W2-S03 | planeswalkers & multi-face; graveyard | 25 | 21 | Karn Liberated; Neoform; Ajani, Mentor of Heroes; Nissa, Resurgent Animist | `claude/engine-load-1128-w2-s03` |
+| W2-S04 | planeswalkers & multi-face; spells | 25 | 25 | — | `claude/engine-load-1128-w2-s04` |
+| W2-S05 | stack, copies, control; lands & mana | 26 (3 review) | 24 | We Say Thee Nay!; Necromancy | `claude/engine-load-1128-w2-s05` |
+
+Promoted after review (W2-S05): Mugato, Topiary Panther, Muddle the Mixture.
+
+### Wave 2a: what was built
+
+- **Retrace** as a card's own keyword (CR 702.81a; Worm Harvest; S01): a cast from its owner's graveyard with a land card
+  discarded besides (`cards/index.mjs`, `rules/actions.mjs`), beside the retrace Six grants (wave 4d). **Intimidate**
+  (CR 702.13b; Mikaeus, Nim Deathmantle; S01): `keywords/combat.mjs` and the blockers record. A dying card's **owner** in a
+  last-known filter (CR 400.3, 603.10a; Nim Deathmantle, Nether Traitor; `script/filter.mjs`): one key, kept once at merge.
+- **"If no spells were cast last turn" / "if a player cast two or more"** (CR 603.4, 701.27a; Duskwatch Recruiter; S02):
+  condition `spellsCastLastTurn`, each player's count kept as a turn ends (`rules/turn.mjs`, `script/condition.mjs`).
+  `cards/sentences.mjs`: a loyalty cost learned from another walker is the card's own (CR 606.4), and a layer is never a slot.
+- **Planeswalkers on the framework as it is** (S02, S03, S04): Sorin, Lord of Innistrad's emblem a layer-7c static from the
+  command zone (CR 114.4); Sarkhan, Fireblood's mana in any combination for Dragon spells (CR 106.6); Dack Fayden's emblem's
+  cast trigger keeping the objects its spell targets (`rules/trigger.mjs`); an emblem for each player named (Chandra; CR
+  114.2; `script/effects/permanents.mjs`). A cost returning two lands (Multani; CR 602.2b). An Aura returned with others
+  enchants none of them (CR 303.4f).
+- **Stack, control, mana** (S05): a mana ability paid with {Q} (CR 107.6; Pili-Pala); transmute's mana value read from the
+  card as it last was; council's dilemma voters kept and ranged over (CR 701.38; Expropriate), extra turns (CR 500.7); a
+  cast forbidden this turn for spells a selector fits (Ranger-Captain of Eos; CR 601.3); control for as long as you
+  control the source (CR 611.2b); "a trigger that targets only Zada" (`targetsOnly`); a mana value exactly an amount
+  (Blast Zone; `script/filter.mjs`).
+
+No new effect primitive; `vocabulary.mjs` gains the keywords `retrace` and `intimidate`.
+
+### Wave 2a: stopped on, and the rule each needs
+
+Each is in `docs/engine/gameplay-gaps-2026-10-21.md` §8 and filed in Linear as one issue per missing rule.
+
+| Card | Tier | The rule it needs |
+| --- | --- | --- |
+| Deeproot Wayfinder | T3 | Combat damage "to a player or battle" as a trigger (CR 510.1c) |
+| Liliana of the Veil | T3 | A player's permanents separated into two piles (CR 700.3) |
+| Tamiyo, Collector of Tales | T3 | Naming a card (CR 201.3); a static stopping opponents making you discard or sacrifice |
+| Fighter Class | T3 | A target creature that must block this turn (CR 509.1c) |
+| Lady Octopus, Inspired Inventor | T3 | `nthThisTurn` over a set ("your first or second card") |
+| Karn Liberated | T3 | Restarting the game (CR 726) |
+| Neoform | T3 | A search for mana value exactly an amount; the card entering with an extra +1/+1 counter (CR 122.6) |
+| We Say Thee Nay! | T3 | Teamwork: creatures with total power N tapped as a cost, "cast using teamwork" |
+| Protean Hulk | T4 | `chooseCard` within a total mana value budget |
+| Ajani, Mentor of Heroes | T4 | Counters divided among targets as an ability is activated (CR 601.2d, 602.2b) |
+| Nissa, Resurgent Animist | T4 | "The second time this ability has resolved this turn"; `digUntil`'s rest to the bottom at random |
+| Necromancy | T4 | An instant-speed cast remembered; a sacrifice at the next cleanup (CR 514.3a); an enchantment becoming an Aura |
+
+### Wave 2a: at integration, and outside the card lane
+
+- `script/filter.mjs`: S01 and S04 each added "owner" to the last-known keys; merged, both stayed and neither break could be
+  caught. One kept, S04's break re-anchored on it.
+- Roar of Reclamation (S05) had one scenario; a second added here, for a graveyard with no artifact card.
+- Outside the card files: `cards/sentences.mjs` (S02), `tools/library-engine-index.mjs` finds a double-faced card by its
+  front face (S02), `tests/engine-wave4b-j1.mjs` expects Animate Dead's attach to be refused (CR 701.3b; S03),
+  `tests/choice-cards.mjs` (S05), and `data/manifest.json` (the deck-intelligence lane's file, regenerated).
+- Known gap, filed: Swarm Intelligence copies nothing once the copied spell has left the stack (ROB-570).
+
+## Wave 2 (ROB-558): batch 2b, W2-S06 to S10
+
+Integrated from main `023d38a6` (batch 2a merged). With it, all of Wave 2 is in: 257 cards, 227 loaded, 30 stopped on.
+
+| | T3 | T4 | Total |
+| --- | ---: | ---: | ---: |
+| On the list (2b's five lanes) | 85 | 48 | 133 |
+| **Loaded** | **73** | **42** | **115** |
+| Stopped on | 12 | 6 | 18 |
+| **Wave 2 whole (2a and 2b)**: on the list / loaded / stopped on | 176 / 156 / 20 | 81 / 71 / 10 | 257 / 227 / 30 |
+
+`--check-lane` on the merged tree: S06 23 of 27, S07 23 of 26, S08 26 of 28, S09 23 of 26, S10 20 of 26.
+
+| Group | Theme | Cards | Loaded | Stopped on | Branch |
+| --- | --- | ---: | ---: | --- | --- |
+| W2-S06 | combat & equipment; spells | 27 | 23 | Akiri, Fearless Voyager; Klauth, Unrivaled Ancient; Dragonlord Atarka; Coat of Arms | `claude/engine-load-1128-w2-s06` |
+| W2-S07 | graveyard & recursion; combat | 26 | 23 | Forge Anew; Underrealm Lich; Oswald Fiddlebender | `claude/engine-load-1128-w2-s07` |
+| W2-S08 | spells, draw, tutors; combat | 28 | 26 | Comeuppance; Rocket Launcher | `claude/engine-load-1128-w2-s08` |
+| W2-S09 | tokens, counters, sacrifice; combat | 26 | 23 | Urza's Ruinous Blast; Birthing Pod; Urza's Bauble | `claude/engine-load-1128-w2-s09` |
+| W2-S10 | tokens, counters, sacrifice; combat | 26 | 20 | Magma Opus; Bruenor Battlehammer; Kaldra Compleat; Skirge Familiar; Kodama of the East Tree; Runic Armasaur | `claude/engine-load-1128-w2-s10` |
+
+### Wave 2b: what was built
+
+- **A cast trigger carries its own spell's X** (CR 107.3, 601.2b; Hydroid Krasis; S06; `rules/trigger.mjs`), beside 2a's
+  "those targets" on the same return.
+- **Effect primitive `unattach`** (CR 701.3d; S07): the vocabulary's count 101 to 102, PLAN.md §12.2. **Reconfigure**
+  (CR 702.151; Lion Sash): `rules/layers.mjs` removes types before it adds corresponding subtypes. **Swampwalk and
+  mountainwalk** (CR 702.14; Sheoldred, Whispering One, Goblin King; `keywords/combat.mjs`). **Beam me up** (Federation
+  Resupply): a creature returned as a cost (`rules/actions.mjs`). "At the beginning of the upkeep of enchanted creature's
+  controller" (Dance of the Dead; `script/condition.mjs`, one line with 2a's "that player").
+- **Destroy remembers each permanent's controller** (S08; `script/effects/zones.mjs`); `sharesCardTypeWith: "exiled"`
+  (`script/filter.mjs`); a reveal from the hand alone (`fromHand`, Thunderherd Migration; `cards/index.mjs`, `rules/actions.mjs`).
+- **Outlast** (CR 702.107a; Abzan Falconer; S09) and **miracle** (CR 702.94a; Entreat the Angels): a drawn card's miracle
+  asked of its owner alone (`rules/trigger.mjs`, `rules/turn.mjs`); `play` with `instead`, `chooseCard` with `attach: "self"`
+  (Breath of Fury). `game/tools/engine-constructs.mjs` credits Outlast, Miracle and Devour.
+- **What a cost sacrificed, read as it last existed** (CR 608.2h; Eldritch Evolution; S10; `script/effects/asking.mjs`); a
+  counted target of players counts only those still legal (Call the Coppercoats; `script/amount.mjs`).
+
+### Wave 2b: stopped on, and the rule each needs
+
+| Card | Tier | The rule it needs |
+| --- | --- | --- |
+| Akiri, Fearless Voyager | T3 | "Whenever you attack a player with one or more equipped creatures", once for each player (CR 508.3e) |
+| Klauth, Unrivaled Ancient | T3 | Mana in any combination of colors lasting until end of turn, added as a trigger resolves (CR 106.4) |
+| Dragonlord Atarka | T3 | A trigger's damage divided among its targets as it goes on the stack (CR 603.3d, 601.2d) |
+| Forge Anew | T3 | Equip at instant speed in your turn; {0} for the first equip each turn (CR 702.6a, 118.9) |
+| Bruenor Battlehammer | T3 | {0} for the first equip each turn (CR 118.9, 702.6a): the same rule as Forge Anew's second |
+| Underrealm Lich | T3 | A draw replacement asking the drawing player mid-draw (CR 614.11, 121.6) |
+| Comeuppance | T3 | Damage from sources you don't control prevented and reflected by the source's type (CR 615) |
+| Rocket Launcher | T3 | "Controlled continuously since the beginning of your most recent turn" (CR 302.6) |
+| Urza's Ruinous Blast | T3 | The legendary sorcery's casting restriction (CR 205.4e) |
+| Magma Opus | T3 | Damage divided among any targets, players included (CR 601.2d) |
+| Kaldra Compleat | T3 | A granted "deals combat damage to a creature" trigger with a source check (CR 510.2, 603.2) |
+| Skirge Familiar | T3 | A mana ability with a discard cost (CR 605.1a, 605.3a) |
+| Coat of Arms | T4 | A layer-7 amount counted for each affected creature (CR 613.4c) |
+| Oswald Fiddlebender; Birthing Pod | T4 | "1 plus the sacrificed one's mana value" in a search: 2a's `manaValue.exactly` with a cost's last-known value. Stopped before 2a was on main; retried as a rule, not reloaded here |
+| Urza's Bauble | T4 | A card at random in a target player's hand, looked at by the looker alone |
+| Kodama of the East Tree | T4 | "Wasn't put onto the battlefield with this ability": a permanent's entry provenance (CR 603.6a) |
+| Runic Armasaur | T4 | An "ability activated" trigger filtered by the ability's source |
+
+### Wave 2b: at integration
+
+- Six code conflicts, each resolved as the coordinator's trial did and checked here: `rules/trigger.mjs` (S03×S06: S06's X
+  on its own line, `own`, spread into S03's return; S06's two breaks re-anchored on it), `cards/scenario.mjs` (S03×S07: one
+  cost-key list with `returnToHand` and `return`; both breaks re-anchored), `script/condition.mjs` (S03×S07: S03's line,
+  both comments; S07's break re-anchored), `keywords/combat.mjs` (intimidate, then the landwalks), `rules/trigger.mjs`'s
+  import (S06×S09, a union), `vocabulary.mjs` (S01×S09, both keyword blocks).
+- Token art rebuilt from the merged tree: Call the Skybreaker becomes a compiler candidate only once the rules merge.
+- Known limits, named in `docs/engine/gameplay-gaps-2026-10-21.md` §4: Beorn's Hospitality's set power and toughness is a
+  lasting `effectUntil` on itself; filter lands (Wooded Bastion) offer only {C} until another land is tapped (before Wave 2).
+
 ## Proof
 
 See the pull request: the card checker, the generated files' checks, the wave's suite and each group's, the four breaks

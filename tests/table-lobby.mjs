@@ -36,6 +36,23 @@ import {tables} from "../cloud/tables.mjs";
 import {decksFromBackup} from "../tools/fuzz-live.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/* The New from Wizards release the lobby offers: its size follows data/precons-latest.json, which each data refresh moves. */
+const LATEST = JSON.parse(readFileSync(path.join(ROOT, "data", "precons-latest.json"), "utf8"));
+const LATEST_COUNT = LATEST.decks.length;
+/* The newest release's precons, listed first and open in Choose a deck; every other precon is folded away below them. */
+const NEWEST = "[data-precon-group=latest]";
+/* The newest release the table can play: every card of every deck has a definition (tableCards). A new release is
+   offered as soon as Wizards publishes it, and stays "Not available on this server yet" until the engine loads its
+   cards (the Star Trek decks of 2026-11-13, at the refresh of 2026-12-09), so the walk through a playable release is
+   held to the newest one that is, served to the page as the latest. */
+const PLAYABLE = (() => {
+  const all = JSON.parse(readFileSync(path.join(ROOT, "data", "precons.json"), "utf8")).decks;
+  const playable = (d) => [...d.commander.map((c) => c.name), ...d.cards.map(([n]) => n)].every((n) => tableCards(n));
+  const date = [...new Set(all.map((d) => d.releaseDate))].find((r) => all.filter((d) => d.releaseDate === r).every(playable));
+  const ids = new Set(all.filter((d) => d.releaseDate === date).map((d) => d.id));
+  return {...LATEST, releaseDate: date, decks: LATEST.decks.length && LATEST.releaseDate === date ? LATEST.decks
+    : all.filter((d) => ids.has(d.id)).map(({id, code, name, releaseDate, commander, total, notInUniverse}) => ({id, code, setName: code, name, releaseDate, commander, total, ...(notInUniverse ? {notInUniverse} : {})})), count: ids.size};
+})();
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
@@ -169,6 +186,8 @@ async function answer(route, email) {
 const STAGING_PAGE = build({source: worktreeSource(), profileName: "cloud-staging"}).built.get("index.html").toString("utf8");
 const html = (play) => play ? STAGING_PAGE : readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", `<meta name="crankmagic-accounts" content="on"></head>`);
 const {browser, base, stub, close} = await openBrowser({name: "table-lobby", flag: "GEOMETRY_REQUIRED"});
+/* An AI seat draws from the precons alone (ROB-669): where this server lacks Sol Ring, which every precon plays, such a seat
+   is left for the host to choose, as the walks below expect. */
 async function person(email, viewport, {play = true, library = true} = {}) {
   const context = await browser.newContext({viewport, serviceWorkers: "block"});
   const page = await context.newPage();
@@ -333,10 +352,10 @@ try {
      but Sol Ring. */
   await rob.page.waitForFunction(() => [...document.querySelectorAll("[data-known-for]")].every((el) => el.dataset.ok !== "pending"));
   const counts = await rob.page.locator("[data-known-for]").evaluateAll((els) => els.map((el) => el.dataset.text));
-  /* PUBLIC PRECONS, AND NOTHING SHARED THAT WAS NOT (Rob, 2026-10-25): the six New from Wizards decks are offered to
+  /* PUBLIC PRECONS, AND NOTHING SHARED THAT WAS NOT (Rob, 2026-10-25): the New from Wizards decks (every deck of the latest release) are offered to
      everyone; Rob's own decks were bundled into this list for every player until then, and are gone from it. */
-  await rob.page.waitForFunction(()=>document.querySelectorAll('[data-precon-status]').length===6&&[...document.querySelectorAll('[data-precon-status]')].every(el=>el.dataset.ok!=='pending'));
-  eq(await rob.page.locator('[data-action=table-use-precon]:disabled').count(),6,"the six precons are offered, and each is refused while this server deliberately lacks Sol Ring, which every one plays");
+  await rob.page.waitForFunction(n=>document.querySelectorAll('[data-precon-group=latest] [data-precon-status]').length===n&&[...document.querySelectorAll('[data-precon-status]')].every(el=>el.dataset.ok!=='pending'),LATEST_COUNT);
+  eq(await rob.page.locator(`${NEWEST} [data-action=table-use-precon]:disabled`).count(),LATEST_COUNT,"the latest release's precons are offered, and each is refused while this server deliberately lacks Sol Ring, which every one plays");
   eq(await rob.page.locator('[data-action=table-use-shared-deck]').count(),0,"no deck is listed as shared: nothing is shared with this player, and no deck is bundled for everyone any more");
   ok(counts.some((t) => /^\d+ of \d+ known · \d+ to learn$/.test(t)) && counts.some((t) => /^All \d+ cards known$/.test(t)),
     `each deck says how much of it the table can play: "${counts.find((t) => /to learn/.test(t))}", "${counts.find((t) => /^All/.test(t))}"`);
@@ -345,7 +364,7 @@ try {
      with an explicit opt-out remembered on the device. */
   const rows = await rob.page.$$eval("[data-action=table-use-deck]", (bs) => bs.map((b) => ({pips: b.querySelectorAll(".cm-table-deck-cmdr .cm-pip, .cm-table-deck-cmdr .cm-color").length, about: (b.querySelector(".cm-table-deck-about")?.textContent || "").trim()})));
   ok(rows.every((r) => r.pips > 0 && r.about.length > 20), `each library deck's row shows its commanders' colors and a line on what it does (${rows.length} rows; "${rows[0] && rows[0].about.slice(0, 60)}…")`);
-  const preconRows = await rob.page.$$eval("[data-action=table-use-precon]", (bs) => bs.map((b) => ({name: b.querySelector("strong").textContent, pips: b.querySelectorAll(".cm-table-deck-cmdr .cm-pip, .cm-table-deck-cmdr .cm-color").length, about: (b.querySelector(".cm-table-deck-about")?.textContent || "").trim()})));
+  const preconRows = await rob.page.$$eval(`${NEWEST} [data-action=table-use-precon]`, (bs) => bs.map((b) => ({name: b.querySelector("strong").textContent, pips: b.querySelectorAll(".cm-table-deck-cmdr .cm-pip, .cm-table-deck-cmdr .cm-color").length, about: (b.querySelector(".cm-table-deck-about")?.textContent || "").trim()})));
   /* A precon's line is its commander's rules text: from the records the app ships where they hold it; the rest the card
      catalog fetches from Scryfall, which this sandbox answers only for the shipped records (scryfall-stub.mjs), so those wait. */
   const shippedText = new Set(JSON.parse(readFileSync(path.join(ROOT, "data", "cards.json"), "utf8")).cards.filter((c) => c.oracleText).map((c) => c.name));
@@ -354,12 +373,13 @@ try {
   const told = preconRows.filter((r) => shippable.includes(r.name));
   ok(preconRows.every((r) => r.pips > 0) && shippable.length >= 1 && told.length === shippable.length && told.every((r) => r.about.length > 20),
     `and each precon's colors, and what its commander does wherever its text is to be had (${told.map((r) => r.name).join(", ")}; waiting: ${preconRows.filter((r) => !r.about).map((r) => r.name).join(", ")})`);
-  const visible = () => rob.page.$$eval(".cm-table-deck", (bs) => bs.filter((b) => b.offsetParent !== null).length);
+  /* Seen: laid out, and not inside a list folded away (every other precon, ROB-666), whose rows keep their box. */
+  const visible = () => rob.page.$$eval(".cm-table-deck", (bs) => bs.filter((b) => b.offsetParent !== null && b.checkVisibility()).length);
   ok(!await rob.page.getByLabel('Only table-legal decks',{exact:true}).isChecked(), 'reopening preserves the explicit filter opt-out');
   const allRows = await visible();
   ok(!(await rob.page.isChecked("[data-table-deck-playable]")), "the filter can be explicitly turned off");
   await rob.page.check("[data-table-deck-playable]");
-  const playableRows = await visible(), unplayable = await rob.page.locator(".cm-table-deck.is-unknown, .cm-table-deck[data-precon]:disabled").count();
+  const playableRows = await visible(), unplayable = await rob.page.locator(`.cm-table-deck.is-unknown, ${NEWEST} .cm-table-deck[data-precon]:disabled`).count();
   ok(unplayable > 0 && playableRows === allRows - unplayable && await rob.page.$$eval(".cm-table-deck.is-unknown, .cm-table-deck[data-precon]:disabled", (bs) => bs.every((b) => b.offsetParent === null)),
     `ticked, Playable puts away the ${unplayable} decks the table cannot play every card of (${playableRows} of ${allRows} left)`);
   eq(await rob.page.evaluate(() => localStorage.getItem("cm-table-deck-playable")), "on", "and it is remembered on the device");
@@ -386,8 +406,8 @@ try {
   eq(await rob.page.locator('[data-shared-deck="fixture-stale-name"]').count(),0,'same serialized shared contents with a stale name produce no duplicate row');
   eq(await rob.page.locator('[data-shared-deck="fixture-different-contents"]').count(),1,'a genuinely different shared version remains even when its name matches the local deck');
   eq(await rob.page.locator('section[aria-label="Shared with the table"] h3').textContent(),'Shared with the table','shared-only versions have the required separate heading');
-  eq(await rob.page.locator('.cm-table-precon-catalog summary').textContent(),'Public precons','public precons remain a distinct catalog disclosure');
-  eq(await rob.page.locator('[data-action=table-use-precon]').count(),6,'deduplicating account lists does not remove public precons');
+  eq(await rob.page.locator('.cm-table-precon-catalog > summary').textContent(),'Public precons','public precons remain a distinct catalog disclosure');
+  eq(await rob.page.locator(`${NEWEST} [data-action=table-use-precon]`).count(),LATEST_COUNT,'deduplicating account lists does not remove public precons');
   ok(!await rob.page.getByLabel('Only table-legal decks',{exact:true}).isChecked(),'reopening remembers the explicit filter opt-out');
   if(SHOTS)await shot(rob.page,'chooser-canonical-shared-1400');
   await rob.page.evaluate(()=>{__tableC.sharingAvailable=__chooserRestore.available;__tableC.sharedDecks=__chooserRestore.decks;delete globalThis.__chooserRestore;});
@@ -517,8 +537,10 @@ try {
      decks, is told how to bring one, and Restore opens from the dialog itself, so the seat stays theirs. */
   {
     useConfirmedCards = true;
+    const ninaFrom = deckBodies.length;
     const nina = await person("nina@example.com", {width: 1400, height: 900}, {library: false});
     /* Where the AI door is open to her (GET /api/ai-seat, stood in for here), New table offers an AI on Claude too. */
+    await nina.page.route(/\/data\/precons-latest\.json/, (r) => r.fulfill({contentType: "application/json", body: JSON.stringify(PLAYABLE)}));
     await nina.page.route("**/api/ai-seat", (r) => r.fulfill({json: {open: true}}));
     await nina.page.route("**/api/ai-seat", (r) => r.fulfill({json: {open: true, levels: ["easy", "normal"]}}));
     await openNewGame(nina.page, "#table");
@@ -530,18 +552,24 @@ try {
     await nina.page.locator(".cm-lobby-seat[data-seat='0'] [data-action=table-deck]").click();
     await nina.page.locator("#cm-dialog .cm-table-deck-empty").waitFor({timeout: 15000});
     ok(/without adding anything/.test(await pageText(nina.page, "#cm-dialog .cm-table-deck-empty")), "a new player is directed to the precons, without restoring anyone's library");
-    await nina.page.waitForFunction(()=>document.querySelectorAll('[data-action=table-use-precon]:enabled').length===6);
+    await nina.page.waitForFunction(n=>document.querySelectorAll('[data-precon-group=latest] [data-action=table-use-precon]:enabled').length===n,PLAYABLE.decks.length);
+    /* ONLY THE PRECONS (ROB-669): her table's AI seat was given a precon, sent as one, and Choose a deck lists the precons
+       and nothing else of CrankMagic's own. */
+    const aiDeck=deckBodies.slice(ninaFrom).find(b=>b.seatId===1), preconNamed=new Set(JSON.parse(readFileSync(path.join(ROOT,"data","precons.json"),"utf8")).decks.map(d=>d.name));
+    ok(aiDeck&&preconNamed.has(aiDeck.deck.name)&&Object.keys(aiDeck.deck).sort().join()==="cards,commander,name",`her table's AI seat was given a precon (${aiDeck&&aiDeck.deck.name})`);
+    eq(await nina.page.$$eval('#cm-dialog [data-precon-group]',els=>els.map(el=>el.dataset.preconGroup)),['latest','older'],'Choose a deck lists the newest precons and every other one, and no house decks');
+    eq(await nina.page.locator('.cm-table-precon-older summary').count(),1,'every other precon loaded is listed too, folded away under its own heading');
     eq(await nina.page.locator('[data-action=table-use-shared-deck]').count(),0,"and to none of Rob's decks: nothing of his is shared with her");
     eq(await nina.page.locator('[data-action=table-use-deck]').count(),0,"the tester starts with no personal decks");
-    const sharedNames=await nina.page.locator('[data-action=table-use-precon] strong').allTextContents();
-    eq(sharedNames,JSON.parse(readFileSync(path.join(ROOT,'data/precons-latest.json'),'utf8')).decks.map(d=>d.name),"the six New from Wizards precons are open to a fresh signed-in player");
+    const sharedNames=await nina.page.locator(`${NEWEST} [data-action=table-use-precon] strong`).allTextContents();
+    eq(sharedNames,PLAYABLE.decks.map(d=>d.name),"every precon of a release the table can play is open to a fresh signed-in player");
     if(SHOTS) {
-      await nina.page.locator('[data-action=table-use-precon]').evaluateAll(els=>els.forEach((el,i)=>{const tag=document.createElement('b');tag.textContent=`D${i+1}`;el.style.position='relative';tag.style.cssText='position:absolute;right:8px;top:8px;background:#ffdb6b;color:#151a19;padding:3px;font:11px monospace';el.prepend(tag);}));
+      await nina.page.locator(`${NEWEST} [data-action=table-use-precon]`).evaluateAll(els=>els.forEach((el,i)=>{const tag=document.createElement('b');tag.textContent=`D${i+1}`;el.style.position='relative';tag.style.cssText='position:absolute;right:8px;top:8px;background:#ffdb6b;color:#151a19;padding:3px;font:11px monospace';el.prepend(tag);}));
       await shot(nina.page,'precons-1400');
     }
-    for(let i=0;i<6;i++) {
-      if(i) {await nina.page.locator(".cm-lobby-seat[data-seat='0'] [data-action=table-deck]").click();await nina.page.waitForFunction(()=>document.querySelectorAll('[data-action=table-use-precon]:enabled').length===6);}
-      await nina.page.locator('[data-action=table-use-precon]').nth(i).click();
+    for(let i=0;i<PLAYABLE.decks.length;i++) {
+      if(i) {await nina.page.locator(".cm-lobby-seat[data-seat='0'] [data-action=table-deck]").click();await nina.page.waitForFunction(n=>document.querySelectorAll('[data-precon-group=latest] [data-action=table-use-precon]:enabled').length===n,PLAYABLE.decks.length);}
+      await nina.page.locator(`${NEWEST} [data-action=table-use-precon]`).nth(i).click();
       await nina.page.waitForFunction(()=>!document.querySelector('#cm-dialog[open]'));
       await nina.page.waitForFunction(name=>document.querySelector(".cm-lobby-seat[data-seat='0']")?.textContent.includes(name),sharedNames[i]);
       ok((await pageText(nina.page,".cm-lobby-seat[data-seat='0']")).includes(sharedNames[i]),`the real table accepts ${sharedNames[i]} for the tester`);
@@ -594,6 +622,22 @@ try {
       `Playable shows exactly the ${playableIds.length} decks the table plays every card of`);
     await olu.page.goto(`${base}/index.html#decks`);
     await shot(olu.page, "decks-playable-1400");
+    /* PLAY IT ON A TILE (Rob, 2026-12-21, ROB-667: "I click the button play it on the card image ... It should take me to the
+       start a new game screen with that deck loaded for me, not to the deck's information screen"): a real click on the
+       tile's Play it, which a pointer-events rule had let fall through to the tile's own button, opening the deck page. */
+    {
+      const id = playableIds[0], name = listed.find((d) => d.id === id).name;
+      const door = olu.page.locator(`[data-deck-tile="${id}"] [data-tile-play]`);
+      await door.waitFor({timeout: 30000});
+      eq(await door.evaluate((el) => getComputedStyle(el).pointerEvents), "auto", "a tile's Play it takes the pointer");
+      await door.click({timeout: 5000});
+      await olu.page.locator(".cm-ng-dialog").waitFor({timeout: 30000});
+      eq(await olu.page.evaluate(() => location.hash), `#table?deck=${encodeURIComponent(id)}`, "a tile's Play it opens Play's New game pop-up, carrying the deck, not the deck's page");
+      await olu.page.waitForFunction((n) => document.querySelector(".cm-ng-you")?.textContent.includes(`bringing ${n}`), name, {timeout: 30000});
+      ok(true, `and the pop-up says ${name} comes with you to seat 1`);
+      await olu.page.keyboard.press("Escape");
+      await olu.page.goto(`${base}/index.html#decks`);
+    }
     /* The deck page: the line, and Play this deck only where the table plays every card. */
     const deckLine = async (id) => {
       await olu.page.goto(`${base}/index.html#decks?deck=${encodeURIComponent(id)}`);
@@ -624,7 +668,15 @@ try {
     await olu.page.waitForFunction(() => /#table\?id=table\d+/.test(location.hash), null, {timeout: 20000});
     await waitText(olu.page, ".cm-lobby-seat[data-seat='0'] .cm-seat-line", new RegExp(first.name));
     const sent = deckBodies.slice(before);
-    eq(sent.map((b) => [b.seatId, b.deck.name, b.deck.source.deckId]), [[0, first.name, first.id]], "made, the table seats the deck at your seat, as the library's own deck");
+    eq(sent.filter((b) => b.seatId === 0).map((b) => [b.seatId, b.deck.name, b.deck.source.deckId]), [[0, first.name, first.id]], "made, the table seats the deck at your seat, as the library's own deck");
+    /* Its AI seat draws from every precon loaded (ROB-666): this server lacks Sol Ring, which the newest releases' all play,
+       so it is given an older one the table plays whole, never one of yours. */
+    const preconNames = new Set(JSON.parse(readFileSync(path.join(ROOT, "data", "precons.json"), "utf8")).decks.map((d) => d.name));
+    const aiSent = sent.filter((b) => b.seatId !== 0);
+    /* A list the server refuses on its own reading (a commander this suite's cards do not make legal, say) is passed over for the
+       next, so the seat may be asked more than once; every ask is a precon of the catalog, none one of yours. */
+    ok(aiSent.length >= 1 && aiSent.every((b) => b.seatId === 1 && preconNames.has(b.deck.name) && !b.deck.source && !b.deck.cards.includes(REFUSED)),
+      `and its AI seat is given a precon from the whole catalog that the table plays whole (${aiSent.map((b) => b.deck.name).join(", then ")})`);
     const oluTable = (await olu.page.evaluate(() => location.hash)).match(/id=(table\d+)/)[1];
     /* Seated before its game, Play this deck from another deck offers to bring it to that table. */
     const second = listed.find((d) => d.id === playableIds[1]);

@@ -1,0 +1,73 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Vorinclex, Voice of Hunger",
+    "oracleId": "dbf0ad03-ab31-49d2-89b1-05b45948a61f",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Phyrexian",
+      "Praetor"
+    ],
+    "manaCost": "{6}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 7,
+    "toughness": 6
+  },
+  "oracleText": "Trample\nWhenever you tap a land for mana, add one mana of any type that land produced.\nWhenever an opponent taps a land for mana, that land doesn't untap during its controller's next untap step.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Trample",
+      "keyword": "trample"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever you tap a land for mana, add one mana of any type that land produced.",
+      "trigger": {
+        "on": "tapped for mana",
+        "filter": {
+          "types": [
+            "Land"
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "addMana",
+          "produced": true
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever an opponent taps a land for mana, that land doesn't untap during its controller's next untap step.",
+      "trigger": {
+        "on": "tapped for mana",
+        "tapper": "opponent",
+        "filter": {
+          "types": [
+            "Land"
+          ]
+        }
+      },
+      "effects": [
+        {
+          "effect": "tap",
+          "targets": "that card",
+          "noUntap": true
+        }
+      ]
+    }
+  ]
+}

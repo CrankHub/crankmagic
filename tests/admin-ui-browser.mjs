@@ -16,6 +16,10 @@ async function session(admin){const context=await browser.newContext({viewport:{
     const value=p.endsWith('/features')?{readOnly:true,features:[{key:'SHARING',value:'off',defaultValue:'off',source:'Code default'}]}:p.endsWith('/invites')?{readOnly:true,invites:[{name:'Test player',email:'player@example.test',createdAt:'2026-10-26T12:00:00Z',status:'admitted',deliveryStatus:'failed'}],next:null}:p.endsWith('/spend')?{readOnly:true,since:'2026-10-25T12:00:00Z',until:'2026-10-26T12:00:00Z',calls:4,spentCents:125,capCents:500}:p.endsWith('/health')?{readOnly:true,release:{commit:'test-source',profile:'cloud-staging',date:'2026-10-26'}}:{readOnly:true,features:[],invitationsEnabled:false};return r.fulfill({status:admin?200:403,json:admin?value:{error:'Administrator access required.'}});});
   return {context,page,privileged};}
 try{
+  /* One /api/me a page load (ROB-677): the account's read is shared, and the administrator's Admin row still comes from it. */
+  {const y=await session(true);let asked=0;y.page.on('request',r=>{if(new URL(r.url()).pathname==='/api/me')asked++;});
+    await y.page.goto(base+'/index.html#decks');await y.page.locator('[data-admin-link]').waitFor({state:'attached'});await y.page.waitForTimeout(800);
+    ok(asked===1,`a page load asks who you are once (${asked}), and the administrator still gets the Admin row`);await y.context.close();}
   const ordinary=await session(false);await ordinary.page.goto(base+'/index.html#admin?section=people');await ordinary.page.getByRole('heading',{name:'Administrator access required'}).waitFor();
   ok(ordinary.privileged.length===0,'a non-admin deep link never fetches private admin data');ok(await ordinary.page.locator('[data-admin-link]').count()===0,'ordinary account has no Admin menu row');await ordinary.context.close();
   const x=await session(true),page=x.page;await page.goto(base+'/index.html#admin?section=features');await page.getByRole('heading',{name:'Feature switches',exact:true}).waitFor();

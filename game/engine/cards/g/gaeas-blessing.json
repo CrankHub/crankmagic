@@ -1,0 +1,87 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Gaea's Blessing",
+    "oracleId": "bd5478df-3854-404b-8634-9debcef69b99",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Target player shuffles up to three target cards from their graveyard into their library.\nDraw a card.\nWhen this card is put into your graveyard from your library, shuffle your graveyard into your library.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Target player shuffles up to three target cards from their graveyard into their library.\nDraw a card.",
+      "targets": [
+        {
+          "what": "player"
+        },
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "count": {
+            "min": 0,
+            "max": 3
+          },
+          "ownedByControllerOf": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 1
+          },
+          "to": "library"
+        },
+        {
+          "effect": "shuffle",
+          "who": {
+            "target": 0
+          }
+        },
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this card is put into your graveyard from your library, shuffle your graveyard into your library.",
+      "trigger": {
+        "on": "put into graveyard",
+        "from": "library",
+        "filter": {
+          "self": true
+        }
+      },
+      "effects": [
+        {
+          "effect": "moveZoneAll",
+          "selector": {
+            "what": "card",
+            "zone": "graveyard",
+            "controller": "you"
+          },
+          "to": "library"
+        },
+        {
+          "effect": "shuffle"
+        }
+      ],
+      "zone": "graveyard"
+    }
+  ]
+}

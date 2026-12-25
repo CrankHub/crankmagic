@@ -1,0 +1,94 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Conquest Mission",
+    "oracleId": "35906166-71d1-4089-bbe4-4055edb81fb0",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Whenever a nontoken artifact you control enters, put a quest counter on this enchantment. Create a 1/1 colorless Borg artifact creature token. If this enchantment has six or more quest counters on it, create two of those tokens instead.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever a nontoken artifact you control enters, put a quest counter on this enchantment. Create a 1/1 colorless Borg artifact creature token. If this enchantment has six or more quest counters on it, create two of those tokens instead.",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Artifact"
+          ],
+          "controller": "you",
+          "token": false
+        }
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "quest",
+          "count": 1
+        },
+        {
+          "effect": "branch",
+          "if": {
+            "selfCounters": {
+              "counter": "quest",
+              "atLeast": 6
+            }
+          },
+          "then": [
+            {
+              "effect": "createToken",
+              "count": 2,
+              "token": {
+                "name": "Borg",
+                "types": [
+                  "Artifact",
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Borg"
+                ],
+                "colors": [],
+                "power": 1,
+                "toughness": 1
+              }
+            }
+          ],
+          "otherwise": [
+            {
+              "effect": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Borg",
+                "types": [
+                  "Artifact",
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Borg"
+                ],
+                "colors": [],
+                "power": 1,
+                "toughness": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

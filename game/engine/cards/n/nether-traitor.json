@@ -1,0 +1,67 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Nether Traitor",
+    "oracleId": "6f16c3ac-a9b8-47e6-b18b-ae37c74d44a0",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Spirit"
+    ],
+    "manaCost": "{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Haste\nShadow (This creature can block or be blocked by only creatures with shadow.)\nWhenever another creature is put into your graveyard from the battlefield, you may pay {B}. If you do, return this card from your graveyard to the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Haste",
+      "keyword": "haste"
+    },
+    {
+      "kind": "keyword",
+      "text": "Shadow",
+      "keyword": "shadow"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever another creature is put into your graveyard from the battlefield, you may pay {B}. If you do, return this card from your graveyard to the battlefield.",
+      "trigger": {
+        "on": "dies",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Creature"
+          ],
+          "owner": "you",
+          "another": true
+        }
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "you",
+          "mana": "{B}",
+          "ifPaid": true,
+          "effects": [
+            {
+              "effect": "moveZone",
+              "targets": "self",
+              "to": "battlefield"
+            }
+          ]
+        }
+      ],
+      "zone": "graveyard"
+    }
+  ]
+}

@@ -187,13 +187,39 @@ const files = loadCardScenarios();
     /dies \(opponent\)/, "a death named some other way than this, another or any is refused by name");
   problem(base([{kind: "triggered", text: "Whenever another creature enters, gain 1.", trigger: {on: "enters", who: "another", filter: {kind: "creature"}},
     effects: [{effect: "gainLife", amount: 1}]}], ["Creature"]), /no key "kind"/, "an arrival filter the selector grammar refuses");
+  /* "Creatures you control with mana value 3 or less get +1/+0" (Hero of the Dunes; ROB-636 c13): the layers read a mana value
+     at most, and a layer static that says it another way is refused, never read as no limit at all. */
+  const anthem = (manaValue) => base([{kind: "static", text: "Creatures you control get +1/+0.", layer: 7, sublayer: "c",
+    affects: {what: "permanent", types: ["Creature"], controller: "you", manaValue}, apply: {power: 1, toughness: 0}}], ["Enchantment"]);
+  eq(compileScript(anthem({max: 3})).problems, [], "a layer static's affects may say manaValue {max: 3}");
+  problem(anthem({min: 3}), /manaValue as \{max: a number\}/, "and is refused manaValue {min: 3}, which the layers do not read");
+  /* "You may cast this spell as though it had flash if you behold a Dragon" (Molten Exhale; ROB-636 c13): what it beholds said,
+     and the spell's one behold -- never one beside an additional cost's own. */
+  const exhale = (flash, extra = []) => base([{kind: "static", text: "Flash if you behold a Dragon.", rule: "flash-if-behold", affects: {self: true}, ...flash},
+    {kind: "spell", text: "Draw a card.", ...(extra.length ? {additionalCost: extra} : {}), effects: [{effect: "draw"}]}], ["Sorcery"]);
+  eq(compileScript(exhale({selector: {subtypes: ["Dragon"]}})).problems, [], "a spell with flash if it beholds a Dragon compiles");
+  problem(exhale({}), /Flash if it beholds says what/, "and one that says not what it beholds is refused");
+  problem(exhale({selector: {subtypes: ["Dragon"]}}, [{atom: "behold", optional: true, selector: {subtypes: ["Elf"]}}]),
+    /flash if it beholds beholds nothing else/, "and one that beholds as an additional cost besides is refused");
+  /* "This spell costs {2} more to cast if it targets a Dragon" (Dragon's Prey; ROB-636 c13): its targets chosen as it is offered. */
+  const prey = (targets) => base([{kind: "static", text: "Costs more at a Dragon.", rule: "this-costs-more", affects: {self: true}, amount: 2,
+    targeting: {what: "permanent", subtypes: ["Dragon"]}}, {kind: "spell", text: "Destroy target creature.", targets, effects: [{effect: "destroy", targets: {target: 0}}]}]);
+  eq(compileScript(prey([{what: "permanent", types: ["Creature"]}])).problems, [], "a spell that costs more for what it targets compiles");
+  problem(prey([{what: "permanent", types: ["Creature"], count: {min: 0, max: 1}}]), /costs less for what it targets has targets chosen as it is offered/,
+    "and one whose target is counted is refused, as one that costs less is");
+  problem(base([{kind: "static", text: "Costs more.", rule: "this-costs-more", affects: {self: true}, amount: 2, targeting: {what: "permanent", nonsense: 1}},
+    {kind: "spell", text: "Destroy.", targets: [{what: "permanent"}], effects: [{effect: "destroy", targets: {target: 0}}]}]), /nonsense/, "and its targeting is a selector");
   /* Batch 7 built a mana ability that sacrifices another permanent (Skirk Prospector, Ashnod's Altar): it compiles, the
-     sacrifice its own choice; one whose cost is a discard is still refused. */
+     sacrifice its own choice. The rules wave's RW-2 built one whose cost discards a card (Skirge Familiar; ROB-611); one that
+     discards two is still refused. */
   const goblin = compileScript(base([{kind: "activated", text: "Sacrifice a Goblin: Add {R}.", cost: [{atom: "sacrifice", selector: {subtypes: ["Goblin"]}}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]));
   eq([goblin.problems, goblin.definition?.abilities[0].kind, goblin.definition?.abilities[0].sacrifice], [[], "mana", {subtypes: ["Goblin"]}],
     "a mana ability whose cost is a sacrifice of another permanent compiles, what to sacrifice chosen as it is activated");
-  problem(base([{kind: "activated", text: "Discard a card: Add {R}.", cost: [{atom: "discard"}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]),
-    /mana ability the engine cannot run yet/, "a mana ability whose cost is a discard is refused");
+  const imp = compileScript(base([{kind: "activated", text: "Discard a card: Add {R}.", cost: [{atom: "discard"}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]));
+  eq([imp.problems, imp.definition?.abilities[0].kind, imp.definition?.abilities[0].discardCost], [[], "mana", {}],
+    "a mana ability whose cost is a discard compiles, the card discarded chosen as it is activated");
+  problem(base([{kind: "activated", text: "Discard two cards: Add {R}.", cost: [{atom: "discard", count: 2}], effects: [{effect: "addMana", mana: {R: 1}}]}], ["Creature"]),
+    /mana ability the engine cannot run yet/, "a mana ability whose cost discards two cards is refused");
   problem(base([{kind: "activated", text: "{T}: Add one mana of any color that a land an opponent controls could produce.", cost: [{atom: "{T}"}],
     effects: [{effect: "addMana", anyColor: "opponents-lands"}]}], ["Artifact"]), /mana ability the engine cannot run yet/,
     "a mana ability whose colors depend on another player's lands (Fellwar Stone)");

@@ -29,6 +29,7 @@
 
 import {characteristicsOf, deriving, lookOf, staticAbilities} from "./rules/layers.mjs";
 import {conditionHolds} from "./script/condition.mjs";
+import {amountOf} from "./script/amount.mjs";
 import {commanderKeyOf} from "./state/index.mjs";
 import {commanderTax} from "./rules/commander.mjs";
 import {aimsOf} from "./aims.mjs";
@@ -76,6 +77,38 @@ export function mayLookAt(state, object, viewer, controller = null) {
   }
   return false;
 }
+/* THE COUNT A PERMANENT TURNS ON (ROB-690; Rob, 2026-12-24: "we should have a counter on things that require devotion and similar.
+   For example, Purphoros, God of the Forge"). For each static ability of its own that holds by a count -- "as long as your devotion
+   to red is less than five", "as long as you control three or more artifacts" -- what that count is now, and the number at which the
+   ability changes. Counted by the very functions the rules use (script/amount.mjs), so the board counts nothing. Only counts anyone
+   at the table could make (COUNTED_IN_THE_OPEN; never of cards in a hand or a library). Counters on it are left out: they are
+   already said in `counters`. */
+const COUNTED_IN_THE_OPEN = ["devotion", "count", "permanentsEnteredThisTurn", "lifeLostThisTurn", "lifeGainedThisTurn", "spellsCastThisTurn", "lifeTotal", "differentPowers"];
+const inTheOpen = (count) => count !== null && typeof count === "object" && COUNTED_IN_THE_OPEN.some((key) => key in count)
+  && !/"(hand|library)"/i.test(JSON.stringify(count));
+function dependsOn(state, id, controller, abilities) {
+  const found = new Map();
+  for (const ability of abilities) {
+    if (ability.kind !== "static" || !ability.condition) continue;
+    const {compare, present, atLeast, atMost} = ability.condition;
+    const tests = [...[].concat(compare ?? []), ...(present && (Number.isInteger(atLeast) || Number.isInteger(atMost)) ? [{count: {count: present}, atLeast, atMost}] : [])];
+    for (const test of tests) {
+      if (!inTheOpen(test.count)) continue;
+      const needs = [test.atLeast, test.fewerThan, Number.isInteger(test.moreThan) ? test.moreThan + 1 : null, Number.isInteger(test.atMost) ? test.atMost + 1 : null].find((n) => Number.isInteger(n) && n > 1);
+      if (needs === undefined) continue;
+      const count = amountOf(state, test.count, {controller, source: id}), key = JSON.stringify([test.count, needs]);
+      if (!found.has(key)) found.set(key, {count, needs, ...(test.count.devotion ? {devotion: [...test.count.devotion]} : {}), text: ability.text ?? ""});
+    }
+  }
+  return [...found.values()];
+}
+/* A PERMANENT THAT IS A CREATURE ONLY PART OF THE TIME (the same words of Rob's: "a small print saying whether it's a creature or
+   not"): its card is a creature and it is not one now, or the reverse (a crewed Vehicle, a land that woke up), or an ability of its
+   own takes its creature type away or gives it. `types` says which it is. */
+const CREATURE = (types) => (types ?? []).includes("Creature");
+const sometimesCreature = (object, current, abilities) => CREATURE(object.types) !== CREATURE(current.types) || (current.subtypes ?? []).includes("Vehicle")
+  || abilities.some((a) => a.kind === "static" && a.affects?.self === true && a.condition && (a.condition.impending !== true || object.impending === true) && (CREATURE(a.apply?.removeTypes) || CREATURE(a.apply?.addTypes) || CREATURE(a.apply?.setTypes)));
+
 function cardFor(state, id, canSeeFace, viewer = null) {
   const object = state.objects[id];
   if (!object) return null;
@@ -95,6 +128,11 @@ function cardFor(state, id, canSeeFace, viewer = null) {
     tapped: object.tapped,
     damage: object.damage,
     counters: {...object.counters},
+    /* The count it turns on, and whether being a creature comes and goes (ROB-690): of a permanent with a face to read. */
+    ...(named && object.zone === "battlefield" ? (() => {
+      const abilities = current.abilities ?? object.abilities ?? [], depends = dependsOn(state, id, controller, abilities);
+      return {...(depends.length ? {depends} : {}), ...(sometimesCreature(object, current, abilities) ? {sometimesCreature: true} : {})};
+    })() : {}),
     /* Physical battlefield facts are public even when a face is hidden. Keep current reciprocal attachments only:
        a zone change makes a new object, and an Aura in a hidden zone must never gain an identity through its old host. */
     ...(object.zone === "battlefield" ? {
@@ -250,6 +288,8 @@ function playerFor(state, player, viewer) {
     landsPlayed: player.landsPlayed,
     /* The monarch (CR 725): a designation of the game's, public, one player's at most (725.3) -- said only of that player. */
     ...(state.monarch === player.id ? {monarch: true} : {}),
+    /* Speed (CR 702.179): a player's, public -- said only of a player who has it. */
+    ...(Number.isInteger(player.speed) ? {speed: player.speed} : {}),
     zones,
   };
 }

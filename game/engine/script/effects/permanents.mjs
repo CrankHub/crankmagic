@@ -17,7 +17,7 @@
  * true` and nothing else here treats it specially.
  */
 
-import {addObject, transformObject, rememberExileLooker, COPY_KEYS} from "../../state/index.mjs";
+import {addObject, transformObject, rememberExileLooker, COPY_KEYS, recordUse, usesThisTurn} from "../../state/index.mjs";
 import {selectMatching, compileSelector} from "../filter.mjs";
 import {bindEffect, rememberNow, countThisWay} from "../bind.mjs";
 import {amountOf} from "../amount.mjs";
@@ -129,6 +129,13 @@ export function attach(state, params, context) {
   if (!source || !host || source.zone !== "battlefield" || host.zone !== "battlefield" || sourceId === hostId) return events;
   /* CR 701.3b: attaching it to what it is already attached to does nothing. */
   if (source.attachedTo === hostId) return events;
+  /* Nor an Aura to an object it couldn't enchant (CR 701.3b, 303.4): "attach target Aura ... to target creature you control"
+     (Halvar, God of Battle; card load 1128 W2-S03) leaves an "enchant Bear" Aura where it is when the creature is no Bear -- its
+     Enchant, or the one creature an Animate Dead may still enchant (`enchantOnly`), as rules/sba.mjs reads them. */
+  if (source.enchant && params.enchants !== true && !(source.enchantOnly !== undefined ? source.enchantOnly === hostId
+    : compileSelector({...source.enchant, what: "permanent"})(state, hostId, {controller: controllerOf(state, sourceId), source: sourceId}))) return events;
+  /* Or an enchantment that became an Aura (Necromancy; rules wave RW-6, ROB-597): the one creature it may enchant alone. */
+  if (!source.enchant && source.enchantOnly !== undefined && params.enchants !== true && source.enchantOnly !== hostId) return events;
   /* Protection (CR 702.16c-d): not equipped or enchanted by a permanent with the quality -- it does not move. */
   if (protectedFrom(state, {card: hostId}, sourceId)) return events;
   const before = source.attachedTo !== null && source.attachedTo !== undefined ? state.objects[source.attachedTo] : null;
@@ -138,6 +145,34 @@ export function attach(state, params, context) {
   /* And what it was attached to before (CR 701.3d): "whenever this Equipment becomes unattached from a permanent" (Grafted
      Exoskeleton; rules/trigger.mjs) sees it moved off that one. */
   events.push(event("GameEventCardAttachment", state, {card: cardRef(state, sourceId), attachedTo: cardRef(state, hostId), ...(before ? {from: cardRef(state, before.id)} : {})}));
+  return events;
+}
+
+/**
+ * `unattach` — CR 701.3d: the source taken off what it is attached to, and left on the battlefield. Reconfigure's second
+ * ability (CR 702.151a, Lion Sash): "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a
+ * creature and only as a sorcery." Attached to nothing as it resolves, it does nothing.
+ */
+export function unattach(state, params, context) {
+  if (Array.isArray(params.targets)) return unattachEach(state, params, context);
+  const sourceId = params.source ?? context.source;
+  const source = sourceId === null || sourceId === undefined ? null : state.objects[sourceId];
+  if (!source || source.zone !== "battlefield" || source.attachedTo === null || source.attachedTo === undefined) return [];
+  const host = state.objects[source.attachedTo];
+  if (host) host.attachments = (host.attachments ?? []).filter((id) => id !== sourceId);
+  source.attachedTo = null;
+  /* Off what (`from`): "whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; rules/trigger.mjs). */
+  return [event("GameEventCardAttachment", state, {card: cardRef(state, sourceId), attachedTo: null, ...(host ? {from: cardRef(state, host.id)} : {})})];
+}
+
+/* "{W}: YOU MAY UNATTACH AN EQUIPMENT FROM A CREATURE YOU CONTROL. IF YOU DO, TAP THAT CREATURE" (Akiri, Fearless Voyager; rules
+   wave RW-1, ROB-603; CR 701.3d): `targets`, the Equipment or Auras chosen before it, each unattached as a source is above --
+   and `remember: "from"`, what each was attached to, for "that creature" (CR 608.2h). One attached to nothing is not
+   unattached, and remembers nothing. */
+function unattachEach(state, params, context) {
+  const from = params.targets.map((id) => state.objects[id]?.attachedTo ?? null).filter((id) => id !== null);
+  const events = params.targets.flatMap((id) => unattach(state, {source: id}, context));
+  if (params.remember === "from") context.remembered = from;
   return events;
 }
 
@@ -293,7 +328,10 @@ export function afterwards(state, ids, params, context) {
   /* "If it would leave the battlefield, exile it instead of putting it anywhere else" (effects/zones.mjs, moveOne). */
   if (params.exileIfLeaves) for (const id of made) state.objects[id].exileIfLeaves = true;
   if (params.atEndStep) delayedTrigger(state, {at: "end step", text: params.atEndStep === "exile" ? "Exile it at the beginning of the next end step." : "Sacrifice it at the beginning of the next end step.",
-    effects: [{effect: "moveZone", targets: made, to: params.atEndStep === "exile" ? "exile" : "graveyard", ...(params.atEndStep === "exile" ? {} : {sacrifice: true})}]}, context);
+    effects: [{effect: "moveZone", targets: made, to: params.atEndStep === "exile" ? "exile" : "graveyard", ...(params.atEndStep === "exile" ? {} : {sacrifice: true}),
+      /* "Exile those tokens unless you have the city's blessing" (Tilonalli's Summoner, ROB-665): a condition asked as the
+         delayed trigger resolves (CR 603.7), `atEndStepCondition` -- its controller's, then. */
+      ...(params.atEndStepCondition ? {condition: structuredClone(params.atEndStepCondition)} : {})}]}, context);
   /* "Tapped and attacking" (Leonin Warleader's Cats, a ninja put onto the battlefield). */
   if (params.attacking) enterAttacking(state, made, params.attacking, context, controller);
   /* "That attacks that opponent this turn if able" (encore, CR 702.141a): a requirement on them for this turn (CR 508.1d),
@@ -531,11 +569,16 @@ export function incubate(state, params, context) {
  * playerRuleChanged). Nothing removes it.
  */
 export function emblem(state, params, context) {
-  const player = context.controller;
   const named = state.objects[context.source]?.card ?? context.lastKnown?.name ?? null;
-  const id = addObject(state, {card: named ? `${named} emblem` : "Emblem", emblem: true, owner: player, controller: player,
-    abilities: params.abilities ?? []}, "command", player);
-  return [event("GameEventEmblemCreated", state, {player: {playerId: player, name: state.players[player].name}, card: cardRef(state, id)})];
+  /* "EACH OPPONENT GETS AN EMBLEM WITH ..." (Chandra, Awakened Inferno's +2; CR 114.2): `who`, the players who get one -- each
+     its own object in that player's command zone, owned and controlled by them, so its "you" is that player (CR 114.4). Left
+     out, the effect's controller alone. A player who has left the game gets none (CR 800.4a; zones.mjs, playersFor). */
+  const players = params.who === undefined ? [context.controller] : playersFor(state, params.who, context.controller);
+  return players.map((player) => {
+    const id = addObject(state, {card: named ? `${named} emblem` : "Emblem", emblem: true, owner: player, controller: player,
+      abilities: params.abilities ?? []}, "command", player);
+    return event("GameEventEmblemCreated", state, {player: {playerId: player, name: state.players[player].name}, card: cardRef(state, id)});
+  });
 }
 
 /* A face of a double-faced token (an Incubator, CR 111.10i), as a double-faced card's face is kept (cards/index.mjs,
@@ -859,6 +902,15 @@ export function effectUntil(state, params, context) {
       affects: {what: "player"}, apply: {}, until: params.until ?? "end-of-turn", sourceController: context.controller});
     return [];
   }
+  /* "Your opponents can't cast noncreature spells this turn" (Ranger-Captain of Eos; card load 1128 W2-S05; CR 601.3): the spells a
+     selector fits (`spells`), each opponent still in the game named now. */
+  if (params.rule === "cant-cast" && params.spells !== undefined) {
+    const forbidden = Array.isArray(params.who) ? params.who : playersFor(state, params.who, context.controller);
+    if (!forbidden.length) return [];
+    pushEffect(state, {id: params.id ?? `effect:${context.source ?? "effect"}`, rule: "cant-cast", players: [...forbidden], spells: {...params.spells},
+      affects: {what: "player"}, apply: {}, until: params.until ?? "end-of-turn", sourceController: context.controller});
+    return [];
+  }
   if (params.rule === "cant-cast") {
     const who = typeof params.who === "string" ? playersFor(state, params.who, context.controller) : params.who;
     if (!(typeof params.named === "string" || params.allSpells === true) || !Array.isArray(who) || !who.length) return [];
@@ -905,7 +957,8 @@ export function effectUntil(state, params, context) {
        protection over the permanents it names, fixed as it resolves (`selector`, `targets`), and no player's
        (rules/protection.mjs, protectedFrom). And "you gain hexproof until end of turn" (Dawn's Truce; CR 702.11c): its
        players, read where a target is chosen (script/filter.mjs, playerHasHexproof). */
-    ...(params.until === "their-next-turn" || params.until === "their-next-end" || (["protection", "life-cant-change", "no-maximum-hand-size", "damage-doubled", "look-at-top", "player-hexproof"].includes(params.rule)
+    /* And "you can't get counters" (Suncleanser; CR 101.2, 611.2b): its players, read where a counter is placed. */
+    ...(params.rule === "cant-get-counters" || params.until === "their-next-turn" || params.until === "their-next-end" || (["protection", "life-cant-change", "no-maximum-hand-size", "damage-doubled", "look-at-top", "player-hexproof"].includes(params.rule)
       && !(params.rule === "protection" && (params.targets || params.selector))) ? {players: Array.isArray(params.who) ? [...params.who] : [context.controller]} : {}),
     /* And "you ... gain hexproof from blue and from black until end of turn" (Veil of Summer; CR 702.11d): a hexproof from over
        players (rules/protection.mjs, playerHexproofFrom) -- with no targets and no selector, where Skrelv's is over the
@@ -935,6 +988,10 @@ export function effectUntil(state, params, context) {
        a rule changed, not a characteristic, CR 611.2c) -- read where attackers are declared (rules/statics.mjs,
        mustAttackPlaneswalkers; rules/combat.mjs). Over as that player's next turn ends (`their-next-end`, rules/turn.mjs). */
     ...(params.rule === "attacks-planeswalker" ? {planeswalker: context.source ?? null} : {}),
+    /* "Up to one target creature blocks it this combat if able" (Fighter Class; rules wave RW-1, ROB-590; CR 509.1c): a requirement
+       on the creatures it affects, to block `blocking` (bound as it resolves: "it", the attacker the trigger is about) --
+       `thisCombat`, in the combat under way alone. Read where blockers are declared (rules/combat.mjs, blockerRequirements). */
+    ...(params.rule === "must-block" ? {blocking: [...(params.blocking ?? [])], ...(params.thisCombat === true ? {combat: state.combatsThisTurn ?? 0} : {})} : {}),
     /* A PREVENTION SHIELD OF A PLAYER'S (CR 615; rules/replacement.mjs, preventionsFor): "prevent all combat damage that would
        be dealt to you this turn" (Inkshield) -- `who`, the players it shields -- "the next time a source of your choice
        would deal damage to you this turn" (Deflecting Palm) -- `from`, the sources chosen (CR 609.7a), and `next`, used up
@@ -945,6 +1002,11 @@ export function effectUntil(state, params, context) {
     ...(params.rule === "prevent-damage" && Array.isArray(params.from) ? {sources: [...params.from]} : {}),
     ...(params.rule === "prevent-damage" && params.next === true ? {next: true} : {}),
     ...(params.rule === "prevent-damage" && Array.isArray(params.then) ? {then: structuredClone(params.then), dealer: context.source ?? null} : {}),
+    /* "Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control"
+       (Comeuppance; ROB-606, CR 615.1a, 306.8): `planeswalkers`, the shield's players' planeswalkers shielded with them, and
+       `fromOthers`, only the damage from sources its controller doesn't control (rules/replacement.mjs, preventionsFor). */
+    ...(params.rule === "prevent-damage" && params.planeswalkers === true ? {planeswalkers: true} : {}),
+    ...(params.rule === "prevent-damage" && params.fromOthers === true ? {fromOthers: true} : {}),
     ...(params.rule === "prevent-damage" ? {name: state.objects[context.source]?.card ?? context.lastKnown?.name ?? "An effect"} : {}),
     /* "Hexproof from that color until end of turn" (Skrelv, Defector Mite; CR 702.11d): its colors, chosen as it resolves
        ("$chosenColor", script/bind.mjs), read where a target is chosen (rules/protection.mjs, hexproofFrom). */
@@ -958,6 +1020,14 @@ export function effectUntil(state, params, context) {
     ...(whileHere ? {source: context.source} : {}),
     sourceController: context.controller,
   });
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): saddle's effect
+     making a Mount saddled is an event, each time -- counted this turn on that object (recordUse), `time` the count, read by
+     its trigger (cards/index.mjs `becomes saddled`, rules/trigger.mjs). */
+  if (params.rule === "saddled" && Array.isArray(params.targets))
+    return params.targets.filter((id) => state.objects[id]?.zone === "battlefield").map((id) => {
+      recordUse(state, id, "saddled");
+      return event("GameEventCardSaddled", state, {card: cardRef(state, id), time: usesThisTurn(state, id, "saddled")});
+    });
   return [];
 }
 
@@ -994,6 +1064,9 @@ export function gainControl(state, params, context) {
      battlefield before this resolves (rules/stack.mjs leaves it null then) -- and the effect does nothing (CR 611.2b). */
   const source = context.source ?? null;
   if (params.until === "this leaves" && (source === null || state.objects[source]?.zone !== "battlefield")) return [];
+  /* "For as long as you control this creature" (Roil Elemental; card load 1128 W2-S05; CR 611.2b): a duration that never starts
+     unless its source is on the battlefield under this effect's controller's control as it resolves. */
+  if (params.until === "you control this" && (source === null || state.objects[source]?.zone !== "battlefield" || controllerOf(state, source) !== context.controller)) return [];
   const ids = (params.selector ? selectMatching(state, params.selector, context) : params.targets ?? []).filter((id) => state.objects[id]?.zone === "battlefield");
   /* "Gain control of all creatures with power 4 or greater until end of turn. Untap those creatures" (Mob Rule; library load
      L2): what it named as it resolved, for the effects after it to name as "remembered" -- not the selector read again, which
@@ -1004,7 +1077,7 @@ export function gainControl(state, params, context) {
     /* Kept even for good, and even when it changes nothing: a later change outlasts the earlier ones in layer 2 (CR 613.7),
        but its player may leave the game and the earlier ones decide again (CR 800.4a). */
     (state.effects ??= []).push({id: `control-returns:${id}:${state.effects.length}`, rule: "control-returns", affects: {ids: [id]},
-      apply: {controller: object.controller}, to, ...(params.until ? {until: params.until} : {}), ...(params.until === "this leaves" ? {source} : {}), sourceController: context.controller});
+      apply: {controller: object.controller}, to, ...(params.until ? {until: params.until} : {}), ...(params.until === "this leaves" || params.until === "you control this" ? {source} : {}), sourceController: context.controller});
     rememberExileLooker(state, id, controllerOf(state, id));
     if (object.controller !== to) {
       clearRingBearer(state, id);
@@ -1035,7 +1108,7 @@ export function exchangeControl(state, params, context) {
 }
 
 /** How long a control change may last other than for good: the turn, or while its source stays (schema.mjs reads it). */
-export const CONTROL_DURATIONS = Object.freeze(["end-of-turn", "this leaves"]);
+export const CONTROL_DURATIONS = Object.freeze(["end-of-turn", "this leaves", "you control this"]);
 
 /**
  * A CONTROL CHANGE ENDS (CR 613.1b, 613.7): `record`, the `control-returns` record gainControl left. Control effects apply in
@@ -1080,6 +1153,18 @@ export function controlSourceLeft(state, departed, events = []) {
   if (state.effects?.some((e) => e.rule === "control-returns" && e.affects.ids[0] === departed))
     state.effects = state.effects.filter((e) => !(e.rule === "control-returns" && e.affects.ids[0] === departed));
   for (let record; (record = nextRecord(state, (e) => e.until === "this leaves" && e.source === departed));) endControlChange(state, record, events);
+  /* And for as long as its controller controlled it (Roil Elemental): it has left, so they control it no longer. */
+  for (let record; (record = nextRecord(state, (e) => e.until === "you control this" && e.source === departed));) endControlChange(state, record, events);
+}
+
+/**
+ * "FOR AS LONG AS YOU CONTROL THIS CREATURE" (Roil Elemental; card load 1128 W2-S05; CR 611.2b): a control change that lasts while
+ * the player who made it controls its source -- ended as soon as the game sees another player control it (asked as the game is
+ * checked, rules/sba.mjs, as controlByAuras is). Its source leaving the battlefield ends it there (controlSourceLeft).
+ */
+export function controlWhileControlled(state, events = []) {
+  for (let record; (record = nextRecord(state, (e) => e.until === "you control this" && state.objects[e.source]?.zone === "battlefield"
+    && controllerOf(state, e.source) !== e.sourceController));) endControlChange(state, record, events);
 }
 
 /**

@@ -1,0 +1,153 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Warden of the Grove",
+    "oracleId": "13bf8103-3db3-4ee6-a6bb-441aabfd9e41",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Hydra"
+    ],
+    "manaCost": "{2}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "At the beginning of your end step, put a +1/+1 counter on this creature.\nWhenever another nontoken creature you control enters, it endures X, where X is the number of counters on this creature. (Put X +1/+1 counters on the creature that entered or create an X/X white Spirit creature token.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "At the beginning of your end step, put a +1/+1 counter on this creature.",
+      "trigger": {
+        "on": "end step"
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "+1/+1",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever another nontoken creature you control enters, it endures X, where X is the number of counters on this creature. (Put X +1/+1 counters on the creature that entered or create an X/X white Spirit creature token.)",
+      "trigger": {
+        "on": "enters",
+        "who": "another",
+        "filter": {
+          "types": [
+            "Creature"
+          ],
+          "controller": "you",
+          "token": false
+        }
+      },
+      "effects": [
+        {
+          "effect": "branch",
+          "condition": {
+            "compare": {
+              "count": {
+                "countersOn": "self",
+                "counter": "any"
+              },
+              "atLeast": 1
+            }
+          },
+          "if": {
+            "about": "that card",
+            "is": {
+              "zone": "battlefield"
+            }
+          },
+          "then": [
+            {
+              "effect": "modal",
+              "title": "Endure X",
+              "modes": [
+                {
+                  "text": "Put X +1/+1 counters on it",
+                  "effects": [
+                    {
+                      "effect": "putCounter",
+                      "targets": "that card",
+                      "counter": "+1/+1",
+                      "count": {
+                        "countersOn": "self",
+                        "counter": "any"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": "Create an X/X white Spirit creature token",
+                  "effects": [
+                    {
+                      "effect": "createToken",
+                      "count": 1,
+                      "token": {
+                        "name": "Spirit",
+                        "types": [
+                          "Creature"
+                        ],
+                        "subtypes": [
+                          "Spirit"
+                        ],
+                        "colors": [
+                          "W"
+                        ],
+                        "power": {
+                          "countersOn": "self",
+                          "counter": "any"
+                        },
+                        "toughness": {
+                          "countersOn": "self",
+                          "counter": "any"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "otherwise": [
+            {
+              "effect": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Spirit",
+                "types": [
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Spirit"
+                ],
+                "colors": [
+                  "W"
+                ],
+                "power": {
+                  "countersOn": "self",
+                  "counter": "any"
+                },
+                "toughness": {
+                  "countersOn": "self",
+                  "counter": "any"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

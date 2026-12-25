@@ -1,0 +1,351 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Class-F Shuttlecraft",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Offered from untapped lands with an empty pool: cast for {3}; not a creature, it taps for mana at once -- any of the five colors",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Class-F Shuttlecraft"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Class-F Shuttlecraft"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Class-F Shuttlecraft"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Class-F Shuttlecraft"
+              },
+              "count": 5,
+              "mana": [
+                {
+                  "W": 1
+                },
+                {
+                  "U": 1
+                },
+                {
+                  "B": 1
+                },
+                {
+                  "R": 1
+                },
+                {
+                  "G": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tap": "Class-F Shuttlecraft",
+          "mana": {
+            "G": 1
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "G": 1
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Class-F Shuttlecraft",
+          "is": true
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Class-F Shuttlecraft",
+            "lacks": [
+              "Flying",
+              "Vigilance"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Station: the 5/5 Giant tapped, 5 counters -- no creature, no flying; the 2/2 Bear, 7 -- a 2/4 artifact creature with flying and vigilance",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Class-F Shuttlecraft",
+            "Giant",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Class-F Shuttlecraft",
+          "tapping": "Giant"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Class-F Shuttlecraft",
+                "counter": "charge",
+                "count": 5
+              }
+            },
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Class-F Shuttlecraft",
+                "lacks": [
+                  "Flying",
+                  "Vigilance"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "activate": "Class-F Shuttlecraft",
+          "tapping": "Bear"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Class-F Shuttlecraft",
+            "counter": "charge",
+            "count": 7
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Class-F Shuttlecraft",
+            "power": 2,
+            "toughness": 4
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Class-F Shuttlecraft",
+            "has": [
+              "Flying",
+              "Vigilance"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Giant",
+          "is": true
+        },
+        {
+          "seat": 0,
+          "tapped": "Bear",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "At 6+, on the next turn: it attacks Maya in the air for 2 and, with vigilance, stays untapped to tap for mana",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Class-F Shuttlecraft",
+            "Giant",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Class-F Shuttlecraft",
+          "tapping": "Giant"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Class-F Shuttlecraft",
+          "tapping": "Bear"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "attack": [
+            "Class-F Shuttlecraft"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Class-F Shuttlecraft",
+              "is": false
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "tap": "Class-F Shuttlecraft",
+          "mana": {
+            "W": 1
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 38
+        },
+        {
+          "seat": 0,
+          "pool": {
+            "W": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Station only as a sorcery (CR 702.184a): not offered on Maya's turn",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Class-F Shuttlecraft",
+            "Giant"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "pass": 1
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Class-F Shuttlecraft",
+                "seat": 0
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Class-F Shuttlecraft",
+            "counter": "charge",
+            "count": 0
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Emmara, Soul of the Accord",
+  "scenarios": [
+    {
+      "name": "Tapped by attacking: a 1/1 white Soldier with lifelink",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Emmara, Soul of the Accord"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Emmara, Soul of the Accord"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Emmara, Soul of the Accord",
+            "Soldier"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Soldier",
+            "has": [
+              "Lifelink"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Soldier",
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tapped by a cost (crewing a Vehicle): a Soldier too",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Emmara, Soul of the Accord",
+            "Smuggler's Copter"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Smuggler's Copter"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Emmara, Soul of the Accord",
+            "Smuggler's Copter",
+            "Soldier"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Emmara, Soul of the Accord"
+        }
+      ]
+    },
+    {
+      "name": "Not tapped, nothing: it enters untapped and no token is made",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Emmara, Soul of the Accord"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "tap": "Plains"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Emmara, Soul of the Accord"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Emmara, Soul of the Accord"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Plains",
+            "Emmara, Soul of the Accord"
+          ]
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered once",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Emmara, Soul of the Accord"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Emmara, Soul of the Accord"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Emmara, Soul of the Accord"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Plains",
+            "Emmara, Soul of the Accord"
+          ]
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    }
+  ]
+}

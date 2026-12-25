@@ -1,0 +1,46 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Kraven's Cats",
+    "oracleId": "976db753-9887-448a-8e67-ec7937b6505c",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Cat",
+      "Villain"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "{2}{G}: This creature gets +2/+2 until end of turn. Activate only once each turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{2}{G}: This creature gets +2/+2 until end of turn. Activate only once each turn.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{2}{G}"
+        }
+      ],
+      "limit": 1,
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": "self",
+          "power": 2,
+          "toughness": 2
+        }
+      ]
+    }
+  ]
+}

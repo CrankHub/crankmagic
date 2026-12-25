@@ -1,0 +1,66 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Metalwork Colossus",
+    "oracleId": "64ffe529-ba53-48ec-8af1-b046fbd1f0cc",
+    "types": [
+      "Artifact",
+      "Creature"
+    ],
+    "subtypes": [
+      "Construct"
+    ],
+    "manaCost": "{11}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": 10,
+    "toughness": 10
+  },
+  "oracleText": "This spell costs {X} less to cast, where X is the total mana value of noncreature artifacts you control.\nSacrifice two artifacts: Return this card from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "This spell costs {X} less to cast, where X is the total mana value of noncreature artifacts you control.",
+      "rule": "this-costs-less",
+      "affects": {
+        "self": true
+      },
+      "amount": {
+        "totalManaValue": {
+          "what": "permanent",
+          "controller": "you",
+          "types": [
+            "Artifact"
+          ],
+          "nonTypes": [
+            "Creature"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "Sacrifice two artifacts: Return this card from your graveyard to your hand.",
+      "cost": [
+        {
+          "atom": "sacrifice",
+          "selector": {
+            "types": [
+              "Artifact"
+            ]
+          },
+          "count": 2
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": "self",
+          "to": "hand"
+        }
+      ],
+      "zone": "graveyard"
+    }
+  ]
+}

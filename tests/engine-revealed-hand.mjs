@@ -166,7 +166,11 @@ const speechless = (steps = [], seats = 3, mayaHand = ["Bear", "Shock", "Forest"
   const refused = (effect) => compileScript(script(effect)).problems.some((p) => p.startsWith("discard:"));
   eq([refused({chooser: "you", reveal: true}), refused({chooser: "you"}), refused({reveal: true}), refused({chooser: "you", reveal: true, upTo: true}),
     refused({chooser: "that player", reveal: true}), refused({chooser: "you", reveal: true, anyNumber: true, count: undefined}), refused({chooser: "you", reveal: true, random: true}),
-    refused({chooser: "you", reveal: true, all: true}), refused({chooser: "you", reveal: false})], [false, true, true, true, true, true, true, true, true], "chooser and reveal together, nothing else");
+    refused({chooser: "you", reveal: true, all: true}), refused({chooser: "you", reveal: false})], [false, true, true, false, true, true, true, true, true],
+    "chooser and reveal together, up to one at most (Aggressive Negotiations, ROB-636 c8), nothing else");
+  /* Up to one is `upTo: true`, and exile only beside a controller's chosen card (Traumatic Revelation; CR 701.9a, 406.3). */
+  eq([refused({chooser: "you", reveal: true, upTo: 2}), refused({chooser: "you", reveal: true, exile: true}), refused({chooser: "you", reveal: true, exile: "yes"}),
+    refused({exile: true})], [true, false, true, true], "up to one is upTo: true; exile is true, and only with a chooser and a revealed hand");
   const any = (effect) => compileScript(script(effect)).problems.some((p) => p.startsWith("discard: anyNumber"));
   eq([any({anyNumber: true, count: undefined}), any({anyNumber: true}), any({anyNumber: false, count: undefined}), any({anyNumber: true, count: undefined, upTo: true})], [false, true, true, true], "anyNumber true, with no count and no up to");
 }

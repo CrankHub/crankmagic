@@ -404,12 +404,19 @@ Titles vary, and the sample has 19 kinds. Among them:
 - `{type: "view", after: "event:N"}`: the latest view, its `events` everything since event N (see Events, below). The
   room takes `after` (`room.view(seatId, {after})`); the socket passes it once its one line is added in
   `cloud/game-room.mjs` (asked in ROB-11). Until then a `view` frame's `after` is ignored.
+- `{type: "ping", id}`: answered at once with `{type: "pong", id}`, before the room is opened: the idle round trip (ROB-617). A
+  seat's socket and a spectator's take it; nothing about the game changes.
 
 **Received by the screen:**
 - `view`: the whole `CrankRoomView@1` below.
 - `receipt` `{accepted, actionId}`.
 - `refused` `{actionId, status, error, view}`. A refused preference carries `of: "prefer"`, a refused yield `of: "yield"`.
 - `away` `{seatId, until}`.
+- `pong` `{id}`: the answer to a ping.
+- **Every reply and every view the room sends carries `t`** `{held, colo, cold, by}` (ROB-617, for measuring lag; a board may
+  ignore it): `held` is the ms the object spent since the event it answers (`by`: `"message"`, `"alarm"` or `"fetch"`), counting
+  its storage and network waits but not its CPU (Cloudflare's clock stands still while code runs); `colo` is where the object
+  runs, null until known; `cold` is true for the first event after the object woke. The first view sent on connecting has none.
 
 **Rules of the conversation:**
 - **Views:** a view arrives on connecting and after every change, to every seat. Each carries `revision`, and a view

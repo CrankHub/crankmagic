@@ -1,0 +1,497 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Zurgo, Thunder's Decree",
+  "fixtures": {
+    "Kill": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "spell": {
+        "id": "s",
+        "text": "Destroy target creature.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "destroy",
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    },
+    "Altar": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{0}",
+      "abilities": [
+        {
+          "id": "a0",
+          "kind": "activated",
+          "text": "Sacrifice a creature: You gain 1 life.",
+          "cost": [
+            {
+              "atom": "sacrifice",
+              "selector": {
+                "types": [
+                  "Creature"
+                ]
+              }
+            }
+          ],
+          "effects": [
+            {
+              "effect": "gainLife",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    "Edict": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "spell": {
+        "id": "s",
+        "text": "Target player sacrifices a creature.",
+        "targets": [
+          {
+            "what": "player"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "sacrifice",
+            "who": {
+              "target": 0
+            },
+            "count": 1,
+            "selector": {
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Mobilize 2: two tapped and attacking 1/1 red Warriors; at his end step their sacrifice does nothing to them -- they stay",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Zurgo, Thunder's Decree"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Zurgo, Thunder's Decree"
+          ]
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "controls": [
+                "Zurgo, Thunder's Decree",
+                "Warrior",
+                "Warrior"
+              ]
+            },
+            {
+              "seat": 1,
+              "life": 36
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "END_OF_TURN"
+          }
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Zurgo, Thunder's Decree",
+            "Warrior",
+            "Warrior"
+          ]
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Warrior",
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Without Zurgo the Warriors are sacrificed at the end step: Zurgo sacrificed to the Altar first, they go",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Zurgo, Thunder's Decree",
+            "Altar"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Zurgo, Thunder's Decree"
+          ]
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "activate": "Altar",
+          "sacrifice": "Zurgo, Thunder's Decree"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "END_OF_TURN"
+          }
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Altar"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Zurgo, Thunder's Decree"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "In his end step a Warrior token can't be sacrificed to a cost: the Altar is not offered it, only Zurgo",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Zurgo, Thunder's Decree",
+            "Altar"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Zurgo, Thunder's Decree"
+          ]
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "END_OF_TURN"
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Altar"
+              },
+              "count": 1,
+              "costs": [
+                [
+                  "Zurgo, Thunder's Decree"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Zurgo, Thunder's Decree",
+            "Altar",
+            "Warrior",
+            "Warrior"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Before his end step a Warrior token is his to sacrifice: the Altar takes one in his second main phase",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Zurgo, Thunder's Decree",
+            "Altar"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Zurgo, Thunder's Decree"
+          ]
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Altar"
+              },
+              "count": 3
+            }
+          ]
+        },
+        {
+          "activate": "Altar",
+          "sacrifice": "Warrior"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Zurgo, Thunder's Decree",
+            "Altar",
+            "Warrior"
+          ]
+        },
+        {
+          "seat": 0,
+          "life": 41
+        }
+      ]
+    },
+    {
+      "name": "During Maya's end step it is not his: her edict takes a Warrior token of his",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Zurgo, Thunder's Decree",
+            "Altar"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Edict"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Zurgo, Thunder's Decree"
+          ]
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "END_OF_TURN"
+          }
+        },
+        {
+          "settle": true
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "END_OF_TURN"
+          }
+        },
+        {
+          "cast": "Edict",
+          "seat": 1,
+          "targets": [
+            {
+              "player": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Zurgo, Thunder's Decree",
+                  "Warrior",
+                  "Warrior"
+                ],
+                "min": 1
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Warrior"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Zurgo, Thunder's Decree",
+            "Altar",
+            "Warrior"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered once",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Plains",
+            "Swamp"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Zurgo, Thunder's Decree"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Zurgo, Thunder's Decree"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Zurgo, Thunder's Decree"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Mountain",
+            "Plains",
+            "Swamp",
+            "Zurgo, Thunder's Decree"
+          ]
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true
+    }
+  ]
+}

@@ -5,7 +5,7 @@ BREAKS = [
      "try{await api('POST',`${tableUrl(table.tableId)}/rules`,",
      "try{await autoDeckAI(table);await api('POST',`${tableUrl(table.tableId)}/rules`,"),
     ('unsupported precon assigned', 'crankmagic-table.js',
-     "candidates=lists.filter(d=>[...d.commander,...d.cards].every(name=>!unknown.has(name)));", "candidates=lists;"),
+     "candidates=shuffled(lists.filter(d=>[...d.commander,...d.cards].every(name=>!unknown.has(name))));", "candidates=shuffled(lists);"),
     # The page's Create form went with the New game pop-up (701f5180), which makes the table itself (crankmagic-lounge.js,
     # `st.busy`); what the page still guards, and tests/table-setup.mjs still checks, is one setup of a table at a time.
     ('repeat setup runs the same table twice', 'crankmagic-table.js',

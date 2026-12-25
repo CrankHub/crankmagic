@@ -1,0 +1,99 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Puppet Crafting",
+    "oracleId": "d13c111a-ebfc-48ac-b734-f203c7c29d21",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Aura"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Enchant artifact or non-Aura enchantment\nEnchanted permanent is a Construct creature with base power and toughness 5/5 in addition to its other types.\n{4}{G}: Return this card from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Enchant artifact or non-Aura enchantment",
+      "keyword": "enchant",
+      "target": {
+        "anyOf": [
+          {
+            "what": "permanent",
+            "types": [
+              "Artifact"
+            ]
+          },
+          {
+            "what": "permanent",
+            "types": [
+              "Enchantment"
+            ],
+            "nonSubtypes": [
+              "Aura"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted permanent is a Construct creature with base power and toughness 5/5 in addition to its other types.",
+      "layer": 4,
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      },
+      "apply": {
+        "addTypes": [
+          "Creature"
+        ],
+        "addSubtypes": [
+          "Construct"
+        ]
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted permanent is a Construct creature with base power and toughness 5/5 in addition to its other types.",
+      "layer": 7,
+      "sublayer": "b",
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      },
+      "apply": {
+        "setPower": 5,
+        "setToughness": 5
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "{4}{G}: Return this card from your graveyard to your hand.",
+      "zone": "graveyard",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{4}{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": "self",
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}

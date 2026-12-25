@@ -239,7 +239,11 @@ export const DECK_RULE_KEYWORDS = {Partner: "room/table.mjs", "Choose a Backgrou
      and with it (rules/actions.mjs, additionalVariants), the spell kicked, and what it does then when its card says it differs
      -- other targets and effects, its spell ability's `kicked` script (cards/index.mjs, rules/stack.mjs). Named, not built: a
      kicker cost that is not mana, and a spell with two kicker costs. */
-export const CAST_RULE_KEYWORDS = {AlternateAdditionalCost: "rules/actions.mjs", ETBReplacement: "rules/replacement.mjs", Overload: "rules/actions.mjs", Mutate: "keywords/mutate.mjs",
+/* Devour N (CR 702.82a, 702.82c; card load 1128 W2-S09, Mycoloth) -- "as this object enters, you may sacrifice any number of
+     creatures. This permanent enters with N +1/+1 counters on it for each creature sacrificed this way": a replacement on its
+     own entering, its controller asked which once it is there (cards/index.mjs, rules/replacement.mjs, rules/entering.mjs).
+     Built for Feasting Hobbit (Rob's lists P2); credited here, with no new code. */
+export const CAST_RULE_KEYWORDS = {Devour: "rules/replacement.mjs", AlternateAdditionalCost: "rules/actions.mjs", ETBReplacement: "rules/replacement.mjs", Overload: "rules/actions.mjs", Mutate: "keywords/mutate.mjs",
   Affinity: "rules/statics.mjs", Kicker: "rules/actions.mjs",
   Gift: "rules/actions.mjs", MayEffectFromOpeningHand: "rules/mulligan.mjs"};
 
@@ -257,6 +261,13 @@ export const ABILITY_KEYWORDS = {Equip: "attach", Cycling: "draw", TypeCycling: 
   /* Ninjutsu (batch 54): an ability of the card in hand, returning an unblocked attacker, the Ninja put onto the battlefield
      tapped and attacking (cards/index.mjs). */
   Ninjutsu: "moveZone",
+  /* Outlast (CR 702.107a; Abzan Falconer, card load 1128 W2-S09): "[cost], {T}: put a +1/+1 counter on this creature. Activate
+     only as a sorcery" (cards/index.mjs). */
+  Outlast: "putCounter",
+  /* Miracle (CR 702.94a; Entreat the Angels, card load 1128 W2-S09): revealed as it is drawn, the first card its owner drew this
+     turn -- asked before its trigger goes on the stack (rules/trigger.mjs) -- and the trigger casts it for its miracle cost, X
+     its caster's to choose (effects/asking.mjs, play's `instead`; cards/index.mjs). */
+  Miracle: "play",
   /* Crew (batch 55): the `crew` cost and the Vehicle animated until end of turn (cards/index.mjs). */
   Crew: "animate",
   /* Station (batch 58): tap another creature, charge counters equal to its power; what it has at N+ on that condition. */

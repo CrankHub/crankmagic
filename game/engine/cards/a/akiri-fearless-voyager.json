@@ -1,0 +1,103 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Akiri, Fearless Voyager",
+    "oracleId": "c03ae426-2536-4c20-a73a-a24e816f76b0",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Kor",
+      "Warrior"
+    ],
+    "manaCost": "{1}{R}{W}",
+    "colors": [
+      "R",
+      "W"
+    ],
+    "colorIdentity": [
+      "R",
+      "W"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "Whenever you attack a player with one or more equipped creatures, draw a card.\n{W}: You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you attack a player with one or more equipped creatures, draw a card.",
+      "trigger": {
+        "on": "attackers declared",
+        "attacker": "you",
+        "each": "defender",
+        "filter": {
+          "types": [
+            "Creature"
+          ],
+          "equipped": true
+        }
+      },
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{W}: You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{W}"
+        }
+      ],
+      "targets": [],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "battlefield",
+          "to": "stay",
+          "upTo": true,
+          "count": 1,
+          "remember": true,
+          "selector": {
+            "subtypes": [
+              "Equipment"
+            ],
+            "attachedTo": {
+              "types": [
+                "Creature"
+              ],
+              "controller": "you"
+            }
+          }
+        },
+        {
+          "effect": "unattach",
+          "targets": "remembered",
+          "remember": "from"
+        },
+        {
+          "effect": "tap",
+          "targets": "remembered"
+        },
+        {
+          "effect": "pump",
+          "targets": "remembered",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+            "Indestructible"
+          ]
+        }
+      ]
+    }
+  ]
+}

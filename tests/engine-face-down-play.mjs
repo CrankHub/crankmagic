@@ -257,6 +257,10 @@ const WIZARD = (library = ["Secret Bolt", "Hidden Grove"], more = []) => play([a
   eq(compileScript(script([exile, may])).problems, [], "Flameshape's form compiles");
   ok(compileScript(script([{...exile, to: "battlefield"}, may])).problems.some((p) => p.startsWith("moveZone: faceDown")), "face down onto the battlefield is refused: that is manifest's");
   ok(compileScript(script([{...exile, faceDown: undefined}, may])).problems.some((p) => p.startsWith("moveZone: look")), "and a look without the face-down exile");
+  /* A target player looks (Vulcan Mind-Meld; ROB-636): `look: {target: n}` -- and anything else still refused. */
+  ok(!compileScript(script([{...exile, look: {target: 0}}, may])).problems.some((p) => p.startsWith("moveZone: look")), "a target player may look");
+  for (const look of ["opponent", false, {target: "0"}])
+    ok(compileScript(script([{...exile, look}, may])).problems.some((p) => p.startsWith("moveZone: look")), `look ${JSON.stringify(look)} is refused`);
   ok(compileScript(script([exile, {...may, targets: undefined}])).problems.some((p) => p.startsWith("mayPlay: onlyIf")), "and a condition on a permission naming no cards");
   ok(validateScript(script([exile, {...may, onlyIf: {controls: "Wizard"}}])).errors.some((e) => e.path.endsWith(".onlyIf")), "and a condition with a key conditions do not have");
   ok(index.resolve(GANDALF)?.playable === true, "Gandalf, Goblins' Bane // Flameshape is defined and playable");

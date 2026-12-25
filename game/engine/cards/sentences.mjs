@@ -166,6 +166,12 @@ export function abstractBody(ability, slots, name = "", level = 1) {
   const walk = (v, depth, key) => {
     /* `{target: 0}` points at a target; it is never a number of the sentence's. */
     if (typeof v === "number" && key === "target") return v;
+    /* Nor is a layer (CR 613.1): Garruk, Cursed Huntsman's −6 filled from Elspeth, Sun's Champion's −7 took her 7 for
+       its layer and wrote "+3/+3" in layer 6. */
+    if (typeof v === "number" && key === "layer") return v;
+    /* A loyalty cost "−N:" (CR 606.4) is the number N in the sentence and `amount: -N` in the ability: the slot, negated,
+       so Garruk, Cursed Huntsman's −6 costs six, not the seven of the Elspeth, Sun's Champion it was learned from. */
+    if (typeof v === "number" && v < 0 && key === "loyalty" && numbers.has(String(-v))) return {$slot: pop(numbers, String(-v)), negate: true};
     if (typeof v === "number" && numbers.has(String(v))) return {$slot: pop(numbers, String(v))};
     if (typeof v === "number" && looseMana.has(String(v))) return {$slot: pop(looseMana, String(v))};
     if (typeof v === "string") {
@@ -176,7 +182,7 @@ export function abstractBody(ability, slots, name = "", level = 1) {
     if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1, null));
     if (v && typeof v === "object") {
       const o = {};
-      for (const k of Object.keys(v)) { if (depth === 0 && (k === "text" || k === "id")) continue; o[k] = walk(v[k], depth + 1, k); }
+      for (const k of Object.keys(v)) { if (depth === 0 && (k === "text" || k === "id")) continue; o[k] = walk(v[k], depth + 1, k === "amount" && v.atom === "loyalty" ? "loyalty" : k); }
       return o;
     }
     return v;
@@ -190,7 +196,7 @@ export function fillBody(body, slots, name = "") {
     if (v && typeof v === "object" && !Array.isArray(v) && "$slot" in v) {
       const s = slots[v.$slot];
       if (!s) return undefined;
-      return v.form ? formsOf(s)[v.form] : s.v;
+      return v.form ? formsOf(s)[v.form] : v.negate ? -s.v : s.v;
     }
     if (typeof v === "string") {
       return v.replace(/\{\$(\d+)\}/g, (m, i) => (slots[Number(i)] ? `{${slots[Number(i)].v}}` : m))

@@ -34,7 +34,7 @@ const FILE_LANES = [
   [/^game\//, "Claude · Engine"], [/^cloud\/(worker|play-worker|game-room|tables|ai|access|feedback)\.mjs$/, "Claude · Engine"], [/^cloud\/migrations\//, "Claude · Engine"],
   [/^cloud\/(advise|advice-contract|import)/, "Claude · Deck intelligence"],
   [/^(deck-generator|draft-builder|lineup-model|compliance-model|slot-model|card-classify|custom-model|deck-measure|sim-engine|sim-worker|crankmagic-sim|pilot-policy|crankmagic-strategies|crankmagic-loops|crankmagic-graph|crankmagic-graph-scoped|graph-payload|crankmagic-rules|edhrec-client|scryfall-client|crankmagic-card-client|card-catalog|card-images|card-link|deck-sources|deck-import|shop-export|guide-agent|guide-measured)\.js$/, "Claude · Deck intelligence"],
-  [/^(crankmagic-board|crankmagic-table|crankmagic-tabletop|crankmagic-seat-art|crankmagic-sea|crankmagic-audio|crankmagic-stage|crankmagic-stage-tables|crankmagic-stage-paint|crankmagic-mats|crankmagic-online|crankmagic-lobby|crankmagic-game|crankmagic-sandbox|crankmagic-settings-play)\.(js|css)$/, "Codex · Play"],
+  [/^(crankmagic-board|crankmagic-table|crankmagic-tabletop|crankmagic-seat-art|crankmagic-sea|crankmagic-audio|crankmagic-stage|crankmagic-stage-tables|crankmagic-stage-paint|crankmagic-stage-land|crankmagic-mats|crankmagic-online|crankmagic-lobby|crankmagic-game|crankmagic-sandbox|crankmagic-settings-play)\.(js|css)$/, "Codex · Play"],
   [/^cloud\/(library|sharing|access-invites|mail)\.mjs$/, "Codex · Workshop"],
   [/\.(js|css|html)$/, "Codex · Workshop"],
 ];

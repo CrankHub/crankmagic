@@ -1,0 +1,74 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Bonded Herdbeast // Plated Kilnbeast",
+    "oracleId": "b06067e7-330e-47de-be59-c2874eedba1d",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Beast"
+    ],
+    "manaCost": "{4}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G",
+      "R"
+    ],
+    "power": 4,
+    "toughness": 5
+  },
+  "oracleText": "{4}{R/P}: Transform this creature. Activate only as a sorcery. ({R/P} can be paid with either {R} or 2 life.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{4}{R/P}: Transform this creature. Activate only as a sorcery. ({R/P} can be paid with either {R} or 2 life.)",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{4}{R/P}"
+        }
+      ],
+      "targets": [],
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true
+        }
+      ],
+      "timing": "sorcery"
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Plated Kilnbeast",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Phyrexian",
+        "Beast"
+      ],
+      "manaCost": null,
+      "colors": [
+        "G",
+        "R"
+      ],
+      "power": 7,
+      "toughness": 5
+    },
+    "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)",
+    "abilities": [
+      {
+        "kind": "keyword",
+        "text": "Menace (This creature can't be blocked except by two or more creatures.)",
+        "keyword": "menace"
+      }
+    ]
+  }
+}
