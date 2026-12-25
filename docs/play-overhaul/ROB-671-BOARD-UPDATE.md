@@ -882,6 +882,42 @@ pans with the camera and nothing in it moves. Settings › Play has a switch for
   the switch stops and starts the frame count and is kept; the retargeted suites listed; the whole 3D set green.
   **Watched red by:** dropping the kept room; setting the still with a stale matrix; ignoring the switch.
 
+#### D2 as built (December 24, 2026)
+
+Built as planned, with these differences and findings:
+
+* **The default is named.** `DEFAULT_BACKGROUND` is Meadow; `backgroundOf(id)` gives the kept background where it
+  can be drawn and the default otherwise, and the board, the Table menu and the stage all read it.
+* **The still is an integer-versioned picture in a folder of its own** (`assets/land/meadow-still.webp`, `?v=1`,
+  made by `tools/land-still.mjs`, which raises the version when the bytes change). `tests/asset-versions.mjs`
+  tracks it as it tracks every `.webp`. The service worker caches it at run time; it is not in the precache list.
+* **The still sits in a box that clips it.** The picture is far larger than the stage. Laid straight in the stage it
+  made the stage scrollable (by 530px at 1440x900), and a control taking the focus near the stage's foot scrolled
+  the whole table up. It now lies in `.cm-stage-ground`, a box the stage's own size, and `tests/board-landscape.mjs`
+  holds the stage to no scroll.
+* **The other players' boards begin under the action pop-up, on every landscape (a change to D1's layout).** D1 put
+  the picture's center at 35.5% of the stage's height, which laid the top of the other players' boards behind the
+  pop-up (top center; 72px deep, 92px where it has a second line, as "Yield this turn" has): cards there could be
+  neither seen nor pressed. Nothing ran the suites on the landscape until it became the default; then
+  `tests/a11y-board.mjs` (a focused control covered) and `tests/table-board.mjs` (the turn controls over a board's
+  first row) both found it. `LAND.top` is now 96, so in any stage under about 2,000px tall the boards begin 96px
+  down. **The stream is then lower than the fifth Rob asked for:** at the opening camera it is 25% of the way down
+  at 1920x1080, 28% at 1440x900 and 32% at 1280x720 (it was 20% to 24%), and your side begins that much lower; its
+  near edge is 94% of the width or more. Moving the pop-up down onto the stream instead would have kept the fifth.
+  It was not done: the decision panel hangs from the pop-up, a two-line pop-up fills the stream's gap, and D1
+  promised every control where it is today. **Open for Rob: which of the two he wants.**
+* **Your side lies under your hand, and so do the battlefield and lands divider and most of the lands, in a window
+  shorter than about 1,000px or with a full hand.** That follows from D1 ("lies down under his hand", the near side
+  at its longest) and is unchanged here; the hand's tab lowers the hand. What changed is the tests that pressed
+  there: `board-r5-visual` lowers the hand before a press that would land on it and raises it again,
+  `board-r4-layout` presses the divider at its first free stretch where 80% along it is covered, and
+  `a11y-board` counts a control of your own side beneath the hand on a landscape as under a top layer, as it
+  counts one beneath an open drawer. **Open for Rob: whether the near side should start shorter in small windows.**
+* **Measured in the software browser (1920x1080):** at rest the still is 59.8 of 60 frames a second (a room: 60);
+  while the Tilt is dragged the still is 13 and a room 8. The boards' own fit pass is the cost in both.
+* **The switch** is in the table's Settings window and in Settings › Play, beside Graphics resolution. Where the
+  landscape is a still, no switch is offered and a line says so.
+
 ### What this piece does not do
 
 Cards and boards are page elements above the engine's picture: a tree is never in front of a card, and a card casts

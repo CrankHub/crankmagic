@@ -246,6 +246,8 @@ const lin = (v) => (Number.isInteger(v) && v >= 0 && v < 256 ? LIN[v] : ((v /= 2
 const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 const STILL = "*,*::before,*::after{transition:none!important;animation-play-state:paused!important;caret-color:transparent!important;text-shadow:none!important}#cm-notice{display:none!important}";
 const HIDE = "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important}";
+/* Whether a point is inside a convex four-cornered box (its corners in order, either way round). */
+const inQuad = (q, x, y) => {let sign = 0; for (let e = 0; e < 4; e += 1) {const [ax, ay] = q[e], [bx, by] = q[(e + 1) % 4], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax); if (c !== 0) {if (sign && Math.sign(c) !== sign) return false; sign = Math.sign(c);}} return true;};
 /* A glyph that is a picture (a color emoji) has no ink color to read: its button is read instead. */
 const EMOJI = /^[\p{Extended_Pictographic}\u{FE0F}\u{200D}\s]+$/u;
 async function wordsContrast(page, scope, label = "") {
@@ -258,6 +260,8 @@ async function wordsContrast(page, scope, label = "") {
     const out = [], vw = innerWidth, vh = innerHeight, EMOJI = new RegExp(emoji, "u");
     const one = document.createElement("canvas"); one.width = one.height = 1;
     const ox = one.getContext("2d", {willReadFrequently: true});
+    /* the open drawers, by their boxes on the screen (whole pixels inside them) */
+    const drawers = [...document.querySelectorAll(".cm-stage-rail, .cm-stage-side")].map((d) => {const b = d.getBoundingClientRect(); return {el: d, l: Math.ceil(b.left), t: Math.ceil(b.top), r: Math.floor(b.right), b: Math.floor(b.bottom)};}).filter((d) => d.r > d.l && d.b > d.t);
     for (const root of document.querySelectorAll(scope)) for (const el of [root, ...root.querySelectorAll("*")]) {
       const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
       if (!own.length || el.closest(".cm-sr-only, script, style, option, [inert]")) continue;
@@ -301,7 +305,45 @@ async function wordsContrast(page, scope, label = "") {
       const size = parseFloat(st.fontSize), weight = Number(st.fontWeight) || 400, symbol = !/[\p{L}\p{N}]/u.test(words);
       const where = el.closest(".cm-mat") ? "mat" : el.closest(".cm-board-hand, .cm-stage-hand") ? "hand" : el.closest(".cm-stage-top, .cm-full-pill, .cm-phone-pill") ? "strip"
         : el.closest(".cm-board-pane, .cm-full-side, .cm-full-rail, .cm-stage-rail, .cm-stage-side") ? "side" : el.closest(".cm-board-table") ? "table" : el.closest(".cm-lobby-seat") ? "seat" : el.closest(".cm-table-center") ? "rules" : "page";
-      out.push({text: words.slice(0, 40), cls: String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || el.tagName).slice(0, 40) || el.tagName,
+      /* A TILTED CHIP'S WORDS ARE READ INSIDE THE CHIP (ROB-682). The upright rectangle around a tapped card's chip takes in the chip's edge and the card's face
+         beside its corners, and the browser draws a tilted chip's edge a fraction of a pixel differently from one drawing to the next (it draws the board again
+         when its words change): the chip's own edge then read as a glyph on the face ("2/2", 2.34:1, at a pixel with no ink in it; with the landscape the default
+         and your side larger, at 1400). So where a word is turned, is placed (its box can be asked for its corners) and paints its own ground, its glyphs are
+         read inside its box less one pixel all round: the ring where the browser mixes the chip with what lies beyond is nobody's ground. The corners are
+         where the screen has them, perspective and all: four empty marks set at them and taken away before anything is drawn. Every other word is read as
+         it always was. */
+      let quad = null;
+      {
+        let M = new DOMMatrix();
+        const chain = []; for (let n = el; n && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
+        for (const n of chain) {const t = getComputedStyle(n).transform; if (t === "none") continue; const m = new DOMMatrix(t); if (!m.is2D) continue; M = M.multiply(new DOMMatrix([m.a, m.b, m.c, m.d, 0, 0]));}
+        const turn = Math.atan2(M.b, M.a);
+        ox.clearRect(0, 0, 1, 1); ox.fillStyle = "rgba(0, 0, 0, 0)"; ox.fillStyle = st.backgroundColor; ox.fillRect(0, 0, 1, 1);
+        const grounded = ox.getImageData(0, 0, 1, 1).data[3] > 250;
+        if (Math.abs(Math.sin(turn)) > .02 && Math.abs(Math.cos(turn)) > .02 && st.position !== "static" && grounded) {
+          const pts = [["0", "0"], ["100%", "0"], ["100%", "100%"], ["0", "100%"]].map(([l, t]) => {
+            const mark = document.createElement("i"); mark.style.cssText = `position:absolute;left:${l};top:${t};width:0;height:0;margin:0;padding:0;border:0`;
+            el.append(mark); const r = mark.getBoundingClientRect(); mark.remove(); return [r.left, r.top];
+          });
+          /* a pixel in from each edge: each corner moved one pixel along both of its sides */
+          const unit = (a, b) => {const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];};
+          quad = pts.map((c, k) => {const u = unit(c, pts[(k + 1) % 4]), v = unit(c, pts[(k + 3) % 4]); return [c[0] + u[0] + v[0], c[1] + u[1] + v[1]];});
+        }
+      }
+      /* A WORD OF THE STAGE UNDER AN OPEN DRAWER IS NOT READ WHERE THE DRAWER COVERS IT (ROB-682, December 25, 2026). The drawers are the top layer
+         (Rob, 2026-10-28; the Tab walk below has the same rule for a control), and with the landscape the default your side runs screenwide, under
+         them: a land stack's count on your mat lay whole under the Boards drawer, and on GitHub's browsers one pixel of the drawer's own words was
+         read as the count's glyph on the drawer's ground ("×2 · 2 untapped", 1.1:1; the same board read clean on a Windows machine). Nothing of
+         the word shows there, so nothing of it is read there: the pixels of its boxes inside a drawer that is over it (what is at the middle of
+         the overlap is the drawer's) are left out. The drawer's own words are read as ever, and so is the part of a word clear of the drawer. */
+      const over = [];
+      if (!el.closest(".cm-stage-rail, .cm-stage-side")) for (const d of drawers) for (const [l, t, rr, bb] of rects) {
+        const x0 = Math.max(l, d.l), y0 = Math.max(t, d.t), x1 = Math.min(rr, d.r), y1 = Math.min(bb, d.b);
+        if (x1 <= x0 || y1 <= y0) continue;
+        const hit = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2);
+        if (hit && d.el.contains(hit)) over.push([x0, y0, x1, y1]);
+      }
+      out.push({over, quad, text: words.slice(0, 40), cls: String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || el.tagName).slice(0, 40) || el.tagName,
         where, rgba, op, need: symbol || size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5, rects, nodes: own,
         /* on top where it is drawn (not under a card's picture, say): what is at its middle is it, or holds it */
         seen: (() => {const [l, t, rr, bb] = rects[0], hit = document.elementFromPoint((l + rr) / 2, (t + bb) / 2); return !!hit && (el.contains(hit) || hit.contains(el));})(),
@@ -348,6 +390,8 @@ async function wordsContrast(page, scope, label = "") {
     for (const [l, t, rr, bb] of it.rects) for (let y = t; y < Math.min(bb, shown.h); y += 1) for (let x = l; x < Math.min(rr, shown.w); x += 1) {
       const i = (y * shown.w + x) * 4;
       if (cover[y * shown.w + x] > 1) continue;
+      if (it.quad && !inQuad(it.quad, x + .5, y + .5)) continue;   /* on a tilted chip's edge or beside it: not a glyph on its ground */
+      if (it.over.some(([ol, ot, or, ob]) => x >= ol && x < or && y >= ot && y < ob)) continue;   /* under an open drawer: the drawer's pixel, not this word's */
       if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) < 24) continue;   /* no glyph here */
       const R = B[i], G = B[i + 1], Bc = B[i + 2];
       /* a glyph of THIS word moves the pixel from what is behind toward its ink, by the share of it the glyph covers; a
@@ -364,7 +408,7 @@ async function wordsContrast(page, scope, label = "") {
     let flat = false;
     if (!ratios.length && it.seen) {
       const ground = [[], [], []];
-      for (const [l, t, rr, bb] of it.rects) for (let y = t; y < Math.min(bb, shown.h); y += 1) for (let x = l; x < Math.min(rr, shown.w); x += 1) {const i = (y * shown.w + x) * 4; if (cover[y * shown.w + x] <= 1) for (let c = 0; c < 3; c += 1) ground[c].push(B[i + c]);}
+      for (const [l, t, rr, bb] of it.rects) for (let y = t; y < Math.min(bb, shown.h); y += 1) for (let x = l; x < Math.min(rr, shown.w); x += 1) {const i = (y * shown.w + x) * 4; if (cover[y * shown.w + x] <= 1 && !it.over.some(([ol, ot, or, ob]) => x >= ol && x < or && y >= ot && y < ob)) for (let c = 0; c < 3; c += 1) ground[c].push(B[i + c]);}
       if (ground[0].length) {
         const [R, G, Bc] = ground.map((v) => v.sort((p, q) => p - q)[v.length >> 1]);
         const L1 = lum(r * alpha + R * (1 - alpha), g * alpha + G * (1 - alpha), bl * alpha + Bc * (1 - alpha)), L2 = lum(R, G, Bc);
@@ -509,7 +553,11 @@ async function tabWalk(page, max = 260) {
       /* The drawers are the top layer (Rob, 2026-10-28): in 3D the stage runs under an open drawer, so a control of the stage beneath one is covered by the
          drawer, not by anything on the stage (tests/board-r4-input.mjs shuts a drawer to reach a card beneath it). */
       const underDrawer = covered && !!hit && !el.closest(".cm-stage-rail, .cm-stage-side") && !!hit.closest(".cm-stage-rail, .cm-stage-side");
-      return {region: region(el), id: el.dataset.a11yStop, what: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40) + (covered ? ` under ${hit ? String(hit.className || hit.tagName).slice(0, 30) : "nothing: off the screen"}` : ""), covered, ring, underDrawer, w: r.width, h: r.height};
+      /* On a landscape your side runs down under your hand (ROB-681: its near edge "lies down under his hand"), so the hand is a top layer over it as a
+         drawer is: a control of your own side beneath the hand is covered by the hand, which its tab lowers (tests/board-r5-visual.mjs lowers it to
+         drag the divider). Only there: in a room, and for every other board, a control under the hand is covered (ROB-682). */
+      const underHand = covered && !!hit && !!hit.closest(".cm-stage-hand") && !!el.closest(".cm-stage-region[data-land] .cm-stage-front");
+      return {underHand, region: region(el), id: el.dataset.a11yStop, what: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40) + (covered ? ` under ${hit ? String(hit.className || hit.tagName).slice(0, 30) : "nothing: off the screen"}` : ""), covered, ring, underDrawer, w: r.width, h: r.height};
     }, `(${regionOf.toString()})`);
     /* round again (the same control, or back to where it began after the rest): the walk is done */
     if (s.id && stops.some((x) => x.id === s.id)) break;
@@ -699,7 +747,7 @@ try {
       ok(!outside.length, `at ${w}, ${v}: nothing behind the board takes the focus (${outside.map((s) => s.region + " " + s.what).slice(0, 4).join("; ") || "none"})`);
       const all = await controlsOn(page), missed = all.filter((c) => !stops.some((s) => s.id === c.id));
       ok(all.length >= 10 && !missed.length, `at ${w}, ${v}: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
-      const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer);
+      const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer && !s.underHand);
       ok(!ringless.length, `at ${w}, ${v}: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
       ok(!covered.length, `at ${w}, ${v}: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
     }

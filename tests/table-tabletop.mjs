@@ -79,8 +79,19 @@ if(process.env.TABLETOP_PURE_ONLY==='1')process.exit(0);
 // The browser proof runs against the same cloud board, on isolated recorded room views.
 import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
-import {openBrowser} from "./uat/browser-runner.mjs";
+import {openBrowser, firstRoom} from "./uat/browser-runner.mjs";
 const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETRY_REQUIRED"});
+/* ROB-682: with no background kept 3D opens on the landscape, which has no table and draws no mat pictures. This suite
+   is about the tabletop (the table's mesh, the mats on it), so every page it opens keeps a room first, as a person who
+   chose one has; a background the suite sets afterwards stands. */
+{
+  const newPage = browser.newPage.bind(browser), room = firstRoom();
+  browser.newPage = async (options) => {
+    const page = await newPage(options);
+    await page.addInitScript((id) => {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (localStorage.getItem("cm-stage-background") === null) localStorage.setItem("cm-stage-background", id);}}, room);
+    return page;
+  };
+}
 const server = spawn(process.execPath, ["tools/play-tabletop-preview.mjs"], {env:{...process.env,PREVIEW_PORT:"0",PREVIEW_HAND_SIZE:"24"}, stdio:["ignore","pipe","pipe"]});
 try {
   const address = await Promise.race([
