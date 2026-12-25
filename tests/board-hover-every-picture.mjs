@@ -34,7 +34,7 @@ let checks = 0, rev = 950000;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();

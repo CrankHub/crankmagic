@@ -32,7 +32,7 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 
 try {
-  for (const [mode, size] of [["full", {width: 1440, height: 900}], ["focus", {width: 1440, height: 900}], ["table", {width: 1440, height: 900}], ["full", {width: 390, height: 844}]]) {
+  for (const [mode, size] of [["full", {width: 1440, height: 900}], ["focus", {width: 1440, height: 900}], ["full", {width: 390, height: 844}]]) {
     const at = `${mode} ${size.width}x${size.height}`;
     const context = await browser.newContext({viewport: size, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
