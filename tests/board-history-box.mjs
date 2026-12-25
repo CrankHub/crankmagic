@@ -74,7 +74,7 @@ async function historyChecks(page,label){
  const first=await box(rows.first());ok(near(first.l,list.l) && near(first.t,list.t),`${label}: the newest line in the top left corner`);
  return hb;
 }
-async function sizeChecks(page,hb,label,width){
+async function sizeChecks(page,hb,label,width,height){
  const aa=hb.locator('.cm-history-aa');ok(await aa.isVisible(),`${label}: AA in the box`);
  const small=await aa.locator('.cm-history-a-small').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
  const before=await hb.locator('.cm-history-whole>li').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
@@ -82,6 +82,10 @@ async function sizeChecks(page,hb,label,width){
  await aa.click();
  const slider=page.locator('#cm-history-size-pop input[type=range][data-history-text]');await slider.waitFor();
  eq(await aa.getAttribute('aria-expanded'),'true',`${label}: AA says it is open`);
+ /* Read once a frame has been drawn. The board places the slider at the press and again on the next frame (crankmagic-board.js, placeHistorySize:
+    the redraw puts the drawer's scroll place back after it), so between the press and that frame it stands at the window's foot, never painted
+    there. Read in that gap, this check failed now and then (full 1920: foot 791, slider at 1030; December 25, 2026). */
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const pop=await box(page.locator('#cm-history-size-pop'));ok(pop.l>=0 && pop.r<=width && pop.t>=0,`${label}: the slider is inside the window`);
  /* Justified under the box's bottom side (Rob, 2026-12-23), held inside the window where the box runs to its foot. */
  {const b=await box(hb);ok(near(pop.l,Math.max(0,b.l)) && near(pop.w,Math.min(width,b.w)) && (near(pop.t,b.b+4) || pop.b<=height+0.5 && pop.t<b.b+4),`${label}: the slider lies under the History box, its width (box ${Math.round(b.l)}-${Math.round(b.r)}, foot ${Math.round(b.b)}; slider ${Math.round(pop.l)}-${Math.round(pop.r)} at ${Math.round(pop.t)})`);}
@@ -131,7 +135,7 @@ try{
   await shot(page,`tidy-history-size-${mode}-${width}`);
   await page.mouse.click(Math.round(width/2),height-3);
   eq(await page.locator('#cm-history-size-pop').count(),0,`${label}: a press elsewhere puts the slider away`);
-  await sizeChecks(page,hb,label,width);
+  await sizeChecks(page,hb,label,width,height);
   eq(errors,[],`${label}: no browser errors`);
   await context.close();
  }
@@ -139,7 +143,7 @@ try{
  {
   const {page,context,errors}=await open(390,844,'focus');
   const hb=await historyBox(page);
-  if(hb){await historyChecks(page,'phone');await sizeChecks(page,hb,'phone',390);}
+  if(hb){await historyChecks(page,'phone');await sizeChecks(page,hb,'phone',390,844);}
   else ok(true,'phone: no History box is drawn on a phone, so no slider to prove');
   eq(errors,[],'phone: no browser errors');
   await context.close();
