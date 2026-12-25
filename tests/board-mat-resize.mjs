@@ -369,15 +369,9 @@ try{
   near(wideBand.w/wideMat.w,share,.02,'the mat drawn wider, the piles and History keep their share of it');
   eq(await faint(page),[],'no text under 10px (History 8) is smaller than the fitted mat draws it');
   eq(await scrolls(page),[0,0,0,0,0,0],'nothing scrolls');
-  /* the drawer's own split is another thing */
-  await page.locator('.cm-stage-handle[data-action=board-stage-side]').click();await settle(300);
-  const split=page.locator('#cm-stack-drawer [data-drag="side"]');
-  if(await split.count()){
-   const s0=await page.evaluate(()=>document.getElementById('cm-stack-drawer').style.getPropertyValue('--split')),sp=await split.first().evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}),sideBefore=await kept(page,SIDE);
-   await drag(page,sp,0,70);
-   ok(await page.evaluate(()=>document.getElementById('cm-stack-drawer').style.getPropertyValue('--split'))!==s0,'the Stack drawer\'s split still moves by its own grip');
-   eq(await kept(page,SIDE),sideBefore,'and the mat\'s divider is not touched by it');
-  }
+  /* Two checks stood here on the Stack drawer's own split ("still moves by its own grip", "the mat's divider is not touched by it"), under
+     `if` a grip of kind "side" was drawn. None is: the board draws no such grip, so they never ran. Removed in the review before ready
+     (ROB-675, December 25, 2026) rather than left as checks that cannot fail. */
   eq(errors,[],'divider: no browser errors');await context.close();
  }
  /* ---- only Focus has them ---- */

@@ -234,11 +234,11 @@
   const resStep=n=>clamp(Math.round(Number(n)/10)*10,RES_MIN,RES_MAX);
   /* Where the browser draws WebGL in software (no graphics card in use: SwiftShader, llvmpipe), 150% would cost the table
      its frames, so the default there is 100%; a value chosen in Settings is always kept. Asked once a page. */
-  let soft=null;
+  let soft=null,noGL=false;
   function softwareGL(){
     if(soft!==null)return soft;soft=false;
     try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl'),x=gl&&gl.getExtension('WEBGL_debug_renderer_info');
-      soft=!!gl&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)));gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* unknown: a graphics card */}
+      noGL=!gl;soft=!!gl&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)));gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* unknown: a graphics card */}
     return soft;
   }
   const resDefault=()=>softwareGL()?100:RES_DEFAULT;
@@ -252,6 +252,9 @@
   let landBroken=false;
   /** How this device draws a landscape: 'engine', 'still', or null where it can do neither. */
   function landDraw(land){
+    /* A browser with no WebGL at all draws no landscape, not even its still: the stage cannot start there (fail), so
+       that device keeps the room, the ground and the message it had before the landscape was the default. */
+    softwareGL();if(noGL)return null;
     const still=!!LAND_STILLS[land?.land];let kept=null;
     try{kept=localStorage.getItem(LAND_DRAW_KEY);}catch{/* no storage: by the graphics card */}
     if(kept==='still'&&still)return 'still';
