@@ -109,6 +109,7 @@ import {housePilot, meetRequirements, manaColors} from "../engine/pilots/house-p
 import {scoredPilot, SETTINGS} from "../engine/pilots/scored-pilot.mjs";
 import {combatMemoryFor, rememberDamage} from "../engine/pilots/provocation.mjs";
 import {rememberPayoff} from "../engine/pilots/pressure.mjs";
+import {emptyTally, tally, standing as turnStands, closeTurn, recorded} from "../engine/pilots/behavior.mjs";
 import {personaOf, dispositionFor} from "../engine/pilots/roster.mjs";
 import {flagsOf, commanderClassOf, walkerOf, loyaltyHelpOf, wipeAtOf} from "../engine/pilots/roles.mjs";
 import {useOf} from "../engine/pilots/windows.mjs";
@@ -556,6 +557,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   const LAND_KEY = `room/${matchId}/land-back`;
   const PLAY_KEY = `room/${matchId}/last-play`;
   const PRESSURE_KEY = `room/${matchId}/pressure`;
+  const BEHAVIOR_KEY = `room/${matchId}/behavior`;
   const STEP_KEY = `room/${matchId}/step-back`;
   const ANSWER_KEY = `room/${matchId}/answer-back`;
   /* The cards this match plays: `cards`, and for a pod that says `candidates`, a candidate where `cards` has none, marked. */
@@ -694,6 +696,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      the AI seats applied, one line a decision, for the finished game's record: the first PRESSURE_KEPT in full, every one in the totals.
      The lines are saved under a key of their own, when there is a new one. */
   let pilotPayoffs = {}, pressed = {events: [], totals: {}, at: 0}, pressedSaved = 0;
+  /* What each AI seat did with what it held (pilots/behavior.mjs; ROB-693), for the finished game's record: its counts by seat, and the
+     turn under way as it last stood. Saved under a key of its own, when it has changed. */
+  let behaved = {seats: {}, open: null, at: 0}, behavedSaved = 0;
   /* Match-scoped public damage only, persisted independently of the trimmed display history. A recreated pilot sees
      its public pressure summary; it never receives another player's cards or an unfiltered journal. */
   let pilotCombatMemory = null;
@@ -711,6 +716,28 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (pressed.events.length < PRESSURE_KEPT) pressed.events.push(line);
       pressed.at += 1;
     }
+  };
+  /* ...and what it did with what it held. */
+  const behave = (seat, seen, what) => {
+    if (!pilotLadder) return;
+    const notes = pilotFor(seat).behaviorOf?.(seen, what) ?? [];
+    if (!notes.length) return;
+    tally(behaved.seats[seats[seat].seatId] ??= emptyTally(), notes);
+    behaved.at += 1;
+  };
+  /* An AI seat's own turn as it stands, taken each time the game moves in it; the turn over, how it last stood is how it ended. */
+  const watchTurn = () => {
+    if (!pilotLadder) return;
+    const open = behaved.open;
+    if (open && open.stood.turn !== state.turn) {
+      closeTurn(behaved.seats[open.seatId] ??= emptyTally(), open.stood);
+      behaved.open = null; behaved.at += 1;
+    }
+    const seat = state.activePlayer;
+    if (finished() || seats[seat]?.pilot !== "house" || state.players[seat].lost || !["MAIN2", "END_OF_TURN"].includes(state.phase)) return;
+    if (behaved.open?.stood.phase === state.phase && behaved.open.stood.stack === state.stack.length) return;
+    behaved.open = {seatId: seats[seat].seatId, stood: {...turnStands(projectFor(state, seat), seat, facts), phase: state.phase, stack: state.stack.length}};
+    behaved.at += 1;
   };
   const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure, ladder: pilotLadder});
   const pilotFor = (seat) => pilots[seat] || (pilots[seat] = pilotMade(seat));
@@ -779,7 +806,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         pendingSeat = null; pendingActions = null; driven = 0;
         return;
       }
-      if (state.stepIndex !== undefined) track();
+      if (state.stepIndex !== undefined) {track(); watchTurn();}
       if (state.awaiting) {
         const seat = state.awaiting.player, choice = awaitingChoice(state);
         if (seats[seat].pilot === "house" || leaving.includes(seat)) {
@@ -789,6 +816,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           const a = pilotFor(seat).answer(seen, choice);
           step.acted = true; stepSaved = null; answerSaved = null;
           press(seat, seen, {choice, answer: a});
+          behave(seat, seen, {choice, answer: a});
           write(answerForPilot(seat, choice, a));
           continue;
         }
@@ -860,6 +888,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         }
         const action = pilots[seat].choose(seen, actions);
         press(seat, seen, {action});
+        behave(seat, seen, {actions, action});
         apply(seat, action, "pilot", false, actions); continue;
       }
       /* A PERSON'S OWN TURN ENDS ONLY WHEN THEY SAY SO (Rob, 2026-10-11: "passing the turn to the next player should always
@@ -990,6 +1019,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     pilotPayoffs = record.pilotPayoffs ?? {};
     pressed = pilotPressure ? JSON.parse(await storage.get(PRESSURE_KEY) || "null") ?? {events: [], totals: {}, at: 0} : {events: [], totals: {}, at: 0};
     pressedSaved = pressed.at;
+    behaved = pilotLadder ? JSON.parse(await storage.get(BEHAVIOR_KEY) || "null") ?? {seats: {}, open: null, at: 0} : {seats: {}, open: null, at: 0};
+    behavedSaved = behaved.at;
     state = structuredClone(point.state);
     /* A game holding a card that names a card has the card names loaded before it goes on (ROB-634, effects/asking.mjs). */
     if (needsCardNames(state)) await loadCardNames();
@@ -1165,6 +1196,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       sealed += 1;
     }
     if (pressed.at !== pressedSaved) {await storage.put(PRESSURE_KEY, JSON.stringify(pressed)); pressedSaved = pressed.at;}
+    if (behaved.at !== behavedSaved) {await storage.put(BEHAVIOR_KEY, JSON.stringify(behaved)); behavedSaved = behaved.at;}
     await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
@@ -1183,6 +1215,19 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         void dials;
         return {seatId: s.seatId, persona, level: s.level ?? null, overrides};
       })});
+    },
+    /** What each AI seat did with what it held (pilots/behavior.mjs; ROB-693), by seat, for a finished game's record: some of it is the
+        seat's own (its hand), so it is null until the game is over, and for a match from before it was kept. */
+    get behavior() {
+      if (!pilotLadder || !finished()) return null;
+      const out = {};
+      for (const s of seats) {
+        if (s.pilot !== "house") continue;
+        const t = structuredClone(behaved.seats[s.seatId] ?? emptyTally());
+        if (behaved.open?.seatId === s.seatId) closeTurn(t, behaved.open.stood);
+        out[s.seatId] = recorded(t);
+      }
+      return out;
     },
     /** Every line of the table's history the room keeps (a view shows the newest): public, the same for every seat. */
     get history() {return history.map(({turn, text, mark}) => ({turn, text, ...(mark ? {mark} : {})}));},

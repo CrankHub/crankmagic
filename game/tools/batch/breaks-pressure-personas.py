@@ -13,7 +13,7 @@ BREAKS = [
     ('B4 an X wipe spent small', PILOT, ' || (behind && !(a.x < (known(a.label)?.wipeAt ?? 0))))', ' || behind)'),
     ('B5 no leader', PRESSURE, 'threats.over(threats.top) >= LEAD', 'false'),
     ('B6 no open board', PRESSURE, 'if (!cards.some((c) => isCreature(c) && !c.tapped)) return 1;', ''),
-    ('B7 no second kill', PILOT, 'if (finishes && foes.length > 1) {', 'if (false) {'),
+    ('B7 no second kill', PILOT, 'if (finishes && foes.length > (L ? 0 : 1)) {', 'if (false) {'),
     ('an older match plays the new way', PILOT, 'dialsOf(pressured ? disposition : null), finishes = pressured && setting', 'dialsOf(disposition), finishes = setting'),
     ('the record keeps no line', ROOM, 'if (pressed.events.length < PRESSURE_KEPT) pressed.events.push(line);', ''),
     ('Vera past her dials', ROSTER, 'walkerPressure: 0.8, ultimateWatch: 1, engineFocus: 0.8, leaderFocus: 0.3}', 'walkerPressure: 1, ultimateWatch: 1, engineFocus: 0.8, leaderFocus: 0.3}'),
