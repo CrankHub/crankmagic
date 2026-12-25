@@ -121,8 +121,8 @@ BREAKS = [
      '(context.whoDid ?? []).includes(player)',
      'true'),
     ('tempt: the repetition is not declared', EFFECTS,
-     '"other opponent", "who did"]',
-     '"other opponent"]'),
+     '"other opponent", "who did", "chosen player"]',
+     '"other opponent", "chosen player"]'),
     # Heartbeat of Spring: the tapper picks the type (CR 106.3).
     ('heartbeat: the first type is taken without asking', TRIGGER,
      'kind = pending.shift();\n        if (!kinds.includes(kind))',

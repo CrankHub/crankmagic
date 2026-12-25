@@ -1,0 +1,158 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Stampeding Scurryfoot",
+  "scenarios": [
+    {
+      "name": "Exhaust from untapped lands, {3}{G}: a +1/+1 counter on it and a 3/3 green Elephant -- then never again",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Stampeding Scurryfoot",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Stampeding Scurryfoot"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Stampeding Scurryfoot"
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Forest, Wastes, Wastes, Forest",
+                  "Forest, Wastes, Wastes, Wastes"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Forest, Wastes, Wastes, Wastes"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Stampeding Scurryfoot"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Stampeding Scurryfoot",
+            "counter": "+1/+1",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Stampeding Scurryfoot",
+            "power": 2,
+            "toughness": 2
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Elephant",
+            "power": 3,
+            "toughness": 3
+          }
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Stampeding Scurryfoot"
+          },
+          "count": 0
+        }
+      ],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true
+    },
+    {
+      "name": "Not offered with three lands",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Stampeding Scurryfoot",
+            "Forest",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Stampeding Scurryfoot"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": [],
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true
+    }
+  ]
+}

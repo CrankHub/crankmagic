@@ -92,12 +92,22 @@ const play = (scenario, fixtures = {}) => runScenario({name: "rw-4", ...scenario
   const letters = awaitingChoice(s);
   ok(letters.options.some((o) => o.label === "L") && !letters.options.some((o) => /Forest/.test(o.label)), "first its letter");
   resolveAwaiting(s, [letters.options.find((o) => o.label === "L").index]);
-  const names = awaitingChoice(s);
-  ok(names.options.some((o) => o.label === "Lightning Bolt") && names.options.some((o) => o.label === "Another letter"), "then a name under it, or another letter");
-  resolveAwaiting(s, [names.options.find((o) => o.label === "Another letter").index]);
-  ok(awaitingChoice(s).options.some((o) => o.label === "L") && s.awaiting.letter === null, "another letter: back to the letters");
+  /* Under L, about 980 names: ranges of them until the names fit a step (ROB-635; tests/engine-name-question.mjs). */
+  const toBolt = () => {
+    for (let n = 0; n < 6; n += 1) {
+      const d = awaitingChoice(s), bolt = d.options.find((o) => o.label === "Lightning Bolt");
+      if (bolt) return d;
+      const range = d.options.find((o) => { const [a, b] = o.label.split("\u2013"); return b && a.localeCompare("Lightning Bolt".slice(0, a.length)) <= 0 && b.localeCompare("Lightning Bolt".slice(0, b.length)) >= 0; });
+      resolveAwaiting(s, [range.index]);
+    }
+    return awaitingChoice(s);
+  };
+  const names = toBolt();
+  ok(names.options.some((o) => o.label === "Lightning Bolt") && names.options.some((o) => o.label === "Back"), "then a name under it, or back");
+  while (s.awaiting?.letter !== null) resolveAwaiting(s, [awaitingChoice(s).options.find((o) => o.label === "Back").index]);
+  ok(awaitingChoice(s).options.some((o) => o.label === "L") && s.awaiting.letter === null, "back, step by step, to the letters");
   resolveAwaiting(s, [awaitingChoice(s).options.find((o) => o.label === "L").index]);
-  resolveAwaiting(s, [awaitingChoice(s).options.find((o) => o.label === "Lightning Bolt").index]);
+  resolveAwaiting(s, [toBolt().options.find((o) => o.label === "Lightning Bolt").index]);
   ok(s.awaiting === null || s.awaiting.effect !== "chooseCardName", "a name chosen, and the rest of the ability goes on");
   /* No name the selector allows: nothing to ask. */
   const empty = play({setup: [at(0, "battlefield", "Tamiyo, Collector of Tales")]});

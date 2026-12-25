@@ -45,7 +45,7 @@ BREAKS = [
     ('dig order: kept for remember', ASKING, '    ...(awaiting.remember ? {remember: true, found: [...found]} : {})};', '    };'),
     ('dig order: the choice is an order', ASKING, 'the first you choose highest",\n      mode: "order",', 'the first you choose highest",\n      mode: "many",'),
     ('dig order: when nothing may be taken', ASKING,
-     '      if (digRestAsked(state, {player: context.controller, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }\n', ''),
+     '      if (digRestAsked(state, {player: looker, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }\n', ''),
     ('dig order: when every land is taken (all)', ASKING,
      '      if (digRestAsked(state, taking, looked.filter((id) => !offered.includes(id)), found)) { state.resolving?.events.push(...events); return true; }\n', ''),
     ('dig order: after a total of mana value', ASKING,

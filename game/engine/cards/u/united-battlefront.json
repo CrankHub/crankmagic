@@ -1,0 +1,50 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "United Battlefront",
+    "oracleId": "892a83a0-a3cb-4cfb-9106-4008e4e75c0f",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Look at the top seven cards of your library. Put up to two noncreature, nonland permanent cards with mana value 3 or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Look at the top seven cards of your library. Put up to two noncreature, nonland permanent cards with mana value 3 or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 7,
+          "take": 2,
+          "upTo": true,
+          "selector": {
+            "nonTypes": [
+              "Creature",
+              "Land",
+              "Instant",
+              "Sorcery"
+            ],
+            "manaValue": {
+              "max": 3
+            }
+          },
+          "to": "battlefield",
+          "rest": "bottom",
+          "random": true
+        }
+      ]
+    }
+  ]
+}

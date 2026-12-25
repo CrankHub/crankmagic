@@ -1,0 +1,88 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Marooned",
+    "oracleId": "74e02bdf-a074-4356-9d06-0df01dd2df66",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Aura"
+    ],
+    "manaCost": "{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Enchant artifact or creature\nWhen this Aura enters, you may pay {3}. If you do, tap enchanted permanent.\nEnchanted permanent doesn't untap during its controller's untap step and can't be beamed up.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "enchant",
+      "text": "Enchant artifact or creature",
+      "target": {
+        "anyOf": [
+          {
+            "what": "permanent",
+            "types": [
+              "Artifact"
+            ]
+          },
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ]
+      },
+      "hostile": true
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Aura enters, you may pay {3}. If you do, tap enchanted permanent.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "you",
+          "amount": 3,
+          "ifPaid": true,
+          "effects": [
+            {
+              "effect": "tap",
+              "targets": "enchanted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted permanent doesn't untap during its controller's untap step and can't be beamed up.",
+      "rule": "doesnt-untap",
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted permanent doesn't untap during its controller's untap step and can't be beamed up.",
+      "rule": "cant-be-beamed-up",
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      }
+    }
+  ]
+}

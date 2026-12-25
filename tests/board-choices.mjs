@@ -11,10 +11,10 @@
  *             "{W}"; two that would read the same are told apart by power and toughness and whether they are tapped,
  *             then numbered; no two of one card's options read alike; nothing the seat may not see is named.
  *   Room      a real table, Rob against an AI seat: the priority question's cast options carry their details, distinct.
- *   Board     the Actions module of the left drawer (the same in Table, Focus and 3D, where the forced Actions pop-up is
+ *   Board     the Actions module of the left drawer (the same in Focus and 3D, where the forced Actions pop-up is
  *             gone) lists the spell once, with how many ways; pressing it, or the card in the hand, lists every way by its
  *             target; "→ Maya" casts it at Maya, and the stack says so. The card's own label names what it can do once,
- *             not once per target. Table and 3D are read before anything is cast; the cast itself is walked in Focus.
+ *             not once per target. 3D is read before anything is cast; the cast itself is walked in Focus.
  *   Scry      a second table, where Rob casts "Scry 3.": the board draws the question as a pick-several pop-up (any to
  *             the bottom, none included; a second press puts one back), then the order of the two kept; and the saved
  *             game has the picked card on the bottom of his library and the other two on top in his order. The board
@@ -160,6 +160,7 @@ const send = (v, payload) => serial(() => object.webSocketMessage(node, JSON.str
 async function playUntil(at, view, act, ready) {
   for (let i = 0; i < 3000 && view() && view().status !== "finished" && !ready(view()); i += 1) {
     const v = view(), d = v.decision;
+    if (!d && v.continuing) {await serial(() => at.alarm()); continue;}
     if (!d) {await serial(async () => at.broadcast()); if (view() === v) break; continue;}
     let indices;
     if (d.kind === "priority") {
@@ -319,9 +320,9 @@ async function wire(page) {
   await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
 }
 try {
-  /* ---- 3a. the same choice in every view: Table and 3D draw the Actions module the Focus view does (Rob, 2026-10-28: one HUD), read before
+  /* ---- 3a. the same choice in every view: 3D draws the Actions module the Focus view does (Rob, 2026-10-28: one HUD), read before
      anything is cast on this table; the walk through the cast is in Focus below ---- */
-  for (const view of ["table", "full"]) {
+  for (const view of ["full"]) {
     const ctx = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: "block", reducedMotion: "reduce"});
     const pg = await ctx.newPage();
     await pg.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, view);
@@ -365,7 +366,7 @@ try {
   eq(await page.locator('.cm-required-popup').count(),1,'casting uses one required popup');
   eq(await page.locator('.cm-stage-module[data-module=actions]').count(),0,'casting hides the optional Actions drawer');
   await page.setViewportSize({width:1280,height:720});
-  ok(await dialog.locator('.cm-flow-card').isVisible(),'the source card stays with its choices');
+  ok(await dialog.locator('.cm-flow-name').isVisible(),'the source card stays with its choices, by its name (hovered for its picture)');
   const beforeStaging=latest.revision;
   await dialog.locator(`[data-action=board-flow-choice][data-indices~="${mayaOffer.index}"]`).click();
   eq(latest.revision,beforeStaging,'choosing a target sends no game action before confirmation');

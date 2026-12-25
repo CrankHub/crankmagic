@@ -1,0 +1,44 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sibsig Appraiser",
+    "oracleId": "5b51958d-533a-45e4-aac1-3c157670978b",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Zombie",
+      "Advisor"
+    ],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "When this creature enters, look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 2,
+          "take": 1,
+          "to": "hand",
+          "rest": "graveyard"
+        }
+      ]
+    }
+  ]
+}

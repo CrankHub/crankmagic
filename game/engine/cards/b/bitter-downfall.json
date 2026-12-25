@@ -1,0 +1,69 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Bitter Downfall",
+    "oracleId": "19c22e08-29b6-4b3d-bf6e-28a5add620bb",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "This spell costs {3} less to cast if it targets a creature that was dealt damage this turn.\nDestroy target creature. Its controller loses 2 life.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "This spell costs {3} less to cast if it targets a creature that was dealt damage this turn.",
+      "rule": "this-costs-less",
+      "affects": {
+        "self": true
+      },
+      "amount": 3,
+      "targeting": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "dealtDamageThisTurn": true
+      }
+    },
+    {
+      "kind": "spell",
+      "text": "Destroy target creature. Its controller loses 2 life.",
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        },
+        {
+          "effect": "loseLife",
+          "who": {
+            "controllerOf": {
+              "target": 0
+            }
+          },
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

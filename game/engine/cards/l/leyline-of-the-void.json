@@ -1,0 +1,47 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Leyline of the Void",
+    "oracleId": "f4e32fc1-1b8d-441e-8e76-71f19f98e925",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{B}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nIf a card would be put into an opponent's graveyard from anywhere, exile it instead.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "rule": "opening-hand",
+      "affects": {
+        "what": "card",
+        "self": true
+      },
+      "begin": "battlefield",
+      "text": "If this card is in your opening hand, you may begin the game with it on the battlefield."
+    },
+    {
+      "kind": "replacement",
+      "text": "If a card would be put into an opponent's graveyard from anywhere, exile it instead.",
+      "watches": {
+        "event": "zone-change",
+        "to": "graveyard",
+        "card": true,
+        "owner": "opponent"
+      },
+      "change": {
+        "to": "exile"
+      }
+    }
+  ]
+}

@@ -33,6 +33,7 @@ import {replayTape} from "../../game/room/replay.mjs";
 import {tableCards} from "../../cloud/game-room.mjs";
 import {NO_PERSON_REASON} from "../../game/room/room.mjs";
 import {createGame, openNewGame} from "./new-game.mjs";
+import {firstRoom} from "./browser-runner.mjs";
 
 const require = createRequire(import.meta.url);
 const playwright = require(process.env.UAT_PLAYWRIGHT || "playwright");
@@ -91,9 +92,24 @@ await new Promise((resolve, reject) => {
   server.on("exit", (code) => reject(Error(`wrangler dev exited (${code}):\n${serverLog}`)));
 });
 
+/* WHAT THE WORKER ANSWERED (ROB-658, ROB-663): every /api reply's status, kept so a failure can say what the server was
+   doing when it happened -- above all a refusal by the person's rate limit (429, LIMIT_PERSON: 120 a minute,
+   tools/release-pages.mjs), which wrangler dev counts as the edge does. */
+const replies = [];
+const refusals = () => {
+  const limited = replies.filter((r) => r.status === 429);
+  const first = limited[0], last = limited.at(-1);
+  if (!limited.length) return "no reply refused by the rate limit (429)";
+  /* What filled the minute before the first refusal: each path's count, most first. */
+  const minute = replies.filter((r) => r.at > first.at - 60000 && r.at <= first.at);
+  const byPath = Object.entries(minute.reduce((m, r) => ({...m, [r.path]: (m[r.path] ?? 0) + 1}), {})).sort((x, y) => y[1] - x[1]);
+  return `${limited.length} replies refused by the rate limit (429), from ${new Date(first.at).toISOString()} to ${new Date(last.at).toISOString()}, the last on ${last.path}; the minute before the first: ${minute.length} replies (${byPath.map(([p, n]) => `${n} ${p}`).join(", ")})`;
+};
 /* ACCESS, AS THE EDGE DOES IT: every request and every WebSocket upgrade reaches the Worker with the token. */
 const proxy = http.createServer(async (req, res) => {
-  const upstream = http.request({host: "127.0.0.1", port: WORKER_PORT, method: req.method, path: req.url, headers: {...req.headers, "cf-access-jwt-assertion": await token()}}, (r) => {res.writeHead(r.statusCode, r.headers); r.pipe(res);});
+  const upstream = http.request({host: "127.0.0.1", port: WORKER_PORT, method: req.method, path: req.url, headers: {...req.headers, "cf-access-jwt-assertion": await token()}}, (r) => {
+    if (req.url.startsWith("/api/")) replies.push({at: Date.now(), status: r.statusCode, path: req.url.split("?")[0]});
+    res.writeHead(r.statusCode, r.headers); r.pipe(res);});
   upstream.on("error", () => {try {res.writeHead(502); res.end();} catch {}});
   req.pipe(upstream);
 });
@@ -113,10 +129,22 @@ if (SHOTS) mkdirSync(SHOTS, {recursive: true});
 const browser = await launchBrowser(playwright);
 const errors = [];
 const shot = async (page, name) => {if (SHOTS) await page.screenshot({path: path.join(SHOTS, `play-${name}.png`)});};
-const until = async (what, fn, timeout = 30000) => {const end = Date.now() + timeout; for (;;) {const v = await fn(); if (v) return v; if (Date.now() > end) throw Error(`timed out waiting for ${what}`); await new Promise((r) => setTimeout(r, 500));}};
+const until = async (what, fn, timeout = 30000, every = 500) => {const end = Date.now() + timeout; for (;;) {const v = await fn(); if (v) return v; if (Date.now() > end) throw Error(`timed out waiting for ${what}`); await new Promise((r) => setTimeout(r, every));}};
+/* A POLL OF THE API, ONCE EVERY 2.5 SECONDS (ROB-658, ROB-663, ROB-677). The walk reads the API as the host, from the host's page,
+   and that page reads the table every 2 s itself (crankmagic-table.js, POLL_MS): both count against the person's rate limit,
+   120 a minute (LIMIT_PERSON, tools/release-pages.mjs). Polled every half second, the walk alone spent the whole minute, so
+   any wait past about 48 s -- a slow alarm on a loaded machine -- was refused (429) from then on: the phase poll never saw
+   "playing", the host's page drew no lobby and so no Start, a record read came back without its record. At 1.5 s the walk
+   spent 40 a minute, the page 30, and the walk's busiest minute -- a reload, a restore, a second table, a shared deck --
+   measured 128 replies with the page asking each card name once a session (ROB-677): over the 120. At 2.5 s the walk
+   spends 24 a minute; every check is the same, and each wait is at most a second longer. */
+const API_EVERY = 2500;
 
 try {
   const context = await browser.newContext({viewport: {width: 1400, height: 900}, acceptDownloads: true});
+  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. The opening-hands check below is about the table's parts, so this
+     person keeps a room first, as one who chose it has (once: what the walk keeps afterward stands). */
+  await context.addInitScript((room) => {try {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (!localStorage.getItem("cm-stage-background")) localStorage.setItem("cm-stage-background", room);}} catch {/* a document with no storage of its own (the sign-in's blank page) keeps nothing */}}, firstRoom());
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   const {stubNetwork} = await import("./scryfall-stub.mjs"); await stubNetwork(page, []);
@@ -130,7 +158,7 @@ try {
      one is named if the wait runs out, so a failure says what the table answered. */
   const tableUntil = async (what, u, pred, timeout) => {
     let last = null;
-    try {return await until(what, async () => {last = await api("GET", u); const t = last.json?.table; return t && pred(t) ? t : null;}, timeout);}
+    try {return await until(what, async () => {last = await api("GET", u); const t = last.json?.table; return t && pred(t) ? t : null;}, timeout, API_EVERY);}
     catch (error) {throw Error(`${error.message}; the table last answered ${last ? `${last.status} ${JSON.stringify(last.json).slice(0, 200)}` : "nothing"}`);}
   };
 
@@ -297,7 +325,7 @@ try {
       };
       eq(await restore(page, BASE), review, `the host restores the library in Settings, and its review reads "${review}"`);
       await page.locator('[data-action=account-sync]').first().click();
-      await until('the host library to reach the cloud', async () => (await api('GET', '/api/me')).json?.head);
+      await until('the host library to reach the cloud', async () => (await api('GET', '/api/me')).json?.head, 30000, API_EVERY);
       const sharedDeck = await page.evaluate(async () => {
         const r = await fetch('/api/social/settings', {method:'PUT',headers:{'content-type':'application/json','x-crankmagic':'sync'},
           body:JSON.stringify({kind:'deck',sourceId:'goblins',revision:0,publicRole:'reviewer',grants:[]})});
@@ -360,9 +388,9 @@ try {
         await page.locator(`.cm-lobby-seat[data-seat="${seat}"] .cm-seat-line`, {hasText: "Goblins (e2e)"}).waitFor({timeout: 15000});
       }
       await page.locator(`.cm-lobby-seat[data-seat="0"]`).getByRole("button", {name: /^Ready$/}).click();
-      await until("everyone ready", async () => (await api("GET", turl)).json?.table?.blockers?.length === 0, 30000);
+      await until("everyone ready", async () => (await api("GET", turl)).json?.table?.blockers?.length === 0, 30000, API_EVERY);
       await page.locator("[data-action=table-start]").click();
-      await until("the game to start", async () => (await api("GET", turl)).json?.table?.phase === "playing", 60000);
+      await tableUntil("the game to start", turl, (t) => t.phase === "playing", 60000);
       for (const [p, base] of [[page, BASE], [newcomer, NBASE]]) {
         await p.goto(`${base}/index.html#table?id=${tableId}`);
         await p.locator("#cm-board .cm-stage-top").waitFor({timeout: 30000});
@@ -413,7 +441,7 @@ try {
       /* A reload mid-game: back on the board, and no seat away. */
       await newcomer.reload();
       await newcomer.locator("#cm-board .cm-stage-top").waitFor({timeout: 30000});
-      await until("the table to settle", async () => (await api("GET", turl)).json?.table?.away?.length === 0, 15000);
+      await until("the table to settle", async () => (await api("GET", turl)).json?.table?.away?.length === 0, 15000, API_EVERY);
       ok(true, "the newcomer reloads mid-game and is back on their board, with no seat counted away");
 
       /* The host ends it for everyone; the record replays with the table's own cards. */
@@ -445,11 +473,24 @@ try {
   await api("POST", `${url3}/start`);
   const match = (await tableUntil("the third table's countdown to end", url3, (t) => t.phase === "playing", 45000)).matchId;
   eq((await api("POST", `${url3}/concede`)).json.table.phase, "rematch", "at a third table, Rob and two AI seats, Rob concedes as the game begins, and the table moves on at once");
-  const done = (await api("GET", `${url3}/record?match=${match}`)).json.record;
+  /* A reply with no record says what it was (ROB-663): its status and message, not "cannot read 'result' of undefined". */
+  const reply = await api("GET", `${url3}/record?match=${match}`), done = reply.json?.record;
+  if (!done) throw Error(`the third table's record: ${reply.status} ${JSON.stringify(reply.json).slice(0, 300)}`);
   eq([done.result.reason, done.result.winner, done.departures.s0, done.refusals.since], [NO_PERSON_REASON, null, "conceded", 0], "the game ended there, the AI seats not playing it out, and its record says why");
   const replayedOn = await replayTape({matchId: done.matchId, pod: done.pod, seed: done.seed, tape: done.tape, cards: tableCards});
   eq(replayedOn.view("s0").result, done.result, "and it replays to the same end");
   eq(errors, [], "and no page error on the way");
+  /* Within the person's rate limit (ROB-658, ROB-663): a refusal the walk happened to wait out today lands on a step that
+     cannot wait tomorrow, so any is a failure, said with what filled the minute before it. */
+  eq(refusals(), "no reply refused by the rate limit (429)", "and the walk stayed within the person's rate limit, the page's own reads included");
+} catch (error) {
+  /* What the server was doing when the walk failed (ROB-658): the rate limit's refusals, the last replies, and wrangler's
+     own last lines -- so the failure names its cause rather than only the step that noticed it. */
+  console.error(`play-e2e failed: ${error.message}`);
+  console.error(`  ${refusals()}`);
+  console.error(`  the last /api replies: ${replies.slice(-12).map((r) => `${r.status} ${r.path}`).join(" · ") || "none"}`);
+  console.error(`  wrangler's last lines:\n${serverLog.slice(-3000)}`);
+  throw error;
 } finally {
   await browser.close();
   proxy.close();
@@ -458,4 +499,5 @@ try {
   if(path.dirname(path.resolve(dir))!==path.resolve(os.tmpdir())||!path.basename(dir).startsWith('crankmagic-play-e2e-'))throw Error('Refusing cleanup outside the test temporary directory');
   try {rmSync(dir, {recursive: true, force: true});} catch {}
 }
+console.log(`play-e2e: ${replies.length} /api replies, ${refusals()}`);
 console.log(`play-e2e: ${checks} checks passed — the staging release's Play under wrangler dev: the Play tab is the table, a table is a playtest table, the alarm launches the game, the board opens over the socket, and the full record downloads and replays.`);

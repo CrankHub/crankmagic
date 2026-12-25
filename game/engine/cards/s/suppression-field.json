@@ -1,0 +1,33 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Suppression Field",
+    "oracleId": "63439f19-01e5-4ae1-9841-90493d62d0c8",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Activated abilities cost {2} more to activate unless they're mana abilities.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Activated abilities cost {2} more to activate unless they're mana abilities.",
+      "rule": "abilities-cost-more",
+      "affects": {
+        "what": "player"
+      },
+      "amount": 2
+    }
+  ]
+}

@@ -42,7 +42,7 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 
 try {
-  for (const mode of ["focus", "full", "table"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -175,7 +175,7 @@ try {
        - a question the rules need answered (way null): Resume and the room's reason, and no Confirm cancel. */
   {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
-    await context.addInitScript(() => {localStorage.setItem("cm-board-view", "table"); localStorage.setItem("crankmagic-audio-muted", "true");});
+    await context.addInitScript(() => {localStorage.setItem("cm-board-view", "focus"); localStorage.setItem("crankmagic-audio-muted", "true");});
     const page = await context.newPage();
     if (stub) await stub(page);
     let sock = null;

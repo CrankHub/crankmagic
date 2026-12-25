@@ -1,0 +1,100 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Suncleanser",
+    "oracleId": "437661f7-a32f-45c9-a006-05a1e38ee8d9",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Cleric"
+    ],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": 1,
+    "toughness": 4
+  },
+  "oracleText": "When this creature enters, choose one —\n• Remove all counters from target creature. It can't have counters put on it for as long as this creature remains on the battlefield.\n• Target opponent loses all counters. That player can't get counters for as long as this creature remains on the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, choose one —\n• Remove all counters from target creature. It can't have counters put on it for as long as this creature remains on the battlefield.\n• Target opponent loses all counters. That player can't get counters for as long as this creature remains on the battlefield.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Remove all counters from target creature. It can't have counters put on it for as long as this creature remains on the battlefield.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "removeCounter",
+                  "targets": {
+                    "target": 0
+                  },
+                  "counter": "all"
+                },
+                {
+                  "effect": "effectUntil",
+                  "rule": "cant-have-counters",
+                  "targets": {
+                    "target": 0
+                  },
+                  "until": "this leaves"
+                }
+              ]
+            },
+            {
+              "text": "Target opponent loses all counters. That player can't get counters for as long as this creature remains on the battlefield.",
+              "targets": [
+                {
+                  "what": "player",
+                  "who": "opponent"
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "removeCounter",
+                  "who": {
+                    "target": 0
+                  },
+                  "counter": "all"
+                },
+                {
+                  "effect": "effectUntil",
+                  "rule": "cant-get-counters",
+                  "who": {
+                    "target": 0
+                  },
+                  "affects": {
+                    "what": "player"
+                  },
+                  "until": "this leaves"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

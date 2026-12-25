@@ -83,6 +83,9 @@ const RULES_READING_A_CONDITION = ["alternative-cost", "spells-cost-less", "trig
   /* "This creature can't be blocked if an artifact entered the battlefield under your control this turn" (Fugitive Droid; CR
      509.1b): read as each blocker is checked (keywords/combat.mjs canBlock, through rules/statics.mjs ruleChanged). */
   "cant-be-blocked",
+  /* "During your end step, Warrior tokens you control have 'This token can't be sacrificed'" (Zurgo, Thunder's Decree; ROB-636):
+     asked as each permanent is weighed for a sacrifice (rules/statics.mjs, cantBeSacrificed). */
+  "cant-be-sacrificed",
   /* "As long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an
      instant" (CR 606.3's timing; rules/actions.mjs, through rules/statics.mjs ruleChanged, which asks every rule's condition). */
   "loyalty-at-instant-speed",
@@ -357,6 +360,8 @@ const TRIGGERS = {
   /* "Whenever you commit a crime" (Bandit's Haul; CR 700.13): a spell, an activated ability or a triggered ability of
      `criminal`'s -- you, opponent or any -- aimed at an opponent of theirs or what is that opponent's (rules/stack.mjs). */
   "crime committed": (t) => ({on: "GameEventCrimeCommitted", criminal: t.criminal ?? "you"}),
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636, CR 700.2a): modes you choose for a spell or ability. */
+  "dilemma faced": (t) => ((t.chooser ?? "you") === "you" ? {on: "GameEventDilemmaFaced", chooser: "you"} : null),
   /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance, Lullmage Mentor; CR 701.6a,
      603.2): a spell -- a copy too (CR 707.10) -- countered by the effect of a spell or ability `by` you control (rules/
      trigger.mjs). An opponent's counter is not yours; only "you" is built. */
@@ -427,6 +432,22 @@ const TRIGGERS = {
   /* "You may exert this creature as it attacks. When you do, ..." (Glorybringer, Combat Celebrant; CR 701.43a, 603.2): this
      permanent exerted as it attacks (rules/combat.mjs, declareAttacks) -- its own alone. */
   exerted: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardExerted", who: "self"} : null),
+  /* "Whenever this creature saddles a Mount or crews a Vehicle" (Canyon Vaulter; ROB-636, CR 702.122d, 702.171c): this
+     creature tapped to pay a crew or saddle cost (rules/actions.mjs marks the tap `crewing`) -- about that Mount or Vehicle,
+     "that card" (rules/trigger.mjs). Its own alone. */
+  crews: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardTapped", crews: true, who: "self"} : null),
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): this Mount made
+     saddled by its saddle ability's effect (effects/permanents.mjs, effectUntil) -- `firstTime`, only its first this turn
+     (rules/trigger.mjs). Its own alone. */
+  "becomes saddled": (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardSaddled", who: "self", ...(t.firstTime === true ? {firstTime: true} : {})} : null),
+  /* "When this creature exploits a creature" (Fell Stinger; CR 702.110): a creature sacrificed by the controller of this
+     creature's own exploit ability as that ability resolves (the keyword, below; effects/asking.mjs marks the sacrifice
+     `exploitedBy`) -- itself included, which looks back (CR 603.10a; rules/trigger.mjs). About the creature sacrificed. Its
+     own alone. */
+  exploits: (t) => ((t.who ?? "self") === "self" ? {on: "GameEventCardChangeZone", exploits: true, who: "self"}
+    /* "Whenever a creature you control exploits a nontoken creature" (Skull Skaab; ROB-636, CR 702.110a): any exploit ability
+       whose sacrifice its controller makes (`by: "you"`), the creature sacrificed `filter`, as it last existed (CR 603.10a). */
+    : t.who === "any" && t.by === "you" ? {on: "GameEventCardChangeZone", exploits: true, who: "any", by: "you", ...(t.filter ? {filter: t.filter} : {})} : null),
   /* "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton; CR 701.3d,
      603.10a): this permanent attached to something and then not -- moved onto another, unattached by a cost or a state-based
      action (CR 704.5n), or itself gone from the battlefield, which looks back (rules/trigger.mjs) -- about what it was
@@ -544,7 +565,14 @@ function manaAbility(ability, id) {
   if ((ability.effects ?? []).some((e) => LIBRARY_MOVERS.includes(e?.effect))) return null;
   /* Nor is a loyalty ability (CR 605.1a): "[+1]: Add {R}" (Way of the Pyromancer) goes on the stack, at sorcery speed. */
   if ((ability.cost ?? []).some((a) => a?.atom === "loyalty")) return null;
-  const [first, ...then] = ability.effects ?? [];
+  /* "{T}: Put a charge counter on this artifact. Add X mana of any one color, where X is the number of charge counters on
+     it" (Empowered Autogenerator, ROB-653/665; CR 605.3b): a fixed number of counters on its own source, then the mana -- one
+     mana ability, the mana counted with the counter there (`countersFirst`, rules/actions.mjs). */
+  const leading = ability.effects?.[0];
+  const countersFirst = leading?.effect === "putCounter" && leading.targets === "self" && typeof leading.counter === "string"
+    && Number.isInteger(leading.count ?? 1) && (leading.count ?? 1) >= 1 && Object.keys(leading).every((k) => ["effect", "targets", "counter", "count"].includes(k))
+    && ability.effects?.[1]?.effect === "addMana" ? {counter: leading.counter, count: leading.count ?? 1} : null;
+  const [first, ...then] = countersFirst ? ability.effects.slice(1) : ability.effects ?? [];
   if (first?.effect !== "addMana") return (ability.effects ?? []).some((e) => e?.effect === "addMana") ? "unbuilt" : null;
   const cost = ability.cost ?? [];
   if ((ability.targets ?? []).length || !cost.every((a) => (["{T}", "mana", "payLife"].includes(a?.atom) && fixedLife(a)) || (a?.atom === "sacrifice" && (a.self === true || a.selector))
@@ -610,7 +638,7 @@ function manaAbility(ability, id) {
      is, where the compiler walks an ability's effects. */
   const mana = cost.find((a) => a.atom === "mana");
   const life = cost.filter((a) => a.atom === "payLife").reduce((n, a) => n + (a.amount ?? 0), 0);
-  return {id, kind: "mana", tapSelf: cost.some((a) => a.atom === "{T}"), ...adds, ...(instead ? {instead} : {}), text: ability.text,
+  return {id, kind: "mana", tapSelf: cost.some((a) => a.atom === "{T}"), ...adds, ...(instead ? {instead} : {}), ...(countersFirst ? {countersFirst} : {}), text: ability.text,
     ...(mana ? {cost: mana.cost} : {}), ...(life ? {payLife: life} : {}), ...(then.length ? {then} : {}),
     ...(cost.some((a) => a.atom === "sacrifice" && a.self === true) ? {sacrificeSelf: true} : {}),
     /* Exert this permanent (Arena of Glory; CR 701.43a), exile this card from the hand (Simian Spirit Guide). */
@@ -1062,6 +1090,17 @@ export function compileScript(script) {
       abilities.push({id, kind: "triggered", text: ability.text, trigger: TRIGGERS.attacks({who: "self", defenderMostLife: true}),
         effects: [{effect: "putCounter", targets: "self", counter: "+1/+1", count: 1}]});
       keywords.push("Dethrone");
+      return;
+    }
+    /* EXPLOIT (CR 702.110; Fell Stinger, ROB-636): "When this creature enters, you may sacrifice a creature" -- the keyword IS
+       that triggered ability, the creature any of its controller's, this one included. The sacrifice it makes is marked as
+       this creature's exploit (`exploit`, effects/asking.mjs), for "when this creature exploits a creature" (`exploits`,
+       above; rules/trigger.mjs). Only on a card that enters as a permanent. */
+    if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "exploit") {
+      if ((identity.types ?? []).some((t) => t === "Instant" || t === "Sorcery")) problems.push(`${ability.text}: exploit on a card that never enters the battlefield`);
+      abilities.push({id, kind: "triggered", text: ability.text, trigger: TRIGGERS.enters({who: "self"}),
+        effects: [{effect: "sacrifice", count: 1, optional: true, exploit: true, selector: {what: "permanent", types: ["Creature"]}}]});
+      keywords.push("Exploit");
       return;
     }
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "exalted") {
@@ -1702,6 +1741,16 @@ export function compileScript(script) {
        and with it (rules/actions.mjs, additionalVariants); the spell kicked (`kicked`, 1), and what it does then, when the
        card says it differs, its spell ability's `kicked` script (Tear Asunder; rules/stack.mjs, scriptOf). */
     if (ability.kind === "keyword" && String(ability.keyword).toLowerCase() === "kicker") {
+      /* "Kicker--Sacrifice an artifact or creature" (Stomped by the Foot; ROB-636 c13): a kicker cost need not be mana (CR
+         702.33a, "[cost]"; 118.1) -- a sacrifice, its permanent picked as any additional cost's is (rules/actions.mjs,
+         additionalVariants: kicked, its `atoms` added). A cost of any other kind is not built. */
+      if (Array.isArray(ability.cost)) {
+        if (!ability.cost.length || !ability.cost.every((atom) => atom?.atom === "sacrifice" && atom.selector && typeof atom.selector === "object"))
+          problems.push(`${ability.text}: a kicker cost that is not mana is a sacrifice`);
+        kicker = {atoms: structuredClone(ability.cost)};
+        keywords.push("Kicker");
+        return;
+      }
       let parsed = null;
       try { parsed = parseManaCost(ability.cost ?? ""); } catch { /* refused below */ }
       if (!parsed || !parsed.symbols.length || parsed.variable > 0) problems.push(`${ability.text}: kicker is a mana cost`);
@@ -1898,14 +1947,21 @@ export function compileScript(script) {
          (CR 701.40a) -- and "look at ... and exile them face down" (`look`) only beside it. */
       if (effect.effect === "moveZone" && effect.faceDown !== undefined && !(effect.faceDown === true && effect.to === "exile"))
         problems.push("moveZone: faceDown is true, into exile (to: \"exile\"); face down onto the battlefield is manifest");
-      if (effect.effect === "moveZone" && effect.look !== undefined && !(effect.look === true && effect.faceDown === true))
-        problems.push("moveZone: look is true, beside faceDown: the cards looked at, then exiled face down");
+      /* Or a target player looks (Vulcan Mind-Meld; ROB-636): `look: {target: n}`. */
+      if (effect.effect === "moveZone" && effect.look !== undefined && !((effect.look === true || Number.isInteger(effect.look?.target)) && effect.faceDown === true))
+        problems.push("moveZone: look is true, or a target player {target: n}, beside faceDown: the cards looked at, then exiled face down");
       /* "Return ... to the battlefield with a finality counter on it" (Excava, the Risen Past): onto the battlefield only, each
          kind of counter a whole number, 1 or more (effects/zones.mjs, moveOne's `counters`). */
       /* Or that it is exiled with ("exile it ... with a stash counter on it", Tinybones, Bauble Burglar; effects/zones.mjs). */
       if (effect.effect === "moveZone" && effect.withCounters !== undefined && !(["battlefield", "exile"].includes(effect.to) && effect.withCounters && typeof effect.withCounters === "object"
         && Object.keys(effect.withCounters).length && Object.values(effect.withCounters).every((n) => Number.isInteger(n) && n >= 1)))
         problems.push("moveZone: withCounters is the counters it enters the battlefield with, or is exiled with: {kind: 1 or more}");
+      /* "With a +1/+1 counter on it" as it returns (Teferi's Time Twist: a counter kind, put on it if it returns as a creature), or
+         a counter for each type it may return as (Semester's End, ROB-665: {Creature: "+1/+1", Planeswalker: "loyalty"}). */
+      if (effect.effect === "moveZone" && effect.returnWithCounter !== undefined && !(effect.andReturn !== undefined && (typeof effect.returnWithCounter === "string" && effect.returnWithCounter
+        || effect.returnWithCounter && typeof effect.returnWithCounter === "object" && Object.keys(effect.returnWithCounter).length
+          && Object.entries(effect.returnWithCounter).every(([type, counter]) => ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"].includes(type) && typeof counter === "string" && counter))))
+        problems.push("moveZone: returnWithCounter, beside andReturn, is a counter kind put on it if it returns as a creature, or {permanent type: counter kind}");
       /* "Put this creature's counters on that token" (Ambitious Augmenter): `countersOf: "self"`, every kind its source had as
          it last existed, as many -- with no kind or count of its own (effects/resources.mjs, putCounter). */
       /* Or "that card", those the creature a trigger is about had as it last existed (The Ozolith, wave 4b). */
@@ -2034,8 +2090,12 @@ export function compileScript(script) {
          hand revealed (`reveal: true`, CR 701.20a) -- the two together, and one card or more of it; "any number" is the
          discarder's own choice. */
       if (effect.effect === "discard" && (effect.chooser !== undefined || effect.reveal !== undefined)
-        && !(effect.chooser === "you" && effect.reveal === true && effect.anyNumber === undefined && effect.upTo === undefined && effect.random === undefined && effect.all === undefined))
-        problems.push("discard: a card chosen by this effect's controller (`chooser: \"you\"`) from a hand revealed (`reveal: true`), the two together -- never up to, any number, at random or all");
+        && !(effect.chooser === "you" && effect.reveal === true && effect.anyNumber === undefined && effect.random === undefined && effect.all === undefined
+          /* "You may choose" (Traumatic Revelation): up to that many; "and exile that card" (Aggressive Negotiations): exiled, not discarded. */
+          && (effect.upTo === undefined || effect.upTo === true) && (effect.exile === undefined || effect.exile === true)))
+        problems.push("discard: a card chosen by this effect's controller (`chooser: \"you\"`) from a hand revealed (`reveal: true`), the two together -- up to (`upTo`) or exiled (`exile`) at most, never any number, at random or all");
+      if (effect.effect === "discard" && effect.exile !== undefined && effect.chooser !== "you")
+        problems.push("discard: exile is a card chosen from a revealed hand by this effect's controller (`chooser: \"you\"`) and exiled");
       if (effect.effect === "discard" && effect.anyNumber !== undefined && !(effect.anyNumber === true && effect.count === undefined && effect.upTo === undefined))
         problems.push("discard: anyNumber is true, from none to every card in that hand -- with no count of its own");
     }
@@ -2128,9 +2188,13 @@ export function compileScript(script) {
         ...(ability.divided ? {divided: structuredClone(ability.divided)} : {}),
         /* "If this spell was kicked, exile target nonland permanent instead" (Tear Asunder): its targets and effects then. */
         ...(ability.kicked ? {kicked: {targets: ability.kicked.targets ?? [], effects: ability.kicked.effects ?? []}} : {}),
+        /* "If this spell was cast using teamwork, instead exile target creature and you gain 3 life" (Cruel Alliance; ROB-636): its
+           targets and effects cast so -- the additional cost decided before its targets are (CR 601.2b, 601.2c). */
+        ...(ability.teamworked ? {teamworked: {targets: ability.teamworked.targets ?? [], effects: ability.teamworked.effects ?? []}} : {}),
         /* "If the gift was promised, return target creature card from your graveyard to your hand" (Consumed by Greed): its targets
            and effects when the gift is promised -- a target only that needs is chosen only then (CR 601.2c, 702.174a). */
         ...(ability.promised ? {promised: {targets: ability.promised.targets ?? [], effects: ability.promised.effects ?? []}} : {})};
+      if (ability.teamworked && (modal || !(ability.teamworked.effects ?? []).length)) problems.push("a teamworked spell's script says its effects, on a spell that is not modal");
       if (ability.kicked && (modal || !(ability.kicked.effects ?? []).length)) problems.push("a kicked spell's script says its effects, on a spell that is not modal");
       if (ability.promised && (modal || !(ability.promised.effects ?? []).length)) problems.push("a promised spell's script says its effects, on a spell that is not modal");
       return;
@@ -2392,6 +2456,10 @@ export function compileScript(script) {
     /* "Attacking creatures you control" (rules/layers.mjs): attacking, never "not attacking", which the layers do not read. */
     if (ability.kind === "static" && ability.layer !== undefined && ability.affects?.attacking !== undefined && ability.affects.attacking !== true)
       problems.push(`${ability.text}: a layer static's affects says attacking: true, or nothing of attacking`);
+    /* "With mana value 3 or less" (Hero of the Dunes; rules/layers.mjs): a number at most, and nothing else the layers read. */
+    if (ability.kind === "static" && ability.layer !== undefined && ability.affects?.manaValue !== undefined
+      && (Object.keys(ability.affects.manaValue).join() !== "max" || !Number.isInteger(ability.affects.manaValue.max)))
+      problems.push(`${ability.text}: a layer static's affects says manaValue as {max: a number}`);
     /* Escape given ("each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus
        exile three other cards from your graveyard", Underworld Breach): to the cards `affects` describes (the schema asks
        for it), its cost the cards to exile. */
@@ -2503,13 +2571,18 @@ export function compileScript(script) {
   /* "This spell costs {1} less to cast if it targets a creature with flying" (Swampsnare Trap; CR 601.2c, then 601.2f): costed
      for each way to choose its targets (rules/actions.mjs, aimsFor) -- a spell with targets chosen as it is offered, never
      counted ones picked after, nor its modes' (a modal spell's targets are its modes', none of its own). */
-  if (abilities.some((a) => a.kind === "static" && a.rule === "this-costs-less" && a.targeting !== undefined)
+  /* And one that costs more for what it targets (Dragon's Prey; `this-costs-more`), the same way. */
+  if (abilities.some((a) => a.kind === "static" && (a.rule === "this-costs-less" || a.rule === "this-costs-more") && a.targeting !== undefined)
     && (!spell || !(spell.targets ?? []).length || spell.targets.some(countedTarget)))
     problems.push("a spell that costs less for what it targets has targets chosen as it is offered: none counted, and no modes");
   /* "As though it had flash if it targets a commander" (Timely Ward; rules/actions.mjs, flashAims): the same -- its targets chosen
      as it is offered, so none counted, and no modes. */
   if (abilities.some((a) => a.kind === "static" && a.rule === "flash-if-targets") && (!spell || spell.modal || !(spell.targets ?? []).length || spell.targets.some(countedTarget)))
     problems.push("a spell with flash for what it targets has targets chosen as it is offered: none counted, and no modes");
+  /* "As though it had flash if you behold a Dragon" (Molten Exhale; rules/actions.mjs, flashIfBehold): a spell's one behold, so
+     not one that beholds as an additional cost besides. */
+  if (abilities.some((a) => a.kind === "static" && a.rule === "flash-if-behold") && (spell?.additionalCost ?? []).some((a) => a?.atom === "behold"))
+    problems.push("a spell with flash if it beholds beholds nothing else as it is cast");
   /* Escalate's (CR 702.120a), on a spell whose modes are chosen as it is cast, "choose one or more": its cost once for each mode
      beyond the first, as many as the spell allows (rules/actions.mjs, additionalVariants and withModes). */
   const oneOrMore = Boolean(spell?.modal) && (spell.modal.choose ?? 1) === 1 && (spell.modal.upTo ?? 1) > 1;
@@ -2546,7 +2619,7 @@ export function compileScript(script) {
   }
   if ((spell?.targets ?? []).some((t) => t?.count?.strive === true) && !strive.length) problems.push("a target counted by strive is a card with strive's");
   /* Kicker's, the same way. */
-  if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", cost: kicker}]};
+  if (kicker !== null) spell = {...(spell ?? {id: "kicker", text: "Kicker", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "kicker", ...(typeof kicker === "string" ? {cost: kicker} : kicker)}]};
   /* Teamwork's, the same way (ROB-593) -- alone: "cast using teamwork" is its additional cost paid. */
   if (teamwork !== null) {
     if ((spell?.additionalCost ?? []).length || kicker !== null || buyback !== null || multikicker !== null)
@@ -2557,6 +2630,7 @@ export function compileScript(script) {
   if (buyback !== null) spell = {...(spell ?? {id: "buyback", text: "Buyback", targets: [], effects: []}), additionalCost: [...(spell?.additionalCost ?? []), {atom: "buyback", cost: buyback}]};
   if (spell?.kicked && kicker === null) problems.push("a kicked spell's script is a card with kicker's");
   if (spell?.promised && gift === null) problems.push("a promised spell's script is a card with gift's");
+  if (spell?.teamworked && teamwork === null) problems.push("a teamworked spell's script is a card with teamwork's");
   /* Offspring's additional cost, on the spell -- a creature's, whose spell does nothing else (CR 608.3) -- and its trigger as
      the permanent enters, its "if" an intervening one (CR 603.4; script/condition.mjs, `offspringPaid`): a token copy of it,
      its copiable values with a base power and toughness of 1/1 (CR 707.9b), and of it as it last existed should it be gone

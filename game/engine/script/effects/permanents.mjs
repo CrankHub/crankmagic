@@ -17,7 +17,7 @@
  * true` and nothing else here treats it specially.
  */
 
-import {addObject, transformObject, rememberExileLooker, COPY_KEYS} from "../../state/index.mjs";
+import {addObject, transformObject, rememberExileLooker, COPY_KEYS, recordUse, usesThisTurn} from "../../state/index.mjs";
 import {selectMatching, compileSelector} from "../filter.mjs";
 import {bindEffect, rememberNow, countThisWay} from "../bind.mjs";
 import {amountOf} from "../amount.mjs";
@@ -328,7 +328,10 @@ export function afterwards(state, ids, params, context) {
   /* "If it would leave the battlefield, exile it instead of putting it anywhere else" (effects/zones.mjs, moveOne). */
   if (params.exileIfLeaves) for (const id of made) state.objects[id].exileIfLeaves = true;
   if (params.atEndStep) delayedTrigger(state, {at: "end step", text: params.atEndStep === "exile" ? "Exile it at the beginning of the next end step." : "Sacrifice it at the beginning of the next end step.",
-    effects: [{effect: "moveZone", targets: made, to: params.atEndStep === "exile" ? "exile" : "graveyard", ...(params.atEndStep === "exile" ? {} : {sacrifice: true})}]}, context);
+    effects: [{effect: "moveZone", targets: made, to: params.atEndStep === "exile" ? "exile" : "graveyard", ...(params.atEndStep === "exile" ? {} : {sacrifice: true}),
+      /* "Exile those tokens unless you have the city's blessing" (Tilonalli's Summoner, ROB-665): a condition asked as the
+         delayed trigger resolves (CR 603.7), `atEndStepCondition` -- its controller's, then. */
+      ...(params.atEndStepCondition ? {condition: structuredClone(params.atEndStepCondition)} : {})}]}, context);
   /* "Tapped and attacking" (Leonin Warleader's Cats, a ninja put onto the battlefield). */
   if (params.attacking) enterAttacking(state, made, params.attacking, context, controller);
   /* "That attacks that opponent this turn if able" (encore, CR 702.141a): a requirement on them for this turn (CR 508.1d),
@@ -954,7 +957,8 @@ export function effectUntil(state, params, context) {
        protection over the permanents it names, fixed as it resolves (`selector`, `targets`), and no player's
        (rules/protection.mjs, protectedFrom). And "you gain hexproof until end of turn" (Dawn's Truce; CR 702.11c): its
        players, read where a target is chosen (script/filter.mjs, playerHasHexproof). */
-    ...(params.until === "their-next-turn" || params.until === "their-next-end" || (["protection", "life-cant-change", "no-maximum-hand-size", "damage-doubled", "look-at-top", "player-hexproof"].includes(params.rule)
+    /* And "you can't get counters" (Suncleanser; CR 101.2, 611.2b): its players, read where a counter is placed. */
+    ...(params.rule === "cant-get-counters" || params.until === "their-next-turn" || params.until === "their-next-end" || (["protection", "life-cant-change", "no-maximum-hand-size", "damage-doubled", "look-at-top", "player-hexproof"].includes(params.rule)
       && !(params.rule === "protection" && (params.targets || params.selector))) ? {players: Array.isArray(params.who) ? [...params.who] : [context.controller]} : {}),
     /* And "you ... gain hexproof from blue and from black until end of turn" (Veil of Summer; CR 702.11d): a hexproof from over
        players (rules/protection.mjs, playerHexproofFrom) -- with no targets and no selector, where Skrelv's is over the
@@ -1016,6 +1020,14 @@ export function effectUntil(state, params, context) {
     ...(whileHere ? {source: context.source} : {}),
     sourceController: context.controller,
   });
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): saddle's effect
+     making a Mount saddled is an event, each time -- counted this turn on that object (recordUse), `time` the count, read by
+     its trigger (cards/index.mjs `becomes saddled`, rules/trigger.mjs). */
+  if (params.rule === "saddled" && Array.isArray(params.targets))
+    return params.targets.filter((id) => state.objects[id]?.zone === "battlefield").map((id) => {
+      recordUse(state, id, "saddled");
+      return event("GameEventCardSaddled", state, {card: cardRef(state, id), time: usesThisTurn(state, id, "saddled")});
+    });
   return [];
 }
 

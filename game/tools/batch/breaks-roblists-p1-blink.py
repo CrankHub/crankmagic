@@ -54,7 +54,7 @@ BREAKS = [
  ('without dying, matched', TRIGGER, '    if (condition.notTo && fields.to?.zoneType === condition.notTo) return false;\n', ''),
  ('without dying, compiled', INDEX, ' ...(t.notTo === "graveyard" ? {notTo: "Graveyard"} : {}),', ''),
  # Elesh Norn, Mother of Machines: opponents' entering triggers suppressed.
- ('entering triggers nothing of theirs', TRIGGER, '            && ruleChanged(state, "entering-doesnt-trigger", id)) continue;', '            && false) continue;'),
+ ('entering triggers nothing of theirs', TRIGGER, '            && enteringSuppressed(state, id, event.data.fields.enteredAs ?? event.data.fields.card?.cardId)) continue;', '            && false) continue;'),
  # Fear of Sleep Paralysis: stun counters that stay.
  ('stun counters stay', RESOURCES, '      if (kind === "stun" && before > 0 && object.zone === "battlefield" && ruleChanged(state, "stun-counters-stay", id)) continue;\n', ''),
  # Getaway Glamer: no other creature with greater power.

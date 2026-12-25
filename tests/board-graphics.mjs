@@ -20,7 +20,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser,ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser,ROOT,firstRoom} from "./uat/browser-runner.mjs";
 import {writeCatalog} from "../tools/stage-backdrops.mjs";
 import {copyFileSync,mkdtempSync,rmSync,writeFileSync} from "node:fs";
 import os from "node:os";
@@ -29,7 +29,7 @@ import os from "node:os";
   for (const newline of ["\n","\r\n"]) {
   writeFileSync(copy,readFileSync(path.join(ROOT,"crankmagic-stage.js"),"utf8").replace(/\r?\n/g,newline));
   writeCatalog(copy,[{id:"x-test",name:"X",poster:"p.jpg",video:{720:"x-720.webm"}}]);
-  assert.match(readFileSync(copy,"utf8").replace(/\r\n/g,"\n"),/\/\* backdrops:begin \*\/\n  const BACKDROPS=\[\{id:"x-test",name:"X",poster:"p\.jpg",video:\{720:"x-720\.webm"\}\}\];\n  \/\* backdrops:end \*\/\n  const appearances = Object\.freeze\(\{backgrounds: BACKDROPS,/,"the backdrop tool rewrites the stage's list between its markers");
+  assert.match(readFileSync(copy,"utf8").replace(/\r\n/g,"\n"),/\/\* backdrops:begin \*\/\n  const BACKDROPS=\[\{id:"x-test",name:"X",poster:"p\.jpg",video:\{720:"x-720\.webm"\}\}\];\n  \/\* backdrops:end \*\/\n  const appearances = Object\.freeze\(\{backgrounds: \[\.\.\.BACKDROPS, \.\.\.LANDS\],/,"the backdrop tool rewrites the stage's list between its markers");
   }
   rmSync(dir,{recursive:true});}
 const {browser,base,stub,close}=await openBrowser({name:"board-graphics",flag:"GEOMETRY_REQUIRED"});
@@ -41,7 +41,8 @@ let checks=0;
 const ok=(c,m)=>{assert.ok(c,m);checks++};
 const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++};
 const context=await browser.newContext({viewport:{width:1830,height:830},reducedMotion:"reduce",serviceWorkers:"block"});
-await context.addInitScript(()=>{if(location.protocol!=="about:"&&!sessionStorage.getItem("gfx-started")){sessionStorage.setItem("gfx-started","1");localStorage.setItem("cm-board-view","full");localStorage.setItem("crankmagic-audio-muted","true");}});
+/* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
+await context.addInitScript(room=>{if(location.protocol!=="about:"&&!sessionStorage.getItem("gfx-started")){sessionStorage.setItem("gfx-started","1");localStorage.setItem("cm-board-view","full");localStorage.setItem("crankmagic-audio-muted","true");localStorage.setItem("cm-stage-background",room);}},firstRoom());
 const page=await context.newPage();if(stub)await stub(page);
 const errors=[];page.on("pageerror",x=>errors.push(x.message));
 await page.route(`${base}/index.html*`,r=>r.fulfill({contentType:"text/html",body:html}));

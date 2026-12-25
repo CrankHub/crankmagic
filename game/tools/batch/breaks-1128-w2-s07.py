@@ -60,8 +60,8 @@ BREAKS = [
      ' || during?.graveyardToExile || way?.graveyardToExile) entry.graveyardToExile = true;',
      ' || during?.graveyardToExile) entry.graveyardToExile = true;'),
     ('beam me up: tapped for, as sneak is', ACTIONS,
-     'const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true;',
-     'const tappedWay = (w) => w.sneak === true;'),
+     'const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true || w.disguise === true;',
+     'const tappedWay = (w) => w.sneak === true || w.disguise === true;'),
     ('beam me up: the compiler takes a return-to-hand alternative cost', INDEX,
      '        if (!(atom?.atom === "returnToHand" && atom.selector && typeof atom.selector === "object"))',
      '        if (true)'),
@@ -77,8 +77,8 @@ BREAKS = [
     ('census: a with clause ends at the next token', CENSUS, r'|, (?:a|an) (?:\d+|X|\*)\/', ''),
     # ---- Dance of the Dead: "that player" in a present condition ----
     ('dance: the present condition knows whom the trigger is about', CONDITION,
-     'if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {})})) continue;',
-     'if (!matchesSelector(condition.present, state, id, {controller, source})) continue;'),
+     'if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {}), ...(lastKnown ? {lastKnown} : {})})) continue;',
+     'if (!matchesSelector(condition.present, state, id, {controller, source, ...(lastKnown ? {lastKnown} : {})})) continue;'),
     # ---- reconfigure (Lion Sash; CR 702.151) ----
     ('reconfigure: unattach attached to nothing does nothing', PERMANENTS,
      '  if (!source || source.zone !== "battlefield" || source.attachedTo === null || source.attachedTo === undefined) return [];\n',

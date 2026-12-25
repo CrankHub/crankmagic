@@ -47,6 +47,57 @@ There is no second untap command and no browser-side permission to reverse a spe
 Proof: `node tests/room-undo-play.mjs`, `node tests/room-untap-mana.mjs`; deliberate breaks:
 `python game/tools/batch/breaks.py game/tools/batch/breaks-undo-play.py`.
 
+## The count a permanent turns on (ROB-690)
+
+A named, face-up permanent on the battlefield may carry two more fields, to every seat alike:
+
+- `depends`: `[{count, needs, devotion?, text}]`, one for each static ability of its own that holds by a count anyone at the
+  table could make. `count` is what the engine counts now, `needs` the number at which the ability changes, `devotion` the
+  color letters when it counts devotion, `text` the ability's words. Counts of a hand or library are never sent. Counters on
+  the permanent are left out: `counters` already says them.
+- `sometimesCreature: true`: being a creature comes and goes for it. `types` says which it is now.
+
+Proof: `node tests/engine-projection.mjs`, `node tests/board-depends.mjs`.
+
+## Going back a step (Rob, 2026-12-16)
+
+New tables launch with `stepBack: true`, kept in the match pod; older matches retain their original choices and replays.
+When a person passes priority in their own turn with the stack empty (Next step, not End turn), the room keeps a private
+copy of the game. While the game is exactly as that pass left it, the decision the same person is asked next in the same
+turn carries `stepBack: {phase, to}`: the engine step it goes back to and its name ("Main 1"). That decision may be
+priority, the draw, Declare attackers, or any other question of theirs. Other seats never receive it or the copy.
+
+The board sends `{type: "step-back", choiceId}` on the socket (`room.stepBack`). The game returns to the copy, the person
+holds priority there whether or not they have anything to do, and every seat's history reads "<name> went back to <step>".
+The window closes on any event other than a step changing or a mana pool emptying (a draw, a trigger, an opponent's spell),
+on randomness, on another person's answer, at the turn's end, and on the person's own first action in the new step. A
+refusal is 422 with why; a question no longer open is 409. The step back is on the tape (`{kind: "step-back"}`).
+
+New tables also launch with `backOutHolds: true`: Cancel on a person's own cast or activation stopped for its targets or
+payment (`cancel.way` "back-out") leaves them holding priority in the same step. Before it, the pass a cast makes for its
+caster (`passAfterCast`) still fired after an activation backed out, so the game moved on to the next step.
+
+Proof: `node tests/room-step-back.mjs`, `node tests/board-step-back.mjs`; deliberate breaks:
+`python game/tools/batch/breaks.py game/tools/batch/breaks-step-back.py` and `breaks-board-step-back.py`.
+
+## Cancel on the legend rule goes back to the choice that made the copy (Rob, 2026-12-17)
+
+New tables launch with `answerBack: true`, kept in the match pod; older matches keep the legend rule uncancelable
+(CR 704.5j) and replay as they did. When a person answers a question inside their own spell or ability as it resolves
+(Inalla's "pay {1}?"), the room keeps a private copy of the game as it was asked; later answers in the same resolution (how
+to pay it) keep the first copy. When the legend rule then asks that same person which legend to keep, its decision carries
+`cancel: {way: "rewind", to}`, `to` being the earlier question's title. Other seats never receive it or the copy.
+
+The board shows "Cancel goes back to “<to>”, so you can choose again." above the choices, and Cancel sends
+`{type: "cancel", choiceId}` at once, with no Resume step. The game returns to the copy, the same question is asked again,
+and every seat's history reads "<name> went back to <to> · the legend rule did not apply". The window closes on any event
+other than mana paid, a token created (from no zone onto the battlefield) and the spell or ability finishing; on randomness
+or any change to a library or hand; and on any other answer or action. Without a way back, the decision's `cancel` stays
+`{way: null, why}`. The cancel is on the tape (`{kind: "cancel"}`), so a replay goes back where the game did.
+
+Proof: `node tests/room-answer-back.mjs`, `node tests/board-answer-back.mjs`; deliberate breaks:
+`python game/tools/batch/breaks.py game/tools/batch/breaks-answer-back.py` and `breaks-board-answer-back.py`.
+
 ## Prepared spell offers (CH-55)
 
 An inset spell is a separate Sorcery or Instant copy in public exile. Its cast option carries `preparedFrom`, the

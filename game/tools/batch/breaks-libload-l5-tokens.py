@@ -18,10 +18,10 @@ BREAKS = [
     # ---- Plumb the Forbidden: "you may sacrifice one or more creatures" (rules/actions.mjs, sacrificeAnyAtom) ----
     ('sacrifice any: its atom', ACTIONS, 'a?.atom === "sacrifice" && a.count === "any");', 'a?.atom === "sacrifice" && a.count === "none");'),
     ('sacrifice any: never one that cannot be sacrificed', ACTIONS,
-     'fits(state, id, {controller: player}) && !cantBeSacrificed(state, id));\n};', 'fits(state, id, {controller: player}));\n};'),
+     'fits(state, id, {controller: player}) && costSacrificable(state, player, id));\n};', 'fits(state, id, {controller: player}));\n};'),
     ('sacrifice any: the caster\'s own', ACTIONS,
-     'const fits = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});\n  return state.zones.battlefield.filter((id) => fits(state, id, {controller: player}) && !cantBeSacrificed',
-     'const fits = compileSelector({...(atom?.selector ?? {}), what: "permanent"});\n  return state.zones.battlefield.filter((id) => fits(state, id, {controller: player}) && !cantBeSacrificed'),
+     'const fits = compileSelector({...(atom?.selector ?? {}), what: "permanent", controller: "you"});\n  return state.zones.battlefield.filter((id) => fits(state, id, {controller: player}) && costSacrificable',
+     'const fits = compileSelector({...(atom?.selector ?? {}), what: "permanent"});\n  return state.zones.battlefield.filter((id) => fits(state, id, {controller: player}) && costSacrificable'),
     ('sacrifice any: a cast naming another is refused', ACTIONS,
      'if (!Array.isArray(list) || new Set(list).size !== list.length || !list.every((id) => able.includes(id)))\n    throw new Error(`Those are not permanents',
      'if (false)\n    throw new Error(`Those are not permanents'),

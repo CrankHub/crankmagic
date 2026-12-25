@@ -1,0 +1,277 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Tilonalli's Summoner",
+  "fixtures": {
+    "Pebble": {
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [],
+      "manaCost": "{0}",
+      "colors": [],
+      "power": null,
+      "toughness": null
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from lands: Tilonalli's Summoner",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Tilonalli's Summoner"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Mountain"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Tilonalli's Summoner"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Mountain",
+            "Wastes",
+            "Tilonalli's Summoner"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "It attacks and Rob pays {2}{R}: two 1/1 Elementals tapped and attacking hit Maya with it; at the end step they are exiled",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tilonalli's Summoner",
+            "Mountain",
+            "Mountain",
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Tilonalli's Summoner"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Pay {2}{R}"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "tapped": "Elemental",
+              "seat": 0
+            },
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Mountain",
+                "seat": 0
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 1,
+              "life": 37
+            },
+            {
+              "seat": 0,
+              "controls": [
+                "Tilonalli's Summoner",
+                "Mountain",
+                "Mountain",
+                "Mountain",
+                "Elemental",
+                "Elemental"
+              ]
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tilonalli's Summoner",
+            "Mountain",
+            "Mountain",
+            "Mountain"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "With the city's blessing (ten permanents), the Elementals stay",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tilonalli's Summoner",
+            "Mountain",
+            "Mountain",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Tilonalli's Summoner"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Pay {1}{R}"
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tilonalli's Summoner",
+            "Mountain",
+            "Mountain",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Pebble",
+            "Elemental"
+          ]
+        },
+        {
+          "seat": 1,
+          "life": 38
+        }
+      ]
+    },
+    {
+      "name": "Two Mountains: X is at most 1, the {R} paid besides",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tilonalli's Summoner",
+            "Mountain",
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Tilonalli's Summoner"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Don't pay",
+                  "Pay {R}",
+                  "Pay {1}{R}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Don't pay"
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tilonalli's Summoner",
+            "Mountain",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 1,
+          "life": 39
+        }
+      ]
+    }
+  ]
+}

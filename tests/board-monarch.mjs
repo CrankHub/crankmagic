@@ -4,7 +4,7 @@
  * (game/engine/projection.mjs). The board draws a crown (♛) on that seat's name wherever it names a seat, in a real Chromium
  * on a recorded room view (docs/reference/replit-sample-views.json) whose players are given the key:
  *
- *   1. While Friend is the monarch: a crown on Friend's name, and on no other seat's, in Table, Focus and 3D at 1440x900 and
+ *   1. While Friend is the monarch: a crown on Friend's name, and on no other seat's, in Focus and 3D at 1440x900 and
  *      1024x700, and on the phone at 390x844; it is an image named "the monarch" with its one line on hover, and in 3D the seat's
  *      button says so too.
  *   2. The view moves the crown to Rob: it is on Rob's name, on no one else's, and the callouts say "MONARCH, Friend ⤳ You" once.
@@ -77,7 +77,7 @@ const scrolls = (page) => page.evaluate(() => {const d = document.scrollingEleme
   names: [...document.querySelectorAll("#cm-board .cm-mat-name")].map((n) => {const t = [...n.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (!t) return null; const r = document.createRange(); r.selectNodeContents(t); return Math.round(r.getClientRects()[0].left - n.getBoundingClientRect().left);})};});
 const shot = async (page, name) => {if (process.env.UAT_SHOTS) {mkdirSync(process.env.UAT_SHOTS, {recursive: true}); await page.mouse.move(3, 3); await page.screenshot({path: path.join(process.env.UAT_SHOTS, `${name}.png`)});}};
 
-const VIEWS = [["table", 1440, 900], ["focus", 1440, 900], ["full", 1440, 900], ["table", 1024, 700], ["focus", 1024, 700], ["full", 1024, 700], ["focus", 390, 844]];
+const VIEWS = [["focus", 1440, 900], ["full", 1440, 900], ["focus", 1024, 700], ["full", 1024, 700], ["focus", 390, 844]];
 try {
   for (const [mode, width, height] of VIEWS) {
     const where = `${width < 500 ? "phone" : mode} ${width}x${height}`;
@@ -100,7 +100,7 @@ try {
     eq(await scrolls(page), crownless, `${where}: the crown makes nothing taller or wider, moves no name's text, and makes nothing scroll that did not`);
     await shot(page, `monarch-${width < 500 ? "phone" : mode}-${width}x${height}-friend`);
     /* 5. Pressing the crown says its line. */
-    if (mode === "table" && width === 1440) {
+    if (mode === "focus" && width === 1440) {
       const told = await page.evaluate(() => {
         const el = [...document.querySelectorAll("#cm-board .cm-monarch")].find((x) => x.getBoundingClientRect().width > 0);
         el.click(); return [...document.querySelectorAll("#cm-board-callouts .cm-callout")].map((x) => x.textContent.replace(/\s+/g, " ").trim());
@@ -108,7 +108,7 @@ try {
       ok(told.some((t) => /MONARCH/.test(t) && /draws a card/i.test(t)), `${where}: pressing the crown says what the monarch does (${JSON.stringify(told)})`);
     }
     /* 2. The view moves the crown to Rob, and the callouts say so once. */
-    if (width === 1440 && mode === "table") {
+    if (width === 1440 && mode === "focus") {
       const said = await page.evaluate(([a, b]) => JSON.parse(JSON.stringify(globalThis.CrankBoard.calloutsFor(a, b))), [crowned(FRIEND, 61), crowned(ROB, 62)]);
       const monarch = said.filter((c) => c.word === "MONARCH");
       eq(monarch.map((c) => c.line), [`${LONG} ⤳ You`], `the crown passing from Friend to Rob is called out once, source ⤳ the new monarch (${JSON.stringify(said)})`);
@@ -134,9 +134,9 @@ try {
     eq(await crowns(page), [], `${where}: with no monarch, no crown anywhere`);
     const after = await page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-mat-name")].map((x) => x.textContent));
     ok(after.every((t) => !t.includes("♛") && t === t.trim()), `${where}: and the names keep no space for one (${JSON.stringify(after)})`);
-    ok(before.some((t) => t.includes("♛")) || width < 500 || mode !== "table", `${where}: (the crown was in a seat name before)`);
+    ok(before.some((t) => t.includes("♛")) || width < 500 || mode !== "focus", `${where}: (the crown was in a seat name before)`);
     eq(errors, [], `${where}: no browser errors`);
     await context.close();
   }
 } finally {await close();}
-console.log(`board-monarch: ${checks} checks passed — a crown on the monarch's name in Table, Focus, 3D and on the phone, moved by the view, called out once, gone with no monarch (ROB-289).`);
+console.log(`board-monarch: ${checks} checks passed — a crown on the monarch's name in Focus, 3D and on the phone, moved by the view, called out once, gone with no monarch (ROB-289).`);

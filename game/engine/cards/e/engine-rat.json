@@ -1,0 +1,49 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Engine Rat",
+    "oracleId": "7e29aae9-815a-4999-ace6-7bc860acde32",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Zombie",
+      "Rat"
+    ],
+    "manaCost": "{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Deathtouch\n{5}{B}: Each opponent loses 2 life.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "deathtouch",
+      "text": "Deathtouch"
+    },
+    {
+      "kind": "activated",
+      "text": "{5}{B}: Each opponent loses 2 life.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{5}{B}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "loseLife",
+          "who": "opponent",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

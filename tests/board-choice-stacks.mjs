@@ -129,7 +129,7 @@ try {
   }
 
   /* ---- 4. the cards the others play stand beside the question, never over it ---- */
-  for (const mode of ["focus", "full", "table"]) for (const [width, height] of [[1280, 720], [1440, 900], [1024, 768]]) {
+  for (const mode of ["focus", "full"]) for (const [width, height] of [[1280, 720], [1440, 900], [1024, 768]]) {
     const {page, context, errors, show} = await board(mode, {width, height});
     await show(asked((v) => {
       v.events = [1, 2, 3].map((n) => ({eventId: `event:s${rev}${n}`, kind: "cast", player: (v.seat + n) % 4, card: {cardId: 9100 + n, name: "Lightning Bolt"}, stackId: n}));

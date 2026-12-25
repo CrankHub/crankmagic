@@ -1,0 +1,47 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Mouser Mark III",
+    "oracleId": "ad0c6d46-a1ca-4a9f-93f0-4a4dc31868e6",
+    "types": [
+      "Artifact",
+      "Creature"
+    ],
+    "subtypes": [
+      "Robot"
+    ],
+    "manaCost": "{1}{U/R}",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "This creature can't attack unless you control another artifact.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "This creature can't attack unless you control another artifact.",
+      "rule": "cant-attack",
+      "affects": {
+        "self": true
+      },
+      "unless": {
+        "present": {
+          "what": "permanent",
+          "types": [
+            "Artifact"
+          ],
+          "controller": "you",
+          "another": true
+        }
+      }
+    }
+  ]
+}

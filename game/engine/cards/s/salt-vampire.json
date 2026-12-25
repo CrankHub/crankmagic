@@ -1,0 +1,82 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Salt Vampire",
+    "oracleId": "31c7453e-33b8-4eb6-abac-28cdb35fb993",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Vampire",
+      "Shapeshifter"
+    ],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Lifelink\nWhen this creature enters, look at target opponent's hand. You may choose a nonland card from it. If you do, that player exiles that card, then draws a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "lifelink",
+      "text": "Lifelink"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, look at target opponent's hand. You may choose a nonland card from it. If you do, that player exiles that card, then draws a card.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "targets": [
+        {
+          "what": "player",
+          "who": "opponent"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "peekAndReveal",
+          "zone": "hand",
+          "who": {
+            "target": 0
+          }
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "who": {
+            "target": 0
+          },
+          "chooser": "you",
+          "selector": {
+            "nonTypes": [
+              "Land"
+            ]
+          },
+          "upTo": true,
+          "to": "exile",
+          "remember": true
+        },
+        {
+          "effect": "draw",
+          "count": 1,
+          "who": {
+            "target": 0
+          },
+          "condition": {
+            "about": "remembered",
+            "is": {}
+          }
+        }
+      ]
+    }
+  ]
+}

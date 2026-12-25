@@ -1,0 +1,114 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Take Up the Shield",
+  "fixtures": {
+    "Bear": {"types": ["Creature"], "subtypes": ["Bear"], "manaCost": "{1}{G}", "colors": ["G"], "power": 2, "toughness": 2},
+    "Giant": {"types": ["Creature"], "subtypes": ["Giant"], "manaCost": "{3}{G}", "colors": ["G"], "power": 3, "toughness": 3},
+    "Relic": {"types": ["Artifact"], "manaCost": "{1}", "colors": []},
+    "Doom": {"types": ["Instant"], "manaCost": "{B}", "colors": ["B"], "spell": {"id": "s", "text": "Destroy target creature.",
+      "targets": [{"what": "permanent", "types": ["Creature"]}], "effects": [{"effect": "destroy", "targets": {"target": 0}}]}}
+  },
+  "scenarios": [
+    {
+      "name": "Rob's Bear gets a +1/+1 counter, lifelink and indestructible; it attacks for 3 and Rob gains 3",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear"]},
+        {"seat": 0, "zone": "hand", "cards": ["Take Up the Shield"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Take Up the Shield", "targets": [{"card": "Bear"}]},
+        {"resolve": true},
+        {"expect": [
+          {"seat": 0, "keywords": {"card": "Bear", "has": ["Lifelink", "Indestructible"]}},
+          {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}},
+          {"seat": 0, "stats": {"card": "Bear", "power": 3, "toughness": 3}}
+        ]},
+        {"attack": ["Bear"]},
+        {"to": {"turn": 1, "phase": "COMBAT_DECLARE_BLOCKERS"}},
+        {"to": {"turn": 1, "phase": "COMBAT_END"}}
+      ],
+      "expect": [
+        {"seat": 1, "life": 37},
+        {"seat": 0, "life": 43}
+      ]
+    },
+    {
+      "name": "Indestructible: in answer to Maya's Doom the Bear survives it, and is not hexproof, so the Doom still resolves",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear"]},
+        {"seat": 0, "zone": "hand", "cards": ["Take Up the Shield"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Swamp"]},
+        {"seat": 1, "zone": "hand", "cards": ["Doom"]}
+      ],
+      "steps": [
+        {"to": {"turn": 2, "phase": "MAIN1"}},
+        {"tap": "Swamp", "seat": 1},
+        {"cast": "Doom", "seat": 1, "targets": [{"card": "Bear"}]},
+        {"pass": 1},
+        {"tap": "Plains", "seat": 0}, {"tap": "Plains", "seat": 0},
+        {"cast": "Take Up the Shield", "seat": 0, "targets": [{"card": "Bear"}]},
+        {"resolve": true},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "controls": ["Plains", "Plains", "Bear"]},
+        {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}},
+        {"seat": 1, "zone": "graveyard", "cards": ["Doom"]},
+        {"stack": 0}
+      ]
+    },
+    {
+      "name": "Any creature: Maya's Giant may be the target, and gets the counter and both keywords",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Take Up the Shield"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Giant"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Take Up the Shield", "targets": [{"card": "Giant"}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 1, "counters": {"card": "Giant", "counter": "+1/+1", "count": 1}},
+        {"seat": 1, "keywords": {"card": "Giant", "has": ["Lifelink", "Indestructible"]}}
+      ]
+    },
+    {
+      "name": "Until end of turn: on Rob's next turn the Bear has neither keyword, and keeps its counter",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear"]},
+        {"seat": 0, "zone": "hand", "cards": ["Take Up the Shield"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Take Up the Shield", "targets": [{"card": "Bear"}]},
+        {"resolve": true},
+        {"to": {"turn": 3, "phase": "MAIN1"}}
+      ],
+      "expect": [
+        {"seat": 0, "keywords": {"card": "Bear", "lacks": ["Lifelink", "Indestructible"]}},
+        {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}}
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered at each creature, Rob's and Maya's, not at an artifact",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Bear", "Relic"]},
+        {"seat": 0, "zone": "hand", "cards": ["Take Up the Shield"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Giant"]}
+      ],
+      "steps": [
+        {"expect": [{"offers": {"kind": "cast", "card": "Take Up the Shield"}, "count": 2, "targets": [["Bear"], ["Giant"]]}]},
+        {"cast": "Take Up the Shield", "targets": [{"card": "Bear"}]},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "counters": {"card": "Bear", "counter": "+1/+1", "count": 1}},
+        {"seat": 0, "keywords": {"card": "Bear", "has": ["Lifelink", "Indestructible"]}}
+      ],
+      "pooledTaps": true, "xTaps": true, "phyrexianTaps": true, "preparedTaps": true, "permittedTaps": true, "abilityTaps": true, "hybridTaps": true
+    }
+  ]
+}

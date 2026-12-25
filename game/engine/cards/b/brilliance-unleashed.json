@@ -1,0 +1,132 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Brilliance Unleashed",
+    "oracleId": "b047cd3f-9129-41cc-8b91-b0dc970f5068",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{4}{U}{R}",
+    "colors": [
+      "R",
+      "U"
+    ],
+    "colorIdentity": [
+      "R",
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose one or both —\n• Brilliance Unleashed deals 5 damage to target creature.\n• Choose target artifact card in your graveyard. Return it to the battlefield if it's an artifact creature card. Otherwise, return it to the battlefield and it's a 3/3 Robot artifact creature with flying.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose one or both —\n• Brilliance Unleashed deals 5 damage to target creature.\n• Choose target artifact card in your graveyard. Return it to the battlefield if it's an artifact creature card. Otherwise, return it to the battlefield and it's a 3/3 Robot artifact creature with flying.",
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "chooseUpTo": 2,
+          "modes": [
+            {
+              "text": "Brilliance Unleashed deals 5 damage to target creature.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "dealDamage",
+                  "amount": 5,
+                  "targets": {
+                    "target": 0
+                  }
+                }
+              ]
+            },
+            {
+              "text": "Choose target artifact card in your graveyard. Return it to the battlefield if it's an artifact creature card. Otherwise, return it to the battlefield and it's a 3/3 Robot artifact creature with flying.",
+              "targets": [
+                {
+                  "what": "card",
+                  "zone": "graveyard",
+                  "controller": "you",
+                  "types": [
+                    "Artifact"
+                  ]
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "moveZone",
+                  "targets": {
+                    "target": 0
+                  },
+                  "to": "battlefield",
+                  "remember": true
+                },
+                {
+                  "effect": "branch",
+                  "if": {
+                    "about": "remembered",
+                    "is": {
+                      "types": [
+                        "Creature"
+                      ]
+                    }
+                  },
+                  "then": [],
+                  "otherwise": [
+                    {
+                      "effect": "effectUntil",
+                      "targets": "remembered",
+                      "layer": 4,
+                      "apply": {
+                        "addTypes": [
+                          "Creature"
+                        ],
+                        "setCreatureTypes": [
+                          "Robot"
+                        ]
+                      },
+                      "until": "ever"
+                    },
+                    {
+                      "effect": "effectUntil",
+                      "targets": "remembered",
+                      "layer": 7,
+                      "sublayer": "b",
+                      "apply": {
+                        "setPower": 3,
+                        "setToughness": 3
+                      },
+                      "until": "ever"
+                    },
+                    {
+                      "effect": "effectUntil",
+                      "targets": "remembered",
+                      "layer": 6,
+                      "apply": {
+                        "addKeywords": [
+                          "Flying"
+                        ]
+                      },
+                      "until": "ever"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

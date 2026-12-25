@@ -1,0 +1,104 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Bilbo, Luckwearer // Burglar's Plot",
+    "oracleId": "a73d9109-36e0-40ea-ab06-5c5f7eb4ac54",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Halfling",
+      "Rogue"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Bilbo can't be blocked.\nWhenever Bilbo deals combat damage to a player, draw a card, then discard a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Bilbo can't be blocked.",
+      "rule": "cant-be-blocked",
+      "affects": {
+        "what": "permanent",
+        "self": true
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever Bilbo deals combat damage to a player, draw a card, then discard a card.",
+      "trigger": {
+        "on": "damage dealt",
+        "who": "self",
+        "to": "player",
+        "combat": true
+      },
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 1
+        },
+        {
+          "effect": "discard",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Burglar's Plot",
+      "types": [
+        "Sorcery"
+      ],
+      "subtypes": [
+        "Adventure"
+      ],
+      "manaCost": "{4}{U}",
+      "colors": [
+        "U"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Exchange control of two target nonland permanents that share a card type. (Then exile this card. You may cast the creature later from exile.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "Exchange control of two target nonland permanents that share a card type.",
+        "targets": [
+          {
+            "what": "permanent",
+            "nonTypes": [
+              "Land"
+            ],
+            "count": {
+              "min": 2,
+              "max": 2
+            },
+            "share": "card type"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "exchangeControl",
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Disallow",
+    "oracleId": "88b51e15-6630-4e14-a6b8-db0aa12e34ef",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Counter target spell, activated ability, or triggered ability. (Mana abilities can't be targeted.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Counter target spell, activated ability, or triggered ability.",
+      "targets": [
+        {
+          "anyOf": [
+            {
+              "what": "spell"
+            },
+            {
+              "what": "ability"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect": "counterSpell",
+          "stack": {
+            "target": 0
+          }
+        }
+      ]
+    }
+  ]
+}

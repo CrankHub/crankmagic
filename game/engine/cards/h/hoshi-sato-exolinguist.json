@@ -1,0 +1,58 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Hoshi Sato, Exolinguist",
+    "oracleId": "39426cd1-8c0d-4ec6-8747-f0693080f8f2",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Scientist"
+    ],
+    "manaCost": "{4}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "Federation — When Hoshi Sato enters, look at the top X cards of your library, where X is the number of creature types among non-Borg creatures you control. Put one of them into your hand and the rest on the bottom of your library in a random order.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Federation — When Hoshi Sato enters, look at the top X cards of your library, where X is the number of creature types among non-Borg creatures you control. Put one of them into your hand and the rest on the bottom of your library in a random order.",
+      "trigger": {
+        "on": "enters"
+      },
+      "effects": [
+        {
+          "effect": "dig",
+          "count": {
+            "creatureTypesAmong": {
+              "what": "permanent",
+              "types": [
+                "Creature"
+              ],
+              "nonSubtypes": [
+                "Borg"
+              ],
+              "controller": "you"
+            }
+          },
+          "take": 1,
+          "to": "hand",
+          "rest": "bottom",
+          "random": true
+        }
+      ]
+    }
+  ]
+}

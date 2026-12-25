@@ -1,0 +1,48 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Flummoxed Cyclops",
+    "oracleId": "789a94be-020e-4f65-8f0d-0a170d4cd2f5",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Cyclops"
+    ],
+    "manaCost": "{3}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "Reach\nWhenever two or more creatures your opponents control attack, this creature can't block this combat.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "reach",
+      "text": "Reach"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever two or more creatures your opponents control attack, this creature can't block this combat.",
+      "trigger": {
+        "on": "attackers declared",
+        "attacker": "opponent",
+        "atLeast": 2
+      },
+      "effects": [
+        {
+          "effect": "effectUntil",
+          "rule": "cant-block",
+          "targets": "self",
+          "until": "end-of-combat"
+        }
+      ]
+    }
+  ]
+}

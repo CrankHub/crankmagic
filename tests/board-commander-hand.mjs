@@ -10,7 +10,7 @@
  * A look at another player's hand (the `handLook` decision, mode `ack`, game/engine/script/effects/asking.mjs): the
  * cards it is about are drawn above OK, each opens Card zoom, and OK answers it with nothing chosen.
  *
- * Each in Full, Table and Focus at 1280x720 and the phone at 390x844, hit-tested with elementFromPoint (a Playwright
+ * Each in Full and Focus at 1280x720 and the phone at 390x844, hit-tested with elementFromPoint (a Playwright
  * click proves no reach). GEOMETRY_REQUIRED=1 refuses a missing browser.
  *   node tests/board-commander-hand.mjs
  */
@@ -74,7 +74,7 @@ const acts = (frames) => frames.filter((f) => f.type === "act");
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 try {
-  for (const [width, height, mode] of [[1280, 720, "full"], [1280, 720, "table"], [1280, 720, "focus"], [390, 844, "focus"]]) {
+  for (const [width, height, mode] of [[1280, 720, "full"], [1280, 720, "focus"], [390, 844, "focus"]]) {
     const where = `${mode} ${width}x${height}`;
     /* ---- the commander tax and partners ---- */
     {
@@ -159,4 +159,4 @@ try {
     console.log(`  ok  ${where}`);
   }
 } finally {await close();}
-console.log(`board-commander-hand: ${checks} checks passed -- the commander tax at its top-right and said, both partners drawn, lit and castable from the pile; a look at a hand drawn, zoomable and answered; in Full, Table, Focus and on the phone, by elementFromPoint`);
+console.log(`board-commander-hand: ${checks} checks passed -- the commander tax at its top-right and said, both partners drawn, lit and castable from the pile; a look at a hand drawn, zoomable and answered; in Full, Focus and on the phone, by elementFromPoint`);
