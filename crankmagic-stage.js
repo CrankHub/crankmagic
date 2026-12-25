@@ -42,7 +42,7 @@
   const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:96,side:12,edge:22,foot:18});
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
-  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null} = {}) {
+  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, solo = false, soloLeft = 0} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
     const base=h*.88, sx=.902*clamp(zoom,60,200)/100, sy=sx*Math.cos(angle);
@@ -86,7 +86,11 @@
     const share=land?LAND.rear:.24,stream=land?LAND.stream:0;
     const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,rearH=Math.min(Math.max(base*share,Number(rearMin)||0),Math.max(base*share,planeHeight-90-stream)),rearW=(w-margin*2-gap*(count-1))/count;
     const rear=Array.from({length:seats},(_,i)=>surface({x:margin+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
-    const frontY=rearY+rearH+22+stream,front=surface({x:margin,y:frontY,width:w-margin*2,height:planeHeight-frontY-18});
+    /* MAXIMIZED (ROB-675; Rob, 2026-12-21: "put the borders of my selected map filling the screen ... This should just be a zoom in state"): `solo` gives the
+       board looked at the whole surface, from where the other players' boards began to the foot. The camera, the plane and a landscape's stream are where they were;
+       the board calls with no other seats, so nothing else is laid out. `soloLeft` takes that much off its left, for the turn box where its life list is open
+       over the far corner; never more than four tenths of the board. */
+    const frontY=solo?rearY:rearY+rearH+22+stream,frontIn=solo?clamp(Number(soloLeft)||0,0,(w-margin*2)*.4):0,front=surface({x:margin+frontIn,y:frontY,width:w-margin*2-frontIn,height:planeHeight-frontY-18});
     const streamY=rearY+rearH+11+stream/2;
     /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
        the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
@@ -108,8 +112,15 @@
      the stage the hand's tray covers; `gapX` and `gapY` what lies between boards (Table's life counter sits over the crossing). */
   /* THE GAME FITS THE WINDOW (Rob, 2026-10-28, a standing rule: "No scrolling down to see more of the game. The game always fits the visible window"): every board is the
      largest that fits, however small the window; nothing here makes the stage taller than it. */
-  const GRID_MARGIN=10, GRID_GAP=12;
-  function flatGeometry(width, height, {mode = "table", zoom = 100, pan = null, seats = 4, reserve = 0, top = 0, gapX = GRID_GAP, gapY = GRID_GAP, padL = 0, capB = 0, stripMin = 0, inL = 0, inR = 0, labelH = 0, youArea = "", youScale = 1, edge = GRID_MARGIN} = {}) {
+  /* FOCUS'S MAT BY ITS EDGES (ROB-675; Rob, 2026-12-21: "in the focus view, I want to be able to grab any corner or side of my map and resize it"). The board looked at
+     lies in a ROOM: what the others' strip (or column), the gutters and the hand leave it. With nothing kept it is the largest 16:9 in that room, to the pixel, as it
+     always was. `box` is a kept rectangle: four insets, {l, t, r, b}, each a FRACTION OF THE ROOM, so a smaller window shrinks the mat with its room and the game never
+     scrolls. The fitted mat keeps clear of where the drawers open (`inL`, `inR`: the gutters), and at most windows that leaves it nothing to be drawn out into; so
+     the room a rectangle is kept in runs sideways from `outL` to `outR`, which the board gives as the drawers that are open now, or their tabs. A mat drawn out
+     there is narrowed again by a drawer that opens, as a maximized one is. The smallest is MAT_MIN, or the room where the room is smaller: 300 tall is the lowest mat whose two pairs of piles still stand a 60px card (Focus's smallest; --bc-cap, placeFlat), and 420 wide leaves the battlefield four of them to a line beside the piles and a History wide enough to read. `solo` is the maximized state: no
+     other board is laid out, the room is everything between `inL` and `inR`, under `top` and above `reserve`, less SOLO_MARGIN, and the mat is all of it. */
+  const GRID_MARGIN=10, GRID_GAP=12, MAT_MIN=Object.freeze([420,300]), SOLO_MARGIN=6;
+  function flatGeometry(width, height, {mode = "table", zoom = 100, pan = null, seats = 4, reserve = 0, top = 0, gapX = GRID_GAP, gapY = GRID_GAP, padL = 0, capB = 0, stripMin = 0, inL = 0, inR = 0, labelH = 0, youArea = "", youScale = 1, edge = GRID_MARGIN, box = null, solo = false, outL = null, outR = null} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), n=clamp(seats,1,4), z=clamp(zoom,60,200)/100;
     const roomW=w-GRID_MARGIN*2-padL-inL-inR, roomH=Math.max(60,h-top-reserve-GRID_MARGIN*2);
     const cx=w/2, cy=top+(h-top-reserve)/2, at={x:clamp(pan?.x,-w,w),y:clamp(pan?.y,-h,h)};
@@ -125,7 +136,23 @@
     if(mode==="focus"){
       /* The others go across the back, or -- where the window is wide and not tall -- in a column at the right, whichever lets the board looked at be larger. Each is a 16:9
          board of its own with its name above it (labelH). */
+      if(solo){
+        /* the turn box (top left) is cleared as ever: where the mat starts above its foot, the mat starts to its right */
+        const y=top+SOLO_MARGIN, pad=y>=capB?0:padL, x=(outL??inL)+pad+SOLO_MARGIN;
+        const room={x,y,width:Math.max(60,w-(outR??inR)-SOLO_MARGIN-x),height:Math.max(60,h-reserve-SOLO_MARGIN-y)};
+        const big={x:Math.round(room.x),y:Math.round(room.y),width:Math.floor(room.width),height:Math.floor(room.height)};
+        return {...common,focus:true,solo:true,labelH,rear:[],front:surface(big),room,board:{width:big.width,height:big.height,strip:0}};
+      }
       const others=Math.max(0,n-1), x1=GRID_MARGIN+padL+inL, between=others?GRID_GAP:0;
+      /* The kept rectangle in a room: the fitted one where nothing is kept. A box too small for the room it is now in gives back from both sides alike. */
+      const held=(room,fitted)=>{
+        if(!box)return fitted;
+        const part=v=>clamp(Number(v)||0,0,1), inset=(a,b,size,least)=>{const lack=least-(size-a-b),sum=a+b;return lack>0?[Math.max(0,a-lack*(sum?a/sum:.5)),Math.max(0,b-lack*(sum?b/sum:.5))]:[a,b];};
+        const [l,r]=inset(part(box.l)*room.width,part(box.r)*room.width,room.width,Math.min(MAT_MIN[0],room.width));
+        const [t,b]=inset(part(box.t)*room.height,part(box.b)*room.height,room.height,Math.min(MAT_MIN[1],room.height));
+        const x=Math.round(room.x+l),y=Math.round(room.y+t);
+        return {x,y,width:Math.max(1,Math.round(room.x+room.width-r)-x),height:Math.max(1,Math.round(room.y+room.height-b)-y)};
+      };
       const rhStrip=others?Math.round(clamp(roomH*.15,64,120)):0, stripH=others?labelH+rhStrip:0;
       let availStrip=Math.max(60,roomH-stripH-between), bigY=top+GRID_MARGIN+stripH+between, bigPad=(bigY>=capB?0:padL)+inL;
       const stripY=top+GRID_MARGIN, wide=(pad)=>w-GRID_MARGIN*2-pad-inR;
@@ -136,15 +163,19 @@
       if(others&&bwCol>bwStrip*1.08){
         const bh=Math.round(bwCol*9/16), usedW=bwCol+between+colW, left=Math.round(x1+Math.max(0,(w-x1-inR-GRID_MARGIN-usedW)/2));
         const rh=Math.round(colW*9/16), usedH=(labelH+rh)*others+GRID_GAP*(others-1), y0=Math.round(top+GRID_MARGIN+Math.max(0,(roomH-usedH)/2));
-        const rear=Array.from({length:others},(_,i)=>surface({x:left+bwCol+between,y:y0+i*(labelH+rh+GRID_GAP)+labelH,width:colW,height:rh}));
-        const big={x:left,y:Math.round(top+GRID_MARGIN+Math.max(0,(roomH-bh)/2)),width:bwCol,height:bh};
-        return {...common,focus:true,column:true,labelH,rear,front:surface(big),board:{width:bwCol,height:bh,column:colW}};
+        /* The room beside the column. With a rectangle kept the column stands at the room's right, so the mat can be drawn out to it; with none, the mat and the
+           column are centered together as they were. */
+        const rx=GRID_MARGIN+padL+(outL??inL), room={x:rx,y:top+GRID_MARGIN,width:Math.max(60,w-(outR??inR)-GRID_MARGIN-colW-between-rx),height:roomH}, colX=box?room.x+room.width+between:left+bwCol+between;
+        const rear=Array.from({length:others},(_,i)=>surface({x:colX,y:y0+i*(labelH+rh+GRID_GAP)+labelH,width:colW,height:rh}));
+        const big=held(room,{x:left,y:Math.round(top+GRID_MARGIN+Math.max(0,(roomH-bh)/2)),width:bwCol,height:bh});
+        return {...common,focus:true,column:true,labelH,rear,front:surface(big),room,boxed:!!box,board:{width:big.width,height:big.height,column:colW}};
       }
       const bw=bwStrip, bh=Math.round(bw*9/16);
-      const big={x:Math.round(bigPad+GRID_MARGIN+(bigW-bw)/2),y:Math.round(bigY+Math.max(0,(availStrip-bh)/2)),width:bw,height:bh};
+      const rx=(bigY>=capB?0:padL)+(outL??inL)+GRID_MARGIN, room={x:rx,y:bigY,width:Math.max(60,w-(outR??inR)-GRID_MARGIN-rx),height:availStrip};
+      const big=held(room,{x:Math.round(bigPad+GRID_MARGIN+(bigW-bw)/2),y:Math.round(bigY+Math.max(0,(availStrip-bh)/2)),width:bw,height:bh});
       const rw=others?Math.floor(Math.min((roomW-GRID_GAP*(others-1))/others,rhStrip*16/9)):0, rh=Math.round(rw*9/16), usedW=rw*others+GRID_GAP*Math.max(0,others-1), x0=Math.round(padL+inL+GRID_MARGIN+(roomW-usedW)/2);
       const rear=Array.from({length:others},(_,i)=>surface({x:x0+i*(rw+GRID_GAP),y:stripY+labelH,width:rw,height:rh}));
-      return {...common,focus:true,labelH,rear,front:surface(big),board:{width:bw,height:bh,strip:stripH}};
+      return {...common,focus:true,labelH,rear,front:surface(big),room,boxed:!!box,board:{width:big.width,height:big.height,strip:stripH}};
     }
     const cols=n===1?1:2, rows=n<=2?1:2;
     /* Where each seat sits, by its area letter (a top left, b top right, c bottom left, d bottom right; three seats put the third across the foot, two side by side). Every
@@ -494,7 +525,7 @@
   /* The flat stage (Table and Focus): the boards laid out by flatGeometry, set by one matrix each. A board's own layout is computed at the size it is drawn (--row-w, --mat-w). */
   function placeFlat(s) {
     const o=s.opts, cards=1+.8*(clamp(o.cards??100,70,200)-100)/100, seatsN=(o.mats||[]).length;
-    const g=flatGeometry(s.box.width,s.box.height,{mode:o.grid?"table":"focus",zoom:o.zoom,pan:o.pan,seats:seatsN,reserve:o.reserve||0,top:o.top||0,gapX:o.gapX,gapY:o.gapY,padL:o.padL||0,capB:o.capB||0,stripMin:o.stripMin||0,inL:o.inL||0,inR:o.inR||0,labelH:o.labelH||0,youArea:o.youArea||"",youScale:o.youScale||1,edge:o.edge??GRID_MARGIN});
+    const g=flatGeometry(s.box.width,s.box.height,{mode:o.grid?"table":"focus",zoom:o.zoom,pan:o.pan,seats:seatsN,reserve:o.reserve||0,top:o.top||0,gapX:o.gapX,gapY:o.gapY,padL:o.padL||0,capB:o.capB||0,stripMin:o.stripMin||0,inL:o.inL||0,inR:o.inR||0,labelH:o.labelH||0,youArea:o.youArea||"",youScale:o.youScale||1,edge:o.edge??GRID_MARGIN,box:o.box||null,solo:!!o.solo,outL:o.outL??null,outR:o.outR??null});
     s.view=g;
     const hudScale=parseFloat(getComputedStyle(s.host).getPropertyValue('--hud-scale'))||1;   /* the text size the person chose: a badge needs room for it */
     /* A battlefield card is cut under its type line (ROB-674, --card-keep in crankmagic-stage.css): a row of them turned 30 degrees stands this many card widths tall, 1.27 cut and 1.72 whole. */
@@ -517,7 +548,12 @@
       s.host.style.setProperty('--mid-x',`${g.mid[0]}px`);s.host.style.setProperty('--mid-y',`${g.mid[1]}px`);
     } else {
       for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()){if(g.rear[i]){position(el,g.rear[i]);size(el,g.rear[i]);}}
-      const front=s.host.querySelector('.cm-stage-slot');if(front){position(front,g.front);size(front,g.front);}
+      const front=s.host.querySelector('.cm-stage-slot');
+      if(front){
+        position(front,g.front);size(front,g.front);
+        /* A mat drawn out of 16:9 keeps the cards of the largest 16:9 inside it: wider, it holds more cards in a row; taller, more rows (Rob, 2026-12-21). */
+        if(g.boxed||g.solo)front.style.setProperty('--mat-fit-w',`${Math.round(Math.min(g.front.width,g.front.height*16/9))}px`);else front.style.removeProperty('--mat-fit-w');
+      }
     }
     return g;
   }
@@ -820,7 +856,7 @@
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,flatGeometry,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});

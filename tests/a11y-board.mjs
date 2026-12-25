@@ -751,6 +751,27 @@ try {
       ok(!ringless.length, `at ${w}, ${v}: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
       ok(!covered.length, `at ${w}, ${v}: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
     }
+    /* ONE MAT MAXIMIZED (ROB-675), in Focus and in 3D. The other boards are not drawn, so their part of the walk is gone; the life list is opened, since its rows
+       are then the buttons that show another player's mat. Everything left is reached in the same order, ringed and uncovered. */
+    for (const v of ["focus", "full"]) {
+      await view(page, v);
+      await page.locator('#cm-board [data-action="board-mat-max"]').click();
+      await page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="true"]').waitFor();
+      await page.locator('#cm-board [data-action="board-life-toggle"]').click();
+      await page.locator('#cm-board button.cm-stage-life').first().waitFor();
+      await rest(page);
+      const stops = await tabWalk(page), order = runs(stops).filter((r) => r !== "none");
+      const want = EXPECT[v].filter((r) => r !== "others" && (order.includes(r) || r !== "ask"));
+      ok(order.filter((r) => !r.startsWith("outside")).join(" → ") === want.join(" → "), `at ${w}, ${v} with one mat maximized: Tab walks the board in reading order, each part once (${order.join(" → ")}; wanted ${want.join(" → ")})`);
+      const all = await controlsOn(page), missed = all.filter((c) => !stops.some((s) => s.id === c.id));
+      ok(all.length >= 10 && !missed.length, `at ${w}, ${v} with one mat maximized: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
+      ok(stops.some((s) => /^Restore this mat/.test(s.what)) && stops.filter((s) => /^View .* board, \d+ life/.test(s.what)).length === 4, `at ${w}, ${v} with one mat maximized: Restore and the four life rows are among them`);
+      const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer && !s.underHand);
+      ok(!ringless.length, `at ${w}, ${v} with one mat maximized: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
+      ok(!covered.length, `at ${w}, ${v} with one mat maximized: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
+      await page.locator('#cm-board [data-action="board-mat-max"]').click();
+      await page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="false"]').waitFor();
+    }
     await view(page, "focus");
   }
   /* The shared SeatHeader marks the active seat with its portrait ring. It must not cover
@@ -1277,6 +1298,18 @@ try {
       await view(rob.page, v);
       await rest(rob.page);
       await readWords(rob.page, "#cm-board", `${t}, ${v}`);
+    }
+    /* one mat maximized (ROB-675), its life list open: the button lit, the rows as buttons, the mat at its largest */
+    for (const v of ["focus", "full"]) {
+      await view(rob.page, v);
+      await rob.page.locator('#cm-board [data-action="board-mat-max"]').click();
+      await rob.page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="true"]').waitFor();
+      await rob.page.locator('#cm-board [data-action="board-life-toggle"]').click();
+      await rob.page.locator('#cm-board button.cm-stage-life').first().waitFor();
+      await rest(rob.page);
+      await readWords(rob.page, "#cm-board", `${t}, ${v}, one mat maximized`);
+      await rob.page.locator('#cm-board [data-action="board-mat-max"]').click();
+      await rob.page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="false"]').waitFor();
     }
     await view(rob.page, "focus");
   }
