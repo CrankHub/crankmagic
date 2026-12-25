@@ -14,8 +14,14 @@ BREAKS = [
      '!!fan || (el.matches(".cm-stage-rail, .cm-stage-side") && !el.classList.contains("is-open"))', '!!fan'),
     ('drawer width is forgotten', 'crankmagic-board.js',
      '    keep(PANELW_KEY, w);\n', ''),
+    # ROB-695: the board draws no profile menu any more (.cm-profile-menu is in no markup), so this break changed nothing.
+    # Pages and History hang from the Table menu now, and the nested one is Pages, in the flyout beside it: the break
+    # hangs the flyout from the menu's other side, as it did the profile's, and it runs off the right of the window.
     ('nested profile menus run offscreen', 'crankmagic-stage.css',
-     '.cm-profile-menu .cm-board-menu{left:auto;right:0;', '.cm-profile-menu .cm-board-menu{left:0;right:auto;'),
+     '#matrix-v2 .cm-board .cm-table-menu>.cm-table-flyout{position:absolute;right:248px;top:46px;',
+     '#matrix-v2 .cm-board .cm-table-menu>.cm-table-flyout{position:absolute;left:248px;top:46px;'),
+    # ROB-695: the break below was missed because the suite stopped fanning the hand when Focus lost its "Show hand" button.
+    # Space still fans it, and the suite does that again, over an open History.
     ('Escape closes the background before the hand', 'crankmagic-board.js',
      '    if (event.key === "Escape" && showing) {', '    if (false) {'),
 ]

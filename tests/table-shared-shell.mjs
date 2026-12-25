@@ -112,6 +112,20 @@ try {
       await page.keyboard.press('Escape');
       await page.locator('#cm-card-menu').waitFor({state:'detached',timeout:2000});
       assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),label,'hand Escape closes the card menu and returns focus to the card');
+      /* ROB-695: the whole hand still fans over the board on Space with nothing focused, and it is the top layer. With History open behind it, Escape
+         puts the hand away first and leaves History; the next Escape closes History. (The check above never fans the hand, so it could not see
+         Escape take the menu behind it instead.) */
+      await page.locator('[data-action=board-table-menu]').click();
+      await page.locator('#cm-table-menu [data-action=board-history]').click();
+      await page.locator('#cm-board-history').waitFor();
+      await page.evaluate(()=>document.activeElement?.blur());
+      await page.keyboard.press('Space');
+      await page.locator('.cm-hand-show').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('.cm-hand-show').waitFor({state:'detached',timeout:2000});
+      assert.ok(await page.locator('#cm-board-history').isVisible(),'Escape puts the fanned hand away before the History open behind it');
+      await page.keyboard.press('Escape');
+      await page.locator('#cm-board-history').waitFor({state:'hidden'});
     }
     await screenshot(page,view+(width===1280?'':`-${width}`));
   }
