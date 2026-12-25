@@ -28,15 +28,20 @@
      2026-12-22: "an enjoyable, open play surface screenwide"). `land` lays the same plane out for a landscape, and
      without it every number below is what it always was (tests/board-landscape.mjs holds that, field by field):
        - the picture sits higher: the plane's resting center at `screenY` of the height, not 43%, so the other players'
-         boards are in the top fifth. Where that would put their far edge off the top (a camera near straight down), it
-         sits as much lower as keeps the edge `top` px inside. Worked out for the resting camera at this tilt alone, as
-         `reachMost` is: a zoom or a pan never moves it;
+         boards are at the top. Their far edge is never above `top` px down the stage: the action pop-up lies over the
+         top of it (12 down; 60 tall, 80 where it has a second line, as "Yield this turn" has), and a board behind it
+         had cards nobody could see or press (ROB-682: with the landscape the default, tests/a11y-board.mjs and
+         tests/table-board.mjs found them). So in every window short of some 2,000px tall the boards begin under
+         the pop-up, as a table's do, and the stream runs between a fifth and a third of the way down. Worked out for the resting camera at this tilt alone, as `reachMost`
+         is: a zoom or a pan never moves it;
        - the other players' boards take `rear` of the resting length, not 24%;
        - a stream runs between their boards and yours: `stream` px more between them, the water `streamWidth` wide down
          the middle of that gap (`land.streamY`, plane pixels);
        - the longest your side runs is also the length at which its near corners are `side` px inside the stage's sides:
          a low camera widens the near edge, and the bottom of the screen alone would let it past them. */
-  const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:8,side:12,edge:22,foot:18});
+  const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:96,side:12,edge:22,foot:18});
+  /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
+  const LAND_HAZE=Object.freeze([1.09,1.62]);
   function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
@@ -82,9 +87,19 @@
     const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,rearH=Math.min(Math.max(base*share,Number(rearMin)||0),Math.max(base*share,planeHeight-90-stream)),rearW=(w-margin*2-gap*(count-1))/count;
     const rear=Array.from({length:seats},(_,i)=>surface({x:margin+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
     const frontY=rearY+rearH+22+stream,front=surface({x:margin,y:frontY,width:w-margin*2,height:planeHeight-frontY-18});
+    const streamY=rearY+rearH+11+stream/2;
+    /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
+       the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
+       the gap between the boards in every window and at every length of your side, and a tree is as round as it was
+       drawn. `haze` is where the far land is lost on the screen, down the middle of the view: the y at which the haze is
+       whole and the y at which it begins, as the engine's fog is over the distance from the eye (1.62 and 1.09 times
+       the resting distance). A camera high over the land has both above the top of the screen. */
+    const P=land&&land.still||null,k=P?w/P.across:0;
+    const hazeAt=m=>{const H=eye[1],D=distance*m;if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
     return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,focal,screenY,pan:at,
       camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,quad,rear,front,
-      ...(land?{land:{streamY:rearY+rearH+11+stream/2,streamWidth:LAND.streamWidth}}:null)};
+      ...(land?{land:{streamY,streamWidth:LAND.streamWidth,
+        ...(P?{still:surface({x:P.x*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(LAND_HAZE[1]),hazeAt(LAND_HAZE[0])]}:null)}}:null)};
   }
   /* THE FLAT TABLE (Rob, 2026-10-28: Table and Focus are the 3D view's HUD and functions without the canvas). Both lay their boards on a plane at no tilt and
      set them as the 3D view's are -- one matrix each -- so the same zoom (the wheel, Camera's slider) and pan (a drag across the table) move them and the cards
@@ -174,6 +189,12 @@
      after the rooms in the catalog: the first background is the default, and that is still a room (ROB-682 decides
      the default). */
   const LANDS=[{id:"meadow",name:"Meadow",land:"meadow"}];
+  /* THE STILLS (ROB-682): each landscape's picture from straight overhead, for a machine that draws without a
+     graphics card. `plane` is the rectangle the picture shows, in the pixels of a plane `across` wide, with the stream
+     at `streamY`; `grass` the flat green its edges fade into. Written by tools/land-still.mjs. */
+  /* land-stills:begin */
+  const LAND_STILLS={meadow:{src:"assets/land/meadow-still.webp?v=1",size:[1960,1550],plane:{x:-1000,y:-1100,width:3920,height:3100,across:1920,streamY:241.2},grass:[81,124,46]}};
+  /* land-stills:end */
   /* backdrops:begin */
   const BACKDROPS=[{id:"dwarven-king",name:"Dwarven King",poster:"assets/environments/dwarven-king-poster.jpg?v=ce56fc00",video:{720:"assets/environments/dwarven-king-720.webm?v=46fb486e",1080:"assets/environments/dwarven-king-1080.webm?v=f69c5735",1440:"assets/environments/dwarven-king-1440.webm?v=3a8afdcd"}},{id:"goblin-stronghold",name:"Goblin Stronghold",poster:"assets/environments/goblin-stronghold-poster.jpg?v=8bbf2db7",video:{720:"assets/environments/goblin-stronghold-720.webm?v=fae2bd14",1080:"assets/environments/goblin-stronghold-1080.webm?v=d706bdee",1440:"assets/environments/goblin-stronghold-1440.webm?v=0f0c9a66"}},{id:"golden-fields",name:"Golden Fields",poster:"assets/environments/golden-fields-poster.jpg?v=696fd3b1",video:{720:"assets/environments/golden-fields-720.webm?v=9e675296",1080:"assets/environments/golden-fields-1080.webm?v=e560ca38",1440:"assets/environments/golden-fields-1440.webm?v=a45b2556"}},{id:"island",name:"Island",poster:"assets/environments/island-poster.jpg?v=aacadaee",video:{720:"assets/environments/island-720.webm?v=55ace2f6"}},{id:"japanese-samurai",name:"Japanese Samurai",poster:"assets/environments/japanese-samurai-poster.jpg?v=fb02fadd",video:{720:"assets/environments/japanese-samurai-720.webm?v=aff25dba",1080:"assets/environments/japanese-samurai-1080.webm?v=7e2c32d4",1440:"assets/environments/japanese-samurai-1440.webm?v=0c57e8dc"}},{id:"studious-retreat",name:"Studious Retreat",poster:"assets/environments/studious-retreat-poster.jpg?v=e8810c3d",video:{720:"assets/environments/studious-retreat-720.webm?v=58ecd5e8",1080:"assets/environments/studious-retreat-1080.webm?v=0ecd0017",1440:"assets/environments/studious-retreat-1440.webm?v=ad87c4e2"}}];
   /* backdrops:end */
@@ -211,35 +232,51 @@
   const resStep=n=>clamp(Math.round(Number(n)/10)*10,RES_MIN,RES_MAX);
   /* Where the browser draws WebGL in software (no graphics card in use: SwiftShader, llvmpipe), 150% would cost the table
      its frames, so the default there is 100%; a value chosen in Settings is always kept. Asked once a page. */
-  let soft=null;
+  let soft=null,noGL=false;
   function softwareGL(){
     if(soft!==null)return soft;soft=false;
     try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl'),x=gl&&gl.getExtension('WEBGL_debug_renderer_info');
-      soft=!!gl&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)));gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* unknown: a graphics card */}
+      noGL=!gl;soft=!!gl&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)));gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* unknown: a graphics card */}
     return soft;
   }
   const resDefault=()=>softwareGL()?100:RES_DEFAULT;
-  /* WHERE A LANDSCAPE CAN BE DRAWN (ROB-681). It is drawn again at every frame, and measured: 60 frames a second on a
-     laptop's built-in graphics chip, 3 where the browser draws in software. So it is offered only where a graphics card
-     is in use; elsewhere a kept choice of one is drawn as the first room (ROB-682 gives those devices a still). One
-     kept key draws it anyway, `cm-stage-land-draw` set to `engine`: the suites' way in, since their browsers draw in
-     software. A landscape whose script failed to load is not available for the rest of the page's life. */
+  /* HOW A LANDSCAPE IS DRAWN (ROB-681, ROB-682). By the engine it is drawn again at every frame, and measured: 60
+     frames a second on a laptop's built-in graphics chip, 3 where the browser draws in software. So the engine draws it
+     only where a graphics card is in use; elsewhere it is its still, a picture of the same land from straight overhead
+     laid on the boards' plane as a page element (LAND_STILLS, place). One kept key says which, whatever the machine,
+     `cm-stage-land-draw`: `engine` (the suites' way in, since their browsers draw in software) or `still` (a still on
+     a graphics card). A landscape whose script failed to load is its still for the rest of the page's life. */
   const LAND_DRAW_KEY='cm-stage-land-draw';
   let landBroken=false;
-  function landAvailable(){
-    if(landBroken)return false;
-    try{if(localStorage.getItem(LAND_DRAW_KEY)==='engine')return true;}catch{/* no storage: by the graphics card */}
-    return !softwareGL();
+  /** How this device draws a landscape: 'engine', 'still', or null where it can do neither. */
+  function landDraw(land){
+    /* A browser with no WebGL at all draws no landscape, not even its still: the stage cannot start there (fail), so
+       that device keeps the room, the ground and the message it had before the landscape was the default. */
+    softwareGL();if(noGL)return null;
+    const still=!!LAND_STILLS[land?.land];let kept=null;
+    try{kept=localStorage.getItem(LAND_DRAW_KEY);}catch{/* no storage: by the graphics card */}
+    if(kept==='still'&&still)return 'still';
+    if(!landBroken&&(kept==='engine'||!softwareGL()))return 'engine';
+    return still?'still':null;
   }
-  /** The background drawn for a kept or offered id: that one, or the first room for none, an unknown one, or a landscape this device cannot draw. */
+  /** Whether this device can draw a landscape at all, as the engine's picture or as a still. */
+  function landAvailable(){return LANDS.some(x=>landDraw(x));}
+  /* THE DEFAULT BACKGROUND (ROB-682): a device that has kept none opens 3D on the landscape. Named here, not taken
+     from the list's order: tools/stage-backdrops.mjs rewrites the rooms and the first of them changes with its folder. */
+  const DEFAULT_BACKGROUND="meadow";
+  /** The background drawn for a kept or offered id: that one; or, for none, an unknown one, or a landscape this device cannot draw, the default (the landscape, or the first room where it cannot be drawn). */
   function backgroundOf(id){
-    const list=appearances.backgrounds,found=list.find(x=>x.id===id);
-    return found&&!(found.land&&!landAvailable())?found:list[0];
+    const list=appearances.backgrounds,can=x=>x&&!(x.land&&!landDraw(x)),found=list.find(x=>x.id===id);
+    if(can(found))return found;
+    const first=list.find(x=>x.id===DEFAULT_BACKGROUND);
+    return can(first)?first:list[0];
   }
   /** The landscape these options draw, or null: a room, or Table and Focus, which are flat. */
   const landOf=opts=>{if(!opts||opts.flat)return null;const b=backgroundOf(opts.background);return b?.land?b:null;};
+  /** That landscape's still where this device draws it as one, or null: the engine draws it, or it is a room. */
+  const stillOf=opts=>{const b=landOf(opts);return b&&landDraw(b)==='still'?LAND_STILLS[b.land]:null;};
   /** The stage's geometry as it is drawn: its options, and its landscape's layout where it has one. */
-  const geo=(s,more)=>geometry(s.box.width,s.box.height,{...s.opts,...more,land:!!landOf(s.opts)});
+  const geo=(s,more)=>{const pic=stillOf(s.opts);return geometry(s.box.width,s.box.height,{...s.opts,...more,land:pic?{still:pic.plane}:!!landOf(s.opts)});};
   function resolution(){let v=null;try{v=localStorage.getItem(RES_KEY);}catch{/* no storage: the default */}return v===null||!Number.isFinite(Number(v))?resDefault():resStep(v);}
   let previewRes=null;
   const resNow=()=>previewRes??resolution();
@@ -298,6 +335,7 @@
   function environment(s) {
     /* The host says which landscape it lies on, for the stylesheet: no table edge, the boards a light shade on the grass. */
     const land=landOf(s.opts);if(land)s.host.dataset.land=land.land;else delete s.host.dataset.land;
+    picture(s);
     if(s.opts.flat){s.environment?.remove();s.video?.pause();return;}
     const scene=backgroundOf(s.opts.background), board=s.host.closest('.cm-board');
     s.host.classList.toggle('has-video',!!scene?.video);
@@ -321,6 +359,34 @@
     if(s.environment.parentElement!==board)board.prepend(s.environment);
     if(s.opts.reduced || document.hidden)s.video.pause();else if(s.video.paused)s.video.play().catch(()=>{});
   }
+  /* THE STILL ON THE PAGE (ROB-682). One element under the boards, first in the stage: the ground, a box the size of
+     the stage that holds the picture, laid on the plane by place() with one matrix as a board is, and over it the haze,
+     a band down from the top of the stage that the far land is lost in. The page behind them is the picture's own flat
+     green (--land-grass), so the land goes on where a low or zoomed-out camera sees past the picture. Nothing in
+     either moves by itself: they follow the camera.
+     The ground clips the picture to the stage. The picture is far larger than the stage; laid straight in it, it made
+     the stage a thing that could be scrolled (by 530 px at 1440x900), and a control taking the focus near the foot
+     of the stage scrolled the whole table up under the person's hand. */
+  function picture(s) {
+    const pic=stillOf(s.opts);
+    if(!pic){s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');return;}
+    if(!s.still){
+      s.ground=document.createElement('div');s.ground.className='cm-stage-ground';s.ground.setAttribute('aria-hidden','true');
+      s.still=document.createElement('img');s.still.className='cm-stage-still';s.still.alt='';s.still.setAttribute('aria-hidden','true');s.still.draggable=false;s.still.decoding='async';
+      s.haze=document.createElement('div');s.haze.className='cm-stage-haze';s.haze.setAttribute('aria-hidden','true');
+      s.ground.append(s.still,s.haze);
+    }
+    if(s.still.getAttribute('src')!==pic.src){s.still.src=pic.src;s.still.width=pic.size[0];s.still.height=pic.size[1];}
+    s.host.dataset.landStill='';s.host.style.setProperty('--land-grass',`rgb(${pic.grass.join(' ')})`);
+  }
+  /* What the stage itself keeps in its host, first and in this order: the still's ground, then the canvas. The
+     board draws the host's other children again at will; these are put back only when they are not where they belong,
+     so a camera motion does not move them in the document at every frame. */
+  function seat(s) {
+    const mine=[...(s.ground&&s.host.dataset.landStill!==undefined?[s.ground]:[]),...(s.canvas&&s.engine&&!s.lostContext?[s.canvas]:[])];
+    let node=s.host.firstChild;
+    for(const el of mine){if(node!==el){s.host.prepend(...mine);return;}node=node.nextSibling;}
+  }
   function fail(s, message) {
     if (current!==s) return;
     s.host.dataset.renderer='fallback';s.canvas?.remove();
@@ -329,7 +395,7 @@
   function mount(host, opts={}) {
     /* A stage that was a canvas and is now flat (or the other way) is a new stage. */
     if (current && !!current.opts.flat !== !!opts.flat) unmount();
-    if (current) {current.host=host;current.opts=opts;if(current.canvas&&current.engine&&!current.lostContext)host.prepend(current.canvas);environment(current);return current.ready;}
+    if (current) {current.host=host;current.opts=opts;environment(current);seat(current);return current.ready;}
     const s=current={host,opts};
     /* FLAT (Table and Focus): the geometry and the DOM surfaces of the 3D view, no canvas, no backdrop video -- the board's own flat ground shows. */
     if (opts.flat) {s.ready=Promise.resolve();s.host.dataset.renderer='flat';s.host.dataset.engine='flat';return s.ready;}
@@ -355,10 +421,10 @@
       const sun=new B.DirectionalLight('key',new B.Vector3(.3,-1,.5),s.scene);sun.position=new B.Vector3(-8,16,-12);sun.intensity=2;
       s.lost=event=>{event.preventDefault();s.lostContext=true;pace(s);fail(s,'Graphics interrupted.');};
       /* A landscape is built afresh on the new context: its shadow map and its shaders went with the old one. */
-      s.restored=()=>{if(current===s)s.scene.executeWhenReady(()=>{if(current!==s)return;s.lostContext=false;dropLand(s);s.host.prepend(canvas);paint(s);});};
+      s.restored=()=>{if(current===s)s.scene.executeWhenReady(()=>{if(current!==s)return;s.lostContext=false;dropLand(s);s.blank=null;seat(s);paint(s);});};
       canvas.addEventListener('webglcontextlost',s.lost);
       s.engine.onContextRestoredObservable.add(s.restored);
-      s.host.prepend(canvas);if(s.box)paint(s);
+      seat(s);if(s.box)paint(s);
       s.scene.executeWhenReady(()=>{if(current===s&&!s.lostContext)paint(s);});
     }).catch(error=>{s.scene?.dispose();s.engine?.dispose();s.engine=null;fail(s,error.message);});
     return s.ready;
@@ -416,7 +482,14 @@
     for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,(g.rear[i].height-28)/4.8)}px`);}
     position(s.host.querySelector('.cm-stage-front'),g.front);
     s.host.style.setProperty('--stage-card',`${Math.floor(clamp((g.front.height-64)/5.5,24,112)*1.3*(1+.8*(clamp(s.opts.cards??100,70,200)-100)/100))}px`);
-    if(s.engine&&!s.lostContext){if(s.host.firstChild!==s.canvas)s.host.prepend(s.canvas);paint(s,g);}return g;
+    seat(s);
+    if(g.land?.still&&s.still){
+      /* The picture at its own pixels, drawn out to its rectangle by the matrix: nothing is laid out again as the camera moves. */
+      const r=g.land.still,kx=r.width/s.still.width,ky=r.height/s.still.height,m=r.matrix.map((v,i)=>i<4?v*kx:i<8?v*ky:v),[full,none]=g.land.haze;
+      s.still.style.transform=`matrix3d(${m.join(',')})`;
+      s.haze.hidden=!(none>0);s.haze.style.setProperty('--haze-full',`${Math.round(Math.max(-4000,Math.min(g.height,full)))}px`);s.haze.style.setProperty('--haze-none',`${Math.round(Math.max(-4000,Math.min(g.height*2,none)))}px`);
+    }
+    if(s.engine&&!s.lostContext)paint(s,g);return g;
   }
   /* The flat stage (Table and Focus): the boards laid out by flatGeometry, set by one matrix each. A board's own layout is computed at the size it is drawn (--row-w, --mat-w). */
   function placeFlat(s) {
@@ -453,8 +526,10 @@
     const B=root.BABYLON,g=given||geo(s,{look:s.pose}),unit=50;
     /* Drawn at the resolution's pixels, shown at the stage's CSS size (crankmagic-stage.css sizes the canvas). */
     const ratio=pixelRatio();s.engine.setSize(Math.round(g.width*ratio),Math.round(g.height*ratio));
-    const q=quality(),land=landOf(s.opts);
-    if(land)ground(s,B,g,q,land);
+    const q=quality(),land=landOf(s.opts),pic=land&&stillOf(s.opts);
+    /* A still is a page element (place): the engine has nothing to draw, so the table and the engine's land come down. */
+    if(pic){dropLand(s);if(s.table){s.table.dispose();s.table=null;}s.tableKey=null;}
+    else if(land)ground(s,B,g,q,land);
     else {
       dropLand(s);
       const design=tableDesign(s.opts.table).id,key=[design,g.width,g.planeHeight,q].join(':');
@@ -481,7 +556,9 @@
     s.camera.freezeProjectionMatrix(projection);
     s.geometry=g;
     /* A landscape that moves is drawn by its own loop, once a frame: drawing here as well would draw a camera drag twice over. */
-    pace(s);if(!s.looping){s.land?.time(landClock(s));s.scene.render();}
+    /* Over a still the canvas is drawn once at each size, empty: after that the camera moves page elements only. */
+    const blank=pic?`${s.canvas.width}x${s.canvas.height}`:null,drawn=blank!==null&&s.blank===blank;s.blank=blank;
+    pace(s);if(!s.looping&&!drawn){s.land?.time(landClock(s));s.scene.render();}
     s.host.dataset.renderer='webgl';s.host.dataset.engine='babylon';s.opts.onReady?.();
   }
   /* THE LAND UNDER THE BOARDS (ROB-681). No table stands on a landscape: one that does is taken down, and its key with
@@ -520,7 +597,7 @@
   }
   /* THE LAND'S CLOCK AND ITS LOOP. The water, the wind and the cloud shadows follow one clock, in seconds. It runs while
      the land is drawn at every frame and stands still otherwise, so nothing jumps when it starts again. The loop runs
-     only while a landscape stands, motion is not reduced (CrankMotion), the page shows, the graphics context is alive
+     only while a landscape stands, motion is not reduced (CrankMotion) nor switched off (landMotion), the page shows, the graphics context is alive
      and no moment is being held for a still (landFrame): otherwise the land is drawn once per change, like a table.
      Reduced motion holds everything: the clock stops and the motes in the air are not started. */
   function landClock(s) {
@@ -533,10 +610,31 @@
      2026-12-23). Why is not known: in a room, and in Chromium by itself, the event arrived every time it was tried
      (ROB-684). So the loop asks at every frame it would draw. */
   const calm=s=>!!(s.opts.reduced||root.CrankMotion?.reduced?.());
+  /* THE LANDSCAPE'S MOTION, A SWITCH (ROB-682): Settings › Play and the table's Settings window. Off, the land is drawn
+     once per change and stands still, as a table is, and the graphics card rests between moves; the clock keeps its
+     moment, so nothing jumps when it is switched on again. Kept on this device as `cm-stage-land-motion` set to `off`
+     (nothing kept is on). Read once a page, and again when it is set or when Settings' Cancel puts the key back
+     (landMotionKept). Where the landscape is a still nothing moves and the switch is not shown. */
+  const LAND_MOTION_KEY='cm-stage-land-motion';
+  let motionOn=null;
+  function landMotion(){
+    if(motionOn===null){motionOn=true;try{motionOn=localStorage.getItem(LAND_MOTION_KEY)!=='off';}catch{/* no storage: on */}}
+    return motionOn;
+  }
+  const motionWords=()=>{const on=landMotion();if(root.document)for(const el of document.querySelectorAll('[data-stage-land-motion]')){el.setAttribute('aria-checked',String(on));el.textContent=`Landscape motion: ${on?'On':'Off'}`;}};
+  /** Keep the landscape's motion on or off on this device, and start or stop it where a landscape stands. */
+  function setLandMotion(on){
+    motionOn=!!on;
+    try{if(motionOn)localStorage.removeItem(LAND_MOTION_KEY);else localStorage.setItem(LAND_MOTION_KEY,'off');}catch{/* applied, not remembered */}
+    if(current)still(current);motionWords();return motionOn;
+  }
+  /** The kept switch read again and applied: after something else has written the key (Settings' Cancel). */
+  function landMotionKept(){motionOn=null;if(current)still(current);motionWords();return landMotion();}
+  if(root.document)document.addEventListener('click',ev=>{if(ev.target.closest?.('[data-stage-land-motion]'))setLandMotion(!landMotion());});
   function pace(s) {
     if(current!==s||!s.engine)return;
     const c=s.clock||(landClock(s),s.clock);
-    const run=!!s.land&&!!landOf(s.opts)&&!calm(s)&&!document.hidden&&!s.lostContext&&c.held==null;
+    const run=!!s.land&&!!landOf(s.opts)&&!calm(s)&&landMotion()&&!document.hidden&&!s.lostContext&&c.held==null;
     if(run===!!s.looping)return;
     if(run){
       c.since=performance.now();c.running=true;s.looping=true;s.land.motion(true);
@@ -704,6 +802,9 @@
       /* A landscape is its own backdrop: no video plays, whatever room was drawn before it. */
       backdrop:drawn?{id:drawn.id,lines:null,src:null}:{id:s.backdrop??null,lines:s.environment?.dataset.lines?Number(s.environment.dataset.lines):null,src:s.video?.getAttribute('src')??null},
       land,
+      /* A still: its picture, whether it has arrived, the rectangle's corners as the page's geometry puts them and the matrix the picture is shown with, and the haze's two lines. */
+      still:g.land?.still&&s.still?.isConnected?{id:drawn?.id??null,src:s.still.getAttribute('src'),size:[s.still.width,s.still.height],loaded:s.still.complete&&s.still.naturalWidth>0,rect:{x:g.land.still.x,y:g.land.still.y,width:g.land.still.width,height:g.land.still.height},
+        quad:g.land.still.quad,shown:Array.from(new DOMMatrix(getComputedStyle(s.still).transform).toFloat64Array()),haze:{lines:g.land.haze,hidden:s.haze.hidden},grass:s.host.style.getPropertyValue('--land-grass')}:null,
       graphics:{resolution:resNow(),software:softwareGL(),ratio:pixelRatio(),canvas:[s.canvas.width,s.canvas.height],css:[s.canvas.clientWidth,s.canvas.clientHeight],dither:s.scene.imageProcessingConfiguration.ditheringEnabled,
         ...(T?{design:T.design.id,size:T.size,painted:T.painted,inked:T.parts.filter(p=>p.edgesRenderer).length,
           textures:T.textures.map(t=>({name:t.name,width:t.metadata.width,height:t.metadata.height,colors:t.metadata.colors,bits:t.format===B.Engine.TEXTUREFORMAT_RGBA&&t.textureType===B.Engine.TEXTURETYPE_UNSIGNED_BYTE?32:0,mips:!t.noMipmap,aniso:t.anisotropicFilteringLevel})),
@@ -715,11 +816,12 @@
     s.unhear?.();s.video?.pause();s.environment?.remove();if(s.visibility)document.removeEventListener('visibilitychange',s.visibility);
     if(s.landVisibility)document.removeEventListener('visibilitychange',s.landVisibility);
     clearTimeout(s.landLater);if(s.looping){s.engine?.stopRenderLoop(s.frame);s.looping=false;}try{s.land?.dispose();}catch{/* gone with its scene */}s.land=null;
-    delete s.host.dataset.land;
+    delete s.host.dataset.land;s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
   root.CrankStage=Object.freeze({geometry,flatGeometry,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
-    landAvailable,backgroundOf,landFrame,landMeasure,LAND_DRAW_KEY,
+    landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
+    landMotion,setLandMotion,landMotionKept,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
 })(globalThis);
