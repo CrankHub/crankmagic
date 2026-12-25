@@ -1628,6 +1628,178 @@ button.cm-pill:hover{filter:brightness(1.15)}
 #matrix-v2.cm-lands .cm-graph-reach,#matrix-v2.cm-lands .cm-graph-modes{display:none}
 .cm-lands-mode .cm-list-table th.cm-col-link{width:120px}
 @media(max-width:760px){.cm-lands-mode .cm-list-table th.cm-col-link{width:96px}}
+/* THE CHAINS MODE (ROB-622): the chain canvas takes the radial canvas's place in the graph box.
+   Neutral chrome, the display face for lane heads and card names, the body face for the rest
+   (CAN-10). Edge kinds differ by stroke shape, never by color alone (CAN-5); the gold line is
+   a loop back, and a card's own band is the graph's "owned" band. */
+.cm-chains-mode .cm-graph-box>.cm-graph,.cm-chains-mode .cm-graph-reach,.cm-chains-mode .cm-graph-legend{display:none!important}
+.cm-chain-host{height:var(--cm-graph-h,550px);min-height:320px}
+.cm-chain-host[hidden]{display:none}
+.cm-chains{position:relative;height:100%;overflow:hidden;font-family:var(--font-body)}
+.cm-chains-bar{position:absolute;z-index:4;top:14px;right:14px;display:flex;align-items:center;gap:8px;padding:6px;border-radius:var(--v-radius);border:1px solid var(--v-line);background:color-mix(in srgb,var(--v-bg) 80%,transparent);backdrop-filter:blur(8px)}
+#matrix-v2 .cm-chains-pick{min-height:32px;max-width:min(360px,52vw);padding:4px 8px;font-size:13px;background:var(--v-panel);color:var(--v-ink);border:1px solid var(--v-line);border-radius:var(--v-radius)}
+.cm-chains-view{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;outline:none}
+.cm-chains-view:focus-visible{box-shadow:inset 0 0 0 2px var(--v-line-strong)}
+.cm-chains-view.is-panning{cursor:grabbing}
+.cm-chains-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.cm-chains.is-empty .cm-chains-legend{display:none}
+.cm-chains-lane{position:absolute;top:28px;height:40px;display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--v-line)}
+.cm-chains-lane h3{margin:0;font-family:var(--font-display);font-size:15px;letter-spacing:.04em;color:var(--v-ink)}
+.cm-chains-lane small{font-size:12px;color:var(--v-muted)}
+.cm-chains-svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.cm-chains-edge{fill:none;stroke:color-mix(in oklab,var(--v-ink) 72%,var(--v-bg));stroke-width:2}
+.cm-chains-edge.k-resets{stroke-width:2.4}
+.cm-chains-edge.k-multiplies{stroke-width:5.5}
+.cm-chains-inner{fill:none;stroke:var(--v-panel);stroke-width:1.8}
+.cm-chains-edge.k-feeds{stroke-dasharray:8 5}
+.cm-chains-edge.k-fires{stroke-dasharray:1 5;stroke-linecap:round;stroke-width:2.8}
+.cm-chains-return{fill:none;stroke:var(--v-brass);stroke-width:2}
+.cm-chains-head path{fill:color-mix(in oklab,var(--v-ink) 72%,var(--v-bg))}
+.cm-chains-head.is-return path{fill:var(--v-brass)}
+.cm-chains-label{position:absolute;transform:translateY(-50%);white-space:nowrap;padding:1px 7px;font-size:11px;line-height:16px;color:var(--v-ink);background:var(--v-panel);border:1px solid var(--v-line);border-radius:var(--v-radius-tile);pointer-events:none}
+.cm-chains-label.is-end{transform:translate(-100%,-50%)}
+.cm-chains-label.is-return{color:var(--v-brass);border-color:color-mix(in oklab,var(--v-brass) 60%,var(--v-bg))}
+#matrix-v2 .cm-chains-tile{position:absolute;display:flex;flex-direction:column;gap:3px;padding:0 0 7px;margin:0;text-align:left;font:inherit;color:var(--v-ink);background:var(--v-raised);border:1px solid var(--v-line);border-radius:var(--v-radius-card);box-shadow:0 6px 18px color-mix(in srgb,var(--v-bg) 70%,transparent);cursor:pointer;overflow:visible}
+#matrix-v2 .cm-chains-tile:hover{border-color:var(--v-line-strong)}
+#matrix-v2 .cm-chains-tile.is-owned{box-shadow:0 0 0 2px var(--st-inbox),0 6px 18px color-mix(in srgb,var(--v-bg) 70%,transparent)}
+#matrix-v2 .cm-chains-tile.is-commander{border-color:var(--v-ink)}
+.cm-chains-art{position:relative;display:block;height:64px;border-radius:var(--v-radius-card) var(--v-radius-card) 0 0;overflow:hidden;background:var(--v-panel)}
+.cm-chains-art img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cm-chains-art em{position:absolute;left:6px;bottom:5px;padding:1px 6px;font-style:normal;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--v-ink);background:color-mix(in srgb,var(--v-bg) 82%,transparent);border-radius:var(--v-radius)}
+.cm-chains-name{padding:0 8px;font-family:var(--font-display);font-size:13px;line-height:1.2;max-height:32px;overflow:hidden}
+.cm-chains-meta{display:flex;align-items:center;gap:5px;padding:0 8px;min-width:0}
+.cm-chains-cost .cm-mana img,.cm-chains-cost .cm-mana .cm-mana-sym{width:13px;height:13px}
+.cm-chains-type{font-size:11px;color:var(--v-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-chains-foot{display:flex;justify-content:space-between;gap:6px;margin-top:auto;padding:0 8px;font-size:10px}
+.cm-chains-purpose{padding:1px 6px;border:1px solid var(--v-line);border-radius:var(--v-radius-tile);color:var(--v-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-chains-mark{color:var(--v-muted);white-space:nowrap}
+.cm-chains-world.is-lit [data-from]:not(.is-on){opacity:.12}
+.cm-chains-world.is-lit .cm-chains-edge.is-on{stroke:var(--v-ink)}
+.cm-chains-world.is-lit .cm-chains-label.is-on{border-color:var(--v-line-strong)}
+.cm-chains-tile.is-dead:after{content:'';position:absolute;right:-8px;top:30%;height:40%;width:4px;border-radius:2px;background:var(--v-muted)}
+#matrix-v2 .cm-chains-more{align-items:center;justify-content:center;padding:0;border-style:dashed;background:var(--v-panel);font-size:14px}
+.cm-chains-note{position:absolute;z-index:3;left:14px;bottom:12px;margin:0;padding:4px 8px;font-size:12px;color:var(--v-muted);border-radius:var(--v-radius);background:color-mix(in srgb,var(--v-bg) 80%,transparent)}
+.cm-chains-legend{position:absolute;z-index:3;right:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 270px);justify-content:flex-end;padding:5px 9px;font-size:11px;color:var(--v-muted);border:1px solid var(--v-line);border-radius:var(--v-radius);background:color-mix(in srgb,var(--v-bg) 80%,transparent)}
+.cm-chains-legend span{display:inline-flex;align-items:center;gap:5px}
+.cm-chains-legend svg{overflow:visible}
+.cm-chains-cap{display:inline-block;width:4px;height:12px;border-radius:2px;background:var(--v-muted)}
+.cm-chains-own{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid var(--st-inbox)}
+/* Phase 3 (ROB-623): picking, extending, saving. */
+.cm-chains-bar{flex-direction:column;align-items:flex-end}
+.cm-chains-acts{display:flex;align-items:center;gap:6px}
+.cm-chains-bar .v-button.compact{min-height:30px}
+.cm-chains-export{position:relative}
+.cm-chains-export .cm-inline-menu-body{right:0;left:auto;display:flex;flex-direction:column;gap:4px;min-width:170px}
+.cm-chains-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+.cm-chains-edge.is-picked,.cm-chains-return.is-picked{stroke:var(--v-ink);opacity:1!important}
+#matrix-v2 .cm-chains-tile.is-picked{outline:2px solid var(--v-ink);outline-offset:3px}
+#matrix-v2 .cm-chains-tile.is-added{border-style:dashed;border-color:var(--v-line-strong)}
+.cm-chains-tools{position:absolute;z-index:2;display:flex;justify-content:flex-end;gap:4px;pointer-events:none}
+.cm-chains-tools>*{pointer-events:auto}
+#matrix-v2 .cm-chains-tool{min-width:26px;height:26px;padding:0 9px;font:600 11px/24px var(--font-body);color:var(--v-ink);background:var(--v-panel);border:1px solid var(--v-line-strong);border-radius:13px;cursor:pointer;box-shadow:0 2px 8px color-mix(in srgb,var(--v-bg) 60%,transparent)}
+#matrix-v2 .cm-chains-tool:hover,#matrix-v2 .cm-chains-tool:focus-visible{background:var(--v-raised)}
+#matrix-v2 .cm-chains-tool.is-plus{width:26px;padding:0;font-size:17px;line-height:24px}
+#matrix-v2 .cm-chains-plus{position:absolute;z-index:2;transform:translate(-50%,-50%)}
+.cm-chains-panel{position:absolute;z-index:5;top:108px;right:14px;bottom:52px;width:min(340px,calc(100% - 28px));display:flex;flex-direction:column;background:var(--v-panel);border:1px solid var(--v-line);border-radius:var(--v-radius);box-shadow:0 10px 30px color-mix(in srgb,var(--v-bg) 70%,transparent);overflow:hidden}
+.cm-chains-panel[hidden]{display:none}
+.cm-chains-panel header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 10px 8px 12px}
+.cm-chains-panel h4{margin:0;font-family:var(--font-display);font-size:14px;line-height:1.3;color:var(--v-ink)}
+#matrix-v2 .cm-chains-close{flex:none;width:26px;height:26px;padding:0;font-size:18px;line-height:24px;color:var(--v-muted);background:none;border:1px solid var(--v-line);border-radius:13px;cursor:pointer}
+.cm-chains-scope{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px}
+.cm-chains-cands{flex:1;margin:0;padding:0 6px 6px;overflow:auto;list-style:none}
+.cm-chains-cand{display:flex;align-items:center;gap:6px;padding:6px 4px;border-top:1px solid var(--v-line)}
+#matrix-v2 .cm-chains-cand-card{flex:1;display:flex;gap:8px;min-width:0;padding:2px;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:var(--v-radius-tile);cursor:pointer}
+#matrix-v2 .cm-chains-cand-card:hover,#matrix-v2 .cm-chains-cand-card:focus-visible{background:var(--v-raised)}
+.cm-chains-cand-art{flex:none;width:56px;height:41px;overflow:hidden;border-radius:var(--v-radius-tile);background:var(--v-raised)}
+.cm-chains-cand-art img{display:block;width:100%;height:100%;object-fit:cover}
+.cm-chains-cand-text{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;font-size:12px}
+.cm-chains-cand-text b{font-family:var(--font-display);font-size:13px;font-weight:600;line-height:1.2}
+.cm-chains-cand-text small{color:var(--v-muted);line-height:1.3}
+.cm-chains-cand-own{font-size:11px;color:var(--v-muted)}
+.cm-chains-cand-own.is-owned{color:var(--v-ink)}
+.cm-chains-cand-none,.cm-chains-cand-more{padding:10px 8px;margin:0;font-size:12px;color:var(--v-muted)}
+.cm-chains-added{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px dashed var(--v-line-strong)}
+/* Several chains (ROB-624): a band per chain, its color a data color from the skin, used only on bands, badges, links and chips. */
+.cm-chains{--band-0:var(--color-aether);--band-1:var(--color-money);--band-2:var(--mana-B);--band-3:var(--mana-R)}
+.cm-chains [data-band-i="0"]{--band:var(--band-0)}.cm-chains [data-band-i="1"]{--band:var(--band-1)}.cm-chains [data-band-i="2"]{--band:var(--band-2)}.cm-chains [data-band-i="3"]{--band:var(--band-3)}
+.cm-chains-band{position:absolute;border-left:4px solid var(--band);border-radius:var(--v-radius);background:color-mix(in srgb,var(--band) 6%,transparent);pointer-events:none}
+.cm-chains-band b{position:absolute;left:12px;top:8px;font-family:var(--font-display);font-size:14px;font-weight:600;letter-spacing:.03em;color:var(--v-ink);white-space:nowrap}
+.cm-chains-pickmenu{position:relative}
+#matrix-v2 .cm-chains-pick{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;list-style:none;cursor:pointer}
+.cm-chains-pick::-webkit-details-marker{display:none}
+.cm-chains-pick:after{content:'';width:6px;height:6px;margin-left:2px;border-right:1.5px solid var(--v-muted);border-bottom:1.5px solid var(--v-muted);transform:rotate(45deg) translateY(-2px)}
+.cm-chains-pick-one{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.cm-chains-picklist{position:absolute;z-index:6;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;gap:2px;min-width:300px;max-height:60vh;overflow:auto;margin:0;padding:6px;background:var(--v-panel);border:1px solid var(--v-line);border-radius:var(--v-radius);box-shadow:0 10px 30px color-mix(in srgb,var(--v-bg) 60%,transparent)}
+.cm-chains-option{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:13px;color:var(--v-ink);border-radius:var(--v-radius-tile);cursor:pointer}
+.cm-chains-option:hover{background:var(--v-raised)}
+.cm-chains-option:has(input:disabled){color:var(--v-muted);cursor:default}
+.cm-chains-option .cm-chains-swatch{visibility:hidden}
+.cm-chains-option.is-on .cm-chains-swatch{visibility:visible}
+.cm-chains-swatch{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--band,var(--v-line))}
+#matrix-v2 .cm-chains-tile.is-span{justify-content:center;gap:6px}
+#matrix-v2 .cm-chains-tile.is-span .cm-chains-art{height:96px}
+.cm-chains-also{position:absolute;right:6px;top:6px;display:flex;gap:3px}
+.cm-chains-also i{width:9px;height:9px;border-radius:50%;background:var(--band);box-shadow:0 0 0 1.5px var(--v-panel)}
+#matrix-v2 .cm-chains-badge{position:absolute;z-index:1;display:grid;place-items:center;width:22px;height:22px;padding:0;color:var(--v-ink);background:var(--v-panel);border:2px solid var(--band);border-radius:11px;transform:translate(-50%,-50%);cursor:pointer}
+#matrix-v2 .cm-chains-badge.is-on{color:var(--v-bg);background:var(--band)}
+.cm-chains-badge svg,.cm-chains-badge-sample svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.cm-chains-badge-sample{display:inline-grid;place-items:center;width:16px;height:16px;border:1.5px solid var(--v-muted);border-radius:8px}
+.cm-chains-bridge{fill:none;stroke:var(--band);stroke-width:2.4;stroke-dasharray:6 4}
+.cm-chains-label.is-bridge{transform:translate(-50%,-50%);color:var(--v-ink);border-color:var(--band)}
+.cm-chains-link{fill:none;stroke:var(--v-ink);stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round;opacity:0;transition:opacity var(--motion-fast)}
+.cm-chains-world.is-lit .cm-chains-link:not(.is-on){opacity:0}
+.cm-chains-world.is-lit .cm-chains-link.is-on{opacity:1}
+.cm-chains-chips{display:flex;flex-wrap:wrap;gap:3px}
+.cm-chains-chip{padding:0 6px;font-size:10px;line-height:15px;color:var(--v-ink);border:1.5px solid var(--band);border-radius:var(--v-radius-tile);background:color-mix(in srgb,var(--band) 14%,transparent)}
+.cm-chains-panel-band{display:flex;align-items:center;gap:6px;margin:3px 0 0;font-size:12px;color:var(--v-muted)}
+#matrix-v2 .cm-chains-tool.is-plus[data-band-i]{border:2px solid var(--band)}
+@media(max-width:760px){.cm-chains-panel{top:150px;left:14px;width:auto}.cm-chains-bar{flex-wrap:wrap;max-width:calc(100% - 28px)}.cm-chains-legend{left:14px;right:14px;max-width:none;bottom:44px;justify-content:flex-start}.cm-chains-bar{left:14px;right:auto;top:58px}}
+/* START TO END (Rob, 2026-12-09): one chain as it plays, Start to End, the steps numbered in stack order. */
+.cm-chains-modes{display:flex;gap:4px}
+#matrix-v2 .cm-chains-modes .v-button.is-on{background:var(--v-ink);border-color:var(--v-ink);color:var(--v-bg)}
+.cm-chains.is-steps .cm-chains-view,.cm-chains.is-steps .cm-chains-legend,.cm-chains.is-steps .cm-chains-note,.cm-chains.is-steps .cm-chains-panel{display:none}
+.cm-chains-steps{position:absolute;inset:112px 14px 14px;overflow:auto;padding:4px 2px 12px}
+.cm-steps-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 8px}
+.cm-steps-head h3{margin:0;font-family:var(--font-display);font-size:18px;letter-spacing:.03em;color:var(--v-ink)}
+.cm-steps-ways{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--v-muted)}
+#matrix-v2 .cm-steps-ways .v-button.is-on{background:var(--v-ink);border-color:var(--v-ink);color:var(--v-bg)}
+.cm-steps-turn{margin:0 0 10px;font-size:12px;letter-spacing:.04em;color:var(--v-muted)}
+.cm-steps-turn b{font-weight:600;color:var(--v-ink)}
+.cm-steps-row{display:flex;align-items:stretch;gap:22px;margin:10px 0 0;padding:0;list-style:none;min-width:max-content}
+.cm-steps-row>li{position:relative;flex:0 0 auto}
+.cm-steps-row>li+li:before{content:'';position:absolute;left:-17px;top:50%;width:9px;height:9px;border-right:2px solid var(--v-line-strong);border-top:2px solid var(--v-line-strong);transform:translateY(-50%) rotate(45deg)}
+.cm-steps-cap{display:flex;gap:14px;max-width:680px;padding:8px 12px;border:1px dashed var(--v-line-strong);border-radius:var(--v-radius-card);background:var(--v-raised)}
+.cm-steps-cap.is-end{margin-top:2px}
+.cm-steps-cap h4{flex:0 0 44px;margin:0;font-family:var(--font-display);font-size:14px;letter-spacing:.05em;color:var(--v-ink)}
+.cm-steps-cap ul{margin:0;padding:0 0 0 14px;font-size:12px;line-height:1.45;color:var(--v-muted)}
+.cm-steps-cap li+li{margin-top:2px}
+.cm-steps-step{display:flex;flex-direction:column;width:190px;border:1px solid var(--v-line);border-radius:var(--v-radius-card);background:var(--v-raised);overflow:hidden}
+.cm-steps-n{position:absolute;z-index:1;left:8px;top:8px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font-weight:700;font-size:13px;color:var(--v-bg);background:var(--v-ink);box-shadow:0 0 0 3px var(--v-raised)}
+.cm-steps-art{display:block;height:84px;background:var(--v-panel)}
+.cm-steps-art img{display:block;width:100%;height:100%;object-fit:cover}
+.cm-steps-body{display:flex;flex-direction:column;gap:5px;padding:8px 10px 10px}
+.cm-steps-name{font-family:var(--font-display);font-size:13px;font-weight:600;line-height:1.2;color:var(--v-ink)}
+.cm-steps-on,.cm-steps-copies{font-size:11px;color:var(--v-muted)}
+.cm-steps-copies:before{content:'Copies or blinks: '}
+.cm-steps-tag{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--v-muted)}
+.cm-steps-tag b{font-weight:700;color:var(--v-brass)}
+.cm-steps-text{font-size:12px;line-height:1.4;color:var(--v-ink)}
+.cm-steps-or,.cm-steps-also{padding-top:5px;border-top:1px solid var(--v-line);font-size:11px;line-height:1.4;color:var(--v-muted)}
+.cm-steps-or b{font-weight:600;color:var(--v-ink)}
+.cm-steps-nexts{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11px;color:var(--v-muted)}
+#matrix-v2 .cm-steps-next{padding:1px 7px;font:inherit;font-size:11px;color:var(--v-ink);background:transparent;border:1px solid var(--v-line-strong);border-radius:var(--radius-pill);cursor:pointer}
+#matrix-v2 .cm-steps-next:hover{border-color:var(--v-ink)}
+.cm-steps-repeat{position:relative;height:46px;min-width:max-content}
+.cm-steps-repeat svg{position:absolute;left:0;top:0;overflow:visible}
+.cm-steps-repeat path{fill:none;stroke:var(--v-brass);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.cm-steps-repeat span{position:absolute;top:30px;transform:translateX(-50%);padding:1px 10px;font-size:12px;white-space:nowrap;color:var(--v-ink);background:var(--v-panel);border:1px solid var(--v-brass);border-radius:var(--radius-pill)}
+.cm-steps-repeat span:before{content:'\21BA  '}
+.cm-steps-extra{max-width:560px;margin:10px 0 0;padding:8px 10px;font-size:12px;line-height:1.4;color:var(--v-ink);border:1px solid var(--v-line);border-left:4px solid var(--v-brass);border-radius:var(--v-radius);background:var(--v-raised)}
+.cm-steps-extra b{margin-right:6px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--v-brass)}
+.cm-steps-gap,.cm-steps-none{max-width:720px;margin:10px 0 0;font-size:12px;line-height:1.4;color:var(--v-muted)}
+.cm-steps-gap b{font-weight:600;color:var(--v-ink)}
+.cm-steps-proof{display:inline-block;margin:12px 0 0;padding:3px 10px;font-size:11.5px;color:var(--v-muted);border:1px solid var(--v-line-strong);border-radius:var(--radius-pill)}
+@media(max-width:760px){.cm-chains-steps{inset:150px 10px 10px}.cm-steps-row{flex-direction:column;min-width:0}.cm-steps-row>li+li:before{left:50%;top:-14px;transform:translateX(-50%) rotate(135deg)}.cm-steps-step{width:auto}.cm-steps-repeat{display:none}.cm-steps.is-loop .cm-steps-row:after{content:'\21BA  Repeat: back to 1';align-self:center;padding:1px 10px;font-size:12px;border:1px solid var(--v-brass);border-radius:var(--radius-pill)}}
 /* THE WORKING LIST on the deck page, and the two slot flags wherever a deck card is shown. */
 .cm-badge-option{background:color-mix(in oklab,var(--v-accent) 20%,var(--v-bg));color:var(--color-money)}.cm-working .cm-grid-2{margin-bottom:0}.cm-working h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px}.cm-working h3 small{font-weight:400;font-size:13px}.cm-working-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}.cm-working-list li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px}.cm-working-list li .cm-muted{flex-basis:100%;line-height:1.35}.cm-working-list .v-button{padding:3px 10px;min-height:0;font-size:12px}
 /* THE DECK SUMMARY CARD: Progress beside Cost, one border, one amber/red tone for the cap. */

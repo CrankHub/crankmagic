@@ -132,6 +132,7 @@
      stood. Each visit takes a number, and one that is no longer the newest stops where it next would have drawn. */
   let discoverVisit = 0;
   views.discover = async (params) => {
+    if (params.get('mode') === 'chains') gmode = 'chains';
     const visit = ++discoverVisit, left = () => visit !== discoverVisit || C.route().view !== 'discover';
     C.HELP.discover = {title: 'Discover', body: '<p>The connected card catalog: follow a card into the cards it is joined to, inspect the evidence for each link, and take what you find into a group or a deck.</p><p><strong>Trace</strong> (the pane\'s third tab, with a deck picked under Yours, or <em>Trace</em> on the deck page) lights the deck from its commander outward: only the joins that serve the deck\'s strategies, loop-backs in gold, the cards it never touches ghosted on the outer band. The list in the pane is the product; the animation shows how it was chosen. The trace score is a heuristic and is labeled one; the measured score beside it is Measure\'s.</p><p>Structural links (shared mechanics and roles) and observed co-play (EDHREC) are different kinds of evidence. Neither claims a simulated improvement.</p><p>In the card pane and the pop-ups, the term with the gold ring is the card’s <strong>Primary Purpose</strong>: the one job it is in a deck for, decided by a fixed ladder (finisher, extra turn, board wipe, multiplier, untap engine, copier, blink, team quality, tutor, sacrifice outlet, removal, draw, ramp, token maker, payoff, and so on down to its body and its tribe). In a filter dialog the count beside an option is what you would have under the filters already applied; the whole-graph figure is on the hover. Picking a deck under <strong>Yours</strong> puts its commander in focus, and dragging the divider beside the graph grows the card picture up to 70%.</p><p><strong>Loops only</strong>, on by default when a deck is picked, walks only the joins that continue or pay off a loop: an untap, copy or blink onto a tap ability worth another go, a repeatable supply into a demand, an event one card causes and another fires on. <strong>Loops this card is in</strong> lists every cycle of four cards or fewer through the focus, each step named and the missing pieces dashed, with the cards that turn each pass into damage, cards or mana.</p>'};
     C.main.innerHTML = C.pageHead('Explore') + '<p role="status">Loading graph metadata…</p>';
@@ -503,7 +504,8 @@
         <div class="cm-graph-col">
           <div class="cm-graph-box">
             <canvas class="cm-graph" id="cm-graph" tabindex="0" role="img" aria-label="Interactive card relationship graph. Drag to pan. Pinch or mouse wheel to zoom. In Navigate a tap re-centers on a card; in Inspect a tap opens its terms; in Select a tap ticks it for a group. A tap on a line opens why two cards are joined. Keyboard arrows pan, plus and minus zoom, zero resets."></canvas>
-          <div class="cm-graph-modes" role="group" aria-label="What a tap on the graph does">${[['navigate', 'Navigate'], ['inspect', 'Inspect'], ['select', 'Select']].map(([m, label]) => `<button type="button" class="v-button${gmode === m ? ' is-on' : ''}" data-action="graph-mode" data-mode="${m}" aria-pressed="${gmode === m}">${label}</button>`).join('')}<details class="cm-inline-menu cm-hint cm-graph-hint"><summary class="cm-hint-btn" aria-label="How the graph works" title="How the graph works">i</summary><div class="cm-menu cm-inline-menu-body cm-hint-body"><p id="cm-graph-mode-hint">${modeHint(gmode)}</p><p>Pinch to zoom · drag to pan · tap a card to explore · double-tap to reset · zoom in to label the focus's connections and name the outer rings. With a mouse: wheel to zoom, arrow keys / + / − / 0.</p><p>A gold band around a card means you own a copy.</p></div></details><span class="cm-graph-back" id="cm-graph-back"></span></div>
+          <div class="cm-chain-host" id="cm-chain-host" hidden></div>
+          <div class="cm-graph-modes" role="group" aria-label="What a tap on the graph does">${[['navigate', 'Navigate'], ['inspect', 'Inspect'], ['select', 'Select'], ['chains', 'Chains']].map(([m, label]) => `<button type="button" class="v-button${gmode === m ? ' is-on' : ''}" data-action="graph-mode" data-mode="${m}" aria-pressed="${gmode === m}"${m === 'chains' ? ' hidden' : ''}>${label}</button>`).join('')}<details class="cm-inline-menu cm-hint cm-graph-hint"><summary class="cm-hint-btn" aria-label="How the graph works" title="How the graph works">i</summary><div class="cm-menu cm-inline-menu-body cm-hint-body"><p id="cm-graph-mode-hint">${modeHint(gmode)}</p><p>Pinch to zoom · drag to pan · tap a card to explore · double-tap to reset · zoom in to label the focus's connections and name the outer rings. With a mouse: wheel to zoom, arrow keys / + / − / 0.</p><p>A gold band around a card means you own a copy.</p></div></details><span class="cm-graph-back" id="cm-graph-back"></span></div>
             <div class="cm-graph-reach">
           <label>Depth <output id="cm-depth-out">${depth}</output><input type="range" id="cm-depth" min="1" max="3" step="1" value="${depth}" aria-label="How many hops from the focused card"></label>
           <label>Breadth <output id="cm-breadth-out">${breadth}</output><input type="range" id="cm-breadth" min="6" max="30" step="1" value="${breadth}" aria-label="How many neighbours the focused card gets"></label>
@@ -606,13 +608,13 @@
           if ((c && c.id) !== lastFocusId) { listCard = null; listPage = 0; }
           lastFocusId = c && c.id;
           drawCardView(c, info);
-          if (graph) { graph.setMode(gmode); graph.setSelected(picked); }
+          if (graph) { graph.setMode(tapMode()); graph.setSelected(picked); }
         },
         onPick(card, ids) { picked = ids; drawCardView(graph.current(), null, true); },
         onHit: showPop,
         onTrace(state) { if (state === null && traceOn) { traceOn = false; traceResult = null; if (paneTab === 'trace') { paneTab = 'card'; applyTab(); } return; } updateTraceProgress(state); }
       });
-      graph.setMode(gmode); graph.setSelected(picked);
+      graph.setMode(tapMode()); graph.setSelected(picked);
     }
 
     /* THE POP-UP: why. A tap on a card in Inspect, or on any line in any mode, opens the
@@ -757,7 +759,7 @@
       pop.style.left = left + 'px'; pop.style.top = top + 'px';
     }
     function hidePop() { popId = ''; const pop = $('#cm-graph-pop'); if (pop && !pop.hidden) { pop.hidden = true; pop.innerHTML = ''; } graph?.setHighlight(null);syncPickerPrimary(); }
-    function modeHint(m) { return m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
+    function modeHint(m) { return m === 'chains' ? 'Pick up to four chains to read them left to right. Tap a card or a line to extend a chain.' : m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
     /* Escape is the way out of presentation mode as well as out of a pop-up, in that order:
        the mode hides the nav rail, so it needs an exit that does not depend on finding the
        small control that opened it. The pop-up wins when one is open, because that is the
@@ -925,6 +927,141 @@
     function pickedDeck() {
       const name = (selection.decks || []).find((v) => !String(v).startsWith(CrankFacets.NOT));
       return name ? (C.state.decks || []).find((d) => d.name === name && !d.archived) || null : null;
+    }
+    /* THE CHAINS MODE (ROB-622): a fourth mode beside Navigate, Inspect and Select, shown only
+       with a deck picked under Yours (CAN-1). It swaps the radial canvas for the chain canvas
+       (crankmagic-chain-canvas.js) over the deck's chains from crankmagic-chains.js. The graph
+       underneath keeps its focus and taps in Inspect, so leaving the mode returns to it as it
+       was. Chains are cached by the deck's contents (risk 3): the same hundred cards are not
+       walked twice. */
+    const tapMode = () => (gmode === 'chains' ? 'inspect' : gmode);
+    const chainCache = new Map();
+    let chainCanvas = null, chainKey = '';
+    /* A catalog visitor row carries the catalog's `commander: true` (it CAN lead a deck); to the
+       chain model that flag means THE deck's commander, which is only ever passed by id. */
+    const modelRows = new Map();
+    const asModel = (row) => { if (!row || row.commander !== true) return row; if (!modelRows.has(row.id)) modelRows.set(row.id, {...row, commander: false}); return modelRows.get(row.id); };
+    function deckChains(deck) {
+      if (!globalThis.CrankChains || !globalThis.CrankGraph || !CrankGraph.relate) return null;
+      const rows = [], libOf = new Map(), seen = new Set();
+      const add = (card) => { const row = asModel(rowFor(card)); if (row && !seen.has(row.id)) { seen.add(row.id); rows.push(row); libOf.set(row.id, card.id); } };
+      const lead = C.card(deck.commanders && deck.commanders[0]), leadRow = lead ? rowFor(lead) : null;
+      if (lead) add(lead);
+      for (const slot of deck.slots || []) if (slot.purpose === 'main') add(C.card(slot.cardId));
+      const key = (leadRow ? leadRow.id : '') + '|' + [...seen].sort().join(',');
+      if (!chainCache.has(key)) {
+        const found = CrankChains.find(rows, CrankGraph.relate, {S: globalThis.CrankStrategies, loops: globalThis.CrankLoops, commanders: leadRow ? [leadRow.id] : []});
+        chainCache.set(key, {key, rows, libOf, chains: found.chains});
+      }
+      const hit = chainCache.get(key);
+      for (const [id, cardId] of libOf) hit.libOf.set(id, cardId);
+      return hit;
+    }
+    function syncChains() {
+      const deck = pickedDeck();
+      const button = document.querySelector('[data-action=graph-mode][data-mode=chains]');
+      if (button) button.hidden = !deck;
+      if (gmode === 'chains' && !deck) {
+        gmode = 'inspect'; graph?.setMode(gmode);
+        for (const btn of document.querySelectorAll('[data-action=graph-mode]')) { const on = btn.dataset.mode === gmode; btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
+        const hint = $('#cm-graph-mode-hint'); if (hint) hint.textContent = modeHint(gmode);
+      }
+      const on = gmode === 'chains' && Boolean(deck) && Boolean(globalThis.CrankChainCanvas);
+      document.querySelector('.cm-graph-grid')?.classList.toggle('cm-chains-mode', on);
+      const host = $('#cm-chain-host'); if (!host) return;
+      host.hidden = !on;
+      try {
+        const [view, q = ''] = location.hash.slice(1).split('?');
+        if (view === 'discover') {
+          const p = new URLSearchParams(q);
+          if (on) p.set('mode', 'chains'); else p.delete('mode');
+          const next = '#' + view + (String(p) ? '?' + p : '');
+          if (next !== location.hash) history.replaceState(history.state, '', next);
+        }
+      } catch { /* the address stays as it was */ }
+      if (!on) { chainCanvas?.destroy(); chainCanvas = null; chainKey = ''; return; }
+      const found = deckChains(deck);
+      const key = deck.id + '|' + (found ? found.key : '');
+      if (chainCanvas && chainKey === key) return;
+      chainCanvas?.destroy();
+      chainKey = key;
+      const owned = CrankFacets.owns(C.state);
+      const inDeck = new Set((found ? found.rows : []).map((r) => r.id));
+      /* Every commander: a partner widens the color identity and is a commander too. */
+      const leads = (deck.commanders || []).map((id) => C.card(id)).filter(Boolean);
+      const leadRows = leads.map((l) => rowFor(l)).filter(Boolean);
+      const identity = new Set(leads.flatMap((l, i) => l.colorIdentity || String((rowFor(l) || {}).ci || '').split('')).filter(Boolean));
+      const fits = (row) => String(row.ci || '').split('').every((x) => !x || identity.has(x));
+      const commanders = leadRows.map((r) => r.id);
+      const model = {S: globalThis.CrankStrategies, loops: globalThis.CrankLoops, commanders};
+      const rowOf = (id) => asModel(byGraphId.get(id) || (found ? found.rows.find((r) => r.id === id) : null) || null);
+      /* ADD-4: the three scopes, each only cards the commander's color identity allows. */
+      const pools = {};
+      const poolOf = (scope) => {
+        if (!pools[scope]) {
+          pools[scope] = scope === 'deck' ? (found ? found.rows : [])
+            : data.cards.filter((row) => !inDeck.has(row.id) && fits(row) && (scope === 'owned' ? owned.has(row) : !owned.has(row))).map(asModel);
+        }
+        return pools[scope];
+      };
+      const stateKey = 'cm-chains-view:' + deck.id;
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(stateKey) || '{}') || {}; } catch { stored = {}; }
+      const describe = (id) => {
+        const row = rowOf(id); if (!row) return {};
+        const rec = C.catalog.exact(row.name) || {};
+        const own = owned.has(row);
+        return {cardId: (found && found.libOf.get(id)) || rec.id || '', image: rec.image || row.image || '', cost: rec.manaCost ? C.mana(rec.manaCost, rec.typeLine || row.type || '') : '', type: rec.typeLine || row.type || '', purpose: (purposeOf(row) || {}).label || '', owned: own, status: inDeck.has(id) ? 'In deck' : own ? 'Owned' : 'Not owned', price: [rec.price, row.price].find((p) => Number.isFinite(p) && p > 0)};
+      };
+      chainCanvas = CrankChainCanvas.mount(host, {
+        chains: found ? found.chains : [],
+        esc: e,
+        deckName: deck.name,
+        state: stored,
+        onState(next) {
+          try { localStorage.setItem(stateKey, JSON.stringify(next)); } catch { /* private mode: the canvas lasts for the visit */ }
+        },
+        describe,
+        /* ADD-9: the edges are the model's, recomputed for exactly the cards shown. */
+        rebuild(chain, added, hidden) {
+          const hide = new Set(hidden);
+          const rows = [...chain.nodes.map((n) => n.id).filter((id) => !hide.has(id)), ...added].map(rowOf).filter(Boolean);
+          return CrankChains.rebuild(chain, rows, CrankGraph.relate, {...model, added});
+        },
+        /* ADD-5, ADD-6: each candidate names the other chains shown that it joins. */
+        candidates(chain, target, scope, others) {
+          const members = chain.nodes.map((n) => rowOf(n.id)).filter(Boolean);
+          const list = CrankChains.candidates(CrankGraph.relate, {...model, type: chain.type, chain: chain.id, members, pool: poolOf(scope), others: (others || []).map((o) => ({id: o.id, members: o.nodes.map((n) => rowOf(n.id)).filter(Boolean)})), ...target});
+          const nameOf = (id) => (rowOf(id) || {name: ''}).name;
+          return list.map((c) => {
+            const d = describe(c.id);
+            return {id: c.id, name: c.name, image: d.image, purpose: d.purpose, cardId: d.cardId, owned: d.owned, status: d.status, price: d.price, money: Number.isFinite(d.price) ? C.money(d.price) : '', sentence: c.via.map((v) => CrankChains.sentence(v, nameOf)).join(' · '), chains: c.chains, via: c.via.map((v) => ({from: v.from, to: v.to}))};
+          });
+        },
+        /* MUL-1: the loop joins between the chains shown. */
+        bridges: (shown) => CrankChains.bridges(shown.map((c) => ({id: c.id, members: c.nodes.map((n) => rowOf(n.id)).filter(Boolean)})), CrankGraph.relate, model),
+        /* Rob, 2026-12-09: each chain read start to end from the game engine's card scripts.
+           The deck's acts and loops are found once per canvas; a chain with added cards reads
+           them too. */
+        read: (() => {
+          const decks = new Map();
+          return (chain) => {
+            if (!globalThis.CrankChainSteps || !globalThis.CrankChainEngine || !found) return null;
+            const extra = chain.nodes.map((n) => n.id).filter((id) => !inDeck.has(id)).sort();
+            const key = extra.join(',');
+            if (!decks.has(key)) {
+              const rows = [...found.rows, ...extra.map(rowOf).filter(Boolean)];
+              const deckSteps = CrankChainSteps.prepare(rows, new Set(commanders));
+              decks.set(key, {rows, deck: deckSteps, loops: CrankChainSteps.loopsIn(deckSteps, CrankChainSteps.BUDGET)});
+            }
+            const d = decks.get(key);
+            return CrankChainSteps.read(chain, d.rows, {commanders, deck: d.deck, loops: d.loops});
+          };
+        })(),
+        /* OUT-1, OUT-4: the existing Add to group dialog; the entries carry no chain. */
+        save(ids, canvas) { groupDialog(ids.map(rowOf).filter(Boolean), canvas.label); },
+        download: (name, content, type) => C.download(name, content, type)
+      });
     }
     const lensSelect = () => {
       const deck = pickedDeck(); if (!deck || !globalThis.CrankLens) return '';
@@ -1377,6 +1514,7 @@
       const world = focused && !pool.some((c) => c.id === keepFocus) ? [focused, ...pool] : pool;
       if (world.length) mount(world, focused ? keepFocus : world[0].id);
       else { graph?.destroy(); graph = null; drawCardView(null, null); }
+      syncChains();
     }
 
     /* SCOPE QUERY CONTRACT: #discover?deck=<id>&gap=<token> | commander=<name> | card=<name>
@@ -1538,7 +1676,8 @@
       redrawTicks();
     }
     actions['graph-mode'] = (el) => {
-      gmode = el.dataset.mode; graph?.setMode(gmode); hidePop();
+      if (el.dataset.mode === 'chains' && !pickedDeck()) return;
+      gmode = el.dataset.mode; graph?.setMode(tapMode()); hidePop(); syncChains();
       for (const btn of document.querySelectorAll('[data-action=graph-mode]')) { const on = btn.dataset.mode === gmode; btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
       $('#cm-graph-mode-hint').textContent = modeHint(gmode);
       drawCardView(graph?.current(), null, true);
@@ -1573,19 +1712,23 @@
     actions['results-group'] = () => {
       const chosen = [...picked].map((id) => data.cards.find((c) => c.id === id)).filter(Boolean);
       if (!chosen.length) throw Error('Switch to Select and tap at least one card on the graph first.');
+      groupDialog(chosen, 'From the graph', () => { picked = new Set(); graph?.setSelected(picked); drawCardView(graph?.current(), null, true); });
+    };
+    function groupDialog(chosen, defaultName, done) {
+      if (!chosen.length) throw Error('There are no cards to add.');
       C.newGroupName(form(`Add ${chosen.length} card${chosen.length === 1 ? '' : 's'} to a group`,
-        `${s('Collection group', 'group', [['', 'Create a new group'], ...C.state.groups.map((g) => [g.id, g.name])], '')}${C.field('New group name', 'name', 'From the graph')}<div class="cm-full">${note('Planned entries only. Nothing here says you own a copy.')}<p class="cm-muted">${chosen.slice(0, 12).map((c) => e(c.name)).join(' · ')}${chosen.length > 12 ? ` · and ${chosen.length - 12} more` : ''}</p></div>`,
+        `${s('Collection group', 'group', [['', 'Create a new group'], ...C.state.groups.map((g) => [g.id, g.name])], '')}${C.field('New group name', 'name', defaultName)}<div class="cm-full">${note('Planned entries only. Nothing here says you own a copy.')}<p class="cm-muted">${chosen.slice(0, 12).map((c) => e(c.name)).join(' · ')}${chosen.length > 12 ? ` · and ${chosen.length - 12} more` : ''}</p></div>`,
         async (v) => {
           const cards = chosen.map((c) => C.catalog.exact(c.name)).filter(Boolean);
           if (cards.length !== chosen.length) throw Error('Some cards could not be matched to the catalog. Try Inspect card on them first.');
           const gid = v.group || 'group:' + C.uid();
           const commands = [];
-          if (!v.group) commands.push({type: 'createGroup', groupId: gid, name: v.name || 'From the graph'});
+          if (!v.group) commands.push({type: 'createGroup', groupId: gid, name: v.name || defaultName});
           commands.push({type: 'groupEntries', groupId: gid, cards, entries: cards.map((c) => ({cardId: c.id, quantity: 1}))});
           await C.commit({type: 'batch', commands, summary: `Added ${cards.length} card${cards.length === 1 ? '' : 's'} to a Collection group`}, {renderView: false});
-          picked = new Set(); graph?.setSelected(picked); drawCardView(graph?.current(), null, true);
+          if (done) done();
         }, 'Add to group'));
-    };
+    }
 
     /* SEND THE CARDS TO THE TABLE (plan §2.15; decided 15 September). Shelf mode needs a way to
        reach the catalog, and this is it: not a second search surface on the table, which would be
