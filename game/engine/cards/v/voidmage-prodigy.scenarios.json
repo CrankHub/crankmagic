@@ -424,6 +424,93 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Morph from untapped sources, two ways to tap for {U}: which is asked, and the one picked turns it face up",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Island",
+            "Volcanic Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Voidmage Prodigy"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Voidmage Prodigy",
+          "disguise": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "turnFaceUp": "Voidmage Prodigy",
+          "disguise": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Volcanic Island"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Voidmage Prodigy",
+            "power": 2,
+            "toughness": 1
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Volcanic Island",
+          "is": true
+        },
+        {
+          "seat": 0,
+          "tapped": "Island",
+          "is": false
+        }
+      ]
     }
   ]
 }
