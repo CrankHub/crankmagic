@@ -254,7 +254,9 @@ function convokeCost(state, player, action) {
   return {...paying, generic: paying.generic + x};
 }
 /* A cast's own question, or what it costs, weighed as the card is cast: as its Adventure, when it is cast as one (CR 715.3a). */
-/* And face down, when it is cast with disguise (CR 702.168b). */
+/* And face down, when it is cast with disguise (CR 702.168b) -- a cast alone: turning a face-down permanent face up for its
+   disguise or morph cost (`disguise` on that action too) casts nothing (CR 116.2b, 702.37e, 702.168d), and shown face down a
+   second time its own card, and the cost to pay, were hidden: a question with no answers (ROB-694). */
 /* And face up, a card exiled face down that is being played (CR 406.3a; withFaceUp) -- as an Adventure too, then. */
 /* And as its back face, a modal double-faced card cast so (CR 712.11a). */
 /* And transformed, a transforming double-faced card an effect casts so (CR 712.11a; withTransformed). */
@@ -263,7 +265,7 @@ const asCast = (state, action, fn) => withFaceUp(state, action?.objectId, () => 
   : action?.kind === "cast" && SPLIT_HALVES.includes(action?.half) ? withHalf(state, action.objectId, action.half, fn)
   : action?.kind === "cast" && action?.transformed === true ? withTransformed(state, action.objectId, fn)
   : action?.kind === "cast" && action?.face === "back" ? withBackFace(state, action.objectId, fn)
-  : action?.disguise === true ? withFaceDown(state, action.objectId, fn) : fn()));
+  : action?.kind === "cast" && action?.disguise === true ? withFaceDown(state, action.objectId, fn) : fn()));
 /* The ways the pool pays the rest once the creatures a convoke picked have paid their part (rules/mana.mjs,
    convokePayments): each untapped and the caster's, none twice -- refused otherwise, before anything is tapped, saying what
    to do instead. `cost` is the total cost, as the payment reckons it; the question reckons it as convokeCost does. */

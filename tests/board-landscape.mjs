@@ -157,8 +157,10 @@ const TABLE = "meadow0001";
 const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: [], blockers: [], rules: {},
   seats: sample.state.players.map((p) => ({seatId: p.playerId, name: p.name, kind: p.playerId === sample.seat ? "human" : "ai", you: p.playerId === sample.seat, occupied: true, ready: true}))};
 
-async function board({width = 1440, height = 900, reduced = true, keep = {}, draw = "engine"} = {}) {
+async function board({width = 1440, height = 900, reduced = true, keep = {}, draw = "engine", noGL = false} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: reduced ? "reduce" : "no-preference", serviceWorkers: "block"});
+  /* A browser with no WebGL at all: every canvas refuses a WebGL context, at every load. */
+  if (noGL) await context.addInitScript(() => {const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) {return /webgl/i.test(String(type)) ? null : get.call(this, type, ...rest);};});
   await context.addInitScript(([kept, draw]) => {
     if (sessionStorage.getItem("seeded")) return;   /* a reload keeps what the page itself kept */
     sessionStorage.setItem("seeded", "1");
@@ -182,7 +184,7 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
     if (opened) await page.reload(); else await page.goto(`${base}/index.html#table?id=${TABLE}`);
     opened = true;
     await page.locator("#cm-board .cm-stage-front .cm-bcard").first().waitFor({timeout: 30000});
-    await page.locator("[data-engine=babylon][data-renderer=webgl]").waitFor({timeout: 30000});
+    await page.locator(noGL ? "[data-renderer=fallback]" : "[data-engine=babylon][data-renderer=webgl]").waitFor({timeout: 30000});
     await page.evaluate(async () => {await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));});
     await page.evaluate(() => {for (const sel of ['[data-action="board-stage-rail"][aria-expanded="true"]', '[data-action="board-stage-side"][aria-expanded="true"]']) document.querySelector(sel)?.click();});
   };
@@ -574,6 +576,18 @@ const openSettings = async (page) => {
   await page.waitForFunction(() => CrankStage.diagnostics().still?.loaded, null, {timeout: 30000});
   ok((await b.diag()).parts.length === 0 && await page.locator(".cm-stage-region img.cm-stage-still").count() === 1, "Meadow again is its still again: one picture, and the table is gone");
   await placed("Meadow again");
+  eq(b.errors, [], "no script error on the way");
+  await b.context.close();
+}
+
+/* ------------------------------------------------------------------ 12: a browser with no WebGL at all */
+{
+  /* The landscape is the default for a device that kept nothing (3), and its still is for a browser that draws in software (9). A browser with no WebGL
+     can start no stage at all, so it gets no landscape: the room it had before, on the ground the fallback draws, never a bare land-colored stage. */
+  const b = await board({noGL: true, draw: null}), {page} = b;
+  eq(await page.evaluate(() => [CrankStage.landAvailable(), CrankStage.landDraw("meadow"), !!CrankStage.backgroundOf("").land, !!CrankStage.backgroundOf("meadow").land]), [false, null, false, false], "with no WebGL at all no landscape can be drawn, as the engine's picture or as a still, and the default background is a room");
+  eq(await page.evaluate(() => {const region = document.querySelector(".cm-stage-region"); return [document.querySelectorAll("[data-renderer=webgl], .cm-stage-canvas").length, region.hasAttribute("data-land"), region.hasAttribute("data-land-still"), region.querySelectorAll(".cm-stage-ground, .cm-stage-still, .cm-stage-haze").length];}), [0, false, false, 0], "so the stage that cannot start is not dressed as a landscape: no land, no still, no haze");
+  ok(await page.locator(".cm-stage-front .cm-bcard").count() > 0, "and the cards are there to read and press");
   eq(b.errors, [], "no script error on the way");
   await b.context.close();
 }
