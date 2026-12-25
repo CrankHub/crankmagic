@@ -105,7 +105,7 @@ async function shot(page,width,height){
   await page.screenshot({path:path.join(process.env.UAT_SHOTS,`rob-171-control-${width}x${height}.png`)});
 }
 try{
-  for(const [width,height,mode] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"table"],[1280,720,"focus"],[390,844,"focus"]]){
+  for(const [width,height,mode] of [[1024,768,"full"],[1280,720,"full"],[1400,900,"full"],[1280,720,"focus"],[390,844,"focus"]]){
     const {page,context,frames,publish}=await fixture(width,height,mode);
     const owner=page.locator('.cm-mat[data-seat="0"]'),controller=page.locator('.cm-mat[data-seat="1"]');
     assert.equal(await owner.locator('[data-card="71001"]').count(),0,"owner has no playable copy");

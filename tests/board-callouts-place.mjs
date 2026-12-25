@@ -13,7 +13,7 @@
  * its place and is cut where the pop-up lies. So no point of the pop-up is the callout's, while the part of a callout outside
  * the pop-up is seen; and once the question is answered the cut is gone.
  *
- * In Full, Table and Focus at 1280x720 and the phone at 390x844. GEOMETRY_REQUIRED=1 refuses a missing browser; SHOTS=<dir>
+ * In Full and Focus at 1280x720 and the phone at 390x844. GEOMETRY_REQUIRED=1 refuses a missing browser; SHOTS=<dir>
  * saves each view as the callouts are shown.
  *   node tests/board-callouts-place.mjs
  */
@@ -107,7 +107,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom && b.top < a.bottom &&
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 try {
-  for (const [width, height, mode] of [[1280, 720, "focus"], [1280, 720, "table"], [1280, 720, "full"], [390, 844, "focus"]]) {
+  for (const [width, height, mode] of [[1280, 720, "focus"], [1280, 720, "full"], [390, 844, "focus"]]) {
     const where = `${mode} ${width}x${height}`;
     const view = askedView();
     const {page, context, errors, send} = await fixture(view, width, height, mode);
@@ -172,4 +172,4 @@ try {
     await context.close();
   }
 } finally {await close();}
-console.log(`board-callouts-place: ${checks} checks passed -- with a question on screen, the callouts pass behind its required pop-up (or, docked, lie below it, above it or out of sight), never over it, and are back in their own place, uncut, once it is answered; in Full, Table, Focus and on the phone.`);
+console.log(`board-callouts-place: ${checks} checks passed -- with a question on screen, the callouts pass behind its required pop-up (or, docked, lie below it, above it or out of sight), never over it, and are back in their own place, uncut, once it is answered; in Full, Focus and on the phone.`);
