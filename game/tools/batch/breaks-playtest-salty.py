@@ -13,7 +13,7 @@ BREAKS = [
     ('received damage cannot provoke retaliation', M,
      'taken[opponent] = age(hits?.[seat]?.[opponent], turn, seats);', 'taken[opponent] = 0;'),
     ('normal ignores available lethal', P,
-     '(lethal ? W.lethal : 0)', '0'),
+     '(lethal ? KILL : 0)', '0'),
     ('damage event blames raw controller after a steal', 'game/engine/script/effects/resources.mjs',
      'source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},\n        target:',
      'source: source === null ? null : cardRef(state, source),\n        target:'),
