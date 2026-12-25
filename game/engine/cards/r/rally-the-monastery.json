@@ -1,0 +1,148 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Rally the Monastery",
+    "oracleId": "3f6101a5-3038-45b0-8302-b2e4127b9510",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "This spell costs {2} less to cast if you've cast another spell this turn.\nChoose one —\n• Create two 1/1 white Monk creature tokens with prowess.\n• Up to two target creatures you control each get +2/+2 until end of turn.\n• Destroy target creature with power 4 or greater.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "rule": "this-costs-less",
+      "affects": {
+        "self": true
+      },
+      "amount": {
+        "spellsCastThisTurn": "you",
+        "atMost": 1,
+        "times": 2
+      },
+      "text": "This spell costs {2} less to cast if you've cast another spell this turn."
+    },
+    {
+      "kind": "spell",
+      "text": "Choose one —\n• Create two 1/1 white Monk creature tokens with prowess.\n• Up to two target creatures you control each get +2/+2 until end of turn.\n• Destroy target creature with power 4 or greater.",
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Create two 1/1 white Monk creature tokens with prowess.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "createToken",
+                  "count": 2,
+                  "token": {
+                    "name": "Monk",
+                    "types": [
+                      "Creature"
+                    ],
+                    "subtypes": [
+                      "Monk"
+                    ],
+                    "colors": [
+                      "W"
+                    ],
+                    "power": 1,
+                    "toughness": 1,
+                    "keywords": [
+                      "Prowess"
+                    ],
+                    "abilities": [
+                      {
+                        "id": "prowess",
+                        "kind": "triggered",
+                        "text": "Prowess",
+                        "trigger": {
+                          "on": "GameEventSpellAbilityCast",
+                          "caster": "you",
+                          "filter": {
+                            "nonTypes": [
+                              "Creature"
+                            ]
+                          }
+                        },
+                        "effects": [
+                          {
+                            "effect": "pump",
+                            "targets": "self",
+                            "power": 1,
+                            "toughness": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "text": "Up to two target creatures you control each get +2/+2 until end of turn.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ],
+                  "controller": "you",
+                  "count": {
+                    "min": 0,
+                    "max": 2
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": {
+                    "target": 0
+                  },
+                  "power": 2,
+                  "toughness": 2
+                }
+              ]
+            },
+            {
+              "text": "Destroy target creature with power 4 or greater.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ],
+                  "power": {
+                    "min": 4
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "destroy",
+                  "targets": {
+                    "target": 0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

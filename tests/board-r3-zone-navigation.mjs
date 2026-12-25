@@ -1,4 +1,4 @@
-/* Crowded-board zone navigation: recorded projections, real browser input, in Table, Focus and 3D (the 3D HUD, flat in the first two). */
+/* Crowded-board zone navigation: recorded projections, real browser input, in Focus and 3D (the 3D HUD, flat in Focus). */
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
@@ -42,7 +42,7 @@ async function board(mode, {width = 1440, height = 900, failedArt = false} = {})
 
 try {
  // A crowded battlefield wraps whole cards; planeswalkers share the leading creature group.
- for(const mode of ['focus','table','full']) {
+ for(const mode of ['focus','full']) {
   const {page,context,show,acts}=await board(mode,{width:1440,height:900});
   ok(await page.locator('.cm-bcard-count').evaluateAll(els=>els.length>0&&els.filter(el=>el.getBoundingClientRect().width>0).every(el=>parseFloat(getComputedStyle(el).fontSize)>=10)),`${mode}: pile counts stay at least 10px on every mat`);
   const island=page.locator('.cm-bcard[data-card="469"]').first();
@@ -85,7 +85,7 @@ try {
 
   await context.close();
  }
- for (const [mode,width,height] of [['focus',1280,720],['table',1280,720],['full',1280,720]]) {
+ for (const [mode,width,height] of [['focus',1280,720],['full',1280,720]]) {
   const {page,context,errors,acts,show}=await board(mode,{width,height});
   /* identical lands join one physical stack (r4 C2), so a crowded lands zone needs lands that differ: each of these 60 Islands carries a different number of charge counters (the name stays one whose art loads) */
   const v=structuredClone(sample);v.revision+=100;
@@ -97,6 +97,18 @@ try {
   await land.waitFor({timeout:3000});
   ok(await land.evaluate(el=>el.scrollHeight>el.clientHeight+10),`${mode}/${width}: crowded lands overflow at normal size`);
   ok(await land.evaluate(el=>{const c=el.querySelector('[data-card]'),a=el.getBoundingClientRect(),b=c.getBoundingClientRect();return b.top>=a.top-1&&b.bottom<=a.bottom+1;}),`${mode}/${width}: first land is fully visible at rest`);
+  /* Every turned land whose slot is whole in view is whole in view at rest (ROB-674): cut under its type line, a card stands further past its slot when turned, so the row a
+     zone scrolls keeps that air above its first row and shows as much of the next row under the last one in sight. Flat views, to the pixel; 3D draws the row in perspective
+     (see the last tapped card, below). Focus is read at 1920x1080 as well, where a card is large enough for the turn to be more than the row's least peek. */
+  const turnedWhole=()=>land.evaluate(el=>{const a=el.getBoundingClientRect(),k=a.height/el.offsetHeight||1,cut=[];let seen=0;
+   for(const c of el.querySelectorAll('.is-tapped')){const b=c.getBoundingClientRect(),mid=(b.top+b.bottom)/2,h=c.offsetHeight*k;
+    if(mid-h/2<a.top-1||mid+h/2>a.bottom+1)continue;seen++;
+    if(b.top<a.top-1||b.bottom>a.bottom+1)cut.push([Math.round((a.top-b.top)*10)/10,Math.round((b.bottom-a.bottom)*10)/10]);}
+   return {seen,cut};});
+  if(mode!=='full'){
+   const t=await turnedWhole();ok(t.seen>0,`${mode}/${width}: a turned land's slot is whole in view at rest`);eq(t.cut,[],`${mode}/${width}: every turned land whose slot is in view is whole inside its zone at rest ([past the top, past the foot] in px)`);
+   if(mode==='focus'){await page.setViewportSize({width:1920,height:1080});await page.waitForTimeout(400);const big=await turnedWhole();ok(big.seen>0,`${mode}/1920: a turned land's slot is whole in view at rest`);eq(big.cut,[],`${mode}/1920: every turned land whose slot is in view is whole inside its zone at rest ([past the top, past the foot] in px)`);await page.setViewportSize({width,height});await page.waitForTimeout(400);}
+  }
   const before=acts().length;
   const handBefore=await page.locator(width<800?'.cm-phone-pill':'.cm-stage-hand,.cm-board-main>.cm-board-hand,#cm-board>.cm-board-hand').first().boundingBox();
   await land.focus();await page.keyboard.press('Home');
@@ -112,7 +124,7 @@ try {
   const pos=await land.evaluate(el=>el.scrollTop);await show({...v,revision:v.revision+1});
   ok(Math.abs(await land.evaluate(el=>el.scrollTop)-pos)<2,'incoming revision preserves the zone position');
   if(width>800){
-   for(const target of [mode==='table'?'focus':'table',mode]){await page.locator('[data-action=board-camera]').click();await page.locator(`[data-action=board-view][data-view="${target}"]`).click();await page.waitForTimeout(100);}
+   for(const target of [mode==='focus'?'full':'focus',mode]){await page.locator('[data-action=board-camera]').click();await page.locator(`[data-action=board-view][data-view="${target}"]`).click();await page.waitForTimeout(100);}
    ok(Math.abs(await land.evaluate(el=>el.scrollTop)-pos)<2,'returning to a view restores its own zone position');
   }
   /* The last card is a tapped one. Flat views: its whole rotated outline is inside the zone (1px). 3D draws the table in perspective and the lands zone
@@ -144,7 +156,10 @@ try {
    const target=page.locator(`[data-card-section="${key}"] [data-card]`).last();
    await target.focus();
    ok(await target.evaluate(el=>{const z=el.closest('[data-zone-scroll]'),a=z.getBoundingClientRect(),b=el.getBoundingClientRect();return b.bottom>a.top&&b.top<a.bottom&&b.right>a.left&&b.left<a.right;}),`${mode}/${width}: last land remains reachable at ${endpoint}`);
-   eq(await target.locator('img').evaluate(el=>getComputedStyle(el).objectFit),'contain','the complete card image is fitted without cropping');
+   /* A battlefield card ends under its type line since ROB-674: its picture fills the card's width from the top edge and is cut there, never squeezed to fit (it was fitted whole, "contain", while the card was whole). */
+   eq(await target.locator('img').evaluate(el=>{const s=getComputedStyle(el);return [s.objectFit,s.objectPosition.replace(/ 0(px|%)$/,' top')];}),['cover','50% top'],'the card image fills the card from its top edge and is cut under the type line, not squeezed');
+   /* ...and a whole card, a pile's top card here, still has its whole image fitted, as every card's was. */
+   eq(await page.locator('.cm-board-pile .cm-bcard img').first().evaluate(el=>getComputedStyle(el).objectFit),'contain','the complete image of a whole card is fitted without cropping');
   }
   eq(acts().length,before,'sizing and keyboard inspection never act');
   await context.close();
@@ -160,7 +175,10 @@ try {
  await phone.context.close();
  const failed=await board('focus',{failedArt:true});
  const fallback=failed.page.locator('.cm-bcard[data-card="469"]').first();
- await fallback.locator('img').waitFor({state:'detached'});
+ /* A picture that does not come stays hidden while it is asked for again (ROB-670: about three minutes, at each address it has), never a
+    broken-image icon; the card's own name shows meanwhile. */
+ await failed.page.waitForFunction(()=>{const img=document.querySelector('.cm-bcard[data-card="469"] img');return !!img&&Number(img.dataset.pictureTries||0)>=1&&getComputedStyle(img).visibility==='hidden';});
+ eq(await fallback.locator('img').getAttribute('data-card-loaded'),null,'failed artwork is never marked loaded');
  eq(await fallback.locator('.cm-bcard-name').evaluate(el=>getComputedStyle(el).visibility),'visible','failed artwork retains a visible fallback name');
  eq(await fallback.locator('.cm-bcard-name').innerText(),'Island','failed artwork names the actual card');
  ok((await fallback.getAttribute('aria-label')).includes('Island'),'failed artwork preserves the accessible name too');

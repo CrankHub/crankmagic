@@ -228,4 +228,13 @@ const BOLT = {
   ok(!validateScript(counter("hand")).valid, "and nowhere else: a word the engine does not read is refused");
 }
 
+/* "Counter all abilities" (Summary Dismissal; ROB-636): what counterSpell counters untargeted is a selector of the stack's
+   abilities. A permanent is nothing on the stack to counter (CR 701.6a), and the engine reads no other selector there. */
+{
+  const all = (what) => ({...BOLT, oracleText: "Counter all abilities.", abilities: [{kind: "spell", text: "Counter all abilities.", targets: [],
+    effects: [{effect: "counterSpell", selector: {what}}]}]});
+  ok(validateScript(all("ability")).valid, "counterSpell's selector: every ability on the stack");
+  ok(!validateScript(all("permanent")).valid && !validateScript(all("spell")).valid, "and nothing else: a selector the effect does not read is refused");
+}
+
 console.log(`engine-schema: ${checks} checks passed — every effect names a declared primitive, every ability carries its oracle sentence, each kind is held to what its engine module needs, and all the errors come back at once.`);

@@ -22,6 +22,8 @@
  *   ws   {type:"yield", on}   Yield turn on, or Stop yielding -> every seat's view; refused as `prefer` is
  *   ws   {type:"cancel", choiceId}  the seat's pending question canceled (room.mjs, cancel) -> every seat's view; refused
  *                             (422, what to do instead; 409, no longer open) with the sender's view, `of: "cancel"`
+ *   ws   {type:"step-back", choiceId}  the seat's own Next step taken back (room.mjs, stepBack) -> every seat's view;
+ *                             refused as cancel is, `of: "step-back"`
  *   ws   {type:"check", choiceId, indices}  a draft checked, nothing changed -> {type:"checked", ok, open, reasons}
  *                             to the sender alone
  */
@@ -88,8 +90,16 @@ const MATCH_KEY = "room-match";
    house pilot could pay from a pool more than one way (X8b, 2026-10-06), seed 4 became a 75-turn game whose late board
    (The Scarab God, Teysa Karlov, a dozen attackers) costs 300-900 ms a step, and its longest slice took 9.0 s at 250 and
    6.7 s at 100 -- about 17 s on the slowest machine measured, which runs these games about 2.6 times slower
-   (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner. */
-export const SLICE_STEPS = 100;
+   (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner.
+   100 until 2026-12-24, 50 since (ROB-692): the players see nothing until a slice is over, so its length is the board's
+   longest silence while the AI seats play. A slice also ends as an AI seat's turn begins (room.mjs, drive). Each slice costs
+   a save, so shorter is not free: over one game's late turns (Personal-HP, side by side) the AI seats' turns took 2.6 s in
+   slices of 50, 4.1 s in slices of 25 and 3.5 s in the old 100. */
+export const SLICE_STEPS = 50;
+/* A PERSON LEAVING OR ENDING THE GAME WHILE THE AI SEATS PLAY ON waits for them, this many slices at most, before the room
+   refuses (room.mjs, notWhileContinuing). With one long slice the request waited behind it and was mostly taken; with short
+   ones it lands between two of them, and would mostly be refused. */
+export const LEAVE_WAITS = 4;
 /* A SLICE THAT FAILED (ROB-575, Rob 2026-12-03: "I often get kicked out of game and told it was a cloud problem"). The AI
    seats' play is deterministic, so a slice that failed fails again where it failed, from the same save -- and an alarm that
    throws is retried by the platform six times and then never again, the AI seats stopped for good with nobody told. So the
@@ -219,6 +229,14 @@ export class GameRoom {
       this.broadcast(w);
       return this.schedule();
     }
+    /* Go back a step (Rob, 2026-12-16; room.mjs, stepBack): the seat's own Next step taken back while nothing has happened
+       since. The game moves back, so every seat's view goes out, as after an act. */
+    if (frame && frame.type === "step-back") {
+      try {await room.stepBack(seatId, {choiceId: typeof frame.choiceId === "string" ? frame.choiceId : undefined});}
+      catch (error) {if (!(error instanceof RoomError)) throw error; return send({type: "refused", of: "step-back", status: error.status, error: error.message, view: room.view(seatId)});}
+      this.broadcast(w);
+      return this.schedule();
+    }
     /* A draft of the seat's answer checked before Confirm (Linear ROB-75; room.mjs, check): to the sender alone, and
        nothing changes, so nothing is broadcast. */
     if (frame && frame.type === "check") {
@@ -287,6 +305,8 @@ export class GameRoom {
  *        decision 2): kept with the table, handed over in that game's record (game/room/table.mjs, reportCard)
  *   GET  /table/record?match=<matchId>  a finished game's record (M8b): the whole game on a playtest table, your
  *        own seat's elsewhere. A table is a playtest table when the Worker's PLAYTEST_TABLES is "on" as it is made.
+ *   GET  /table/export?match=<matchId>  a finished game, whole, for CrankMagic's owner alone (ROB-668; the Worker's
+ *        /api/admin/games asks, cloud/game-export.mjs; game/room/table.mjs, exportGame)
  *   GET  /table/brief    the Coach's brief for your seat (X13), asked for by the Worker's AI door alone
  *   GET  /connect (websocket), once the game is on: the seat this address holds
  *   GET  /connect?watch=1  a spectator (lounge-contract §4): the public view alone, no action taken
@@ -310,6 +330,7 @@ export class GameTable extends GameRoom {
       watching: () => this.watchers()});
     this.registry = new Registry(ctx.storage);
     this.reportedAt = 0; this.resultsRetryAt = 0;
+    this.leaveWaits = options.leaveWaits ?? LEAVE_WAITS;
   }
 
   async load() {
@@ -402,7 +423,7 @@ export class GameTable extends GameRoom {
       if (route === "POST /table/request-join") return reply(201, {request: await t.lounge.requestJoin(who, now)});
       if (route === "POST /table/request") return reply(200, {table: await t.lounge.request(who, await body(), now)});
       if (route === "POST /table/quit") {
-        const room = await this.load(); const view = await t.lounge.quit(who, now);
+        const room = await this.waitForAi(w); const view = await t.lounge.quit(who, now);
         await this.schedule(); await this.share(room, w); this.announce({type: "quit", by: view.quit?.by ?? null});
         return reply(200, {table: view});
       }
@@ -413,6 +434,9 @@ export class GameTable extends GameRoom {
         return reply(201, {message});
       }
       if (route === "GET /table/record") return reply(200, {record: await t.record(email, url.searchParams.get("match") || undefined)});
+      /* The owner's export of a finished game (ROB-668): asked for only by the Worker's /api/admin/games (cloud/game-export.mjs);
+         the front door (cloud/tables.mjs) forwards no such path, and the table checks the owner itself. */
+      if (route === "GET /table/export") return reply(200, {game: await t.exportGame(url.searchParams.get("match") || "", {admin: who.admin})});
       /* The Coach's brief for this person's seat (game/room/coach-brief.mjs). Only the Worker's AI door asks for it: the
          front door (cloud/tables.mjs) forwards no such path. */
       /* `?hand=0`: the person has set the Coach to see their board only (AI-6). */
@@ -428,8 +452,8 @@ export class GameTable extends GameRoom {
       if (route === "POST /table/rules") return reply(200, {table: await t.rules(email, await body(), now)});
       if (route === "POST /table/start") {await t.start(email, now); await this.schedule(); return reply(200, {table: await t.view(email)});}
       if (route === "POST /table/cancel") {const view = await t.cancel(email, now); await this.schedule(); return reply(200, {table: view});}
-      if (route === "POST /table/end") {const room = await this.load(); const view = await t.endGame(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
-      if (route === "POST /table/concede") {const room = await this.load(); const view = await t.concede(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
+      if (route === "POST /table/end") {const room = await this.waitForAi(w); const view = await t.endGame(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
+      if (route === "POST /table/concede") {const room = await this.waitForAi(w); const view = await t.concede(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
       /* Play again: the answer may start the next game's countdown, or settle the table; the alarm follows either. */
       if (route === "POST /table/rematch") {const view = await t.rematch(email, (await body()).accept, now); await this.schedule(); return reply(200, {table: view});}
       if (route === "GET /connect") {
@@ -537,6 +561,19 @@ export class GameTable extends GameRoom {
       await this.ctx.storage.delete(FAILURES_KEY);
       this.table.forgetRoom({steps: this.slice});
       return await this.load();
+    }
+    return room;
+  }
+
+  /** The AI seats played on for a person who is leaving or ending the game (LEAVE_WAITS), each slice shown as the alarm's
+      is. A slice that fails is caught and waits, as ever (playOn), and the room then refuses. */
+  async waitForAi(w) {
+    let room = await this.load();
+    for (let n = 0; n < this.leaveWaits && room?.continuing; n += 1) {
+      await this.playOn();
+      room = await this.load();
+      if (room) this.broadcast(w);
+      if (await this.ctx.storage.get(FAILURES_KEY)) break;
     }
     return room;
   }

@@ -1,0 +1,94 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Stormshriek Feral // Flush Out",
+    "oracleId": "e24916ff-7566-4f27-8e31-732311a4a88c",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dragon"
+    ],
+    "manaCost": "{4}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": 3,
+    "toughness": 3
+  },
+  "oracleText": "Flying, haste\n{1}{R}: This creature gets +1/+0 until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "keyword",
+      "text": "haste",
+      "keyword": "haste"
+    },
+    {
+      "kind": "activated",
+      "text": "{1}{R}: This creature gets +1/+0 until end of turn.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{1}{R}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": "self",
+          "power": 1,
+          "toughness": 0
+        }
+      ]
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Flush Out",
+      "types": [
+        "Sorcery"
+      ],
+      "subtypes": [
+        "Omen"
+      ],
+      "manaCost": "{1}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Discard a card. If you do, draw two cards. (Then shuffle this card into its owner's library.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "Discard a card. If you do, draw two cards.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "discard",
+            "count": 1,
+            "remember": true
+          },
+          {
+            "effect": "draw",
+            "count": 2,
+            "condition": {
+              "about": "remembered",
+              "is": {}
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

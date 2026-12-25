@@ -49,7 +49,7 @@ function offer({withStack = true, withCounter = true} = {}) {
 }
 
 try {
-  for (const mode of ["focus", "full", "table"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();

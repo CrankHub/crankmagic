@@ -1,0 +1,53 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Rapid Rescue",
+    "oracleId": "de1ad369-5aa3-4c54-8fb1-30b7f1d4d542",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Mill two cards. You may put a permanent card from among the milled cards into your hand. You gain 2 life. (To mill two cards, put the top two cards of your library into your graveyard.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Mill two cards. You may put a permanent card from among the milled cards into your hand. You gain 2 life. (To mill two cards, put the top two cards of your library into your graveyard.)",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 2,
+          "remember": true
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "graveyard",
+          "among": "remembered",
+          "selector": {
+            "nonTypes": [
+              "Instant",
+              "Sorcery"
+            ]
+          },
+          "upTo": true,
+          "to": "hand"
+        },
+        {
+          "effect": "gainLife",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

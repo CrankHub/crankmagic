@@ -1,0 +1,118 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Purging Stormbrood // Absorb Essence",
+    "oracleId": "5e8086d5-ea48-4555-b65a-a33d08ba4afd",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dragon"
+    ],
+    "manaCost": "{4}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B",
+      "W"
+    ],
+    "power": 4,
+    "toughness": 4
+  },
+  "oracleText": "Flying\nWard—Pay 2 life.\nWhen this creature enters, remove all counters from up to one target creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "keyword",
+      "text": "Ward—Pay 2 life.",
+      "keyword": "ward",
+      "cost": [
+        {
+          "atom": "payLife",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, remove all counters from up to one target creature.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "removeCounter",
+          "targets": {
+            "target": 0
+          },
+          "counter": "all"
+        }
+      ]
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Absorb Essence",
+      "types": [
+        "Instant"
+      ],
+      "subtypes": [
+        "Omen"
+      ],
+      "manaCost": "{1}{W}",
+      "colors": [
+        "W"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Target creature gets +2/+2 and gains lifelink and hexproof until end of turn. (Then shuffle this card into its owner's library.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "Target creature gets +2/+2 and gains lifelink and hexproof until end of turn.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "pump",
+            "targets": {
+              "target": 0
+            },
+            "power": 2,
+            "toughness": 2,
+            "keywords": [
+              "Lifelink",
+              "Hexproof"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

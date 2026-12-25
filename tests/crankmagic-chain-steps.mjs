@@ -146,9 +146,16 @@ for (const [id, d] of decks) for (const p of d.loops.found) ok(!p.some((x) => x.
 /* NOT IN THE ENGINE YET: named, never placed. */
 { const r = readOf("D7", "Draw payoff · ");
   for (const n of ["Sphinx's Revelation", "Thought Reflection"]) ok(!r.unscripted.includes(n) && E.known.has(E.fold(n)), `D7: ${n} is in the engine since the ROB-629 load, and no longer named as missing`);
-  const missing = [...decks].flatMap(([id, d]) => [...d.reads.values()].filter((x) => x.unscripted.includes("Dr. Beverly Crusher")).map(() => id));
-  ok(missing.includes("D1") && missing.includes("D7"), "D1 and D7: Dr. Beverly Crusher is named as not in the engine yet");
-  ok(!E.known.has(E.fold("Dr. Beverly Crusher")), "and the engine has no script for it"); }
+  /* Dr. Beverly Crusher was the last real example, and the engine scripts it now: no chain of
+     these decks names a card as missing. So the path is proved on a copy of D7 in which that
+     card is marked unscripted: it is named, and never placed as a step. */
+  ok(E.known.has(E.fold("Dr. Beverly Crusher")), "Dr. Beverly Crusher is in the engine now");
+  eq([...decks].flatMap(([id, d]) => [...d.reads.values()].flatMap((x) => x.unscripted.map((n) => `${id}: ${n}`))), [], "and no chain of these decks names a card as not in the engine");
+  const d7 = decks.get("D7"), crusher = "Dr. Beverly Crusher";
+  const bare = {...d7.deck, cards: d7.deck.cards.map((c) => (c.name === crusher ? {...c, scripted: false} : c))};
+  const named = d7.chains.map((c) => ST.read(c, d7.rows, {commanders: d7.commanders, deck: bare, loops: d7.loops})).filter((x) => x.unscripted.includes(crusher));
+  ok(named.length > 0, "D7, with Dr. Beverly Crusher marked unscripted: a chain names it as not in the engine yet");
+  ok(named.every((x) => !(x.steps || []).some((s) => s.name === crusher)), "and never places it as a step"); }
 
 /* THE HTML (stepsHtml), as the canvas draws it. */
 { const d = decks.get("D6");

@@ -22,30 +22,25 @@ for (const width of [1024, 1280, 1400]) for (const tilt of [0, 40, 60]) for (con
     assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= width && r.y + r.height <= 550, "interactive mats fit at every camera endpoint");
   }
 }
-/* The flat stage (Table and Focus): Rob, 2026-10-28, "each mat had a specific aspect ratio" -- every Table board the same 16:9, inside the stage and clear of the drawers' gutters. */
+/* The flat stage is Focus (the Table view's grid went with ROB-673, and with it its 16:9 boards side by side and "yours 12 percent larger"): Rob, 2026-10-28, "each mat had a
+   specific aspect ratio" -- the board looked at 16:9, the others behind it, inside the stage and clear of the drawers' gutters. */
 for (const [w, h] of [[1280, 720], [1440, 900], [1863, 902]]) for (const seats of [1, 2, 3, 4]) {
-  const opts = {mode: "table", seats, reserve: 200, top: 76, gapX: 8, gapY: 8, padL: 204, capB: 190, inL: 310, inR: 380, labelH: 24, youArea: {1: "a", 2: "b", 3: "c", 4: "d"}[seats], youScale: 1.12};
-  const g = scope.CrankStage.flatGeometry(w, h, opts), areas = {1: ["a"], 2: ["a", "b"], 3: ["a", "b", "c"], 4: ["a", "b", "c", "d"]}[seats];
-  const rects = areas.map(area => g.rect(area)), mine = rects[areas.indexOf(opts.youArea)], rest = rects.filter(r => r !== mine);
-  for (const r of rest) assert.ok(Math.abs(r.width - rest[0].width) <= 1, "the others' boards are the same size");
-  if (seats > 1) assert.ok(Math.abs(mine.width / rest[0].width - 1.12) < .02, `yours is 12 percent larger (${mine.width} against ${rest[0].width})`);
-  for (const r of rects) {
-    assert.ok(Math.abs(r.width * 9 / 16 - r.height) <= 1.5, `a Table board is 16:9 (${r.width}x${r.height} at ${w}x${h}, ${seats} seats)`);
-    assert.ok(r.x >= opts.inL && r.x + r.width <= w - opts.inR + 1, "a Table board lies between the drawers' gutters");
-    assert.ok(r.y >= 0 && r.y + r.height <= h - opts.reserve + 1, "a Table board lies above the hand's tray");
-    assert.ok(r.y + r.height <= h, "a Table board is inside the window: the game fits it, whatever its size");
-  }
-  for (const [i, a] of rects.entries()) for (const b of rects.slice(i + 1)) assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, "Table boards do not overlap");
-  const open = scope.CrankStage.flatGeometry(w, h, opts), again = scope.CrankStage.flatGeometry(w, h, {...opts});
-  assert.deepEqual(JSON.parse(JSON.stringify(open.rect("a"))), JSON.parse(JSON.stringify(again.rect("a"))), "the same inputs lay the boards the same");
-  const zoomed = scope.CrankStage.flatGeometry(w, h, {...opts, zoom: 150, pan: {x: 40, y: 0}});
-  assert.ok(Math.abs(zoomed.slot("a").matrix[0] - 1.5) < 1e-9, "the 3D view's zoom scales a flat board by one matrix");
-  const focus = scope.CrankStage.flatGeometry(w, h, {...opts, mode: "focus"});
-  assert.ok(Math.abs(focus.front.width * 9 / 16 - focus.front.height) <= 1, "the board looked at in Focus is 16:9");
+  const opts = {seats, reserve: 200, top: 76, padL: 204, capB: 190, inL: 310, inR: 380, labelH: 24};
+  const focus = scope.CrankStage.flatGeometry(w, h, opts), again = scope.CrankStage.flatGeometry(w, h, {...opts});
+  assert.equal(focus.focus, true, "the flat stage lays Focus, and nothing else");
+  assert.ok(!("grid" in focus) && !("slot" in focus) && !("rect" in focus), "nothing of the grid is returned: no grid, no slot, no rect by area");
+  assert.ok(Math.abs(focus.front.width * 9 / 16 - focus.front.height) <= 1, `the board looked at in Focus is 16:9 (${focus.front.width}x${focus.front.height} at ${w}x${h}, ${seats} seats)`);
   assert.ok(focus.front.x >= opts.inL && focus.front.x + focus.front.width <= w - opts.inR + 1 && focus.front.y + focus.front.height <= h - opts.reserve + 1, "Focus's board lies between the gutters and above the hand");
+  assert.ok(focus.front.y >= 0 && focus.front.y + focus.front.height <= h, "Focus's board is inside the window: the game fits it, whatever its size");
+  assert.equal(focus.rear.length, seats - 1, "one board behind for every other seat");
   for (const r of focus.rear) assert.ok(r.x >= opts.inL && r.x + r.width <= w - opts.inR + 1 && r.y + r.height <= focus.front.y + 1, "the others in Focus lie between the gutters and behind the board looked at");
+  for (const r of focus.rear) assert.ok(Math.abs(r.width - focus.rear[0].width) <= 1 && Math.abs(r.height - focus.rear[0].height) <= 1, "the others' boards are the same size");
+  for (const [i, a] of focus.rear.entries()) for (const b of focus.rear.slice(i + 1)) assert.ok(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1, "the others' boards do not overlap");
+  assert.deepEqual(JSON.parse(JSON.stringify([focus.front, focus.rear])), JSON.parse(JSON.stringify([again.front, again.rear])), "the same inputs lay the boards the same");
+  const zoomed = scope.CrankStage.flatGeometry(w, h, {...opts, zoom: 150, pan: {x: 40, y: 0}});
+  assert.ok(Math.abs(zoomed.front.matrix[0] - 1.5) < 1e-9, "the 3D view's zoom scales a flat board by one matrix");
 }
-console.log("table-tabletop: flat Table and Focus geometry passed");
+console.log("table-tabletop: flat Focus geometry passed");
 assert.deepEqual(Array.from(scope.CrankStage.carousel(9,8)),[8,0,1,2,3,4,5]);
 assert.deepEqual(Array.from(scope.CrankStage.carousel(9,-1)),[8,0,1,2,3,4,5]);
 assert.equal(scope.CrankStage.carousel(0).length,0);
@@ -78,8 +73,20 @@ if(process.env.TABLETOP_PURE_ONLY==='1')process.exit(0);
 
 // The browser proof runs against the same cloud board, on isolated recorded room views.
 import {spawn} from "node:child_process";
-import {openBrowser} from "./uat/browser-runner.mjs";
+import {createHash} from "node:crypto";
+import {openBrowser, firstRoom} from "./uat/browser-runner.mjs";
 const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETRY_REQUIRED"});
+/* ROB-682: with no background kept 3D opens on the landscape, which has no table and draws no mat pictures. This suite
+   is about the tabletop (the table's mesh, the mats on it), so every page it opens keeps a room first, as a person who
+   chose one has; a background the suite sets afterwards stands. */
+{
+  const newPage = browser.newPage.bind(browser), room = firstRoom();
+  browser.newPage = async (options) => {
+    const page = await newPage(options);
+    await page.addInitScript((id) => {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (localStorage.getItem("cm-stage-background") === null) localStorage.setItem("cm-stage-background", id);}}, room);
+    return page;
+  };
+}
 const server = spawn(process.execPath, ["tools/play-tabletop-preview.mjs"], {env:{...process.env,PREVIEW_PORT:"0",PREVIEW_HAND_SIZE:"24"}, stdio:["ignore","pipe","pipe"]});
 try {
   const address = await Promise.race([
@@ -403,7 +410,7 @@ try {
   assert.equal(await page.locator('.cm-stage-fan').getAttribute('aria-label'),'Your hand');
   assert.equal(await page.evaluate(()=>globalThis.__canvas===document.querySelector('.cm-stage-canvas')),true,"the same graphics context survives redraw and rotation");
   await page.getByRole('button',{name:'Camera',exact:false}).click();
-  assert.equal(await page.getByRole('slider',{name:'Table tilt',exact:true}).inputValue(),'40');
+  assert.equal(await page.getByRole('slider',{name:'Table tilt',exact:true}).inputValue(),'52');
   for(const name of ['Table tilt','Table zoom','Tabletop card size']) {
     const slider=page.getByRole('slider',{name,exact:true}), box=await slider.boundingBox();
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
@@ -509,7 +516,7 @@ try {
   assert.equal(await page.locator('[data-action="board-also"]').count(),0,'the fixed Actions module suppresses the optional-actions popup');
   assert.equal(await page.locator('.cm-stage-rail [data-action="board-rotate"], .cm-stage-rail [data-action="board-view"]').count(),0,'legacy seat and view buttons are removed from the drawer');
   if(!await page.locator('.cm-stage-camera [data-action=board-view]').count()) await page.locator('[data-action=board-camera]').click();
-  assert.deepEqual(await page.locator('.cm-stage-camera [data-action=board-view]').evaluateAll(es=>es.map(e=>e.dataset.view)),['table','focus','full']);
+  assert.deepEqual(await page.locator('.cm-stage-camera [data-action=board-view]').evaluateAll(es=>es.map(e=>e.dataset.view)),['focus','full'],'Camera\'s View group is Focus and 3D');
   await page.locator('.cm-stage-camera [data-view=full]').click();
   await page.getByRole('button',{name:'Open AI Coach',exact:true}).click();
   await page.locator('.cm-stage-rail #cm-board-coach .cm-coach-input').fill('Keep this draft while moving modules');
@@ -529,11 +536,23 @@ try {
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   assert.equal(await page.locator('.cm-stage-rail .cm-stage-module[data-module="actions"]').count(),1,'one actual Actions module stays available when optional modules are hidden');
   console.log('table-tabletop: owner layouts, native module moves, private backs and six camera endpoints/reload/card planes passed');
+  /* The ground is compared once the table wears its painted skins (ROB-684). They are painted off the page and put on after
+     the table stands, later still while this suite's own steps keep holding the painter (crankmagic-stage-tables.js, hold),
+     and the stage draws again as each arrives. On Personal-HP the last of them landed between the two pictures, about 1.6
+     seconds after the drawer modules were saved: a table going from plain to painted, with the backdrop already paused. */
+  await page.waitForFunction(()=>CrankStage.diagnostics().graphics?.painted===true,null,{timeout:90000});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForTimeout(300);
-  const still = await page.locator('canvas.cm-stage-canvas').screenshot();
+  const ground = page.locator('canvas.cm-stage-canvas'), still = await ground.screenshot();
   await page.waitForTimeout(200);
-  assert.deepEqual(await page.locator('canvas.cm-stage-canvas').screenshot(),still,'enabling reduced motion leaves the ground static');
+  const later = await ground.screenshot();
+  /* The same comparison, every byte, said in a line: assert.deepEqual on two PNGs that differ has Node diff the buffers
+     byte by byte, which took 23 GB here and ended in "RangeError: Array buffer allocation failed" instead of the message. */
+  if(!still.equals(later)) {
+    const digest = png => `${createHash('sha256').update(png).digest('hex').slice(0,12)} (${png.length} bytes)`;
+    const state = await page.evaluate(()=>{const v=document.querySelector('.cm-stage-environment video');return {backdrop:v?(v.paused?'paused':'playing'):'none',painted:CrankStage.diagnostics().graphics?.painted,reduced:CrankMotion.reduced()};});
+    assert.fail(`enabling reduced motion leaves the ground static: two pictures of the canvas 200 ms apart differ, ${digest(still)} then ${digest(later)}; ${JSON.stringify(state)}`);
+  }
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>document.querySelector('#cm-board')?.dataset.phone);
   assert.equal(await page.locator('canvas.cm-stage-canvas').count(),0,"phone uses the existing DOM board");

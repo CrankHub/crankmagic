@@ -51,9 +51,9 @@
  */
 
 import {conditionHolds, hasMostLife} from "../script/condition.mjs";
-import {pushAbility, becameTarget, crimeCommitted} from "./stack.mjs";
+import {pushAbility, becameTarget, crimeCommitted, dilemmaFaced} from "./stack.mjs";
 import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
-import {playerStatics, ruleChanged} from "./statics.mjs";
+import {playerStatics} from "./statics.mjs";
 import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
 import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf, deriving} from "./layers.mjs";
 import {chosenFor, CHOSEN_COLOR_LETTER} from "../script/chosen.mjs";
@@ -67,6 +67,7 @@ import {targetChoices, targetName, isHostile, isChoosing, targetCandidates, coun
    from your graveyard to your hand" (Squee, Goblin Nabob; `zone: "graveyard"`) moves its card out of
    the graveyard, so it functions there and only there (CR 113.6b, 113.6m). */
 import {isRingBearer} from "../keywords/ring.mjs";
+import {SPEED_MAX} from "../keywords/designations.mjs";
 /* A total divided among a trigger's targets as it is put on the stack (Dragonlord Atarka; ROB-598, CR 603.3d, 601.2d). */
 import {divisionAmong, divisionKept, divisionSpecs, divisionWords, divisionQuestion, divisionWrong} from "./division.mjs";
 import {amountOf} from "../script/amount.mjs";
@@ -220,6 +221,11 @@ function subjects(state, event, condition, sourceId, controller) {
   if (condition.on === "GameEventCrimeCommitted") {
     const criminal = fields.player?.playerId;
     return whoseIs(condition.criminal ?? "you", criminal, controller) ? [{player: criminal}] : [];
+  }
+  /* "Whenever you face a dilemma" (Melkotian Adjudicator; ROB-636, CR 700.2a): who chose the modes (rules/stack.mjs). */
+  if (condition.on === "GameEventDilemmaFaced") {
+    const chooser = fields.player?.playerId;
+    return whoseIs(condition.chooser ?? "you", chooser, controller) ? [{player: chooser}] : [];
   }
   /* "Whenever a spell or ability you control counters a spell" (Baral, Chief of Compliance; CR 701.6a, 603.2): a spell --
      not an ability (CR 701.6b) -- countered by an effect of one `by` controls: only a counter names who countered it
@@ -412,6 +418,10 @@ function subjects(state, event, condition, sourceId, controller) {
   /* "When this creature becomes monstrous" (CR 701.37b): this permanent given that designation (effects/attributes.mjs). */
   /* "When you exert it" (Glorybringer; CR 701.43a): this permanent, exerted -- about it and the player who exerted it. */
   if (condition.on === "GameEventCardExerted") return fields.card?.cardId === sourceId ? [{card: sourceId, player: fields.player?.playerId}] : [];
+  /* "Whenever this creature becomes saddled for the first time each turn" (Stubborn Burrowfiend; CR 702.171b): this Mount made
+     saddled -- with `firstTime`, the first time this turn (the event's `time`, effects/permanents.mjs). */
+  if (condition.on === "GameEventCardSaddled")
+    return fields.card?.cardId === sourceId && (condition.firstTime !== true || fields.time === 1) ? [{card: sourceId}] : [];
   /* "Whenever this Equipment becomes unattached from a permanent" (Grafted Exoskeleton; CR 701.3d): this one moved off what it
      was attached to (`from`), about that permanent -- "sacrifice that permanent". Its own departure is read below, looking back. */
   if (condition.on === "GameEventCardAttachment" && condition.unattached)
@@ -499,6 +509,9 @@ function subjects(state, event, condition, sourceId, controller) {
     const id = fields.card?.cardId;
     /* "Whenever a permanent becomes untapped" (Mesmeric Orb; CR 701.26b): `untapped`, the untap events -- the untap step, an
        untap effect, a {Q} or untap cost (effects/resources.mjs untapOne, rules/actions.mjs). */
+    /* "Whenever this creature saddles a Mount or crews a Vehicle" (Canyon Vaulter; ROB-636, CR 702.122d, 702.171c): tapped to pay
+       a crew or saddle cost (rules/actions.mjs, `crewing`) -- about that Mount or Vehicle. */
+    if (condition.crews === true) return fields.crewing?.cardId !== undefined && fits(state, id, condition, sourceId, controller) ? [{card: fields.crewing.cardId}] : [];
     return fields.tapped === (condition.untapped !== true) && fits(state, id, condition, sourceId, controller) ? [{card: id}] : [];
   }
   if (condition.on === "GameEventBecomesTarget") {
@@ -585,6 +598,15 @@ function matches(state, event, condition, sourceId, controller) {
   if (Number.isInteger(condition.chapter) && (state.objects[sourceId]?.readAhead ?? 0) > condition.chapter) return false;
 
   if (condition.on === "GameEventCardChangeZone") {
+    /* "When this creature exploits a creature" (CR 702.110; cards/index.mjs, `exploits`): a creature sacrificed for this
+       creature's own exploit ability as it resolved (effects/asking.mjs, `exploitedBy`) -- another's, or its own, whose
+       departure is read looking back (CR 603.10a; collectFrom). A sacrifice made any other way is not one. */
+    /* "Whenever a creature you control exploits a nontoken creature" (Skull Skaab; ROB-636, CR 702.110a): any creature's exploit
+       ability -- its sacrifice made by that ability's controller, the creature's, so this ability's controller's -- itself
+       included, which looks back (CR 603.10a); the creature sacrificed as it last existed fitting `filter`. */
+    if (condition.exploits && condition.by !== undefined) return fields.sacrificed === true && fields.exploitedBy !== undefined && whoseIs(condition.by, fields.sacrificer, controller)
+      && (!condition.filter || matchesLastKnown(condition.filter, fields.leftBehind ?? {}, {controller, source: sourceId}));
+    if (condition.exploits) return fields.sacrificed === true && fields.exploitedBy !== undefined && fields.exploitedBy === sourceId;
     /* A sacrifice (effects/zones.mjs sacrificeOne): by whom, and not this one if it says "another". Asked here, where a
        permanent's own departure is read too, so a creature destroyed does not trigger "whenever you sacrifice". */
     if (condition.sacrificed) {
@@ -706,8 +728,21 @@ function triggersAgain(state, event, controller, sourceId, lastSeen = null, depa
 }
 /* "Permanents entering don't cause abilities of permanents your opponents control to trigger" (Elesh Norn, Mother of Machines),
    for a permanent that entered and is gone again in the same action: as it last existed (CR 603.10a). */
+/* "CREATURES entering don't cause abilities to trigger" (Tocatli Honor Guard; ROB-636, CR 603.2, 603.6d): `entering`, what must
+   have entered for the static to stop it -- read where it now is, or, gone again, as it last existed (CR 603.10a). Without it,
+   any permanent (Elesh Norn). */
+const enteringFits = (state, a, arrived, gone, context) => a.entering === undefined
+  || (gone ? matchesLastKnown(a.entering, gone, context) : state.objects[arrived]?.zone === "battlefield" && matchesSelector({what: "permanent", ...a.entering}, state, arrived, context));
 const enteringSuppressedGone = (state, gone) => state.zones.battlefield.some((holderId) => abilitiesOf(state, holderId).some((a) => a.kind === "static" && a.rule === "entering-doesnt-trigger"
+  && enteringFits(state, a, gone.cardId, gone, {controller: state.objects[holderId].controller, source: holderId})
   && matchesLastKnown(a.affects ?? {}, gone, {controller: state.objects[holderId].controller, source: holderId})));
+/* An arrival that a static stops from triggering this permanent's abilities (Elesh Norn: abilities of permanents its `affects`
+   names; Tocatli Honor Guard: what entered the creature its `entering` names), while the static's condition holds. */
+const enteringSuppressed = (state, id, arrived) => state.zones.battlefield.some((holderId) => abilitiesOf(state, holderId).some((a) => {
+  if (a.kind !== "static" || a.rule !== "entering-doesnt-trigger") return false;
+  const context = {controller: controllerOf(state, holderId), source: holderId};
+  return conditionHolds(state, a.condition, context) && matchesSelector(a.affects ?? {what: "permanent"}, state, id, context) && enteringFits(state, a, arrived, null, context);
+}));
 /* The event a trigger triggered on, as a `triggers-again` names it: something entering (what arrived, where it is now),
    dying (as it last was), or attacking. */
 /* "If a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability ... to trigger"
@@ -738,6 +773,11 @@ function causedBy(state, event, cause, context, departed = []) {
     const spell = cast ? state.stack.find((e) => e.stackId === fields.sa?.stackId)?.objectId ?? fields.card?.cardId : fields.card?.cardId;
     return Boolean(state.objects[spell]) && matchesSelector({...(cause.filter ?? {}), what: "spell"}, state, spell, context);
   }
+  /* "If you gaining life causes a triggered ability of a permanent you control to trigger" (Dr. Beverly Crusher; CR 603.2d,
+     119.9): a gain of this static's controller's own -- each gain its own event, a loss or another player's gain none. Her
+     own "whenever you gain life" triggers an additional time too. */
+  if (cause.event === "gains life") return event.kind === "GameEventPlayerLivesChanged" && fields.player?.playerId === context.controller
+    && (fields.newLives ?? 0) - (fields.oldLives ?? 0) > 0;
   return false;
 }
 
@@ -760,6 +800,10 @@ function tappedForMana(state, fields, condition, sourceId, controller) {
  * produced": one of what it made.
  */
 export function manaTriggered(state, event, picks = []) {
+  /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving) -- asked at each source tapped (ROB-688). */
+  return deriving(state, () => manaMade(state, event, picks));
+}
+function manaMade(state, event, picks) {
   const fields = event?.data?.fields ?? {};
   const made = [], pending = [...picks];
   /* Its triggered mana abilities as they are after layer 6 (CR 613.1f): Ultima made an Elk by Oko adds no {C}. */
@@ -873,6 +917,24 @@ function inherentTriggers(state, event) {
       cause: null, optional: false, inherent: true, about: {...about, ...(Number.isInteger(dealer) ? {controller: dealer} : {})},
       script: {targets: [], effects: structuredClone(ability.effects)}});
   }
+  speedTrigger(state, event);
+}
+
+/* SPEED'S RISE (CR 702.179; Perilous Snare, ROB-636): the game's own triggered ability of a player who has speed (keywords/
+   designations.mjs) -- "whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed
+   increases by 1. This ability triggers only once each turn." No source, as the monarch's (CR 113.8's exception); controlled
+   by the player whose turn it is, about the opponent who lost life. The "if" is asked as the life is lost (CR 603.4) and the
+   rise stops at 4 as it resolves (script/effects/resources.mjs, increaseSpeed). Once it has triggered this turn
+   (`speedTriggered`, the turn's number) it does not again, whether or not it then resolved. */
+export const SPEED_TEXT = "Whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed increases by 1. This ability triggers only once each turn.";
+function speedTrigger(state, event) {
+  if (event.kind !== "GameEventPlayerLivesChanged") return;
+  const fields = event.data?.fields ?? {}, racer = state.players[state.activePlayer], loser = fields.player?.playerId;
+  if (!racer || racer.lost || !Number.isInteger(racer.speed) || racer.speed >= SPEED_MAX || racer.speedTriggered === state.turn) return;
+  if (!((fields.newLives ?? 0) < (fields.oldLives ?? 0)) || !Number.isInteger(loser) || !whoseIs("opponent", loser, racer.id)) return;
+  racer.speedTriggered = state.turn;
+  state.pendingTriggers.push({abilityId: "speed", text: SPEED_TEXT, controller: racer.id, source: {cardId: null, name: "Speed"},
+    cause: null, optional: false, inherent: true, about: {player: loser}, script: {targets: [], effects: [{effect: "increaseSpeed"}]}});
 }
 
 export function collectTriggers(state, events) {
@@ -976,7 +1038,7 @@ function collectFrom(state, events) {
           /* "Permanents entering don't cause abilities of permanents your opponents control to trigger" (Elesh Norn, Mother of
              Machines; CR 603.2, 603.6a): an arrival, and an ability of a permanent the static's `affects` names. */
           if (zone === "battlefield" && event.kind === "GameEventCardChangeZone" && event.data?.fields?.to?.zoneType === "Battlefield"
-            && ruleChanged(state, "entering-doesnt-trigger", id)) continue;
+            && enteringSuppressed(state, id, event.data.fields.enteredAs ?? event.data.fields.card?.cardId)) continue;
           if (zone === "cycled" && !(ability.trigger.cycled && ability.trigger.who === "self")) continue;
           if (zone === "discarded" && !(ability.trigger.discarded && ability.trigger.who === "self")) continue;
           if (zone === "cast" && !(ability.trigger.on === "GameEventSpellAbilityCast" && ability.trigger.who === "self")) continue;
@@ -1574,13 +1636,15 @@ export function resolveTriggerTargets(state, awaiting, indices, rng = null) {
     entry.script = {...rest, ...modalScript(modal, option.modes)};
     entry.modes = [...option.modes];
   }
+  /* Its modes chosen as it is put on the stack (CR 603.3c): a dilemma faced (Melkotian Adjudicator; ROB-636). */
+  const faced = dilemmaFaced(state, entry);
   entry.targets = structuredClone(option.targets);
   /* Its counted targets, if it has any, picked next. */
-  if (entry.targets.some(isChoosing) && askCounted(state, entry)) return [];
+  if (entry.targets.some(isChoosing) && askCounted(state, entry)) return faced;
   entry.stage = "waiting";
   askTriggerTargets(state);
   /* What it is aimed at becomes its target (ward, CR 702.21a); and aimed at an opponent or what is theirs, a crime (CR 700.13). */
-  return [...becameTarget(state, entry), ...crimeCommitted(state, entry)];
+  return [...faced, ...becameTarget(state, entry), ...crimeCommitted(state, entry)];
 }
 
 function putOnStack(state, triggers) {

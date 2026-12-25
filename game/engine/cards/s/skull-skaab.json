@@ -1,0 +1,68 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Skull Skaab",
+    "oracleId": "c73839bf-7500-4fd4-aa2b-e2e2e157784d",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Zombie"
+    ],
+    "manaCost": "{U}{B}",
+    "colors": [
+      "B",
+      "U"
+    ],
+    "colorIdentity": [
+      "B",
+      "U"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Exploit (When this creature enters, you may sacrifice a creature.)\nWhenever a creature you control exploits a nontoken creature, create a 2/2 black Zombie creature token.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "exploit",
+      "text": "Exploit (When this creature enters, you may sacrifice a creature.)"
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever a creature you control exploits a nontoken creature, create a 2/2 black Zombie creature token.",
+      "trigger": {
+        "on": "exploits",
+        "who": "any",
+        "by": "you",
+        "filter": {
+          "types": [
+            "Creature"
+          ],
+          "token": false
+        }
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Zombie",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Zombie"
+            ],
+            "colors": [
+              "B"
+            ],
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Mogis, God of Slaughter",
+    "oracleId": "e5912d21-e188-4b9e-8e92-a6e8196353c6",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Enchantment",
+      "Creature"
+    ],
+    "subtypes": [
+      "God"
+    ],
+    "manaCost": "{2}{B}{R}",
+    "colors": [
+      "B",
+      "R"
+    ],
+    "colorIdentity": [
+      "B",
+      "R"
+    ],
+    "power": 7,
+    "toughness": 5
+  },
+  "oracleText": "Indestructible\nAs long as your devotion to black and red is less than seven, Mogis isn't a creature.\nAt the beginning of each opponent's upkeep, Mogis deals 2 damage to that player unless they sacrifice a creature of their choice.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "indestructible",
+      "text": "Indestructible"
+    },
+    {
+      "kind": "static",
+      "layer": 4,
+      "affects": {
+        "self": true
+      },
+      "condition": {
+        "compare": {
+          "count": {
+            "devotion": [
+              "B",
+              "R"
+            ]
+          },
+          "fewerThan": 7
+        }
+      },
+      "apply": {
+        "removeTypes": [
+          "Creature"
+        ]
+      },
+      "text": "As long as your devotion to black and red is less than seven, Mogis isn't a creature."
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of each opponent's upkeep, Mogis deals 2 damage to that player unless they sacrifice a creature of their choice.",
+      "trigger": {
+        "on": "upkeep",
+        "yours": false
+      },
+      "condition": {
+        "notYourTurn": true
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "that player",
+          "sacrifice": {
+            "types": [
+              "Creature"
+            ]
+          },
+          "effects": [
+            {
+              "effect": "dealDamage",
+              "amount": 2,
+              "who": "that player"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Fog on the Barrow-Downs",
+    "oracleId": "66bee79a-7e47-4fc4-ba07-323cd2de6261",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Aura"
+    ],
+    "manaCost": "{2}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Enchant creature\nEnchanted creature is a Spirit and can't attack or block. (It loses all other creature types.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "enchant",
+      "target": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ]
+      },
+      "text": "Enchant creature"
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature is a Spirit and can't attack or block. (It loses all other creature types.)",
+      "layer": 4,
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      },
+      "apply": {
+        "setCreatureTypes": [
+          "Spirit"
+        ]
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature is a Spirit and can't attack or block. (It loses all other creature types.)",
+      "rule": "cant-attack",
+      "affects": {
+        "attachedBy": "self"
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature is a Spirit and can't attack or block. (It loses all other creature types.)",
+      "rule": "cant-block",
+      "affects": {
+        "attachedBy": "self"
+      }
+    }
+  ]
+}

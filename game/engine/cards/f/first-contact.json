@@ -1,0 +1,61 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "First Contact",
+    "oracleId": "81229e0a-8413-40cf-8087-9d580cbb21c3",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Mill four cards. You may put a permanent card from among them into your hand. If this spell is the first spell you've cast this game, you gain 2 life. (To mill four cards, put the top four cards of your library into your graveyard.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Mill four cards. You may put a permanent card from among them into your hand. If this spell is the first spell you've cast this game, you gain 2 life. (To mill four cards, put the top four cards of your library into your graveyard.)",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 4,
+          "remember": true
+        },
+        {
+          "effect": "chooseCard",
+          "zone": "graveyard",
+          "among": "remembered",
+          "selector": {
+            "nonTypes": [
+              "Instant",
+              "Sorcery"
+            ]
+          },
+          "upTo": true,
+          "to": "hand"
+        },
+        {
+          "effect": "gainLife",
+          "amount": 2,
+          "condition": {
+            "compare": {
+              "count": {
+                "spellsCastThisGame": "you"
+              },
+              "atMost": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

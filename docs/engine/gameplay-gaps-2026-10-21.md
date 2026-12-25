@@ -172,8 +172,9 @@ is decided in code today.
 ## 6. AI seats beside people
 
 Not rules gaps, but a card the AI never uses plays differently at a table of four. The house AI never sacrifices for
-Plumb the Forbidden, never plots (Blacksnag Buzzard), never attacks planeswalkers, and does not value the monarch
-(#829, #597, #721). It never blocks a creature with menace: both pilots block one for one, so against AI seats a menace
+Plumb the Forbidden, never plots (Blacksnag Buzzard), and does not value the monarch (#829, #597, #721). An AI seat attacks
+planeswalkers when its persona has `walkerPressure` or `ultimateWatch` turned up; one with no persona still never does, and only a
+persona with `engineFocus` aims a counterspell at an engine, a commander or a wipe on the stack (ROB-687). It never blocks a creature with menace: both pilots block one for one, so against AI seats a menace
 creature is never blocked at all (`house-pilot.mjs`, `scored-pilot.mjs`; ROB-542).
 
 ## 7. Checks that step around a card (ignores in suites and tools)

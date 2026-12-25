@@ -276,8 +276,10 @@ function checkEffect(effect, path, errors) {
   if (name === "unlessPays" && effect.timesAny !== undefined && !(effect.timesAny === true && effect.ifPaid === true && typeof effect.mana === "string" && effect.mana.length
     && effect.amount === undefined && effect.amountX === undefined && effect.manaTimes === undefined))
     errors.push({path: `${path}.timesAny`, message: "\"You may pay a cost any number of times\" is `timesAny: true` with `ifPaid: true` and a `mana` cost, nothing else to pay beside it"});
-  if (name === "unlessPays" && effect.amountX !== undefined && !(effect.amountX === true && effect.ifPaid === true && effect.amount === undefined && effect.mana === undefined))
-    errors.push({path: `${path}.amountX`, message: "\"You may pay {X}\" is `amountX: true` with `ifPaid: true`, and no amount or mana beside it"});
+  /* "You may pay {X}{R}. If you do, ..." (Tilonalli's Summoner, ROB-665): the mana with colors paid with X, as one cost (`mana`). */
+  if (name === "unlessPays" && effect.amountX !== undefined && !(effect.amountX === true && effect.ifPaid === true && effect.amount === undefined
+    && (effect.mana === undefined || effect.joinForces === undefined && typeof effect.mana === "string" && /^(\{[WUBRGC]\})+$/.test(effect.mana))))
+    errors.push({path: `${path}.amountX`, message: "\"You may pay {X}\" is `amountX: true` with `ifPaid: true`, no amount beside it, and only mana with colors (`mana: \"{R}\"`) paid with X"});
   /* "Join forces -- starting with you, each player may pay any amount of mana" (Minds Aglow; effects/asking.mjs): every player,
      the amount chosen as it is paid -- `amountX` and `ifPaid`, and no payer named, as the controller is first. */
   if (name === "unlessPays" && effect.joinForces !== undefined && !(effect.joinForces === true && effect.amountX === true && effect.ifPaid === true && effect.who === undefined))
@@ -303,6 +305,10 @@ function checkEffect(effect, path, errors) {
   /* "If a permanent spell is countered this way, exile it instead" (Thranduil's Decree): a permanent spell's place instead. */
   if (name === "counterSpell" && effect.permanentTo !== undefined && effect.permanentTo !== "exile")
     errors.push({path: `${path}.permanentTo`, message: "A countered permanent spell goes to exile instead: `permanentTo: \"exile\"`"});
+  /* "Counter all abilities" (Summary Dismissal; effects/zones.mjs, counterSpell): what it counters untargeted, a selector of the
+     stack's abilities (CR 701.6a). "Exile all other spells" is moveZoneAll's, of spells. */
+  if (name === "counterSpell" && effect.selector !== undefined && effect.selector?.what !== "ability")
+    errors.push({path: `${path}.selector`, message: "What counterSpell counters untargeted is a selector of the stack's abilities: `selector: {what: \"ability\"}`"});
   /* A vote (CR 701.38): two or more choices, each words of their own. */
   if (name === "vote" && !(Array.isArray(effect.choices) && effect.choices.length >= 2 && effect.choices.every((c) => typeof c === "string" && c.length) && new Set(effect.choices).size === effect.choices.length))
     errors.push({path: `${path}.choices`, message: "A vote is among two or more choices, each its own words"});
@@ -316,6 +322,12 @@ function checkEffect(effect, path, errors) {
   /* "If you control a Wizard" (Flameshape): a permission's condition, closed as an effect's own is -- an unknown key refused
      here rather than read as true. */
   if (name === "mayPlay") for (const message of conditionProblems(effect.onlyIf)) errors.push({path: `${path}.onlyIf`, message});
+  /* "At the beginning of the next end step, exile those tokens unless you have the city's blessing" (ROB-665): a condition
+     beside `atEndStep`, asked as that delayed trigger resolves. */
+  if (effect.atEndStepCondition !== undefined) {
+    if (effect.atEndStep === undefined) errors.push({path: `${path}.atEndStepCondition`, message: "atEndStepCondition is beside atEndStep: when the delayed exile or sacrifice happens"});
+    for (const message of conditionProblems(effect.atEndStepCondition)) errors.push({path: `${path}.atEndStepCondition`, message});
+  }
   /* "Repeat this process" (Grist, the Hunger Tide; effects/index.mjs repeatFor): the condition asked after each pass. */
   if (name === "repeatFor" && effect.again !== undefined) for (const message of conditionProblems(effect.again)) errors.push({path: `${path}.again`, message});
   /* A zone's cards for a while (Chainer, Nightmare Adept; Gwenom, Remorseless): its graveyard or the top of its library, in
@@ -387,6 +399,13 @@ function checkEffect(effect, path, errors) {
      type alone -- `types` one it has, `nonTypes` none it has -- and nothing else, since a name has no other characteristic. */
   if (name === "chooseCardName" && effect.selector !== undefined && !chooseNameSelector(effect.selector))
     errors.push({path: `${path}.selector`, message: "The names a card name is chosen from are `types` (one of them) and `nonTypes` (none of them), card types"});
+  /* "You may choose a nonland card from it" (Salt Vampire, ROB-636 c5): another player's hand, chosen from by "you". Or "search
+     target opponent's graveyard, hand, and library" (Ancient Vendetta, ROB-655; CR 701.23): two or more of that player's
+     graveyard, hand and library (`zones`), searched as one by "you". */
+  const theirZones = Array.isArray(effect.zones) && effect.zones.length > 1 && effect.zones.every((z) => ["graveyard", "hand", "library"].includes(z))
+    && new Set(effect.zones).size === effect.zones.length;
+  if (name === "chooseCard" && effect.chooser !== undefined && !(effect.chooser === "you" && (effect.zone === "hand" || theirZones) && effect.who !== undefined))
+    errors.push({path: `${path}.chooser`, message: "A card chosen by \"you\" from another player's cards is `chooser: \"you\"`, with `who` the player whose cards they are and `zone: \"hand\"`, or `zones` two or more of their graveyard, hand and library"});
   /* Or the effect's own source, "attach this Aura to a creature you control" (Breath of Fury, card load 1128 W2-S09): `attach: "self"`. */
   if (name === "chooseCard" && effect.attach !== undefined && !(effect.attach === "remembered" && effect.to === "stay" && effect.zone === "battlefield"))
     if (!(effect.attach === "self" && effect.to === "stay" && effect.zone === "battlefield")) errors.push({path: `${path}.attach`, message: "Attaching what the effect before it put onto the battlefield, or this permanent itself, to a permanent chosen is `attach: \"remembered\"` or `attach: \"self\"`, with `zone: \"battlefield\"` and `to: \"stay\"`"});
@@ -400,6 +419,15 @@ function checkEffect(effect, path, errors) {
     errors.push({path: `${path}.take`, message: "A dig takes a number of cards, or `take: \"any\"` with `upTo: true` for any number of them"});
   if (name === "dig" && effect.all !== undefined && !(effect.all === true && effect.selector !== undefined && effect.upTo === undefined && effect.take === undefined))
     errors.push({path: `${path}.all`, message: "Every card a selector fits, taken with nobody asked, is `all: true` beside a `selector`, with no `take` or `upTo`"});
+  /* "You may reveal a land card and/or an instant or sorcery card from among them" (Explore the Vastlands, ROB-665;
+     effects/asking.mjs): `takeOneOf`, two or more selectors, up to one card of each -- never with a single `selector`, a count
+     of its own, `all` or a mana-value budget. */
+  if (name === "dig" && effect.takeOneOf !== undefined) {
+    if (!(Array.isArray(effect.takeOneOf) && effect.takeOneOf.length >= 2 && effect.upTo === true && effect.selector === undefined && effect.take === undefined
+      && effect.all === undefined && effect.totalManaValueAtMost === undefined && effect.to !== "top" && effect.manifest === undefined && effect.reveal !== true))
+      errors.push({path: `${path}.takeOneOf`, message: "Up to one card of each of several kinds is `takeOneOf`, two or more selectors, with `upTo: true` and no `selector`, `take`, `all`, `totalManaValueAtMost` or `to: \"top\"`"});
+    else effect.takeOneOf.forEach((group, i) => checkSelector(group, `${path}.takeOneOf[${i}]`, errors));
+  }
   /* "Put up to one of them on top of your library" (Thassa's Oracle, wave 4c k2; effects/asking.mjs, digToTop): one card, kept
      in the library and lifted to its top -- never several, whose order on top nothing asks. */
   if (name === "dig" && effect.to === "top" && !((effect.take ?? 1) === 1 && effect.all === undefined && effect.toByType === undefined))
@@ -748,10 +776,11 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
         if (ability.lands) errors.push({path: `${path}.additionalCost`, message: "An additional cost is a spell's (CR 601.2b): a permission with one lets spells be cast, not lands be played"});
       }
     }
-    /* What causes a trigger to trigger again: an arrival, a death, an attack, an arrival or a departure, or its controller
-       casting or copying a spell (Veyran, Voice of Duality; rules/trigger.mjs). */
-    if (ability.rule === "triggers-again" && ability.cause !== undefined && !["enters", "dies", "attacks", "enters or leaves", "cast or copy"].includes(ability.cause?.event))
-      errors.push({path: `${path}.cause`, message: "What causes it to trigger again is an event: enters, dies, attacks, or enters or leaves; or a spell's, cast or copy"});
+    /* What causes a trigger to trigger again: an arrival, a death, an attack, an arrival or a departure, its controller
+       casting or copying a spell (Veyran, Voice of Duality), or its controller gaining life (Dr. Beverly Crusher;
+       rules/trigger.mjs). */
+    if (ability.rule === "triggers-again" && ability.cause !== undefined && !["enters", "dies", "attacks", "enters or leaves", "cast or copy", "gains life"].includes(ability.cause?.event))
+      errors.push({path: `${path}.cause`, message: "What causes it to trigger again is an event: enters, dies, attacks, or enters or leaves; a spell's, cast or copy; or its controller's, gains life"});
     /* A restriction on attacking (CR 508.1c): whom, in its words, and a condition under which it does not apply. */
     if (ability.rule === "cant-attack") {
       if (ability.defender !== undefined && !CANT_ATTACK_DEFENDERS.includes(ability.defender))
@@ -844,16 +873,32 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     }
     /* What a chosen target must be for the spell to cost less (CR 601.2f): "if it targets an attacking creature" (Run Behind). */
     if (ability.rule === "this-costs-less" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
+    /* Or more (Dragon's Prey: "if it targets a Dragon"). */
+    if (ability.rule === "this-costs-more" && ability.targeting !== undefined) checkSelector(ability.targeting, `${path}.targeting`, errors);
     /* "Strive -- This spell costs {2}{R} more to cast for each target beyond the first" (Twinflame): that cost, said (`cost`). */
     if (ability.rule === "strive" && !isText(ability.cost)) errors.push({path: `${path}.cost`, message: "Strive says what each target beyond the first costs (`cost`, mana)"});
     /* "As though it had flash if it targets a commander" (Timely Ward): what it must target, a permanent, said. */
     /* "As though it had flash if you pay {2} more" (Harbinger of the Tides): how much more, a mana cost (`amount`). */
     if (ability.rule === "flash-for-more" && !(typeof ability.amount === "string" && /^(\{[^}]+\})+$/.test(ability.amount)))
       errors.push({path: `${path}.amount`, message: "Flash for more says how much more: `amount`, a mana cost such as \"{2}\""});
+    /* "As though it had flash if you behold a Dragon" (Molten Exhale): what it beholds, a selector (`selector`). */
+    if (ability.rule === "flash-if-behold") {
+      if (!ability.selector || typeof ability.selector !== "object") errors.push({path: `${path}.selector`, message: "Flash if it beholds says what (`selector`)"});
+      else checkSelector(ability.selector, `${path}.selector`, errors);
+    }
     if (ability.rule === "flash-if-targets") {
       if (!ability.targeting || typeof ability.targeting !== "object") errors.push({path: `${path}.targeting`, message: "Flash if it targets something says what (`targeting`, a selector of a permanent)"});
       else checkSelector({...ability.targeting, what: "permanent"}, `${path}.targeting`, errors);
     }
+    /* "Players can't pay life or sacrifice nonland permanents to cast spells or activate abilities" (Yasharn; rules/statics.mjs):
+       what is forbidden, life (`life: true`) and the permanents a cost can't sacrifice (`sacrifice`, a selector), one or both. */
+    if (ability.rule === "cant-pay-costs") {
+      const forbids = ability.forbids;
+      if (!forbids || typeof forbids !== "object" || (forbids.life !== true && forbids.sacrifice === undefined)
+        || Object.keys(forbids).some((k) => !["life", "sacrifice"].includes(k)))
+        errors.push({path: `${path}.forbids`, message: "What a cost can't pay is `forbids`: life (`life: true`), the permanents it can't sacrifice (`sacrifice`, a selector), or both"});
+      else if (forbids.sacrifice !== undefined) checkSelector(forbids.sacrifice, `${path}.forbids.sacrifice`, errors);
+    } else if (ability.forbids !== undefined) errors.push({path: `${path}.forbids`, message: "`forbids` is a cant-pay-costs static's"});
     /* "Spells your opponents cast that target this creature cost an additional 3 life to cast" (Terror of the Peaks, wave 4b;
        rules/statics.mjs, increasesOn): what one of a spell's chosen targets must be, and the increase in life (`life`, a whole
        number, 1 or more) in place of mana -- never beside an amount of mana. */

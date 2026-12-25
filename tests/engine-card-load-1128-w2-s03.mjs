@@ -108,10 +108,10 @@ const scriptOf = (name) => structuredClone(loadCardScripts().find((f) => f.scrip
   eq([lost.state.players[1].lost === true, lost.state.players[2].lost === true], [true, false], "-8: Maya, with no legendary creature or planeswalker, loses; Trey, with a planeswalker, does not");
 }
 
-/* ---- Halvar's selectors: `enchanted` is true, `attachedTo` "it" or a selector, nothing else ---- */
+/* ---- Halvar's selectors: `enchanted` is true or false, `attachedTo` "it" or a selector, nothing else ---- */
 {
   const {compileSelector} = await import("../game/engine/script/filter.mjs");
-  for (const bad of [{enchanted: false}, {attachedTo: true}, {attachedTo: ["Creature"]}, {attachedTo: {kinds: ["Creature"]}}]) {
+  for (const bad of [{enchanted: "yes"}, {enchanted: 1}, {attachedTo: true}, {attachedTo: ["Creature"]}, {attachedTo: {kinds: ["Creature"]}}]) {
     let refused = false;
     try { compileSelector({what: "permanent", ...bad}); } catch { refused = true; }
     ok(refused, `the selector ${JSON.stringify(bad)} is refused`);
@@ -124,6 +124,8 @@ const scriptOf = (name) => structuredClone(loadCardScripts().find((f) => f.scrip
   const idOf = (name) => Object.values(state.objects).find((o) => o.card === name && o.zone === "battlefield").id;
   const fits = (selector, name) => compileSelector({what: "permanent", ...selector})(state, idOf(name), {controller: 0});
   eq(["Bear", "Ogre", "Halvar, God of Battle"].map((n) => fits({enchanted: true}, n)), [false, true, false], "enchanted: the Ogre alone");
+  /* Inspire Awe (ROB-636): false, no Aura attached. */
+  eq(["Bear", "Ogre", "Halvar, God of Battle"].map((n) => fits({enchanted: false}, n)), [true, false, true], "enchanted false: all but the Ogre");
   eq(["Brace", "Smoke Gift"].map((n) => fits({attachedTo: {types: ["Creature"], subtypes: ["Ogre"]}}, n)), [false, true], "attachedTo an Ogre: the Gift, not the Brace");
 }
 

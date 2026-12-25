@@ -53,6 +53,7 @@ for (const file of files) {
 /* ---- the condition ---- */
 {
   eq(conditionProblems({duringStep: "COMBAT_DECLARE_ATTACKERS"}), [], "duringStep, the declare attackers step: no problem");
+  eq(conditionProblems({yourTurn: true, duringStep: "END_OF_TURN"}), [], "duringStep, the end step (Zurgo, Thunder's Decree; ROB-636): no problem");
   ok(conditionProblems({duringStep: "MAIN1"}).some((p) => p.includes("duringStep")), "any other step: refused");
 }
 

@@ -17,8 +17,8 @@ PERMANENTS = 'game/engine/script/effects/permanents.mjs'
 BREAKS = [
     # Multani: "return two lands" -- each set of `count` of them its own offer, not one land each.
     ('returnToHand sets', ACTIONS,
-     ': back ? discardSets(sacrificeChoices(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))',
-     ': back ? sacrificeChoices(state, player, id, back.selector).map((r) => ({returnToHand: r}))'),
+     ': back ? discardSets(yoursFitting(state, player, id, back.selector), back.count ?? 1).map((r) => ({returnToHand: r}))',
+     ': back ? yoursFitting(state, player, id, back.selector).map((r) => ({returnToHand: r}))'),
     # The offer names every land of its set.
     ('returnToHand cost names', ACTIONS,
      '          : Array.isArray(costChoice.returnToHand) ? costChoice.returnToHand.map((c) => state.objects[c].card)\n',
@@ -80,8 +80,8 @@ BREAKS = [
      ''),
     # His -8: "that player" in what a condition looks for is the opponent the repetition is about.
     ('present that player', CONDITION,
-     '{controller, source, ...(about ? {about} : {})})) continue;',
-     '{controller, source})) continue;'),
+     '{controller, source, ...(about ? {about} : {}), ...(lastKnown ? {lastKnown} : {})})) continue;',
+     '{controller, source, ...(lastKnown ? {lastKnown} : {})})) continue;'),
     # Halvar, God of Battle: the layers read "equipped" and "enchanted" ...
     ('layer equipped', LAYERS,
      '  if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;\n', ''),
@@ -91,7 +91,7 @@ BREAKS = [
     ('selector enchanted', FILTER,
      '    if (selector.enchanted === true && !(object.attachments ?? []).some((other) => state.objects[other] && subtypesOf(state, other).includes("Aura"))) return false;\n', ''),
     ('selector enchanted checked', FILTER,
-     '  if (selector.enchanted !== undefined && selector.enchanted !== true) throw new Error', '  if (false) throw new Error'),
+     '  if (selector.enchanted !== undefined && typeof selector.enchanted !== "boolean")', '  if (false)'),
     ('selector attachedTo a selector', FILTER,
      '        || !compileSelector({...selector.attachedTo, what: "permanent"})(state, host, context)) return false;',
      '        || false) return false;'),

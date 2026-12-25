@@ -1,0 +1,129 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Krumar Initiate",
+    "oracleId": "65a7fb13-77b9-44ea-9e0e-34daef82eb69",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Cleric"
+    ],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "{X}{B}, {T}, Pay X life: This creature endures X. Activate only as a sorcery. (Put X +1/+1 counters on it or create an X/X white Spirit creature token.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{X}{B}, {T}, Pay X life: This creature endures X. Activate only as a sorcery. (Put X +1/+1 counters on it or create an X/X white Spirit creature token.)",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{X}{B}"
+        },
+        {
+          "atom": "{T}"
+        },
+        {
+          "atom": "payLife",
+          "amount": {
+            "x": true
+          }
+        }
+      ],
+      "timing": "sorcery",
+      "effects": [
+        {
+          "effect": "branch",
+          "if": {
+            "present": {
+              "self": true
+            }
+          },
+          "otherwise": [
+            {
+              "effect": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Spirit",
+                "types": [
+                  "Creature"
+                ],
+                "subtypes": [
+                  "Spirit"
+                ],
+                "colors": [
+                  "W"
+                ],
+                "power": {
+                  "x": true
+                },
+                "toughness": {
+                  "x": true
+                }
+              }
+            }
+          ],
+          "then": [
+            {
+              "effect": "modal",
+              "title": "Endure X",
+              "modes": [
+                {
+                  "text": "Put X +1/+1 counters on it",
+                  "effects": [
+                    {
+                      "effect": "putCounter",
+                      "targets": "self",
+                      "counter": "+1/+1",
+                      "count": {
+                        "x": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "text": "Create an X/X white Spirit creature token",
+                  "effects": [
+                    {
+                      "effect": "createToken",
+                      "count": 1,
+                      "token": {
+                        "name": "Spirit",
+                        "types": [
+                          "Creature"
+                        ],
+                        "subtypes": [
+                          "Spirit"
+                        ],
+                        "colors": [
+                          "W"
+                        ],
+                        "power": {
+                          "x": true
+                        },
+                        "toughness": {
+                          "x": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

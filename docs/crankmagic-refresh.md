@@ -50,7 +50,7 @@ EDHREC are public and free; the only cost is politeness (100 ms between requests
 6. build-card-records.mjs --refresh   the record set's prices, legality, text and images
 7. commander-strategies.mjs      what each commander offers, from the refreshed terms
 8. the derived files, each rebuilt from what steps 6 and 7 refreshed:
-   build-advise-cards.mjs --write, build-commander-index.mjs, build-pilot-roles.mjs, reprice-variants.mjs
+   build-advise-cards.mjs --write, build-commander-index.mjs, build-pilot-roles.mjs, reprice-variants.mjs, build-card-art.mjs
 9. data-manifest.mjs, data-inventory.mjs   what the files now are
 10. asset-versions.mjs --update  so browsers actually fetch what changed
 11. runtests.sh                   every suite (the README says how many), several of which read these files directly
@@ -81,7 +81,8 @@ strategies read the graph's terms.
 
 **8 after 6 and 7** because each derived file is built from what they refreshed: the advisor's cards and the
 variants' prices from `data/cards.json`, the commander index and the pilots' roles from the graph and the
-strategies. Without it the proof fails `advisor`, `deck-autocreate`, `generators`, `pilot-roles` and `data-integrity`.
+strategies, the card pictures from the graph's printing ids. Without it the proof fails `advisor`, `deck-autocreate`, `generators`,
+`pilot-roles` and `data-integrity`.
 
 **9 after 8** so the manifest and the inventory see every file.
 
@@ -123,6 +124,7 @@ node tools/build-advise-cards.mjs --write
 node tools/build-commander-index.mjs
 node tools/build-pilot-roles.mjs
 node tools/reprice-variants.mjs
+node tools/build-card-art.mjs
 
 # 9. what the files now are
 node tools/data-manifest.mjs && node tools/data-inventory.mjs
@@ -149,6 +151,7 @@ in its plan (three are artifacts outside the schema registry, and the commander 
 | `node tools/build-commander-index.mjs` | `data/commander-index.json` | `deck-autocreate`, `generators` |
 | `node tools/build-pilot-roles.mjs` | `game/engine/pilots/roles-data.mjs` (the engine lane's tree; say so in the PR) | `pilot-roles` |
 | `node tools/reprice-variants.mjs` | `data/archive/variants.json` | `data-integrity` |
+| `node tools/build-card-art.mjs` | `data/card-art.json` (ROB-660: every engine card's picture on the image host) | `generators`, `board-card-art` |
 
 `data/commander-index.json` is served, so it is in the schema registry (`commander-index@1`, stamped `compiledAt` with the date of the data it is compiled from, so `--check` stays exact) and therefore in the manifest, which `tests/data-manifest.mjs` requires of every URL the asset map serves. Its URL lives in the asset map (`commanderIndex` in `crankmagic-assets.js`,
 and the worker's on-demand list), which `crankmagic-newdeck.js` reads, so the runner's bumper finds it and moves its

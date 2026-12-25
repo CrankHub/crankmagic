@@ -1,0 +1,131 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Benevolent Offering",
+  "fixtures": {
+    "Bear": {"types": ["Creature"], "subtypes": ["Bear"], "manaCost": "{1}{G}", "colors": ["G"], "power": 2, "toughness": 2},
+    "Giant": {"types": ["Creature"], "subtypes": ["Giant"], "manaCost": "{3}{G}", "colors": ["G"], "power": 3, "toughness": 3},
+    "Relic": {"types": ["Artifact"], "manaCost": "{1}", "colors": []}
+  },
+  "scenarios": [
+    {
+      "name": "Two opponents chosen apart: Rob and Maya each create three 1/1 flying Spirits; then Trey is chosen, Rob gains 2 for each of his 4 creatures and Trey 2 for his 1",
+      "seats": 3,
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains", "Plains", "Bear", "Relic"]},
+        {"seat": 0, "zone": "hand", "cards": ["Benevolent Offering"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]},
+        {"seat": 2, "zone": "battlefield", "cards": ["Giant"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Benevolent Offering"},
+        {"resolve": true},
+        {"expect": [{"asks": {"seat": 0, "options": ["Maya", "Trey"], "min": 1}}]},
+        {"choose": ["Maya"]},
+        {"expect": [
+          {"seat": 0, "controls": ["Plains", "Plains", "Plains", "Plains", "Bear", "Relic", "Spirit", "Spirit", "Spirit"]},
+          {"seat": 1, "controls": ["Bear", "Spirit", "Spirit", "Spirit"]},
+          {"seat": 2, "controls": ["Giant"]},
+          {"asks": {"seat": 0, "options": ["Maya", "Trey"], "min": 1}}
+        ]},
+        {"choose": ["Trey"]}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 48},
+        {"seat": 1, "life": 40},
+        {"seat": 2, "life": 42},
+        {"seat": 1, "keywords": {"card": "Spirit", "token": true, "has": ["Flying"]}},
+        {"seat": 0, "stats": {"card": "Spirit", "token": true, "power": 1, "toughness": 1}}
+      ]
+    },
+    {
+      "name": "The same opponent both times: Maya creates the Spirits and gains 2 for each of her 4 creatures, Trey nothing",
+      "seats": 3,
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Benevolent Offering"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]},
+        {"seat": 2, "zone": "battlefield", "cards": ["Giant"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Benevolent Offering"},
+        {"resolve": true},
+        {"choose": ["Maya"]},
+        {"choose": ["Maya"]}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 46},
+        {"seat": 1, "life": 48},
+        {"seat": 2, "life": 40},
+        {"seat": 1, "controls": ["Bear", "Spirit", "Spirit", "Spirit"]},
+        {"seat": 2, "controls": ["Giant"]}
+      ]
+    },
+    {
+      "name": "Tokens to Trey, life to Maya: Maya gains 2 for her one Bear, Trey's new Spirits count for nobody's life",
+      "seats": 3,
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Benevolent Offering"]},
+        {"seat": 1, "zone": "battlefield", "cards": ["Bear"]},
+        {"seat": 2, "zone": "battlefield", "cards": ["Giant"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Benevolent Offering"},
+        {"resolve": true},
+        {"choose": ["Trey"]},
+        {"choose": ["Maya"]}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 46},
+        {"seat": 1, "life": 42},
+        {"seat": 2, "life": 40},
+        {"seat": 1, "controls": ["Bear"]},
+        {"seat": 2, "controls": ["Giant", "Spirit", "Spirit", "Spirit"]}
+      ]
+    },
+    {
+      "name": "One opponent: Maya is chosen both times and nobody is asked",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Benevolent Offering"]}
+      ],
+      "steps": [
+        {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"}, {"tap": "Plains"},
+        {"cast": "Benevolent Offering"},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"stack": 0},
+        {"seat": 0, "life": 46},
+        {"seat": 1, "life": 46},
+        {"seat": 1, "controls": ["Spirit", "Spirit", "Spirit"]}
+      ]
+    },
+    {
+      "name": "Cast from untapped lands: offered once, an instant on Maya's turn",
+      "setup": [
+        {"seat": 0, "zone": "battlefield", "cards": ["Plains", "Plains", "Plains", "Plains"]},
+        {"seat": 0, "zone": "hand", "cards": ["Benevolent Offering"]}
+      ],
+      "steps": [
+        {"to": {"turn": 2, "phase": "MAIN1"}},
+        {"pass": 1},
+        {"expect": [{"offers": {"kind": "cast", "card": "Benevolent Offering"}, "count": 1}]},
+        {"cast": "Benevolent Offering", "seat": 0},
+        {"resolve": true}
+      ],
+      "expect": [
+        {"seat": 0, "controls": ["Plains", "Plains", "Plains", "Plains", "Spirit", "Spirit", "Spirit"]},
+        {"seat": 0, "life": 46},
+        {"seat": 1, "life": 46}
+      ],
+      "pooledTaps": true, "xTaps": true, "phyrexianTaps": true, "preparedTaps": true, "permittedTaps": true, "abilityTaps": true, "hybridTaps": true
+    }
+  ]
+}

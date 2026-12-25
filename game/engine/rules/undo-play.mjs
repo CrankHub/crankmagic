@@ -8,7 +8,9 @@ import {hashState} from "../journal.mjs";
 import {untappable, untapTaken} from "./untap-mana.mjs";
 
 const SAFE_EVENTS = new Set(["GameEventLandPlayed", "GameEventSpellAbilityCast", "GameEventCardChangeZone", "GameEventCardTapped",
-  "GameEventManaPool", "GameEventPlayerHealth", "GameEventCardAttribute", "GameEventBecameTarget", "GameEventCrimeCommitted"]);
+  "GameEventManaPool", "GameEventPlayerHealth", "GameEventCardAttribute", "GameEventBecameTarget", "GameEventCrimeCommitted",
+  /* Melkotian Adjudicator (ROB-636; rules/stack.mjs dilemmaFaced). */
+  "GameEventDilemmaFaced"]);
 
 export function beforePlay(state, player, action, rng, taps = null) {
   if (!["cast", "play-land"].includes(action.kind) || action.disguise || state.awaiting || state.resolving) return null;
