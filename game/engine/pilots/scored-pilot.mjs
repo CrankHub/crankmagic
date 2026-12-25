@@ -43,6 +43,8 @@ import {has as hasFlag, isLink} from "./roles.mjs";
 import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
 import {dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
+import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
+import {LADDER, CHEAP} from "./ladder.mjs";
 import {createRng} from "../rng.mjs";
 
 export const SCORED_PILOT_ID = "house-pilot-l1";
@@ -226,9 +228,10 @@ export function pick(plans, setting, roll, temperature = TEMPERATURE) {
  * @param {{seat: number, cards?: Function, deck?: string[], setting?: string, seed?: string, picks?: boolean}} options
  *   `deck`: the seat's own deck list by name, which its player knows; `setting`: "easy" or "normal"; `seed`: the match's,
  *   for easy's chance; `picks`: its floor takes what a choice it may answer with none is for (house-pilot.mjs); `pressured`:
- *   it plays its persona's pressure (pressure.mjs) and finishes a second seat it can kill (false for a match from before either).
+ *   it plays its persona's pressure (pressure.mjs) and finishes a second seat it can kill (false for a match from before either);
+ *   `ladder`: it casts in a spell's window, never for nothing, and by its level's numbers (windows.mjs, ladder.mjs; the match's `pilotLadder`).
  */
-export function scoredPilot({seat, cards = () => null, deck = [], setting = "normal", seed = "", parts = PARTS, weights = WEIGHTS, temperature: baseTemperature = TEMPERATURE, picks = false, disposition = null, off = [], pressured = true} = {}) {
+export function scoredPilot({seat, cards = () => null, deck = [], setting = "normal", seed = "", parts = PARTS, weights = WEIGHTS, temperature: baseTemperature = TEMPERATURE, picks = false, disposition = null, off = [], pressured = true, ladder = false} = {}) {
   if (!SETTINGS.includes(setting)) throw new Error(`The house pilot plays at ${SETTINGS.slice(0, -1).join(", ")} or ${SETTINGS.at(-1)}, not ${setting}`);
   const on = new Set(parts);
   /* WHAT THE BENCH TURNS OFF, one at a time, to measure each (tools/pilot-bench.mjs --off): "reserve", "assign", "urgency", "hold", "chains". */
@@ -242,6 +245,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   const W = weights;
   /* The persona's pressure dials (roster.mjs; pressure.mjs), all 0 without one; and, at Normal and above, every seat it can kill. */
   const D = dialsOf(pressured ? disposition : null), finishes = pressured && setting !== "easy";
+  const L = ladder ? LADDER[setting] : null;
   const P = {...WEIGHTS.pressure, ...(W.pressure ?? {})};
   /* Its own deck's engine (chains.mjs): how many cards of its list are links, which its player knows. */
   const deckLinks = linksIn(deck, known);
@@ -281,10 +285,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     if (D.ultimateWatch > 0 && isWalker(card)) {const w = walkerRead(view, card, known); if (watched(w, D.ultimateWatch)) v += P.watchAim * D.ultimateWatch * pressing(w);}
     return v;
   };
+  /* Whether an offer is meant for an opponent's things: the engine's word, or, on the ladder, what the card says (windows.mjs). */
+  const hostile = (action) => (L ? meantForThem(action, known) : action.hostile === true);
   const threatsOf = (view) => threatTable(view, {seat, cards: known, setting});
   function aimOf(view, action, threats = threatsOf(view)) {
     const where = new Map(battlefield(view).map((c) => [c.cardId, c]));
     let on = 0, value = 0, press = 0;
+    const against = hostile(action);
     for (const t of action.targets ?? []) {
       if (Array.isArray(t)) {on += 1; continue;}
       if (t?.kind === "choose") {on += (t.of ?? 1) > 0 ? 1 : 0; continue;}
@@ -292,7 +299,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       /* A SPELL ON THE STACK a counterspell may name (the stack is public): under the engine dial, an opponent's engine, commander or
          wipe is worth the counter, and nothing else is. Without the dial it is read as it always was, and never countered. */
       const spell = D.engineFocus > 0 && !card && t.kind !== "player" ? (view.stack ?? []).find((e) => e.kind === "spell" && e.name && (e.cardId === t.id || e.stackId === t.id)) : null;
-      if (spell && action.hostile === true) {
+      if (spell && against) {
         const f = known(spell.name) ?? {}, theirCommander = (view.players[spell.playerId]?.zones?.Command?.cards ?? []).concat(battlefield(view)).some((c) => c.commander && c.name === spell.name);
         const v = spell.playerId === seat ? 0 : isLink(f.flags) || theirCommander || (f.commanderClass ?? 0) >= 0.8 ? 0.6 : hasFlag(f.flags, "K") ? 0.6 : 0;
         if (v > 0) {on += 1; press += P.engineAim * D.engineFocus * v;}
@@ -301,7 +308,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       /* An ability on the stack (Bolt Bend): its controller, as the stack shows it -- its stack id names no card. */
       const theirs = t.kind === "player" ? t.id !== seat : t.kind === "ability" ? ((view.stack ?? []).find((e) => e.stackId === t.id)?.playerId ?? seat) !== seat
         : (card?.controller ?? seat) !== seat;
-      if (theirs !== (action.hostile === true)) continue;
+      if (theirs !== against) continue;
       on += 1;
       /* A hostile target is worth more on a bigger threat's board: the engine it feeds, not only the body. */
       const holder = t.kind === "player" ? t.id : card ? card.controller : null;
@@ -332,6 +339,197 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     return taps.length && mine.some((a) => manaValue(a.label) + known(a.label).wipeAt <= mana) ? taps[0] : null;
   }
 
+  /* ---- When a spell is cast, and whether it does anything (windows.mjs; ROB-693) ---- */
+  /* What taking a permanent off the table is worth to this level: its body for Easy, which goes for the biggest creature; for the others
+     what it threatens as well (urgency.mjs), and at Hard how much of an engine it is. */
+  function preyOf(view) {
+    const table = threatsOnTable(view, {seat, facts: known});
+    return (card) => (!card || card.controller === seat || isLand(card) ? 0 : worth(card) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
+      + (setting === "hard" ? 6 * engineRead(view, card, known) : 0));
+  }
+  const premium = (r) => r.destroy || r.takes;
+  const floorOf = (r) => L.floor * (premium(r) ? 1 : CHEAP);
+  /* All the mana it could spend now: its pool and its untapped sources. */
+  const manaNow = (view, offers = []) => {
+    const pool = (me(view).mana ?? []).reduce((n, m) => n + m.amount, 0);
+    const taps = new Set(offers.filter((a) => a.kind === "activate-mana" && !a.costChoice).map((a) => a.objectId)).size;
+    return pool + (taps || battlefield(view).filter((c) => c.controller === seat && !c.tapped && (isLand(c) || (known(c.name)?.makes ?? []).length > 0)).length);
+  };
+  /* Where a spell whose targets are picked later (Comet Storm's) would be aimed with this much X: the best thing it takes, or a player it
+     kills. The offer and the question that follows it both ask here, so they agree. */
+  function laterAim(view, r, x, prey = preyOf(view)) {
+    if (r.face && (r.damage === "X" ? x : r.damage) !== null) {
+      const dead = opponents(view).filter((p) => p.life <= (r.damage === "X" ? x : r.damage)).sort((a, b) => b.life - a.life)[0];
+      if (dead) return {player: dead.playerId, needs: dead.life, value: W.lethal};
+    }
+    const best = battlefield(view).filter((c) => c.controller !== seat && takesIt(r, c, x) && prey(c) >= floorOf(r)).sort((a, b) => prey(b) - prey(a) || a.cardId - b.cardId)[0];
+    return best ? {card: best, needs: r.damage === "X" ? Math.max(1, (best.types.includes("Creature") ? (best.toughness ?? 0) - (best.damage ?? 0) : best.counters?.loyalty ?? 1)) : null, value: prey(best)} : null;
+  }
+  /* A removal spell's worth where it is aimed, 0 when it is not worth the card: below the floor, or killing nobody at a player's face. */
+  function removalWorth(view, a, r, prey) {
+    const aimed = (a.targets ?? []).flat().filter(Boolean);
+    if (aimed.some((t) => t.kind === "choose")) {
+      if (r.damage !== "X") return battlefield(view).some((c) => c.controller !== seat && takesIt(r, c) && prey(c) >= floorOf(r)) ? floorOf(r) : 0;
+      const at = laterAim(view, r, manaNow(view) - manaValue(a.label), prey);
+      return at && a.x === at.needs ? at.value : 0;
+    }
+    const where = new Map(battlefield(view).map((c) => [c.cardId, c]));
+    const objects = aimed.filter((t) => t.kind === "object").map((t) => where.get(t.id)).filter(Boolean), players = aimed.filter((t) => t.kind === "player" && t.id !== seat);
+    if (!aimed.length) return r.edict ? floorOf(r) : 0;
+    if (players.length) {
+      const n = r.damage === "X" ? a.x ?? 0 : r.damage ?? 0, p = view.players[players[0].id];
+      if (n > 0 && n >= p.life) return W.lethal;
+      if (r.edict) {const least = Math.min(Infinity, ...creaturesOf(view, p.playerId).map(prey)); return Number.isFinite(least) && least >= floorOf(r) ? least : 0;}
+      return setting === "easy" && n > 0 ? n : 0;
+    }
+    /* Aimed at anything of its own by mistake, it is not cast at all. */
+    if (objects.some((c) => c.controller === seat) && !objects.some((c) => c.controller !== seat)) return 0;
+    const best = Math.max(0, ...objects.filter((c) => takesIt(r, c, a.x ?? null)).map(prey));
+    /* An X no larger than it has to be. */
+    if (r.damage === "X" && objects.some((c) => isCreature(c) && a.x > (c.toughness ?? 0) - (c.damage ?? 0))) return 0;
+    return best >= floorOf(r) ? best : 0;
+  }
+  /* A ritual's mana, and a spell in hand (or its commander) that only the ritual's mana reaches: never mana that empties unspent. */
+  function ritualPays(view, a, r, offered) {
+    const made = Object.values(r.mana ?? {}).reduce((n, v) => n + Math.max(0, countOf(view, typeof v === "number" ? v : v)), 0), colors = Object.keys(r.mana ?? {});
+    const before = manaNow(view, offered), after = before - manaValue(a.label) + made;
+    const sources = new Set(battlefield(view).filter((c) => c.controller === seat && !c.tapped).flatMap((c) => known(c.name)?.makes ?? []));
+    return [...zone(me(view), "Hand"), ...zone(me(view), "Command").filter((c) => c.commander)].some((c) => {
+      const f = known(c.name);
+      return c.cardId !== a.objectId && f && !isLand(c) && !(f.types ?? []).includes("Instant") && f.manaValue > before && f.manaValue <= after && (f.colors ?? []).every((k) => colors.includes(k) || sources.has(k));
+    });
+  }
+  const tools = {fight};
+  /* The casts a sensible player would consider now: in the spell's window, doing something, at something worth it. */
+  function sensible(view, offered) {
+    let prey = null;
+    const main = inOwnMain(view, seat) && view.stackSize === 0, slow = L.ownTurn >= 1 || (L.ownTurn > 0 && roll(view, "own-turn")() < L.ownTurn);
+    const verdict = (a) => {
+      const r = readOffer(a, known);
+      if (!r) return windowFor(view, seat, a, known, tools).ok;
+      if (!doesSomething(view, seat, a, known, tools).ok) return false;
+      if (r.cls === "removal") {
+        if (r.instant && !windowFor(view, seat, a, known, tools).ok && !(main && slow)) {
+          /* The one other reason to hurry: it kills somebody. */
+          if (!(r.face && removalWorth(view, a, r, prey ??= preyOf(view)) >= W.lethal)) return false;
+        }
+        return removalWorth(view, a, r, prey ??= preyOf(view)) > 0;
+      }
+      if (!windowFor(view, seat, a, known, tools).ok) return false;
+      if (r.cls === "wipe") return boardWorth(view, false) > boardWorth(view, true);
+      if (r.cls === "ritual") return ritualPays(view, a, r, offered);
+      if (main && r.instant && r.cls === "value" && L.waits) return false;
+      return true;
+    };
+    return offered.filter((a) => a.kind !== "cast" || verdict(a));
+  }
+  const boardWorth = (view, mine) => battlefield(view).filter((c) => (c.controller === seat) === mine && !isLand(c)).reduce((n, c) => n + worth(c), 0);
+
+  /* A pump that changes a fight, or gets the last damage in. */
+  function trickWorth(view, a, r) {
+    if (!r.pumpBy) return 0;
+    const where = new Map(battlefield(view).map((c) => [c.cardId, c])), aimed = new Set((a.targets ?? []).flat().filter((t) => t?.kind === "object").map((t) => t.id));
+    const grown = (c) => (c.controller === seat && (r.pumpBy.all || aimed.has(c.cardId)) ? {...c, power: (c.power ?? 0) + r.pumpBy.power, toughness: (c.toughness ?? 0) + r.pumpBy.toughness, keywords: [...(c.keywords ?? []), ...r.pumpBy.keywords]} : c);
+    let gain = 0;
+    const through = new Map();
+    for (const x of view.combat?.attacks ?? []) {
+      const at = where.get(x.attacker);
+      if (!at) continue;
+      if (!x.blocked) {if (at.controller === seat && x.planeswalker === undefined) through.set(x.defender, (through.get(x.defender) ?? 0) + hits(grown(at))); continue;}
+      for (const id of x.blockers ?? []) {
+        const b = where.get(id);
+        if (!b || (at.controller !== seat && b.controller !== seat)) continue;
+        const was = fight(at, b), now = fight(grown(at), grown(b)), value = (o) => (o.attackerDies ? (at.controller === seat ? -1 : 1) * worth(at) : 0) + (o.blockerDies ? (b.controller === seat ? -1 : 1) * worth(b) : 0);
+        gain += value(now) - value(was);
+      }
+    }
+    for (const [id, n] of through) if (n >= view.players[id].life) gain += W.lethal;
+    return gain;
+  }
+  /* What a fog or a mass answer to attackers is worth now: the attackers it takes, or the damage it stops when that matters. */
+  function reactionWorth(view, a, r) {
+    const attacks = attacksOn(view, seat), where = new Map(battlefield(view).map((c) => [c.cardId, c]));
+    const coming = attacks.map((x) => where.get(x.attacker)).filter(Boolean);
+    if (!coming.length) return 0;
+    const target = (a.targets ?? []).flat().find((t) => t?.kind === "player");
+    if (target && target.id !== view.combat.attackingPlayerId) return 0;
+    const open = attacks.filter((x) => !x.blocked && x.planeswalker === undefined).map((x) => where.get(x.attacker)).filter(Boolean).reduce((n, c) => n + hits(c), 0);
+    const guards = view.phase === "COMBAT_DECLARE_ATTACKERS" ? absorb(coming, creaturesOf(view, seat).filter((c) => !c.tapped)) : open;
+    const life = me(view).life;
+    if (guards >= life) return W.lethal;
+    if (r.reaction === "attackers") {const taken = coming.reduce((n, c) => n + worth(c), 0); return taken >= 2 * L.floor ? taken : 0;}
+    return guards >= life / 3 ? guards : 0;
+  }
+
+  /**
+   * WHAT IT DOES WITH PRIORITY OUTSIDE ITS OWN EMPTY MAIN PHASE: the answer that is worth most among the spells whose window this is, or a
+   * pass. Never a land's mana with nothing to spend it on, and nothing at all in an upkeep or a draw step unless something is on the stack.
+   */
+  function respond(view, offered) {
+    const pass = offered.find((a) => a.kind === "pass") ?? offered[0];
+    const casts = sensible(view, offered.filter((a) => a.kind === "cast" && !a.convoke && !(a.payLifeX === true && a.x >= me(view).life)));
+    if (!casts.length) return pass;
+    const threats = threatsOf(view), prey = preyOf(view), end = endBeforeMine(view, seat);
+    let best = null;
+    const consider = (a, value) => {
+      const cost = manaValue(a.label) + (a.x ?? 0), v = value - 0.01 * (Number.isFinite(cost) ? cost : 0) - spentOn(view, a);
+      if (value > 0 && v > 0 && (!best || v > best.v)) best = {a, v};
+    };
+    for (const a of casts) {
+      const r = readOffer(a, known), cls = r?.instant ? r.cls : "value";
+      if (cls === "protection") {
+        const saved = savedBy(view, seat, a, known, tools), most = Math.max(0, ...saved.map(worth));
+        if (saved.some((c) => c.commander) || most >= L.save) consider(a, 10 + saved.reduce((n, c) => n + worth(c), 0));
+      } else if (cls === "reaction") consider(a, reactionWorth(view, a, r));
+      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0) consider(a, v + aimOf(view, a, threats).press);}
+      else if (cls === "trick") consider(a, trickWorth(view, a, r));
+      else if (cls === "redirect") consider(a, redirectWorth(view, a, r));
+      else if (cls === "wipe") consider(a, boardWorth(view, false) - boardWorth(view, true) - 6);
+      else if (cls === "value" && end && setting !== "easy") {
+        const aim = aimOf(view, a, threats);
+        if (!(a.targets ?? []).length || aim.on > 0) consider(a, 1 + 0.1 * (manaValue(a.label) + (a.x ?? 0)));
+      }
+    }
+    return best ? best.a : pass;
+  }
+  /* A copy of its own spell worth copying, or an opponent's spell turned away from its things. */
+  function redirectWorth(view, a, r) {
+    const ids = (a.targets ?? []).flat().map((t) => t?.id), e = (view.stack ?? []).find((x) => ids.includes(x.stackId) || ids.includes(x.cardId));
+    if (!e || e.kind !== "spell") return 0;
+    if (r.redirect === "copySpell") return e.playerId === seat && manaValue(e.name) >= 3 ? manaValue(e.name) : 0;
+    return e.playerId === seat ? 0 : Math.max(0, ...comingAt(view, seat, known).filter((x) => x.entry.stackId === e.stackId).flatMap((x) => x.at).map(worth));
+  }
+  /* What a cast gives up beside its mana: the permanents it sacrifices, the cards it discards or exiles. */
+  function spentOn(view, a) {
+    const where = new Map(battlefield(view).map((c) => [c.cardId, c])), ids = (v) => (v === undefined || v === null ? [] : [].concat(v)), c = a.costChoice ?? {};
+    return ids(c.sacrifice).reduce((n, id) => n + 0.5 * worth(where.get(id)), 0) + 0.5 * (ids(c.discard).length + ids(c.exile).length);
+  }
+
+  /* The answer to targets picked later: for a spell read as removal, where `laterAim` meant it; for any other hostile pick, the opposing
+     things worth most, an indestructible one last. Null leaves it to L0. */
+  function laterAnswer(view, choice, id) {
+    const options = choice.options ?? [];
+    if (!options.length || !options.some((o) => o.hostile === true || choice.hostile === true)) return null;
+    const where = new Map(battlefield(view).map((c) => [c.cardId, c])), prey = preyOf(view);
+    const card = id.startsWith("choose-targets:") ? (view.players ?? []).flatMap((p) => Object.values(p.zones ?? {}).flatMap((z) => z.cards ?? [])).find((c) => c.cardId === Number(id.split(":")[1])) : null;
+    const r = known(card?.name)?.use ?? null, removal = r?.cls === "removal" ? r : null, x = card ? manaNow(view) - manaValue(card.name) : null;
+    if (r && !removal) return null;
+    const later = removal ? laterAim(view, removal, x, prey) : null;
+    const score = (o) => {
+      const t = (o.targets ?? []).flat()[0];
+      if (!t) return 0;
+      if (t.kind === "player") return later?.player === t.id ? W.lethal * 2 : 0;
+      const c = where.get(t.id);
+      if (!c || c.controller === seat) return 0;
+      if (later?.card?.cardId === c.cardId) return W.lethal * 2;
+      return (removal ? takesIt(removal, c, x) : !has(c, "Indestructible")) ? 0.01 + prey(c) : 0;
+    };
+    const order = options.map((o, i) => ({index: o.index ?? i, v: score(o)})).filter((o) => o.v > 0).sort((a, b) => b.v - a.v || a.index - b.index);
+    const min = choice.min ?? 1, max = choice.max ?? 1;
+    if (order.length < Math.max(1, min) || choice.exclusiveBy !== undefined || choice.capped) return null;
+    return {indices: order.slice(0, Math.max(min, Math.min(max, order.length))).map((o) => o.index)};
+  }
+
   /* ---- Which spells, with the mana it has ---- */
   function castPlan(view, actions, scores = null, collect = null) {
     const self = me(view);
@@ -352,7 +550,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       let gain = 0;
       if (table) {
         const wipe = hasFlag(known(a.label)?.flags, "K"), onPlayer = (a.targets ?? []).some((t) => t?.kind === "player");
-        if ((wipe || a.hostile === true) && !onPlayer) {
+        if ((wipe || hostile(a)) && !onPlayer) {
           const taken = wipe ? [...table.items.values()] : (a.targets ?? []).map((t) => (t?.kind === "object" ? table.items.get(t.id) : null)).filter(Boolean);
           const removed = wipe ? table.total : taken.reduce((n, i) => n + i.urgency, 0);
           const net = netOf({removed, boardWorth: taken.filter((i) => !isLand(i.card)).reduce((n, i) => n + worth(i.card), 0), cost, collateral: wipe ? mineWorth : 0});
@@ -364,7 +562,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
           if (U >= 1 && net <= 0) aim = {on: aim.on, value: aim.press, press: aim.press};
         }
       }
-      const key = W.aimed * aim.value + U * W.urgency * gain, prev = bySpell.get(a.objectId);
+      const key = W.aimed * aim.value + U * W.urgency * gain - (L ? spentOn(view, a) : 0), prev = bySpell.get(a.objectId);
       /* ITS OWN CHAIN (chains.mjs): a cast that is an engine link is worth more than the mana it spends. */
       const chain = (without.has("chains") ? 0 : chainBonus({setting, flags: known(a.label)?.flags, boardLinks, deckLinks}))
         + (behind && isWipe(a.label) ? P.wipe * D.wipeBehind * (0.5 + 0.5 * behind) : 0);
@@ -826,20 +1024,28 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     choose(view, offered) {
       me(view);
       if (!Array.isArray(offered) || offered.length === 0) throw new Error("There are no legal actions to choose from");
-      const actions = withoutKept(view, offered);
+      /* ON THE LADDER, anything but its own main phase with the stack empty is a moment to answer in or to pass; and in that phase only the
+         casts whose window it is, that do something, are plans (windows.mjs). */
+      if (L && !(inOwnMain(view, seat) && view.stackSize === 0)) return respond(view, offered);
+      const allowed = L ? sensible(view, offered) : offered;
+      const actions = withoutKept(view, allowed);
       /* A land, and a planeswalker's ability, first, as L0 plays them; then the spells it plans; the rest is L0's. */
       if (actions.some((a) => a.kind === "play-land")) return floor.choose(view, actions);
       if (actions.some((a) => a.kind === "activate" && a.loyalty !== undefined)) {
         const l0 = floor.choose(view, actions);
         if (l0.kind === "activate") return l0;
       }
-      const wipes = xWipe(view, offered);
+      const wipes = xWipe(view, allowed);
       if (wipes) return wipes;
+      /* A ritual that pays for a spell is cast before the spell it pays for. */
+      const ritual = L ? actions.find((a) => a.kind === "cast" && readOffer(a, known)?.cls === "ritual") : null;
+      if (ritual) return ritual;
       const cast = on.has("cast") ? castPlan(view, actions) : null;
       /* It judged every spell not worth its cost: an ability worth taking, else pass -- never L0's most expensive spell. */
       if (cast?.declined) return (on.has("ability") ? abilityPlan(view, actions) : null) ?? actions.find((a) => a.kind === "pass") ?? floor.choose(view, actions);
       const planned = cast ?? (on.has("ability") ? abilityPlan(view, actions) : null);
-      return planned ?? floor.choose(view, actions);
+      /* What L0 is left with: on the ladder, no mana for a spell that is waiting for its window. Every cast on offer taps for itself. */
+      return planned ?? floor.choose(view, L ? actions.filter((a) => a.kind !== "activate-mana") : actions);
     },
 
     /**
@@ -948,6 +1154,11 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     answer(view, choice) {
       me(view);
       const id = String(choice.id ?? "");
+      /* A spell's targets picked after it is cast, and a trigger's: what it takes that is worth most, never what it cannot touch. */
+      if (L && (id.startsWith("choose-targets:") || id.startsWith("trigger-targets:"))) {
+        const aimed = laterAnswer(view, choice, id);
+        if (aimed) return aimed;
+      }
       /* A trigger's target, where its pressure has something to say of one it may take: that one. The rest is L0's. */
       if (D.any && id.startsWith("trigger-targets:")) {
         const threats = threatsOf(view);
