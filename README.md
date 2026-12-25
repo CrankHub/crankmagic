@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 779 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 785 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1166,6 +1166,12 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-salty-pilot` — `tests/engine-salty-pilot.mjs` (Normal Salty: actual multi-turn four-seat combat, public damage attribution, provocation and a lethal trample swing back)
 - `engine-threat` — `tests/engine-threat.mjs` (the threat table every difficulty reads: life, hitters, growth and ramp off the seat's view; Easy's rank, Normal's weighted mean; a person and an AI the same row; L1 attacks where threat × effect is highest; the floor under an attack that dies for nothing)
 - `engine-pressure` — `tests/engine-pressure.mjs` (the pressure a persona applies: planeswalkers attacked, an ultimate close at hand answered, engines and paid-off commanders removed, a wipe kept until behind, the leader and the open board leaned on, each off at 0; an ultimate read off the card; a second seat killed when it can be; the game record's pressure block)
+- `engine-cast-windows` — `tests/engine-cast-windows.mjs` (an AI seat casts an instant when it does something: a fog when attacked, protection in response, a ritual for the spell it pays for, removal and cards at the end of the turn before its own; nothing in its own upkeep; an older match plays as it did)
+- `engine-effect-check` — `tests/engine-effect-check.mjs` (a spell is aimed where it changes the board: nothing destroys the indestructible, damage takes what it can kill, premium removal waits for a target worth it, by level)
+- `engine-seat-counters` — `tests/engine-seat-counters.mjs` (AI seats counter spells: what a spell on the stack is worth stopping, Easy never, Normal what wins or wipes, Hard about two worthy spells in three; the mana kept up for one)
+- `engine-commander-rules` — `tests/engine-commander-rules.mjs` (an AI seat casts its commander when it can pay for it, and gives it up last to any cost, sacrifice or keep-one choice)
+- `engine-ladder` — `tests/engine-ladder.mjs` (what Easy, Normal and Hard do differently, counted: the kill taken, the leader attacked, one spell a turn; how the counts are kept and judged against Rob's bands; a whole game a level with no spell wasted)
+- `room-behavior-record` — `tests/room-behavior-record.mjs` (the game record's block for each AI seat: hand and unspent mana at each turn's end, cards held, counterspell chances and uses, blockers able and declared; the same after the room is reopened; never in a shared table's seat record)
 - `engine-pilot-picks` — `tests/engine-pilot-picks.mjs` (the AI seats take what an "up to" or a search is for: the lands of the colors they lack, proliferate's good counters, their own side; old matches answered as before)
 - `engine-interaction-census` — `tests/engine-interaction-census.mjs`
 - `engine-ingest` — `tests/engine-ingest.mjs`
