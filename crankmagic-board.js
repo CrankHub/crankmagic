@@ -1,4 +1,4 @@
-/* PLAY IN THE CLOUD: THE BOARD (M5; the handoff's README, "Wireframes v2", Play in three views).
+/* PLAY IN THE CLOUD: THE BOARD (M5; the handoff's README, "Wireframes v2"; two views since ROB-673, Focus and 3D).
  *
  * While a table's game is on, the lobby (crankmagic-table.js) hands the page to this board. It holds one
  * WebSocket to the table (/api/tables/<id>/connect) and draws whatever view the room last sent: that seat's own
@@ -14,18 +14,16 @@
  *   the playmat   ONE component at four sizes (mat()): Battlefield over Lands on the left; Command over Library and
  *                 Exile over Graveyard as card-shaped frames on the right; in Focus the History band between the two
  *                 pairs; the header carries name · vitals · commander · the step ribbon on your own board
- *   Table, Focus and 3D   ONE HUD (Rob, 2026-10-28): the same header, turn box, action pop-up, Camera and Table menus, drawers and hand in all three;
- *                 only the stage differs. 3D is the Babylon canvas under DOM boards; Table and Focus are the same engine without the canvas
+ *   Focus and 3D   ONE HUD (Rob, 2026-10-28): the same header, turn box, action pop-up, Camera and Table menus, drawers and hand in both;
+ *                 only the stage differs. 3D is the Babylon canvas under DOM boards; Focus is the same engine without the canvas
  *                 (CrankStage.flatGeometry), every board set by one matrix, so the 3D view's zoom (the wheel, Camera's slider) and pan (a
  *                 drag) move them too. The drawers lie over the stage and the hand and move neither; a flat view keeps its boards clear of
  *                 where they lie (--gut-l, --gut-r, the same open or shut)
- *   Table view    four 16:9 boards, two across and two down (side by side for two; two over one for three), the others the same size and yours 12%
- *                 larger, each with only its name above it as plain text and 8px between them; no dial, no header chip, no Focus button: a double click
- *                 on a board, or the board in the Boards module, focuses it (pressed again in the module, the focus is given back)
  *   Focus view    the seat looked at the largest 16:9 that fits between the others (boards of their own with their names above, in a row across the
- *                 back or a column at the right) and the hand; Commander and Exile, Library and Graveyard card-sized with the History between them.
+ *                 back or a column at the right; a double click on one, or its tile in the Boards module, looks at it, and pressed again in the
+ *                 module the focus is given back) and the hand; Commander and Exile, Library and Graveyard card-sized with the History between them.
  *                 The game always fits the window: nothing scrolls, the boards shrink (AGENTS.md)
- *   Max           Table's button beside Turn: the boards out to the open drawers, the hand away; the hand's tab puts the hand away and shows it
+ *   The hand      its tab puts the hand away and shows it
  *   Both          the quick action tab under a card of yours (Tap, Cast, Play, Undo), the card pop-up at 320px, and the right button held on a board
  *                 to peek: over it, then in, and back when let go
  *   Skip to end   passes priority for you through the rest of this turn, and stops the moment anything is on the
@@ -35,7 +33,7 @@
  *   vitals        a pill per seat (life, poison, a bar per commander toward 21); any pill opens Table vitals
  *   Show hand     ✋ or Space: the hand fanned over a dimmed board to contemplate; a card chosen (a click, or its
  *                 number) is held up with what it can do; Enter does it, Escape puts it back
- *   Card zoom     a card under the pointer is shown large at the center of the screen (Table, Focus); in Full
+ *   Card zoom     a card under the pointer is shown large at the center of the screen (Focus); in Full
  *                 screen it fills the right column; a long press or a right click opens it with what it can do
  *   card size     the app's slider, in Tools; ⌘/Ctrl + and − step it
  *   Coach         a chat panel sliding over the right edge (in Full screen, the side column's lower half):
@@ -146,10 +144,11 @@ globalThis.CrankBoard = Object.seal({
   const SEAT_COLORS = ["var(--st-reserved)", "var(--st-buy)", "var(--st-pull)", "var(--st-standin)"];
   const LOGO = "assets/crankmagic/crankmagic-logo-wand-v3-256.webp";
   const RETRY_MAX = 10000;
-  /* The three views, and the one this person last chose, remembered on this device. */
-  const VIEWS = [["table", "⊞", "Table"], ["focus", "◧", "Focus"], ["full", "⛶", "3D"]];
+  /* The two views, and the one this person last chose, remembered on this device. THE TABLE VIEW IS GONE (ROB-673; Rob, 2026-12-21: "First, let's get rid of the
+     table view"): a device that kept it opens Focus, the flat view it was nearest to, and keeps Focus from then on. */
+  const VIEWS = [["focus", "◧", "Focus"], ["full", "⛶", "3D"]];
   const VIEW_KEY = "cm-board-view";
-  let mode = (() => {try {const v = localStorage.getItem(VIEW_KEY); return VIEWS.some(([k]) => k === v) ? v : "full";} catch {return "full";}})();
+  let mode = (() => {try {const v = localStorage.getItem(VIEW_KEY); if (v === "table") {localStorage.setItem(VIEW_KEY, "focus"); return "focus";} return VIEWS.some(([k]) => k === v) ? v : "full";} catch {return "full";}})();
   let inspection = null, inspectionFrom = null, actionsShut = false;
   let lifeShut = false;
   try {lifeShut = localStorage.getItem("cm-board-life-shut") === "1";} catch {/* the list stays open for this page only */}
@@ -397,10 +396,9 @@ globalThis.CrankBoard = Object.seal({
      the stack, a response in hand or not. */
   const SKIP_KEY = "cm-board-skip-empty";
   const skipEmpty = () => stored(SKIP_KEY) !== "off";
-  const ROWS_KEY = "cm-board-rows", ROWS = [0.3, 0.7], SCALE_KEY = {board: "cm-board-scale:board", hand: "cm-board-scale:hand"};
+  const SCALE_KEY = {board: "cm-board-scale:board", hand: "cm-board-scale:hand"};
   const stored = (k) => {try {return localStorage.getItem(k);} catch {return null;}};
   const keep = (k, v) => {try {localStorage.setItem(k, String(v));} catch {/* applied, not remembered */}};
-  const rowShare = () => {const raw = stored(ROWS_KEY), v = Number(raw); return raw !== null && v >= ROWS[0] && v <= ROWS[1] ? v : 0.5;};
   const inRange = (v) => {const [lo, hi] = C.cardScaleRange(); return Math.min(hi, Math.max(lo, Math.round(Number(v) || 100)));};
   /* The hand's size while the wheel turns over it: shown at once, kept a moment after the wheel stops (the wheel over your hand, below). */
   let handLive = null, handKeep = null;
@@ -410,7 +408,7 @@ globalThis.CrankBoard = Object.seal({
      column, given to the card above its divider. */
   const PANE_KEY = "cm-board-pane", PANE = [160, 560], MINI_AT = 400;
   /* THE RIGHT PANE, DOCKED (Rob's note 10, 2026-10-11: "it should sit beside it like the left one, its width dragged
-     within the same bounds"): beside the mat in Focus and the Table view, never over them, its width remembered on the
+     within the same bounds"): beside the mat in Focus, never over it, its width remembered on the
      device; its tabs are Turn Resources (note 9), Panel (the card to read, the stack, the history) and History. */
   const PANELW_KEY = "cm-board-panel-w", PANELW = [180, 560];
   const panelWidth = () => {const raw = stored(PANELW_KEY), v = Number(raw); return raw !== null && v >= PANELW[0] && v <= PANELW[1] ? v : 340;};
@@ -441,8 +439,53 @@ globalThis.CrankBoard = Object.seal({
   const RAIL_KEY = "cm-play-left-drawer";
   const railAtFirst = () => {const kept = stored(RAIL_KEY); return kept === "open" ? true : kept === "shut" ? false : Math.min(innerWidth, innerHeight) > 500;};
   let stageSide = false, stageRail = railAtFirst(), cameraOpen = false, stageError = "";
-  /* TABLE'S MAX (Rob, 2026-10-28): the boards as large as the drawers leave room, the hand put away; and the hand, put away or shown by its tab. */
-  let tableMax = false, handHidden = false;
+  /* The hand, put away or shown by its tab (Rob, 2026-10-28). */
+  let handHidden = false;
+  /* FOCUS'S MAT BY ITS EDGES, AND MAXIMIZED (ROB-675; Rob, 2026-12-21: "in the focus view, I want to be able to grab any corner or side of my map and resize it. I
+     also want a maximize map button somewhere. That would put the borders of my selected map filling the screen ... But I can play and interact just like I would in
+     any other view ... This should just be a zoom in state").
+     THE BOX is the mat's rectangle in Focus, kept on this device as four insets, each a fraction of the mat's room (CrankStage.flatGeometry): eight handles move it,
+     two Camera sliders move it for the keyboard, a double click or Camera's Reset gives the fitted size back.
+     MAXIMIZED (`matMax`) is a state of the view, in memory only, in Focus and in 3D: the board looked at takes the whole stage, the other players' boards are not
+     drawn, and the same button puts everything back. In Focus the zoom and the view's place are 100% and the middle while it lasts (`maxCamera` holds what they
+     were); the life list is shut while it lasts, without the kept choice being written (`maxLifeOpen` opens it for now). A change of view ends it. */
+  const FOCUS_BOX_KEY = "cm-board-focus-box-v1", MAT_SIDE_KEY = "cm-board-mat-side-v1", MAT_EDGES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+  let focusBox = (() => {try {const b = JSON.parse(stored(FOCUS_BOX_KEY) || "null"); return b && ["l", "t", "r", "b"].every((k) => Number.isFinite(b[k]) && b[k] >= 0 && b[k] < 1) ? {l: b.l, t: b.t, r: b.r, b: b.b} : null;} catch {return null;}})();
+  let matMax = false, maxLifeOpen = false, maxCamera = null, stageClear = {left: 0, right: 0};   /* stageClear: what the open drawers cover of the stage, from each side */
+  /* THE DIVIDER BESIDE THE PILES AND HISTORY (ROB-675; Rob, 2026-12-21: "as I stretch the mat width, I want to be able to resize the divider between the right side
+     of the 4 stacks in the history pane and the left side of the battlefield and lands"). In Focus the selected mat's two pile columns are a card wide each and the
+     History spans them. `matSide` is that side's width as a fraction of the mat's, kept on this device: nothing kept is the two cards it always was, the most is half
+     the mat. The piles stay a card wide, centered in their columns; the History takes the width. The drag kind is `matside` (`side` is the drawer's split). */
+  let matSide = (() => {const v = Number(stored(MAT_SIDE_KEY)); return v > 0 && v <= .5 ? v : null;})();
+  const sideGrid = (host = document.getElementById("cm-board")) => host?.querySelector(".cm-stage-slot .cm-mat[data-fit=focus] > .cm-mat-grid") || null;
+  function sideLimits(grid) {
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 0, card = grid.querySelector(".cm-board-pile")?.offsetWidth || 60, width = grid.parentElement.offsetWidth || 1, base = card * 2 + gap;
+    return {gap, width, base, most: Math.max(base, width / 2)};
+  }
+  function fitMatSide(host) {
+    const grid = sideGrid(host); if (!grid) return;
+    const m = sideLimits(grid), w = matSide ? Math.max(m.base, Math.min(m.most, matSide * m.width)) : m.base, el = grid.querySelector('[data-drag="matside"]');
+    if (matSide) grid.style.setProperty("--side-col", `${((w - m.gap) / 2).toFixed(2)}px`); else grid.style.removeProperty("--side-col");
+    grid.style.setProperty("--side-gap", `${m.gap}px`); grid.dataset.sideW = String(w);
+    if (el) {el.setAttribute("aria-valuemin", String(Math.round(m.base / m.width * 100))); el.setAttribute("aria-valuemax", String(Math.round(m.most / m.width * 100))); el.setAttribute("aria-valuenow", String(Math.round(w / m.width * 100)));}
+  }
+  function setMatSide(px, {save = true} = {}) {
+    const host = document.getElementById("cm-board"), grid = sideGrid(host); if (!grid) return;
+    if (px === null) {matSide = null; try {localStorage.removeItem(MAT_SIDE_KEY);} catch {/* nothing kept */}}
+    else {const m = sideLimits(grid); matSide = Math.max(m.base, Math.min(m.most, px)) / m.width; if (save) keep(MAT_SIDE_KEY, String(matSide));}
+    fitMatSide(host); fitCardRows(host);
+  }
+  const lifeIsShut = () => (matMax ? !maxLifeOpen : lifeShut);
+  function setMatMax(on) {
+    if (on === matMax) return;
+    matMax = on; maxLifeOpen = false;
+    if (mode === "focus") {
+      if (on) {maxCamera = {zoom: camera.zoom, pan: {...(camera.pan || {x: 0, y: 0})}}; camera.zoom = 100; camera.pan = {x: 0, y: 0};}
+      else if (maxCamera) {camera.zoom = maxCamera.zoom; camera.pan = maxCamera.pan; maxCamera = null;}
+    }
+  }
+  /* The same symbol both ways, lit while it is on: four corners pointing out, and in. Its name is whole words. */
+  const matMaxButton = () => `<button type="button" class="cm-mat-max${matMax ? " is-on" : ""}" data-action="board-mat-max" aria-pressed="${matMax}" aria-label="${matMax ? "Restore this mat" : "Maximize this mat"}" title="${matMax ? "Restore this mat" : "Maximize this mat"}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${matMax ? "M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" : "M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"}"/></svg></button>`;
   let tableMenuOpen = false;
   const foldedModules = new Set();
   const HUD_KEY = 'cm-play-hud-scale';
@@ -542,7 +585,8 @@ globalThis.CrankBoard = Object.seal({
   /* Where the 3D camera looks across the table, moved by dragging a mat (plane pixels from the table's center, y toward
      you). Kept for the visit only: ⌖ Center in Camera puts it back. */
   camera.pan = {x: 0, y: 0};
-  const backdropId = () => table?.appearance?.background || appearance.background || globalThis.CrankStage?.appearances.backgrounds[0]?.id;
+  /* The background drawn: the table's or this device's kept one, or the default for a device that has kept none (CrankStage.backgroundOf; the landscape since ROB-682). */
+  const backdropId = () => {const kept = table?.appearance?.background || appearance.background; return globalThis.CrankStage?.backgroundOf?.(kept)?.id ?? kept;};
   const cameraTilt = () => (TILT_MAX - camera.tilt) * (globalThis.CrankStage?.floorTilt?.(backdropId()) ?? TILT_SEATED) / TILT_MAX;
   /* How much longer the table runs on your side (Ctrl/⌘ + drag), a share of its resting length; kept on this device
      (CrankStage.geometry's `reach`). `stretch` is the drag under way, `stageGeom` the geometry the stage last drew. */
@@ -553,7 +597,7 @@ globalThis.CrankBoard = Object.seal({
      grass with nothing there to take hold of) the corners of your own side. */
   const cornerQuad = () => (stageGeom?.land ? stageGeom.front.quad : stageGeom?.quad);
   /* THE 3D VIEW'S HUD AND FUNCTIONS ARE EVERY VIEW'S (Rob, 2026-10-28: "Make Table and Focus HUD and all the functionality we have in 3D exactly the same in both of
-     those views also, except for the canvas"): Table and Focus are the same stage -- the ribbon, the turn box, the action pop-up, the drawers, the hand's fan, the
+     those views also, except for the canvas"; the Table view went with ROB-673): Focus is the same stage -- the ribbon, the turn box, the action pop-up, the drawers, the hand's fan, the
      camera's zoom and pan -- on a flat ground, drawn by CrankStage without its canvas (`flat`). `hud()` is that stage, `stageEnabled()` the canvas under it. */
   const hud = () => !phone();
   const stageEnabled = () => mode === "full" && !phone();
@@ -614,7 +658,7 @@ globalThis.CrankBoard = Object.seal({
     }
     blockResult = null; checkBlocks(); draw();
   }
-  let drag = null;          /* a bar being dragged: {kind: "rows"|"hand"|"pane"|"panel"|"side", x, y, from, per} */
+  let drag = null;          /* a bar being dragged: {kind: "hand"|"pane"|"panel"|"side", x, y, from, per} */
   /* THE TABLE'S SOUND (B8; crankmagic-audio.js): one player for the page, armed by the first press on the board. */
   let audio = null;
   const sound = () => audio || (audio = globalThis.CrankAudio ? CrankAudio.createPlayer({storage: (() => {try {return localStorage;} catch {return null;}})()}) : null);
@@ -1161,7 +1205,7 @@ globalThis.CrankBoard = Object.seal({
   const undoButton = o => `<button type="button" class="cm-undo-drawer" data-action="board-offered-undo" ${offerAttrs(o)}${sending?' disabled':''} aria-label="Undo this play">↶ Undo</button>`;
   /* THE QUICK ACTION TAB (Rob, 2026-10-28: "the little dropdown under each card as a quick action tab for casting, tapping, and undoing"): under a card of yours on the
      mat, on hover or focus, one small drawer: Tap, Cast, Play and Undo, each once. A kind the card offers one way is one press (the card menu's own row, which asks for
-     a target in Actions where it needs one); a kind it offers several ways opens the card menu to choose. The same drawer in Table, Focus and 3D. */
+     a target in Actions where it needs one); a kind it offers several ways opens the card menu to choose. The same drawer in Focus and 3D. */
   const QUICK = {"activate-mana": "Tap", cast: "Cast", "play-land": "Play"};
   function quickTab(c) {
     const by = new Map();
@@ -1363,7 +1407,17 @@ globalThis.CrankBoard = Object.seal({
     const S = globalThis.CrankStage;
     if (!S?.resolution) return "";
     const v = S.resolution(), R = S.RESOLUTION;
-    return `<div class="cm-board-size"><label class="cm-settings-slider">Graphics resolution <input type="range" min="${R.min}" max="${R.max}" step="10" value="${v}" data-stage-resolution aria-label="Graphics resolution" aria-valuetext="${v}%"><output>${v}%</output></label><p class="cm-muted">${R.min}% – ${R.max}% of the screen's pixels · this device</p></div>`;
+    return `<div class="cm-board-size"><label class="cm-settings-slider">Graphics resolution <input type="range" min="${R.min}" max="${R.max}" step="10" value="${v}" data-stage-resolution aria-label="Graphics resolution" aria-valuetext="${v}%"><output>${v}%</output></label><p class="cm-muted">${R.min}% – ${R.max}% of the screen's pixels · this device</p></div>${landMotionSwitch()}`;
+  }
+  /* The landscape's motion (ROB-682; crankmagic-stage.js handles the switch wherever it is drawn): shown where this
+     device draws the landscape with its graphics card. Where it lays the still under the boards nothing moves, and a
+     line says so in the switch's place. Cancel puts it back with the rest (settingsKeys). */
+  function landMotionSwitch() {
+    const S = globalThis.CrankStage;
+    if (!S?.landMotion || !S.landDraw()) return "";
+    if (S.landDraw() !== "engine") return `<div class="cm-board-size"><p class="cm-muted">The Meadow is a still picture on this device: no graphics card is in use.</p></div>`;
+    const on = S.landMotion();
+    return `<div class="cm-board-size"><button type="button" class="v-button cm-chip-toggle" data-stage-land-motion role="switch" aria-checked="${on}">Landscape motion: ${on ? "On" : "Off"}</button><p class="cm-muted">The Meadow's water, wind and cloud shadows. Off, the land stands still and the graphics card rests between moves · this device</p></div>`;
   }
   /* SETTINGS IS A WINDOW (Rob, 2026-10-25: "when I press "Settings" in the dropdown, the settings screen should be a
      pop-up window with close in the top right, and save and cancel in the bottom right. The window should be reactive to
@@ -1373,7 +1427,7 @@ globalThis.CrankBoard = Object.seal({
      (Concede, Recommended actions, …) put back what was set when it opened. */
   const SETTINGS_LEAVE = new Set(["board-skip", "board-coach", "board-callout-demo", "board-concede", "board-vitals", "ai-settings", "board-modules-settings"]);
   let settingsExit=null;
-  const settingsKeys = () => ["cm-mat", HOLD_KEY, SKIP_KEY, SCALE_KEY.board, SCALE_KEY.hand, "cm-card-scale:board", "cm-stage-resolution"];
+  const settingsKeys = () => ["cm-mat", HOLD_KEY, SKIP_KEY, SCALE_KEY.board, SCALE_KEY.hand, "cm-card-scale:board", "cm-stage-resolution", "cm-stage-land-motion"];
   /* PLAY MAT, in Settings (Rob, 2026-10-28): the mat your seat plays on, changed here as well as in the lobby. */
   function matPicker() {
     const mats = C.tableTools?.MATS;
@@ -1392,6 +1446,7 @@ globalThis.CrankBoard = Object.seal({
     if (skipEmpty() !== skipWas) prefer();
     C.setCardScale(C.cardScale(), {save: false});
     globalThis.CrankStage?.previewResolution?.(null);
+    globalThis.CrankStage?.landMotionKept?.();
     if (matPreview !== null) {matPreview = null; draw();}
     document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {live: false}}));
     const a = sound(), v = before.sound;
@@ -1459,9 +1514,8 @@ globalThis.CrankBoard = Object.seal({
     const v = a.volumes(), row = (bus, label) => `<label class="cm-board-sound"><span>${label}</span><input type="range" min="0" max="100" step="1" value="${Math.round(v[bus] * 100)}" data-board-sound="${bus}" aria-label="${label} volume" aria-valuetext="${Math.round(v[bus] * 100)}%"><output>${Math.round(v[bus] * 100)}%</output></label>`;
     return `<div class="cm-board-sounds" role="group" aria-label="Sound"><h3>Sound</h3>${row("sfx", "Effects")}${row("bgm", "Music")}${b(v.muted ? "Sound off · turn on" : "Mute", "board-mute", {}, false, {cls: `compact${v.muted ? " is-on" : ""}`})}${a.isArmed() ? "" : `<p class="cm-muted">Sound starts at your first click on the board.</p>`}</div>`;
   }
-  /* ---- THE PLAYMAT, one component at four sizes ----
+  /* ---- THE PLAYMAT, one component at three sizes ----
      focus  the Focus view's board: zone frames, labels, the History band, the step ribbon on your own board
-     table  the Table view's four: the same frames at a small size, the header on the outer edge, ⤢ Focus
      full   Full screen's big board, and `opp` its opponents: full bleed, no frames, zones implied by placement
      phone  the phone's one board */
   /* Your mat while Settings has one chosen and not yet saved: seen at once, put back by Cancel, sent to the table by Save. */
@@ -1524,12 +1578,6 @@ globalThis.CrankBoard = Object.seal({
       }
       mat.style.setProperty('--caption-card-min',`${Math.ceil(minimum)}px`);
     }
-  }
-  function fitTableCardRange(mat) {
-    const base=Math.min(60,Math.max(30,mat.parentElement.clientWidth*.074)),minimum=parseFloat(mat.style.getPropertyValue('--caption-card-min'))||0,[lo,hi]=C.cardScaleRange();
-    // Grid/field padding, two pile columns, two gaps and the row's 4px inset must all fit.
-    const limit=Math.floor((mat.clientWidth-18)/3.48),delta=base*(hi-lo)/100;
-    mat.style.setProperty('--table-card-growth',String(Math.min(1,Math.max(0,(limit-minimum)/delta))));
   }
   function fitPileCaptions(host) {
     for(const pile of host.querySelectorAll('.cm-board-pile')){
@@ -1693,7 +1741,7 @@ globalThis.CrankBoard = Object.seal({
     const order=[...section.querySelectorAll('[data-arrange-card]')].map(el=>el.dataset.card),key=cardOrderKey(section.dataset.cardSection);
     cardOrders.set(key,order);keep(key,JSON.stringify(order));
   }
-  function mat(p, {size = "focus", head = "top", focusButton = false} = {}) {
+  function mat(p, {size = "focus", head = "top"} = {}) {
     const riding = ridingIds();   /* drawn with their hosts (withRiders), on the host's controller's mat */
     const i = p.playerId, you = isYou(i), z = p.zones, field = controlledCards(i).filter((c) => !riding.has(c.cardId));
     const ghosts = z.Battlefield.cards.filter(foreignControl);
@@ -1714,10 +1762,11 @@ globalThis.CrankBoard = Object.seal({
     const mana = p.mana.reduce((n, m) => n + m.amount, 0);
     const bare = size === "full" || size === "opp" || size === "side" || size === "phone";
     const active = view.state.turnPlayerId === i;
-    const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}${focusButton ? b("⤢ Focus", "board-focus", {seat: String(i)}, false, {cls: "compact"}) : ""}</header>`;
+    const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}</header>`;
     const body = `<div class="cm-mat-grid cm-seatboard-body"><i class="cm-zone-origin" data-zone-probe="o" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="x" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="y" aria-hidden="true"></i>
         <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(field.filter(stands),i)}
         <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,80],'horizontal',` data-zone-seat="${i}"`)}</span>
+        ${size === "focus" ? `<span class="cm-side-divider">${grip('matside', 'Piles and History width: drag, arrows, or double click to reset', 0, [0, 50], 'vertical')}</span>` : ""}
         <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1))}
@@ -1727,26 +1776,6 @@ globalThis.CrankBoard = Object.seal({
     const cls = `cm-mat ${size === "focus" ? "cm-board-mat" : "cm-seatboard"}${you ? " is-you" : ""}${head === "bottom" ? " is-bottom" : ""}${bare ? " is-bare" : ""}${active ? " is-active" : ""}`;
     return `<section class="${cls}" data-seat="${i}" data-fit="${size}" data-mat="${e(matOf(i))}" style="${backStyle(i)}" aria-label="${e(you ? "Your board" : `${p.name}'s board`)}">${head === "bottom" ? body + header : header + body}</section>`;
   }
-  /* The active player's color fan, from their corner across the table (the handoff's tabletop). */
-  const CORNER = {a: "tl", b: "tr", c: "bl", d: "br"};
-  function areaOf(i) {
-    const n = players().length, AREA = n === 2 ? ["b", "a"] : n === 3 ? ["c", "a", "b"] : ["d", "a", "b", "c"];
-    return AREA[(i - view.seat + n) % n];
-  }
-  function fan(i) {
-    const p = players()[i];
-    if (!p || !C.seatArt) return "";
-    const ci = identityOf(p);
-    return ci.length ? `<div class="cm-board-fan" data-seat="${i}" aria-hidden="true">${C.seatArt.identityFan(ci, CORNER[areaOf(i)])}</div>` : "";
-  }
-
-  /* THE TABLE VIEW: every board at once, you at the bottom right and the others round from the top left (the
-     handoff's "seats 2 · 3 / 4 · 1"). Fewer seats, fewer boards: two sit side by side, yours on the right, each the
-     height of the table (Rob, 2026-10-09: "In 2-player, the screen should split down the middle vertically, not
-     horizontally, thereby increasing play surface for each board on a landscape screen"); three put you across the foot. The
-     boards are 16:9 tracks sized to the window (fit()), alike in a row; the bar between the rows shares the height
-     (item 4), identical boards until it is moved. At the true center, the life counter (item 9). */
-  /* The life counter that sat at the true center is gone (Rob, 2026-10-28: the top left box has the life, names and priority; Table vitals are in the Table menu), so the boards meet with only a hair between them. */
   /* A tile past MINI_AT wide is a miniature of that seat's board (item 15): the same playmat at its smallest, only to
      look at (inert), the tile's own button over it. */
   function tile(p) {
@@ -1761,7 +1790,7 @@ globalThis.CrankBoard = Object.seal({
      the foot -- yours, or whichever ⟳ Rotate has walked to -- with the step, Next and Pass over it and your hand along
      its bottom edge; at the side, every seat's vitals, the card under the pointer, and the log. */
   function fullView() {
-    const s = view.state, me = players()[view.seat], big = mode === "table" ? me : (players()[focus] || me), others = players().filter((p) => p.playerId !== big.playerId);
+    const s = view.state, me = players()[view.seat], big = players()[focus] || me, others = matMax ? [] : players().filter((p) => p.playerId !== big.playerId);
     /* The big board's corner, at the pill's head: whose it is and their vitals; when it is not yours, ⟳ and My board too. */
     const viewing = !isYou(big.playerId);
     /* Your own mat carries no card of you (Rob, 2026-10-28: "We already have this information in multiple places"); another seat's board keeps its. */
@@ -1769,20 +1798,8 @@ globalThis.CrankBoard = Object.seal({
       ${ib("⟳", "board-rotate", "Rotate: the next seat's board", {by: "1"})}${b("My board", "board-focus", {seat: String(view.seat)}, false, {cls: "compact"})}</div>`;
     return stageView({corner, big, others});
   }
-  /* TABLE'S BOARDS (Rob, 2026-10-28: "revisit my original instruction on the Table view, where each mat had a specific aspect ratio"): a board for every seat, each
-     the same 16:9 -- two across and two down, side by side for two seats, two over one for three -- the largest the room above the hand allows (CrankStage.gridGeometry),
-     yours with no card of you and the others' with theirs and a Focus; nothing at the center. */
   /* A board's name, plain text above it: no container, no fill (Rob, 2026-10-28); bold in the turn's color for whose turn it is. */
   const boardName = (p) => `<span class="cm-stage-boardname${view.state.turnPlayerId === p.playerId ? " is-turn" : ""}">${monarchMark(p)}${e(seatLabel(p))}</span>`;
-  function gridSlots() {
-    const ps = players();
-    const slots = ps.map((p) => {
-      const area = areaOf(p.playerId), you = isYou(p.playerId);
-      return `<div class="cm-board-slot cm-stage-slot${you ? " is-you" : ""}" data-area="${area}" data-seat="${p.playerId}" style="--seat:${seatColor(p.playerId)}">${boardName(p)}${mat(p, {size: "table", head: "none"})}</div>`;
-    }).sort((x, y) => x.match(/data-area="(\w)"/)[1].localeCompare(y.match(/data-area="(\w)"/)[1])).join("");
-    const active = view.state.turnPlayerId;
-    return `<div class="cm-board-table cm-stage-flat" data-seats="${ps.length}">${active === null ? "" : fan(active)}${slots}</div>`;
-  }
   /* FOCUS'S BOARD: the seat looked at, the largest 16:9 that fits between the others across the back and the hand, in the board's own layout: Battlefield and Lands, the
      piles card-sized at the right with the History between them. */
   function focusSlot(big) {
@@ -1805,8 +1822,11 @@ globalThis.CrankBoard = Object.seal({
   }
   function lifeList() {
     const ps = players(), mine = ps[view.seat], rows = [mine, ...ps.filter((p) => p && p !== mine)].filter(Boolean);
+    /* WHILE ONE MAT IS MAXIMIZED (ROB-675) the other boards are not drawn, so a row here is how another player's mat is looked at: each is a button that shows that
+       player's mat, maximized as this one is. */
+    const tag = matMax ? "button" : "span", pick = (p) => matMax ? ` type="button" data-action="board-focus" aria-pressed="${focus === p.playerId}" aria-label="View ${isYou(p.playerId) ? "your" : `${e(p.name)}'s`} board, ${p.health.life} life${view.state.turnPlayerId === p.playerId ? `, ${isYou(p.playerId) ? "your" : "their"} turn` : ""}"` : "";
     return rows.map((p) => {const now = view.state.turnPlayerId === p.playerId;
-      return `<span class="cm-stage-life${now ? " is-turn" : ""}" data-seat="${p.playerId}"${now ? ` aria-current="true" title="${isYou(p.playerId) ? "Your turn" : `${e(p.name)}'s turn`}"` : ""}>${now ? `<span class="cm-stage-life-turn" aria-hidden="true">${TURN_ICON}</span>` : ""}${monarchMark(p)}${e(seatLabel(p))} · <b>${p.health.life}</b>${view.state.priorityPlayerId === p.playerId ? `<i class="cm-stage-life-prio" role="img" aria-label="${isYou(p.playerId) ? "You hold" : `${e(p.name)} holds`} priority" title="${isYou(p.playerId) ? "Priority is with you" : `Priority is with ${e(p.name)}`}"></i>` : `<i class="cm-stage-life-prio is-off" aria-hidden="true"></i>`}${now ? `<span class="cm-sr-only">, ${isYou(p.playerId) ? "your" : "their"} turn</span>` : ""}</span>`;}).join("");
+      return `<${tag}${pick(p)} class="cm-stage-life${now ? " is-turn" : ""}" data-seat="${p.playerId}"${now ? ` aria-current="true" title="${isYou(p.playerId) ? "Your turn" : `${e(p.name)}'s turn`}"` : ""}>${now ? `<span class="cm-stage-life-turn" aria-hidden="true">${TURN_ICON}</span>` : ""}${monarchMark(p)}${e(seatLabel(p))} · <b>${p.health.life}</b>${view.state.priorityPlayerId === p.playerId ? `<i class="cm-stage-life-prio" role="img" aria-label="${isYou(p.playerId) ? "You hold" : `${e(p.name)} holds`} priority" title="${isYou(p.playerId) ? "Priority is with you" : `Priority is with ${e(p.name)}`}"></i>` : `<i class="cm-stage-life-prio is-off" aria-hidden="true"></i>`}${now ? `<span class="cm-sr-only">, ${isYou(p.playerId) ? "your" : "their"} turn</span>` : ""}</${tag}>`;}).join("");
   }
   function stageView({corner, big, others}) {
     /* Focus's others are boards, each with only its name above it (Rob, 2026-10-28); 3D's keep their seat label. A double click on one focuses it. */
@@ -1816,10 +1836,12 @@ globalThis.CrankBoard = Object.seal({
       <button type="button" class="cm-stage-seat-label" data-action="board-focus" data-seat="${p.playerId}" aria-label="View ${e(p.name)}'s board, ${p.health.life} life${isMonarch(p) ? ", the monarch" : ""}">${seatHeader(p,{interactive:false})}</button>
       <div class="cm-stage-mini">${mat(p, {size: "opp", head: "none"})}</div></section>`).join("");
     return `${boardHeader()}
-      <div class="cm-full-mine cm-stage-region" aria-label="Tabletop" data-layout="${mode === "table" ? "grid" : "stage"}">
-        ${mode === "table" ? gridSlots() : mode === "focus" ? `${rear}${focusSlot(big)}` : `${rear}<div class="cm-stage-front">${mat(big, {size: "full", head: "none"})}${corner}</div>`}
-        <div class="cm-stage-caption${lifeShut ? ' is-shut' : ''}"><span class="cm-stage-turnrow"><span class="cm-board-turn" title="Turn ${view.state.turn} of the game, counting every player's${view.yourTurn ? `; your ${ordinal(view.yourTurn)} turn` : ''}">TURN ${view.state.turn}</span><button type="button" class="cm-stage-lifetoggle" data-action="board-life-toggle" aria-expanded="${!lifeShut}" aria-controls="cm-stage-life-list" aria-label="${lifeShut ? 'Show' : 'Hide'} the players' life totals" title="${lifeShut ? 'Show' : 'Hide'} the players' life totals"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lifeShut ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'}"/></svg></button>${mode === "table" ? `<button type="button" class="cm-stage-max${tableMax ? " is-on" : ""}" data-action="board-table-max" aria-pressed="${tableMax}" title="${tableMax ? "Back to the default size and show the hand" : "Make the boards as large as the drawers allow, and put the hand away"}">Max</button>` : ""}</span>${lifeShut ? '' : `<div class="cm-stage-life-list" id="cm-stage-life-list" role="group" aria-label="Player life totals">${lifeList()}</div>`}</div>
+      <div class="cm-full-mine cm-stage-region" aria-label="Tabletop" data-layout="stage">
+        ${mode === "focus" ? `${rear}${focusSlot(big)}` : `${rear}<div class="cm-stage-front">${mat(big, {size: "full", head: "none"})}${corner}</div>`}
+        <div class="cm-stage-caption${lifeIsShut() ? ' is-shut' : ''}"><span class="cm-stage-turnrow"><span class="cm-board-turn" title="Turn ${view.state.turn} of the game, counting every player's${view.yourTurn ? `; your ${ordinal(view.yourTurn)} turn` : ''}">TURN ${view.state.turn}</span><button type="button" class="cm-stage-lifetoggle" data-action="board-life-toggle" aria-expanded="${!lifeIsShut()}" aria-controls="cm-stage-life-list" aria-label="${lifeIsShut() ? 'Show' : 'Hide'} the players' life totals" title="${lifeIsShut() ? 'Show' : 'Hide'} the players' life totals"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lifeIsShut() ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'}"/></svg></button></span>${lifeIsShut() ? '' : `<div class="cm-stage-life-list" id="cm-stage-life-list" role="group" aria-label="Player life totals">${lifeList()}</div>`}</div>
         ${stageEnabled() ? [0, 1, 2, 3].map((i) => `<span class="cm-stage-corner" data-corner="${i}" aria-hidden="true"></span>`).join("") : ""}
+        ${mode === "focus" && !matMax ? MAT_EDGES.map((k) => `<span class="cm-mat-handle" data-edge="${k}" aria-hidden="true"></span>`).join("") : ""}
+        ${matMaxButton()}
         ${actionBar()}
         <span class="cm-stage-error">${e(stageError)}</span>${ask()}
       </div>
@@ -1842,7 +1864,7 @@ globalThis.CrankBoard = Object.seal({
     barSeen = key;
     return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
   }
-  /* Table and Focus have no caption over the table: the turn and the priority stay in their ribbon. Only 3D moves them (Rob, 2026-10-27). */
+  /* Focus has no caption over the table: the turn and the priority stay in its ribbon. Only 3D moves them (Rob, 2026-10-27). */
   function boardHeader() {
     const me=players()[view.seat];
     const conn=status === "open" ? "" : `<span class="cm-board-conn">${status === "reconnecting" ? "Reconnecting…" : "Connecting…"}</span>`;
@@ -1865,7 +1887,7 @@ globalThis.CrankBoard = Object.seal({
   /* PLAY SETTINGS, BACKGROUND AND TABLE DESIGN live here (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
      drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${(appearance.background?CrankStage.backgroundOf(appearance.background).id:"")===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${CrankStage.backgroundOf(appearance.background).id===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
 <label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>`}` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}
@@ -1878,11 +1900,40 @@ globalThis.CrankBoard = Object.seal({
   /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the table's length on your
      side (Ctrl/⌘ + drag moves it too; 100% is the length it always had, the most is the screen's foot). */
   const lengthName = () => (landDrawn() ? "Length of your side" : "Table length on your side");
+  /* The mat's width or height as a percent of its room, and the least it may be (30%, or what the smallest mat takes of this room). */
+  function matSizeOf(axis) {
+    const g = stageGeom, room = g?.room, f = g?.front, k = axis === "width" ? "width" : "height";
+    if (!room || !f) return [30, 100];
+    const least = Math.min(CrankStage.MAT_MIN[axis === "width" ? 0 : 1], room[k]);
+    return [Math.min(100, Math.max(30, Math.ceil(least / room[k] * 100))), Math.max(1, Math.min(100, Math.round(f[k] / room[k] * 100)))];
+  }
+  /* The mat's rectangle as insets of its room, in layout pixels: the kept box where there is one, the fitted mat where there is none. */
+  function matInsets() {
+    const g = stageGeom, room = g?.room, f = g?.front;
+    if (!room || !f || g.solo) return null;
+    const at = (v) => Math.max(0, v);
+    return {room, l: at(f.x - room.x), t: at(f.y - room.y), r: at(room.x + room.width - f.x - f.width), b: at(room.y + room.height - f.y - f.height),
+      minW: Math.min(CrankStage.MAT_MIN[0], room.width), minH: Math.min(CrankStage.MAT_MIN[1], room.height)};
+  }
+  function setFocusBox(i, {save = true} = {}) {
+    focusBox = i ? {l: i.l / i.room.width, t: i.t / i.room.height, r: i.r / i.room.width, b: i.b / i.room.height} : null;
+    if (save) {if (focusBox) keep(FOCUS_BOX_KEY, JSON.stringify(focusBox)); else {try {localStorage.removeItem(FOCUS_BOX_KEY);} catch {/* nothing kept */}}}
+    fit();
+  }
+  /* A slider's percent of the room, about the mat's own middle, kept inside the room. */
+  function setMatSize(axis, percent, {save = true} = {}) {
+    const i = matInsets(); if (!i) return;
+    const wide = axis === "width", size = wide ? i.room.width : i.room.height, least = wide ? i.minW : i.minH, a = wide ? "l" : "t", b = wide ? "r" : "b";
+    const want = Math.max(least, Math.min(size, size * percent / 100)), middle = i[a] + (size - i[a] - i[b]) / 2, from = Math.max(0, Math.min(size - want, middle - want / 2));
+    i[a] = from; i[b] = size - from - want;
+    setFocusBox(i, {save});
+  }
   function stageSliders() {
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
     const most = g ? 100 + Math.floor(g.reachMost / g.base * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / g.base * 100) : 100 + Math.round(camera.reach * 100);
     return `<label title="Hand cards">✋ <input type="range" min="${lo}" max="${hi}" step="1" value="${hand}" data-board-scale="hand" aria-label="Hand cards" aria-valuetext="${hand}%"><output>${hand}%</output></label>
-        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}`;
+        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [lo, v] = matSizeOf(axis);
+          return `<label title="Mat ${axis}, as a share of its room">${axis === "width" ? "Width" : "Height"} <input type="range" min="${lo}" max="100" step="1" value="${v}" data-mat-size="${axis}" aria-label="Mat ${axis}" aria-valuetext="${v}%"><output>${v}%</output></label>`;}).join("") : ""}`;
   }
   function stageProfile(me) {
     const initials=(me.name || 'Player').trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
@@ -2056,8 +2107,8 @@ globalThis.CrankBoard = Object.seal({
   function fitStage(host) {
     const region = host.querySelector(".cm-stage-region");
     if (!region || !globalThis.CrankStage) {globalThis.CrankStage?.unmount(); return;}
-    const big = mode === "table" ? players()[view.seat] : (players()[focus] || players()[view.seat]);
-    /* Table and Focus are this stage without the canvas (`flat`); Table's boards are a grid, above the hand's tray. */
+    const big = players()[focus] || players()[view.seat];
+    /* Focus is this stage without the canvas (`flat`), its boards above the hand's tray. */
     const flat = !stageEnabled();
     if (!stretch && !reachKept()) camera.reach = reachDefault();   /* nothing kept: a landscape's longest, a table's own length */
     /* The turn box keeps beside the left drawer, as the tab does; the drawers move nothing else. */
@@ -2081,28 +2132,30 @@ globalThis.CrankBoard = Object.seal({
     } else {host.style.removeProperty("--gut-l"); host.style.removeProperty("--gut-r");}
     if (flat) fitFan(host);   /* the tray's height first: the boards are fitted above it */
     const tray = host.querySelector(":scope > .cm-stage-hand");
-    const opts = {flat, grid: flat && mode === "table", reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: table?.appearance?.background || appearance.background, table: tableDesignId(table?.appearance?.table || appearance.table),
-      mats: (mode === "table" ? players() : [big, ...players().filter((p) => p.playerId !== big.playerId)]).map((p) => matOf(p.playerId)),
+      mats: (matMax ? [big] : [big, ...players().filter((p) => p.playerId !== big.playerId)]).map((p) => matOf(p.playerId)),
+      solo: matMax, box: mode === "focus" && !matMax ? focusBox : null,
       combat: view.state.phase?.startsWith("COMBAT_") ?? false, instant: view.state.stack.some((s) => /Instant/i.test(typeLineOf(s))),
       onReady() {stageError = ""; const el = document.querySelector(".cm-stage-error"); if (el) el.textContent = "";},
       onError(message) {stageError = message; const el = document.querySelector(".cm-stage-error"); if (el) el.textContent = `${message} Use Focus view in Camera if graphics are unavailable.`; say(`${message} Use Focus view in Camera if graphics are unavailable.`);}};
     if (flat) {
       opts.background = ""; opts.table = "";
-      /* The boards meet with only a hair between them (no dial at the center now); they start below the action pop-up, and the turn box top left is not drawn over a board's name. */
-      opts.gapX = 8; opts.gapY = 8;
+      /* The boards start below the action pop-up, and the turn box top left is not drawn over a board's name. */
       const caption = host.querySelector(":scope .cm-stage-caption"), at = region.getBoundingClientRect();
-      /* Focus's boards start under the action pop-up (the 3D view's others are far enough back to lie under it); Table's have it in the gap between them. */
+      /* Focus's boards start under the action pop-up (the 3D view's others are far enough back to lie under it). */
       const barEl = host.querySelector(":scope .cm-stage-actions");
       opts.top = barEl ? Math.ceil(barEl.getBoundingClientRect().bottom - at.top + 6) : Math.round(76 * hudScale() / 100);
-      /* Max: the boards run out to the drawers that are open, and no further. */
-      const maxed = tableMax && mode === "table";
-      opts.inL = maxed ? drawerL : gutter.left; opts.inR = maxed ? covered : gutter.right; opts.edge = maxed ? 0 : 10;
+      opts.inL = gutter.left; opts.inR = gutter.right;
       opts.padL = caption ? Math.ceil(caption.getBoundingClientRect().width + 54) : 0;
       const nameEl = region.querySelector(".cm-stage-boardname");
       opts.labelH = Math.ceil((nameEl?.offsetHeight || Math.round(22 * hudScale() / 100)) + 4);
-      opts.youArea = view.spectator || !isYou(view.seat) ? "" : areaOf(view.seat); opts.youScale = 1.12;
       opts.capB = caption ? Math.ceil(caption.getBoundingClientRect().bottom - at.top + 6) : 0;
+      /* Maximized: the mat runs out to the drawers that are open (or the drawers' tabs), from just under the action pop-up to just over the hand. */
+      opts.outL = Math.max(drawerL, 40); opts.outR = Math.max(covered, 40);   /* what a mat drawn out, or maximized, may run to: the open drawers, or their tabs */
+      if (opts.solo) {
+        opts.top = barEl ? Math.ceil(barEl.getBoundingClientRect().bottom - at.top + 2) : opts.top;
+      }
     }
     CrankStage.mount(region, opts); stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     // A scaled seat label must leave a complete card row on its rear mat. Keep the original
@@ -2114,10 +2167,46 @@ globalThis.CrankBoard = Object.seal({
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
     if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
+    /* One mat maximized in 3D runs up to where the turn box is. Where the box reaches down past the board's far edge (its life list opened, or a low window), the
+       board gives up its left as far as the box's right, as Focus's mat stands beside it: nothing on the board lies under the box. */
+    stageClear = {left: drawerL + 40, right: covered + 40};   /* a drawer, open or shut, and its tab */
+    if (!flat && opts.solo && stageGeom?.front?.quad) {
+      const cap = region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect(), at = region.getBoundingClientRect(), q = stageGeom.front.quad, per = (q[2] - q[0]) / stageGeom.front.width;
+      if (cap?.height && per > 0 && cap.bottom - at.top + 6 > q[1] && cap.right - at.left + 8 > q[0]) {opts.soloLeft = (cap.right - at.left + 8 - q[0]) / per; stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || stageGeom;}
+    }
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
+    placeMatControls(host, region);
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
+  }
+  /* Focus's eight handles on the mat's corners and along its sides, and the maximize button: on the line of the board's name at its right end in Focus (it covers
+     nothing on the mat), and just over the mat's far edge at its right end in 3D, clear of the corner handle. Set from the geometry, as the 3D corners are. */
+  function placeMatControls(host, region) {
+    const q = stageGeom?.front?.quad, button = region.querySelector(":scope > .cm-mat-max");
+    if (button) {
+      button.hidden = !q;
+      if (q) {
+        const w = button.offsetWidth, h = button.offsetHeight;
+        /* ...and never under a drawer that is open, nor its tab: 3D's board runs on under both */
+        button.style.left = `${Math.round(Math.max(stageClear.left + 4, Math.min(region.clientWidth - stageClear.right - w - 4, q[2] - w - (stageGeom.flat ? 2 : 16))))}px`;
+        button.style.top = `${Math.round(Math.max(0, q[3] - h - 3))}px`;
+      }
+    }
+    const handles = region.querySelectorAll(":scope > .cm-mat-handle");
+    if (handles.length && q) {
+      const [x0, y0, x1, , , y2] = q, C = 22, T = 10, set = (el, x, y, w, h) => {el.style.left = `${x.toFixed(1)}px`; el.style.top = `${y.toFixed(1)}px`; el.style.width = `${Math.max(0, w).toFixed(1)}px`; el.style.height = `${Math.max(0, h).toFixed(1)}px`;};
+      for (const el of handles) {
+        const k = el.dataset.edge;
+        if (k.length === 2) set(el, (k[1] === "w" ? x0 : x1) - C / 2, (k[0] === "n" ? y0 : y2) - C / 2, C, C);
+        else if (k === "n" || k === "s") set(el, x0 + C / 2, (k === "n" ? y0 : y2) - T / 2, x1 - x0 - C, T);
+        else set(el, (k === "w" ? x0 : x1) - T / 2, y0 + C / 2, T, y2 - y0 - C);
+      }
+    }
+    for (const el of host.querySelectorAll("[data-mat-size]")) {
+      const [lo, v] = matSizeOf(el.dataset.matSize);
+      el.min = String(lo); el.value = String(v); el.setAttribute("aria-valuetext", `${v}%`); el.parentElement.querySelector("output").textContent = `${v}%`;
+    }
   }
   /* THE 3D HAND'S SIZE is Hand cards (SCALE_KEY.hand), as in the other views: the wheel over it, Camera's ✋ slider and
      Tools' card size all move the one value. At 100% it is the size it always was -- 190px, or less where the window is
@@ -2130,7 +2219,7 @@ globalThis.CrankBoard = Object.seal({
     if (!tray || !fan) return;
     /* Put away, the hand is its tab alone. */
     if (tray.classList.contains("is-hidden")) {tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
-    /* Table and Focus keep their boards above the hand, so their hand is the smaller (the Hand cards slider makes it larger). */
+    /* Focus keeps its boards above the hand, so its hand is the smaller (the Hand cards slider makes it larger). */
     const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), wide = tray.clientWidth - (flatHand ? gutter.left + gutter.right : 0);
     const room = host.clientHeight - (host.querySelector(".cm-stage-top")?.offsetHeight || 58), count = Math.max(1, Number(fan.style.getPropertyValue("--fan-count")) || 1);
     const rest = Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2;
@@ -3834,11 +3923,11 @@ globalThis.CrankBoard = Object.seal({
 
   /* ---- FITTING THE SURFACE TO THE WINDOW ----
      The boards are drawn to the room they have, measured rather than guessed at in CSS (as the lobby's table is):
-     Table view's four are the largest identical 16:9 that fit the tabletop above the hand; Focus's mat the largest
+     Focus's mat the largest
      16:9 beside the pane, with the tray's overlap reserved at its foot; Full screen's cards follow the big board's
      width. Then every row of cards that would run past its zone is overlapped, cards fanning before a board ever
      scrolls or grows (the handoff, D2). */
-  let fitting = false, observer = null, seaStop = null;
+  let fitting = false, observer = null;
   /* Synchronous on purpose: a board drawn and then measured in the same instant is already at its size, so nothing
      is ever painted, or read by a test, at the fallback size for a frame. */
   function fit() {
@@ -3859,64 +3948,6 @@ globalThis.CrankBoard = Object.seal({
         try {return measure();} finally {el.style.removeProperty("--hand-scale");}
       };
       host.style.removeProperty("--peek-max");
-      const tbl = host.querySelector(".cm-board-table:not(.cm-stage-flat)");
-      if (tbl) {
-        const tray = host.querySelector(":scope > .cm-board-hand");
-        const reserve = tray ? atTableSize(tray, () => Math.ceil(tray.getBoundingClientRect().height)) : 0;
-        host.style.setProperty("--tabletop-h", `${Math.max(240, host.clientHeight - (host.querySelector(".cm-stage-top")?.getBoundingClientRect().height || 48) - reserve)}px`);
-        const n = Number(tbl.dataset.seats) || 4, gaps = getComputedStyle(tbl);
-        const gx = parseFloat(gaps.columnGap) || 14, gy = parseFloat(gaps.rowGap) || 22;
-        const box = tbl.getBoundingClientRect(), share = rowShare();
-        if (n === 2) {
-          /* Two seats, side by side: each the largest 16:9 its share of the width allows, no taller than the table; the
-             bar and the life counter in the gap between them, at the true center. */
-          const room = box.width - gx, widest = (part) => Math.max(160, Math.floor(Math.min(part * room, box.height * 16 / 9)));
-          const left = widest(share), right = widest(1 - share), used = left + right + gx;
-          tbl.style.setProperty("--top-w", `${left}px`);
-          tbl.style.setProperty("--bot-w", `${right}px`);
-          tbl.style.setProperty("--board-w", `${Math.max(left, right)}px`);
-          tbl.style.setProperty("--grid-w", `${Math.round(used)}px`);
-          tbl.style.setProperty("--grid-h", `${Math.round(Math.max(left, right) * 9 / 16)}px`);
-          tbl.style.setProperty("--mid-x", `${Math.round((box.width - used) / 2 + left + gx / 2)}px`);
-          tbl.style.setProperty("--mid-y", `${Math.round(box.height / 2)}px`);
-        } else {
-          /* Each row the largest 16:9 its share of the height allows (item 4), no wider than a column; the bar and the
-             life counter sit in the gap between the rows, at the true center. */
-          const room = box.height - gy, col = (box.width - gx) / 2;
-          const widest = (part) => Math.max(160, Math.floor(Math.min(col, part * room * 16 / 9)));
-          const top = widest(share), bot = widest(1 - share), used = (top + bot) * 9 / 16 + gy;
-          tbl.style.setProperty("--top-w", `${top}px`);
-          tbl.style.setProperty("--bot-w", `${bot}px`);
-          tbl.style.setProperty("--board-w", `${Math.max(top, bot)}px`);
-          tbl.style.setProperty("--grid-w", `${Math.round(Math.max(top, bot) * 2 + gx)}px`);
-          tbl.style.setProperty("--mid-x", `${Math.round(box.width / 2)}px`);
-          tbl.style.setProperty("--mid-y", `${Math.round((box.height - used) / 2 + top * 9 / 16 + gy / 2)}px`);
-        }
-      }
-      if(tbl) {
-        /* EX15: preserve the largest-fit widths and 5:7 cards. Where readable captions and two real
-           card rows cannot fit a 16:9 mat, grow its row and scroll the outer Table viewport. */
-        const n=Number(tbl.dataset.seats),box=tbl.getBoundingClientRect(),css=getComputedStyle(tbl),gy=parseFloat(css.rowGap)||22;
-        const minimum=slot=>{const mat=slot.querySelector('.cm-mat');fitTableCardRange(mat);const m=zoneMetrics(mat);return Math.ceil(m.header+(m.fieldMin+m.landMin)*1.2+m.extra+4);};
-        const slots=[...tbl.querySelectorAll(':scope>.cm-board-slot')];
-        const topBase=parseFloat(tbl.style.getPropertyValue('--top-w'))*9/16,botBase=parseFloat(tbl.style.getPropertyValue('--bot-w'))*9/16;
-        let top=Math.max(topBase,...slots.filter(s=>n===2||['a','b'].includes(s.dataset.area)).map(minimum));
-        let bot=n===2?0:Math.max(botBase,...slots.filter(s=>['c','d'].includes(s.dataset.area)).map(minimum));
-        if(top>topBase+1 || bot>botBase+1){
-          /* Once zone minima force vertical scrolling, a height cap must not leave unused horizontal
-             room and make readable seat headers unnecessarily tall. Keep the chosen column shares. */
-          const gx=parseFloat(css.columnGap)||14,room=tbl.clientWidth-gx,share=rowShare();
-          const left=Math.floor(n===2?room*share:room/2),right=Math.floor(n===2?room*(1-share):room/2);
-          tbl.style.setProperty('--top-w',`${left}px`);tbl.style.setProperty('--bot-w',`${right}px`);tbl.style.setProperty('--board-w',`${Math.max(left,right)}px`);
-          tbl.style.setProperty('--grid-w',`${left+right+gx}px`);tbl.style.setProperty('--mid-x',`${n===2?left+gx/2:tbl.clientWidth/2}px`);
-          top=Math.max(left*9/16,...slots.filter(s=>n===2||['a','b'].includes(s.dataset.area)).map(minimum));
-          bot=n===2?0:Math.max(right*9/16,...slots.filter(s=>['c','d'].includes(s.dataset.area)).map(minimum));
-        }
-        const height=top+bot+(n===2?0:gy),offset=Math.max(0,(box.height-height)/2);
-        tbl.style.setProperty('--table-top-h',`${Math.ceil(top)}px`);tbl.style.setProperty('--table-bot-h',`${Math.ceil(bot)}px`);
-        tbl.style.setProperty('--grid-h',`${Math.ceil(height)}px`);tbl.style.setProperty('--mid-y',`${offset+(n===2?top/2:top+gy/2)}px`);
-        tbl.style.alignContent=height>box.height?'start':'center';
-      }
       const stage = host.querySelector(".cm-board-stage");
       if (stage) {
         /* The mat: the largest 16:9 beside the pane with the hand's tray a full row beneath it, so the hand is whole
@@ -3957,6 +3988,7 @@ globalThis.CrankBoard = Object.seal({
         sec.style.setProperty("--pick-w", `${Math.max(56, Math.floor(Math.min(box.width - 20, room * 5 / 7)))}px`);
       }
       fitStage(host);
+      fitMatSide(host);
       fitPileCaptions(host);
       applySpacing(host);
       overlap(host);
@@ -3967,8 +3999,7 @@ globalThis.CrankBoard = Object.seal({
       fitZoneNavigation(host);
       fitCombatStrip(host);
       dock();
-      if (tbl) sea(tbl); else stopSea();
-      /* THE QUESTION HELD TO THE WINDOW in Table and Focus (ROB-26's blocking, Oct 20): it floats into a board that
+      /* THE QUESTION HELD TO THE WINDOW in Focus (ROB-26's blocking, Oct 20): it floats into a board that
          scrolls, so a long draft or an open "All block options" pushed No blocks and Confirm below the window. It is as
          tall as the window leaves below its top, and its middle scrolls (crankmagic-stage.css). Focus starts it lower
          than Table, so the room is measured, not assumed -- last, once everything above it has its size. */
@@ -4040,25 +4071,6 @@ globalThis.CrankBoard = Object.seal({
       if (lap > most) row.classList.add("is-scrolling");
     }
   }
-  /* The mat under the Table view (the handoff: the living sea, ~45%; still for now, item 3). Every view that arrives
-     redraws the table, so the one canvas is moved into the new table rather than made again, and is painted again
-     only when the table's size has really changed, or the view is left. */
-  let seaCanvas = null, seaSize = "", seaElement = null;
-  function sea(tbl) {
-    if (typeof CrankSea === "undefined") return;
-    const box = tbl.getBoundingClientRect(), size = `${Math.round(box.width / 40)}x${Math.round(box.height / 40)}`;
-    if (!seaCanvas || size !== seaSize) {
-      stopSea();
-      seaCanvas = Object.assign(document.createElement("canvas"), {className: "cm-board-sea"});
-      seaCanvas.setAttribute("aria-hidden", "true");
-      seaSize = size;
-      /* Still, for now (item 3): one frame, of one element for the whole game, so a resize repaints the same field. */
-      try {seaStop = CrankSea.startSea(seaCanvas, {width: Math.max(160, Math.round(box.width / 2)), height: Math.max(90, Math.round(box.height / 2)), opacity: .45, still: true, ...(seaElement ? {element: seaElement} : {})});} catch {seaStop = null;}
-      seaElement = seaCanvas.dataset.element || seaElement;
-    }
-    if (seaCanvas.parentElement !== tbl) tbl.prepend(seaCanvas);
-  }
-  function stopSea() {if (seaStop) {try {seaStop();} catch {} seaStop = null;} if (seaCanvas) {seaCanvas.remove(); seaCanvas = null; seaSize = "";}}
   /* The board's and the hand's card sizes on the board, where the CSS reads them (--board-scale, --hand-scale). */
   function applyScales(host = document.getElementById("cm-board")) {
     if (!host) return;
@@ -4081,14 +4093,6 @@ globalThis.CrankBoard = Object.seal({
     if (g) g.setAttribute("aria-valuenow", String(n));
     fit();
     return n;
-  }
-  function setRows(v) {
-    const share = Math.min(ROWS[1], Math.max(ROWS[0], Math.round(v * 1000) / 1000));
-    keep(ROWS_KEY, share);
-    const g = document.querySelector('#cm-board [data-drag="rows"]');
-    if (g) g.setAttribute("aria-valuenow", String(Math.round(share * 100)));
-    fit();
-    return share;
   }
   /* The pane's width (item 15): the tiles grow with it, and past MINI_AT turn to miniatures, so the board is redrawn
      when that line is crossed and only fitted otherwise. */
@@ -4206,7 +4210,7 @@ globalThis.CrankBoard = Object.seal({
       controlPeek(null); controlInspection = null;
       shell(false);
       if (audio) audio.stopBgm(400);
-      globalThis.CrankStage?.unmount(); stopSea(); if (observer) {observer.disconnect(); observer = null;} peek(null); leaveFullscreen();
+      globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;} peek(null); leaveFullscreen();
       if (tools) document.getElementById("cm-dialog")?.close();
       tools = false; confirmEnd = false; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
       coach.open = false; coach.asked += 1; coach.typing = false;
@@ -4236,7 +4240,7 @@ globalThis.CrankBoard = Object.seal({
       attached = false;
       shell(false);
       if (audio) audio.stopBgm(400);
-      disconnect(); globalThis.CrankStage?.unmount(); stopSea(); if (observer) {observer.disconnect(); observer = null;}
+      disconnect(); globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;}
       document.getElementById("cm-game-on")?.remove();
       if (tools) document.getElementById("cm-dialog")?.close();
       choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
@@ -4451,7 +4455,7 @@ globalThis.CrankBoard = Object.seal({
     const mat=event.target.closest?.('#cm-board .cm-mat[data-seat],#cm-board .cm-stage-slot[data-seat],#cm-board .cm-flat-rear[data-seat]');if(!mat || !view)return;
     const seat=Number(mat.dataset.seat);focus=seat;
     if(isYou(seat) && mode==='focus')focus=view.seat;
-    if(mode==='table' && !phone())setMode('focus');else draw();
+    draw();
   });
   /* THE ATTACK POP-UP'S PRESSES (attackDecision, above): picks only, nothing sent until Confirm. A target is selected and stays
      selected; a creature pressed in the row (or on the table) is sent at it, taking back any other pick of that creature, so a
@@ -4518,7 +4522,7 @@ globalThis.CrankBoard = Object.seal({
   };
   actions["board-actions-open"] = () => {stageRail = true; keep(RAIL_KEY, "open"); actionsShut = false; draw(); document.querySelector("[data-action=board-actions-toggle]")?.focus({preventScroll:true});};
   actions["board-actions-toggle"] = () => {actionsShut = !actionsShut; draw();};
-  actions["board-life-toggle"] = () => {lifeShut = !lifeShut; try {localStorage.setItem("cm-board-life-shut", lifeShut ? "1" : "0");} catch {/* page only */} draw(); document.querySelector("[data-action=board-life-toggle]")?.focus({preventScroll: true});};
+  actions["board-life-toggle"] = () => {if (matMax) maxLifeOpen = !maxLifeOpen; else {lifeShut = !lifeShut; try {localStorage.setItem("cm-board-life-shut", lifeShut ? "1" : "0");} catch {/* page only */}} draw(); document.querySelector("[data-action=board-life-toggle]")?.focus({preventScroll: true});};
   actions["board-pass"] = () => {
     const d = view && view.decision;
     if (!d || d.kind !== "priority") return;
@@ -4604,16 +4608,16 @@ globalThis.CrankBoard = Object.seal({
   actions["board-target-page"] = el => {targetPage=Math.max(0,targetPage+Number(el.dataset.by));draw();};
   actions["board-reset"] = () => {targetReviewing=false;picked = []; draftRevision = null; draw();};
   actions["board-action-all"] = () => {actionCard = null; picked = []; draftRevision = null; draw();};
-  actions["board-table-max"] = () => {tableMax = !tableMax; handHidden = tableMax; draw();};
+  actions["board-mat-max"] = () => {setMatMax(!matMax); draw(); document.querySelector("#cm-board [data-action=board-mat-max]")?.focus({preventScroll: true});};
   actions["board-hand-toggle"] = () => {handHidden = !handHidden; draw();};
   actions["board-focus"] = (el) => {
     const seat = Number(el.dataset.seat);
-    /* A board in the Boards module focuses it; pressed again it gives the focus back (Rob, 2026-10-28): Focus returns to Table, 3D to your own board. */
-    if (el.closest(".cm-board-tile") && focus === seat && !phone()) {
-      if (mode === "focus") return setMode("table");
-      if (mode === "full" && seat !== view.seat) {focus = view.seat; return draw();}
-    }
-    focus = seat; if (mode === "table" && !phone()) setMode("focus"); else draw();
+    /* A board in the Boards module focuses it; pressed again it gives the focus back (Rob, 2026-10-28), to your own board, in Focus as in 3D. The view stays
+       the view it was (ROB-673: there is no Table view to return to). */
+    if (el.closest(".cm-board-tile") && focus === seat && !phone() && seat !== view.seat) {focus = view.seat; return draw();}
+    const row = !!el.closest(".cm-stage-life-list");
+    focus = seat; draw();
+    if (row) document.querySelector(`#cm-board .cm-stage-life-list [data-seat="${seat}"]`)?.focus({preventScroll: true});
   };
   actions["board-rotate"] = (el) => {
     const n = players().length;
@@ -4910,7 +4914,7 @@ globalThis.CrankBoard = Object.seal({
     const stay = {kind: "stay", landing: "stay", tag: ""};
     if (!c || !view) return off();
     const el = cardUnder(hit), target = el && !el.closest(HAND_SLOT) ? el : null, ids = target ? membersOf(target) : [], onSelf = ids.includes(id);
-    const seatEl = hit?.closest?.("#cm-board :is(.cm-mat,.cm-stage-slot,.cm-flat-rear,.cm-board-slot)[data-seat]"), seat = seatEl ? Number(seatEl.dataset.seat) : null;
+    const seatEl = hit?.closest?.("#cm-board :is(.cm-mat,.cm-stage-slot,.cm-flat-rear)[data-seat]"), seat = seatEl ? Number(seatEl.dataset.seat) : null;
     const box = target?.getBoundingClientRect(), side = box ? (x - box.left) / box.width : 0;
     const aimed = () => {
       const aims = dropAims(id), key = target && !onSelf ? ids.map(i => `object:${i}`).find(k => aims.has(k)) : null;
@@ -5155,7 +5159,9 @@ globalThis.CrankBoard = Object.seal({
     fit();
   });
   document.addEventListener("change", (event) => {
-    const el = event.target.closest?.("[data-stage-camera]"); if (el) keep(el.dataset.stageCamera === "tilt" ? TILT_KEY : el.dataset.stageCamera === "cards" ? "cm-stage-card-size-v2" : "cm-board-zoom-v2", el.value);
+    const el = event.target.closest?.("[data-stage-camera]");
+    if (el && el.dataset.stageCamera === "zoom" && maxCamera) return;   /* a maximized mat's zoom is its own while it lasts: what is kept is the zoom it gives back */
+    if (el) keep(el.dataset.stageCamera === "tilt" ? TILT_KEY : el.dataset.stageCamera === "cards" ? "cm-stage-card-size-v2" : "cm-board-zoom-v2", el.value);
   });
   document.addEventListener("visibilitychange", () => {if (attached && view && !document.hidden) fit();});
   /* THE 3D CAMERA BY HAND (Rob, 2026-10-25). The wheel zooms; a mat dragged moves the view across the table ("Keep [tilt]
@@ -5164,7 +5170,7 @@ globalThis.CrankBoard = Object.seal({
      overlays keep their own gestures. Every motion moves the one camera (CrankStage.geometry), so the cards stay on the
      table. */
   const HOLD_MS = 200;
-  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, input, select, textarea";
+  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, .cm-mat-handle, input, select, textarea";
   let lastPress = null, hold = null, zoomKeep = null;
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
@@ -5189,9 +5195,9 @@ globalThis.CrankBoard = Object.seal({
     if (after) {panBy(before.world[0] - after.world[0], after.world[2] - before.world[2]); fitStage(host);}
     const slider = host.querySelector('[data-stage-camera="zoom"]');
     if (slider) {slider.value = Math.round(camera.zoom); slider.parentElement.querySelector("output").textContent = `${Math.round(camera.zoom)}%`;}
-    clearTimeout(zoomKeep); zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(camera.zoom))), 250);
+    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */
   }, {passive: false});
-  /* THE PEEK (Rob, 2026-10-28, Table and Focus's own of 3D's "right-click and hold to look down over a section"): holding the right button on a board moves the view over it,
+  /* THE PEEK (Rob, 2026-10-28, Focus's own of 3D's "right-click and hold to look down over a section"): holding the right button on a board moves the view over it,
      then zooms in; letting go returns the view to where it was. On two planes (across and up the table, then the zoom), the camera's tilt having no place on a flat table. */
   let peeking = null;
   const ease = (t) => 1 - Math.pow(1 - t, 3);
@@ -5293,13 +5299,50 @@ globalThis.CrankBoard = Object.seal({
   actions["board-camera-center"] = () => {camera.pan = {x: 0, y: 0}; fit();};
   /* RESET (Rob, 2026-10-26: "a basic, 'reset' text hyperlinked that when clicked resets all of the camera settings to
      default", beside View seats, for the old ⌖ icon): tilt, zoom and the view's place, the card and hand sizes, the
-     table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Table, Focus, 3D)
+     table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing"]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", FOCUS_BOX_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    focusBox = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
+  /* FOCUS'S MAT BY A CORNER OR A SIDE (ROB-675): the handle's own edge, or two edges, follow the pointer and the opposite ones stay. The pointer's travel on the
+     screen is divided by the stage's zoom, since the room is measured before it. The press is not stopped: to everything else that listens for one it is a press
+     like any other (History, Camera's menu and a card's menu shut on it), and the board's own drags pass a handle by (OVERLAYS). Kept when let go; a double click
+     gives the fitted size back. */
+  document.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest?.("#cm-board .cm-mat-handle");
+    if (!handle) {if (event.target.closest?.("#cm-board")) document.body.classList.add("cm-pointer-held"); return;}   /* any other press: the handles stand aside until it is let go, so a card dropped at the mat's edge lands on the mat */
+    if (event.button !== 0 || !view || mode !== "focus") return;
+    const from = matInsets(); if (!from) return;
+    event.preventDefault();
+    const region = handle.closest(".cm-stage-region"), edge = handle.dataset.edge, z = stageGeom.sx || 1, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    let moved = false;
+    region.classList.add("is-resizing");
+    const move = (next) => {
+      if (next.pointerId !== event.pointerId) return;
+      const dx = (next.clientX - event.clientX) / z, dy = (next.clientY - event.clientY) / z, now = {...from};
+      if (edge.includes("w")) now.l = lim(from.l + dx, 0, from.room.width - from.r - from.minW);
+      if (edge.includes("e")) now.r = lim(from.r - dx, 0, from.room.width - from.l - from.minW);
+      if (edge.includes("n")) now.t = lim(from.t + dy, 0, from.room.height - from.b - from.minH);
+      if (edge.includes("s")) now.b = lim(from.b - dy, 0, from.room.height - from.t - from.minH);
+      moved = true; setFocusBox(now, {save: false});
+    };
+    const end = (next) => {
+      if (next.pointerId !== event.pointerId) return;
+      region.classList.remove("is-resizing");
+      removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      if (moved && focusBox) keep(FOCUS_BOX_KEY, JSON.stringify(focusBox));
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  }, true);
+  /* ...and come back once the release has been dealt with: a card's drop reads what is under the pointer as it is let go. */
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => setTimeout(() => document.body.classList.remove("cm-pointer-held"), 0), true);
+  addEventListener("blur", () => document.body.classList.remove("cm-pointer-held"));
+  document.addEventListener("dblclick", (event) => {if (event.target.closest?.("#cm-board .cm-mat-handle") && focusBox) setFocusBox(null);});
+  document.addEventListener("input", (event) => {const el = event.target.closest?.("#cm-board [data-mat-size]"); if (el) setMatSize(el.dataset.matSize, Number(el.value), {save: false});});
+  document.addEventListener("change", (event) => {const el = event.target.closest?.("#cm-board [data-mat-size]"); if (el && focusBox) keep(FOCUS_BOX_KEY, JSON.stringify(focusBox));});
   /* THE TABLE BY ITS CORNER (Rob, 2026-10-26: "grab the corner of the table and drag it out to increase it's size
      (maintaining aspect ratio)"): a corner dragged away from the opposite one zooms the table while that opposite corner
      stays where it is, so the table grows toward the pointer. One zoom for both axes keeps its proportions; the Camera's
@@ -5467,7 +5510,7 @@ globalThis.CrankBoard = Object.seal({
   }, true);
 
   /* THE WHEEL OVER YOUR HAND SIZES ITS CARDS (Rob, 2026-10-25: "When cursor is over cards in players hand and they
-     scroll, the hand card's size should increase or decrease."). Over your own hand -- 3D's fan, the tray in Table and
+     scroll, the hand card's size should increase or decrease."). Over your own hand -- 3D's fan, the tray in
      Focus, the phone's hand -- the wheel up grows its cards and down shrinks them, continuously, through Hand cards: the
      one value its sliders show (the tray's, Camera's ✋), which follow at once; kept on this device once the wheel has
      stopped a moment. It is heard first, in the capture, and 3D's zoom and a row's scroll leave a wheel it has taken.
@@ -5553,7 +5596,7 @@ globalThis.CrankBoard = Object.seal({
   /* CARD SIZE BY ALT + DRAG (Rob, 2026-10-27: "Alt+left-click+drag up/down to zoom card size in/out on the area that's clicked ... drag up on
      the battlefield, the card size increases. I do the same down on Lands and the same occurs."). Held over a mat, anywhere on it -- the
      battlefield, the lands, a card -- Alt + the left button dragged up grows the cards, down shrinks them, as Camera's Cards slider does in
-     3D and Board cards does in Table and Focus (the one size each view keeps; 3D draws it larger or smaller on every mat). Kept as the
+     3D and Board cards does in Focus (the one size each view keeps; 3D draws it larger or smaller on every mat). Kept as the
      sliders keep it; the press is the size's, so nothing is played, picked or dragged by it. */
   let sizing = null;
   document.addEventListener("pointerdown", (event) => {
@@ -5614,7 +5657,7 @@ globalThis.CrankBoard = Object.seal({
   /* 3D is a game view, independent of browser full-screen. */
   function setMode(next) {
     if (!VIEWS.some(([k]) => k === next)) return;
-    if (next !== "table" && tableMax) {tableMax = false; handHidden = false;}
+    setMatMax(false);   /* a change of view ends the maximized state, and Focus gets its zoom and place back first */
     mode = next; cameraOpen = false; profileOpen = false; tools = false; confirmEnd = false; menuOpen = false; stepsOpen = false; historyOpen = false;
     /* Full screen opens on your own board (its point is your playable space); ⟳ walks round from there. */
     if (view) focus = mode === "full" ? view.seat : (focus ?? view.seat);
@@ -5750,7 +5793,7 @@ globalThis.CrankBoard = Object.seal({
     event.preventDefault();
     const recent = lastPress && performance.now() - lastPress.at < 900 ? lastPress : null, right = recent?.button === 2;
     if (!el || (recent && recent.type !== "mouse")) return;
-    if (table && stageEnabled() && (hold || right)) return;   /* the 3D table answers a right press when it is let go; Table and Focus open a card's menu at once */
+    if (table && stageEnabled() && (hold || right)) return;   /* the 3D table answers a right press when it is let go; Focus opens a card's menu at once */
     peek(null); openCardMenu(Number(el.dataset.card), right ? {x: event.clientX, y: event.clientY} : el, el);
   });
   /* THE LOBBY'S MUSIC (Rob, 2026-10-09: "Lobby music."): the pack's lobby bed ("Lobby / seat", bgm_lobby_mythic_calm), from
@@ -6032,8 +6075,10 @@ globalThis.CrankBoard = Object.seal({
     const el = event.target.closest && event.target.closest("#cm-board [data-drag]");
     if (!el || !view || event.button > 0) return;
     event.preventDefault();
-    const kind = el.dataset.drag, tbl = document.querySelector("#cm-board .cm-board-table");
+    const kind = el.dataset.drag;
     if(kind==='zones') {const grid=el.closest('.cm-mat-grid');drag={kind,seat:Number(el.dataset.zoneSeat),grid,y:zonePoint(grid,event.clientX,event.clientY),from:parseFloat(grid.style.getPropertyValue('--field-px')),total:Number(grid.dataset.zoneTotal)};}
+    /* The pointer's place is read in the mat's own pixels, as the lands divider's is: a mat is laid out at one size and drawn at another. */
+    else if (kind === "matside") {const grid = el.closest(".cm-mat-grid"); drag = {kind, grid, x: matPoint(grid, event.clientX, event.clientY)?.x ?? null, from: Number(grid.dataset.sideW) || 0};}
     else if (kind === "pane") drag = {kind, x: event.clientX, from: paneWidth()};
     else if (kind === "panelw") drag = {kind, x: event.clientX, from: panelWidth()};
     /* A module's height from the height it shows now; the card's size by the height dragged (a card is 7 tall for 5 wide). */
@@ -6042,12 +6087,6 @@ globalThis.CrankBoard = Object.seal({
     else if (kind === "panel" || kind === "side") {
       const col = el.closest(kind === "panel" ? ".cm-board-panel" : ".cm-full-side");
       drag = {kind, y: event.clientY, from: splitOf(kind), per: Math.max(1, col ? col.getBoundingClientRect().height : 600)};
-    } else if (kind === "rows") {
-      if (!tbl) return;
-      /* Two seats side by side: the bar between them moves sideways, the left board's share of the width. */
-      const side = tbl.dataset.seats === "2", r = tbl.getBoundingClientRect(), gaps = getComputedStyle(tbl);
-      const room = side ? r.width - (parseFloat(gaps.columnGap) || 14) : r.height - (parseFloat(gaps.rowGap) || 22);
-      drag = {kind, x: event.clientX, y: event.clientY, from: rowShare(), per: Math.max(1, room), side};
     } else {
       const c = document.querySelector("#cm-board .cm-board-hand .cm-board-hand-cards .cm-bcard"), s = scaleOf("hand");
       drag = {kind, y: event.clientY, from: s, per: Math.max(40, c ? c.getBoundingClientRect().height / (s / 100) : 104)};
@@ -6057,17 +6096,18 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("pointermove", (event) => {
     if (!drag) return;
     if(drag.kind==='zones'){const at=zonePoint(drag.grid,event.clientX,event.clientY);if(at!==null&&drag.y!==null)setZones(drag.seat,drag.from+at-drag.y,drag.total,{save:false});return;}
+    if (drag.kind === "matside") {const at = matPoint(drag.grid, event.clientX, event.clientY)?.x ?? null; if (at !== null && drag.x !== null) setMatSide(drag.from - (at - drag.x), {save: false}); return;}   /* dragged left, the side widens */
     if (drag.kind === "pane") {setPane(drag.from + event.clientX - drag.x); return;}
     if (drag.kind === "panelw") {setPanelW(drag.from - (event.clientX - drag.x)); return;}
     const dy = event.clientY - drag.y;
     if (drag.kind === "modh") {setModuleH(drag.id, drag.from + dy); return;}
     if (drag.kind === "deskcard") {setDeskW(drag.from + dy * 5 / 7); return;}
     if (drag.kind === "panel" || drag.kind === "side") setSplit(drag.kind, drag.from + dy / drag.per);
-    else if (drag.kind === "rows") setRows(drag.from + (drag.side ? event.clientX - drag.x : dy) / drag.per);
     else setScale("hand", drag.from - dy / drag.per * 100);
   });
-  const endDrag = () => {if (drag) {if(drag.kind==='zones'){const grid=drag.grid;keep(zoneKey(drag.seat),parseFloat(grid.style.getPropertyValue('--field-px'))/drag.total);}drag = null; document.documentElement.classList.remove("cm-dragging");}};
+  const endDrag = () => {if (drag) {if(drag.kind==='zones'){const grid=drag.grid;keep(zoneKey(drag.seat),parseFloat(grid.style.getPropertyValue('--field-px'))/drag.total);}if(drag.kind==='matside'&&matSide)keep(MAT_SIDE_KEY,String(matSide));drag = null; document.documentElement.classList.remove("cm-dragging");}};
   document.addEventListener('dblclick',event=>{const el=event.target.closest?.('#cm-board [data-drag="zones"]');if(!el)return;keep(zoneKey(Number(el.dataset.zoneSeat)),.6);fitBoardZones(document.getElementById('cm-board'));});
+  document.addEventListener('dblclick',event=>{if(event.target.closest?.('#cm-board [data-drag="matside"]'))setMatSide(null);});
   /* A double click on a module's bar gives it back its own height. */
   document.addEventListener("dblclick", (event) => {const el = event.target.closest && event.target.closest('#cm-board [data-drag="modh"]'); if (el) clearModuleH(el.dataset.moduleId);});
   document.addEventListener("pointerup", endDrag);
@@ -6076,6 +6116,11 @@ globalThis.CrankBoard = Object.seal({
     const el = event.target.closest && event.target.closest("#cm-board [data-drag]");
     if (!el) return;
     if(el.dataset.drag==='zones'){if(!['ArrowUp','ArrowDown','Home'].includes(event.key))return;event.preventDefault();const grid=el.closest('.cm-mat-grid'),seat=Number(el.dataset.zoneSeat),total=Number(grid.dataset.zoneTotal);setZones(seat,event.key==='Home'?total*.6:parseFloat(grid.style.getPropertyValue('--field-px'))+(event.key==='ArrowDown'?16:-16),total);return;}
+    /* The side's left edge: ← widens the side (the edge moves left), → narrows it, Home gives back the two cards' width. */
+    if (el.dataset.drag === "matside") {
+      if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
+      event.preventDefault(); setMatSide(event.key === "Home" ? null : (Number(el.closest(".cm-mat-grid").dataset.sideW) || 0) + (event.key === "ArrowLeft" ? 16 : -16)); return;
+    }
     if (el.dataset.drag === "pane") {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault(); setPane(paneWidth() + (event.key === "ArrowRight" ? 20 : -20)); return;
@@ -6085,11 +6130,6 @@ globalThis.CrankBoard = Object.seal({
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault(); setPanelW(panelWidth() + (event.key === "ArrowLeft" ? 20 : -20)); return;
     }
-    /* The upright bar between two boards side by side moves with ← and →, as it looks. */
-    if (el.dataset.drag === "rows" && el.getAttribute("aria-orientation") === "vertical") {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-      event.preventDefault(); setRows(rowShare() + (event.key === "ArrowRight" ? 0.02 : -0.02)); return;
-    }
     if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
     event.preventDefault();
     const up = event.key === "ArrowUp" ? 1 : -1;
@@ -6097,7 +6137,6 @@ globalThis.CrankBoard = Object.seal({
     if (el.dataset.drag === "modh") {const body = el.closest(".cm-stage-module")?.querySelector(":scope>.cm-module-body"); setModuleH(el.dataset.moduleId, (moduleH(el.dataset.moduleId) || body?.getBoundingClientRect().height || 200) - up * 20); return;}
     if (el.dataset.drag === "deskcard") {setDeskW(deskW() - up * 14); return;}
     if (el.dataset.drag === "panel" || el.dataset.drag === "side") setSplit(el.dataset.drag, splitOf(el.dataset.drag) - up * 0.02);
-    else if (el.dataset.drag === "rows") setRows(rowShare() - up * 0.02);
     else setScale("hand", scaleOf("hand") + up * 5);
   });
   /* A PICTURE THAT DOES NOT COME IS ASKED FOR AGAIN (ROB-660, ROB-670): crankmagic-pictures.js asks for it a second, then two, five,
