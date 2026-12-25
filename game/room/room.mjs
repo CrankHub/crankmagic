@@ -602,7 +602,11 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      never asks anyone still stops at DRIVE_LIMIT. While the AI seats play on, a person can neither leave nor end the
      game: the tape would place that where a replay cannot (after the AI seats, not among them), so it is refused, with
      when to try again. Time is counted in steps, not milliseconds, because a Worker's clock does not move while it
-     computes. */
+     computes.
+     A SLICE ALSO STOPS AS AN AI SEAT'S TURN BEGINS (ROB-692; Rob, 2026-12-24: "when I press Next when we're on turn 29, is it
+     taking 8 seconds"): nobody at the table sees anything until a call returns, so the End turn a person pressed showed only
+     once the AI seats had played on after it. Now the turn passing is the first thing shown, and each AI seat's turn begins in
+     a view of its own. A turn beginning for a person plays on to their first question, as it did. */
   let continuing = false, driven = 0;
   /* ITEM 11: whether a person with nothing to do passes by itself, and what the step in progress has seen -- a pass
      the room made for someone, and anything anyone chose to do (a person's pass counts: they could have acted). */
@@ -779,6 +783,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
 
   function drive() {
     continuing = false;
+    const turnWas = state.turn;
+    const aiTurnBegan = () => state.turn !== turnWas && state.stepIndex !== undefined && seats[state.activePlayer].pilot === "house";
     for (let steps = 0; ; steps += 1) {
       if (playBack && !playBack.pending) {
         const previous = playBack;
@@ -787,7 +793,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       }
       if (finished()) {pendingSeat = null; pendingActions = null; driven = 0; return;}
       if (driven >= DRIVE_LIMIT) throw new RoomError(500, "The game stopped moving: the engine took too many steps without a decision. Nothing further was applied.");
-      if (steps >= slice) {continuing = true; pendingSeat = null; pendingActions = null; return;}
+      if (steps >= slice || (slice !== Infinity && steps > 0 && aiTurnBegan())) {continuing = true; pendingSeat = null; pendingActions = null; return;}
       driven += 1;
       if (state.stepIndex !== undefined && leaving.length) {
         for (const seat of leaving) if (!state.players[seat].lost) write(concede(state, seat, rng));
