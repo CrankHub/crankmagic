@@ -22,7 +22,8 @@
  *   GET  /api/tables/mine                    the caller's own unfinished tables, on any device -> {tables}
  *   POST /api/tables/:id/seat|request-join|request|quit|chat   a lobby seat operation; asking to join and the host's answer;
  *                                            ending the table; a chat message
- *   GET  /api/tables/:id/log                 the host's or the admin's log of the table, and its chat
+ *   GET  /api/tables/:id/log[?match=&before=&limit=]  the host's or the admin's log of the table, and its chat; with any of the
+ *                                            three, one page of that game's whole history (ROB-661)
  *   GET  /api/tables/:id?watch=1             the table as a spectator sees it (a public table, or the admin)
  *   GET  /api/tables/:id/connect?watch=1     WebSocket as a spectator: the public view alone, nothing it sends is played
  *
@@ -140,7 +141,16 @@ export function tables(request, env, who, {newId = newTableId, invitations = nul
     }
     if (action === "log") {
       if (request.method !== "GET") return reply(405, {error: "Read the log with a GET."});
-      return forward(given, "/table/log");
+      /* ROB-661: one game's whole history a page at a time -- `match` in its own shape, `before` and `limit` as digits -- and
+         refused here rather than quietly read as the newest game's tail. */
+      const paging = new URLSearchParams(), q = url.searchParams;
+      if (q.has("match")) {if (!MATCH_ID.test(q.get("match"))) return reply(404, {error: "There is no such game at this table."}); paging.set("match", q.get("match"));}
+      for (const name of ["before", "limit"]) {
+        if (!q.has(name)) continue;
+        if (!/^[0-9]{1,9}$/.test(q.get(name))) return reply(400, {error: name === "before" ? "Ask for the lines before a line number: a whole number, 0 or more." : "Ask for a whole number of lines."});
+        paging.set(name, q.get(name));
+      }
+      return forward(given, `/table/log${String(paging) ? `?${paging}` : ""}`);
     }
     if (action === "record") {
       if (request.method !== "GET") return reply(405, {error: "Read a record with a GET."});

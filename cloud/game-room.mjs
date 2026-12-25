@@ -311,7 +311,7 @@ export class GameRoom {
  *   GET  /connect (websocket), once the game is on: the seat this address holds
  *   GET  /connect?watch=1  a spectator (lounge-contract §4): the public view alone, no action taken
  *   POST /table/seat {op, seatId, ...}   remove | add-ai | edit-ai          POST /table/request-join, POST /table/request {requestId, accept}
- *   POST /table/quit     the host or the admin ends the table for everyone  GET /table/log   POST /table/chat {text}
+ *   POST /table/quit     the host or the admin ends the table for everyone  GET /table/log[?match&before&limit] POST /table/chat {text}
  *   /lounge/report|live|mine   when this object is the registry (REGISTRY, cloud/lounge.mjs): the lounge's list of live tables
  *
  * ONE ALARM, TWO CLOCKS: the countdown's end, and a dropped player's five minutes (Rob, 2026-09-26). When a
@@ -427,7 +427,13 @@ export class GameTable extends GameRoom {
         await this.schedule(); await this.share(room, w); this.announce({type: "quit", by: view.quit?.by ?? null});
         return reply(200, {table: view});
       }
-      if (route === "GET /table/log") return reply(200, await t.lounge.log(who));
+      if (route === "GET /table/log") {
+        /* ROB-661: `match`, `before` and `limit` page back through one game's whole history; a number arrives as digits, and
+           anything else goes on as it came, for the room to refuse (room.historyBefore). None of them: the log as it always was. */
+        const asked = (name) => {const v = url.searchParams.get(name); return v === null ? undefined : /^[0-9]{1,9}$/.test(v) ? Number(v) : v;};
+        const match = url.searchParams.get("match");
+        return reply(200, await t.lounge.log(who, {match: match === null ? undefined : match, before: asked("before"), limit: asked("limit")}));
+      }
       if (route === "POST /table/chat") {
         const message = await t.lounge.chat(who, (await body()).text, now);
         this.announce({type: "chat", message});

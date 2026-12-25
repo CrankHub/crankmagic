@@ -808,6 +808,13 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       if (!id) return null;
       return room && room.matchId === id ? room : openRoom({storage, matchId: id, cards, candidates});
     },
+    /* One of the table's games by its id (ROB-661, the log's pages): the room being played when it is that game, so its newest
+       lines are read from the live room and never from a second copy opened beside it. The caller has checked the id is the table's. */
+    roomOf: async (id) => {
+      const current = await api.currentRoom();
+      if (current && current.matchId === id) return current;
+      return room && room.matchId === id ? room : openRoom({storage, matchId: id, cards, candidates});
+    },
   });
   Object.assign(api, {lounge});
   return api;
