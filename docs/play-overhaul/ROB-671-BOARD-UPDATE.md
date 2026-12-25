@@ -245,6 +245,43 @@ Living documents that state the Table view: `AGENTS.md` (`:320` and "Every Play 
 `docs/play-overhaul/INSTRUCTIONS.md:48`, and the suite descriptions at `README.md:1249`, `:1298`, `:1308`. Dated
 plans and `docs/ACTIVE.md` are archives: not edited.
 
+#### A as built (December 24, 2026)
+
+Built on `claude/rob-673-table-view-goes`, stacked on piece C's branch (C and D2 were waiting for Rob's word when A
+began). As the plan above says, with these differences and additions. Each is in the PR.
+
+* **What Rob sees.** Camera's View group has two buttons, Focus and 3D. A device that kept Table opens Focus, and the
+  kept view is rewritten to Focus at that load, so it is Focus from then on. Nothing else in Focus or 3D changes.
+* **A board pressed again in the Boards list.** It used to give the focus back by returning to the Table view. There
+  is no such view to return to, so it gives the focus back to your own board and leaves the view as it was, in Focus
+  as it already did in 3D. The plan did not say; this is the nearest thing to what the press did.
+* **The mana and land-drop reminder** ("0 mana open · land drop used", under your Lands) was drawn, on a desk, in the
+  Table view alone: 3D and the boards behind Focus's hide it, and Focus's own mat is drawn without it. With Table gone
+  the Resources module in the Stack drawer says it, and the phone still draws it. Focus and 3D are left as they were;
+  whether Focus should show it is Rob's call (section 7).
+* **Deleted.** `crankmagic-board.js`: the Table entry of `VIEWS`, `tableMax` and its button and action, the rows'
+  share and its drag (pointer and keyboard), `gridSlots`, the corner fan (`CORNER`, `areaOf`, `fan`), the painted
+  sea's start and stop, `fitTableCardRange`, `mat()`'s `focusButton` option. `crankmagic-stage.js`: `flatGeometry`'s
+  `mode` parameter and its whole grid branch, the grid half of `placeFlat`, `grid` in `diagnostics()`.
+  `crankmagic-stage.css` and `crankmagic.css`: 54 rules and 11 selectors for `[data-fit=table]`, `[data-view=table]`,
+  `.cm-board-table`, `.cm-board-slot`, `.cm-stage-max`, `.cm-board-rowbar`, `.cm-board-fan`, `.cm-board-sea` and
+  `.cm-stage-flat`. `.cm-board-tabletop` is 3D's and the older layout's class, not the Table view's: untouched.
+* **Left in place, already dead before this piece:** the `.cm-board-pie` rules (the old center dial) and the
+  `.cm-board-stage` rules; no script draws either. Removing them is a cleanup of its own. `identityFan` in
+  `crankmagic-seat-art.js` and `crankmagic-sea.js` are not dead: `crankmagic-game.js` and `crankmagic-table.js` still
+  use them. Only the Play board's use of them went.
+* **Tools.** `tools/lag-probe.mjs` measures 3D and Focus. `tools/board-fixture.mjs` is deleted: it waited for an
+  element the board stopped drawing long ago, and `tools/board-shots.mjs` does its job.
+* **Tests.** About 55 suites chose the Table view. Each now reads Focus (or 3D) where the behavior is still there; an
+  assertion about the grid itself is retired with it. Both lists are in the PR, by name. New, in
+  `tests/board-flat-views.mjs`: the View group is exactly Focus and 3D; a kept `table` opens Focus and reads `focus`
+  right after the load; nothing of the grid is in the document in either view; a Boards tile pressed twice gives the
+  focus back and leaves the view, in Focus and in 3D. `game/tools/batch/breaks-rob-673.py` breaks each.
+* **Found on the way, not fixed here.** With three seats at 1440 wide, a board behind Focus's has a card whose first
+  row runs about 2px past the foot of its zone. The check that found it read the Table view's boards; it reads the
+  board looked at now. `tests/uat/play-journeys.mjs` stops mid-game, before its views, on this branch as on main, so
+  its edit for this piece has not been run.
+
 ---
 
 ## 4. Piece B (ROB-674): the look
@@ -375,6 +412,50 @@ the hand tab has its whole accessible name. Suites that read these words on scre
 figcaption rule), `breaks-focus-lands.py` (`7 / 5`), `breaks-play-tabletop.py` (its text at `:41` uses
 `TILT_DEFAULT`).
 
+#### B as built (December 23, 2026)
+
+Built on `claude/rob-674-board-piece-b` as the plan above says, with these differences and additions. Each is in the PR.
+
+* **Files.** `crankmagic-board.js`, `crankmagic-stage.css`, `crankmagic-stage.js`, `tools/board-shots.mjs`; the suite
+  `tests/board-short-cards.mjs` and its breaks, `game/tools/batch/breaks-board-short-cards.py` (19, each watched red).
+* **B1, the cut.** `--card-keep: .635` on the board, with `--card-tall` (a card's height in widths) and `--card-row` (a
+  row of turned cards in widths: 1.27 cut, 1.72 whole) derived from it, and read by the stage and the fit pass, so the
+  cut is one number. A battlefield card is 73 by 65 in Focus at 1920x1080 (it was 73 by 102) and 132 by 117 in 3D (132
+  by 185). Card widths did not change in this piece.
+* **B1, marks.** Side by side where both fit; where they do not, the marks stand on the power and toughness badge's
+  top edge, measured (`fitCardMarks`). On a card too short even for that (50 by 44 in Focus at 1280x720) the badge is
+  the one drawn on top.
+* **B1, a turned card.** The plan did not say what a turned card does in a zone that scrolls. A zone clips nothing
+  unless it scrolls (Rob, 2026-10-28), so a turned card's corners lie over a zone's edge as before. A lands row that
+  scrolls now keeps a turn's air above its first row and shows at least as much of the next row, because a card cut
+  short stands further past its cell when turned than a whole one did. One defect found while proving this, a row
+  marked as scrolling before its zone had its height (it clipped its turned cards' corners in Focus at 1280x720), was
+  fixed on `main` by ROB-672 with the same line, and this piece's suite holds it.
+* **B1, the Table view** (until piece A removes it). Cut short, a Table board's cards are no longer held small by the
+  board's height: they are as wide as their marks need (33px where they were 21px, in the game `board-r4-layout` plays). Camera's
+  Cards did nothing below that size, so a card now grows with the slider above it, as a board off the stage already
+  did.
+* **B2.** As planned: 52, key `cm-board-tilt-v5`, a kept v4 angle dropped once, Reset clears both. Its proof is in
+  `board-short-cards` (nothing kept, v4 kept, v5 kept, Reset, reload) rather than a suite of its own.
+* **B3. Not built here: answered on `main` first.** ROB-672 merged while this piece was being built: the mat's
+  History is now the 3D drawer's box, every line, scrolling, with its own text-size slider behind AA (8px to 20px, 13px
+  until it is moved; Rob, 2026-12-23: "This history box should have the same interaction and functionality as the
+  history box in 3D"). That is a later and fuller answer to "The history font is too big" than this plan's 11px, so
+  this piece's smaller text, its twelve-line band and their checks were taken out at the merge.
+  `tests/board-history-box.mjs` holds the box.
+* **B4.** As planned. The words are in `.cm-sr-only` or in an `aria-label`: zone names on the zone (`role="group"`),
+  row headings on the row's group, a pile's name on its figure with the count, "Your hand" on the tab. ROB-672 had
+  hidden the mat's row headings and zone names by style; here they are out of the page and said by the zone's and the
+  row's own names. A scrolling zone's "scroll to explore" name still replaces the zone's own while it scrolls and is
+  put back after. An empty History box still says "Nothing yet.": it is ROB-672's box, the same one in the drawer.
+* **Checks that moved, each named in the PR.** Rewritten to the new look with the same tolerance: the 5:7 checks in
+  `table-board` and `board-r4-caption-fit` (a cut card is .889 of its width tall), "the complete card image is fitted"
+  in `board-r3-zone-navigation` (cut from the top edge on a battlefield; a pile's whole card still fitted), the tilt
+  expectations (40 to 52, a drag 32 to 44). Retargeted because what they read is gone: the label a Table row was held
+  under, the hand's count read from "Your hand · n". **One ignore:**
+  `board-r4-caption-fit`, 3D at 1440 wide with HUD 200% and the Actions drawer open: at Tilt 52 a far seat's header
+  that already lies under the open drawer is 7px under the drawer's handle too.
+
 ---
 
 ## 5. Piece C (ROB-675): Focus
@@ -497,6 +578,66 @@ clean storage.
   (`:1677`), `breaks-play-adoption.py`, `breaks-play-ui.py`.
 * **Watched red by:** ignoring the box in `flatGeometry`; removing the clamp to the room; laying the strip out while
   maximized; keeping zoom while maximized; writing `lifeShut` from maximize.
+
+#### C as built (December 24, 2026)
+
+Built on `claude/rob-675-focus-mat`, stacked on piece D2's branch (D2 was waiting for Rob's word when C began, and
+maximize in 3D builds on D2's layout). As the plan above says, with these differences and additions. Each is in the PR.
+
+* **Files.** `crankmagic-stage.js`, `crankmagic-board.js`, `crankmagic-stage.css`, `tools/board-shots.mjs` (`--keep
+  key=value` and `--press selector`, to photograph a kept rectangle and a pressed button); the suites
+  `tests/board-mat-resize.mjs` and `tests/board-mat-maximize.mjs`, two passes added to `tests/a11y-board.mjs`, and the
+  breaks `game/tools/batch/breaks-mat-resize.py` (26, each watched red).
+* **C1, what is kept.** Four insets of the mat's room, each a share of it (`cm-board-focus-box-v1`, `{l, t, r, b}`),
+  so a smaller window shrinks the mat with its room and nothing scrolls. With nothing kept the layout is the one it
+  was, to the pixel; the nine suites that read Focus's mat pass unchanged.
+* **C1, the room.** The plan said the mat never leaves its room and did not say what the room is. The fitted mat keeps
+  clear of where the drawers open, which at most windows leaves it no room to be drawn out sideways at all. So a kept
+  rectangle's room runs sideways to the drawers' tabs (or to a drawer that is open), from under the other boards to
+  the hand. A drawer that opens narrows a mat drawn out under it, as it narrows a maximized one. Where the window is
+  wide and low and the other boards stand in a column, a kept rectangle pins that column to the room's right.
+* **C1, the smallest mat is 420 by 300**, or the room where the room is smaller. The plan said 200 tall. Under 300 the
+  mat's two pairs of piles no longer stand a 60px card (Focus's smallest), every card on the mat shrinks, and the
+  History between the piles is too narrow to read; 420 wide leaves the battlefield four cards to a line. Tried at 320
+  by 240 first and seen: the History read one letter to a line.
+* **C1, the cards.** A card's width was a share of the mat's width, so a mat drawn wide and low would have had cards
+  too tall for it. A kept or maximized mat sizes its cards from the largest 16:9 inside it (`--mat-fit-w`): wider
+  holds more cards on a line, taller more lines, and a card is never smaller than on the fitted mat of that size.
+* **C1, the handles** are a mouse's (`aria-hidden`); the keyboard's way is Camera's Width and Height, which size the
+  mat about its own middle. While anything else is pressed (a card carried, the board moved) the handles stand aside,
+  so a card let go at the mat's edge lands on the mat; they come back once the release has been dealt with. A press on
+  a handle is a press like any other to the rest of the board: History, Camera's menu and a card's menu shut on it.
+  `tests/table-board.mjs` pressed the mat 3px inside its corner to shut History, with a locator's click; a corner
+  handle lies there now, so the suite presses the same point with the mouse itself (an edit to that suite, named in
+  the PR).
+* **C2.** The drag kind is `matside`. The board sets each pile column's width on the mat's grid (`--side-col`); the
+  piles stay a card wide in the middle of their columns and the History spans both. Kept as a share of the mat's
+  width (`cm-board-mat-side-v1`), so it holds as the mat is drawn out. The grip is 8px wide, as the lands divider is
+  8px tall, and takes the keyboard (Left, Right, Home). **The piles and History stay on the right**, where they are in
+  the app; Rob's sentence puts them on the left (section 7).
+* **C3, where the mat goes.** Focus: from the Actions tab to the Stack tab (a 40px gutter each side, or the drawer
+  that is open), from 8px under the action pop-up to the hand's top. It does not run under the tabs to the window's
+  edge. 3D: no other board is laid out, and your board runs from where they began to the foot; the stream is part of
+  the landscape and then crosses your battlefield. A drawer that opens lies over 3D's board, as it always has; the
+  button keeps left of an open Stack drawer and its tab. Where the turn box reaches down over the board's far left
+  corner (its life list opened, or a low window), the board gives up that much of its left, as Focus's mat stands
+  beside the box: `a11y-board` found a card under the open list at 1280 wide.
+* **C3, the zoom and the life list.** In Focus the zoom and the view's place are 100% and the middle while it lasts,
+  and what was kept comes back with Restore; a zoom changed meanwhile is not kept. The life list is shut while it
+  lasts, without the kept choice being written.
+* **C3, another player's mat.** The plan said a seat chosen while maximized is the one maximized, and not how it is
+  chosen with the other boards not drawn. While a mat is maximized the life list's rows are buttons ("View Maya's
+  board, 40 life"), the one shown pressed and underlined; the Boards list in the Stack drawer does the same.
+* **C3, what points at a mat that is not drawn, as tried.** Nothing on the board draws a line from one mat to another,
+  so there is no arrow with an end missing. Three questions point at another player's cards, and each was answered
+  with one mat maximized: a spell's target (every legal target is a row of its pop-up, named with its player, "Hill
+  Giant · Maya"), attackers (the player to attack is in the pop-up), blockers (the attacker stands in the blocks
+  panel beside your creatures). So maximize never turns itself off, and no message for that was needed. A card of
+  yours dragged onto another player's creature is the one thing that needs that creature's mat; its press does the
+  same through the pop-up.
+* **How "legible" was measured.** No text under 10px (History 8) may be smaller than the fitted mat draws it. A
+  battlefield card's printed name stands in for a picture that has not loaded and is under 10px on the fitted mat
+  already (12% of a 60px card); it is read like any other text, so a mat whose cards shrank fails on it.
 
 ---
 
@@ -838,6 +979,42 @@ pans with the camera and nothing in it moves. Settings › Play has a switch for
   the switch stops and starts the frame count and is kept; the retargeted suites listed; the whole 3D set green.
   **Watched red by:** dropping the kept room; setting the still with a stale matrix; ignoring the switch.
 
+#### D2 as built (December 24, 2026)
+
+Built as planned, with these differences and findings:
+
+* **The default is named.** `DEFAULT_BACKGROUND` is Meadow; `backgroundOf(id)` gives the kept background where it
+  can be drawn and the default otherwise, and the board, the Table menu and the stage all read it.
+* **The still is an integer-versioned picture in a folder of its own** (`assets/land/meadow-still.webp`, `?v=1`,
+  made by `tools/land-still.mjs`, which raises the version when the bytes change). `tests/asset-versions.mjs`
+  tracks it as it tracks every `.webp`. The service worker caches it at run time; it is not in the precache list.
+* **The still sits in a box that clips it.** The picture is far larger than the stage. Laid straight in the stage it
+  made the stage scrollable (by 530px at 1440x900), and a control taking the focus near the stage's foot scrolled
+  the whole table up. It now lies in `.cm-stage-ground`, a box the stage's own size, and `tests/board-landscape.mjs`
+  holds the stage to no scroll.
+* **The other players' boards begin under the action pop-up, on every landscape (a change to D1's layout).** D1 put
+  the picture's center at 35.5% of the stage's height, which laid the top of the other players' boards behind the
+  pop-up (top center; 72px deep, 92px where it has a second line, as "Yield this turn" has): cards there could be
+  neither seen nor pressed. Nothing ran the suites on the landscape until it became the default; then
+  `tests/a11y-board.mjs` (a focused control covered) and `tests/table-board.mjs` (the turn controls over a board's
+  first row) both found it. `LAND.top` is now 96, so in any stage under about 2,000px tall the boards begin 96px
+  down. **The stream is then lower than the fifth Rob asked for:** at the opening camera it is 25% of the way down
+  at 1920x1080, 28% at 1440x900 and 32% at 1280x720 (it was 20% to 24%), and your side begins that much lower; its
+  near edge is 94% of the width or more. Moving the pop-up down onto the stream instead would have kept the fifth.
+  It was not done: the decision panel hangs from the pop-up, a two-line pop-up fills the stream's gap, and D1
+  promised every control where it is today. **Open for Rob: which of the two he wants.**
+* **Your side lies under your hand, and so do the battlefield and lands divider and most of the lands, in a window
+  shorter than about 1,000px or with a full hand.** That follows from D1 ("lies down under his hand", the near side
+  at its longest) and is unchanged here; the hand's tab lowers the hand. What changed is the tests that pressed
+  there: `board-r5-visual` lowers the hand before a press that would land on it and raises it again,
+  `board-r4-layout` presses the divider at its first free stretch where 80% along it is covered, and
+  `a11y-board` counts a control of your own side beneath the hand on a landscape as under a top layer, as it
+  counts one beneath an open drawer. **Open for Rob: whether the near side should start shorter in small windows.**
+* **Measured in the software browser (1920x1080):** at rest the still is 59.8 of 60 frames a second (a room: 60);
+  while the Tilt is dragged the still is 13 and a room 8. The boards' own fit pass is the cost in both.
+* **The switch** is in the table's Settings window and in Settings › Play, beside Graphics resolution. Where the
+  landscape is a still, no switch is offered and a line says so.
+
 ### What this piece does not do
 
 Cards and boards are page elements above the engine's picture: a tree is never in front of a card, and a card casts
@@ -872,6 +1049,8 @@ description (his standing ask: explain a choice by what he sees).
 | 17 | "cards can be moved around on within its given space": a card put anywhere in his space, staying there | Not in D1. Its own piece, right after B. It needs one answer from him first: do the other players see where he put it (then the game's view carries it), or is the arrangement his alone (then it is kept on the device)? |
 | 18 | The landscape's motion and a laptop's battery (D2) | Full rate, with a switch in Settings to stop it. Not measured: battery use. |
 | 19 | Focus and the phone board | Stay on their flat ground. A landscape under Focus is a new issue if he asks. |
+| 20 | The mana and land-drop reminder under the Lands was shown, on a desk, only in the Table view (piece A). Show it in Focus? | Not in A: Focus and 3D stay as they were. The Resources module in the Stack drawer says it. A render of Focus with it goes to him if he asks. |
+| 21 | A board pressed again in the Boards list returned to the Table view. Now? | It gives the focus back to your own board and leaves the view (built so in A). |
 
 ---
 

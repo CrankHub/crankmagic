@@ -47,6 +47,18 @@ There is no second untap command and no browser-side permission to reverse a spe
 Proof: `node tests/room-undo-play.mjs`, `node tests/room-untap-mana.mjs`; deliberate breaks:
 `python game/tools/batch/breaks.py game/tools/batch/breaks-undo-play.py`.
 
+## The count a permanent turns on (ROB-690)
+
+A named, face-up permanent on the battlefield may carry two more fields, to every seat alike:
+
+- `depends`: `[{count, needs, devotion?, text}]`, one for each static ability of its own that holds by a count anyone at the
+  table could make. `count` is what the engine counts now, `needs` the number at which the ability changes, `devotion` the
+  color letters when it counts devotion, `text` the ability's words. Counts of a hand or library are never sent. Counters on
+  the permanent are left out: `counters` already says them.
+- `sometimesCreature: true`: being a creature comes and goes for it. `types` says which it is now.
+
+Proof: `node tests/engine-projection.mjs`, `node tests/board-depends.mjs`.
+
 ## Going back a step (Rob, 2026-12-16)
 
 New tables launch with `stepBack: true`, kept in the match pod; older matches retain their original choices and replays.

@@ -11,10 +11,10 @@
      4. A picture the image host never gives is asked of the API once before the card gives it up.
      5. One that comes from neither is still asked for (about three minutes, ROB-670), hidden meanwhile, so the card's own
         frame, which names it, shows.
-     6. Every view agrees: Table, Focus and 3D.
+     6. Every view agrees: Focus and 3D.
      7. A release with a Worker (<meta name="crankmagic-pictures" content="on">) draws every picture from this site's
         /pictures/, and the browser asks Scryfall for nothing (ROB-670).
-     8. Rob's connection: every address fails for its first fifteen seconds, then answers -- and the pictures come.
+     8. Rob's connection: every address fails for its first eight seconds, then answers -- and the pictures come.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-card-art.mjs
@@ -83,8 +83,12 @@ async function open(mode, answer, {site = null} = {}) {
     const status = answer(url, n);
     return status === 200 ? r.fulfill({contentType: "image/png", body: PIXEL}) : r.fulfill({status, contentType: "text/html", body: "Offline for Maintenance"});
   });
-  await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {sock = ws; ws.send(JSON.stringify({type: "view", view: view()}));});
+  await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), async (ws) => {sock = ws; await mapHere; ws.send(JSON.stringify({type: "view", view: view()}));});
+  /* The first view waits for the picture map, as at a real table; on a busy machine it could come first, and the board then asks the
+     API by name, as it is meant to (red on GitHub on 2026-12-23 and 12-24). */
+  const mapHere = page.waitForResponse((r) => /\/data\/card-art\.json/.test(r.url()), {timeout: 60000}).then((r) => r.finished()).then(() => page.waitForTimeout(200));
   await page.goto(`${base}/index.html#table?id=${TABLE}`);
+  await mapHere;
   await page.locator("#cm-board").waitFor({timeout: 20000});
   await page.waitForTimeout(800);
   /* A fresh view after the picture map has surely arrived, as a table's first view always comes after the board's script loaded. */
@@ -100,7 +104,7 @@ async function open(mode, answer, {site = null} = {}) {
 }
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     /* ---- 1, 2: everything answers ---- */
     {
       const t = await open(mode, () => 200);
@@ -151,9 +155,11 @@ try {
       await t.context.close();
     }
 
-    /* ---- 8: Rob's connection -- every address fails for its first fifteen seconds, then answers ---- */
+    /* ---- 8: Rob's connection -- every address fails for its first eight seconds, then answers ---- */
     {
-      const start = Date.now(), flaky = () => (Date.now() - start < 8000 ? 503 : 200);
+      let start = 0;
+      /* counted from the first picture asked for: opening the page can itself take eight seconds on a busy machine */
+      const flaky = () => {start ||= Date.now(); return Date.now() - start < 8000 ? 503 : 200;};
       const t = await open(mode, flaky, {site: flaky});
       const early = await t.img(991002);
       ok(Date.now() - start < 15000 && early && early.waiting, `${mode}: while nothing answers, the Banneret is still being asked for, its frame showing (${JSON.stringify(early)})`);
@@ -169,4 +175,4 @@ try {
 } finally {
   await close();
 }
-console.log(`board-card-art: ${checks} checks passed — Rob's two cards and a double-faced card's back drawn from the image host and never the API, a failed picture asked for again until it comes, at each address it has, its frame showing meanwhile; with a Worker, every picture from this site's /pictures/ (ROB-670); in Table, Focus and 3D.`);
+console.log(`board-card-art: ${checks} checks passed — Rob's two cards and a double-faced card's back drawn from the image host and never the API, a failed picture asked for again until it comes, at each address it has, its frame showing meanwhile; with a Worker, every picture from this site's /pictures/ (ROB-670); in Focus and 3D.`);

@@ -27,7 +27,7 @@ const primary=page=>page.locator('#cm-board .v-button.primary:not([disabled]),#c
 const choose=(p,index)=>p.locator(`[data-action=board-flow-choice][data-indices~="${index}"]`).click();
 const confirm='[data-action=board-flow-confirm]';
 try{
- for(const [mode,width,skin] of [['table',1440,'sapphire-obsidian'],['focus',1440,'sapphire-obsidian-light'],['full',1440,'bronze-basalt'],['focus',390,'sapphire-obsidian']]){
+ for(const [mode,width,skin] of [['focus',1440,'sapphire-obsidian'],['focus',1440,'sapphire-obsidian-light'],['full',1440,'bronze-basalt'],['focus',390,'sapphire-obsidian']]){
   const {page,context,errors,sent,posts}=await open(mode,width,skin);
   eq(await page.locator('.cm-required-popup').count(),1,`${mode}: mandatory target question owns one popup`);
   eq(await page.locator('.cm-stage-module[data-module=actions]').count(),0,`${mode}: no duplicate Actions drawer`);
@@ -69,7 +69,7 @@ try{
   for(const skin of ['sapphire-obsidian','sapphire-obsidian-light']){
    const {page,context,sent}=await open('full',1440,skin,v);await page.locator('[data-action=board-choose][data-card="9004"]').click();
    eq(await page.locator('[data-action=board-flow-choice]').count(),0,'sole legal action is auto-selected');
-   eq(await page.locator('.cm-flow-card').count(),1,'single action has one source image');
+   eq(await page.locator('.cm-flow-name').count(),1,'single action names one source card, hovered for its picture');
    eq(await page.locator('.cm-choice-flow h2').textContent(),'Seachrome Coast','single action names its card');
    eq(sent.filter(s=>s.type==='act').length,0,'sole action still awaits confirmation');
    await page.locator(confirm).click();eq(sent.filter(s=>s.type==='act').map(s=>s.indices),[[1]],'sole action preserves its original index');await context.close();

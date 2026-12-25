@@ -5,7 +5,7 @@
  * degree of saltiness, friendliness ... These can override some of the presets and the difficulties." Hugginess is folded
  * into friendliness: three dials.
  *
- *   1. The roster is one a build can play: levels, four personas on three whole-number dials within their ranges, each
+ *   1. The roster is one a build can play: levels, seven personas on three whole-number dials within their ranges, each
  *      male or female with a one-line blurb and an avatar on disk, every override within its limits.
  *   2. The validator refuses what a persona may never do: override information or person bias, a dial out of range, a
  *      saltiness above the cap it names, a blurb that is a paragraph, a missing avatar.
@@ -24,7 +24,7 @@ import {existsSync, readFileSync} from "node:fs";
 import {memoryStorage} from "../game/engine/storage.mjs";
 import {startRoom, seatPilot} from "../game/room/room.mjs";
 import {tableOn} from "../game/room/table.mjs";
-import {LEVELS, PERSONAS, DIALS, OVERRIDE_LIMITS, roster, rosterProblems, readSeatAi, dispositionFor, levelOf, personaOf} from "../game/engine/pilots/roster.mjs";
+import {LEVELS, PERSONAS, DIALS, OVERRIDE_LIMITS, PRESSURE, roster, rosterProblems, readSeatAi, dispositionFor, levelOf, personaOf} from "../game/engine/pilots/roster.mjs";
 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
@@ -37,7 +37,7 @@ const ROOT = new URL("../", import.meta.url);
   eq(LEVELS.map((l) => l.id), ["easy", "normal", "hard", "llm"], "the levels, in the lobby's order: Easy, Normal, Hard, then the Veteran");
   eq(LEVELS.map((l) => l.label), ["Easy", "Normal", "Hard", "Veteran"], "named Easy, Normal, Hard and Veteran: Rob's call, the Claude seat is the Veteran");
   eq(LEVELS.map((l) => l.needsAi), [false, false, false, true], "and only the Veteran spends: it needs the AI door");
-  eq(PERSONAS.map((p) => p.id), ["sable", "benny", "marcus", "june"], "four personas: the salty one, the group hug, the competitor, the casual");
+  eq(PERSONAS.map((p) => p.id), ["sable", "benny", "marcus", "june", "vera", "dane", "rook"], "seven personas: the salty one, the group hug, the competitor, the casual, and the three that pressure-test a deck: the hunter, the sheriff, the opportunist");
   eq([...new Set(PERSONAS.map((p) => p.sex))].sort(), ["female", "male"], "male and female, and only those");
   ok(PERSONAS.every((p) => existsSync(new URL(p.avatar, ROOT)) && readFileSync(new URL(p.avatar, ROOT), "utf8").startsWith("<svg")), "each has its avatar on disk");
   ok(PERSONAS.every((p) => p.blurb.length <= 90 && !/\n/.test(p.blurb)), "each description is one short line");
@@ -48,6 +48,13 @@ const ROOT = new URL("../", import.meta.url);
   ok(by.benny.disposition.friendliness === 2 && by.benny.overrides.saltCap < 0 && by.benny.overrides.politics === "avoid", "Benny is the group hug: friendliest, kindest cap, stays out of pile-ons");
   ok(by.marcus.disposition.competitiveness === 2 && by.marcus.overrides.saltCap === 1, "Marcus is the competitor");
   ok(by.june.overrides.temperatureDelta === 1 && by.june.disposition.competitiveness < 0, "June is the casual: she takes the fun line");
+  const dials = (id) => {const d = dispositionFor("normal", id); return PRESSURE.map((k) => d[k]);};
+  eq(PRESSURE, ["walkerPressure", "ultimateWatch", "engineFocus", "wipeBehind", "leaderFocus", "openBoard"], "six pressure dials (ROB-687)");
+  eq([dials("vera"), dials("dane"), dials("rook")], [[0.8, 1, 0.8, 0, 0.3, 0], [0.3, 0.8, 0.5, 0.8, 0.8, 0], [0.5, 0.8, 0, 0, 0.3, 0.9]], "Vera hunts planeswalkers and engines, Dane polices the leader, Rook takes the open board; any of them may go at a planeswalker, as anyone at a table may");
+  eq([dispositionFor("normal", "rook").risk, dispositionFor("normal", "dane").politics], [0.15, "join"], "Rook risks more, and Dane joins in");
+  ok(["vera", "dane", "rook"].every((id) => by[id].overrides.saltCap <= 1), "none of the three locks anyone out: no salt cap above 1");
+  eq(["sable", "marcus", "june", "benny"].map(dials), [[0.3, 0.3, 0, 0, 0, 0], [0.3, 0.3, 0, 0, 0, 0], [0.3, 0.3, 0, 0, 0, 0], [0, 0.2, 0, 0, 0, 0]], "the four before them go at a planeswalker now and then, and Benny only at one about to end the game; the rest is off");
+  eq(PRESSURE.map((k) => dispositionFor("hard")[k]), [0, 0, 0, 0, 0, 0], "and a seat with no persona has none of it");
   eq([levelOf("hard").available, LEVELS.filter((l) => l.available).map((l) => l.id)], [true, ["easy", "normal", "hard", "llm"]], "Hard is offered, at Rob's word, though the pod bench has it under a fair share (tools/pilot-bench.mjs --seats 4)");
 }
 
@@ -63,6 +70,7 @@ const ROOT = new URL("../", import.meta.url);
   ok(mutated((p) => {p.sex = "other";}).some((m) => /male or female/.test(m)), "a sex that is not male or female");
   ok(mutated((p) => {p.overrides.saltCap = 1;}).some((m) => /above its own cap/.test(m)), "a saltiness above the cap the persona itself names");
   ok(mutated((p) => {p.overrides.temperatureDelta = 3;}).some((m) => /temperatureDelta is outside its limits/.test(m)), "a temperature moved by more than one: it cannot make Easy compute like Hard");
+  for (const k of PRESSURE) ok(mutated((p) => {p.overrides[k] = 1.1;}).some((m) => m.includes(`${k} is outside its limits`)) && mutated((p) => {p.overrides[k] = -0.1;}).some((m) => m.includes(k)), `${k} above 1 or below 0`);
   ok(mutated((p) => {p.overrides.politics = "betray";}).some((m) => /politics is outside/.test(m)), "politics outside join, neutral, avoid");
   ok(mutated((p) => {p.blurb = "x".repeat(91);}).some((m) => /one short line/.test(m)), "a blurb that is a paragraph");
   ok(mutated((p) => {p.avatar = "../secret.svg";}).some((m) => /no avatar under assets\/personas/.test(m)), "an avatar outside assets/personas");
@@ -138,4 +146,4 @@ const ROOT = new URL("../", import.meta.url);
   eq(Object.fromEntries(given.map((g) => [g.seat, g.persona])), {1: "benny", 2: null}, "and the room made the pilot for Benny's seat with his persona, and the old seat's with none");
 }
 
-console.log(`ai-personas: ${checks} checks passed — the roster offers four difficulties and four personas on three dials, each persona within its limits and none able to touch information or person bias; a seat names a level and a persona and a table carries the persona from the lobby to the launched room.`);
+console.log(`ai-personas: ${checks} checks passed — the roster offers four difficulties and seven personas on three dials, each persona within its limits and none able to touch information or person bias; a seat names a level and a persona and a table carries the persona from the lobby to the launched room.`);

@@ -8,7 +8,7 @@
    move it. The card shows itself large in its own pop-up (the hover), away from the pointer's card, and what the title said
    is kept where it does not cover anything:
 
-     1. No card button on the mat has a `title`, in Table, Focus or 3D.
+     1. No card button on the mat has a `title`, in Focus or 3D.
      2. A card that can be reordered still says how, to a screen reader (`aria-description`), and a targeted card still says by
         what in its name.
      3. Hovering a card still pops the card up.
@@ -32,7 +32,7 @@ let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
