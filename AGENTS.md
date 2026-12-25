@@ -102,7 +102,7 @@ session once ROB-409 lands) and stop; never widen or guess the scope.
 
 - An issue is Done when every line of the issue-level definition of done is true (`crankharness/dod/issue.md`):
   tests first, coverage held, the local gate (`tools/local-ci.sh <ref> 0` and the suites the change touches,
-  "Merging to `main`") and PR CI green, the fresh-context evaluator PASS, the cross-model review clean, risk scored
+  "Merging to `main`") and PR CI green (Tests and Security scans), the fresh-context evaluator PASS, the cross-model review clean, risk scored
   and flagged, the diff inside Touches, no secrets, merged through the queue without force-push, the run folder
   linked, the for-rob entry written. A line no gate can prove yet (the evaluator, the queue, the coverage diff, the
   run folder, until their issues land) is reported in the PR as "not yet provable: <issue>", never as passed.
