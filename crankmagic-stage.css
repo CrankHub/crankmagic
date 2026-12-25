@@ -1744,6 +1744,24 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
   #matrix-v2 .cm-lb-grid .cm-table-center{position:relative;left:auto;top:auto;transform:none;width:auto;order:-1;margin:0}
 }
 
+/* IN FULL SCREEN IT IS THE GAME, NOT THE WEBSITE (ROB-696; Rob, 2026-12-24: "In full screen mode, it's all about the game, not the website").
+   `display-mode: fullscreen` is the browser's own full screen (F11) and a page's alike. A table's page, its lobby and its board, then has no
+   rail, no legal footer and no page margins; every other page keeps the website, and leaving full screen brings it all back.
+   The account menu is not in the rail (crankmagic-app.js moves it out at the start), so the board's own profile button still opens it. */
+/* The board covers the website in any window, so the page under it never scrolls: its scrollbar kept the board 15px short of the screen's right edge. */
+html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
+@media (display-mode:fullscreen){
+  #matrix-v2:has(>.cm-layout>#cm-main>:is(#cm-board,.cm-lb)) :is(.cm-skip,.cm-sidebar,.cm-legal){display:none}
+  #matrix-v2 .cm-layout:has(>#cm-main>:is(#cm-board,.cm-lb)){grid-template-columns:minmax(0,1fr)}
+  /* The lobby's table takes the height the screen leaves it, and follows it; under 560px it stops shrinking, so a seat's controls stay whole. */
+  #matrix-v2 #cm-main:has(>.cm-lb){display:flex;flex-direction:column;min-height:100dvh;padding:16px 20px}
+  #matrix-v2 #cm-main>.cm-lb{flex:1}
+}
+@media (display-mode:fullscreen) and (min-width:901px){
+  #matrix-v2 #cm-main>.cm-lb>.cm-lb-frame{flex:1 0 560px;height:auto}
+  #matrix-v2 #cm-main>.cm-lb .cm-lb-grid{position:absolute;inset:12px;height:auto}
+}
+
 /* THE LOBBY'S TOUR (Rob, 2026-10-28): a card, the page dimmed round the control it names, that control ringed. */
 #matrix-v2 .cm-tour-block{position:fixed;inset:0;z-index:49}
 #matrix-v2 .cm-tour-dim{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.5);pointer-events:none}
