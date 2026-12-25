@@ -10,7 +10,7 @@
         (ROB-660, data/card-art.json), never the API.
      2. The same card played as its front face is drawn as it always was, with no `face=back`.
      3. A card with no `face` at all is untouched.
-     4. Every view agrees: Table, Focus and 3D draw the same picture.
+     4. Every view agrees: Focus and 3D draw the same picture.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-modal-face.mjs
@@ -42,7 +42,7 @@ function viewWith(name, face) {
 const srcOf = (page, id) => page.$eval(`#cm-board button.cm-bcard[data-card="${id}"] img`, (img) => img.getAttribute("src"));
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -81,7 +81,7 @@ try {
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
     await context.close();
   }
-  console.log(`board-modal-face: ${checks} checks passed -- a double-faced land played as its back face is drawn from the back in Table, Focus and 3D; played as its front, or not double-faced, nothing changes.`);
+  console.log(`board-modal-face: ${checks} checks passed -- a double-faced land played as its back face is drawn from the back in Focus and 3D; played as its front, or not double-faced, nothing changes.`);
 } finally {
   await close();
 }

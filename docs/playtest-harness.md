@@ -108,7 +108,7 @@ it, so the board drawn again with every view does not say it twice:
   - Signed in to the library only, the reply is a link to the AI door's sign-in.
 - **`data-action=board-skip`, *Skip to end*.** It passes for you through the rest of the turn and stops on anything on the stack or any other question.
 - **`data-action=board-also`, *You can also ▾*.** What else you can do; each thing is a `data-action=board-option` button with `data-index`.
-- **`data-action=board-view` with `data-view`:** Table, Focus, Full screen.
+- **`data-action=board-view` with `data-view`:** `focus` (Focus) and `full` (3D). There is no Table view (ROB-673); a device that kept `table` opens Focus.
 - **`data-action=board-history`, `board-tools`, `board-panel`, `board-menu`.**
 
 A step where you have nothing to do passes by itself, and the history says so (*Upkeep, Draw step: nothing to do*),
@@ -143,11 +143,10 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 - Zones: `[data-zone=battlefield|lands|command|exile|library|graveyard]`, each pile's count in its caption.
 - `.cm-board-chip`: the mana-open and land-drop reminder, under your Lands.
 
-**Table view:**
+**Every view:**
 
-- Life, names and priority are in the turn box at the top left (`.cm-stage-caption`, one `.cm-stage-life` row per seat). The Table view's center life counter is gone (2026-10-28); Table vitals open from the Table menu (`data-action=board-vitals`).
-- The row bar and the tray bar: `[data-drag=rows]` and `[data-drag=hand]`, `role=separator`. The arrow keys move them.
-  With two seats the boards sit side by side, yours on the right, and the row bar stands upright between them (← and →).
+- Life, names and priority are in the turn box at the top left (`.cm-stage-caption`, one `.cm-stage-life` row per seat). Table vitals open from the Table menu (`data-action=board-vitals`).
+- The Table view, the row bar between its boards and its Max button are gone (ROB-673, December 2026).
 - The hand never takes the boards' room: a hand larger than the table's card size runs on below the window, and the
   board scrolls down to it.
 - The card sizes: `[data-board-scale=board|hand]`.

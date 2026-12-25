@@ -36,7 +36,7 @@ const gg=casts[0].cardId;
 ok(casts.length>=12,`Getaway Glamer is offered as ${casts.length} casts: every count, mode, target and way`);
 async function open(width,height){
  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
- await context.addInitScript(()=>{localStorage.setItem('cm-board-view','table');localStorage.setItem('crankmagic-audio-muted','true');});
+ await context.addInitScript(()=>{localStorage.setItem('cm-board-view','focus');localStorage.setItem('crankmagic-audio-muted','true');});
  const page=await context.newPage();page.setDefaultTimeout(15000);if(stub)await stub(page);
  const errors=[],sent=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route(`${base}/index.html*`,r=>r.fulfill({contentType:'text/html',body:html}));
