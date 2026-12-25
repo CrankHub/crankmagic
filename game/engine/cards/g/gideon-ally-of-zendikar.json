@@ -1,0 +1,139 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Gideon, Ally of Zendikar",
+    "oracleId": "51eae7ff-fed9-4afe-8053-7690379449dd",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Planeswalker"
+    ],
+    "subtypes": [
+      "Gideon"
+    ],
+    "manaCost": "{2}{W}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null,
+    "loyalty": 4
+  },
+  "oracleText": "+1: Until end of turn, Gideon becomes a 5/5 Human Soldier Ally creature with indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn.\n0: Create a 2/2 white Knight Ally creature token.\n−4: You get an emblem with \"Creatures you control get +1/+1.\"",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "+1: Until end of turn, Gideon becomes a 5/5 Human Soldier Ally creature with indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 1
+        }
+      ],
+      "effects": [
+        {
+          "effect": "animate",
+          "targets": "self",
+          "power": 5,
+          "toughness": 5,
+          "subtypes": [
+            "Human",
+            "Soldier",
+            "Ally"
+          ],
+          "until": "end-of-turn"
+        },
+        {
+          "effect": "effectUntil",
+          "targets": "self",
+          "layer": 6,
+          "apply": {
+            "addKeywords": [
+              "Indestructible"
+            ]
+          },
+          "until": "end-of-turn"
+        },
+        {
+          "effect": "effectUntil",
+          "rule": "prevent-damage",
+          "targets": "self",
+          "apply": {
+            "to": true
+          },
+          "until": "end-of-turn"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "0: Create a 2/2 white Knight Ally creature token.",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": 0
+        }
+      ],
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Knight Ally",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Knight",
+              "Ally"
+            ],
+            "colors": [
+              "W"
+            ],
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−4: You get an emblem with \"Creatures you control get +1/+1.\"",
+      "cost": [
+        {
+          "atom": "loyalty",
+          "amount": -4
+        }
+      ],
+      "effects": [
+        {
+          "effect": "emblem",
+          "abilities": [
+            {
+              "kind": "static",
+              "text": "Creatures you control get +1/+1.",
+              "layer": 7,
+              "sublayer": "c",
+              "affects": {
+                "what": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you"
+              },
+              "apply": {
+                "power": 1,
+                "toughness": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

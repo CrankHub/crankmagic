@@ -4,7 +4,7 @@
  * "Lobby with walkthrough"). Play in the cloud (crankmagic-table.js) draws the Pre-lobby and the lobby; this file holds what
  * they share and what is new:
  *
- *   C.lounge.PERSONAS, DIFFICULTY   the four AI personalities and four difficulties, with the words their hover panels say
+ *   C.lounge.PERSONAS, DIFFICULTY   the seven AI personalities and four difficulties, with the words their hover panels say
  *   C.lounge.newGame(options)       the pop-up that replaces the New table page: Human players 1 to 4 (a CrankMagic user
  *                                   found by name, or a new user by name and email), AI players with a name, a difficulty and
  *                                   a personality each, the game's rules and its privacy; Submit makes the table and opens the lobby
@@ -16,8 +16,8 @@
 (globalThis.CrankFeatures ||= []).push(function (C) {
   const {esc: e, actions} = C;
 
-  /* THE PERSONALITIES (the design's four seeds; the engine's roster, docs/ai-players/PLAN-2026-10-26.html, names the same
-     four). `summary` is the line on a seat in the lobby; `blurb`, `plays` and `dials` are the pop-up's hover panel. */
+  /* THE PERSONALITIES (the design's four seeds, and Rob's three pressure-test seats, ROB-687, which say their blurb and
+     no more; the engine's roster, game/engine/pilots/roster.mjs, names the same seven). `summary` is the line on a seat in the lobby; `blurb`, `plays` and `dials` are the pop-up's hover panel. */
   const PERSONAS = {
     sable: {id: "sable", name: "Sable", tag: "The salty one", summary: "Plays the table like a grudge. Salty, relentless, remembers who hit her last.",
       blurb: "Plays the table like a grudge. Salty, relentless, remembers who hit her last.", plays: "Brings stax and lock pieces. Whoever hit her last moves up her target list.", dials: "Salt +3 · Friendly −2 · Competitive +2"},
@@ -27,8 +27,12 @@
       blurb: "Plays to win and pushes tempo every turn.", plays: "Keeps few blockers home, leans on his combo, mulligans for a combo hand.", dials: "Salt +1 · Friendly 0 · Competitive +2"},
     june: {id: "june", name: "June", tag: "The casual", summary: "Here for a good game. Friendly, theme-first, takes the fun line now and then.",
       blurb: "Here for a good game. Friendly and theme-first.", plays: "Takes the fun line now and then and rarely piles on.", dials: "Salt −1 · Friendly +1 · Competitive −1"},
+    vera: {id: "vera", name: "Vera", tag: "The hunter", summary: "Goes after the thing that wins the game for you, before it does.", blurb: "Goes after the thing that wins the game for you, before it does."},
+    dane: {id: "dane", name: "Dane", tag: "The sheriff", summary: "Polices the table. Whoever is ahead hears about it.", blurb: "Polices the table. Whoever is ahead hears about it."},
+    rook: {id: "rook", name: "Rook", tag: "The opportunist", summary: "Hits whoever left the door open.", blurb: "Hits whoever left the door open."},
   };
-  const PERSONA_ORDER = ["sable", "benny", "marcus", "june"];
+  const persMore = (p) => (p.plays ? `<p class="cm-ng-muted">${e(p.plays)}</p><p class="cm-ng-dials">${e(p.dials)}</p>` : "");
+  const PERSONA_ORDER = ["sable", "benny", "marcus", "june", "vera", "dane", "rook"];
   /* A difficulty is a word for the person and a `level` for the table: Veteran is the AI on Claude (llm). */
   const DIFFICULTY = [
     {id: "Easy", level: "easy", blurb: "Plays the turn in front of it. Usually right, sometimes second-best."},
@@ -159,7 +163,7 @@
       const persMenu = r.menu === "pers" ? `<div class="cm-ng-pop is-pers"><div role="listbox" aria-label="Personality" class="cm-ng-poplist">${PERSONA_ORDER.map((id) => {
         const o = PERSONAS[id], sel = id === r.persona;
         return `<button type="button" role="option" aria-selected="${sel}" class="cm-ng-opt is-pers${sel ? " is-sel" : ""}" data-ng="pick-pers" data-row="${i}" data-id="${id}" data-hover="${id}">${avatar(o, "is-small")}<span class="cm-ng-two"><b>${o.name}</b><span>${o.tag}</span></span></button>`;
-      }).join("")}</div><div class="cm-ng-peek"><p><b>${persPeek.name}</b> <span>· ${persPeek.tag}</span></p><p>${e(persPeek.blurb)}</p><p class="cm-ng-muted">${e(persPeek.plays)}</p><p class="cm-ng-dials">${e(persPeek.dials)}</p></div></div>` : "";
+      }).join("")}</div><div class="cm-ng-peek"><p><b>${persPeek.name}</b> <span>· ${persPeek.tag}</span></p><p>${e(persPeek.blurb)}</p>${persMore(persPeek)}</div></div>` : "";
       return `<div class="cm-ng-row is-ai"><span class="cm-ng-seat">Seat ${seat}</span>
         <label class="cm-ng-cell cm-ng-ainame"><span class="cm-pl-sr">Seat ${seat} AI name</span><input data-ng-field="ainame" data-row="${i}" data-focus="a${i}" value="${e(r.touched ? r.name : p.name)}" maxlength="40">${AI_SUP}</label>
         <div class="cm-ng-drop${r.menu === "diff" ? " is-open" : ""}"><button type="button" class="cm-ng-btn" aria-haspopup="listbox" aria-expanded="${r.menu === "diff"}" aria-label="Seat ${seat} difficulty: ${r.difficulty}" data-ng="toggle-diff" data-row="${i}"><b>${r.difficulty}</b>${CARET}</button>${diffMenu}</div>
@@ -197,9 +201,13 @@
       if (!layer) return;
       const active = document.activeElement, key = active && layer.contains(active) ? active.dataset.focus || active.dataset.ng || "" : "";
       const caret = active && "selectionStart" in active ? [active.selectionStart, active.selectionEnd] : null;
-      const scroll = layer.scrollTop;
+      /* The window's body is what scrolls now (ROB-384), the layer only on a window too short for even the title and Submit. */
+      const body = () => layer.querySelector(".cm-ng-body"), scroll = [layer.scrollTop, body()?.scrollTop || 0];
       layer.innerHTML = html();
-      layer.scrollTop = scroll;
+      layer.scrollTop = scroll[0];
+      if (body()) body().scrollTop = scroll[1];
+      /* A menu opened on a lower row is scrolled into the body's view, not left below its edge. */
+      layer.querySelector(".cm-ng-drop.is-open .cm-ng-pop, .cm-ng-list")?.scrollIntoView({block: "nearest"});
       if (key) {
         const again = layer.querySelector(`[data-focus="${key}"]`) || layer.querySelector(`[data-ng="${key}"]${active?.dataset.row ? `[data-row="${active.dataset.row}"]` : ""}${active?.dataset.n ? `[data-n="${active.dataset.n}"]` : ""}`);
         if (again) {again.focus({preventScroll: true}); if (caret && again.setSelectionRange && /^(text|search|email)$/.test(again.type || "")) try {again.setSelectionRange(...caret);} catch {/* a type without a caret */}}
@@ -292,7 +300,7 @@
       const peek = drop.querySelector(".cm-ng-peek"); if (!peek) return;
       if (r.menu === "diff") {const d = DIFFICULTY.find((x) => x.id === r.hover);
         peek.innerHTML = `<p><b>${d.id}</b></p><p>${e(d.blurb)}</p>${d.gated ? `<p class="cm-ng-gate">${st.canVeteran ? "Uses AI credits · Insiders and admin" : "Uses AI credits · Insiders and admin only"}</p>` : !levelOpen(d) ? '<p class="cm-ng-gate">Not open on this server yet</p>' : ""}`;}
-      else {const p = PERSONAS[r.hover]; peek.innerHTML = `<p><b>${p.name}</b> <span>· ${p.tag}</span></p><p>${e(p.blurb)}</p><p class="cm-ng-muted">${e(p.plays)}</p><p class="cm-ng-dials">${e(p.dials)}</p>`;}
+      else {const p = PERSONAS[r.hover]; peek.innerHTML = `<p><b>${p.name}</b> <span>· ${p.tag}</span></p><p>${e(p.blurb)}</p>${persMore(p)}`;}
     };
     async function submit() {
       if (st.busy || problems().length) return;

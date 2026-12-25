@@ -8,12 +8,13 @@
  * THE DOOR IS SHUT UNTIL ROB OPENS IT. Each of his four M6 decisions is a gate, and a gate with nothing set is
  * closed -- never a default that spends:
  *
- *   1. its own Access application   AI_ACCESS_AUD: the token must be for the AI application, which Rob sets to
- *                                   Google only (never the emailed code), with passkey MFA if the plan offers it
- *   2. the allowlist                a row in ai_allowlist, separate from the invite list, that Rob manages -- or,
- *                                   with AI_EVERYONE on, everyone Access lets in (Rob, 2026-10-14: "I want everyone I
- *                                   add to be able to use the AI features"): the invite list is then the list, and
- *                                   the door takes the app's own sign-in as well as the AI application's
+ *   1. the sign-in                  AI_ACCESS_AUD: the token must be for that Access application. Since ROB-440 there
+ *                                   is no AI application of its own: staging and production each name their app's own
+ *                                   sign-in (Rob, 2026-11-10), and the group below decides who may spend
+ *   2. the group                    the owner or a Game Theory Insider (cloud/access.mjs `groupOf`): since ROB-440 the
+ *                                   Cloudflare Access rule groups "Admin" and "Game Theory Insiders" are the list,
+ *                                   and the Worker keeps no copy. AI_EVERYONE on (Rob, 2026-10-14) widens the sign-in
+ *                                   only: the door takes ACCESS_AUD's sign-in as well as AI_ACCESS_AUD's
  *   3. the key                      ANTHROPIC_API_KEY, a Worker secret Rob enters with `wrangler secret put`; it
  *                                   never appears in chat, in this repository, in a response or in the log
  *   4. the spend caps               AI_CAP_PERSON_CENTS and AI_CAP_TOTAL_CENTS, over a rolling 24 hours, read from
@@ -117,27 +118,15 @@ export function spendOf(json, model) {
    "General Access will never be able to run or cause token costs"). */
 export const everyone = (env) => env?.AI_EVERYONE === "on";
 
-export function createAi(db, {now = () => new Date().toISOString(), newId = () => crypto.randomUUID(), owner = ""} = {}) {
+export function createAi(db, {now = () => new Date().toISOString(), newId = () => crypto.randomUUID(), owner = "", env = null, fetchImpl = fetch} = {}) {
   const since = () => new Date(Date.parse(now()) - 24 * 3600 * 1000).toISOString();
+  /* The person's group is read from the Worker's whole configuration (the Access groups need its account and token);
+     `owner` is OWNER_EMAIL, given on its own by the callers that predate the groups. */
+  const access = {...(env || {}), OWNER_EMAIL: owner || env?.OWNER_EMAIL || ""};
   return {
-    /* Who may spend: the owner, or a Game Theory Insider (a row in ai_allowlist, the roster). Never General Access. */
+    /* Who may spend: the owner, or a Game Theory Insider (the Access rule groups, cloud/access-groups.mjs). Never General Access. */
     async allowed(email) {
-      return (await groupOf(email, {OWNER_EMAIL: owner}, db)) !== "general";
-    },
-    /* THE INSIDERS ROSTER, kept by the owner (GET and PUT /api/admin/groups in worker.mjs). */
-    async insiders() {
-      const {results} = await db.prepare("SELECT email, added_at AS addedAt, note FROM ai_allowlist ORDER BY added_at, email").all();
-      return results.map((r) => ({email: r.email, addedAt: r.addedAt, note: r.note ?? ""}));
-    },
-    async setGroup(email, group, note = "") {
-      const who = String(email || "").trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who)) throw new Closed("That is not an email address.", 400);
-      if (group === "insider") {
-        await db.prepare("INSERT INTO ai_allowlist (email, added_at, note) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET note = excluded.note").bind(who, now(), String(note || "").slice(0, 200)).run();
-      } else if (group === "general") {
-        await db.prepare("DELETE FROM ai_allowlist WHERE email = ?").bind(who).run();
-      } else throw new Closed("A person is an insider or general; the owner is set in the Worker's settings.", 400);
-      return {email: who, group};
+      return (await groupOf(email, access, db, {fetchImpl})) !== "general";
     },
     /* What was spent in the last 24 hours: by this person, by everyone, and by everyone on this one feature. */
     async spent(email, feature = null) {
@@ -146,9 +135,21 @@ export function createAi(db, {now = () => new Date().toISOString(), newId = () =
       const on = feature ? await db.prepare("SELECT COALESCE(SUM(cost_micros), 0) AS micros FROM ai_calls WHERE feature = ? AND at >= ?").bind(feature, since()).first() : null;
       return {mine: Number(mine.micros) || 0, all: Number(all.micros) || 0, feature: on ? Number(on.micros) || 0 : 0};
     },
+    /* One call, logged. `latency` is how long the provider took (ROB-618): written to latency_ms where migration 0013 has
+       made the column, and left out where it has not. Each write tries the column first, so 0013 applied while the Worker
+       runs is used from the next call; until then the extra refused write is one small query beside a call of seconds. */
     async log(row) {
+      const values = [newId(), row.email, row.feature, row.model, row.input, row.output, row.micros, row.outcome, now()];
+      const latency = Number.isFinite(row.latency) ? Math.max(0, Math.round(row.latency)) : null;
+      try {
+        await db.prepare("INSERT INTO ai_calls (id, email, feature, model, input_tokens, output_tokens, cost_micros, outcome, at, latency_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(...values, latency).run();
+        return;
+      } catch (error) {
+        if (!/no column named latency_ms|no such column: latency_ms/.test(String(error?.message))) throw error;
+      }
       await db.prepare("INSERT INTO ai_calls (id, email, feature, model, input_tokens, output_tokens, cost_micros, outcome, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(newId(), row.email, row.feature, row.model, row.input, row.output, row.micros, row.outcome, now()).run();
+        .bind(...values).run();
     },
   };
 }
@@ -185,23 +186,27 @@ async function ask({ai, who, feature, body, maxTokens, config, fetchImpl, declin
   const featureCap = config.capFeature?.[feature];
   if (featureCap && spent.feature + worst > featureCap) throw new Closed(`${FEATURE_NAME[feature] ?? "This AI feature"} has reached its spend cap for the last 24 hours. Try again tomorrow.`, 429);
 
+  /* How long the provider took (ROB-618): the request sent to the answer read in full. Network I/O both ways, so Date.now
+     moves across it on Workers too (it stands still only while code computes). */
+  const started = Date.now(), took = () => Date.now() - started;
   let response;
   try {
     response = await fetchImpl(API, {method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {"content-type": "application/json", "x-api-key": config.key, "anthropic-version": VERSION},
       body: JSON.stringify(body)});
   } catch {
-    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error"});
+    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error", latency: took()});
     throw new Closed("The AI service did not answer in time. Nothing was spent. Try again in a moment.", 504);
   }
   const json = await response.json().catch(() => null);
+  const latency = took();
   if (!response.ok || !json) {
     /* The provider's own error text is not passed on: it is not the reader's, and it can name account details. */
-    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error"});
+    await ai.log({email: who.email, feature, model: config.model, input: 0, output: 0, micros: 0, outcome: "error", latency});
     throw new Closed(response.status === 429 || response.status === 529 ? "The AI service is busy. Nothing was spent. Try again in a minute." : "The AI service had a problem. Nothing was spent.", 502);
   }
   const spend = spendOf(json, config.model);
-  const done = async (outcome) => ai.log({email: who.email, feature, model: spend.model, input: spend.input, output: spend.output, micros: spend.micros, outcome});
+  const done = async (outcome) => ai.log({email: who.email, feature, model: spend.model, input: spend.input, output: spend.output, micros: spend.micros, outcome, latency});
   if (json.stop_reason === "refusal") {await done("refused"); throw new Closed(declined, 422);}
   const text = (Array.isArray(json.content) ? json.content : []).filter((b) => b && b.type === "text").map((b) => b.text).join("");
   let answer = null;

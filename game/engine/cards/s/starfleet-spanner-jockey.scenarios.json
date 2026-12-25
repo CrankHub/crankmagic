@@ -1,0 +1,295 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Starfleet Spanner Jockey",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    },
+    "Smoke Idea": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{0}",
+      "spell": {
+        "id": "s",
+        "text": "Draw a card.",
+        "effects": [
+          {
+            "effect": "draw",
+            "count": 1
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Defender, no spell cast: it may not attack",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Starfleet Spanner Jockey",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Bear"
+          ],
+          "offered": [
+            "Bear → Maya"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Starfleet Spanner Jockey",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "After a noncreature spell (Smoke Idea): it attacks Maya for 3",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Starfleet Spanner Jockey"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Idea"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Idea"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "attack": [
+            "Starfleet Spanner Jockey"
+          ],
+          "offered": [
+            "Starfleet Spanner Jockey → Maya"
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 37
+        }
+      ]
+    },
+    {
+      "name": "A creature spell is not enough: the Bear cast, and it still may not attack",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Starfleet Spanner Jockey",
+            "Forest",
+            "Wastes",
+            "Giant"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Bear"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "attack": [
+            "Giant"
+          ],
+          "offered": [
+            "Giant → Maya"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Starfleet Spanner Jockey",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "Only this turn: on Rob's next turn, defender again",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Starfleet Spanner Jockey",
+            "Giant"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Smoke Idea"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Smoke Idea"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "attack": [
+            "Giant"
+          ],
+          "offered": [
+            "Giant → Maya"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Starfleet Spanner Jockey",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "Offered from untapped lands with an empty pool, as the table plays: cast for {1}{U}",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Starfleet Spanner Jockey"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Starfleet Spanner Jockey"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Starfleet Spanner Jockey"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Island",
+            "Wastes",
+            "Starfleet Spanner Jockey"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Starfleet Spanner Jockey",
+            "has": [
+              "Defender"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

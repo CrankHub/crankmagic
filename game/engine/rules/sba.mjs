@@ -54,10 +54,11 @@ import {changeLife, crown} from "../script/effects/resources.mjs";
 import {runFollowUps} from "../script/effects/index.mjs";
 import {mergedOrderToAsk} from "../state/index.mjs";
 import {checkRingBearers} from "../keywords/ring.mjs";
-import {enduringStories, citysBlessings} from "../keywords/designations.mjs";
+import {enduringStories, citysBlessings, startEngines} from "../keywords/designations.mjs";
 import {preparedCopyStays} from "../script/effects/attributes.mjs";
-import {endControlChange, nextRecord, endCounterDurations, controlByAuras} from "../script/effects/permanents.mjs";
+import {endControlChange, nextRecord, endCounterDurations, controlByAuras, controlWhileControlled} from "../script/effects/permanents.mjs";
 import {protectedFrom} from "./protection.mjs";
+import {legendRuleOff} from "./statics.mjs";
 import {answerForDeparted, goOnWithout} from "./turn.mjs";
 
 /* The capitalized zone names the projection and the telemetry use. */
@@ -230,8 +231,25 @@ function auraToGraveyard(state, id, events) {
   returnExiledUntil(state, id, events, leftBehind);
 }
 
+/**
+ * SOULBOND (CR 702.95e): two creatures paired stay paired for as long as their pairing's controller controls both of them and both
+ * are creatures on the battlefield -- a game rule, not an action: as one leaves, stops being a creature or changes control, both
+ * become unpaired at once (`pairedWith`, effects/permanents.mjs, pair). A creature that left is a new object (CR 400.7), so the
+ * one it was paired with finds nothing at the id it kept.
+ */
+function endPairings(state) {
+  for (const id of state.zones.battlefield) {
+    const object = state.objects[id], partner = object?.pairedWith;
+    if (partner === undefined) continue;
+    const other = state.objects[partner];
+    if (!other || other.zone !== "battlefield" || other.pairedWith !== id || controllerOf(state, id) !== controllerOf(state, partner)
+      || !typesOf(state, id).includes("Creature") || !typesOf(state, partner).includes("Creature")) delete object.pairedWith;
+  }
+}
+
 export function checkStateBasedActions(state) {
   checkRingBearers(state);
+  endPairings(state);
   /* "For as long as that land has a blight counter on it" (CR 611.2b): over, for an object with none (effects/permanents.mjs). */
   endCounterDurations(state);
   /* Continuous control changes also confer hideaway's look permission (CR 406.3, 702.75a). Record it before a state-based
@@ -241,11 +259,14 @@ export function checkStateBasedActions(state) {
     rememberExileLooker(state, source, controllerOf(state, source));
   /* Storied (CR 702.195a): "any time" its controller has three artifacts, Sagas or legendaries -- read as the game is
      checked, before the actions, which never add a permanent (keywords/designations.mjs). Ascend (CR 702.131b) the same
-     way: ten permanents, and the city's blessing for the rest of the game. Both in one question, every object derived once. */
-  const events = deriving(state, () => [...enduringStories(state), ...citysBlessings(state)]);
+     way: ten permanents, and the city's blessing for the rest of the game. Start your engines! (CR 702.179) the same way: a
+     player with none has speed 1, and keeps speed for the rest of the game. All in one question, every object derived once. */
+  const events = deriving(state, () => [...enduringStories(state), ...citysBlessings(state), ...startEngines(state)]);
   /* "You control enchanted permanent" (Tractor Beam; CR 613.1b): an Aura's control change made or ended as it now applies,
      before any action reads who controls what (effects/permanents.mjs). */
   controlByAuras(state, events);
+  /* "For as long as you control this creature" (Roil Elemental; CR 611.2b): ended once its source is another player's. */
+  controlWhileControlled(state, events);
   /* A creature dying can put a player to zero, and that player leaving can empty a zone. Ten passes
      is far more than any real position needs; reaching it would mean two actions were undoing each
      other, which is a bug worth an exception rather than an infinite loop. */
@@ -279,7 +300,11 @@ export function checkStateBasedActions(state) {
        graveyard" still sees it. Unlike an Equipment, it does not stay. */
     for (const id of [...state.zones.battlefield]) {
       const object = state.objects[id];
-      if (!object.enchant) continue;
+      /* Or an enchantment that became an Aura as it resolved its own ability, its Enchant "enchant creature put onto the
+         battlefield with Necromancy" (`enchantOnly` alone; rules wave RW-6, ROB-597; CR 303.4, effects/permanents.mjs attach): legal
+         on that one creature alone, while it is one, as below -- its host, while there is one, is on the battlefield. */
+      const becameAura = !object.enchant && object.enchantOnly !== undefined;
+      if (!object.enchant && !becameAura) continue;
       const host = object.attachedTo === null || object.attachedTo === undefined ? null : state.objects[object.attachedTo];
       /* "Enchant creature card in a graveyard" (Animate Dead; CR 303.4a): a card in the zone its Enchant names, still that card
          (CR 400.7) -- and, once "it loses 'enchant creature card in a graveyard' and gains 'enchant creature put onto the
@@ -317,7 +342,9 @@ export function checkStateBasedActions(state) {
       const host = state.objects[object.attachedTo];
       /* Its subtypes as they now are: an artifact an effect made an Equipment (Bludgeon Brawl; CR 205.1b) is one. */
       const equipment = subtypesOf(state, id).includes("Equipment");
-      const attachable = !typesOf(state, id).includes("Creature") && (Boolean(object.enchant) || equipment);
+      const attachable = !typesOf(state, id).includes("Creature") && (Boolean(object.enchant) || equipment
+        /* An enchantment that became an Aura (Necromancy; ROB-597), legal where the check above found it so. */
+        || object.enchantOnly !== undefined);
       /* An Aura enchanting a card in a graveyard (Animate Dead) stays attached to it, as the check above found legal. */
       const there = host && (host.zone === "battlefield" || (object.enchant?.what === "card" && host.zone === object.enchant.zone));
       if (there && attachable && (!equipment || typesOf(state, object.attachedTo).includes("Creature"))
@@ -325,6 +352,10 @@ export function checkStateBasedActions(state) {
            its owner's graveyard by the check above, as an Aura attached to nothing (CR 704.5m). */
         && !protectedFrom(state, {card: object.attachedTo}, id)) continue;
       if (host) host.attachments = (host.attachments ?? []).filter((a) => a !== id);
+      /* Said, off what (CR 701.3d): "whenever this Equipment becomes unattached from a permanent, sacrifice that permanent"
+         (Grafted Exoskeleton; rules/trigger.mjs) -- one still here that is no longer a creature, or one gone (CR 400.7: nothing
+         then to sacrifice). */
+      events.push(event("GameEventCardAttachment", state, {card: cardRef(state, id), attachedTo: null, from: host ? cardRef(state, object.attachedTo) : {cardId: object.attachedTo}}));
       object.attachedTo = null;
       acted = true;
     }
@@ -341,8 +372,12 @@ export function checkStateBasedActions(state) {
         return toughness <= 0 || (object.deathtouched === true && toughness > 0) || (object.damage > 0 && object.damage >= toughness);
       }));
       return {lethal,
-        /* And the planeswalkers with no loyalty left (CR 704.5i), acted on below. */
-        spent: state.zones.battlefield.filter((id) => typesOf(state, id).includes("Planeswalker") && (state.objects[id].counters?.loyalty ?? 0) <= 0),
+        /* And the planeswalkers with no loyalty left (CR 704.5i), and the battles with no defense left (704.5v-w), acted on below
+           -- but not a Siege that is the source of an ability that has triggered and not yet left the stack (704.5v, 310.7): its
+           own "exile it, then you may cast it transformed" (CR 310.12b; rules/trigger.mjs) waiting there. */
+        spent: state.zones.battlefield.filter((id) => (typesOf(state, id).includes("Planeswalker") && (state.objects[id].counters?.loyalty ?? 0) <= 0)
+          || (typesOf(state, id).includes("Battle") && (state.objects[id].counters?.defense ?? 0) <= 0
+            && !(subtypesOf(state, id).includes("Siege") && [...(state.pendingTriggers ?? []).map((t) => t.source?.cardId), ...state.stack.filter((e) => e.kind !== "spell").map((e) => e.cardId)].includes(id)))),
         /* WHICH REPLACES A DESTRUCTION, WHEN SEVERAL WOULD (CR 616.1; two Auras with umbra armor, or one and a regeneration
            shield): asked of the creature's controller before any of these destructions happens -- they happen at once (CR
            704.3) -- and the whole check made again with the answer (finishDestructionChoice). Read in the same question, every
@@ -416,7 +451,7 @@ export function checkStateBasedActions(state) {
       }
     }
 
-    /* CR 704.5i: a planeswalker with loyalty 0 is put into its owner's graveyard -- put, not destroyed, so indestructible
+    /* CR 704.5i: a planeswalker with loyalty 0 is put into its owner's graveyard -- and a battle with defense 0 (704.5v-w) -- put, not destroyed, so indestructible
        does not keep it; through the replacements and with its last known information. Read with the lethal creatures
        above, so one that was a creature too and died is gone. */
     for (const id of spent) {
@@ -593,6 +628,9 @@ function legendToAsk(state) {
     for (const id of state.zones.battlefield) {
       const object = state.objects[id];
       if (object.faceDown === true || !supertypesOf(state, id).includes("Legendary") || controllerOf(state, id) !== player) continue;
+      /* "The legend rule doesn't apply to permanents you control" (Mirror Box), "to creature tokens you control" (The Master,
+         Multiplied): a permanent it names is in no group of one name (rules/statics.mjs, legendRuleOff). */
+      if (legendRuleOff(state, id)) continue;
       byName.set(object.card, [...(byName.get(object.card) ?? []), id]);
     }
     for (const [name, objectIds] of byName) if (objectIds.length > 1) return {kind: "legend-rule", player, name, objectIds};

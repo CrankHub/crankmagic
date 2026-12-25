@@ -1,0 +1,341 @@
+{
+ "schema": "library-load-lane@1",
+ "lane": "W2-S06",
+ "theme": "combat & equipment + spells, draw, tutors",
+ "label": "Card load 2026-11-28, W2-S06: combat & equipment + spells, draw, tutors",
+ "source": {
+  "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+  "engine": "CrankHub/crankmagic main fa7091a2",
+  "tiers": [
+   "T3",
+   "T4"
+  ]
+ },
+ "cards": [
+  {
+   "name": "Titan of Industry",
+   "tier": "T3",
+   "band": "C",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters",
+    "choose two —",
+    "• Destroy target artifact or enchantment.",
+    "• Target player gains 5 life.",
+    "• Create a 4/4 green Rhino Warrior creature token.",
+    "• Put a shield counter on a creature you control."
+   ]
+  },
+  {
+   "name": "Akiri, Fearless Voyager",
+   "tier": "T3",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever you attack a player with one or more equipped creatures, draw a card.",
+    "{W}: You may unattach an Equipment from a creature you control.",
+    "If you do, tap that creature and it gains indestructible until end of turn."
+   ]
+  },
+  {
+   "name": "Klauth, Unrivaled Ancient",
+   "tier": "T3",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever Klauth attacks, add X mana in any combination of colors, where X is the total power of attacking creatures.",
+    "Spend this mana only to cast spells.",
+    "Until end of turn, you don't lose this mana as steps and phases end."
+   ]
+  },
+  {
+   "name": "Kogla, the Titan Ape",
+   "tier": "T3",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Kogla enters, it fights up to one target creature you don't control.",
+    "Whenever Kogla attacks, destroy target artifact or enchantment defending player controls.",
+    "{1}{G}: Return target Human you control to its owner's hand.",
+    "Kogla gains indestructible until end of turn."
+   ]
+  },
+  {
+   "name": "Dragonlord Atarka",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Dragonlord Atarka enters, it deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control."
+   ]
+  },
+  {
+   "name": "Hydra Omnivore",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever this creature deals combat damage to an opponent, it deals that much damage to each other opponent."
+   ]
+  },
+  {
+   "name": "Hydroid Krasis",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When you cast this spell, you gain half X life and draw half X cards.",
+    "Round down each time."
+   ]
+  },
+  {
+   "name": "Iron Hills Blacksmith",
+   "tier": "T3",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this creature enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}."
+   ]
+  },
+  {
+   "name": "Oberth-Class Starship",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When this Spacecraft enters, search your library for a basic Plains card, reveal it, put it into your hand, then shuffle."
+   ]
+  },
+  {
+   "name": "Quicksilver Amulet",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{4}, {T}: You may put a creature card from your hand onto the battlefield."
+   ]
+  },
+  {
+   "name": "Seeker of Skybreak",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "{T}: Untap target creature."
+   ]
+  },
+  {
+   "name": "Stroke of Genius",
+   "tier": "T3",
+   "band": "A",
+   "theme": "spells",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Target player draws X cards."
+   ]
+  },
+  {
+   "name": "Trostani, Selesnya's Voice",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever another creature you control enters, you gain life equal to that creature's toughness.",
+    "{1}{G}{W}, {T}: Populate. (Create a token that's a copy of a creature token you control.)"
+   ]
+  },
+  {
+   "name": "Wild Mongrel",
+   "tier": "T3",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn."
+   ]
+  },
+  {
+   "name": "Bonehoard Dracosaur",
+   "tier": "T4",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "At the beginning of your upkeep, exile the top two cards of your library.",
+    "You may play them this turn.",
+    "If you exiled a land card this way, create a 3/1 red Dinosaur creature token.",
+    "If you exiled a nonland card this way, create a Treasure token."
+   ]
+  },
+  {
+   "name": "Palani's Hatcher",
+   "tier": "T4",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Other Dinosaurs you control have haste.",
+    "When this creature enters, create two 0/1 green Dinosaur Egg creature tokens.",
+    "At the beginning of combat on your turn, if you control one or more Eggs, sacrifice an Egg, then create a 3/3 green Dinosaur creature token."
+   ]
+  },
+  {
+   "name": "Treasonous Ogre",
+   "tier": "T4",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [
+    "dethrone"
+   ],
+   "gaps": [
+    "Pay 3 life: Add {R}."
+   ]
+  },
+  {
+   "name": "Zacama, Primal Calamity",
+   "tier": "T4",
+   "band": "B",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "When Zacama enters, if you cast it, untap all lands you control.",
+    "{2}{R}: Zacama deals 3 damage to target creature.",
+    "{2}{G}: Destroy target artifact or enchantment.",
+    "{2}{W}: You gain 3 life."
+   ]
+  },
+  {
+   "name": "Coat of Arms",
+   "tier": "T4",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it. (For example, if two Goblin Warriors and a Goblin Shaman are on the battlefield, each gets +2/+2.)"
+   ]
+  },
+  {
+   "name": "Elvish Champion",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Other Elf creatures get +1/+1 and have forestwalk. (They can't be blocked as long as defending player controls a Forest.)"
+   ]
+  },
+  {
+   "name": "Elvish Promenade",
+   "tier": "T4",
+   "band": "A",
+   "theme": "tokens",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Create a 1/1 green Elf Warrior creature token for each Elf you control."
+   ]
+  },
+  {
+   "name": "Forth Eorlingas!",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Create X 2/2 red Human Knight creature tokens with trample and haste.",
+    "Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch."
+   ]
+  },
+  {
+   "name": "Galadhrim Ambush",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Create X 1/1 green Elf Warrior creature tokens, where X is the number of attacking creatures.",
+    "Prevent all combat damage that would be dealt this turn by non-Elf creatures."
+   ]
+  },
+  {
+   "name": "Gishath, Sun's Avatar",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever Gishath deals combat damage to a player, reveal that many cards from the top of your library.",
+    "Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order."
+   ]
+  },
+  {
+   "name": "Hellrider",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Whenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking."
+   ]
+  },
+  {
+   "name": "Legion Loyalist",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain first strike and trample until end of turn and can't be blocked by creature tokens this turn."
+   ]
+  },
+  {
+   "name": "Razaketh, the Foulblooded",
+   "tier": "T4",
+   "band": "A",
+   "theme": "combat",
+   "compiler": "unknown",
+   "mechanics": [],
+   "gaps": [
+    "Pay 2 life, Sacrifice another creature: Search your library for a card, put that card into your hand, then shuffle."
+   ]
+  }
+ ],
+ "review": []
+}

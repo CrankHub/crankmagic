@@ -1,0 +1,74 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Vulcan Mind-Meld",
+    "oracleId": "a6aa204a-0be9-4a38-b54c-82538adfe7f1",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Target opponent looks at the top card of your library, then exiles it face down. You look at the top two cards of their library, then exile them face down. For each card exiled this way, the player who exiled it may play it for as long as it remains exiled. Mana of any type can be spent to cast spells this way.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Target opponent looks at the top card of your library, then exiles it face down. You look at the top two cards of their library, then exile them face down. For each card exiled this way, the player who exiled it may play it for as long as it remains exiled. Mana of any type can be spent to cast spells this way.",
+      "targets": [
+        {
+          "what": "player",
+          "who": "opponent"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "fromTop": 1,
+          "to": "exile",
+          "faceDown": true,
+          "look": {
+            "target": 0
+          },
+          "remember": true
+        },
+        {
+          "effect": "mayPlay",
+          "targets": "remembered",
+          "player": {
+            "target": 0
+          },
+          "zone": "exile",
+          "until": "ever",
+          "anyMana": true
+        },
+        {
+          "effect": "moveZone",
+          "fromTop": 2,
+          "who": {
+            "target": 0
+          },
+          "to": "exile",
+          "faceDown": true,
+          "look": true,
+          "remember": true
+        },
+        {
+          "effect": "mayPlay",
+          "targets": "remembered",
+          "zone": "exile",
+          "until": "ever",
+          "anyMana": true
+        }
+      ]
+    }
+  ]
+}

@@ -44,6 +44,7 @@ import {chosenFor, CHOSEN_COLOR_LETTER} from "../script/chosen.mjs";
 import {hasSubtype, everyCreatureType, isLandType, isCreatureType, isPlaneswalkerType, isEnchantmentType, BASIC_LAND_MANA} from "../keywords/types.mjs";
 import {parseManaCost, manaValue} from "./mana.mjs";
 import {valueCostOf} from "../state/index.mjs";
+import {matchesSelector} from "../script/filter.mjs";
 
 /** The seven layers of CR 613.1, in order. */
 export const LAYERS = Object.freeze([1, 2, 3, 4, 5, 6, 7]);
@@ -106,8 +107,17 @@ function printed(state, id) {
    the card compiler refuses it (cards/index.mjs). */
 export const LAYER_AFFECTS_KEYS = Object.freeze(["anyOf", "what", "ids", "types", "subtypes", "supertypes", "controller", "token", "another", "self", "attachedBy", "colors", "colorless", "countersAtLeast", "tapped", "counters",
   "keywords", "hasDealtDamage", "hasDealtCombatDamage", "attacking", "zone", "modified", "nonTypes", "nonSubtypes", "continued", "nonSupertypes", "commander",
+  /* "Creatures you control with mana value 3 or less get +1/+0" (Hero of the Dunes; CR 202.3): a number at most. */
+  "manaValue",
   /* "Commander creatures you OWN have ..." (Agent of the Iron Throne, a Background; Rob's lists P2). */
-  "owner"]);
+  "owner",
+  /* "Other transformed permanents you control have trample and ward {2}" (Gargantuan Slabhorn; CR 701.27a, 712.14a). */
+  "transformed",
+  /* SOULBOND (CR 702.95; Mirage Phalanx): "each of those creatures" -- the source and the creature it is paired with. */
+  "pairedWithSource"]);
+/* An attachment of that printed subtype on it (Halvar): read as printed, as isModified reads them -- what the layers derive is
+   the permanent, not them. */
+const attachedOfSubtype = (state, id, subtype) => (state.objects[id]?.attachments ?? []).some((a) => (state.objects[a]?.subtypes ?? []).includes(subtype));
 /* MODIFIED (CR 700.15; Kodama of the West Tree, wave 4d L3): a permanent with a counter on it, one that is equipped, or one
    enchanted by an Aura its controller controls. Its attachments read as printed (an Equipment or an Aura subtype, its
    controller) -- what the layers are deriving is the permanent, not them -- so the layer matcher and the selector grammar
@@ -167,6 +177,12 @@ function affects(state, effect, current, sourceController) {
   if (rule.self === true && current.id !== effect.sourceId) return false;
   /* "Equipped creature has haste": the one its source is attached to (CR 301.5). */
   if (rule.attachedBy === "self" && state.objects[effect.sourceId]?.attachedTo !== current.id) return false;
+  /* "As long as Mirage Phalanx is paired with another creature, each of those creatures has ...": the source and its partner, read off
+     the pairing the objects keep (effects/permanents.mjs, pair), which no layer changes. */
+  if (rule.pairedWithSource === true) {
+    const source = state.objects[effect.sourceId];
+    if (!source || source.pairedWith === undefined || (current.id !== effect.sourceId && current.id !== source.pairedWith)) return false;
+  }
   /* "As long as enchanted creature is white" (Steel of the Godhead): its colors as they now are -- layer 5 is done by the
      time layers 6 and 7 ask. */
   /* "Creatures you control of the chosen color get +1/+0" (Heraldic Banner): the color its permanent chose as it entered, by
@@ -182,6 +198,13 @@ function affects(state, effect, current, sourceController) {
     : ((current.counters ?? {})[rule.counters] ?? 0) > 0)) return false;
   /* "Other tapped legendary creatures you control have indestructible" (The Seriema): tapped as it is, which no layer changes. */
   if (rule.tapped !== undefined && (state.objects[current.id]?.tapped === true) !== rule.tapped) return false;
+  /* "Enchanted or equipped" (Halvar, God of Battle; CR 303.4, 301.5): an Aura, or an Equipment, attached to it. */
+  if (rule.equipped === true && !attachedOfSubtype(state, current.id, "Equipment")) return false;
+  if (rule.enchanted === true && !attachedOfSubtype(state, current.id, "Aura")) return false;
+  /* "Other transformed permanents you control" (Gargantuan Slabhorn; CR 701.27a, 712.14a): a transforming double-faced
+     permanent with its back face up, by transforming or by entering transformed (CR 712.14a) -- which face is up is the
+     object's, and no layer changes it. A modal one played with its back face up never transformed (CR 712.12). */
+  if (rule.transformed === true && !(state.objects[current.id]?.mdfc?.transforming === true && state.objects[current.id]?.face === "back")) return false;
   /* "Modified creatures you control have trample" (Kodama of the West Tree; CR 700.15). */
   if (rule.modified !== undefined && isModified(state, current.id, current.counters, current.controller) !== rule.modified) return false;
   /* "Ruric Thar has hexproof as long as they haven't dealt combat damage yet": whether this object has dealt damage, or
@@ -191,6 +214,13 @@ function affects(state, effect, current, sourceController) {
   /* "Attacking creatures you control get +1/+0" (Goblin Oriflamme): in this combat's attacks, declared or put onto the
      battlefield attacking (CR 508.4) -- read off the combat, which no layer changes; over at the end of combat (CR 511.3). */
   if (rule.attacking === true && !(state.combat?.attacks ?? []).some((attack) => attack.attacker === current.id)) return false;
+  /* "Creatures you control with mana value 3 or less get +1/+0" (Hero of the Dunes; ROB-636 c13): its mana value, from its mana
+     cost (CR 202.3; a transformed permanent's its front face's, valueCostOf, as script/filter.mjs reads it) -- `max`, a number,
+     as the selector grammar says it. A permanent's X is 0 (CR 202.3e). */
+  if (rule.manaValue !== undefined) {
+    const cost = valueCostOf(state.objects[current.id]);
+    if ((cost ? manaValue(parseManaCost(cost)) : 0) > rule.manaValue.max) return false;
+  }
   /* "Creatures you control with toxic have lifelink" (Skrelv's Hive): its keywords as the derivation has them so far -- an
      effect that gives or takes the keyword is one this depends on (CR 613.8a; dependsOn asks, and orders them). */
   if (rule.keywords && !rule.keywords.every((word) => (current.keywords ?? []).includes(word))) return false;
@@ -209,6 +239,9 @@ function applyEffect(current, effect) {
   /* And subtypes "in addition to its other types" (CR 205.1b; effects/permanents.mjs, animate's `subtypes`). */
   if (change.addSubtypes) for (const subtype of change.addSubtypes) if (!current.subtypes.includes(subtype)) current.subtypes.push(subtype);
   if (change.setTypes) current.types = [...change.setTypes];
+  /* "It's not a creature" (impending, CR 702.176a): that type taken away, the rest kept -- before the subtypes that go with
+     it: reconfigure's "it also loses any creature subtypes it had" (Lion Sash; CR 702.151b, 205.3d), `correspondingSubtypes`. */
+  if (change.removeTypes) current.types = current.types.filter((type) => !change.removeTypes.includes(type));
   /* "It loses all other ... card types" (Darksteel Mutation; wave 4c, k2): an object has only the subtypes of the card types it
      has (CR 205.3d) -- a land's, a planeswalker's or an enchantment's subtypes go with that type (a Dryad Arbor's Forest, an
      animated Gideon's Gideon), a creature's go once it is no creature (and no kindred); any other kept, an Equipment's among
@@ -230,8 +263,6 @@ function applyEffect(current, effect) {
   }
   /* "It loses all land types" (Ultima, Origin of Oblivion; CR 205.3i): every land type taken away, the other subtypes kept. */
   if (change.removeLandTypes === true) current.subtypes = current.subtypes.filter((subtype) => !isLandType(subtype));
-  /* "It's not a creature" (impending, CR 702.176a): that type taken away, the rest kept. */
-  if (change.removeTypes) current.types = current.types.filter((type) => !change.removeTypes.includes(type));
   if (change.setColors) current.colors = [...change.setColors];
   /* "Gain all creature types" (Mirror Entity, batch 74): a type change, layer 4 (CR 613.1d). */
   if (change.allCreatureTypes === true) current.everyCreatureType = true;
@@ -322,6 +353,19 @@ function graveyardGrant(state, holder, ability) {
     .filter((a) => a.kind === "activated" || a.kind === "mana").map((a) => ({...a, id: `${id}:${a.id}`})))}};
 }
 
+/* "NICOL BOLAS HAS ALL LOYALTY ABILITIES OF ALL OTHER PLANESWALKERS ON THE BATTLEFIELD" (Nicol Bolas, Dragon-God; card load 1128
+   W2-S03; CR 613.1f, layer 6; 606.2): `apply.loyaltyAbilitiesOf: true` -- each other planeswalker's own loyalty abilities, whoever
+   controls it, read from the battlefield as it now is, so they come and go with those permanents. Given as granted abilities
+   are, each named by its permanent as well, so two planeswalkers' alike abilities are two; activated, they are the holder's,
+   their loyalty cost paid from the holder (CR 606.4) and once each turn among its own (606.3). A planeswalker's own abilities
+   only, never what another effect gave it: two such holders would each give the other's again, which nothing ends. */
+function loyaltyGrant(state, holderId, ability) {
+  const others = state.zones.battlefield.filter((id) => id !== holderId && (state.objects[id]?.types ?? []).includes("Planeswalker"));
+  const {loyaltyAbilitiesOf: _of, ...rest} = ability.apply;
+  return {...ability, apply: {...rest, addAbilities: others.flatMap((id) => (state.objects[id].abilities ?? [])
+    .filter((a) => a.kind === "activated" && a.loyalty !== undefined).map((a) => ({...a, id: `${id}:${a.id}`})))}};
+}
+
 /* "AS LONG AS A CARD EXILED WITH THIS CREATURE IS A CREATURE CARD, THIS CREATURE HAS THE POWER, TOUGHNESS, AND CREATURE TYPES
    OF THE LAST CREATURE CARD EXILED WITH IT. IT'S STILL A SHAPESHIFTER." (Duplicant; precons B, CR 607.2a, 613.1d, 613.4b):
    `apply.linkedCreature`, read from what the holder's linked ability exiled (effects/zones.mjs, `link`) as it now is -- the
@@ -370,6 +414,7 @@ function gatherEffects(state) {
       if (!holdsNow(state, ability.condition, {controller: holder.controller, source: id})) continue;
       const given = ability.apply?.topCardAbilities !== undefined ? topCardGrant(state, holder, ability)
         : ability.apply?.graveyardAbilities !== undefined ? graveyardGrant(state, holder, ability)
+        : ability.apply?.loyaltyAbilitiesOf !== undefined ? loyaltyGrant(state, id, ability)
         : ability.apply?.linkedCreature !== undefined ? linkedCreatureGrant(state, id, ability) : ability;
       if (given === null) continue;
       found.push({
@@ -383,6 +428,13 @@ function gatherEffects(state) {
         partOf: partOf(id, ability),
       });
     }
+    /* A HONE COUNTER (Dwalin, Weaponmaster): "each hone counter on an Equipment grants +1/+0 to equipped creature" -- the
+       counter's meaning lives on the Equipment that has it (CR 122.1), not on the creature, so it is read here as a
+       modifying effect of the Equipment's in layer 7c (CR 613.4c), reaching what it is attached to (CR 301.5). No ability of
+       the Equipment's: one that loses its abilities still grants it, as a +1/+1 counter still counts. */
+    const hone = holder.counters?.hone ?? 0;
+    if (hone > 0) found.push({layer: 7, sublayer: "c", affects: {what: "permanent", attachedBy: "self"}, apply: {power: hone, toughness: 0},
+      sourceId: id, sourceController: holder.controller, timestamp: holder.timestamp});
   }
   /* AN EMBLEM'S STATIC ABILITIES (CR 114.4), from the command zone, where they function: "Swamps you control have '{T}: Add
      {B}{B}{B}{B}'" (Liliana of the Dark Realms' emblem; CR 113.6) -- read for every permanent as it now is, not fixed as the
@@ -862,7 +914,7 @@ const heldAbilities = (object, current) => [...(current.lostAbilities ? [] : obj
    be derived to read them. */
 function abilitiesChange(state) {
   /* And a basic land type given, which brings its mana ability (CR 305.7, intrinsicMana). */
-  const changes = (apply) => Boolean(apply && (apply.addAbilities || apply.removeAllAbilities || apply.topCardAbilities || apply.graveyardAbilities
+  const changes = (apply) => Boolean(apply && (apply.addAbilities || apply.removeAllAbilities || apply.topCardAbilities || apply.graveyardAbilities || apply.loyaltyAbilitiesOf
     || [...(apply.addSubtypes ?? []), ...(apply.setSubtypes ?? [])].some((type) => BASIC_LAND_MANA[type])));
   if ((state.effects ?? []).some((effect) => changes(effect.apply))) return true;
   const holders = [...state.zones.battlefield, ...(state.zones.graveyard ?? []).flat(), ...emblemsIn(state)];
@@ -875,8 +927,32 @@ function abilitiesChange(state) {
  */
 export function abilitiesOf(state, id) {
   const object = state.objects[id];
+  if (object.zone === "hand") return [...(object.abilities ?? []), ...ninjutsuGiven(state, id)];
   if (object.zone !== "battlefield" || !abilitiesChange(state)) return object.abilities ?? [];
   return heldAbilities(object, characteristicsOf(state, id));
+}
+
+/* NINJUTSU (CR 702.49a): "{cost}, Return an unblocked attacking creature you control to its owner's hand: Put this card onto
+   the battlefield from your hand tapped and attacking" -- an ability of the card in its owner's hand, attacking whom the
+   returned creature attacked (rules/actions.mjs remembers it as the ability goes on the stack). `ninjutsu` marks it one, for
+   "whenever you activate a ninjutsu ability" (rules/trigger.mjs) and "ninjutsu abilities you activate cost {1} less"
+   (rules/statics.mjs, abilityCostReduction). Commander ninjutsu (CR 702.49d) also works from the command zone (`alsoCommand`).
+   The card's own keyword (cards/index.mjs), or one a permanent gives a card in a hand (ninjutsuGiven). */
+export const ninjutsuAbility = (id, text, cost, alsoCommand = false) => ({id, kind: "activated", zone: "hand", text, ninjutsu: true, ...(alsoCommand ? {alsoCommand: true} : {}),
+  cost: [...structuredClone(cost), {atom: "returnToHand", selector: {what: "permanent", types: ["Creature"], controller: "you", attacking: true, unblocked: true}}],
+  effects: [{effect: "moveZone", targets: "self", to: "battlefield", tapped: true, attacking: "that player"}]});
+
+/* "Each creature card in your hand has ninjutsu {2}{U}{B}" (Satoru Umezawa; CR 702.49a, 611.3a, 613.1f): a permanent's static
+   `grants-ninjutsu` -- `affects` the cards in a hand that have it, `cost` its ninjutsu cost -- read of the permanent's abilities
+   as they are after layer 6, so a Satoru that lost his gives none. One ability for each such static, by its holder. */
+function ninjutsuGiven(state, id) {
+  const held = staticAbilities(state), given = [];
+  for (const holderId of state.zones.battlefield) for (const ability of held(holderId)) {
+    if (ability.kind !== "static" || ability.rule !== "grants-ninjutsu") continue;
+    if (!matchesSelector({...ability.affects, what: "card", zone: "hand"}, state, id, {controller: state.objects[holderId].controller, source: holderId})) continue;
+    given.push(ninjutsuAbility(`ninjutsu:${holderId}:${ability.id}`, ability.text, ability.cost));
+  }
+  return given;
 }
 
 /** Permanents' abilities for one look at a board that does not change while it is read (rules/trigger.mjs, collectTriggers):
@@ -969,9 +1045,14 @@ export function lastKnown(state, id) {
     power: current.power ?? null,
     toughness: current.toughness ?? null,
     counters: {...current.counters},
+    /* Its mana value as it last was (CR 202.3, 608.2h): a copy's, the copied cost's (707.2) -- "if that permanent's mana value
+       was 3 or less" (Vindictive Triumph), asked of what left, not of the card it became. X is 0 off the stack (202.3e). */
+    manaValue: valueCostOf(object) ? manaValue(parseManaCost(valueCostOf(object))) : 0,
     damage: object.damage ?? 0,
     tapped: object.tapped === true,
     token: object.token === true,
+    /* Attacking as it left (CR 506.4): "other attacking legendary creatures you control die" (Eomer, Marshal of Rohan). */
+    attacking: (state.combat?.attacks ?? []).some((attack) => attack.attacker === id),
     commander: object.commander === true,
     /* Its abilities as it last was, the ones given it included: "when this creature dies" given by Feign Death. */
     abilities: structuredClone(heldAbilities(object, current)),

@@ -13,8 +13,8 @@
  *             Resolve naming the spell on the stack, its strip saying they may respond; Hold priority after I cast, the
  *             caster asked again first; Pass on another's turn; whose turn it is marked in the side pane; both boards
  *             following, the step ribbon with them; the card shown large put away by a press, Escape or a redraw.
- *   Views     the game fills the window. Table (identical 16:9 boards sized to the window, you at the foot, the
- *             Library pile drawn, the logo between them opening Table vitals), Focus (the mat the largest 16:9
+ *   Views     the game fills the window. (The Table view went with ROB-673; what it showed that Focus shows too is read
+ *             in Focus.) Focus (the mat the largest 16:9, the other seat's board behind it, the Library pile drawn,
  *             beside the pane, the hand docked over its foot), Full screen (the whole window; the other seat across
  *             the top; a card inspected through its Read menu; ⟳ walks the big board round the table); ⎋ leaves; the view
  *             is remembered on the device. Skip to end passes the rest of a turn by itself.
@@ -37,7 +37,7 @@
  *             document, so Table vitals and the Coach are seen in it, with space reserved for Coach beside the board; the Tools menu's
  *             buttons whole in Full screen; the clock opens the history everywhere and the Coach is its own glyph;
  *             History closes on a press outside it; the Panel reads a tapped card upright; the hand's cards whole in
- *             Table, Focus, Full screen and Full screen after the browser's is left, at 1400 and at 1280; a card no
+ *             Focus, Full screen and Full screen after the browser's is left, at 1400 and at 1280; a card no
  *             library holds is drawn from the shipped card records.
  *   B2        leaving the board does not lose the game: Decks and back by the rail's Game on, and again by Play, on one
  *             socket, the seat never marked away.
@@ -51,12 +51,12 @@
  *             rotated to another seat in Full screen, that seat's hand as backs in its color, never a face.
  *   B6        the hand tray (item 14): the count beside the ✋; the hand by type -- Land, Creature, Instant, Other -- as
  *             castable now over in hand, agreeing with the cards lit; castable again once the mana is there.
- *   B4        the Table view's shape: the tabletop still; the bar between the rows dragged (and by the arrow keys), the
- *             rows' share remembered; the bar atop the hand tray growing the hand and shrinking every board alike; the
+ *   B4        the flat stage's shape (read in Focus since the Table view went): the tabletop still; Camera's Zoom moved
+ *             (and by the arrow keys) and remembered; the bar atop the hand tray growing the hand and shrinking every board alike; the
  *             pile cards on top of their frames; the mana reminder below the Lands; the life counter's slices and
  *             totals at the true center; a heart and a skull in Table vitals; the board's and the hand's own card
  *             sizes, and Tools setting both.
- *   A11y      the accessibility pass (Part 6): every word on a mat at 4.5:1 over a white mat, in Focus and Table; every
+ *   A11y      the accessibility pass (Part 6): every word on a mat at 4.5:1 over a white mat, in Focus; every
  *             card's label saying its state; Tab walking the strip, the boards, the hand; the pop-up announced; Keys
  *             and help from ☰; Escape closing Tools and the menu.
  *
@@ -186,7 +186,7 @@ async function person(email, viewport, {fullscreen = true} = {}) {
    instant and reads innerText, line breaks and all. */
 const text = (page, sel) => page.locator(sel).first().evaluate((el) => { const s = document.createElement("style"); s.textContent = "*{text-transform:none!important}"; document.head.append(s); const t = el.innerText; s.remove(); return t; });
 const waitText = (page, sel, re, timeout = 20000) => page.waitForFunction(([s, src, flags]) => { const el = document.querySelector(s); if (!el) return false; const st = document.createElement("style"); st.textContent = "*{text-transform:none!important}"; document.head.append(st); const t = el.innerText; st.remove(); return new RegExp(src, flags).test(t); }, [sel, re.source, re.flags], {timeout});
-/* The hand is the stage's fan in every view (the legacy .cm-board-hand row is gone from Table and Focus). */
+/* The hand is the stage's fan in every view (the legacy .cm-board-hand row is gone). */
 const HAND = ".cm-stage-fan .cm-bcard";
 /* The lands zone is drawn without its "Lands · n" caption (a stack says ×n instead): n is read from the lands themselves. */
 const waitLands = (page, n, timeout = 20000) => page.waitForFunction((want) => [...document.querySelectorAll(".cm-board-lands")].some((z) => [...z.querySelectorAll(":scope > .cm-board-cards > *, :scope > .cm-board-cards > .cm-land-stack")].reduce((k, el) => k + (Number(/×(\d+)/.exec(el.querySelector?.(".cm-land-count")?.textContent || "")?.[1]) || 1), 0) === want), n, {timeout});
@@ -293,12 +293,12 @@ try {
     `on your own turn the box says which of yours it is: "${(await text(active.page, ".cm-board-turn")).trim()}", ringed "${await turnWho(active.page)}"; on another's, only whose (${(await text(other.page, ".cm-board-turn")).trim()}, ringed "${await turnWho(other.page)}")`);
   /* B6, item 14: THE HAND. The count beside the hand's label, and the hand by type, castable now over in hand -- the same fact that lights a card.
      The legacy tray's by-type strip (Land / Creature / Instant / Other, each castable over in hand) is gone with the row (the hand is the stage's fan,
-     whose label reads "Your hand · n"): the by-type reading is taken from the lit cards themselves, which are what that strip counted. */
+     whose tab shows the count, "Your hand" being said and not shown since ROB-674): the by-type reading is taken from the lit cards themselves, which are what that strip counted. */
   const trayOf = (page, seat, email) => page.evaluate(([seat, state]) => {
     const kind = (c) => !c ? "Other" : c.types.includes("Land") ? "Land" : c.types.includes("Instant") || (c.keywords || []).some((k) => /^flash$/i.test(k)) ? "Instant" : c.types.includes("Creature") ? "Creature" : "Other";
     const byId = new Map(state.players[seat].zones.Hand.cards.map((c) => [String(c.cardId), c])), want = {Land: [0, 0], Creature: [0, 0], Instant: [0, 0], Other: [0, 0]};
     for (const el of document.querySelectorAll(".cm-stage-fan .cm-bcard")) {const k = kind(byId.get(el.dataset.card)); want[k][1] += 1; if (el.classList.contains("is-bright")) want[k][0] += 1;}
-    return {count: (/·\s*(\d+)/.exec(document.querySelector(".cm-stage-hand-label")?.textContent || "") || [])[1], cards: document.querySelectorAll(".cm-stage-fan .cm-bcard").length,
+    return {count: document.querySelector(".cm-stage-hand-label b")?.textContent.trim(), cards: document.querySelectorAll(".cm-stage-fan .cm-bcard").length,
       want: Object.fromEntries(Object.entries(want).map(([k, [x, y]]) => [k, `${x}/${y}`])), words: document.querySelector(".cm-stage-hand").innerText};
   }, [seat, views(email).at(-1).state]);
   const tray1 = await trayOf(active.page, activeSeat, active === rob ? ROB : MAYA);
@@ -318,12 +318,13 @@ try {
   await shot(active.page, "board-priority-" + (active === rob ? "1400" : "1280"));
   await useCardOffer(active.page, brightLand, "play-land");
   await waitLands(active.page, 1);
-  /* The board says what mana is open and whether the land drop is used: the chip at the foot of your own mat in Table (the Focus mat is drawn without its header's resources now,
-     so the view is Table's for this reading and Focus again after). */
-  await chooseView(active.page, "table"); await active.page.locator(".cm-mat.is-you .cm-board-chip").waitFor({timeout: 10000});
-  const dropSaid = await text(active.page, ".cm-mat.is-you .cm-board-chip");
-  await chooseView(active.page, "focus"); await active.page.locator(".cm-stage-big").waitFor({timeout: 10000});
-  ok(/land drop used/i.test(dropSaid), "tapping it plays it: one land on the board, the land drop used (the board says so)");
+  /* The board says whether the land drop is used: the Resources module of the Stack drawer ("Land drop: used"). The chip under your Lands said it in the Table view, where this
+     was read until that view went (ROB-673); Focus and 3D never showed the chip on a desk, so nothing is read from it here. The drawer is put back as it was. */
+  const sideWasShut = await active.page.evaluate(() => {const b = document.querySelector('[data-action="board-stage-side"][aria-expanded="false"]'); if (b) b.click(); return !!b;});
+  await active.page.locator(".cm-stage-side .cm-res-summary").first().waitFor({timeout: 10000});
+  const dropSaid = (await text(active.page, ".cm-stage-side .cm-res-summary")).replace(/\s+/g, " ");
+  if (sideWasShut) await active.page.evaluate(() => document.querySelector('[data-action="board-stage-side"][aria-expanded="true"]')?.click());
+  ok(/land drop ?used/i.test(dropSaid), `tapping it plays it: one land on the board, the land drop used (the board says so: ${dropSaid.slice(0, 60)})`);
   ok(await heard(active === rob ? ROB : MAYA, "sfx/sfx_play_land.mp3"), "and it sounds as a land played (the pack's land voice)");
   await lookAt(other.page, activeSeat);
   await waitLands(other.page, 1);
@@ -359,7 +360,8 @@ try {
   /* HISTORY: the table's history, public, newest first; a band on the Focus mat, and History ▾ with a filter. */
   const who = active === rob ? "Rob" : "Maya";
   await waitText(other.page, ".cm-board-band", new RegExp(`${who} played ${land}`));
-  const bandRows = await other.page.locator(".cm-board-band li").allInnerTexts();
+  /* Each line's turn (T1) on its right, as in 3D's box: the band is that box (Rob, 2026-12-23). */
+  const bandRows = (await other.page.locator(".cm-board-band li").allInnerTexts()).map((t) => t.replace(/\s*(T\d+|Start)$/, ""));
   ok(bandRows[0].includes("nothing to do") && bandRows[1] === `${who} untapped ${land}, its mana unspent` && bandRows[2].includes(`${who} played ${land}`),
     `the history band on the mat says it, newest first: "${who} played ${land}", then the land untapped, under the empty steps after it (${bandRows.slice(0, 3).join(" | ")})`);
   await utility(active.page,"board-history");
@@ -385,10 +387,12 @@ try {
   await utility(active.page,"board-history");
   await active.page.click("#cm-board-history .cm-history-filter");
   ok(await active.page.locator("#cm-board-history").count() === 1, "a press inside History ▾ (its filter) keeps it open");
-  await active.page.locator(".cm-board-mat").click({position: {x: 3, y: 3}});
+  /* The same point, 3px inside the mat's corner, pressed by the mouse itself: since ROB-675 a corner handle of Focus's mat lies over it, which a locator's click
+     waits forever to get past. A press there closes History as a press anywhere else does. */
+  {const at = await active.page.locator(".cm-board-mat").boundingBox(); await active.page.mouse.click(at.x + 3, at.y + 3);}
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
   ok(true, "a press outside it, on the mat, closes it");
-  await active.page.click(".cm-board-band [data-action=board-history]");
+  await utility(active.page,"board-history");
   await active.page.locator("#cm-board-history").waitFor();
   await active.page.mouse.click(Math.round((await active.page.viewportSize()).width / 2), Math.round((await active.page.viewportSize()).height / 2));
   await active.page.locator("#cm-board-history").waitFor({state: "detached", timeout: 3000});
@@ -422,78 +426,80 @@ try {
   ok(/^#table\?id=/.test(await rob.page.evaluate(() => location.hash)) && routes[ROB].length === robSockets, "Resume from Play returns to the game, on the same socket");
   ok(awayFrames() === awayBefore && !/Dropped/.test(await text(maya.page, ".cm-board-tile[data-seat='0'] .cm-seat-state")), "and through all of it the room never marked Rob's seat away");   /* (a seat's state is read from its Boards module tile now: no header over the board says it) */
 
-  /* THE THREE VIEWS. Table: every seat's board at once, each the same 16:9, yours at the right of the pair here, the logo between them opening
-     Table vitals. Since 2026-10-28 Table is the 3D view's HUD on a flat stage: the boards are laid out by CrankStage.flatGeometry inside the stage (the
-     window's whole width, the drawers over it), so the old "rows" (the largest boards that fit in two columns, native scrolling past them) are gone:
-     the boards are as large as the stage gives and the window never scrolls them. */
-  await chooseView(rob.page,"table");
-  await rob.page.locator(".cm-stage-slot .cm-seatboard").nth(1).waitFor();
+  /* THE FLAT VIEW IS FOCUS. The Table view went with ROB-673: its pair of boards one beside the other, yours 12% larger and last, in a ring, is not drawn any
+     more, so that arrangement is not read. Focus is the 3D view's HUD on a flat stage: the boards are laid out by CrankStage.flatGeometry inside the stage
+     (the window's whole width, the drawers over it); the board looked at is 16:9 with the other seat's behind it, and the window never scrolls them. */
+  await chooseView(rob.page,"focus");
+  await rob.page.locator(".cm-stage-big > .cm-mat.is-you").waitFor();
+  await rob.page.locator(".cm-stage-rear .cm-seatboard").first().waitFor();
   await stageSettled(rob.page);
   const tableGeo = await rob.page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    const mine = box(".cm-stage-slot .cm-seatboard.is-you"), theirs = box(".cm-stage-slot .cm-seatboard:not(.is-you)"), host = box("#cm-board"), hand = box(".cm-stage-hand"), region = box(".cm-stage-region");
-    const ring = getComputedStyle(document.querySelector(".cm-seatboard.is-you")).boxShadow, hostStyle = getComputedStyle(document.getElementById("cm-board"));
+    const mine = box(".cm-stage-big > .cm-mat"), theirs = box(".cm-stage-rear .cm-stage-mini"), host = box("#cm-board"), hand = box(".cm-stage-hand"), region = box(".cm-stage-region");
+    const hostStyle = getComputedStyle(document.getElementById("cm-board"));
     const gutL = parseFloat(hostStyle.getPropertyValue("--gut-l")) || 0, gutR = parseFloat(hostStyle.getPropertyValue("--gut-r")) || 0;
-    const across = mine.left >= theirs.right - 1 && Math.abs(mine.top - theirs.top) < 1, down = mine.top >= theirs.bottom - 1 && Math.abs(mine.left - theirs.left) < 1;
-    return {mineRight: across || down, across, ring: ring !== "none" && /\dpx/.test(ring), same: Math.abs(mine.width / theirs.width - 1.12) < 0.02 && Math.abs(mine.height / theirs.height - 1.12) < 0.02,   /* yours is 12% larger, both the same 16:9 */
-      ratio: Math.round(mine.width / mine.height * 100) / 100, fits: mine.right <= region.right - gutR + 1 && theirs.left >= region.left + gutL - 1 && mine.top >= region.top - 1 && mine.bottom <= hand.bottom + 1,
+    return {behind: theirs.bottom <= mine.top + 2, larger: mine.width > theirs.width + 1, mineIsRob: document.querySelector(".cm-stage-big > .cm-mat").classList.contains("is-you"),
+      ratio: Math.round(mine.width / mine.height * 100) / 100,
+      fits: mine.right <= region.right - gutR + 1 && mine.left >= region.left + gutL - 1 && theirs.right <= region.right - gutR + 1 && theirs.left >= region.left + gutL - 1 && theirs.top >= region.top - 1 && mine.bottom <= hand.bottom + 1,
       whole: host.left === 0 && host.top === 0 && host.width === innerWidth && host.height === innerHeight,
-      library: document.querySelectorAll(".cm-seatboard [data-zone=library]").length, trayBelow: hand.bottom <= innerHeight + 1 && hand.left === region.left && hand.width === region.width && mine.bottom <= hand.bottom + 1,
-      gap: across ? mine.left - theirs.right : mine.top - theirs.bottom, dial: document.querySelectorAll(".cm-board-pie, .cm-board-center").length, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+      library: document.querySelectorAll(".cm-stage-region .cm-mat [data-zone=library]").length, trayBelow: hand.bottom <= innerHeight + 1 && hand.left === region.left && hand.width === region.width && mine.bottom <= hand.bottom + 1,
+      dial: document.querySelectorAll(".cm-board-pie, .cm-board-center").length, grid: document.querySelectorAll(".cm-board-table, [data-layout=grid], .cm-stage-slot[data-area]").length, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth};
   });
   const initialRows = await rob.page.evaluate(tableFacts);
   ok(tableGeo.whole, "the game fills the window: the board is the whole viewport, the rail under it");
-  ok(tableGeo.mineRight && tableGeo.ring, `Table view: two boards, one beside the other or one over the other, Rob's last (${tableGeo.across ? "on the right" : "below"}) in a ring, Maya's first`);
-  ok(tableGeo.same && tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.same, `the boards are each 16:9 (${tableGeo.ratio}), yours 12% larger than the other seat's, whole and between the drawers' gutters, with their cards 5:7 (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
+  ok(tableGeo.mineIsRob && tableGeo.behind && tableGeo.larger, "Focus: two boards, Rob's the one looked at, Maya's behind it and smaller");
+  ok(tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.largest, `the board looked at is 16:9 (${tableGeo.ratio}), whole and between the drawers' gutters, the other behind it between them too, with its cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
   ok(tableGeo.library === 2 && tableGeo.trayBelow, "each board draws its Library pile, and the hand sits along the foot of the window, the stage's whole width, no board reaching below it");
-  /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Table vitals open from a vitals pill): the boards meet with only a hair between them, nothing sits there. */
-  ok(tableGeo.dial === 0 && tableGeo.gap >= 0 && tableGeo.gap <= 12 && tableGeo.sideways === 0, `the boards meet with only a hair between them (${Math.round(tableGeo.gap)}px) and no dial lies over it, and nothing scrolls sideways`);
+  /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Table vitals open from a vitals pill), and so is the grid it sat in (ROB-673). */
+  ok(tableGeo.dial === 0 && tableGeo.grid === 0 && tableGeo.sideways === 0, "no dial lies over the boards, nothing of the Table view's grid is drawn, and nothing scrolls sideways");
   await verifyTableAccess(rob.page, initialRows);
   /* R12 (the plan review, X8): AT 1280x720 THE CAPTIONS ARE WORDS, NOT A PILE-UP. With Board cards at its smallest the
-     Table view's piles are narrowest, and their captions ran into each other ("CommandExile 0", "Library 9Grave...")
+     piles are narrowest (they were narrowest of all in the Table view, where this was read until ROB-673), and their captions ran into each other ("CommandExile 0", "Library 9Grave...")
      under AGENTS.md's 10px floor. Every pile caption, zone name and heading is 10px or larger, whole and clear of its
      neighbors; a pile too narrow for its name shows its count, and still names its zone to a screen reader and on hover. */
   {
     await rob.page.locator('[data-action=board-camera]').click();
     const was = rob.page.viewportSize(), slider = rob.page.locator(".cm-stage-camera [data-stage-camera=cards]");
-    eq(await rob.page.locator('[data-stage-camera=cards]').count(), 1, 'two-seat Table also keeps Board cards only in Camera');
+    eq(await rob.page.locator('[data-stage-camera=cards]').count(), 1, 'two-seat Focus also keeps Board cards only in Camera');
     await rob.page.setViewportSize({width: 1280, height: 720});
     const before = await slider.inputValue(), lo = await slider.getAttribute("min");
     await slider.fill(lo);
     await rob.page.waitForTimeout(250);
     const m = await rob.page.evaluate(() => {
-      const shown = (el) => {const r = el.getBoundingClientRect(), st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";};
-      const texts = [...document.querySelectorAll(".cm-stage-slot .cm-mat .cm-board-pile figcaption > *, .cm-stage-slot .cm-mat .cm-mat-label, .cm-stage-slot .cm-mat .cm-board-group h3, .cm-stage-slot .cm-mat .cm-board-chip, .cm-stage-slot .cm-mat .cm-board-empty")].filter(shown);
+      const shown = (el) => {const r = el.getBoundingClientRect(), st = getComputedStyle(el); return r.width > 1 && r.height > 1 && st.display !== "none" && st.visibility !== "hidden";};   /* a 1px box is a screen reader's alone: "No permanents yet." is said, not shown (ROB-674) */
+      const texts = [...document.querySelectorAll(".cm-stage-region .cm-mat .cm-board-pile figcaption > *, .cm-stage-region .cm-mat .cm-mat-label, .cm-stage-region .cm-mat .cm-board-group h3, .cm-stage-region .cm-mat .cm-board-chip, .cm-stage-region .cm-mat .cm-board-empty")].filter(shown);
       const small = texts.map((el) => [el.textContent.trim(), parseFloat(getComputedStyle(el).fontSize)]).filter(([, f]) => f < 10);
       const cut = texts.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.trim());
       let overlaps = 0;
-      for (const mat of document.querySelectorAll(".cm-stage-slot .cm-mat")) {
+      for (const mat of document.querySelectorAll(".cm-stage-region .cm-mat")) {
         const parts = [...mat.querySelectorAll(".cm-board-pile figcaption > *")].filter(shown).map((c) => c.getBoundingClientRect());
         for (let i = 0; i < parts.length; i += 1) for (let j = i + 1; j < parts.length; j += 1) {
           const a = parts[i], b = parts[j];
           if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps += 1;
         }
       }
-      const piles = [...document.querySelectorAll(".cm-stage-slot .cm-board-pile")];
+      const piles = [...document.querySelectorAll(".cm-stage-region .cm-mat .cm-board-pile")];
       const named = piles.length > 0 && piles.every((p) => /^(Command|Exile|Library|Graveyard), \d+$/.test(p.getAttribute("aria-label") || "") && p.getAttribute("title") === p.getAttribute("aria-label"));
       return {count: texts.length, small, cut, overlaps, named};
     });
-    ok(m.count >= 8 && !m.small.length && !m.cut.length && m.overlaps === 0,
-      `R12: at 1280x720, Board cards at its smallest, every caption, zone name and heading in the Table view is 10px or larger, whole and clear of the next (${m.count} read; under 10px ${JSON.stringify(m.small)}; cut ${JSON.stringify(m.cut)}; overlapping ${m.overlaps})`);
+    /* Fewer are left to read since ROB-674: a pile's name, a zone's name and a row's heading are said, not shown, so what
+       is read is the piles' counts and the chips (eight or more before, with the names; six or more now). */
+    ok(m.count >= 6 && !m.small.length && !m.cut.length && m.overlaps === 0,
+      `R12: at 1280x720, Board cards at its smallest, every caption left on the boards in Focus is 10px or larger, whole and clear of the next (${m.count} read; under 10px ${JSON.stringify(m.small)}; cut ${JSON.stringify(m.cut)}; overlapping ${m.overlaps})`);
     ok(m.named, "and each pile still names its zone and count, to a screen reader and on hover");
     await slider.fill(before);
     await rob.page.locator('[data-action=board-camera]').click();
     const smallerRows = await rob.page.evaluate(tableFacts);
-    ok(smallerRows.valid && smallerRows.same, "at 1280x720 the boards keep their 16:9 and their size");
+    ok(smallerRows.valid && smallerRows.largest, `at 1280x720 the board looked at keeps its 16:9 and is the largest (${JSON.stringify(smallerRows.boards)})`);
     await verifyTableAccess(rob.page, smallerRows);
     await rob.page.setViewportSize({width:1280,height:600});
     await rob.page.waitForTimeout(400);
     const shortRows=await rob.page.evaluate(tableFacts);
-    ok(shortRows.valid&&shortRows.same,'at 1280x600 the boards keep their 16:9 and their size');
+    ok(shortRows.valid&&shortRows.largest,'at 1280x600 the board looked at keeps its 16:9 and is the largest');
     await verifyTableAccess(rob.page,shortRows);
     await rob.page.setViewportSize(was);
   }
-  ok(await rob.page.locator(`.cm-seatboard[data-seat='${activeSeat}']`).getByRole('button',{name:new RegExp(`^${land}(?:,|:|$)`)}).count()>0, "the land played is on its owner's board in the Table view too");
+  ok(await rob.page.locator(`.cm-stage-region .cm-mat[data-seat='${activeSeat}']`).getByRole('button',{name:new RegExp(`^${land}(?:,|:|$)`)}).count()>0, "the land played is on its owner's board on the flat stage too, whichever board is looked at");
   await shot(rob.page, "board-table-1400");
   await rob.page.locator(".cm-stage-top [data-action=board-vitals]").click();
   await rob.page.locator(".cm-table-vitals").waitFor();
@@ -538,10 +544,10 @@ try {
   object.broadcast();
   await rob.page.waitForFunction(() => !document.querySelector(".cm-stage-top .cm-seat-header[data-seat-header='0'] .cm-vitals-bar"));
 
-  /* B4, THE TABLE VIEW'S SHAPE (docs/plan-to-done-2026-09-30.md, items 3-9). Still: the tabletop does not move by itself. The painted sea (a canvas
+  /* B4, THE FLAT STAGE'S SHAPE (docs/plan-to-done-2026-09-30.md, items 3-9; read in Focus since the Table view went, ROB-673). Still: the tabletop does not move by itself. The painted sea (a canvas
      drawn once) and the hand's fade belonged to the old tabletop; the flat stage has neither, so stillness is read from what is there: no board or
      pile of the stage moves of itself over a second and a canvas is not drawn behind it. */
-  const seaAt = () => rob.page.evaluate(() => ({slots: JSON.stringify([...document.querySelectorAll(".cm-stage-slot")].map((e) => {const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height];})), canvas: document.querySelectorAll(".cm-stage-region canvas, .cm-board-sea").length,
+  const seaAt = () => rob.page.evaluate(() => ({slots: JSON.stringify([...document.querySelectorAll(".cm-stage-slot, .cm-stage-rear")].map((e) => {const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height];})), canvas: document.querySelectorAll(".cm-stage-region canvas").length,
     caption: JSON.stringify(document.querySelector(".cm-stage-caption").getBoundingClientRect().toJSON())}));
   const sea1 = await seaAt();
   await rob.page.waitForTimeout(1200);
@@ -551,7 +557,7 @@ try {
      ringed, and a dot where the priority is; the same numbers as the seats' vitals pills. */
   const box = await rob.page.evaluate(() => {
     const rows = [...document.querySelectorAll(".cm-stage-caption .cm-stage-life")], life = (seat) => document.querySelector(`.cm-seat-header[data-seat-header='${seat}'] .cm-vitals b`).textContent;
-    const turn = document.querySelector(".cm-stage-caption").getBoundingClientRect(), mats = [...document.querySelectorAll(".cm-stage-slot")].map((e) => e.getBoundingClientRect());
+    const turn = document.querySelector(".cm-stage-caption").getBoundingClientRect(), mats = [...document.querySelectorAll(".cm-stage-slot, .cm-stage-rear")].map((e) => e.getBoundingClientRect());
     return {rows: rows.map((r) => ({text: r.textContent.replace(/\s+/g, " ").trim(), n: r.querySelector("b").textContent, turn: r.classList.contains("is-turn"), prio: !!r.querySelector(".cm-stage-life-prio:not(.is-off)")})), pills: [life(0), life(1)],
       clear: mats.every((m) => turn.right <= m.left + 1 || turn.bottom <= m.top + 1), pie: document.querySelectorAll(".cm-board-pie").length};
   });
@@ -565,19 +571,16 @@ try {
     /* Rob, 2026-10-28: the piles are the aspect ratio of the card -- the frame is one card (5:7) and its card fills it */
     return {crosses: cr.left <= fr.left + 1.5 && cr.right >= fr.right - 1.5 && cr.top <= fr.top + 1.5 && Math.abs(fr.width / fr.height - 5 / 7) < .04, over: !!hit && c.contains(hit), by: [Math.round((fr.left - cr.left) * 10) / 10, Math.round((cr.right - fr.right) * 10) / 10]};
   }, q);
-  const libT = await pileOver(rob.page, ".cm-board-table .cm-seatboard.is-you [data-zone=library]");
-  ok(libT.crosses && libT.over, `the Library's frame is the shape of a card (5:7) and its card fills it (${libT.by.join("px, ")}px past the sides)`);
-  const chip = await rob.page.evaluate(() => {const m = document.querySelector(".cm-board-table .cm-seatboard.is-you"), l = m.querySelector("[data-zone=lands]"), c = m.querySelector(".cm-board-chip"), lr = l.getBoundingClientRect(), cr = c.getBoundingClientRect();
-    return {inside: l.contains(c), below: cr.top - lr.bottom, right: Math.abs(cr.right - lr.right), text: c.textContent};});
-  ok(!chip.inside && chip.below >= 0 && chip.below < 8 && chip.right < 2, `the mana and land-drop reminder sits directly outside and below the Lands frame, at its right ("${chip.text}", ${chip.below.toFixed(1)}px below)`);
+  /* The mana and land-drop reminder under the Lands frame was drawn, on a desk, in the Table view alone (3D and the boards behind Focus's hide it, Focus's own mat
+     is drawn without it), so its place under the frame, read here until ROB-673, went with that view. The Resources module says the land drop (read above). */
   /* The bar between the boards (the rows' share, dragged or keyed) is gone with the rows. Its closest equivalent on the flat stage is Camera's Zoom: it
-     sizes the boards alike, each still 16:9, still a pair; it is remembered on the device and kept when Table is drawn again, and
+     sizes the boards alike, the one looked at still 16:9 with the other behind it; it is remembered on the device and kept when Focus is drawn again, and
      the arrow keys move it to its end. */
   const geoT = () => rob.page.evaluate(() => {
-    const r = (q) => document.querySelector(q).getBoundingClientRect(), theirs = r(".cm-stage-slot .cm-seatboard:not(.is-you)"), mine = r(".cm-stage-slot .cm-seatboard.is-you");
+    const r = (q) => document.querySelector(q).getBoundingClientRect(), theirs = r(".cm-stage-rear .cm-stage-mini"), mine = r(".cm-stage-big > .cm-mat");
     const hand = r(".cm-stage-hand"), host = document.getElementById("cm-board");
     return {tw: theirs.width, th: theirs.height, mw: mine.width, mh: mine.height, trayTop: hand.top, hand: parseFloat(getComputedStyle(document.querySelector(".cm-stage-fan .cm-bcard")).width),
-      side: (theirs.right <= mine.left + 1 && Math.abs(theirs.top - mine.top) < 1) || (theirs.bottom <= mine.top + 1 && Math.abs(theirs.left - mine.left) < 1), scrolls: host.scrollHeight - host.clientHeight};
+      side: theirs.bottom <= mine.top + 2, scrolls: host.scrollHeight - host.clientHeight};
   });
   const zoomKept = () => rob.page.evaluate(() => localStorage.getItem("cm-board-zoom-v2"));
   const cameraIs = async (open) => {if ((await rob.page.locator(".cm-stage-camera [data-stage-camera=zoom]").count() === 1) !== open) await rob.page.locator("[data-action=board-camera]").click();};
@@ -586,18 +589,20 @@ try {
   const zoom = rob.page.locator(".cm-stage-camera [data-stage-camera=zoom]");
   await zoom.fill("130"); await rob.page.waitForTimeout(300);
   const dragged = await geoT(), share = Number(await zoomKept()), draggedRows = await rob.page.evaluate(tableFacts);
-  ok(dragged.tw > even.tw * 1.25 && dragged.mw > even.mw * 1.25 && Math.abs(dragged.mw / dragged.tw - 1.12) < 0.02 && draggedRows.valid && share === 130 && dragged.side,
-    `Camera's Zoom to 130%: both boards grow alike (yours still 12% larger) and stay 16:9, still a pair, one beside the other or over it (${even.tw.toFixed(0)} → ${dragged.tw.toFixed(0)}px over ${even.mw.toFixed(0)} → ${dragged.mw.toFixed(0)}px; kept ${share})`);
+  ok(dragged.tw > even.tw * 1.25 && dragged.mw > even.mw * 1.25 && Math.abs(dragged.mw / dragged.tw - even.mw / even.tw) < 0.02 && draggedRows.valid && share === 130 && dragged.side,
+    `Camera's Zoom to 130%: both boards grow alike (the one as many times the other's width as before), the one looked at still 16:9, the other still behind it (${even.tw.toFixed(0)} → ${dragged.tw.toFixed(0)}px over ${even.mw.toFixed(0)} → ${dragged.mw.toFixed(0)}px; kept ${share})`);
   await cameraIs(false);
-  await chooseView(rob.page,"focus");
   await rob.page.locator(".cm-board-mat").waitFor();
   const libF = await pileOver(rob.page, ".cm-board-mat [data-zone=library]");
-  ok(libF.crosses && libF.over, `on the Focus mat too, the Library's card is on top of its frame (${libF.by.join("px, ")}px past the sides)`);
-  await chooseView(rob.page,"table");
-  await rob.page.locator(".cm-stage-slot .cm-seatboard").nth(1).waitFor();
+  ok(libF.crosses && libF.over, `on the Focus mat, the Library's frame is the shape of a card (5:7) and its card is on top of it (${libF.by.join("px, ")}px past the sides)`);
+  await chooseView(rob.page,"full");
+  await rob.page.locator(".cm-stage-front").waitFor();
+  await chooseView(rob.page,"focus");
+  await rob.page.locator(".cm-stage-rear .cm-seatboard").first().waitFor();
+  await stageSettled(rob.page);
   const redrawn = await geoT();
-  ok((await rob.page.evaluate(tableFacts)).valid, "redrawing Table preserves its boards at 16:9");
-  ok(Math.abs(redrawn.tw - dragged.tw) < 1 && Math.abs(redrawn.mw - dragged.mw) < 1 && Number(await zoomKept()) === share, "and the zoom is remembered on the device: the Table view drawn again keeps the boards as they were left");
+  ok((await rob.page.evaluate(tableFacts)).valid, "Focus drawn again (after 3D) keeps its board at 16:9");
+  ok(Math.abs(redrawn.tw - dragged.tw) < 1 && Math.abs(redrawn.mw - dragged.mw) < 1 && Number(await zoomKept()) === share, "and the zoom is remembered on the device: Focus drawn again keeps the boards as they were left");
   await cameraIs(true);
   await zoom.focus();
   for (let i = 0; i < 20; i += 1) await rob.page.keyboard.press("ArrowLeft");
@@ -610,7 +615,7 @@ try {
   const back = await geoT();
   await cameraIs(false);
   await verifyTableAccess(rob.page, await rob.page.evaluate(tableFacts));
-  ok(Number(await zoomKept()) === 100 && Math.abs(back.mw / back.tw - 1.12) < 0.02 && Math.abs(back.tw - even.tw) < 1, "and back at 100%, the boards are as they began");
+  ok(Number(await zoomKept()) === 100 && Math.abs(back.mw - even.mw) < 1 && Math.abs(back.tw - even.tw) < 1, "and back at 100%, the boards are as they began");
   /* The bar atop the hand tray (the hand's card size, dragged up) is gone too: Camera's Hand cards (✋) slider is the hand's size. Grown, the hand's
      cards grow and every board keeps its size and the hand its place (Rob, 2026-10-09: "Card hand size should never decrease the board size"). */
   await cameraIs(true);
@@ -620,8 +625,7 @@ try {
   ok(grown.hand > even.hand * 1.2 && Math.abs(grown.tw - even.tw) < 1 && Math.abs(grown.mw - even.mw) < 1 && Math.abs(grown.trayTop - even.trayTop) < 1 && evenRows.valid && /^1[2-9]\d%$/.test(handOut),
     `Camera's Hand cards drags up: the hand's cards grow (${even.hand.toFixed(0)} → ${grown.hand.toFixed(0)}px, ${handOut}), every board keeps its size (${even.tw.toFixed(0)} → ${grown.tw.toFixed(0)}px) and the hand its place`);
   /* The three card sizes: the board's and the hand's each their own; Tools sets both to its value. A board's cards are bounded by the room on its mat (--bc-cap: they never
-     outgrow it, and Camera's Cards below 100% shrinks them under it), and Table's two boards leave a card at 1400x900 already at that bound from 100%: no slider
-     travel is left above it. The slider's growth is read on Focus, whose one board has the room (cards grow from 70% to about 140% and stop at the bound). */
+     outgrow it, and Camera's Cards below 100% shrinks them under it). The slider's growth is read on Focus, whose board has the room (cards grow from 70% to about 140% and stop at the bound). */
   await cameraIs(true); await chooseView(rob.page,"focus"); await rob.page.locator(".cm-stage-big").waitFor(); await cameraIs(true);
   const sizes = () => rob.page.evaluate(() => {
     const land = document.querySelector(".cm-stage-slot .cm-board-lands .cm-bcard"), board = land.closest(".cm-mat"), slot = board.closest(".cm-stage-slot"), host = getComputedStyle(document.getElementById("cm-board"));
@@ -673,8 +677,8 @@ try {
   eq((await sizes()).outs, ["100%", "100%"], "and back to 100%, all three agree");
   await boardSlider.fill("100");
   await rob.page.locator('[data-action=board-camera]').click();
-  await chooseView(rob.page,"table"); await cameraIs(false); await rob.page.locator(".cm-stage-slot .cm-seatboard").nth(1).waitFor();
-  await rob.page.locator(".cm-stage-slot:not(.is-you) .cm-seatboard").first().dblclick({position: {x: 4, y: 4}});   /* a double click on a board focuses it (Rob, 2026-10-28; the Focus button is gone) */
+  await chooseView(rob.page,"focus"); await cameraIs(false); await rob.page.locator(".cm-stage-rear .cm-seatboard").first().waitFor();
+  await rob.page.locator(".cm-stage-rear .cm-seatboard").first().dblclick({position: {x: 4, y: 4}});   /* a double click on a board focuses it (Rob, 2026-10-28; the Focus button is gone) */
   await rob.page.locator(".cm-stage-big").waitFor();
   ok((await text(rob.page, ".cm-stage-big .cm-stage-boardname")).trim() === "Maya" && /^\d+ in hand$/.test((await text(rob.page, ".cm-board-tile:not(.is-you) .cm-seat-hand")).trim()) && await rob.page.getAttribute("#cm-board", "data-view") === "focus", "a double click on Maya's board puts it on the mat in the Focus view, her name above it and her hand count in the Boards module");
   await lookAt(rob.page, 0);
@@ -707,7 +711,7 @@ try {
   await rob.page.waitForFunction(() => document.querySelector(".cm-stage-big .cm-stage-boardname")?.textContent.trim() === "Maya", null, {timeout: 5000});   /* (the board looked at is named in plain text above it) */
   ok(true, "a miniature is still the tile: a click on it puts that seat's board on the mat");
   await rob.page.locator(".cm-board-tile[data-seat='0'] .cm-board-tile-main").click();
-  await chooseView(rob.page,"table");
+  await chooseView(rob.page,"full");
   await chooseView(rob.page,"focus");
   await rob.page.locator(".cm-board-mat").waitFor();
   const pane2 = await paneGeo();
@@ -730,7 +734,8 @@ try {
   const fullGeo = await maya.page.evaluate(() => {const r = document.getElementById("cm-board").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), innerWidth, innerHeight, document.documentElement.scrollWidth - document.documentElement.clientWidth];});
   ok(fullGeo[0] === 0 && fullGeo[1] === 0 && fullGeo[2] === fullGeo[4] && fullGeo[3] === fullGeo[5] && fullGeo[6] === 0, `Full screen takes the whole window by itself where the browser gives no full screen (${fullGeo.slice(0, 4).join(",")} of ${fullGeo[4]}×${fullGeo[5]})`);
   ok(await maya.page.locator(".cm-stage-rear .cm-seatboard").count() === 1 && await maya.page.locator(".cm-full-mine .cm-seatboard.is-you").count() === 1, "the other seat across the top, hers across the foot");
-  const backRow = await maya.page.evaluate(() => {const w = (s) => parseFloat(getComputedStyle(document.querySelector(s)).width); return {rear: w(".cm-stage-rear"), front: w(".cm-stage-front")};});
+  /* A mat's own width: one painted sharp is laid out k times larger and shrunk back by its matrix (crankmagic-stage.js, sharpness; data-sharp is k). */
+  const backRow = await maya.page.evaluate(() => {const w = (s) => {const el = document.querySelector(s); return parseFloat(getComputedStyle(el).width) / (Number(el.dataset.sharp) || 1);}; return {rear: w(".cm-stage-rear"), front: w(".cm-stage-front")};});
   ok(Math.abs(backRow.rear - backRow.front) < 1, `the one other seat spans the whole back row, as wide as her own mat (${Math.round(backRow.rear)} of ${Math.round(backRow.front)}px), not a third of it`);
   ok(await maya.page.locator('[data-action=board-3d], [data-action=board-stage]').count()===0, "Full screen always uses the tabletop; there is no 3D toggle");
   await maya.page.getByRole('button',{name:'Camera',exact:false}).click();
@@ -761,7 +766,7 @@ try {
   await maya.page.locator(".cm-stage-top").waitFor();
   ok(await maya.page.getAttribute("#cm-board", "data-view") === "focus", "⎋ leaves Full screen for Focus");
   /* THE HOVER CARD IS READ AT FULL SIZE, WITHIN THE WINDOW (was: no taller than the mat, Rob, 2026-10-11). The cap to the mat's height (--peek-max, set by
-     the old Focus and Table layouts) is superseded: the flat stage's boards are small by design (here her mat is 16:9 at about 180px tall), and a hover card
+     the old Focus and Table layouts, both gone) is superseded: the flat stage's boards are small by design (here her mat is 16:9 at about 180px tall), and a hover card
      held to that would be a thumbnail nobody can read, against "every card reference is one press from the card itself, to see it large and read it"
      (AGENTS.md). Its closest equivalent: the card is its normal 320px wide (448 tall; the pop-up is 20% smaller since 2026-10-28, was 400 by 560) where the window has room, and the window's room (80px to spare) where it has not. */
   await maya.page.hover(".cm-stage-fan .cm-bcard[data-card]");
@@ -864,12 +869,12 @@ try {
   await rob.page.waitForFunction(() => !document.fullscreenElement, null, {timeout: 10000});
   ok(true, "switching view does not enter browser full-screen");
 
-  /* The view is remembered on this device: Table, then a reload, and it is still Table. */
-  await chooseView(rob.page,"table");
+  /* The view is remembered on this device: Focus (a device that kept nothing opens 3D), then a reload, and it is still Focus. */
+  await chooseView(rob.page,"focus");
   await rob.page.reload();
   await rob.page.locator("#cm-board .cm-stage-top").waitFor({timeout: 30000});
-  await rob.page.locator(".cm-board-table").waitFor({timeout: 20000});
-  ok(await rob.page.getAttribute("#cm-board", "data-view") === "table", "the view chosen is the view Rob comes back to");
+  await rob.page.locator(".cm-stage-big").waitFor({timeout: 20000});
+  ok(await rob.page.getAttribute("#cm-board", "data-view") === "focus" && await rob.page.evaluate(() => localStorage.getItem("cm-board-view")) === "focus", "the view chosen is the view Rob comes back to");
   await chooseView(rob.page,"focus");
   await rail(other.page, true);
   await lookAt(other.page, 1 - activeSeat);
@@ -1029,9 +1034,9 @@ try {
   await rob.page.waitForTimeout(700);
   eq(await rob.page.locator("#cm-board-peek").count(), 0, "and a card taken from under the still pointer before it is shown large is never shown: nothing waits to be clicked off");
   await rob.page.click('[data-action=board-camera]');
-  await rob.page.focus(".cm-stage-camera [data-action=board-view][data-view=table]");
+  await rob.page.focus(".cm-stage-camera [data-action=board-view][data-view=full]");   /* the other view, chosen by the keyboard: the board is drawn again, its hand with it */
   await rob.page.keyboard.press("Enter");
-  await rob.page.locator(".cm-stage-slot .cm-seatboard").nth(1).waitFor();
+  await rob.page.locator(".cm-stage-front").waitFor();
   await rob.page.mouse.move(5, 5);
   await chooseView(rob.page,"focus");
   await rob.page.locator(".cm-board-mat").waitFor();
@@ -1064,7 +1069,7 @@ try {
   await second.page.locator(".cm-hand-show .cm-hand-fan").waitFor();
   const fanned = await second.page.locator(".cm-hand-slot").count();
   /* the stage's hand shows a window of the hand (seven cards, with arrows to cycle); Space fans all of it, as many as its label says */
-  const handCount = Number((/·\s*(\d+)/.exec(await text(second.page, ".cm-stage-hand-label")) || [])[1]);
+  const handCount = Number(await text(second.page, ".cm-stage-hand-label b"));   /* the tab shows the count alone; "Your hand" is said, not shown (ROB-674) */
   ok(/Your hand · \d+/.test(await text(second.page, ".cm-hand-show h2")) && fanned === handCount, `Space fans the hand over the dimmed board (${fanned} cards)`);
   const turns = await second.page.evaluate(() => [...document.querySelectorAll(".cm-hand-slot")].map((el) => {const m = new DOMMatrix(getComputedStyle(el).transform); return Math.round(Math.atan2(m.b, m.a) * 1800 / Math.PI) / 10;}));
   ok(turns.every((t, k) => Math.abs(t - (k - (turns.length - 1) / 2) * 5) < 0.2), `each card in the fan is turned 5° from the next (${turns.join("°, ")}°)`);
@@ -1301,6 +1306,8 @@ try {
       const groups=[...document.querySelector(".cm-stage-top").children].filter(e=>e.offsetWidth&&e.offsetHeight&&getComputedStyle(e).position!=="absolute").map(e=>{const r=e.getBoundingClientRect();return r.y+r.height/2;});
       return {oneRow:Math.max(...groups)-Math.min(...groups)<2,strip: Math.round(strip.height), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         ratios: [...mat, ...hand].map(ratio).map((x) => Math.round(x * 1000) / 1000),
+        /* A card on a battlefield or in a lands row ends under its type line, .635 of a card tall (ROB-674); a pile's card and the hand's stay whole. */
+        shapes: [...mat, ...hand].map((el) => Math.abs(ratio(el) - (el.closest("[data-card-section]") ? 1 / (1.4 * .635) : 5 / 7))),
         matWidth: mat.length ? parseFloat(getComputedStyle(mat[0]).width) : 0, handWidth: hand.length ? parseFloat(getComputedStyle(hand[0]).width) : 0,
         boardRatio: Math.round(board.width / board.height * 100) / 100,
         /* the hand's tray is the stage's whole width at the window's foot; its cards and label (the tray's own box reaches a little up behind them) lie under the board */
@@ -1313,7 +1320,7 @@ try {
     ok(focusRows.valid&&Math.abs(g.boardRatio - 16 / 9) < 0.02, `at ${width} Focus keeps the board looked at 16:9 (${g.boardRatio}), with its cards 5:7: ${JSON.stringify(focusRows.boards.map((x) => [Math.round(x.width), Math.round(x.height)]))}`);
     ok(focusRows.largest, `at ${width} the board looked at is the largest on the stage, the other seats behind it smaller (${Math.round(focusRows.boards[0].width)}px against ${JSON.stringify(focusRows.rears)})`);
     ok(g.docked && g.clear, `at ${width} the hand's tray is the stage's whole width along the window's foot and, the stage scrolled to its end, lies under the board with the Lands clear of it`);
-    ok(g.ratios.length && g.ratios.every((r) => Math.abs(r - 5 / 7) < 0.01), `at ${width} every card is 5:7 (${[...new Set(g.ratios)].join(", ")})`);
+    ok(g.ratios.length && g.shapes.every((d) => d < 0.01), `at ${width} every card keeps its shape: 5:7 whole, and a battlefield card cut under its type line (${[...new Set(g.ratios)].join(", ")})`);
     ok(g.handWidth > g.matWidth || !g.matWidth, `at ${width} the hand's cards are larger than the mat's (${g.handWidth} > ${g.matWidth})`);
   }
 
@@ -1385,11 +1392,11 @@ try {
     return seen.sort((x, y) => x.ratio - y.ratio);
   });
   for (const [who, width] of [[rob, 1400], [maya, 1280]]) {
-    for (const v of ["focus", "table"]) {
+    for (const v of ["focus"]) {
       await chooseView(who.page,v);
-      await who.page.locator(v === "table" ? ".cm-board-table" : ".cm-board-mat").waitFor();
+      await who.page.locator(".cm-board-mat").waitFor();
       const words = await overWhite(who.page), low = words.filter((w) => w.ratio < 4.5), worst = (low.length ? low : words.slice(0, 3)).map((w) => `"${w.text}" (${w.cls}) ${w.ratio}`).join(", ");
-      ok(words.length >= 6 && words[0].ratio >= 4.5, `at ${width}, ${v === "table" ? "Table" : "Focus"}: every word on a mat reads at 4.5:1 or better over a white mat (${words.length} read; the lowest ${worst})`);
+      ok(words.length >= 6 && words[0].ratio >= 4.5, `at ${width}, Focus: every word on a mat reads at 4.5:1 or better over a white mat (${words.length} read; the lowest ${worst})`);
     }
     await chooseView(who.page,"focus");
     await who.page.locator(".cm-board-mat").waitFor();
@@ -1448,7 +1455,7 @@ try {
   await rob.page.locator("#cm-table-menu").waitFor({state: "detached", timeout: 5000});
   ok(true, "and Escape closes the Table menu");
 
-  /* B1, item 25: THE HAND IS WHOLE in every view -- Table, Focus, Full screen, and Full screen once the browser's own
+  /* B1, item 25: THE HAND IS WHOLE in every view -- Focus, Full screen, and Full screen once the browser's own
      full screen is left -- at 1400 (Rob, whose browser gives the whole screen) and at 1280 (Maya, whose does not). */
   const handWhole = async (page) => {
     const focusHand=page.locator('#cm-board[data-view=focus] .cm-board-main>.cm-board-hand');
@@ -1460,9 +1467,9 @@ try {
   for (const [who, width] of [[rob, 1400], [maya, 1280]]) {
     await who.page.mouse.move(2, 2);
     const seen = [];
-    for (const v of ["table", "focus", "full", "full-left"]) {
+    for (const v of ["focus", "full", "full-left"]) {
       if (v === "full-left") {await who.page.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await who.page.waitForFunction(() => !document.fullscreenElement, null, {timeout: 10000}); await who.page.waitForTimeout(300);}
-      else {await chooseView(who.page,v); if(v==="full")await fullTools(who.page); await who.page.locator(v === "full" ? ".cm-stage-rail" : v === "table" ? ".cm-board-table" : ".cm-board-mat").waitFor();}
+      else {await chooseView(who.page,v); if(v==="full")await fullTools(who.page); await who.page.locator(v === "full" ? ".cm-stage-rail" : ".cm-board-mat").waitFor();}
       if (v === "full" && who === rob) eq(await who.page.evaluate(() => !!document.fullscreenElement), false, "3D stays independent of browser full-screen");
       const h = await handWhole(who.page);
       seen.push(`${v} ${h.last}/${h.h}`);
@@ -1484,7 +1491,9 @@ try {
     return {hist: hist.length, histSame: hist.every((g) => g && g === hist[0]), histText: histGlyphs.map(([, t]) => t).join(""),
       coach: coachEls.length, coachSame: coachEls.every((el) => svg(el) && svg(el) === svg(coachEls[0])), differ: hist[0] !== svg(coachEls[0]), star: document.getElementById("cm-board").innerHTML.includes("✦") || document.getElementById("cm-dialog").innerHTML.includes("✦")};
   }, histGlyphs);
-  ok(glyphs.hist >= 2 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `the strip's History ▾ and the band's button open the history from the same clock (${glyphs.hist} places), not ☰ or ⌕`);
+  /* The History box has no clock now (Rob, 2026-12-23: "remove the 'History' header and icon"); History opens from the Table menu,
+     and any clock still offered for it is the same one, never ☰ or ⌕. */
+  ok(await rob.page.locator(".cm-board-band [data-action=board-history]").count() === 0 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `no clock in the History box, and History's clock, wherever offered (${glyphs.hist} places), is one glyph, not ☰ or ⌕`);
   ok(glyphs.coach >= 2 && glyphs.coachSame && glyphs.differ && !glyphs.star, `the icon-bearing Coach controls share their own glyph (${glyphs.coach} places), and ✦ is nowhere on the board: ${JSON.stringify(glyphs)}`);
   await rob.page.click("#cm-dialog .cm-dialog-close");
   await chooseView(rob.page,"full"); await fullTools(rob.page);
@@ -1625,7 +1634,7 @@ try {
 
   /* PHONES (Linear ROB-18; Rob, Oct 18: "the upright Focused phone layout"): Maya's screen becomes a phone held sideways.
      Focus only: the rail along the top, the seats a column at the right, the pill, her battlefield, what she is asked. */
-  await chooseView(maya.page,"table");   /* her desk's view, which the phone must leave be */
+  await chooseView(maya.page,"full");   /* her desk's view, which the phone (always Focus) must leave be */
   await maya.page.setViewportSize({width: 844, height: 390});
   await maya.page.locator("#cm-board[data-phone=landscape] .cm-phone-rail").waitFor({timeout: 10000});
   const phoneGeo = await maya.page.evaluate(() => {
@@ -1727,7 +1736,7 @@ try {
   await shot(maya.page, "phone-upright");
   await maya.page.setViewportSize({width: 1280, height: 800});
   await maya.page.locator("#cm-board:not([data-phone]) .cm-stage-top").waitFor({timeout: 10000});
-  ok(await maya.page.getAttribute("#cm-board", "data-view") === "table", "back at a desk, the desk board again, in the view she left it in: seats tapped on the phone changed nothing there");
+  ok(await maya.page.getAttribute("#cm-board", "data-view") === "full", "back at a desk, the desk board again, in the view she left it in: seats tapped on the phone changed nothing there");
   await chooseView(maya.page,"focus");
 
   /* END: Tools › End game, two taps; both boards say so; back to the table. B2: Rob is on Decks when it ends -- his rail
@@ -1783,7 +1792,7 @@ try {
   /* SEND FEEDBACK NAMES THE GAME (G-E; the feedback loop, CrankFeedback@1): a person's report says which game, where in it
      and which release, so it can be replayed from the record -- and never a card of anyone's hand. */
   const heldGame = await rob.page.evaluate(() => globalThis.__cm.board.held());
-  eq([heldGame.matchId, heldGame.over, typeof heldGame.turn, typeof heldGame.step, heldGame.seat, typeof heldGame.lastLine, ["Table", "Focus", "3D"].includes(heldGame.view)], [matchId, true, "number", "string", "Rob", "string", true],
+  eq([heldGame.matchId, heldGame.over, typeof heldGame.turn, typeof heldGame.step, heldGame.seat, typeof heldGame.lastLine, ["Focus", "3D"].includes(heldGame.view)], [matchId, true, "number", "string", "Rob", "string", true],
     `the board says what it holds for a report: the match, that it is over, the turn and step, the seat's name, the last history line and the view (${heldGame.step}; "${heldGame.lastLine}"; ${heldGame.view})`);
   const report = await rob.page.evaluate(() => globalThis.__cm.feedback.draft({text: "x"}));
   eq([report.game.matchId, report.game.tableId, report.page.view, report.build.commit], [matchId, heldGame.tableId, heldGame.view, "unreleased"], "the report carries the game and the view the board holds, and this page is no release");
@@ -1896,6 +1905,8 @@ async function utility(page, action, section = "general") {
       const run = __cm.actions['board-history'];
       __cm.actions['board-history'] = (...args) => {globalThis.__uatHistoryCalls++; return run(...args);};
     });
+    /* History is in the Table menu since the History box lost its clock (Rob, 2026-12-23). */
+    if (action === 'board-history' && !await page.locator('#cm-board [data-action="board-history"]:visible').count()) await page.locator('[data-action=board-table-menu]').click();
     await page.locator('#cm-board [data-action="'+action+'"]:visible').first().click();
     if (action === 'board-history') await page.evaluate(() => {
       const h = document.getElementById('cm-board-history');
@@ -1940,28 +1951,32 @@ async function openCoachQuestions(page) {
 /* Geometry oracle from unrotated card layout, independent of the renderer's row-minimum formula.
    Tapping may overlap corners; it never increases a slot or moves neighboring cards. */
 function tableFacts() {
-  /* Table: every board; Focus: the board looked at (the others are tiles behind it, measured by their own check). */
-  const focus = document.getElementById('cm-board').dataset.view === 'focus';
-  const slots = [...document.querySelectorAll(focus ? '.cm-stage-big' : '.cm-stage-slot')], mats = slots.map((el) => el.querySelector(':scope > .cm-mat')).filter(Boolean);
+  /* Focus: the board looked at (the others are boards behind it, measured by their own check). The Table view's "every board" went with it (ROB-673). */
+  const slots = [...document.querySelectorAll('.cm-stage-big')], mats = slots.map((el) => el.querySelector(':scope > .cm-mat')).filter(Boolean);
+  /* A pile's frame is the shape of a card and its top card fills it inside the frame's 1px border (Rob, 2026-10-28), so a pile is measured by its frame: the card
+     inside is 2px less each way, which is past the tolerance at some sizes (18 by 26 in a 20 by 28 frame) and was inside it only at the sizes piles had while the
+     board's height held every card small. */
+  const inShape = (c) => {if (!c.closest('[data-card-section]')) {const box = c.parentElement.matches('.cm-board-pile') ? c.parentElement : c; return Math.abs(box.offsetWidth / box.offsetHeight - 5 / 7) < .02;} const s = getComputedStyle(c); return Math.abs(parseFloat(s.width) / parseFloat(s.height) * 1.4 * .635 - 1) < .028;};
   const boards = mats.map((mat) => {
     const r = mat.getBoundingClientRect(), cards = [...mat.querySelectorAll('.cm-bcard')], zones = [...mat.querySelectorAll('.cm-board-field,.cm-board-lands')];
     return {seat: mat.dataset.seat, you: mat.classList.contains('is-you'), width: r.width, height: r.height, ratio: Math.abs(r.width * 9 / 16 - r.height) <= 1.5,
-      cards: cards.length > 0 && cards.every((c) => Math.abs(c.offsetWidth / c.offsetHeight - 5 / 7) < .02),
+      /* A whole card is 5:7, as it was read before. A battlefield card is cut under its type line, .635 of a card tall (ROB-674): the same tolerance, .02 in .714, as a
+         share of the shape, and read from its computed size, not its whole-pixel box (half a pixel is more than that share of a card 19px tall). */
+      cards: cards.length > 0 && cards.every(inShape),
+      odd: cards.filter((c) => !inShape(c)).map((c) => `${c.className} in ${c.parentElement.className}: ${c.offsetWidth} by ${c.offsetHeight}`),   /* said when the check fails */
       inside: zones.every((z) => {const q = z.getBoundingClientRect(); return q.top >= r.top - 1 && q.bottom <= r.bottom + 1 && q.left >= r.left - 1 && q.right <= r.right + 1;})};
   });
   const host = document.getElementById('cm-board'), rears = [...document.querySelectorAll('.cm-stage-rear')].map((e) => e.getBoundingClientRect().width);
-  return {mode: focus ? 'focus' : 'table', boards, valid: boards.length === slots.length && boards.length > 0 && boards.every((b) => b.ratio && b.cards && b.inside), /* Table: the other seats' boards are identical and yours is 12% larger in both directions (Rob, 2026-10-28); Focus has the one. */
-    same: (() => {const others = boards.filter((b) => !b.you), mine = boards.filter((b) => b.you); return others.every((b) => Math.abs(b.width - others[0].width) < 1 && Math.abs(b.height - others[0].height) < 1) && mine.every((b) => !others.length || (Math.abs(b.width / others[0].width - 1.12) < 0.02 && Math.abs(b.height / others[0].height - 1.12) < 0.02));})(),
+  return {mode: 'focus', boards, valid: boards.length === slots.length && boards.length > 0 && boards.every((b) => b.ratio && b.cards && b.inside),
     largest: boards.length > 0 && rears.every((w) => boards[0].width >= w - 1), rears: rears.map(Math.round),
     horizontal: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, scrolls: host.scrollHeight > host.clientHeight + 1};
 }
-/* Table's boards are as large as the stage gives; when a pair is taller than the window the page scrolls (#cm-board is the scroller, the hand, turn box and
-   drawers staying in the window). Every board is then reachable by scrolling: each Lands row lies whole in the window at the scroll that brings it there,
-   and is what a pointer finds at its middle. */
+/* The board looked at is as large as the stage gives. Its Lands row lies whole in the window (at the top, or at the scroll that would bring it there: the game
+   fits the window, so there is none) and is what a pointer finds at its middle. */
 async function verifyTableAccess(page, facts) {
   const proof = {...facts}; tableGeometryProof.push(proof);
   if (SHOTS) writeFileSync(path.join(SHOTS, 'table-row-geometry.json'), JSON.stringify(tableGeometryProof, null, 2));
-  ok(facts.horizontal, 'the Table boards never introduce horizontal overflow');
+  ok(facts.horizontal, 'the boards never introduce horizontal overflow');
   const size = page.viewportSize();
   /* With Actions shut, a question you hold is raised as the pop-up over the table (the stage's ask(), above the boards by design, z-index over them); with Actions open it sits in
      that drawer, which lies over no board's gutter. A pointer reaching the Lands row is measured with the question in the drawer, then Actions is put back as it was. */

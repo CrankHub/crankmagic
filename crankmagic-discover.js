@@ -127,7 +127,13 @@
   function getAdvancedToolsState() { try { return localStorage.getItem(advancedToolsKey) === 'open'; } catch { return false; } }
   function setAdvancedToolsState(open) { try { localStorage.setItem(advancedToolsKey, open ? 'open' : 'closed'); } catch { /* private mode */ } }
 
+  /* ONE VISIT DRAWS (ROB-236, ROB-381). Explore loads in steps, and every visit is the same view: a visit opened on a commander,
+     left at once for the chooser, finished loading afterward and drew that commander over the chooser, whose address still
+     stood. Each visit takes a number, and one that is no longer the newest stops where it next would have drawn. */
+  let discoverVisit = 0;
   views.discover = async (params) => {
+    if (params.get('mode') === 'chains') gmode = 'chains';
+    const visit = ++discoverVisit, left = () => visit !== discoverVisit || C.route().view !== 'discover';
     C.HELP.discover = {title: 'Discover', body: '<p>The connected card catalog: follow a card into the cards it is joined to, inspect the evidence for each link, and take what you find into a group or a deck.</p><p><strong>Trace</strong> (the pane\'s third tab, with a deck picked under Yours, or <em>Trace</em> on the deck page) lights the deck from its commander outward: only the joins that serve the deck\'s strategies, loop-backs in gold, the cards it never touches ghosted on the outer band. The list in the pane is the product; the animation shows how it was chosen. The trace score is a heuristic and is labeled one; the measured score beside it is Measure\'s.</p><p>Structural links (shared mechanics and roles) and observed co-play (EDHREC) are different kinds of evidence. Neither claims a simulated improvement.</p><p>In the card pane and the pop-ups, the term with the gold ring is the card’s <strong>Primary Purpose</strong>: the one job it is in a deck for, decided by a fixed ladder (finisher, extra turn, board wipe, multiplier, untap engine, copier, blink, team quality, tutor, sacrifice outlet, removal, draw, ramp, token maker, payoff, and so on down to its body and its tribe). In a filter dialog the count beside an option is what you would have under the filters already applied; the whole-graph figure is on the hover. Picking a deck under <strong>Yours</strong> puts its commander in focus, and dragging the divider beside the graph grows the card picture up to 70%.</p><p><strong>Loops only</strong>, on by default when a deck is picked, walks only the joins that continue or pay off a loop: an untap, copy or blink onto a tap ability worth another go, a repeatable supply into a demand, an event one card causes and another fires on. <strong>Loops this card is in</strong> lists every cycle of four cards or fewer through the focus, each step named and the missing pieces dashed, with the cards that turn each pass into damage, cards or mana.</p>'};
     C.main.innerHTML = C.pageHead('Explore') + '<p role="status">Loading graph metadata…</p>';
 
@@ -182,29 +188,12 @@
       loaded = await C.catalog.loadGraph();
     }
     
-    if (C.route().view !== 'discover') return;
+    if (left()) return;
 
-    /* The graph plus anything in the library it does not know about -- a card imported
-       from a link, or one printed after the graph snapshot -- shaped like a graph row. */
-    const data = {...loaded, cards: [...loaded.cards]};
-    const names = new Set(data.cards.map((c) => c.name)), ids = new Set(data.cards.map((c) => c.id));
-    for (const c of C.cards()) {
-      if (!names.has(c.name) && !(c.oracleId && ids.has(c.oracleId))) data.cards.push({...c, id: c.oracleId || c.id, type: c.typeLine, ci: (c.colorIdentity || []).join(''), image: c.image, isCommander: !!c.commander});
-    }
-    /* EVERY COMMANDER THE CATALOG KNOWS (ROB-214, Luke's playtest of 2026-10-28). The graph was baked on Sep 11; the commander
-       universe the catalog loads (Sep 28) holds commanders it never took in, 86 at the last count, and a card put in above from
-       the library had no `isCommander` at all. "Explore from a commander" looks for that flag, so a commander newer than the
-       graph was "not a commander in the catalog" while it sat on screen. They come in here as visitors, as library cards do. */
-    {
-      const have = new Set(data.cards.map((c) => c.name));
-      for (const c of C.catalog.search('', {commander: true, limit: 100000})) {
-        if (!have.has(c.name)) data.cards.push({...c, id: c.oracleId || c.id, type: c.typeLine, ci: (c.colorIdentity || []).join(''), image: c.image, isCommander: true});
-      }
-    }
-    /* A library or catalog card's row on the graph: by oracle id (the row's id), then by name
-       for a card saved before it had one. */
-    const byGraphId = new Map(data.cards.map((c) => [c.id, c]));
-    const rowFor = (card) => (card ? (card.oracleId && byGraphId.get(card.oracleId)) || data.cards.find((c) => c.name === card.name) || null : null);
+    /* The graph plus the library's cards it does not know, and every commander the catalog
+       knows (ROB-214): crankmagic-chains-view.js, shared with the Library's Chains view. */
+    const world = CrankChainsView.world(loaded, C);
+    const {data, byGraphId, rowFor} = world;
 
     /* THE UNIVERSE, EXPLAINED ONCE. The count beside the filters is the whole format, and
        a reader is entitled to ask why that number and not another. Every figure here is
@@ -426,7 +415,7 @@
     if (!(loaded.played && loaded.played.length) && C.catalog.loadPlayed) {
       const status = C.main.querySelector('[role=status]'); if (status) status.textContent = 'Loading the co-play links…';
       try { await C.catalog.loadPlayed(); } catch (error) { C.notice('The co-play links could not be loaded, so the graph draws the rules-derived joins only. ' + error.message, true); }
-      if (C.route().view !== 'discover') return;
+      if (left()) return;
       if (!(data.played && data.played.length) && loaded.played && loaded.played.length) data.played = loaded.played;
     }
 
@@ -498,7 +487,8 @@
         <div class="cm-graph-col">
           <div class="cm-graph-box">
             <canvas class="cm-graph" id="cm-graph" tabindex="0" role="img" aria-label="Interactive card relationship graph. Drag to pan. Pinch or mouse wheel to zoom. In Navigate a tap re-centers on a card; in Inspect a tap opens its terms; in Select a tap ticks it for a group. A tap on a line opens why two cards are joined. Keyboard arrows pan, plus and minus zoom, zero resets."></canvas>
-          <div class="cm-graph-modes" role="group" aria-label="What a tap on the graph does">${[['navigate', 'Navigate'], ['inspect', 'Inspect'], ['select', 'Select']].map(([m, label]) => `<button type="button" class="v-button${gmode === m ? ' is-on' : ''}" data-action="graph-mode" data-mode="${m}" aria-pressed="${gmode === m}">${label}</button>`).join('')}<details class="cm-inline-menu cm-hint cm-graph-hint"><summary class="cm-hint-btn" aria-label="How the graph works" title="How the graph works">i</summary><div class="cm-menu cm-inline-menu-body cm-hint-body"><p id="cm-graph-mode-hint">${modeHint(gmode)}</p><p>Pinch to zoom · drag to pan · tap a card to explore · double-tap to reset · zoom in to label the focus's connections and name the outer rings. With a mouse: wheel to zoom, arrow keys / + / − / 0.</p><p>A gold band around a card means you own a copy.</p></div></details><span class="cm-graph-back" id="cm-graph-back"></span></div>
+          <div class="cm-chain-host" id="cm-chain-host" hidden></div>
+          <div class="cm-graph-modes" role="group" aria-label="What a tap on the graph does">${[['navigate', 'Navigate'], ['inspect', 'Inspect'], ['select', 'Select'], ['chains', 'Chains']].map(([m, label]) => `<button type="button" class="v-button${gmode === m ? ' is-on' : ''}" data-action="graph-mode" data-mode="${m}" aria-pressed="${gmode === m}"${m === 'chains' ? ' hidden' : ''}>${label}</button>`).join('')}<details class="cm-inline-menu cm-hint cm-graph-hint"><summary class="cm-hint-btn" aria-label="How the graph works" title="How the graph works">i</summary><div class="cm-menu cm-inline-menu-body cm-hint-body"><p id="cm-graph-mode-hint">${modeHint(gmode)}</p><p>Pinch to zoom · drag to pan · tap a card to explore · double-tap to reset · zoom in to label the focus's connections and name the outer rings. With a mouse: wheel to zoom, arrow keys / + / − / 0.</p><p>A gold band around a card means you own a copy.</p></div></details><span class="cm-graph-back" id="cm-graph-back"></span></div>
             <div class="cm-graph-reach">
           <label>Depth <output id="cm-depth-out">${depth}</output><input type="range" id="cm-depth" min="1" max="3" step="1" value="${depth}" aria-label="How many hops from the focused card"></label>
           <label>Breadth <output id="cm-breadth-out">${breadth}</output><input type="range" id="cm-breadth" min="6" max="30" step="1" value="${breadth}" aria-label="How many neighbours the focused card gets"></label>
@@ -601,13 +591,13 @@
           if ((c && c.id) !== lastFocusId) { listCard = null; listPage = 0; }
           lastFocusId = c && c.id;
           drawCardView(c, info);
-          if (graph) { graph.setMode(gmode); graph.setSelected(picked); }
+          if (graph) { graph.setMode(tapMode()); graph.setSelected(picked); }
         },
         onPick(card, ids) { picked = ids; drawCardView(graph.current(), null, true); },
         onHit: showPop,
         onTrace(state) { if (state === null && traceOn) { traceOn = false; traceResult = null; if (paneTab === 'trace') { paneTab = 'card'; applyTab(); } return; } updateTraceProgress(state); }
       });
-      graph.setMode(gmode); graph.setSelected(picked);
+      graph.setMode(tapMode()); graph.setSelected(picked);
     }
 
     /* THE POP-UP: why. A tap on a card in Inspect, or on any line in any mode, opens the
@@ -752,7 +742,7 @@
       pop.style.left = left + 'px'; pop.style.top = top + 'px';
     }
     function hidePop() { popId = ''; const pop = $('#cm-graph-pop'); if (pop && !pop.hidden) { pop.hidden = true; pop.innerHTML = ''; } graph?.setHighlight(null);syncPickerPrimary(); }
-    function modeHint(m) { return m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
+    function modeHint(m) { return m === 'chains' ? 'Pick up to four chains to read them left to right. Tap a card or a line to extend a chain.' : m === 'inspect' ? 'Tap a card for its terms and its link to the focus; tap a line for why two cards are joined.' : m === 'select' ? 'Tap cards to tick them, then add them to a group from the Card View.' : 'Tap a card to make it the focus; the card you came from stays at the left.'; }
     /* Escape is the way out of presentation mode as well as out of a pop-up, in that order:
        the mode hides the nav rail, so it needs an exit that does not depend on finding the
        small control that opened it. The pop-up wins when one is open, because that is the
@@ -920,6 +910,46 @@
     function pickedDeck() {
       const name = (selection.decks || []).find((v) => !String(v).startsWith(CrankFacets.NOT));
       return name ? (C.state.decks || []).find((d) => d.name === name && !d.archived) || null : null;
+    }
+    /* THE CHAINS MODE (ROB-622): a fourth mode beside Navigate, Inspect and Select, shown only
+       with a deck picked under Yours (CAN-1). It swaps the radial canvas for the chain canvas
+       (crankmagic-chain-canvas.js) over the deck's chains from crankmagic-chains.js. The graph
+       underneath keeps its focus and taps in Inspect, so leaving the mode returns to it as it
+       was. Chains are cached by the deck's contents (risk 3): the same hundred cards are not
+       walked twice. */
+    const tapMode = () => (gmode === 'chains' ? 'inspect' : gmode);
+    let chainCanvas = null, chainKey = '';
+    /* Chains cached by the deck's contents, and the canvas mounted, by crankmagic-chains-view.js
+       (ROB-632): the Library's Chains view mounts the same. */
+    const chainsView = CrankChainsView.create(C, world);
+    function syncChains() {
+      const deck = pickedDeck();
+      const button = document.querySelector('[data-action=graph-mode][data-mode=chains]');
+      if (button) button.hidden = !deck;
+      if (gmode === 'chains' && !deck) {
+        gmode = 'inspect'; graph?.setMode(gmode);
+        for (const btn of document.querySelectorAll('[data-action=graph-mode]')) { const on = btn.dataset.mode === gmode; btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
+        const hint = $('#cm-graph-mode-hint'); if (hint) hint.textContent = modeHint(gmode);
+      }
+      const on = gmode === 'chains' && Boolean(deck) && Boolean(globalThis.CrankChainCanvas);
+      document.querySelector('.cm-graph-grid')?.classList.toggle('cm-chains-mode', on);
+      const host = $('#cm-chain-host'); if (!host) return;
+      host.hidden = !on;
+      try {
+        const [view, q = ''] = location.hash.slice(1).split('?');
+        if (view === 'discover') {
+          const p = new URLSearchParams(q);
+          if (on) p.set('mode', 'chains'); else p.delete('mode');
+          const next = '#' + view + (String(p) ? '?' + p : '');
+          if (next !== location.hash) history.replaceState(history.state, '', next);
+        }
+      } catch { /* the address stays as it was */ }
+      if (!on) { chainCanvas?.destroy(); chainCanvas = null; chainKey = ''; return; }
+      const key = chainsView.keyOf(deck);
+      if (chainCanvas && chainKey === key) return;
+      chainCanvas?.destroy();
+      chainKey = key;
+      chainCanvas = chainsView.mount(host, deck, {purposeOf});
     }
     const lensSelect = () => {
       const deck = pickedDeck(); if (!deck || !globalThis.CrankLens) return '';
@@ -1372,6 +1402,7 @@
       const world = focused && !pool.some((c) => c.id === keepFocus) ? [focused, ...pool] : pool;
       if (world.length) mount(world, focused ? keepFocus : world[0].id);
       else { graph?.destroy(); graph = null; drawCardView(null, null); }
+      syncChains();
     }
 
     /* SCOPE QUERY CONTRACT: #discover?deck=<id>&gap=<token> | commander=<name> | card=<name>
@@ -1533,7 +1564,8 @@
       redrawTicks();
     }
     actions['graph-mode'] = (el) => {
-      gmode = el.dataset.mode; graph?.setMode(gmode); hidePop();
+      if (el.dataset.mode === 'chains' && !pickedDeck()) return;
+      gmode = el.dataset.mode; graph?.setMode(tapMode()); hidePop(); syncChains();
       for (const btn of document.querySelectorAll('[data-action=graph-mode]')) { const on = btn.dataset.mode === gmode; btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
       $('#cm-graph-mode-hint').textContent = modeHint(gmode);
       drawCardView(graph?.current(), null, true);
@@ -1568,19 +1600,10 @@
     actions['results-group'] = () => {
       const chosen = [...picked].map((id) => data.cards.find((c) => c.id === id)).filter(Boolean);
       if (!chosen.length) throw Error('Switch to Select and tap at least one card on the graph first.');
-      C.newGroupName(form(`Add ${chosen.length} card${chosen.length === 1 ? '' : 's'} to a group`,
-        `${s('Collection group', 'group', [['', 'Create a new group'], ...C.state.groups.map((g) => [g.id, g.name])], '')}${C.field('New group name', 'name', 'From the graph')}<div class="cm-full">${note('Planned entries only. Nothing here says you own a copy.')}<p class="cm-muted">${chosen.slice(0, 12).map((c) => e(c.name)).join(' · ')}${chosen.length > 12 ? ` · and ${chosen.length - 12} more` : ''}</p></div>`,
-        async (v) => {
-          const cards = chosen.map((c) => C.catalog.exact(c.name)).filter(Boolean);
-          if (cards.length !== chosen.length) throw Error('Some cards could not be matched to the catalog. Try Inspect card on them first.');
-          const gid = v.group || 'group:' + C.uid();
-          const commands = [];
-          if (!v.group) commands.push({type: 'createGroup', groupId: gid, name: v.name || 'From the graph'});
-          commands.push({type: 'groupEntries', groupId: gid, cards, entries: cards.map((c) => ({cardId: c.id, quantity: 1}))});
-          await C.commit({type: 'batch', commands, summary: `Added ${cards.length} card${cards.length === 1 ? '' : 's'} to a Collection group`}, {renderView: false});
-          picked = new Set(); graph?.setSelected(picked); drawCardView(graph?.current(), null, true);
-        }, 'Add to group'));
+      groupDialog(chosen, 'From the graph', () => { picked = new Set(); graph?.setSelected(picked); drawCardView(graph?.current(), null, true); });
     };
+    /* The Add to group dialog, shared with the chain canvas (crankmagic-chains-view.js). */
+    const groupDialog = (chosen, defaultName, done) => CrankChainsView.groupDialog(C, chosen, defaultName, done);
 
     /* SEND THE CARDS TO THE TABLE (plan §2.15; decided 15 September). Shelf mode needs a way to
        reach the catalog, and this is it: not a second search surface on the table, which would be

@@ -1,0 +1,101 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Beorn's Hospitality",
+    "oracleId": "d9ed7252-11d1-432b-9101-ac08cd28826d",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature you control.\n{5}{G}{G}: This enchantment becomes a Bear creature in addition to its other types and gains \"This creature's power and toughness are each equal to the number of lands you control.\" (This effect doesn't end.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature you control.",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Land"
+          ],
+          "controller": "you"
+        }
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": {
+            "target": 0
+          },
+          "counter": "+1/+1",
+          "count": 1
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{5}{G}{G}: This enchantment becomes a Bear creature in addition to its other types and gains \"This creature's power and toughness are each equal to the number of lands you control.\"",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{5}{G}{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "animate",
+          "targets": "self",
+          "subtypes": [
+            "Bear"
+          ]
+        },
+        {
+          "effect": "effectUntil",
+          "targets": "self",
+          "layer": 7,
+          "sublayer": "b",
+          "apply": {
+            "setPower": {
+              "count": {
+                "controller": "you",
+                "types": [
+                  "Land"
+                ]
+              }
+            },
+            "setToughness": {
+              "count": {
+                "controller": "you",
+                "types": [
+                  "Land"
+                ]
+              }
+            }
+          },
+          "until": "ever"
+        }
+      ]
+    }
+  ]
+}

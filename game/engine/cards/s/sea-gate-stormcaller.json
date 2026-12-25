@@ -1,0 +1,125 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sea Gate Stormcaller",
+    "oracleId": "675de007-a71e-4036-8204-140c67871b7f",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "Kicker {4}{U}\nWhen this creature enters, copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. If this creature was kicked, copy that spell twice instead. You may choose new targets for the copies.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Kicker {4}{U}",
+      "keyword": "kicker",
+      "cost": "{4}{U}"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. If this creature was kicked, copy that spell twice instead. You may choose new targets for the copies.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "delayedTrigger",
+          "condition": {
+            "kicked": false
+          },
+          "when": {
+            "on": "spell cast",
+            "caster": "you",
+            "filter": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Instant"
+                  ],
+                  "manaValue": {
+                    "max": 2
+                  }
+                },
+                {
+                  "types": [
+                    "Sorcery"
+                  ],
+                  "manaValue": {
+                    "max": 2
+                  }
+                }
+              ]
+            }
+          },
+          "thisTurn": true,
+          "once": true,
+          "text": "Copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. You may choose new targets for the copies.",
+          "effects": [
+            {
+              "effect": "copySpell",
+              "spells": "that card",
+              "count": 1,
+              "newTargets": true
+            }
+          ]
+        },
+        {
+          "effect": "delayedTrigger",
+          "condition": {
+            "kicked": true
+          },
+          "when": {
+            "on": "spell cast",
+            "caster": "you",
+            "filter": {
+              "anyOf": [
+                {
+                  "types": [
+                    "Instant"
+                  ],
+                  "manaValue": {
+                    "max": 2
+                  }
+                },
+                {
+                  "types": [
+                    "Sorcery"
+                  ],
+                  "manaValue": {
+                    "max": 2
+                  }
+                }
+              ]
+            }
+          },
+          "thisTurn": true,
+          "once": true,
+          "text": "Copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. Copy that spell twice instead. You may choose new targets for the copies.",
+          "effects": [
+            {
+              "effect": "copySpell",
+              "spells": "that card",
+              "count": 2,
+              "newTargets": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -55,3 +55,21 @@ export function withChosenColor(value, color) {
   const walk = (v) => (Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v === "$chosenColor" ? choice : v);
   return walk(value);
 }
+
+/* "THE CHOSEN NAME" ("$chosenName"; ROB-586, CR 201.3): the card name a chooseCardName chose earlier in the same resolution
+   (effects/asking.mjs; script/resolution.mjs, the context's `chosenName`) -- "put all cards with the chosen name from among them
+   into your hand" (Tamiyo, Collector of Tales; a selector's `named`). Before anything is chosen, NONE_CHOSEN, a name no card has. */
+const namedName = new WeakMap();
+/** Whether an effect names the card name chosen as it resolves. */
+export function namesChosenName(value) {
+  if (!value || typeof value !== "object") return false;
+  let known = namedName.get(value);
+  if (known === undefined) { known = JSON.stringify(value).includes('"$chosenName"'); namedName.set(value, known); }
+  return known;
+}
+/** The value with every "$chosenName" replaced by that name (or NONE_CHOSEN). */
+export function withChosenName(value, name) {
+  const choice = name ?? NONE_CHOSEN;
+  const walk = (v) => (Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v === "$chosenName" ? choice : v);
+  return walk(value);
+}

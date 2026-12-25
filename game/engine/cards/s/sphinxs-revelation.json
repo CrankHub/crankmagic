@@ -1,0 +1,41 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sphinx's Revelation",
+    "oracleId": "71d83fca-e40e-4d0e-956d-d0d6da9cc472",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{X}{W}{U}{U}",
+    "colors": [
+      "U",
+      "W"
+    ],
+    "colorIdentity": [
+      "U",
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "You gain X life and draw X cards.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "You gain X life and draw X cards.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "gainLife",
+          "amount": "X"
+        },
+        {
+          "effect": "draw",
+          "count": "X"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Ignite the Beacon",
+    "oracleId": "1f74d046-e695-4ad9-a27c-8ff1f30d4c23",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{4}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Search your library for up to two planeswalker cards, reveal them, put them into your hand, then shuffle.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Search your library for up to two planeswalker cards, reveal them, put them into your hand, then shuffle.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "library",
+          "selector": {
+            "types": [
+              "Planeswalker"
+            ]
+          },
+          "count": 2,
+          "upTo": true,
+          "reveal": true,
+          "shuffle": true,
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}

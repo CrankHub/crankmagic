@@ -1,6 +1,7 @@
 /* THE ACCOUNT CLOUD'S DOOR: the Worker behind crankmagic.com/api/*.
  *
- * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*"]), so
+ * Everything else on the site is static and never reaches this script (run_worker_first: ["/api/*", "/pictures/*"]; a card's
+ * picture, /pictures/, is cloud/pictures.mjs's: asked of Scryfall and kept in Cloudflare's cache, ROB-670), so
  * the pages stay free to serve and this file stays small: who is asking (access.mjs), and their library
  * (library.mjs). Rob's calls, 2026-09-24: invite-only, Google sign-in, staging first, and a conflict is put
  * to the person rather than settled here.
@@ -37,8 +38,11 @@
  *                                  service token for its own Access application (FEEDBACK_AGENT_AUD)
  *   PATCH /api/admin/feedback/:id  the same two move a report along new -> triaged -> approved -> in-progress ->
  *                                  released -> notified, with the issue, PR, release commit and message id
+ *   GET   /api/admin/games?hours=24  every game that ended in the last hours (1-168), whole, as one file to save: the
+ *                                  administrator alone, a person never a service token (ROB-668; cloud/game-export.mjs)
  */
 import {verifyAccess, Unauthorized, groupOf} from "./access.mjs";
+import {setMember, roster, AccessApiError} from "./access-groups.mjs";
 import {createLibrary, Conflict, Invalid, LIMITS} from "./library.mjs";
 import {archidekt, ImportError} from "./import.mjs";
 import {createAi, everyone, settings, explain, coach, advise, readQuestion, Closed} from "./ai.mjs";
@@ -49,38 +53,54 @@ import {gameInvitations} from "./game-invites.mjs";
 import {searchUsers, leaderboard, SEATABLE_LEVELS} from "./lounge.mjs";
 import {social, ShareError, sharedIdentity} from "./sharing.mjs";
 import {createFeedback, FeedbackInvalid, FeedbackRefused, isOwner, feedbackGroup} from "./feedback.mjs";
+import {PICTURE_PREFIX, servePicture} from "./pictures.mjs";
+import {gameExportResponse} from "./game-export.mjs";
 
 /** Whether this person may seat an AI on Claude: the same gates as the table's object checks when it seats one. */
 /* AI COACH SETTINGS (AI-6): the person's own spending over the last 24 hours against their cap, from the call log, for
    the settings panel's meter; `open` false where the door is shut or they are not on its list. The 24 hours end at
    `now` (an ISO time), the request's clock, so a suite's fixed clock reads the window its calls were logged in. */
-async function aiMeter(env, email, now) {
+async function aiMeter(env, email, now, fetchImpl = fetch) {
   if (!env.DB) return {open: false};
   let config;
   try {config = settings(env, await storedModel(env.DB));} catch {return {open: false};}
-  const ai = createAi(env.DB, {now, owner: env.OWNER_EMAIL});
+  const ai = createAi(env.DB, {now, owner: env.OWNER_EMAIL, env, fetchImpl});
   if (!(await ai.allowed(email))) return {open: false};
   const {mine} = await ai.spent(email);
   return {open: true, spentCents: Math.round(mine / 10000 * 100) / 100, capCents: config.capPerson / 10000};
 }
-async function aiSeatOpen(env, email, flag = "AI_PILOT") {
+async function aiSeatOpen(env, email, flag = "AI_PILOT", fetchImpl = fetch) {
   if (env[flag] !== "on" || !env.DB) return false;
   try {settings(env, await storedModel(env.DB));} catch {return false;}
-  return createAi(env.DB, {owner: env.OWNER_EMAIL}).allowed(email);
+  return createAi(env.DB, {owner: env.OWNER_EMAIL, env, fetchImpl}).allowed(email);
 }
 
-/* THE OWNER'S ROSTER (Rob, 2026-10-26; cloud/access.mjs): who is a Game Theory Insider, read and set by the owner alone.
-   GET lists the roster; PUT {email, group: "insider" | "general", note} adds a person to it or takes them off. A person is
-   general by being on no list, so there is nothing to delete. Anyone but the owner is refused, saying who may. */
-async function adminGroups(request, env, who, ms) {
-  const group = await groupOf(who.email, env, env.DB);
+/* THE OWNER'S ROSTER (Rob, 2026-10-26; since 2026-11-03, ROB-440, the Cloudflare Access rule groups themselves, so the roster
+   and Cloudflare cannot disagree: cloud/access-groups.mjs). GET reads the "Game Theory Insiders" and "CrankMagic Invitees"
+   groups; PUT {email, group: "insider" | "general"} puts a person in Game Theory Insiders, or takes them out of it and into
+   CrankMagic Invitees, so a person made general keeps the app. The Admin group is the dashboard's alone. Anyone but the owner
+   is refused, saying who may; a copy with no Access API token answers 503 and changes nothing. */
+async function adminGroups(request, env, who, ms, fetchImpl) {
+  const group = await groupOf(who.email, env, env.DB, {fetchImpl});
   if (group !== "owner") return reply(403, {error: "Only CrankMagic's owner can manage access groups."});
-  const ai = createAi(env.DB, {now: () => new Date(ms()).toISOString(), owner: env.OWNER_EMAIL});
-  if (request.method === "GET") return reply(200, {owner: true, insiders: await ai.insiders()});
-  if (request.method !== "PUT") return reply(405, {error: "The roster is read with GET and set with PUT."});
-  const input = await body(request);
-  try {return reply(200, await ai.setGroup(input.email, input.group, input.note));}
-  catch (error) {if (error instanceof Closed) return reply(error.status, {error: error.message}); throw error;}
+  const now = () => new Date(ms()).toISOString();
+  try {
+    if (request.method === "GET") return reply(200, {owner: true, ...await roster(env, {fetchImpl})});
+    if (request.method !== "PUT") return reply(405, {error: "The roster is read with GET and set with PUT."});
+    const input = await body(request) || {};
+    if (input.group !== "insider" && input.group !== "general") return reply(400, {error: "A person is an insider or general; the Admin group is kept in the Cloudflare dashboard."});
+    const email = String(input.email || "").trim().toLowerCase(), deps = {now, fetchImpl};
+    if (input.group === "insider") await setMember(env.DB, env, "insiders", email, true, deps);
+    else {
+      /* Into Invitees first, then out of Insiders: a person is never left with no group that signs them in. */
+      await setMember(env.DB, env, "invitees", email, true, deps);
+      await setMember(env.DB, env, "insiders", email, false, deps);
+    }
+    return reply(200, {email, group: input.group});
+  } catch (error) {
+    if (error instanceof AccessApiError) return reply(error.status, {error: error.message});
+    throw error;
+  }
 }
 
 /* THE OWNER'S AI MODEL (ROB-338; cloud/ai-model.mjs, docs/program/admin-pane-contract.md): which Claude model the AI door calls,
@@ -91,7 +111,7 @@ async function adminGroups(request, env, who, ms) {
      POST /api/admin/ai-model/undo   back to the model before the last change */
 async function adminModel(request, env, who, deps, ms) {
   const path = new URL(request.url).pathname, method = request.method;
-  if ((await groupOf(who.email, env, env.DB)) !== "owner") return reply(403, {error: "Only CrankMagic's owner can change the AI model."});
+  if ((await groupOf(who.email, env, env.DB, {fetchImpl: deps.fetchImpl})) !== "owner") return reply(403, {error: "Only CrankMagic's owner can change the AI model."});
   const undoing = path === "/api/admin/ai-model/undo";
   if (undoing ? method !== "POST" : method !== "GET" && method !== "PUT") return reply(405, {error: undoing ? "Undo is a POST." : "The model is read with GET and chosen with PUT."});
   const admin = modelAdmin(env, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl || fetch});
@@ -221,7 +241,8 @@ async function adminRead(path, url, env, now) {
   return reply(404,{error:'No such administration endpoint.'});
 }
 
-/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}. */
+/* `deps` lets the suite stand in for the network and the clock: {fetchImpl, now (ms), newId}, and for the new table's id
+   (newTableId), whose match is dealt from it: a suite that needs one game every run names it (ROB-538). */
 export async function handle(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const ms = () => deps.now ?? Date.now();
@@ -267,7 +288,7 @@ export async function handle(request, env, deps = {}) {
     const origin = request.headers.get("origin");
     if (method !== "GET" && !fromTheApp(request, url, "play")) return reply(403, {error: "That request did not come from CrankMagic."});
     if (request.headers.get("upgrade") === "websocket" && origin !== url.origin) return reply(403, {error: "That request did not come from CrankMagic."});
-    return tables(request, env, who, {invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
+    return tables(request, env, who, {fetchImpl: deps.fetchImpl, ...(deps.newTableId ? {newId: deps.newTableId} : {}), invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
   }
   /* FEEDBACK (the feedback loop, PR 1; cloud/feedback.mjs): any signed-in person, from the app's own sheet. The reporter
      is who Access named, never a name in the report; a screenshot is not kept until R2 is on. */
@@ -292,11 +313,13 @@ export async function handle(request, env, deps = {}) {
   const person = await library.user(who.email);
   try {
     /* THE ACCESS GROUPS' ROSTER (adminGroups above) is the owner's and is read and set here, before Admin's own read-only pages. */
-    if (path === "/api/admin/groups") return adminGroups(request, env, who, ms);
+    if (path === "/api/admin/groups") return adminGroups(request, env, who, ms, deps.fetchImpl || fetch);
     if (path === '/api/admin' || path.startsWith('/api/admin/')) {
       if (!administrator(who,person,env)) return reply(403,{error:'Only the CrankMagic administrator can open this page.'});
       if (method !== 'GET') return new Response(JSON.stringify({error:'Administration is read-only in this version.'}),
         {status:405,headers:{...HEADERS,allow:'GET'}});
+      /* THE OWNER'S GAME EXPORT (ROB-668): each table checks the owner again before it hands a game over. */
+      if (path === '/api/admin/games') return gameExportResponse(env, {email: who.email, url, now: ms()});
       return adminRead(path,url,env,ms());
     }
     if (path.startsWith('/api/social/')) {
@@ -318,11 +341,11 @@ export async function handle(request, env, deps = {}) {
     if (joined) return new Response(null, {status: 302, headers: {location: joined, "cache-control": "no-store", "referrer-policy": "no-referrer"}});
     /* WHO IS ASKING, AND THEIR GROUP (cloud/access.mjs): owner, insider or general. The browser hides what a group may not
        press; every route still asks for itself. `admin` is the Admin window's own gate (r4). */
-    if (method === "GET" && path === "/api/me") return reply(200, {email: loginEmail, since: person.createdAt, group: await groupOf(who.email, env, env.DB), head: await library.head(person.id), admin:administrator(who,person,env)});
+    if (method === "GET" && path === "/api/me") return reply(200, {email: loginEmail, since: person.createdAt, group: await groupOf(who.email, env, env.DB, {fetchImpl: deps.fetchImpl}), head: await library.head(person.id), admin:administrator(who,person,env)});
     /* AN AI ON CLAUDE (AI-2): New table offers one only where the table's object would seat it (cloud/game-room.mjs
        `pilotOpen`): the switch on, the door's key, caps and model set, and this person on the allowlist. */
     if (method === "GET" && path === "/api/ai-seat") {
-      const open = await aiSeatOpen(env, person.email);
+      const open = await aiSeatOpen(env, person.email, "AI_PILOT", deps.fetchImpl || fetch);
       /* The levels a table may seat now (lounge contract §2): the roster's open ones. The AI on Claude is `open`'s, unchanged. */
       return reply(200, {open, levels: SEATABLE_LEVELS});
     }
@@ -330,10 +353,10 @@ export async function handle(request, env, deps = {}) {
     if (method === "GET" && path === "/api/users/search") return reply(200, await searchUsers(env.DB, person.email, url.searchParams.get("q")));
     if (method === "GET" && path === "/api/leaderboard") return reply(200, await leaderboard(env.DB, person.email));
     /* THE DECK ADVISOR (AI-4): a deck's page offers Ask the advisor only where the door would answer this person. */
-    if (method === "GET" && path === "/api/ai-advise") return reply(200, {open: await aiSeatOpen(env, person.email, "AI_ADVISE")});
+    if (method === "GET" && path === "/api/ai-advise") return reply(200, {open: await aiSeatOpen(env, person.email, "AI_ADVISE", deps.fetchImpl || fetch)});
     /* The table shows a composer only where the existing Coach switch and this person's AI gates are open. */
-    if (method === "GET" && path === "/api/ai-coach") return reply(200, {open: await aiSeatOpen(env, person.email, "AI_COACH")});
-    if (method === "GET" && path === "/api/ai-meter") return reply(200, await aiMeter(env, person.email, () => new Date(ms()).toISOString()));
+    if (method === "GET" && path === "/api/ai-coach") return reply(200, {open: await aiSeatOpen(env, person.email, "AI_COACH", deps.fetchImpl || fetch)});
+    if (method === "GET" && path === "/api/ai-meter") return reply(200, await aiMeter(env, person.email, () => new Date(ms()).toISOString(), deps.fetchImpl || fetch));
     if (method === "GET" && path === "/api/library") return reply(200, {head: await library.head(person.id)});
     if (method === "PUT" && path === "/api/library") {
       const input = await body(request);
@@ -463,7 +486,7 @@ async function aiDoor(request, env, deps, url, ms) {
   if (!feature) return reply(404, {error: "No such endpoint."});
   if (request.method !== "POST") return reply(405, {error: `${feature} is a POST.`});
   if (!fromTheApp(request, url, "ai")) return reply(403, {error: "That request did not come from CrankMagic."});
-  const ai = createAi(env.DB, {now: () => new Date(ms()).toISOString(), owner: env.OWNER_EMAIL, ...(deps.newId ? {newId: deps.newId} : {})});
+  const ai = createAi(env.DB, {now: () => new Date(ms()).toISOString(), owner: env.OWNER_EMAIL, env, fetchImpl: deps.fetchImpl || fetch, ...(deps.newId ? {newId: deps.newId} : {})});
   if (!(await ai.allowed(who.email))) return reply(403, {error: "Your account is not on CrankMagic's list for AI features. Ask the person who invited you."});
   /* The Coach sends a person's hand and board, which the privacy page must say before it is offered: its own switch. */
   if (feature === "The Coach" && env.AI_COACH !== "on") return reply(503, {error: "The Coach is not switched on here yet."});
@@ -517,6 +540,9 @@ export function opsLine(request, status, error = null) {
 
 /** The Worker's answer to one request, with its monitoring line. */
 export async function serve(request, env, options = {}, log = console) {
+  /* A card's picture (ROB-670, cloud/pictures.mjs): asked of Scryfall here and kept in Cloudflare's cache, so a player whose own
+     connection to Scryfall fails a picture still gets it. Before the API's door: no sign-in and no rate limit, by design. */
+  if (new URL(request.url).pathname.startsWith(PICTURE_PREFIX)) return servePicture(request, {wait: options.wait});
   /* The platform runs this script for /api/* -- and for any path that matches no file, since a Worker
      with assets gets what the assets cannot answer. Those are not the API's: they go back to the files,
      so a mistyped address is an honest 404, not a request to sign in. */
@@ -525,11 +551,15 @@ export async function serve(request, env, options = {}, log = console) {
   try {response = await handle(request, env, options);}
   catch (error) {
     failure = error;
-    response = reply(500, {error: "The cloud library had a problem, and nothing was changed. Try again in a moment."});
+    /* Whose problem it was, in the words of what the person was using (ROB-575): a table's call that threw -- its object reset
+       or out of CPU, or the rules engine -- is the table's, never "the cloud library". */
+    const table = new URL(request.url).pathname.startsWith("/api/tables");
+    response = reply(500, {error: table ? "The game table had a problem, and nothing was changed. Try again in a moment."
+      : "The cloud library had a problem, and nothing was changed. Try again in a moment."});
   }
   const line = opsLine(request, response.status, failure);
   if (line) log[line.status >= 500 ? "error" : "log"](line);
   return response;
 }
 
-export default {fetch: (request, env) => serve(request, env)};
+export default {fetch: (request, env, ctx) => serve(request, env, ctx && typeof ctx.waitUntil === "function" ? {wait: (p) => ctx.waitUntil(p)} : {})};

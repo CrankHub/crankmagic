@@ -1,0 +1,55 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Spine of Ish Sah",
+    "oracleId": "02f062f5-8012-4440-ac12-49fc49822106",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [],
+    "manaCost": "{7}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "When this artifact enters, destroy target permanent.\nWhen this artifact is put into a graveyard from the battlefield, return it to its owner's hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this artifact enters, destroy target permanent.",
+      "trigger": {
+        "on": "enters"
+      },
+      "effects": [
+        {
+          "effect": "destroy",
+          "targets": {
+            "target": 0
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this artifact is put into a graveyard from the battlefield, return it to its owner's hand.",
+      "trigger": {
+        "on": "leaves",
+        "to": "graveyard"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": "that card",
+          "to": "hand"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Highspire Bell-Ringer",
+    "oracleId": "6d2d250b-cdce-4075-8724-b52ad31664fb",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Djinn",
+      "Monk"
+    ],
+    "manaCost": "{2}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 1,
+    "toughness": 4
+  },
+  "oracleText": "Flying\nThe second spell you cast each turn costs {1} less to cast.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "flying",
+      "text": "Flying"
+    },
+    {
+      "kind": "static",
+      "text": "The second spell you cast each turn costs {1} less to cast.",
+      "rule": "spells-cost-less",
+      "affects": {},
+      "amount": 1,
+      "condition": {
+        "compare": {
+          "count": {
+            "spellsCastThisTurn": "you"
+          },
+          "atLeast": 1,
+          "atMost": 1
+        }
+      }
+    }
+  ]
+}

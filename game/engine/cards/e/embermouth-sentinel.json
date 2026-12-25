@@ -1,0 +1,86 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Embermouth Sentinel",
+    "oracleId": "b5208c2c-b839-42f6-8717-ee4bbaf1385b",
+    "types": [
+      "Artifact",
+      "Creature"
+    ],
+    "subtypes": [
+      "Chimera"
+    ],
+    "manaCost": "{2}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": 2,
+    "toughness": 1
+  },
+  "oracleText": "When this creature enters, you may search your library for a basic land card, reveal it, then shuffle and put that card on top. If you control a Dragon, put that card onto the battlefield tapped instead.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may search your library for a basic land card, reveal it, then shuffle and put that card on top. If you control a Dragon, put that card onto the battlefield tapped instead.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "branch",
+          "if": {
+            "present": {
+              "what": "permanent",
+              "subtypes": [
+                "Dragon"
+              ],
+              "controller": "you"
+            }
+          },
+          "then": [
+            {
+              "effect": "chooseCard",
+              "zone": "library",
+              "selector": {
+                "types": [
+                  "Land"
+                ],
+                "supertypes": [
+                  "Basic"
+                ]
+              },
+              "reveal": true,
+              "shuffle": true,
+              "upTo": true,
+              "destinations": [
+                {
+                  "to": "battlefield",
+                  "tapped": true
+                }
+              ]
+            }
+          ],
+          "otherwise": [
+            {
+              "effect": "chooseCard",
+              "zone": "library",
+              "selector": {
+                "types": [
+                  "Land"
+                ],
+                "supertypes": [
+                  "Basic"
+                ]
+              },
+              "to": "top",
+              "reveal": true,
+              "shuffle": true,
+              "upTo": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

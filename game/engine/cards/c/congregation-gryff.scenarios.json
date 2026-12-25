@@ -1,0 +1,240 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Congregation Gryff",
+  "fixtures": {
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    },
+    "Horse": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Horse",
+        "Mount"
+      ],
+      "manaCost": "{1}{W}",
+      "colors": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Saddled by the Giant, it attacks: +2/+2 for two Mounts (itself and the Horse) -- a 3/6 lifelinker; Maya 37, Rob 43",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Congregation Gryff",
+            "Giant",
+            "Horse"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Congregation Gryff"
+              },
+              "count": 1,
+              "costs": [
+                [
+                  "Giant"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "activate": "Congregation Gryff"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Giant",
+              "is": true
+            }
+          ]
+        },
+        {
+          "attack": [
+            "Congregation Gryff"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "stack": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Congregation Gryff",
+                "power": 3,
+                "toughness": 6
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 37
+        },
+        {
+          "seat": 0,
+          "life": 43
+        }
+      ]
+    },
+    {
+      "name": "Not saddled: it attacks with no trigger -- a 1/4; Maya 39, Rob 41",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Congregation Gryff",
+            "Giant",
+            "Horse"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [
+            "Congregation Gryff"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "stack": 0
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 39
+        },
+        {
+          "seat": 0,
+          "life": 41
+        }
+      ]
+    },
+    {
+      "name": "Offered from untapped lands with an empty pool, as the table plays: cast for {1}{G}{W}",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Plains",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Congregation Gryff"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Congregation Gryff"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Congregation Gryff"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Forest",
+            "Plains",
+            "Wastes",
+            "Congregation Gryff"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Congregation Gryff",
+            "has": [
+              "Flying",
+              "Lifelink"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

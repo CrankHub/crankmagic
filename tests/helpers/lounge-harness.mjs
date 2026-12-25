@@ -54,7 +54,7 @@ export const socket = () => ({frames: [], closed: false, send(f) {this.frames.pu
  * The world: the Worker's `handle` over a map of Durable Objects, signed in as whoever a call names.
  * @param {{db?: boolean, migrations?: string[], owner?: string, aiPilot?: boolean}} options
  */
-export async function world({db = false, migrations, owner = ROB, start = Date.parse("2026-10-28T20:00:00Z"), envExtra = {}, fetch: other} = {}) {
+export async function world({db = false, migrations, owner = ROB, start = Date.parse("2026-10-28T20:00:00Z"), envExtra = {}, fetch: other, tableId} = {}) {
   const TEAM = "crankmagic-test.cloudflareaccess.com", AUD = "aud-lounge";
   const b64url = (buf) => Buffer.from(buf).toString("base64url");
   const {publicKey, privateKey} = await crypto.subtle.generateKey({name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"}, true, ["sign", "verify"]);
@@ -72,7 +72,9 @@ export async function world({db = false, migrations, owner = ROB, start = Date.p
   env.TABLES = {idFromName: (name) => name, get: (id) => {
     if (!objects.has(id)) {
       const ctx = objectCtx(); contexts.set(id, ctx);
-      const table = new GameTable(ctx, env, {cards, random, now: () => clock.t});
+      /* A suite that stands in for the network (`fetch`) stands in for the table objects' too: they ask the Access groups who
+         the owner is (cloud/access.mjs groupOf), and must never reach the real API from a suite. */
+      const table = new GameTable(ctx, env, {cards, random, now: () => clock.t, ...(other ? {fetchImpl} : {})});
       /* Node has neither WebSocketPair nor a 101: the socket is the recorded one, and the answer says it was upgraded. */
       table.socketPair = () => [{client: true}, socket()];
       table.upgraded = () => new Response(JSON.stringify({upgraded: true}), {status: 200});
@@ -84,7 +86,7 @@ export async function world({db = false, migrations, owner = ROB, start = Date.p
   const call = async (method, path, {as = ROB, body, headers = {}} = {}) => {
     const init = {method, headers: {"cf-access-jwt-assertion": await token(as), ...(body !== undefined ? {"content-type": "application/json", "x-crankmagic": "play"} : {}), ...headers}};
     if (body !== undefined) init.body = JSON.stringify(body);
-    const r = await handle(new Request(`https://crankmagic.test${path}`, init), env, {fetchImpl});
+    const r = await handle(new Request(`https://crankmagic.test${path}`, init), env, {fetchImpl, ...(tableId ? {newTableId: tableId} : {})});
     return {status: r.status, json: await r.json().catch(() => null)};
   };
   const watch = (id, as) => call("GET", `/api/tables/${id}/connect?watch=1`, {as, headers: {upgrade: "websocket", origin: "https://crankmagic.test"}});

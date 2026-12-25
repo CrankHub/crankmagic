@@ -1,0 +1,118 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Blood Fountain",
+    "oracleId": "abfa5753-8c02-4e2f-8f98-b0636907293a",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [],
+    "manaCost": "{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "When this artifact enters, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")\n{3}{B}, {T}, Sacrifice this artifact: Return up to two target creature cards from your graveyard to your hand.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this artifact enters, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Blood",
+            "types": [
+              "Artifact"
+            ],
+            "subtypes": [
+              "Blood"
+            ],
+            "colors": [],
+            "abilities": [
+              {
+                "id": "blood",
+                "kind": "activated",
+                "text": "{1}, {T}, Discard a card, Sacrifice this token: Draw a card.",
+                "cost": [
+                  {
+                    "atom": "mana",
+                    "cost": "{1}"
+                  },
+                  {
+                    "atom": "{T}"
+                  },
+                  {
+                    "atom": "discard"
+                  },
+                  {
+                    "atom": "sacrifice",
+                    "self": true
+                  }
+                ],
+                "targets": [],
+                "effects": [
+                  {
+                    "effect": "draw",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{3}{B}, {T}, Sacrifice this artifact: Return up to two target creature cards from your graveyard to your hand.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}{B}"
+        },
+        {
+          "atom": "{T}"
+        },
+        {
+          "atom": "sacrifice",
+          "self": true
+        }
+      ],
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": {
+            "target": 0
+          },
+          "to": "hand"
+        }
+      ],
+      "targets": [
+        {
+          "what": "card",
+          "zone": "graveyard",
+          "controller": "you",
+          "types": [
+            "Creature"
+          ],
+          "count": {
+            "min": 0,
+            "max": 2
+          }
+        }
+      ]
+    }
+  ]
+}

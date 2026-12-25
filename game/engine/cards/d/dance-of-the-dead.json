@@ -1,0 +1,135 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Dance of the Dead",
+    "oracleId": "15d5b198-edbe-40f3-87e2-d72f7f0c58ab",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [
+      "Aura"
+    ],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Put enchanted creature card onto the battlefield tapped under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets +1/+1 and doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {1}{B}. If the player does, untap that creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Enchant creature card in a graveyard",
+      "keyword": "enchant",
+      "target": {
+        "what": "card",
+        "zone": "graveyard",
+        "types": [
+          "Creature"
+        ]
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Put enchanted creature card onto the battlefield tapped under your control and attach this Aura to it.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "targets": "enchanted",
+          "to": "battlefield",
+          "tapped": true,
+          "controller": "you",
+          "remember": true,
+          "link": true
+        },
+        {
+          "effect": "attach",
+          "targets": "remembered",
+          "enchants": true
+        }
+      ],
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "self": true
+        }
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Aura leaves the battlefield, that creature's controller sacrifices it.",
+      "trigger": {
+        "on": "leaves",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "moveZone",
+          "linked": true,
+          "sacrifice": true
+        }
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +1/+1 and doesn't untap during its controller's untap step.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      },
+      "apply": {
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +1/+1 and doesn't untap during its controller's untap step.",
+      "rule": "doesnt-untap",
+      "affects": {
+        "what": "permanent",
+        "attachedBy": "self"
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of the upkeep of enchanted creature's controller, that player may pay {1}{B}. If the player does, untap that creature.",
+      "trigger": {
+        "on": "upkeep",
+        "yours": false
+      },
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": "that player",
+          "mana": "{1}{B}",
+          "ifPaid": true,
+          "effects": [
+            {
+              "effect": "untap",
+              "targets": "enchanted"
+            }
+          ]
+        }
+      ],
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "attachedBy": "self",
+          "controller": "that player"
+        }
+      }
+    }
+  ]
+}

@@ -12,16 +12,16 @@ S = 'crankmagic-stage.css'
 BREAKS = [
     # A deck bundled for everyone again, where nothing is shared with the player.
     ('a bundled deck when nothing is shared', T,
-     '    availableSharedDecks = C.sharingAvailable?.() && C.sharedDecks ? await C.sharedDecks() : [];',
-     '    availableSharedDecks = C.sharingAvailable?.() && C.sharedDecks ? await C.sharedDecks() : [{id: "shared:D6", name: "D6 Krenko", commander: ["Krenko, Mob Boss"], cards: []}];'),
+     '    const sharedDecks = C.sharingAvailable?.() && C.sharedDecks ? await C.sharedDecks() : [];',
+     '    const sharedDecks = C.sharingAvailable?.() && C.sharedDecks ? await C.sharedDecks() : [{id: "shared:D6", name: "D6 Krenko", commander: ["Krenko, Mob Boss"], cards: []}];'),
     # One precon of the six left out.
     ('a precon left out', T,
-     '    return latest.decks.map((p) => lists.get(p.id))',
-     '    return latest.decks.slice(1).map((p) => lists.get(p.id))'),
+     'return ordered.map((d) => {',
+     'return ordered.slice(1).map((d) => {'),
     # A precon's quantities dropped: thirty-two Plains become one.
     ('quantities dropped', T,
-     '.flatMap(([n, q]) => Array(q).fill(n))};',
-     '.map(([n]) => n)};'),
+     '!commander.includes(n)).flatMap(([n, q]) => Array(q).fill(n));',
+     '!commander.includes(n)).map(([n]) => n);'),
     # The precons never checked against the table, so never enabled.
     ('precons not checked', T,
      '      for (const [d, attr] of [...availablePrecons.map((d) => [d, "data-precon-status"]), ...availableSharedDecks',

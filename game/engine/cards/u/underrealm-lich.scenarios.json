@@ -1,0 +1,963 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Underrealm Lich",
+  "fixtures": {
+    "Card A": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Card B": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{1}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Nothing.",
+        "targets": [],
+        "effects": []
+      }
+    },
+    "Card C": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}",
+      "colors": []
+    },
+    "Card D": {
+      "types": [
+        "Enchantment"
+      ],
+      "manaCost": "{2}",
+      "colors": []
+    },
+    "Card E": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Elk"
+      ],
+      "manaCost": "{2}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Card F": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{3}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 4,
+      "toughness": 4
+    },
+    "Peek Two": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{U}",
+      "colors": [
+        "U"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Draw two cards.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "draw",
+            "count": 2
+          }
+        ]
+      }
+    },
+    "Deep Mill": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{B}",
+      "colors": [
+        "B"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Mill eighteen cards.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "mill",
+            "count": 18
+          }
+        ]
+      }
+    },
+    "Smite": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{B}",
+      "colors": [
+        "B"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Destroy target creature.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "destroy",
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "The draw step's draw replaced (CR 614.11, 504.1): Rob looks at the top three, puts the Card B into his hand and the other two into his graveyard",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "DRAW"
+          }
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Card A",
+                  "Card B",
+                  "Card C"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Card B"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Card B"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Card A",
+            "Card C"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 17
+        }
+      ]
+    },
+    {
+      "name": "Each draw of two replaced on its own (CR 121.6): Peek Two asks twice, three cards each time, and the second sees the next three",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich",
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Peek Two"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Peek Two"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Card A",
+                  "Card B",
+                  "Card C"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Card C"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Card D",
+                  "Card E",
+                  "Card F"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Card F"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Card C",
+            "Card F"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Card A",
+            "Card B",
+            "Card D",
+            "Card E",
+            "Peek Two"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 14
+        }
+      ]
+    },
+    {
+      "name": "Only Rob's draws: Maya's draw step draws her a card, and nobody is asked",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Card A"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "library",
+          "count": 19
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 20
+        }
+      ]
+    },
+    {
+      "name": "Two ways to replace the draw (CR 616.1): Rob chooses between the Lich and Life from the Loam's dredge in his graveyard -- he dredges, and nothing is looked at",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Life from the Loam"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "DRAW"
+          }
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Underrealm Lich: look at the top three cards, put one into your hand and the rest into your graveyard",
+                  "Dredge 3: mill three cards and return Life from the Loam to your hand"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Dredge 3: mill three cards and return Life from the Loam to your hand"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Life from the Loam"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Card A",
+            "Card B",
+            "Card C"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 17
+        }
+      ]
+    },
+    {
+      "name": "...or the Lich's way, then its own question",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Life from the Loam"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 3,
+            "phase": "DRAW"
+          }
+        },
+        {
+          "choose": [
+            "Underrealm Lich: look at the top three cards, put one into your hand and the rest into your graveyard"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Card A",
+                  "Card B",
+                  "Card C"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Card A"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Card A"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Life from the Loam",
+            "Card B",
+            "Card C"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "As a spell resolves, the same choice for each draw: Peek Two's first, the Lich's way over the dredge and then its question; its second, the dredge",
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich",
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Peek Two"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Life from the Loam"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Peek Two"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Underrealm Lich: look at the top three cards, put one into your hand and the rest into your graveyard"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Card A",
+                  "Card B",
+                  "Card C"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Card B"
+          ]
+        },
+        {
+          "choose": [
+            "Dredge 3: mill three cards and return Life from the Loam to your hand"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Card B",
+            "Life from the Loam"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Card A",
+            "Card C",
+            "Card D",
+            "Card E",
+            "Card F",
+            "Peek Two"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 14
+        }
+      ]
+    },
+    {
+      "name": "Fewer than three cards: the two left are looked at, one into the hand; then none -- the draw is still replaced, nothing is asked, and no draw from an empty library loses (CR 614.6, 704.5b)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich",
+            "Island",
+            "Swamp"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Peek Two",
+            "Deep Mill"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Swamp"
+        },
+        {
+          "cast": "Deep Mill"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Peek Two"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Wastes",
+                  "Wastes"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Wastes"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "zone": "library",
+              "count": 0
+            },
+            {
+              "seat": 0,
+              "zone": "hand",
+              "cards": [
+                "Wastes"
+              ]
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "library",
+          "count": 0
+        },
+        {
+          "seat": 0,
+          "life": 40
+        }
+      ]
+    },
+    {
+      "name": "Pay 4 life: indestructible until end of turn, and tapped -- Maya's Smite does not destroy it",
+      "at": {
+        "turn": 2,
+        "phase": "MAIN1"
+      },
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Swamp"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smite"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "offers": {
+                "kind": "activate",
+                "card": "Underrealm Lich"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Underrealm Lich",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "tap": "Swamp",
+          "seat": 1
+        },
+        {
+          "cast": "Smite",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Underrealm Lich"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 36
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Underrealm Lich",
+            "has": [
+              "Indestructible"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "tapped": "Underrealm Lich"
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Underrealm Lich"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Smite"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "With less than 4 life it can't be paid (CR 119.4): not offered",
+      "startingLife": 3,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "offers": {
+                "kind": "activate",
+                "card": "Underrealm Lich"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "Offered from untapped lands with an empty pool, at the flags a new match sets, then the next draw step replaced",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "library": [
+        "Card A",
+        "Card B",
+        "Card C",
+        "Card D",
+        "Card E",
+        "Card F"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Swamp",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Underrealm Lich"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "offers": {
+                "kind": "cast",
+                "card": "Underrealm Lich"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Underrealm Lich"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "DRAW"
+          }
+        },
+        {
+          "choose": [
+            "Card C"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Swamp",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Underrealm Lich"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Card C"
+          ]
+        }
+      ]
+    }
+  ]
+}

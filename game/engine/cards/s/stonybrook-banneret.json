@@ -1,0 +1,53 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Stonybrook Banneret",
+    "oracleId": "0d6202c7-b19c-429a-85c4-332024381dd7",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Merfolk",
+      "Wizard"
+    ],
+    "manaCost": "{1}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nMerfolk spells and Wizard spells you cast cost {1} less to cast.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Islandwalk",
+      "keyword": "islandwalk"
+    },
+    {
+      "kind": "static",
+      "text": "Merfolk spells and Wizard spells you cast cost {1} less to cast.",
+      "rule": "spells-cost-less",
+      "affects": {
+        "what": "spell",
+        "anyOf": [
+          {
+            "subtypes": [
+              "Merfolk"
+            ]
+          },
+          {
+            "subtypes": [
+              "Wizard"
+            ]
+          }
+        ]
+      },
+      "amount": 1
+    }
+  ]
+}

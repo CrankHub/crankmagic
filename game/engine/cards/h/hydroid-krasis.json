@@ -1,0 +1,78 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Hydroid Krasis",
+    "oracleId": "6bd872b2-5c40-4e11-9a7f-0136a51b0642",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Jellyfish",
+      "Hydra",
+      "Beast"
+    ],
+    "manaCost": "{X}{G}{U}",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": 0,
+    "toughness": 0
+  },
+  "oracleText": "When you cast this spell, you gain half X life and draw half X cards. Round down each time.\nFlying, trample\nThis creature enters with X +1/+1 counters on it.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When you cast this spell, you gain half X life and draw half X cards. Round down each time.",
+      "trigger": {
+        "on": "spell cast",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "gainLife",
+          "amount": {
+            "x": true,
+            "half": true
+          }
+        },
+        {
+          "effect": "draw",
+          "count": {
+            "x": true,
+            "half": true
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": "flying"
+    },
+    {
+      "kind": "keyword",
+      "text": "trample",
+      "keyword": "trample"
+    },
+    {
+      "kind": "replacement",
+      "text": "This creature enters with X +1/+1 counters on it.",
+      "watches": {
+        "event": "enters",
+        "who": "self"
+      },
+      "change": {
+        "entersWithCounters": {
+          "counter": "+1/+1",
+          "count": "X"
+        }
+      }
+    }
+  ]
+}

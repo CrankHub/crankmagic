@@ -14,6 +14,6 @@ BREAKS = [
  ('mana taps not restored', 'game/engine/rules/undo-play.mjs',
   'while (run) run = untapTaken(before, run, run.takes[run.takes.length - 1].objectId).run;', ''),
  ('room skips undo window', 'game/room/room.mjs',
-  '      const actions = legalActions(state, seat);',
-  '      if (playBack?.autoPass) {apply(seat, {kind: "pass"}, "cast"); continue;}\n      const actions = legalActions(state, seat);'),
+  '      const house = seats[seat].pilot === "house";',
+  '      if (playBack?.autoPass) {apply(seat, {kind: "pass"}, "cast"); continue;}\n      const house = seats[seat].pilot === "house";'),
 ]

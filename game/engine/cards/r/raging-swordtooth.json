@@ -1,0 +1,54 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Raging Swordtooth",
+    "oracleId": "626709bc-6c29-434f-9e3f-b84bb8a5c431",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Dinosaur"
+    ],
+    "manaCost": "{3}{R}{G}",
+    "colors": [
+      "G",
+      "R"
+    ],
+    "colorIdentity": [
+      "G",
+      "R"
+    ],
+    "power": 5,
+    "toughness": 5
+  },
+  "oracleText": "Trample\nWhen this creature enters, it deals 1 damage to each other creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Trample",
+      "keyword": "trample"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, it deals 1 damage to each other creature.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "damageAll",
+          "amount": 1,
+          "selector": {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ],
+            "another": true
+          }
+        }
+      ]
+    }
+  ]
+}

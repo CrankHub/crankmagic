@@ -1,0 +1,50 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Sakura-Tribe Scout",
+    "oracleId": "0c319f45-cb0f-4641-acd8-145768acb3fc",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Snake",
+      "Shaman",
+      "Scout"
+    ],
+    "manaCost": "{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "{T}: You may put a land card from your hand onto the battlefield.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{T}: You may put a land card from your hand onto the battlefield.",
+      "cost": [
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "chooseCard",
+          "zone": "hand",
+          "selector": {
+            "types": [
+              "Land"
+            ]
+          },
+          "to": "battlefield",
+          "upTo": true
+        }
+      ]
+    }
+  ]
+}

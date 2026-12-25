@@ -1,0 +1,120 @@
+{
+  "schema": "library-load-lane@1",
+  "lane": "RW-2",
+  "theme": "costs, timing & activation",
+  "label": "Rules wave RW (2026-12-04), RW-2: costs, timing & activation",
+  "source": {
+    "handoff": "crankmagic-engine-card-load-handoff-2026-11-28.md",
+    "engine": "CrankHub/crankmagic main ade3379c",
+    "tiers": [
+      "T3",
+      "T4"
+    ],
+    "parent": "Rules wave RW (Linear)"
+  },
+  "owns": [
+    "rules/actions.mjs (costs, timing, activation limits)",
+    "cards/index.mjs"
+  ],
+  "cards": [
+    {
+      "name": "Bruenor Battlehammer",
+      "tier": "T3",
+      "band": "A",
+      "theme": "combat",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Each creature you control gets +2/+0 for each Equipment attached to it.",
+        "You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn."
+      ],
+      "rules": [
+        "ROB-600"
+      ],
+      "stoppedIn": "W2-S10"
+    },
+    {
+      "name": "Forge Anew",
+      "tier": "T3",
+      "band": "B",
+      "theme": "graveyard",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "When this enchantment enters, return target Equipment card from your graveyard to the battlefield.",
+        "During your turn, you may activate equip abilities any time you could cast an instant.",
+        "You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns."
+      ],
+      "rules": [
+        "ROB-600",
+        "ROB-601"
+      ],
+      "stoppedIn": "W2-S07"
+    },
+    {
+      "name": "Rocket Launcher",
+      "tier": "T3",
+      "band": "B",
+      "theme": "spells",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "{2}: This artifact deals 1 damage to any target.",
+        "Destroy this artifact at the beginning of the next end step.",
+        "Activate only if you've controlled this artifact continuously since the beginning of your most recent turn."
+      ],
+      "rules": [
+        "ROB-607"
+      ],
+      "stoppedIn": "W2-S08"
+    },
+    {
+      "name": "Skirge Familiar",
+      "tier": "T3",
+      "band": "A",
+      "theme": "mana",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Discard a card: Add {B}."
+      ],
+      "rules": [
+        "ROB-611"
+      ],
+      "stoppedIn": "W2-S10"
+    },
+    {
+      "name": "Urza's Ruinous Blast",
+      "tier": "T3",
+      "band": "A",
+      "theme": "spells",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)",
+        "Exile all nonland permanents that aren't legendary."
+      ],
+      "rules": [
+        "ROB-608"
+      ],
+      "stoppedIn": "W2-S09"
+    },
+    {
+      "name": "We Say Thee Nay!",
+      "tier": "T3",
+      "band": "B",
+      "theme": "stack",
+      "compiler": "unknown",
+      "mechanics": [],
+      "gaps": [
+        "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)",
+        "Counter that spell unless its controller pays {4} instead if this spell was cast using teamwork."
+      ],
+      "rules": [
+        "ROB-593"
+      ],
+      "stoppedIn": "W2-S05"
+    }
+  ],
+  "review": []
+}

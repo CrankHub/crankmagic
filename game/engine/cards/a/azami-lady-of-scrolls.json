@@ -1,0 +1,50 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Azami, Lady of Scrolls",
+    "oracleId": "0f8b97fe-3e5e-47c2-9a9d-7f77482aa159",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{2}{U}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 0,
+    "toughness": 2
+  },
+  "oracleText": "Tap an untapped Wizard you control: Draw a card.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Tap an untapped Wizard you control: Draw a card.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "selector": {
+            "subtypes": [
+              "Wizard"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "draw",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

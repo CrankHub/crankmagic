@@ -18,7 +18,7 @@
     15. A tall Actions module around a short list shows no scrollbar of either kind.
     16. The ribbon's life stands on the player name's baseline, and the step now under way keeps the line of the other steps.
     18. The Turn row has a fold arrow that hides and shows the life box under it; priority is a blue dot at the right of the holder's life.
-    19. A history line is read in full by scrolling sideways, never cut with an ellipsis.
+    19. A history line is read in full, never cut with an ellipsis: since Rob's History box (2026-12-23) it wraps inside the box.
     20. The piles at a mat's right (Commander, Exile, Library, Graveyard) stay put when the divider moves, none cut off, the mat with almost no margin; the hand's center card is the window's center (the drawers lie over it and move nothing).
     17. Alt + the left button dragged up over the battlefield grows the cards, down over the lands shrinks them (Camera's Cards follows); nothing is sent. */
 import assert from "node:assert/strict";
@@ -69,7 +69,9 @@ const m=await page.evaluate(()=>{
     seatCards,tabs,ctl,
     corners:qa(".cm-stage-corner").map(c=>({w:R(c).w,h:R(c).h,bg:cs(c,"backgroundColor"),shadow:cs(c,"boxShadow"),border:cs(c,"borderTopWidth"),cursor:cs(c,"cursor"),opacity:cs(c,"opacity")})),
     railOx:cs(rail,"overflowX"),sideOx:cs(side,"overflowX"),railXover:rail.scrollWidth>rail.clientWidth,sideXover:side.scrollWidth>side.clientWidth,
-    decision:dec&&{ox:cs(dec,"overflowX"),fits:dec.scrollHeight<=dec.clientHeight+1,h:dec.clientHeight},
+    /* The decision is the body of the Actions module since r4 (113c4283): the box that could show a bar is the module's body. */
+    decision:dec&&(body=>({ox:cs(dec,"overflowX"),fits:dec.scrollHeight<=dec.clientHeight+1,h:dec.clientHeight,module:!!body,
+      bodyFits:!!body&&body.scrollHeight<=body.clientHeight+1,wide:dec.scrollWidth>dec.clientWidth+1||(!!body&&body.scrollWidth>body.clientWidth+1)}))(dec.closest(".cm-module-body")),
     heading:q('.cm-stage-rail .cm-stage-module[data-module="actions"]>header h3')?.textContent.replace(/[▾▸▴◂]/g,"").trim(),
     actions:qa(".cm-stage-actions .v-button").map(b=>({h:R(b).h,fs:parseFloat(cs(b,"fontSize"))}))
   };
@@ -112,7 +114,7 @@ for(const t of m.tabs){
 /* 7. */
 eq([m.railOx,m.sideOx],["hidden","hidden"],"neither drawer scrolls sideways");
 eq([m.railXover,m.sideXover],[false,false],"and neither has anything wider than itself");
-ok(m.decision&&m.decision.ox==="hidden"&&m.decision.fits,"the Actions body has no vertical bar while its content fits");
+ok(m.decision&&m.decision.module&&m.decision.fits&&m.decision.bodyFits&&!m.decision.wide,`the Actions body has no vertical bar while its content fits, and nothing in it runs wider than it (${JSON.stringify(m.decision)})`);
 eq(m.heading,"Actions","the first section is called Actions");
 /* 9. */
 ok(m.actions.length>=1&&m.actions.every(b=>b.h<=43&&b.fs>=15),`the action buttons are 42px high with 15px type (${m.actions.map(b=>Math.round(b.h)+"/"+b.fs).join(", ")})`);
@@ -121,7 +123,8 @@ const rb=await page.evaluate(()=>{const R=e=>{const r=e.getBoundingClientRect();
   return {row:row&&R(row),turnb:R(turn),tog:tog&&R(tog),ribbon:top.textContent,ribbonPriority:top.querySelectorAll(".cm-stage-priority,.cm-board-turn").length,caption:cap.textContent,arrow:top.querySelectorAll("[data-action=board-actions-open]").length,life:R(life),pr:pr&&R(pr)};});
 ok(!/Turn \d+/i.test(rb.ribbon)&&!/Priority/.test(rb.ribbon)&&rb.ribbonPriority===0,"the ribbon says neither the turn nor the priority");
 ok(/TURN \d+/.test(rb.caption)&&!/Priority/.test(rb.caption),"the top-left caption has the turn and no priority text");
-ok(rb.pr&&rb.row&&rb.row.r-rb.pr.r<14&&rb.pr.t>=rb.life.t&&rb.pr.b<=rb.life.b,"a blue dot at the right of the priority holder's life row says where priority sits");
+/* No dot to see (Rob, 2026-12-23: "remove the blue dot ... next to my name in the scorecard"); the row still says it to a screen reader. */
+ok(rb.pr&&rb.row&&rb.pr.r-rb.pr.l<=1&&rb.pr.b-rb.pr.t<=1,"the priority holder's life row says where priority sits, with no blue dot to see");
 ok(rb.tog&&rb.life.t>=rb.turnb.b-1&&rb.tog.l>=rb.turnb.r-1&&Math.abs(rb.tog.t+rb.tog.b-rb.turnb.t-rb.turnb.b)<8,"the life box sits under the Turn row and its fold arrow is beside Turn");
 eq(rb.arrow,0,"the open-drawer arrow is not drawn while the drawer is open");
 /* 12. */
@@ -140,7 +143,12 @@ const piles=()=>page.evaluate(()=>{const mat=document.querySelector(".cm-stage-f
 const pilesBefore=await piles();
 const before=await page.evaluate(()=>({front:getComputedStyle(document.querySelector(".cm-stage-front")).transform,field:document.querySelector(".cm-stage-front .cm-mat-grid").style.getPropertyValue("--field-px")}));
 const gb=await grip.boundingBox();
+/* ROB-682: on a landscape your side runs down under your hand, and the hand lies over the divider and most of the lands. A person lowers the hand with its tab to reach what is under
+   it, as a drawer is shut (tests/board-r4-input.mjs); so does a press here that would land on the hand, and it raises the hand again afterward. In a room nothing is lowered. */
+const clearOfHand=async(x,y)=>{const under=await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.cm-stage-hand'),[x,y]),tab=async()=>{if(under){await page.locator('.cm-stage-hand-label').click();await page.waitForTimeout(250);}};await tab();return tab;};
+const raiseHand=await clearOfHand(gb.x+gb.width/2,gb.y+gb.height/2);
 await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2);await page.mouse.down();await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2-26,{steps:8});await page.mouse.up();await page.waitForTimeout(250);
+await raiseHand();
 const after=await page.evaluate(()=>({front:getComputedStyle(document.querySelector(".cm-stage-front")).transform,field:document.querySelector(".cm-stage-front .cm-mat-grid").style.getPropertyValue("--field-px")}));
 ok(before.field!==after.field,`dragging the divider resizes the land and battlefield (${before.field} to ${after.field})`);
 eq(after.front,before.front,"and the table does not move with it");
@@ -169,7 +177,7 @@ await page.locator("[data-action=board-camera]").click();await page.waitForTimeo
 const c0=Number(await page.locator("[data-stage-camera=cards]").inputValue());
 await page.locator("[data-action=board-camera]").click();
 const field=await page.locator(".cm-stage-front .cm-board-field").first().boundingBox();
-const altDrag=async(box,dy,at=.5)=>{const x=box.x+box.width*.6,y=box.y+box.height*at;await page.keyboard.down("Alt");await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+dy,{steps:8});await page.mouse.up();await page.keyboard.up("Alt");await page.waitForTimeout(250);};
+const altDrag=async(box,dy,at=.5)=>{const x=box.x+box.width*.6,y=box.y+box.height*at,raise=await clearOfHand(x,y);await page.keyboard.down("Alt");await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+dy,{steps:8});await page.mouse.up();await page.keyboard.up("Alt");await page.waitForTimeout(250);await raise();};
 const cardsValue=async()=>{await page.locator("[data-action=board-camera]").click();await page.waitForTimeout(150);const v=Number(await page.locator("[data-stage-camera=cards]").inputValue());await page.locator("[data-action=board-camera]").click();return v;};
 await altDrag(field,-80);const c1=await cardsValue();
 ok(c1>c0,`Alt + drag up on the battlefield grows the cards (${c0} to ${c1})`);
@@ -183,8 +191,8 @@ eq(await page.locator(".cm-stage-caption .cm-board-turn").count(),1,"Turn stays 
 await page.locator("[data-action=board-life-toggle]").click();
 ok(await page.locator(".cm-stage-caption .cm-stage-life-list").count()===1,"the fold arrow brings the life box back");
 /* 19. */
-const hist=await page.evaluate(()=>{const ol=document.querySelector(".cm-board-band ol");if(!ol)return null;const li=ol.querySelector("li span:first-child");li.textContent="A very long line of the game's history that must be read in full by scrolling sideways, never cut off with dots "+li.textContent;const cs=getComputedStyle(li);return {scroll:ol.scrollWidth>ol.clientWidth+20,ellipsis:cs.textOverflow==="ellipsis",xauto:["auto","scroll"].includes(getComputedStyle(ol).overflowX)};});
-ok(hist&&hist.scroll&&!hist.ellipsis&&hist.xauto,"a long history line scrolls sideways and is not cut with an ellipsis");
+const hist=await page.evaluate(()=>{const ol=document.querySelector(".cm-board-band ol");if(!ol)return null;const li=ol.querySelector("li span:first-child"),h0=li.getBoundingClientRect().height;li.textContent="A very long line of the game's history that must be read in full, wrapping inside the box, never cut off with dots "+li.textContent;const cs=getComputedStyle(li),o=ol.getBoundingClientRect(),r=li.getBoundingClientRect();return {wraps:r.height>h0*1.5,inside:r.left>=o.left-1&&r.right<=o.right+1&&ol.scrollWidth<=ol.clientWidth+1,ellipsis:cs.textOverflow==="ellipsis",clipped:li.scrollWidth>li.clientWidth+1};});
+ok(hist&&hist.wraps&&hist.inside&&!hist.ellipsis&&!hist.clipped,`a long history line wraps inside the box and is not cut with an ellipsis (${JSON.stringify(hist)})`);
 /* 8. */
 await page.evaluate(()=>document.querySelector('[data-action="send-feedback"]').click());
 await page.waitForTimeout(700);

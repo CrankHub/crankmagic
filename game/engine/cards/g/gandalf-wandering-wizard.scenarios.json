@@ -58,6 +58,110 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Ward {3}: Maya's 5-damage Blast at Gandalf, the {3} unpaid -- countered, and he stays",
+      "at": {
+        "turn": 2,
+        "phase": "MAIN1"
+      },
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Gandalf, Wandering Wizard"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Smoke Blast"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Mountain",
+          "seat": 1
+        },
+        {
+          "cast": "Smoke Blast",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Gandalf, Wandering Wizard",
+              "seat": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Don't pay"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Gandalf, Wandering Wizard"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Smoke Blast"
+          ]
+        },
+        {
+          "stack": 0
+        }
+      ]
     }
-  ]
+  ],
+  "fixtures": {
+    "Smoke Blast": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{R}",
+      "colors": [
+        "R"
+      ],
+      "spell": {
+        "id": "s",
+        "text": "Smoke Blast deals 5 damage to target creature.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "dealDamage",
+            "amount": 5,
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    }
+  }
 }

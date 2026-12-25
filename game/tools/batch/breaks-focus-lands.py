@@ -11,8 +11,8 @@ SUITES = ['tests/uat/play-journeys.mjs']
 C = 'crankmagic.css'
 BREAKS = [
     ('Focus lands padded as before', C,
-     '.cm-mat:is([data-fit="table"],[data-fit="focus"]):not(.is-bare) .cm-board-lands{padding-top:1px}',
-     '.cm-mat[data-fit="table"]:not(.is-bare) .cm-board-lands{padding-top:1px}'),
+     '.cm-mat[data-fit="focus"]:not(.is-bare) .cm-board-lands{padding-top:1px}',
+     '.cm-mat[data-fit="none"]:not(.is-bare) .cm-board-lands{padding-top:1px}'),   # ROB-673: the rule was Table's and Focus's; Table went, so the break takes it from Focus by naming no fit
     ('Focus rows no deeper than the table', C,
      '.cm-mat[data-fit="focus"]:not(.is-bare) .cm-mat-grid{--pile-row:calc(var(--bc) * 7 / 5 + 1.3em + 6px)}',
      '.cm-mat[data-fit="focus"]:not(.is-bare) .cm-mat-grid{--pile-row:calc(var(--bc) * 7 / 5 + 1.3em + 2px)}'),

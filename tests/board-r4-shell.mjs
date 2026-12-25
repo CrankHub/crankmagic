@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
  * r4 D1: decisions stay usable when a drawer folds, HUD sizing is a device preference,
  * and the table's destructive actions require confirmation. The room view is a fixture;
- * this suite proves rendering and requests, not engine legality. Table, Focus and 3D are one HUD (header, turn box, action pop-up,
+ * this suite proves rendering and requests, not engine legality. Focus and 3D are one HUD (header, turn box, action pop-up,
  * drawers); Focus's other seats are the rear tiles behind the seat looked at.
  */
 import assert from "node:assert/strict";
@@ -90,7 +90,7 @@ async function wholeRowsEachSeat(page,label) {
 }
 
 try {
-  for (const [mode,width,skin] of [["table",1440,"sapphire-obsidian"],["focus",1440,"sapphire-obsidian-light"],["full",1440,"bronze-basalt"],["focus",390,"sapphire-obsidian"]]) {
+  for (const [mode,width,skin] of [["focus",1440,"sapphire-obsidian"],["focus",1440,"sapphire-obsidian-light"],["full",1440,"bronze-basalt"],["focus",390,"sapphire-obsidian"]]) {
     if(process.env.SHELL_CASE&&process.env.SHELL_CASE!==mode)continue;
     const {page,context,errors} = await open(mode,width,skin);
     if (shotRoot) await page.screenshot({path:path.join(shotRoot,`r4-shell-${mode}-${width}-100.png`)});
@@ -112,9 +112,17 @@ try {
     await wholeRows(page,`${mode}/${width}/100`);
     const life = await page.locator("#cm-board .cm-seat-header .cm-vitals>b").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     ok(life >= 28, `${mode}/${width}: life is readable (${life}px)`);
-    await page.locator('[data-action="board-stage-rail"]').click();
-    eq(await page.locator('[data-action="board-stage-rail"]').getAttribute("aria-expanded"),"false", `${mode}: folding is announced`);
-    ok(await page.locator("#cm-decision-slot #cm-board-decision").isVisible(), `${mode}/${width}: folded decision is still actionable`);
+    /* A phone starts with the drawer shut, so it does not cover the board (the stabilization plan of 2026-11-19, G6); a desktop
+       starts with it open, and folding it is announced. */
+    if (width < 500) eq(await page.locator('[data-action="board-stage-rail"]').getAttribute("aria-expanded"),"false", `${mode}/${width}: the drawer starts shut on a phone`);
+    else {
+      await page.locator('[data-action="board-stage-rail"]').click();
+      eq(await page.locator('[data-action="board-stage-rail"]').getAttribute("aria-expanded"),"false", `${mode}: folding is announced`);
+    }
+    /* Changed on purpose (the stabilization plan of 2026-11-19, G1): folded, the optional offer does not float over the board;
+       the top bar's pass is how the player acts. */
+    eq(await page.locator("#cm-decision-slot #cm-board-decision").count(),0, `${mode}/${width}: the folded priority offer does not float over the board`);
+    ok(await page.locator('[data-action="board-pass"]:not([disabled])').first().isVisible(), `${mode}/${width}: and the pass still acts`);
     eq(await page.locator("#cm-actions-drawer #cm-board-decision").count(),0, `${mode}: the decision is not duplicated`);
     await page.locator('[data-action="board-camera"]').click();
     const slider = page.locator(".cm-stage-camera [data-play-hud]");
@@ -133,15 +141,16 @@ try {
     /* the global check below also covers each rear tile's own preview (.cm-stage-mini), so a card a tile draws must be reachable in place, at 200% as at 100% */
     if(mode==='focus'&&width>=500)await wholeRowsEachSeat(page,`${mode}/${width}/200`);
     await wholeRows(page,`${mode}/${width}/200`);
-    const overlaps = await page.locator('.cm-board-field').evaluateAll(fields => fields.flatMap(field => {const label=field.querySelector(':scope>.cm-mat-label');if(!label || !label.getClientRects().length)return [];const r=label.getBoundingClientRect();return [...field.querySelectorAll('.cm-board-group>h3')].filter(h=>{const b=h.getBoundingClientRect();return r.left<b.right && r.right>b.left && r.top<b.bottom && r.bottom>b.top;}).map(h=>h.textContent);}));
-    eq(overlaps,[],`${mode}/${width}: zone captions do not overlap group headings at 200%`);
-    const lastChoice = page.locator('#cm-decision-slot button:not([disabled])').last();
+    /* A zone's name and its rows' headings are said, not shown (ROB-674): none is left on a mat to overlap another, and tests/board-short-cards.mjs holds that none is seen. */
+    const overlaps = await page.evaluate(() => [...document.querySelectorAll('#cm-board .cm-mat .cm-mat-label,#cm-board .cm-mat .cm-board-group>h3')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()));
+    eq(overlaps,[],`${mode}/${width}: no zone caption or group heading stands on a mat at 200%`);
+    const lastChoice = page.locator('[data-action="board-pass"]:not([disabled])').first();
     await lastChoice.scrollIntoViewIfNeeded();
     const lastBox = await lastChoice.boundingBox();
     ok(lastBox && lastBox.y >= 0 && lastBox.y + lastBox.height <= (width < 500 ? 792 : 900) + 1, `${mode}/${width}: last decision control remains reachable at 200%`);
     if (shotRoot) await page.screenshot({path:path.join(shotRoot,`r4-shell-${mode}-${width}-200.png`)});
     if(width < 500) {
-      const lands=page.locator('.cm-phone-battlefield .cm-board-lands>.cm-mat-label'); await lands.scrollIntoViewIfNeeded();
+      const lands=page.locator('.cm-phone-battlefield .cm-board-lands'); await lands.scrollIntoViewIfNeeded();   /* the zone itself: its name is said, not shown (ROB-674) */
       const landBox=await lands.boundingBox(), viewport=await page.locator('.cm-phone-battlefield').boundingBox();
       ok(landBox.y >= viewport.y-1 && landBox.y+landBox.height <= viewport.y+viewport.height+1,'phone: Lands is scroll-reachable at 200%');
       if(shotRoot) await page.screenshot({path:path.join(shotRoot,'r4-shell-phone-lands-200.png')});

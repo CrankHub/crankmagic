@@ -30,8 +30,17 @@
  * A COMMANDER'S CLASS, 0 to 1, from the strategies the catalog classifies it into (data/commander-strategies.json): the loops
  * and extra turns highest, the engines in the middle, the tribal and stat payoffs lowest; the most popular get a little more.
  * Only a class of 0.35 or more is kept; the rest read 0.
+ *
+ * A PLANESWALKER'S SHAPE (ROB-687), from the engine's own record of its loyalty abilities: the loyalty it enters with, the most a
+ * plus ability adds, the cost of its ultimate, and the ultimate's class. The ULTIMATE is its costliest minus, when that costs more
+ * than the loyalty it enters with: one it can use the turn it lands is an ability, not an ultimate. The class, by what it does:
+ *   0 none          no ultimate, or one that only answers a single target
+ *   1 strong        an emblem, a wipe, an army: the game turns on it, and may be turned back
+ *   2 game-ending   a win or a loss, extra turns, free spells, a library or a hand taken, everything of the opponents' taken or gone
+ * And what hurries every planeswalker its controller has: a permanent that doubles loyalty counters (D), or proliferates (P).
  */
 import {readFileSync, writeFileSync} from "node:fs";
+import {pathToFileURL} from "node:url";
 import {DEFINITIONS} from "../game/engine/cards/definitions.mjs";
 
 const ROOT = new URL("../", import.meta.url);
@@ -47,11 +56,68 @@ const STRATEGY = {"untap-loop": 1, "extra-turns": 1, "copy-loop": 0.9, "blink-lo
 const KEEP_CLASS = 0.35, POPULAR = 300, POPULAR_BONUS = 0.1;
 const ORDER = ["D", "W", "T", "U", "R", "C", "L", "X", "B", "G", "S", "A", "K", "P"];
 
+/* Every effect an ability holds, at any depth: a branch's, a repeat's, and those of the abilities an emblem gives. */
+function effectsWithin(node, found = []) {
+  if (Array.isArray(node)) node.forEach((x) => effectsWithin(x, found));
+  else if (node && typeof node === "object") {
+    if (typeof node.effect === "string") found.push(node);
+    for (const v of Object.values(node)) if (v && typeof v === "object") effectsWithin(v, found);
+  }
+  return found;
+}
+/* Static rules an emblem gives that win games: spells for nothing, every permanent untapped in every turn. */
+const ENDING_RULES = new Set(["cast-without-paying", "untap-during-others"]);
+const SINGLE = new Set(["destroy", "moveZone", "dealDamage", "tap", "gainLife", "pump", "putCounter", "exchangeControl", "gainControl"]);
+/** An ultimate's class (the header): 0 none, 1 strong, 2 game-ending. */
+export function ultimateClass(ability) {
+  const all = effectsWithin(ability.effects), emblem = all.some((e) => e.effect === "emblem");
+  const at = (e) => e.targets !== undefined || e.who?.target !== undefined;
+  const ending = all.some((e) => e.effect === "winGame" || e.effect === "loseGame" || e.effect === "addTurn"
+    || (e.effect === "poison" && e.who !== "you") || (e.effect === "loseLife" && e.amount?.lifeTotal !== undefined)
+    || (e.effect === "moveZoneAll" && ["library", "hand"].includes(e.selector?.zone) && e.selector?.controller?.target !== undefined)
+    || (["sacrifice", "sacrificeAll"].includes(e.effect) && e.who === "opponent")
+    || (e.effect === "emblem" && (e.abilities ?? []).some((a) => ENDING_RULES.has(a.rule)))
+    /* An emblem that takes or exiles permanents, turn after turn. */
+    || (e.effect === "emblem" && effectsWithin((e.abilities ?? []).map((a) => a.effects ?? [])).some((x) => x.effect === "gainControl" || (x.effect === "moveZone" && x.to === "exile"))));
+  if (ending) return 2;
+  if (emblem) return 1;
+  const many = (ability.targets ?? []).some((t) => (t.count?.max ?? t.count ?? 1) > 1);
+  return all.length && !many && all.every((e) => SINGLE.has(e.effect) && (at(e) || e.effect === "gainLife")) ? 0 : 1;
+}
+/** A planeswalker's shape: [loyalty it enters with, the most a plus adds, its ultimate's cost, its class]; cost and class 0 with no ultimate. */
+export function walkerShape(def) {
+  const start = Number.isFinite(def.loyalty) ? def.loyalty : 0;
+  const loyal = (def.abilities ?? []).filter((a) => typeof a.loyalty === "number");
+  const plus = loyal.reduce((n, a) => Math.max(n, a.loyalty), 0);
+  const last = loyal.filter((a) => -a.loyalty > start).sort((a, b) => a.loyalty - b.loyalty)[0];
+  const cls = last ? ultimateClass(last) : 0;
+  return cls ? [start, plus, -last.loyalty, cls] : [start, plus, 0, 0];
+}
+/* The least X at which a wipe with {X} in its cost wipes: what its own condition says ("If X is 5 or more, destroy all other
+   creatures"), or DAMAGE_WIPES for one that deals X damage to everything. Null for a wipe with no X. */
+const DAMAGE_WIPES = 4;
+function wipeAt(def) {
+  if (!/\{X\}/.test(def.manaCost ?? "")) return null;
+  const all = effectsWithin([def.spell?.effects ?? [], ...(def.abilities ?? []).map((a) => a.effects ?? [])]);
+  const said = all.filter((e) => /All$/.test(e.effect)).map((e) => e.condition?.compare).filter((c) => c?.count === "X" && Number.isInteger(c.atLeast)).map((c) => c.atLeast);
+  return said.length && !all.some((e) => e.effect === "damageAll" && e.amount === "X") ? Math.min(...said) : DAMAGE_WIPES;
+}
+/* What a permanent does for its controller's loyalty: D adds to the counters a plus ability puts on (a cost, so Doubling Season, which reads
+   effects alone, does not: what it doubled as the planeswalker entered is already in its loyalty), P proliferates. */
+function loyaltyHelp(def) {
+  const abilities = def.abilities ?? [];
+  const doubles = abilities.some((a) => a.kind === "static" && a.rule === "more-counters" && a.byEffect !== true && (a.counter === undefined || a.counter === "loyalty")
+    && a.affects?.what !== "player" && (a.affects?.anyOf ?? [a.affects ?? {}]).some((x) => x.types === undefined || x.types.includes("Planeswalker")));
+  const spreads = abilities.some((a) => (a.kind === "triggered" || a.kind === "activated") && a.loyalty === undefined && effectsWithin(a.effects).some((e) => e.effect === "proliferate"));
+  return `${doubles ? "D" : ""}${spreads ? "P" : ""}`;
+}
+
 export function build() {
   const graph = read("data/graph.json"), strategies = read("data/commander-strategies.json");
   const salty = new Set(read("data/ai-players/salty-cards.json").cards.map(fold));
   const byName = new Map();
   for (const c of graph.cards) byName.set(fold(c.name), c);
+  const walkers = {}, helpers = {}, wipesAt = {};
   const cards = {}, missingSalty = [...salty].filter((n) => !DEFINITIONS[n]);
   /* The structural half: what the engine's own ability records say a permanent does, whatever the corpus classified. */
   const effectsOf = (def) => (def.abilities ?? []).filter((a) => a.kind === "triggered" || a.kind === "activated").flatMap((a) => (a.effects ?? []).map((e) => e.effect));
@@ -62,6 +128,8 @@ export function build() {
     const eff = effectsOf(def);
     const live = (g?.triggers?.length ?? 0) > 0 || eff.length > 0;
     const f = new Set();
+    if ((def.types ?? []).includes("Planeswalker")) walkers[key] = walkerShape(def);
+    if (permanent && loyaltyHelp(def)) helpers[key] = loyaltyHelp(def);
     if (permanent && multiplies.length) f.add("D");
     if (permanent && (roles.has("draw") && live || eff.includes("draw"))) f.add("W");
     if (permanent && ((g?.produces ?? []).includes("token") || eff.includes("createToken")) && live) f.add("T");
@@ -74,7 +142,7 @@ export function build() {
     if (g?.gameChanger) f.add("G");
     if (f.has("G") || f.has("X") || salty.has(key)) f.add("S");
     if (roles.has("removal")) f.add("A");
-    if (roles.has("wipe")) f.add("K");
+    if (roles.has("wipe")) {f.add("K"); const x = wipeAt(def); if (x !== null) wipesAt[key] = x;}
     if (roles.has("ramp")) f.add("P");
     if (f.size) cards[key] = ORDER.filter((l) => f.has(l)).join("");
     void triggers;
@@ -87,7 +155,7 @@ export function build() {
     const cls = Math.min(1, base + (base > 0 && Number.isFinite(rank) && rank > 0 && rank <= POPULAR ? POPULAR_BONUS : 0));
     if (cls >= KEEP_CLASS) commanders[fold(c.name)] = Math.round(cls * 100) / 100;
   }
-  return {cards, commanders, missingSalty, from: {graph: graph.generatedAt, strategies: strategies.generatedAt}};
+  return {cards, commanders, walkers, helpers, wipesAt, missingSalty, from: {graph: graph.generatedAt, strategies: strategies.generatedAt}};
 }
 
 export function moduleText(b = build()) {
@@ -105,10 +173,29 @@ ${rows(b.cards)}
 export const COMMANDER_CLASS = Object.freeze({
 ${rows(b.commanders)}
 });
+
+/* A planeswalker's [loyalty it enters with, largest plus, ultimate's cost, ultimate's class: 0 none, 1 strong, 2 game-ending]. */
+export const WALKERS = Object.freeze({
+${rows(b.walkers)}
+});
+
+/* What hurries its controller's planeswalkers: D doubles loyalty counters, P proliferates. */
+export const LOYALTY_HELP = Object.freeze({
+${rows(b.helpers)}
+});
+
+/* A wipe with {X} in its cost: the least X at which it wipes. */
+export const WIPE_AT = Object.freeze({
+${rows(b.wipesAt)}
+});
 `;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+/* Run as a command: compared as paths-turned-URLs, not as "file://" + the argument. On Windows the module's URL is
+   file:///C:/... and the argument is C:\..., so the old comparison never matched, the tool did nothing (its --check
+   printed nothing and exited 0, and a refresh's pilot-roles step and its proof passed without writing or checking
+   roles-data.mjs): found by tests/pilot-roles.mjs on the 2026-11-24 refresh (ROB-548). */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const b = build(), text = moduleText(b);
   if (b.missingSalty.length) console.log(`note: ${b.missingSalty.length} names in salty-cards.json are not engine cards yet and are unused: ${b.missingSalty.slice(0, 8).join("; ")}${b.missingSalty.length > 8 ? " ..." : ""}`);
   if (process.argv.includes("--check")) {
@@ -118,6 +205,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log("roles-data.mjs matches its sources");
   } else {
     writeFileSync(OUT, text);
-    console.log(`wrote game/engine/pilots/roles-data.mjs: ${Object.keys(b.cards).length} cards, ${Object.keys(b.commanders).length} commanders, ${(text.length / 1024).toFixed(0)} KB`);
+    console.log(`wrote game/engine/pilots/roles-data.mjs: ${Object.keys(b.cards).length} cards, ${Object.keys(b.commanders).length} commanders, ${Object.keys(b.walkers).length} planeswalkers, ${(text.length / 1024).toFixed(0)} KB`);
   }
 }

@@ -20,6 +20,10 @@
  *                             refused with nothing changed, {type:"refused", status, error, view} to the sender alone
  *   ws   {type:"view"}        the sender's view again; with `after` (an event id), the events since it, or `eventsReset`
  *   ws   {type:"yield", on}   Yield turn on, or Stop yielding -> every seat's view; refused as `prefer` is
+ *   ws   {type:"cancel", choiceId}  the seat's pending question canceled (room.mjs, cancel) -> every seat's view; refused
+ *                             (422, what to do instead; 409, no longer open) with the sender's view, `of: "cancel"`
+ *   ws   {type:"step-back", choiceId}  the seat's own Next step taken back (room.mjs, stepBack) -> every seat's view;
+ *                             refused as cancel is, `of: "step-back"`
  *   ws   {type:"check", choiceId, indices}  a draft checked, nothing changed -> {type:"checked", ok, open, reasons}
  *                             to the sender alone
  */
@@ -58,6 +62,24 @@ export function objectStorage(storage) {
 }
 
 const JSON_HEADERS = {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"};
+
+/* THE LAG STAMPS (Linear ROB-617, under ROB-228 "instrument the lag"). Every reply to a socket message and every view the
+ * object broadcasts carries `t: {held, colo, cold, by}`:
+ *   held  ms from the event that woke the object (a socket message, the alarm, an HTTP request) to this frame;
+ *   colo  where the object runs (the data center's code), null until it is known, once per construction;
+ *   cold  true for the first event after the object was constructed (a new table, or woken from hibernation);
+ *   by    "message", "alarm" or "fetch": which event the frame answers.
+ * A {type: "ping", id} frame is answered at once, before the room is opened, with {type: "pong", id, t}: the idle round trip.
+ * What `held` cannot see: on Cloudflare, performance.now() and Date.now() advance only after I/O, so a CPU-only stretch
+ * reads 0 ms (developers.cloudflare.com/workers/runtime-apis/performance). `held` is the object's I/O (storage, the
+ * model's fetch) and waits; the engine's CPU is Workers Observability's per-invocation cpuTime (ROB-620). In Node it is wall
+ * time. A board reads neither field nor frame (crankmagic-board.js, receive), so both are additive. */
+const ON_WORKERS = globalThis.navigator?.userAgent === "Cloudflare-Workers";
+async function workersColo() {
+  const text = await (await fetch("https://www.cloudflare.com/cdn-cgi/trace")).text();
+  return /^colo=([A-Z0-9]+)$/m.exec(text)?.[1] || "unknown";
+}
+const pingId = (id) => ((typeof id === "string" && id.length <= 64) || Number.isFinite(id) ? id : null);
 const reply = (status, value) => new Response(JSON.stringify(value), {status, headers: JSON_HEADERS});
 const MAX_FRAME = 16 * 1024;
 const MATCH_KEY = "room-match";
@@ -68,8 +90,31 @@ const MATCH_KEY = "room-match";
    house pilot could pay from a pool more than one way (X8b, 2026-10-06), seed 4 became a 75-turn game whose late board
    (The Scarab God, Teysa Karlov, a dozen attackers) costs 300-900 ms a step, and its longest slice took 9.0 s at 250 and
    6.7 s at 100 -- about 17 s on the slowest machine measured, which runs these games about 2.6 times slower
-   (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner. */
-export const SLICE_STEPS = 100;
+   (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner.
+   100 until 2026-12-24, 50 since (ROB-692): the players see nothing until a slice is over, so its length is the board's
+   longest silence while the AI seats play. A slice also ends as an AI seat's turn begins (room.mjs, drive). Each slice costs
+   a save, so shorter is not free: over one game's late turns (Personal-HP, side by side) the AI seats' turns took 2.6 s in
+   slices of 50, 4.1 s in slices of 25 and 3.5 s in the old 100. */
+export const SLICE_STEPS = 50;
+/* A PERSON LEAVING OR ENDING THE GAME WHILE THE AI SEATS PLAY ON waits for them, this many slices at most, before the room
+   refuses (room.mjs, notWhileContinuing). With one long slice the request waited behind it and was mostly taken; with short
+   ones it lands between two of them, and would mostly be refused. */
+export const LEAVE_WAITS = 4;
+/* A SLICE THAT FAILED (ROB-575, Rob 2026-12-03: "I often get kicked out of game and told it was a cloud problem"). The AI
+   seats' play is deterministic, so a slice that failed fails again where it failed, from the same save -- and an alarm that
+   throws is retried by the platform six times and then never again, the AI seats stopped for good with nobody told. So the
+   table's alarm catches it: the room reopened from its last save (what the slice changed was never saved), the next try in a
+   smaller slice (FAILED_SLICE_STEPS, by failures so far) after a wait that doubles (SLICE_RETRY_MS), the players told at the
+   TELL_AFTER-th failure, and at the HALT_AFTER-th the AI seats stopped (room.halt), so the people at the table can end the
+   game -- which is refused while the AI seats play on. A platform retry (`retryCount`: the object reset mid-slice, its CPU
+   spent) counts as a failure too: the object never got to catch it. */
+export const FAILED_SLICE_STEPS = [SLICE_STEPS, 25, 5, 1];
+export const SLICE_RETRY_MS = (failures) => Math.min(5 * 60000, 2000 * 2 ** failures);
+export const TELL_AFTER = 2, HALT_AFTER = 6;
+const FAILURES_KEY = "slice-failures";
+/* What a player reads at the table: the room's words for it (cloud/game-room.mjs, playOn). */
+const SLICE_TOLD = "The AI players hit a problem on this turn. The table is trying again; the game is as it was before their turn.";
+const SLICE_HALTED = "The AI players could not go on from here, so they stopped. The game is as it was saved: end it with End game in Settings, or leave the table.";
 /* The LLM seat's decisions one alarm answers before it comes back for the rest, and the game's own cap, in cents, when
    AI_CAP_PILOT_GAME_CENTS is not set (Rob, 2026-10-10: "0.25 per game is good"). */
 export const AGENT_TURNS = 8;
@@ -87,9 +132,24 @@ async function historyReply(room, frame) {
 }
 
 export class GameRoom {
-  constructor(ctx, env, {cards = tableCards, slice = SLICE_STEPS} = {}) {
+  constructor(ctx, env, {cards = tableCards, slice = SLICE_STEPS, locate = ON_WORKERS ? workersColo : null} = {}) {
     this.ctx = ctx; this.env = env; this.cards = cards; this.slice = slice; this.room = null;
     this.storage = objectStorage(ctx.storage);
+    this.cold = true; this.colo = null; this.locate = locate;
+  }
+
+  /** The event that woke the object (the lag stamps, above): the first after construction is cold, and asks where it runs.
+      Each handler keeps its own and passes it on: the object takes another event while one awaits the network (the
+      model, D1), so a shared "current event" would stamp one event's frames with another's. */
+  wake(by) {
+    const cold = this.cold;
+    this.cold = false;
+    if (cold && this.locate) Promise.resolve().then(this.locate).then((colo) => {this.colo = colo || "unknown";}, () => {this.colo = "unknown";});
+    return {since: performance.now(), cold, by};
+  }
+  /** A frame's stamp: since the event `w` woke the object; none without one. */
+  stamp(w) {
+    return w ? {held: Math.round((performance.now() - w.since) * 10) / 10, colo: this.colo, cold: w.cold, by: w.by} : undefined;
   }
 
   async load() {
@@ -102,6 +162,7 @@ export class GameRoom {
 
   async fetch(request) {
     const url = new URL(request.url), seatId = request.headers.get("x-crankmagic-seat") || "";
+    this.wake("fetch");
     try {
       if (request.method === "POST" && url.pathname === "/start") {
         if (await this.load()) return reply(409, {error: "This table already has a game."});
@@ -140,12 +201,14 @@ export class GameRoom {
 
   async webSocketMessage(socket, message) {
     const [seatId] = this.ctx.getTags(socket);
-    const room = await this.load();
-    const send = (frame) => socket.send(JSON.stringify(frame));
-    if (!room) return send({type: "refused", error: "There is no game at this table."});
+    const w = this.wake("message");
+    const send = (frame) => socket.send(JSON.stringify({...frame, t: this.stamp(w)}));
     if (typeof message !== "string" || message.length > MAX_FRAME) return send({type: "refused", error: "That message is not one the table reads."});
     let frame;
     try {frame = JSON.parse(message);} catch {return send({type: "refused", error: "That message is not JSON."});}
+    if (frame && frame.type === "ping") return send({type: "pong", id: pingId(frame.id)});
+    const room = await this.load();
+    if (!room) return send({type: "refused", error: "There is no game at this table."});
     /* A reconnect names the last event it handled (`events.v1`, Linear ROB-77; game/room/room.mjs, view): the view
        carries the events since, or says `eventsReset` when they are older than the room keeps. */
     if (frame && frame.type === "view") return send({type: "view", view: room.view(seatId, typeof frame.after === "string" ? {after: frame.after} : {})});
@@ -155,7 +218,23 @@ export class GameRoom {
     if (frame && frame.type === "yield") {
       try {await room.yieldTurn(seatId, {on: frame.on === true});}
       catch (error) {if (!(error instanceof RoomError)) throw error; return send({type: "refused", of: "yield", status: error.status, error: error.message, view: room.view(seatId)});}
-      this.broadcast();
+      this.broadcast(w);
+      return this.schedule();
+    }
+    /* Cancel (Linear ROB-205; room.mjs, cancel): the seat's own question canceled -- its cast backed out, or, confirmed, a
+       trigger, the rest of its spell, or a declaration ended. The game moves, so every seat's view goes out, as after an act. */
+    if (frame && frame.type === "cancel") {
+      try {await room.cancel(seatId, {choiceId: typeof frame.choiceId === "string" ? frame.choiceId : undefined});}
+      catch (error) {if (!(error instanceof RoomError)) throw error; return send({type: "refused", of: "cancel", status: error.status, error: error.message, view: room.view(seatId)});}
+      this.broadcast(w);
+      return this.schedule();
+    }
+    /* Go back a step (Rob, 2026-12-16; room.mjs, stepBack): the seat's own Next step taken back while nothing has happened
+       since. The game moves back, so every seat's view goes out, as after an act. */
+    if (frame && frame.type === "step-back") {
+      try {await room.stepBack(seatId, {choiceId: typeof frame.choiceId === "string" ? frame.choiceId : undefined});}
+      catch (error) {if (!(error instanceof RoomError)) throw error; return send({type: "refused", of: "step-back", status: error.status, error: error.message, view: room.view(seatId)});}
+      this.broadcast(w);
       return this.schedule();
     }
     /* A draft of the seat's answer checked before Confirm (Linear ROB-75; room.mjs, check): to the sender alone, and
@@ -176,7 +255,7 @@ export class GameRoom {
     try {
       const {receipt, changed} = await room.act(seatId, request);
       send({type: "receipt", receipt});
-      if (changed) {this.broadcast(); await this.schedule();}
+      if (changed) {this.broadcast(w); await this.schedule();}
     } catch (error) {
       if (!(error instanceof RoomError)) throw error;
       /* Refused, nothing changed: why, in the room's words (an answer the rules refuse is the rules' own, 422), and the
@@ -192,16 +271,17 @@ export class GameRoom {
     if (this.room && this.room.continuing) await this.ctx.storage.setAlarm(Date.now());
   }
   async alarm() {
+    const w = this.wake("alarm");
     const room = await this.load();
-    if (room && room.continuing) {await room.resume(); this.broadcast();}
+    if (room && room.continuing) {await room.resume(); this.broadcast(w);}
     await this.schedule();
   }
 
   /** Every connected seat gets its own view: never another seat's, whatever sockets are open. */
-  broadcast() {
+  broadcast(w) {
     for (const socket of this.ctx.getWebSockets()) {
       const [seatId] = this.ctx.getTags(socket);
-      try {socket.send(JSON.stringify({type: "view", view: this.room.view(seatId)}));} catch {}
+      try {socket.send(JSON.stringify({type: "view", view: this.room.view(seatId), t: this.stamp(w)}));} catch {}
     }
   }
 }
@@ -225,6 +305,8 @@ export class GameRoom {
  *        decision 2): kept with the table, handed over in that game's record (game/room/table.mjs, reportCard)
  *   GET  /table/record?match=<matchId>  a finished game's record (M8b): the whole game on a playtest table, your
  *        own seat's elsewhere. A table is a playtest table when the Worker's PLAYTEST_TABLES is "on" as it is made.
+ *   GET  /table/export?match=<matchId>  a finished game, whole, for CrankMagic's owner alone (ROB-668; the Worker's
+ *        /api/admin/games asks, cloud/game-export.mjs; game/room/table.mjs, exportGame)
  *   GET  /table/brief    the Coach's brief for your seat (X13), asked for by the Worker's AI door alone
  *   GET  /connect (websocket), once the game is on: the seat this address holds
  *   GET  /connect?watch=1  a spectator (lounge-contract §4): the public view alone, no action taken
@@ -248,6 +330,7 @@ export class GameTable extends GameRoom {
       watching: () => this.watchers()});
     this.registry = new Registry(ctx.storage);
     this.reportedAt = 0; this.resultsRetryAt = 0;
+    this.leaveWaits = options.leaveWaits ?? LEAVE_WAITS;
   }
 
   async load() {
@@ -260,7 +343,7 @@ export class GameTable extends GameRoom {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/lounge/")) return this.registryFetch(request, url);
-    const response = await this.tableFetch(request);
+    const response = await this.tableFetch(request, this.wake("fetch"));
     if (request.method === "POST" && response.status < 400) {await this.persistResults(); await this.report();}
     return response;
   }
@@ -274,7 +357,7 @@ export class GameTable extends GameRoom {
   }
 
   /** Whether this address is CrankMagic's owner, the admin (cloud/access.mjs, groupOf). */
-  async isAdmin(email) {return (await groupOf(email, this.env, null)) === "owner";}
+  async isAdmin(email) {return (await groupOf(email, this.env, null, {fetchImpl: this.fetchImpl ?? fetch})) === "owner";}
   /** How many sockets are watching (lounge-contract §4): a number only. */
   watchers() {try {return this.ctx.getWebSockets().filter((s) => this.ctx.getTags(s)[0] === "watch").length;} catch {return 0;}}
 
@@ -300,7 +383,7 @@ export class GameTable extends GameRoom {
     } catch {this.resultsRetryAt = this.now() + 10 * 60 * 1000;}
   }
 
-  async tableFetch(request) {
+  async tableFetch(request, w) {
     const url = new URL(request.url), email = (request.headers.get("x-crankmagic-email") || "").toLowerCase();
     const body = async () => {try {return await request.json();} catch {throw new TableError(400, "That request is not JSON.");}};
     const t = this.table, now = this.now();
@@ -340,8 +423,8 @@ export class GameTable extends GameRoom {
       if (route === "POST /table/request-join") return reply(201, {request: await t.lounge.requestJoin(who, now)});
       if (route === "POST /table/request") return reply(200, {table: await t.lounge.request(who, await body(), now)});
       if (route === "POST /table/quit") {
-        const room = await this.load(); const view = await t.lounge.quit(who, now);
-        await this.schedule(); await this.share(room); this.announce({type: "quit", by: view.quit?.by ?? null});
+        const room = await this.waitForAi(w); const view = await t.lounge.quit(who, now);
+        await this.schedule(); await this.share(room, w); this.announce({type: "quit", by: view.quit?.by ?? null});
         return reply(200, {table: view});
       }
       if (route === "GET /table/log") return reply(200, await t.lounge.log(who));
@@ -351,6 +434,9 @@ export class GameTable extends GameRoom {
         return reply(201, {message});
       }
       if (route === "GET /table/record") return reply(200, {record: await t.record(email, url.searchParams.get("match") || undefined)});
+      /* The owner's export of a finished game (ROB-668): asked for only by the Worker's /api/admin/games (cloud/game-export.mjs);
+         the front door (cloud/tables.mjs) forwards no such path, and the table checks the owner itself. */
+      if (route === "GET /table/export") return reply(200, {game: await t.exportGame(url.searchParams.get("match") || "", {admin: who.admin})});
       /* The Coach's brief for this person's seat (game/room/coach-brief.mjs). Only the Worker's AI door asks for it: the
          front door (cloud/tables.mjs) forwards no such path. */
       /* `?hand=0`: the person has set the Coach to see their board only (AI-6). */
@@ -366,8 +452,8 @@ export class GameTable extends GameRoom {
       if (route === "POST /table/rules") return reply(200, {table: await t.rules(email, await body(), now)});
       if (route === "POST /table/start") {await t.start(email, now); await this.schedule(); return reply(200, {table: await t.view(email)});}
       if (route === "POST /table/cancel") {const view = await t.cancel(email, now); await this.schedule(); return reply(200, {table: view});}
-      if (route === "POST /table/end") {const room = await this.load(); const view = await t.endGame(email, now); await this.schedule(); await this.share(room); return reply(200, {table: view});}
-      if (route === "POST /table/concede") {const room = await this.load(); const view = await t.concede(email, now); await this.schedule(); await this.share(room); return reply(200, {table: view});}
+      if (route === "POST /table/end") {const room = await this.waitForAi(w); const view = await t.endGame(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
+      if (route === "POST /table/concede") {const room = await this.waitForAi(w); const view = await t.concede(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
       /* Play again: the answer may start the next game's countdown, or settle the table; the alarm follows either. */
       if (route === "POST /table/rematch") {const view = await t.rematch(email, (await body()).accept, now); await this.schedule(); return reply(200, {table: view});}
       if (route === "GET /connect") {
@@ -385,7 +471,7 @@ export class GameTable extends GameRoom {
         this.room = room;
         const pair = this.socketPair();
         this.accept(pair[1], seatId);
-        await this.returned(seatId);
+        await this.returned(seatId, w);
         return this.upgraded(pair[0]);
       }
       return reply(404, {error: "No such endpoint."});
@@ -401,10 +487,10 @@ export class GameTable extends GameRoom {
   }
 
   /** Every connected seat gets its own view, a spectator the public one -- never a hand, whatever sockets are open. */
-  broadcast() {
+  broadcast(w) {
     for (const socket of this.ctx.getWebSockets()) {
       const [seatId] = this.ctx.getTags(socket);
-      try {socket.send(JSON.stringify({type: "view", view: seatId === "watch" ? this.room.watch() : this.room.view(seatId)}));} catch {}
+      try {socket.send(JSON.stringify({type: "view", view: seatId === "watch" ? this.room.watch() : this.room.view(seatId), t: this.stamp(w)}));} catch {}
     }
     /* The turn the registry shows moves with the game: told at most every fifteen seconds. */
     if (this.now() - this.reportedAt > 15000) this.report().catch(() => {});
@@ -413,9 +499,11 @@ export class GameTable extends GameRoom {
   /** A spectator sends nothing: it may ask for the view again, and any other frame is refused and not applied. */
   async webSocketMessage(socket, message) {
     if (this.ctx.getTags(socket)[0] !== "watch") return super.webSocketMessage(socket, message);
-    const send = (frame) => socket.send(JSON.stringify(frame));
+    const w = this.wake("message");
+    const send = (frame) => socket.send(JSON.stringify({...frame, t: this.stamp(w)}));
     let frame = null;
     try {frame = typeof message === "string" && message.length <= MAX_FRAME ? JSON.parse(message) : null;} catch {/* refused below */}
+    if (frame && frame.type === "ping") return send({type: "pong", id: pingId(frame.id)});
     if (frame && frame.type === "view") {
       const room = await this.load();
       return room ? send({type: "view", view: room.watch({after: typeof frame.after === "string" ? frame.after : undefined})}) : send({type: "refused", status: 409, error: "There is no game at this table."});
@@ -427,21 +515,83 @@ export class GameTable extends GameRoom {
     return send({type: "refused", status: 403, error: "A spectator watches; it does not play."});
   }
 
-  /** Set the one alarm to whichever clock runs out first, or clear it. */
+  /** Set the one alarm to whichever clock runs out first, or clear it -- and not before a failed slice's wait is over
+      (playOn): the AI seats' next slice is due at once, and would only fail again at once. A dropped player's clock waits
+      with it, five minutes at most. */
   async schedule() {
-    const next = await this.table.nextAlarm(this.now());
+    let next = await this.table.nextAlarm(this.now());
+    const failed = next === null ? null : await this.ctx.storage.get(FAILURES_KEY);
+    if (failed) next = Math.max(next, failed.retryAt);
     if (next === null) await this.ctx.storage.deleteAlarm(); else await this.ctx.storage.setAlarm(next);
+  }
+
+  /** The AI seats' next slice, if they are playing on, with a failed one caught (FAILED_SLICE_STEPS and what follows). The
+      room as the alarm goes on with. */
+  async playOn(retryCount = 0) {
+    const failed = await this.ctx.storage.get(FAILURES_KEY);
+    const failures = Math.max(failed?.count ?? 0, retryCount);
+    if (failures > 0) this.table.forgetRoom({steps: FAILED_SLICE_STEPS[Math.min(failures, FAILED_SLICE_STEPS.length - 1)]});
+    const room = await this.load();
+    if (!room || !room.continuing) return room;
+    if (failed && retryCount === 0 && this.now() < failed.retryAt) return room;
+    try {
+      await room.resume();
+    } catch (error) {
+      /* What the slice changed before it threw was never saved: the room in memory is not the game any more. */
+      this.table.forgetRoom();
+      const count = failures + 1;
+      /* The operator's line (docs/ops.md; cloud/worker.mjs opsLine): the error's name and where, never its message, which
+         can name a card in a hand. */
+      console.error({ops: "slice-failed", failures: count, retryCount, error: error?.name || typeof error,
+        at: String(error?.stack || "").split("\n").slice(1, 4).map((l) => l.trim()).join(" | ")});
+      const again = await this.load();
+      if (count >= HALT_AFTER) {
+        await this.ctx.storage.delete(FAILURES_KEY);
+        this.table.forgetRoom({steps: this.slice});
+        await again?.halt(SLICE_HALTED);
+        this.tell(SLICE_HALTED);
+        return await this.load();
+      }
+      await this.ctx.storage.put(FAILURES_KEY, {count, retryAt: this.now() + SLICE_RETRY_MS(count)});
+      if (count === TELL_AFTER) this.tell(SLICE_TOLD);
+      return again;
+    }
+    /* Played on: back to the whole slice. */
+    if (failures > 0) {
+      await this.ctx.storage.delete(FAILURES_KEY);
+      this.table.forgetRoom({steps: this.slice});
+      return await this.load();
+    }
+    return room;
+  }
+
+  /** The AI seats played on for a person who is leaving or ending the game (LEAVE_WAITS), each slice shown as the alarm's
+      is. A slice that fails is caught and waits, as ever (playOn), and the room then refuses. */
+  async waitForAi(w) {
+    let room = await this.load();
+    for (let n = 0; n < this.leaveWaits && room?.continuing; n += 1) {
+      await this.playOn();
+      room = await this.load();
+      if (room) this.broadcast(w);
+      if (await this.ctx.storage.get(FAILURES_KEY)) break;
+    }
+    return room;
+  }
+
+  /** Every seat at the table told something, as a refusal is (the board shows it as a notice): nothing about the game changes. */
+  tell(error) {
+    for (const socket of this.ctx.getWebSockets()) {try {socket.send(JSON.stringify({type: "refused", error}));} catch {}}
   }
 
   /** The countdown's end, a dropped player's time running out, or the AI seats' next slice. Whatever has not run out
       waits for the next alarm. */
-  async alarm() {
-    const room = await this.load();
-    if (room && room.continuing) await room.resume();
+  async alarm(alarmInfo) {
+    const w = this.wake("alarm");
+    const room = await this.playOn(alarmInfo?.retryCount ?? 0);
     await this.table.tick(this.now());
-    await this.agentTurns(await this.load());
+    await this.agentTurns(await this.load(), w);
     await this.schedule();
-    await this.share(room);
+    await this.share(room, w);
     await this.persistResults(); await this.report();
   }
 
@@ -452,7 +602,7 @@ export class GameTable extends GameRoom {
    * is good"). Whenever the model may not or cannot answer -- the door shut, the cap reached, a failure, an option that
    * was not offered, an answer the rules refuse -- the seat's own pilot answers (room.houseAnswer). Either way the
    * answer goes through `act`, onto the tape. AGENT_TURNS a call, then the alarm comes back for the rest. */
-  async agentTurns(room) {
+  async agentTurns(room, w) {
     for (let n = 0; n < AGENT_TURNS && llmWaiting(room); n += 1) {
       const seatId = room.waitingOn, view = room.view(seatId);
       const house = room.houseAnswer(seatId);
@@ -464,7 +614,7 @@ export class GameTable extends GameRoom {
         const again = room.view(seatId);
         await send(again, room.houseAnswer(seatId));
       }
-      this.broadcast();
+      this.broadcast(w);
     }
   }
 
@@ -472,7 +622,7 @@ export class GameTable extends GameRoom {
   async pilotOpen(email) {
     if (this.env?.AI_PILOT !== "on") return "The AI seat on Claude is not switched on here.";
     try {settings(this.env, await storedModel(this.env.DB));} catch (error) {return error.message;}
-    if (!this.env.DB || !(await createAi(this.env.DB, {owner: this.env.OWNER_EMAIL}).allowed(email))) return "That account is not on CrankMagic's list for AI features.";
+    if (!this.env.DB || !(await createAi(this.env.DB, {owner: this.env.OWNER_EMAIL, env: this.env, fetchImpl: this.fetchImpl ?? fetch}).allowed(email))) return "That account is not on CrankMagic's list for AI features.";
     return null;
   }
 
@@ -487,7 +637,7 @@ export class GameTable extends GameRoom {
     if (spent + pilotWorst(brief, config.model) > cap) return null;
     /* The call log on the table's clock, as the countdown and the away clocks are: a suite's fixed clock logs its calls,
        and reads the day's caps, in its own day. */
-    const ai = createAi(this.env.DB, {now: () => new Date(this.now()).toISOString()});
+    const ai = createAi(this.env.DB, {now: () => new Date(this.now()).toISOString(), env: this.env, fetchImpl: this.fetchImpl ?? fetch});
     let asked;
     try {asked = await pilot({ai, who: {email: host}, brief, config, fetchImpl: this.fetchImpl ?? fetch});}
     catch (error) {if (error instanceof Closed) return null; throw error;}
@@ -499,16 +649,16 @@ export class GameTable extends GameRoom {
 
   /** Everyone's view after a change, from the room it was made in. A game that just ended is no longer the
    *  table's current one, and its players are still owed the view that says it is over. */
-  async share(room) {
+  async share(room, w) {
     this.room = (await this.load()) || room;
-    if (this.room) this.broadcast();
+    if (this.room) this.broadcast(w);
   }
 
   /** A seat's socket opened: if they had dropped, their clock stops and everyone's view is fresh. */
-  async returned(seatId) {
+  async returned(seatId, w) {
     await this.table.back(Number(seatId.slice(1)), this.now());
     await this.schedule();
-    this.broadcast();
+    this.broadcast(w);
   }
 
   /** A socket closed. If it was that seat's last, their clock starts, and the others are told until when. */

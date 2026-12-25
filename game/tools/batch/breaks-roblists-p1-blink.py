@@ -54,7 +54,7 @@ BREAKS = [
  ('without dying, matched', TRIGGER, '    if (condition.notTo && fields.to?.zoneType === condition.notTo) return false;\n', ''),
  ('without dying, compiled', INDEX, ' ...(t.notTo === "graveyard" ? {notTo: "Graveyard"} : {}),', ''),
  # Elesh Norn, Mother of Machines: opponents' entering triggers suppressed.
- ('entering triggers nothing of theirs', TRIGGER, '            && ruleChanged(state, "entering-doesnt-trigger", id)) continue;', '            && false) continue;'),
+ ('entering triggers nothing of theirs', TRIGGER, '            && enteringSuppressed(state, id, event.data.fields.enteredAs ?? event.data.fields.card?.cardId)) continue;', '            && false) continue;'),
  # Fear of Sleep Paralysis: stun counters that stay.
  ('stun counters stay', RESOURCES, '      if (kind === "stun" && before > 0 && object.zone === "battlefield" && ruleChanged(state, "stun-counters-stay", id)) continue;\n', ''),
  # Getaway Glamer: no other creature with greater power.
@@ -71,7 +71,7 @@ BREAKS = [
  ('the infinity ability compiled', INDEX, '        ...(ability.harnessed === true ? {harnessed: true} : {}),\n', ''),
  # Trouble in Pairs: extra turns skipped; attacks at you counted.
  ("an opponent's extra turn skipped", TURN, ' && playerRuleChanged(state, "skip-extra-turns", extra.player)) continue;', ' && false) continue;'),
- ('attacks at you counted', TRIGGER, '(condition.attacksYou ? attacks.filter((a) => a.defender?.playerId === controller && !a.defender.planeswalker) : attacks).length', 'attacks.length'),
+ ('attacks at you counted', TRIGGER, '(condition.attacksYou ? attacks.filter((a) => a.defender?.playerId === controller && atPlayer(a)) : attacks).length', 'attacks.length'),
  ('attacks at you, compiled', INDEX, '    ...(t.attacksYou === true ? {attacksYou: true} : {}),\n', ''),
  # Battle Angels of Tyr: myriad, and "more than each other player".
  ('myriad: other opponents', EFFECTS, ' && player !== context.about?.player).map((player) => ({player}));', ').map((player) => ({player}));'),

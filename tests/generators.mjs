@@ -110,6 +110,8 @@ const CHECKABLE = [
   ["tools/commander-banned.mjs", ["--check"]],
   ["tools/graph-amplifiers.mjs", ["--check"]],
   ["tools/build-live-state.mjs", ["--check"]],
+  /* The chain canvas's engine facts (ROB-624): crankmagic-chain-engine.js compiled from the engine's card scripts. */
+  ["tools/build-chain-engine.mjs", ["--check"]],
   ["tools/commander-ranks.mjs", ["--check"]],
   ["tools/commander-universe.mjs", ["--check"]],
   ["tools/generate-guides.mjs", ["--check"]],
@@ -135,6 +137,10 @@ const CHECKABLE = [
   ["tools/build-pilot-roles.mjs", ["--check"]],
   ["tools/build-ai-roster.mjs", ["--check"]],
   ["tools/build-veteran-skill.mjs", ["--check"]],
+  /* Which Scryfall printing draws each token the game can make (ROB-542); the check needs no network. */
+  ["tools/build-token-art.mjs", ["--check"]],
+  /* The picture on the image host for every card the engine plays (ROB-660); the check needs no network. */
+  ["tools/build-card-art.mjs", ["--check"]],
   /* The refresh runner's --check runs every check above in turn (an hour with the fetching
      ones); here its --plan proves the runner loads and its plan resolves every tool it names.
      tests/refresh.mjs holds the plan to the registry. */

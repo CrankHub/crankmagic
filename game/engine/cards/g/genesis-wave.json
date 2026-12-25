@@ -1,0 +1,92 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Genesis Wave",
+    "oracleId": "e2487868-f386-438e-a73f-b494f6d35fac",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{X}{G}{G}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Reveal the top X cards of your library. You may put any number of permanent cards with mana value X or less from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Reveal the top X cards of your library. You may put any number of permanent cards with mana value X or less from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard.",
+      "targets": [],
+      "effects": [
+        {
+          "effect": "dig",
+          "count": "X",
+          "reveal": true,
+          "selector": {
+            "anyOf": [
+              {
+                "types": [
+                  "Artifact"
+                ],
+                "manaValue": {
+                  "max": "X"
+                }
+              },
+              {
+                "types": [
+                  "Battle"
+                ],
+                "manaValue": {
+                  "max": "X"
+                }
+              },
+              {
+                "types": [
+                  "Creature"
+                ],
+                "manaValue": {
+                  "max": "X"
+                }
+              },
+              {
+                "types": [
+                  "Enchantment"
+                ],
+                "manaValue": {
+                  "max": "X"
+                }
+              },
+              {
+                "types": [
+                  "Land"
+                ],
+                "manaValue": {
+                  "max": "X"
+                }
+              },
+              {
+                "types": [
+                  "Planeswalker"
+                ],
+                "manaValue": {
+                  "max": "X"
+                }
+              }
+            ]
+          },
+          "take": "any",
+          "upTo": true,
+          "to": "battlefield",
+          "rest": "graveyard"
+        }
+      ]
+    }
+  ]
+}

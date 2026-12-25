@@ -21,7 +21,7 @@ BREAKS = [
     # A token that has left the battlefield stays where it is (CR 111.8): Ghostly Flicker's Treasure.
     ('token stays in exile', ZONES, '  if (object.token === true && object.zone !== "battlefield") return null;\n', ''),
     # An Aura entering beside other permanents enchants none of them (CR 303.4f): Brago's Aura and Bear.
-    ('aura not onto what enters with it', ZONES, '.filter((host) => !(notOnto ?? []).includes(host))', ''),
+    ('aura not onto what enters with it', ZONES, '.filter((host) => !(notOnto ?? []).includes(host) && (onto', '.filter((host) => (onto'),
     ('notOnto handed to the move', ZONES, '...(to === "battlefield" && together.length ? {notOnto: together} : {}),', ''),
     ('what this move put there kept', ZONES, '{ arrived.push(moved); together.push(moved); }', 'arrived.push(moved);'),
     ('what a flicker returned kept', ZONES, '    together.push(landed);\n', ''),
@@ -50,7 +50,7 @@ BREAKS = [
     # Animist's Awakening: "put all land cards from among them".
     ('all taken, nobody asked', ASKING, '    if (params.all === true) {\n      const events = [...revealed];', '    if (false) {\n      const events = [...revealed];'),
     ('what all took remembered', ASKING, '      if (params.remember) context.remembered = found;\n', ''),
-    ('the rest where it says', ASKING, '      digRest(state, context.controller, looked.filter((id) => !offered.includes(id)), taking, rng, events);\n', ''),
+    ('the rest where it says', ASKING, '      digRest(state, looker, looked.filter((id) => !offered.includes(id)), taking, rng, events);\n', ''),
     # Sunforger: "{R}{W}, Unattach this Equipment".
     ('unattach a cost built', ACTIONS, '  || (atom?.atom === "unattach" && atom.self === true);', '  ;'),
     ('unattach payable only attached', ACTIONS, '    if (atom.atom === "unattach" && state.objects[object.attachedTo]?.zone !== "battlefield") return null;\n', ''),

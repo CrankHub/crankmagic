@@ -1,0 +1,73 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Stubborn Burrowfiend",
+    "oracleId": "24bc7bd5-f262-45a2-8e94-377fef2ba5d5",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Badger",
+      "Beast",
+      "Mount"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Whenever this creature becomes saddled for the first time each turn, mill two cards, then this creature gets +X/+X until end of turn, where X is the number of creature cards in your graveyard.\nSaddle 2 (Tap any number of other creatures you control with total power 2 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever this creature becomes saddled for the first time each turn, mill two cards, then this creature gets +X/+X until end of turn, where X is the number of creature cards in your graveyard.",
+      "trigger": {
+        "on": "becomes saddled",
+        "who": "self",
+        "firstTime": true
+      },
+      "effects": [
+        {
+          "effect": "mill",
+          "count": 2
+        },
+        {
+          "effect": "pump",
+          "targets": "self",
+          "power": {
+            "count": {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "toughness": {
+            "count": {
+              "what": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "keyword": "saddle",
+      "amount": 2,
+      "text": "Saddle 2 (Tap any number of other creatures you control with total power 2 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)"
+    }
+  ]
+}

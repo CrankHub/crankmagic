@@ -1,0 +1,78 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Seize Opportunity",
+    "oracleId": "d0458ffe-9a61-443f-8e80-3d2dde224a4d",
+    "types": [
+      "Instant"
+    ],
+    "subtypes": [],
+    "manaCost": "{2}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Choose one —\n• Exile the top two cards of your library. Until the end of your next turn, you may play those cards.\n• Up to two target creatures each get +2/+1 until end of turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "Choose one —\n• Exile the top two cards of your library. Until the end of your next turn, you may play those cards.\n• Up to two target creatures each get +2/+1 until end of turn.",
+      "effects": [
+        {
+          "effect": "modal",
+          "choose": 1,
+          "modes": [
+            {
+              "text": "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+              "targets": [],
+              "effects": [
+                {
+                  "effect": "moveZone",
+                  "fromTop": 2,
+                  "to": "exile",
+                  "remember": true
+                },
+                {
+                  "effect": "mayPlay",
+                  "targets": "remembered",
+                  "until": "your-next-end"
+                }
+              ]
+            },
+            {
+              "text": "Up to two target creatures each get +2/+1 until end of turn.",
+              "targets": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ],
+                  "count": {
+                    "min": 0,
+                    "max": 2
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "effect": "pump",
+                  "targets": {
+                    "target": 0
+                  },
+                  "power": 2,
+                  "toughness": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -129,5 +129,44 @@ await ok("navigator.onLine true is not treated as proof of reachability", async 
   } finally {restore();}
 });
 
+/* A NAME THAT MEETS A PLAYTEST CARD (ROB-626, 2026-12-09). Scryfall answers "Joven and Chandler" by name with the 2023
+   playtest card, not legal in Commander, where the Mystery Booster Commander card of that name is legal; read as the
+   card, it made every deck holding it "Not legal" and refused its Lock list. The answers below are Scryfall's, cut down. */
+const playtest = {object: "card", id: "p", oracle_id: "op", name: "Joven and Chandler", set: "unk", promo_types: ["playtest"], type_line: "Legendary Creature — Human Rogue", legalities: {commander: "not_legal"}};
+const printed = {object: "card", id: "m", oracle_id: "om", name: "Joven and Chandler", set: "mbc", type_line: "Legendary Creature — Human Rogue", legalities: {commander: "legal"}};
+const scryfall = (searchAnswer = {object: "list", data: [printed], has_more: false}) => {
+  const asked = [];
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url); asked.push(u.pathname + u.search);
+    const body = u.pathname === "/cards/named" ? playtest
+      : u.pathname === "/cards/collection" ? {object: "list", data: JSON.parse(init.body).identifiers.map((e) => e.name ? playtest : {...playtest, id: e.id}), not_found: []}
+      : u.pathname === "/cards/search" ? searchAnswer : {object: "error"};
+    return new Response(JSON.stringify(body), {status: 200, headers: {"content-type": "application/json"}});
+  };
+  return {asked, client: createClient({fetchImpl, delayMs: 0, cache: noCache()})};
+};
+await ok("an exact name that meets a playtest card is answered with the printed card of that name", async () => {
+  const {client, asked} = scryfall();
+  const card = await client.named("Joven and Chandler", {exact: true});
+  assert.equal(card.set, "mbc");
+  assert.equal(card.legalities.commander, "legal");
+  assert.ok(asked.some((a) => a.startsWith("/cards/search") && decodeURIComponent(a).includes('!"Joven and Chandler" -is:playtest')), "it asks for the card of that exact name, playtest cards left out");
+});
+await ok("a collection lookup by name is answered the same way, so a legality re-check keeps a legal card legal", async () => {
+  const {client} = scryfall();
+  const {cards} = await client.collection([{name: "Joven and Chandler"}]);
+  assert.deepEqual(cards.map((c) => [c.set, c.legalities.commander]), [["mbc", "legal"]]);
+});
+await ok("a playtest card with no printed card of its name stays what Scryfall said", async () => {
+  const {client} = scryfall({object: "error", code: "not_found"});
+  assert.equal((await client.named("Joven and Chandler", {exact: true})).legalities.commander, "not_legal");
+});
+await ok("a lookup by id asked for that printing, and is answered as asked", async () => {
+  const {client, asked} = scryfall();
+  const {cards} = await client.collection([{id: "p"}]);
+  assert.equal(cards[0].set, "unk");
+  assert.ok(!asked.some((a) => a.startsWith("/cards/search")), "no second question");
+});
+
 console.log(`scryfall-timeout: ${checks} checks passed — a stalled request rejects, ` +
-  "cancellation still cancels, and the working path is untouched.");
+  "cancellation still cancels, the working path is untouched, and a name is never read as its playtest card.");

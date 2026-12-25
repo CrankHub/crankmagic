@@ -1,0 +1,593 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Entreat the Angels",
+  "fixtures": {
+    "Draw Charm": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Draw a card.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "draw",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "Double Draw Charm": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Draw two cards.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "draw",
+            "count": 2
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "From untapped lands: cast for its mana cost -- offered at X = 0 and X = 1 -- and at X = 1, one 4/4 flying Angel",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Entreat the Angels"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Entreat the Angels"
+              },
+              "count": 2
+            }
+          ]
+        },
+        {
+          "cast": "Entreat the Angels",
+          "x": 1
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Angel",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Angel",
+            "has": [
+              "Flying"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Angel",
+            "power": 4,
+            "toughness": 4
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Entreat the Angels"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Miracle: drawn first this turn, revealed, and cast for {X}{W}{W} with X = 2 -- two Angels from four Plains",
+      "library": [
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Draw Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Draw Charm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Reveal Entreat the Angels",
+                  "Don't reveal"
+                ],
+                "min": 1
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Reveal Entreat the Angels"
+          ]
+        },
+        {
+          "expect": [
+            {
+              "stack": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Entreat the Angels (X = 0)",
+                  "Entreat the Angels (X = 1)",
+                  "Entreat the Angels (X = 2)",
+                  "Don't cast"
+                ],
+                "min": 1
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Entreat the Angels (X = 2)"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Angel",
+            "Angel",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Draw Charm",
+            "Entreat the Angels"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Plains",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "Miracle at X = 0: {W}{W} paid, and no Angel",
+      "library": [
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Draw Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Draw Charm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Reveal Entreat the Angels"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Entreat the Angels (X = 0)"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Draw Charm",
+            "Entreat the Angels"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Not revealed: nothing triggers, and it stays in the hand",
+      "library": [
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Draw Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Draw Charm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Don't reveal"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "stack": 0
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Entreat the Angels"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Revealed, then not cast (\"you may\"): it stays in the hand",
+      "library": [
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Draw Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Draw Charm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Reveal Entreat the Angels"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Don't cast"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "stack": 0
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Entreat the Angels"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Draw Charm"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Revealed with no {W}{W} to pay: nothing is offered, and it stays in the hand",
+      "library": [
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Draw Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Draw Charm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Reveal Entreat the Angels"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "stack": 0
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Entreat the Angels"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Not the first card drawn this turn: the second of two drawn, and nothing is asked",
+      "library": [
+        "Wastes",
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Double Draw Charm"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Double Draw Charm"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "stack": 0
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Entreat the Angels",
+            "Wastes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "In the opponent's draw step: their first draw, revealed and cast then, whatever its type (CR 702.94b)",
+      "library": [
+        "Entreat the Angels"
+      ],
+      "setup": [
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "to": {
+            "turn": 2,
+            "phase": "DRAW"
+          }
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 1,
+                "options": [
+                  "Reveal Entreat the Angels",
+                  "Don't reveal"
+                ],
+                "min": 1
+              }
+            }
+          ]
+        },
+        {
+          "choose": [
+            "Reveal Entreat the Angels"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Entreat the Angels (X = 1)"
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "controls": [
+            "Angel",
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Entreat the Angels"
+          ]
+        }
+      ]
+    }
+  ]
+}

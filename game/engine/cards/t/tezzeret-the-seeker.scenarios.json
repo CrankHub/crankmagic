@@ -1,0 +1,402 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Tezzeret the Seeker",
+  "fixtures": {
+    "Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}"
+    },
+    "Big Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{5}"
+    },
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Rock": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "abilities": [
+        {
+          "id": "rock-c",
+          "kind": "mana",
+          "tapSelf": true,
+          "produces": {
+            "C": 1
+          },
+          "text": "{T}: Add {C}."
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from untapped lands (the table's way): Tezzeret enters with 4 loyalty; offered +1 and -X for X 0 to 4",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Tezzeret the Seeker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Tezzeret the Seeker"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Tezzeret the Seeker"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tezzeret the Seeker",
+            "counter": "loyalty",
+            "count": 4
+          }
+        },
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Tezzeret the Seeker"
+          },
+          "count": 6
+        }
+      ]
+    },
+    {
+      "name": "+1: untap two of Rob's tapped Rocks",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tezzeret the Seeker",
+            "Rock",
+            "Rock"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Rock"
+        },
+        {
+          "tap": "Rock"
+        },
+        {
+          "activate": "Tezzeret the Seeker",
+          "ability": "a0",
+          "targets": [
+            [
+              {
+                "card": "Rock"
+              },
+              {
+                "card": "Rock"
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Rock",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tezzeret the Seeker",
+            "counter": "loyalty",
+            "count": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "+1 \"up to two\": none chosen",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tezzeret the Seeker",
+            "Rock"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tezzeret the Seeker",
+          "ability": "a0",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tezzeret the Seeker",
+            "counter": "loyalty",
+            "count": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "-X, X=2: the 2-mana Relic onto the battlefield, the 5-mana one not offered",
+      "library": [
+        "Big Relic",
+        "Relic"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tezzeret the Seeker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tezzeret the Seeker",
+          "ability": "a1",
+          "x": 2
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Relic"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "answer": [
+            0
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tezzeret the Seeker",
+            "Relic"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Tezzeret the Seeker",
+            "counter": "loyalty",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "-X: Rob may find nothing; the library is shuffled",
+      "library": [
+        "Relic"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tezzeret the Seeker"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tezzeret the Seeker",
+          "ability": "a1",
+          "x": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Tezzeret the Seeker"
+          ]
+        },
+        {
+          "event": "GameEventShuffle"
+        }
+      ]
+    },
+    {
+      "name": "-5 after a +1: Rob's artifacts are 5/5 artifact creatures until end of turn; Maya's are not",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Tezzeret the Seeker",
+            "Relic",
+            "Rock"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Relic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Tezzeret the Seeker",
+          "ability": "a0",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Tezzeret the Seeker",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Relic",
+                "power": 5,
+                "toughness": 5
+              }
+            },
+            {
+              "seat": 0,
+              "stats": {
+                "card": "Rock",
+                "power": 5,
+                "toughness": 5
+              }
+            },
+            {
+              "seat": 1,
+              "stats": {
+                "card": "Relic",
+                "power": null,
+                "toughness": null
+              }
+            },
+            {
+              "seat": 0,
+              "zone": "graveyard",
+              "cards": [
+                "Tezzeret the Seeker"
+              ]
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 4,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Relic",
+            "power": null,
+            "toughness": null
+          }
+        }
+      ]
+    }
+  ]
+}

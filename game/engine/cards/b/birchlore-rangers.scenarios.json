@@ -1,0 +1,364 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Birchlore Rangers",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Birchlore Rangers and a summoning-sick Llanowar Elves tapped for one blue (no {T} of its own, CR 302.6)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Birchlore Rangers",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Llanowar Elves"
+          ],
+          "sick": true
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Opt"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Birchlore Rangers"
+              },
+              "count": 5,
+              "costs": [
+                [
+                  "Birchlore Rangers",
+                  "Llanowar Elves"
+                ],
+                [
+                  "Birchlore Rangers",
+                  "Llanowar Elves"
+                ],
+                [
+                  "Birchlore Rangers",
+                  "Llanowar Elves"
+                ],
+                [
+                  "Birchlore Rangers",
+                  "Llanowar Elves"
+                ],
+                [
+                  "Birchlore Rangers",
+                  "Llanowar Elves"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "tap": "Birchlore Rangers",
+          "tapping": [
+            "Birchlore Rangers",
+            "Llanowar Elves"
+          ],
+          "mana": {
+            "U": 1
+          }
+        },
+        {
+          "cast": "Opt"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": [
+            0
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Opt"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Birchlore Rangers"
+        },
+        {
+          "seat": 0,
+          "tapped": "Llanowar Elves"
+        },
+        {
+          "seat": 0,
+          "tapped": "Bear",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "Three Elves: each pair is an offer of its own, the player's choice",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Birchlore Rangers",
+            "Llanowar Elves",
+            "Elvish Mystic"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Birchlore Rangers"
+              },
+              "count": 15
+            }
+          ]
+        },
+        {
+          "tap": "Birchlore Rangers",
+          "tapping": [
+            "Llanowar Elves",
+            "Elvish Mystic"
+          ],
+          "mana": {
+            "G": 1
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Birchlore Rangers",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "tapped": "Llanowar Elves"
+        },
+        {
+          "seat": 0,
+          "tapped": "Elvish Mystic"
+        }
+      ]
+    },
+    {
+      "name": "One Elf alone and a Bear: not two Elves, so not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Birchlore Rangers",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Birchlore Rangers"
+              },
+              "count": 0
+            }
+          ]
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "Morph: face down it is no Elf and has no ability; turned face up for {G}, the two Elves add mana",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Forest",
+            "Llanowar Elves"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Birchlore Rangers"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Birchlore Rangers",
+          "disguise": true
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "zone": "battlefield",
+              "faceDown": [
+                "Birchlore Rangers"
+              ]
+            },
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Birchlore Rangers"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "tap": "Forest"
+        },
+        {
+          "turnFaceUp": "Birchlore Rangers",
+          "disguise": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Birchlore Rangers"
+              },
+              "count": 5
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Birchlore Rangers",
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "At the table (new-match flags): offered with the Elves untapped, and it pays for a spell",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Birchlore Rangers",
+            "Llanowar Elves"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Opt"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Birchlore Rangers"
+              },
+              "count": 5
+            }
+          ]
+        },
+        {
+          "tap": "Birchlore Rangers",
+          "tapping": [
+            "Birchlore Rangers",
+            "Llanowar Elves"
+          ],
+          "mana": {
+            "U": 1
+          }
+        },
+        {
+          "cast": "Opt"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": [
+            0
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Opt"
+          ]
+        }
+      ]
+    }
+  ]
+}

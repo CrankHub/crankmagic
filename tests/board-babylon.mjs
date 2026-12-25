@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
-import {openBrowser} from './uat/browser-runner.mjs';
+import {openBrowser,firstRoom} from './uat/browser-runner.mjs';
 const {browser,close}=await openBrowser({name:'board-babylon',flag:'GEOMETRY_REQUIRED'});
 const server=spawn(process.execPath,['tools/play-tabletop-preview.mjs'],{env:{...process.env,PREVIEW_PORT:'0',PREVIEW_FRAME:'0'},stdio:['ignore','pipe','pipe']});
 let checks=0;
@@ -12,6 +12,8 @@ try{
   const base=await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{const m=String(d).match(/localhost:(\d+)/);if(m)resolve(`http://127.0.0.1:${m[1]}`);});server.stderr.on('data',d=>reject(Error(String(d))));server.on('error',reject);});
   const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];
   await page.addInitScript(()=>localStorage.setItem('cm-stage-rotation','75'));
+  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
+  await page.addInitScript(room=>{if(!sessionStorage.getItem('cm-room-kept')){sessionStorage.setItem('cm-room-kept','1');localStorage.setItem('cm-stage-background',room);}},firstRoom());
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`${base}/index.html#table?id=tablepreview01`);
   await page.locator('[data-engine=babylon]').waitFor();
@@ -42,7 +44,7 @@ try{
   const afterHorizontal=await page.evaluate(()=>CrankStage.diagnostics());
   ok(afterHorizontal.quad.every((v,i)=>Math.abs(v-beforeDrag.quad[i])<.03),'horizontal ground dragging does not rotate the table');
   await page.mouse.move(ground.x,ground.y);await page.mouse.down();await page.mouse.move(ground.x,ground.y+20,{steps:5});await page.mouse.up();
-  ok(Number(await page.evaluate(()=>localStorage.getItem('cm-board-tilt-v4')))===32,'vertical ground dragging adjusts and saves tilt (40 to 32 from the floor)');
+  ok(Number(await page.evaluate(()=>localStorage.getItem('cm-board-tilt-v5')))===44,'vertical ground dragging adjusts and saves tilt (52 to 44 from the floor)');
   await align('ground drag');
   ok(await page.locator('.cm-stage-canvas').getAttribute('tabindex')==='-1','pointer movement does not reintroduce a canvas tab stop');
   await page.getByRole('button',{name:'Camera',exact:false}).click();
@@ -54,8 +56,13 @@ try{
   ok(Math.abs(flat.quad[1]-flat.quad[3])<.03&&Math.abs(flat.quad[5]-flat.quad[7])<.03,'a stored rotation from an older session cannot cant the table');
   await slide('Table tilt',40);
   const initial=await align('reset');
+  /* The Table design lives in the Table menu, with Background, not in Camera (r4 D1, 113c4283, 2026-10-26): open the menu when it is shut. */
+  const pickDesign=async design=>{const select=page.getByLabel('Table design',{exact:true});
+    if(!await select.count())await page.locator('[data-action=board-table-menu]').click();
+    await select.selectOption(design);};
+  ok(await page.locator('.cm-stage-camera [data-action=board-camera][aria-expanded=true]').count()===1&&await page.locator('.cm-stage-camera').getByLabel('Table design',{exact:true}).count()===0,'Camera carries no Table design');
   for(let n=0;n<4;n++)for(const design of ['obsidian-glass','medieval-banded']){
-    await page.getByLabel('Table design',{exact:true}).selectOption(design);
+    await pickDesign(design);
     const d=await align(design);
     ok(d.materials<=initial.materials+3&&d.textures<=initial.textures+2,'changing designs disposes obsolete materials and textures');
   }
@@ -64,7 +71,7 @@ try{
     await page.getByRole('button',{name:'Camera',exact:false}).click();
     await page.screenshot({path:path.join(shots,'babylon-oak-1280.png')});
     await page.getByRole('button',{name:'Camera',exact:false}).click();
-    await page.getByLabel('Table design',{exact:true}).selectOption('obsidian-glass');
+    await pickDesign('obsidian-glass');
     await page.getByRole('button',{name:'Camera',exact:false}).click();
     await page.screenshot({path:path.join(shots,'babylon-obsidian-1280.png')});
   }

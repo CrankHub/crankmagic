@@ -1,0 +1,58 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "World at War",
+    "oracleId": "02a8a5cc-62ce-4ae5-aa7d-760124af7d7b",
+    "types": [
+      "Sorcery"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}{R}{R}",
+    "colors": [
+      "R"
+    ],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "After the second main phase this turn, there's an additional combat phase followed by an additional main phase. At the beginning of that combat, untap all creatures that attacked this turn.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "spell",
+      "text": "After the second main phase this turn, there's an additional combat phase followed by an additional main phase. At the beginning of that combat, untap all creatures that attacked this turn.",
+      "effects": [
+        {
+          "effect": "addPhase",
+          "phases": [
+            "combat",
+            "main"
+          ],
+          "afterSecondMain": true,
+          "atBeginning": {
+            "text": "At the beginning of that combat, untap all creatures that attacked this turn.",
+            "effects": [
+              {
+                "effect": "untapAll",
+                "selector": {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ],
+                  "attackedThisTurn": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Rebound",
+      "keyword": "rebound"
+    }
+  ]
+}

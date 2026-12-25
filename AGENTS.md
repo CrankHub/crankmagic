@@ -141,6 +141,7 @@ overrides a rule in this file; where one disagrees, this file wins.
 | A set release, stale prices, "refresh the data" | `crankmagic-refresh` |
 | A new Master workbook, "update Load Live" | `crankmagic-live-load-sync` |
 | "Simulate this deck", an optimization question about a deck | `simulate-deck` |
+| "Export the game logs", how the decks played in real games, data to tune decks from | `export-game-logs` |
 
 A step a session cannot take (a skill or a tool it lacks) is named in the PR as a step not taken, with what was done
 instead; it is never skipped silently.
@@ -272,6 +273,14 @@ goes on the PR as a comment before the merge, and the merge report says the merg
 on the local gate. Rob set this on 2026-09-28, choosing not to wait out a spent allowance;
 the Actions run is still the rule whenever Actions can run.
 
+**Green is both workflows** (ROB-573, 2026-12-04): Tests, and Security scans
+(`.github/workflows/security.yml`), on the same triggers and never on a draft. gitleaks over the PR's
+commits blocks the merge; Semgrep only reports, until it is switched to blocking in its own PR. A
+gitleaks finding is fixed by rewriting the PR's own commits before the merge (the key revoked first if
+it was real), or, for a public identifier, allowed in `.gitleaks.toml` by its match with its reason,
+never by file. On the local gate, the same gitleaks command runs over the PR's commits and its output
+goes on the PR beside the PASS blocks.
+
 **The suites run several at a time, and none forever.** `runtests.sh` hands them to
 `tools/run-suites.mjs`: `SUITE_JOBS` at once (the cores less one, at most four), then the
 browser suites each alone -- their waits were written for a quiet machine -- and a suite still
@@ -309,7 +318,7 @@ the builder's profile. Rob set this on 2026-09-24, when he chose to merge Accoun
 
 ## The game fits the window; it never scrolls
 
-Rob, 2026-10-28, a standing rule: *"No scrolling down to see more of the game. The game always fits the visible window. (You can scroll down within panes in the game, but not the full game itself as though it's an informational website)."* Every Play view (Table, Focus and 3D; the phone layout has not been audited against this) is the size of the window: the boards, the hand, the header and the drawers fit it, and what does not fit shrinks (a board smaller, a caption shorter, a control folded away), never grows the board taller than the window. A pane inside the game (a drawer module, a mat's own rows, the log) may scroll; the game itself does not. A change that makes `#cm-board` scroll, or sets a minimum size that overflows it, is a defect; `tests/board-flat-views.mjs` proves it at three small window sizes in every view.
+Rob, 2026-10-28, a standing rule: *"No scrolling down to see more of the game. The game always fits the visible window. (You can scroll down within panes in the game, but not the full game itself as though it's an informational website)."* Every Play view (Focus and 3D; the phone layout has not been audited against this) is the size of the window: the boards, the hand, the header and the drawers fit it, and what does not fit shrinks (a board smaller, a caption shorter, a control folded away), never grows the board taller than the window. A pane inside the game (a drawer module, a mat's own rows, the log) may scroll; the game itself does not. A change that makes `#cm-board` scroll, or sets a minimum size that overflows it, is a defect; `tests/board-flat-views.mjs` proves it at three small window sizes in every view.
 
 ## The United States, always
 

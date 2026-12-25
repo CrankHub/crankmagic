@@ -1,0 +1,56 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Undercover Crocodelf",
+    "oracleId": "3ba223b7-743f-4f99-836e-869778fb2e99",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Crocodile",
+      "Detective"
+    ],
+    "manaCost": "{4}{G}{U}",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": 5,
+    "toughness": 5
+  },
+  "oracleText": "Whenever this creature deals combat damage to a player, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nDisguise {3}{G/U}{G/U} (You may cast this card face down for {3} as a 2/2 creature with ward {2}. Turn it face up any time for its disguise cost.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever this creature deals combat damage to a player, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+      "trigger": {
+        "on": "damage dealt",
+        "who": "self",
+        "combat": true,
+        "to": "player"
+      },
+      "effects": [
+        {
+          "effect": "investigate"
+        }
+      ]
+    },
+    {
+      "kind": "keyword",
+      "keyword": "disguise",
+      "text": "Disguise {3}{G/U}{G/U}",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{3}{G/U}{G/U}"
+        }
+      ]
+    }
+  ]
+}

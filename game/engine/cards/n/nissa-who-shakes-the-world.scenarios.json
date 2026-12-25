@@ -1,0 +1,842 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Nissa, Who Shakes the World",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Troll": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Troll"
+      ],
+      "manaCost": "{3}{G}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from five untapped lands (the table's way): Nissa enters with 5 loyalty",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Nissa, Who Shakes the World"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Nissa, Who Shakes the World"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Nissa, Who Shakes the World"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nissa, Who Shakes the World",
+            "counter": "loyalty",
+            "count": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "A Forest tapped for mana adds an additional {G}: {G}{G} in the pool; an Island adds only its {U}",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Forest",
+            "Island"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "pool": {
+                "G": 2
+              }
+            }
+          ]
+        },
+        {
+          "tap": "Island"
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "pool": {
+            "G": 2,
+            "U": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Only your Forests: Maya's Forest tapped for mana adds her just one {G}",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "tap": "Forest",
+          "seat": 1
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "pool": {
+            "G": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two Forests and a Wastes, each tapped for mana with Nissa out, make five: a five-drop is paid with the Forests' extra {G}",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Forest",
+            "Forest",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Troll"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "tap": "Forest"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "pool": {
+                "G": 4,
+                "C": 1
+              }
+            },
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Troll"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Troll"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Forest",
+            "Forest",
+            "Wastes",
+            "Troll"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "+1 at a tapped Forest: three +1/+1 counters, untapped, a 3/3 Elemental creature land with vigilance and haste; Nissa has 6",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Forest"
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            [
+              {
+                "card": "Forest"
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Forest",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Forest",
+            "power": 3,
+            "toughness": 3
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Forest",
+            "has": [
+              "Vigilance",
+              "Haste"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Forest",
+            "counter": "+1/+1",
+            "count": 3
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nissa, Who Shakes the World",
+            "counter": "loyalty",
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "+1: the animated Forest stays a creature on later turns and attacks (haste, vigilance: it stays untapped)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            [
+              {
+                "card": "Forest"
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "attack": [
+            "Forest"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 37
+        },
+        {
+          "seat": 0,
+          "tapped": "Forest",
+          "is": false
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Forest",
+            "power": 3,
+            "toughness": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "+1 targets only a noncreature land you control: not Maya's land, not the Bear",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Island",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": "any"
+        }
+      ],
+      "expect": [
+        {
+          "asks": {
+            "seat": 0,
+            "options": [
+              "Island"
+            ],
+            "min": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "+1 with no target (up to one): Nissa still gets her loyalty counter",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Island"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nissa, Who Shakes the World",
+            "counter": "loyalty",
+            "count": 6
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Island"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A land animated by +1 is no target for a later +1: it is a creature now",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Forest"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            [
+              {
+                "card": "Forest"
+              }
+            ]
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": "any"
+        },
+        {
+          "expect": [
+            {
+              "stack": 1
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Nissa, Who Shakes the World",
+            "counter": "loyalty",
+            "count": 7
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Forest",
+            "counter": "+1/+1",
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "At 5 loyalty the -8 is not offered",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Nissa, Who Shakes the World"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "-8 after three +1s: the emblem, and Rob takes two of the three Forests in his library onto the battlefield tapped (any number)",
+      "library": [
+        "Wastes",
+        "Wastes",
+        "Wastes",
+        "Forest",
+        "Wastes",
+        "Forest",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 5,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a2",
+          "optional": true
+        },
+        {
+          "to": {
+            "turn": 7,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Nissa, Who Shakes the World",
+                "counter": "loyalty",
+                "count": 8
+              }
+            }
+          ]
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": [
+            0,
+            1
+          ]
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "zone": "command",
+              "cards": [
+                "Nissa, Who Shakes the World emblem"
+              ]
+            },
+            {
+              "seat": 0,
+              "tapped": "Forest"
+            },
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Forest",
+                "has": [
+                  "Indestructible"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Nissa, Who Shakes the World"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-8 with no Forest taken (any number, none): the emblem still; Maya's Stone Rain cannot destroy Rob's land",
+      "library": [
+        "Wastes",
+        "Wastes",
+        "Wastes",
+        "Forest"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Nissa, Who Shakes the World",
+            "Island"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Mountain",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Stone Rain"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 5,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a1",
+          "targets": [
+            []
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "to": {
+            "turn": 7,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "activate": "Nissa, Who Shakes the World",
+          "ability": "a2"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        },
+        {
+          "to": {
+            "turn": 8,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "tap": "Mountain",
+          "seat": 1
+        },
+        {
+          "tap": "Mountain",
+          "seat": 1
+        },
+        {
+          "tap": "Mountain",
+          "seat": 1
+        },
+        {
+          "cast": "Stone Rain",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Island"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Stone Rain"
+          ]
+        }
+      ]
+    }
+  ]
+}

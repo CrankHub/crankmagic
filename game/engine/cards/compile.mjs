@@ -50,7 +50,11 @@ export function identityOf(card) {
   /* And a preparation card's (CR 722.4: its own characteristics in every zone). */
   const twoFaced = ["modal_dfc", "adventure", "transform", "prepare"].includes(card.layout) && Array.isArray(card.faces) && card.faces.length;
   const face = twoFaced ? {...card.faces[0], colors: card.faces[0].colors ?? colorsOfCost(card.faces[0].mana)} : card;
-  const [left, right = ""] = String(face.type ?? "").split(" — ");
+  /* A split card's are its whole's (CR 709.4): both halves' types and subtypes, from "Instant // Instant"; its cost and colors
+     the oracle's, both halves' (Expansion // Explosion). */
+  const halves = card.layout === "split" ? String(face.type ?? "").split(" // ").map((t) => t.split(" — ")) : null;
+  const [left, right = ""] = halves ? [0, 1].map((i) => [...new Set(halves.flatMap((h) => String(h[i] ?? "").split(/\s+/).filter(Boolean)))].join(" "))
+    : String(face.type ?? "").split(" — ");
   const words = left.split(/\s+/).filter(Boolean);
   const supertypes = words.filter((w) => SUPERTYPES.includes(w));
   return {
@@ -60,6 +64,8 @@ export function identityOf(card) {
     power: num(face.power), toughness: num(face.toughness),
     /* A planeswalker's printed loyalty (CR 306.5a). */
     ...(num(face.loyalty) !== null ? {loyalty: num(face.loyalty)} : {}),
+    /* A battle's printed defense (CR 310.4a). */
+    ...(num(face.defense) !== null ? {defense: num(face.defense)} : {}),
   };
 }
 
@@ -90,16 +96,28 @@ const CLASS_REMINDER = /^\(Gain the next level as a sorcery to add its abilit(y|
 /* "(Melds with Hanweir Battlements.)": on the half of a meld pair without the meld ability, a reminder of the other card's
    (CR 712.4a), which claims nothing on this one. */
 const MELD_REMINDER = /^\(Melds with [^()]+\.\)$/;
+/* A Siege's first line, "(As a Siege enters, choose an opponent to protect it. ...)", explains the rules every Siege has (CR
+   310.12): its protector, who may attack it, and its own trigger -- the engine's for every Siege (rules/entering.mjs,
+   rules/combat.mjs, rules/trigger.mjs), so the line claims nothing. */
+const SIEGE_REMINDER = /^\(As a Siege enters, choose an opponent to protect it\. You and others can attack it\. When it['’]s defeated, exile it, then cast it transformed\.\)$/;
+/* A legendary instant's or sorcery's first line explains the rule every one of them has (CR 205.4e), the engine's from the
+   type line (rules/actions.mjs, legendarySpellBarred; Urza's Ruinous Blast, ROB-608), so the line claims nothing. */
+const LEGENDARY_SPELL_REMINDER = /^\(You may cast a legendary (sorcery|instant) only if you control a legendary creature or planeswalker\.\)$/;
 const withoutReminders = (line) => {
   const t = line.trim();
-  if (PHYREXIAN_REMINDER.test(t) || CLASS_REMINDER.test(t) || MELD_REMINDER.test(t)) return "";
+  if (LEGENDARY_SPELL_REMINDER.test(t)) return "";
+  if (PHYREXIAN_REMINDER.test(t) || CLASS_REMINDER.test(t) || MELD_REMINDER.test(t) || SIEGE_REMINDER.test(t)) return "";
   if (/^\(.*\)$/.test(t)) return t.slice(1, -1);
   return t.replace(/\s*\([^)]*\)/g, "").trim();
 };
+/* A card's lines (CR 113.2c: a paragraph is an ability). A line break inside parentheses breaks no paragraph: reminder text
+   (CR 207.2a) is one reminder however the oracle wraps it -- Those Old Scientists' Saga line, "(As this Saga enters and after
+   your draw\nstep, add a lore counter. Sacrifice after III.)", is one line, all reminder (ROB-636). */
+const linesOf = (text) => String(text ?? "").replace(/\([^()]*\)/g, (m) => m.replace(/\n/g, " ")).split("\n");
 /** The clauses of a card's oracle text: its lines, each line's sentences, a keyword line's comma-separated words. */
 export function oracleClauses(text) {
   const clauses = [];
-  for (const raw of String(text ?? "").split("\n")) {
+  for (const raw of linesOf(text)) {
     const line = withoutReminders(raw);
     if (!line) continue;
     const sentences = line.split(/(?<=\.)\s+(?=[A-Z{])/).map((s) => s.trim()).filter(Boolean);
@@ -121,6 +139,9 @@ export function checkFidelity(script) {
   /* An adventurer card's Adventure (CR 715.2) is held to its own text the same way, beside the card's. */
   const own = faceFidelity(script);
   /* And a preparation card's prepare spell (CR 722.2), to its own text. */
+  /* And each half of a split card (CR 709.1), to its own text. */
+  if (script.split !== undefined) return [script.split.left, script.split.right].map(faceFidelity)
+    .reduce((a, b) => ({ok: a.ok && b.ok, invented: [...a.invented, ...b.invented], unclaimed: [...a.unclaimed, ...b.unclaimed]}), own);
   const other = script.adventure ?? script.prepare;
   if (other === undefined) return own;
   const adventure = faceFidelity(other);
@@ -138,7 +159,7 @@ function faceFidelity(script) {
      though they had flash" (Rob's lists P2, 2026-10-24, where a writer that left that sentence out passed). A line that
      is all reminder text has no rules meaning (CR 207.2a), so an ability inside it claims it: Dryad Arbor's "{T}: Add
      {G}." in "(This land isn't a spell, ... and it has "{T}: Add {G}.")", whose rest its types already say. */
-  const reminderLines = String(script.oracleText ?? "").split("\n").filter((line) => /^\(.*\)$/.test(line.trim()));
+  const reminderLines = linesOf(script.oracleText).filter((line) => /^\(.*\)$/.test(line.trim()));
   const reminder = new Set(oracleClauses(reminderLines.join("\n")).map(normalize));
   const covered = (c) => {
     const inside = texts.filter((t) => t && c.includes(t));
@@ -230,12 +251,16 @@ const SMOKE_FIXTURES = Object.freeze({
  * resolved -- one cast at instant speed in the opponent's turn, in answer to a sorcery, so a counterspell has a spell
  * to counter -- and on its controller's next turn each of its abilities is used once if it can be.
  */
-export function smokeScenario(script) {
+export function smokeScenario(script, castAs = null) {
+  /* A split card is cast as its left half, by that half's name, for that half's cost and with its spell (CR 709.3; Expansion //
+     Explosion): its whole is never cast. */
+  if (script.split !== undefined) return smokeScenario({...script, identity: {...script.identity, manaCost: script.split.left.identity.manaCost},
+    abilities: script.split.left.abilities, split: undefined}, script.split.left.identity.name);
   const name = script.identity.name;
   /* A modal double-faced card is cast as its front face, by that face's name (CR 712.11b); an adventurer card as itself,
      by its own name (CR 715.4). */
   /* A preparation card, by its own name (CR 722.4). */
-  const front = script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined ? String(name).split(" // ")[0] : name;
+  const front = castAs ?? (script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined ? String(name).split(" // ")[0] : name);
   const isLand = (script.identity.types ?? []).includes("Land");
   const lands = isLand ? ["Wastes", "Wastes"] : landsFor(script.identity.manaCost);
   /* What an ability aims at: its own targets, and its modes' (Warg Tactics: "destroy target creature with flying" or "put
@@ -351,7 +376,8 @@ export function smokeTest(script, cards) {
        fixture's limit and not the script's fault -- so it is reported, not refused. */
     /* A double-faced card's events name the face that was cast or played -- and a preparation card's its own name, the
        only one it has in every zone (CR 722.4): "Goblin Glasswright", never the pair. */
-    const names = script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined ? String(script.identity.name).split(" // ") : [script.identity.name];
+    /* And a split card's, the half that was cast (CR 709.3b). */
+    const names = script.back !== undefined || script.adventure !== undefined || script.prepare !== undefined || script.split !== undefined ? String(script.identity.name).split(" // ") : [script.identity.name];
     const played = (!(script.identity.types ?? []).includes("Land") && !script.identity.manaCost)
       || events.some((e) => (e.kind === "GameEventLandPlayed" && names.includes(e.data.fields.land?.name))
         || (e.kind === "GameEventSpellAbilityCast" && e.data.fields.sa?.isSpell && names.includes(e.data.fields.card?.name)));

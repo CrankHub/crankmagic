@@ -62,15 +62,28 @@ const handOf = (name) => scripts.find((s) => s.identity.name === name);
      Sinister Mastermind). The card load of 2026-10-24 added 23 for the same wants, and an artifact card in its player's
      graveyard to return (Refurbish); each has scenarios of its own that cast it. The precon load of 2026-10-25 added one
      that can't be cast during its player's first three turns of the game, where a smoke game casts it (Serra Avenger; its
-     scenarios cast it on the fourth). Named, so a card that stops being played in its smoke game is found, not
-     counted. */
+     scenarios cast it on the fourth). The handoff load of 2026-11-28 added one whose only target is an instant or sorcery
+     spell its own player controls (Increasing Vengeance; its scenarios cast it at one). Wave 2's W2-S04 added a legendary
+     sorcery, which can't be cast without a legendary creature or planeswalker of its caster's (Jaya's Immolating Inferno, CR
+     205.4e; its scenarios cast it with one), and the rules wave's RW-2 a second, for the same reason, now a rule of the type
+     line (Urza's Ruinous Blast; ROB-608). ROB-636's library wave added a split card neither half of which a smoke game
+     can cast: Repudiate's only target is an activated or triggered ability on the stack, and Replicate's a creature its
+     caster controls (Repudiate // Replicate; its scenarios cast each half). Its lane c6 added two whose only target is an
+     attacking or blocking creature (Elspeth's Smite, Helicarrier Strike; their scenarios cast them in combat), and its lane
+     c8 two whose only target is a tapped creature, which a smoke game never has (Deadly Riposte; and Cut Short, whose other
+     choice is a planeswalker of which a loyalty ability was activated this turn); their scenarios cast each at one. Its lane
+     c9 one whose only target is a blue or red creature or planeswalker, which its smoke game never has (Terminal Criticism;
+     its scenarios cast it at one); c11 one more whose only target is an attacking or blocking creature (Osseous Exhale; its
+     scenarios cast it in combat); and c13 one whose only target is an activated ability on the stack, which a smoke game
+     never has (Squelch; its scenarios cast it at one, and not at a triggered ability). Named,
+     so a card that stops being played in its smoke game is found, not counted. */
   const unplayed = smoked.filter((r) => !r.played).map((r) => r.name).sort();
   eq(unplayed, ["Argivian Restoration", "Artifact Blast", "Assassinate", "Blue Elemental Blast", "Bright Reprisal",
-    "Cloud's Limit Break", "Condemn", "Death Stroke", "Devout Decree", "Eriette's Lullaby", "Explosive Derailment",
-    "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Immolating Glare", "Keep Safe", "Kill Shot",
-    "Mental Misstep", "Mirrodin Avenged", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
-    "Rebuke", "Reconstruction", "Refurbish", "Return the Favor", "Ritual of Restoration", "Serra Avenger", "Silverstrike",
-    "Spell Snare", "Swift Response", "Take Vengeance", "Turn Aside", "Vengeance", "You Are Already Dead"], `and the other ${scripts.length - unplayed.length} of ${scripts.length} were actually played or cast in it`);
+    "Cloud's Limit Break", "Condemn", "Cut Short", "Deadly Riposte", "Death Stroke", "Devout Decree", "Elspeth's Smite", "Eriette's Lullaby", "Explosive Derailment",
+    "Flashfreeze", "Flourishing Grapple", "Getaway Glamer", "Halt Order", "Helicarrier Strike", "Immolating Glare", "Increasing Vengeance", "Jaya's Immolating Inferno", "Keep Safe", "Kill Shot",
+    "Mental Misstep", "Mirrodin Avenged", "Osseous Exhale", "Precise Redaction", "Proft, Sinister Mastermind", "Rebuff the Wicked",
+    "Rebuke", "Reconstruction", "Refurbish", "Repudiate // Replicate", "Return the Favor", "Ritual of Restoration", "Serra Avenger", "Silverstrike",
+    "Spell Snare", "Squelch", "Swift Response", "Take Vengeance", "Terminal Criticism", "Turn Aside", "Urza's Ruinous Blast", "Vengeance", "You Are Already Dead"], `and the other ${scripts.length - unplayed.length} of ${scripts.length} were actually played or cast in it`);
   /* Batch 30: a card aimed at its controller's own creature spell answers the Smoke Whelp its player casts first. */
   ok(smoked.find((r) => r.name === "Double Major")?.played === true, "Double Major (\"copy target creature spell you control\") is cast in its smoke game, at its player's own creature spell");
   /* A creature whose ACTIVATED ability copies its controller's spells is cast as any creature is: no spell of its own put on
@@ -333,12 +346,22 @@ const trust = trustOf(library, calibrate({scripts, library, scenarios, definitio
   const run = await heldOutSample({scripts, scenarios, definition: index.definition, oracle: ORACLE, library, trust, call: writer, examples: [], n: 3});
   eq([run.tried, run.passed], [3, 3], `three defined cards held out, finished from their own missing sentences, pass their own scenarios (${run.results.map((r) => r.name).join(", ")})`);
   ok(run.results.every((r) => r.written >= 1) && Math.abs(run.cost - 3 * costOf(WRITER_MODEL, {input_tokens: 1000, output_tokens: 100})) < 1e-9, "each asked for at least one sentence, the cost counted at list prices");
+  /* The sentence left out is one the library did not write: `right` answers by exact text, so a sentence the library wrote with
+     its reminder text (Gandalf, Wandering Wizard's "Ward {3} (Whenever ...)") comes back in its answer too, and leaving that one
+     out leaves nothing out (card load 1128 W2-S07 moved the sample onto Gandalf). */
+  const bare = (text) => String(text ?? "").replace(/\s*\([^)]*\)/g, "").trim();
   const wrong = async (body) => {
     const a = right(body), list = JSON.parse(a.abilitiesJson);
-    return {answer: {...a, abilitiesJson: JSON.stringify(list.slice(1))}, usage: {}};
+    const written = new Set(JSON.parse(body.messages[0].content).alreadyWritten.map((k) => bare(k.text)));
+    const drop = Math.max(0, list.findIndex((x) => !written.has(bare(x.text))));
+    return {answer: {...a, abilitiesJson: JSON.stringify(list.filter((_, i) => i !== drop))}, usage: {}};
   };
   const bad = await heldOutSample({scripts, scenarios, definition: index.definition, oracle: ORACLE, library, trust, call: wrong, examples: [], n: 3});
-  ok(bad.passed < 3 && bad.results.filter((r) => r.outcome === "failed").every((r) => /^fidelity: /.test(r.why)), "a writer that leaves a sentence out fails, at fidelity");
+  /* The sample is every n-th card of the simple ones by name, so it moves as cards are defined (the Master Table load of 2026-11-04 moved it
+     onto Ratonhnhaké꞉ton, whose hexproof sentence another ability also mentions: the omission is then caught when its scenarios play, not at
+     fidelity). What the check holds is that no wrong answer passes, and that fidelity itself refuses an omission for at least one card. */
+  ok(bad.passed < 3 && bad.results.every((r) => r.outcome === "failed") && bad.results.some((r) => /^fidelity: /.test(r.why)),
+    `a writer that leaves a sentence out fails: no card passes, and fidelity refuses it for at least one (${bad.results.map((r) => `${r.name}: ${r.why}`).join("; ")})`);
   /* A sentence left out beside a keyword it mentions is still unclaimed: Gandalf the White's Flash does not claim "You may
      cast legendary spells and artifact spells as though they had flash" (Rob's lists P2, 2026-10-24, sampled it). */
   const gandalf = handOf("Gandalf the White");

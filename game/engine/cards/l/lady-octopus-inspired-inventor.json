@@ -1,0 +1,79 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Lady Octopus, Inspired Inventor",
+    "oracleId": "8e51fdb8-4f83-4e94-b36c-40a501075ecb",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Scientist",
+      "Villain"
+    ],
+    "manaCost": "{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 0,
+    "toughness": 2
+  },
+  "oracleText": "Whenever you draw your first or second card each turn, put an ingenuity counter on Lady Octopus.\n{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady Octopus without paying its mana cost.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you draw your first or second card each turn, put an ingenuity counter on Lady Octopus.",
+      "trigger": {
+        "on": "drawn",
+        "drawer": "you",
+        "nthThisTurn": [
+          1,
+          2
+        ]
+      },
+      "effects": [
+        {
+          "effect": "putCounter",
+          "targets": "self",
+          "counter": "ingenuity",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady Octopus without paying its mana cost.",
+      "cost": [
+        {
+          "atom": "{T}"
+        }
+      ],
+      "targets": [],
+      "effects": [
+        {
+          "effect": "play",
+          "from": "selector",
+          "selector": {
+            "zone": "hand",
+            "controller": "you",
+            "types": [
+              "Artifact"
+            ]
+          },
+          "manaValueAtMost": {
+            "countersOn": "self",
+            "counter": "ingenuity"
+          },
+          "free": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-/* R2's shared interactions against seat-projected room frames, in Table, Focus and 3D (all three are the 3D HUD; Table and Focus run it on a
+/* R2's shared interactions against seat-projected room frames, in Focus and 3D (both are the 3D HUD; Focus runs it on a
  * flat stage). Drawers and the inspector are the top layer: they lie over a stage that never moves. No rules are simulated here. */
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync} from "node:fs";
@@ -29,13 +29,15 @@ async function change(page,mode){await page.locator('[data-action="board-camera"
 try{
  for(const saved of [undefined,"table","focus","full","invalid"]){
   const {page,context}=await setup(saved);
-  eq(await page.locator("#cm-board").getAttribute("data-view"),["table","focus","full"].includes(saved)?saved:"full","new/invalid preferences use 3D, valid preferences survive");
+  /* The Table view is gone (ROB-673): a device that kept it opens Focus, and keeps Focus from then on. */
+  eq(await page.locator("#cm-board").getAttribute("data-view"),saved==="table"?"focus":["focus","full"].includes(saved)?saved:"full","new/invalid preferences use 3D, valid preferences survive, and a kept Table opens Focus");
+  if(saved==="table")eq(await page.evaluate(()=>localStorage.getItem("cm-board-view")),"focus","a kept Table is kept as Focus from the first load");
   await context.close();
  }
  const {page,context,sent,errors,show}=await setup();
  const id=sample.state.players[sample.seat].zones.Hand.cards.at(-1).cardId;
  let revision=sample.revision;
- for(const mode of ["full","focus","table"]){
+ for(const mode of ["full","focus"]){
   console.log(`Checking ${mode}`);
   await change(page,mode);
   eq(await page.evaluate(()=>localStorage.getItem("cm-board-view")),mode,"explicit view selection is remembered");
@@ -54,7 +56,7 @@ try{
   eq(sent.filter(x=>x.type==="act").length,0,"pinned inspection does not act");
   /* Rob, 2026-10-28: drawers (and the inspector, which lies at the right edge) are the TOP LAYER. The old guarantee "the game surface stays
      clear of Actions and inspector" is superseded: the stage is the window's whole width and does not move for either; they lie over it
-     (a pointer at their edge finds them), and in Table and Focus the boards keep clear of where the drawers and inspector lie. */
+     (a pointer at their edge finds them), and in Focus the boards keep clear of where the drawers and inspector lie. */
   const bounds=await page.evaluate(()=>{
    const host=document.querySelector('#cm-board'),R=e=>{const b=e.getBoundingClientRect();return {x:Math.round(b.left),y:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height)};};
    const rail=host.querySelector('.cm-stage-rail').getBoundingClientRect(),inspect=host.querySelector('#cm-card-inspector').getBoundingClientRect();
@@ -77,10 +79,14 @@ try{
   eq(await page.locator('#cm-card-inspector').count(),0,"Escape closes inspection only");
   eq(await page.locator('#cm-board').getAttribute('data-view'),mode,"Escape does not change view preference");
   await page.locator('[data-action="board-actions-toggle"]').click();
-  ok(await page.locator('#cm-decision-slot #cm-board-decision').isVisible(),"collapsed Actions retains an actionable pending decision");
+  /* Changed on purpose (the stabilization plan of 2026-11-19, G1): a collapsed Actions no longer floats the optional offer over
+     the board, a box with no close that Rob could not get rid of. The top bar's pass and a press on a card are the ways to act. */
+  eq(await page.locator('#cm-decision-slot #cm-board-decision').count(),0,"collapsed Actions: the optional offer does not float over the board");
+  ok(await page.locator('[data-action="board-pass"]:not([disabled])').first().isVisible(),"and the pass in the top bar still acts");
   await page.locator('[data-action="board-actions-open"]').click();
   await page.locator('.cm-stage-left').click();
-  ok(await page.locator('#cm-decision-slot #cm-board-decision').isVisible(),"closed drawer keeps the pending choice reachable");
+  eq(await page.locator('#cm-decision-slot #cm-board-decision').count(),0,"closed drawer: the optional offer does not float either");
+  ok(await page.locator('[data-action="board-pass"]:not([disabled])').first().isVisible(),"and the pass still acts");
   await page.locator('[data-action="board-actions-open"]').click();
  }
  // A draft remains the same question while inspecting and switching views. Three creatures for two, so the pick is the
@@ -114,7 +120,7 @@ try{
  // Selection is private until an explicit confirmation, in every view.
  const ways=structuredClone(sample);ways.revision=++revision;
  ways.decision={id:'r2-ways',kind:'priority',mode:'one',title:'Your priority',options:[{index:0,act:'cast',label:'Cast first way',cardId:id,detail:'→ Maya · tapping Forest'},{index:1,act:'cast',label:'Cast second way',cardId:id,detail:'→ Rook · tapping Island'}]};
- for(const mode of ['table','focus','full']) {
+ for(const mode of ['focus','full']) {
   ways.revision=++revision;ways.decision.id='r2-ways-'+mode;await show(structuredClone(ways));await change(page,mode);
   const before=sent.filter(x=>x.type==='act').length;
   /* A double-click stages the card's play in the pop-up (Rob's Oct 21 notes); one click opens its menu (Rob, 2026-10-30: "Right-click = menu"). */
@@ -137,7 +143,8 @@ try{
      steps one layer and Cancel goes all the way back; no second exit is drawn beside them. */
   eq(await page.locator('.cm-required-popup .cm-board-back').count(),0,'the pop-up has one row of exits, no separate All actions link');
   /* Rob, 2026-10-25: "Don't need both." The source card is read in the pop-up; no second inspection pane opens. */
-  ok(await page.locator('.cm-required-popup [data-action=board-combat-inspect] img').count()===1,'the source card is read in the pop-up during review');
+  /* Rob, 2026-12-23: the picture slot is gone; the card's name is the heading, its picture a hover away and the card a press away. */
+  ok(await page.locator('.cm-required-popup h2 .cm-flow-name[data-action=board-combat-inspect][data-peek-card]').count()===1,'the source card is read in the pop-up during review: its name, one press from the card');
   eq(await page.locator('#cm-card-inspector').count(),0,'and no second inspection pane opens on the right');
   /* Rob, 2026-10-25: "Even when an action to decide on a selected card, my on-hover for any card should still work". */
   await page.mouse.move(2,2);await page.locator(`.cm-stage-fan .cm-bcard[data-card="${id}"]`).first().hover();
@@ -152,7 +159,7 @@ try{
   eq(all.focus,String(id),'and the focus returns to the card the action started from');
   /* The drawer's open/shut is a thin chevron with no fill, and the drawer's scrollbar a faint track, never white. */
   const quiet=await page.evaluate(()=>{const t=document.querySelector('[data-action="board-actions-toggle"]'),r=t.getBoundingClientRect(),cs=getComputedStyle(t);return {w:r.width,h:r.height,bg:cs.backgroundColor,glyph:/[▸▾]/.test(t.textContent),module:t.classList.contains('cm-module-toggle'),bar:getComputedStyle(document.querySelector('.cm-stage-rail')).scrollbarColor};});
-  /* The 3D HUD's drawers (Table and Focus now share them): the open/shut control is the module's own header row, a thin line of title and
+  /* The 3D HUD's drawers (Focus shares them): the open/shut control is the module's own header row, a thin line of title and
      chevron glyph (▸ ▾) with no fill, as every other module's. */
   ok(quiet.h<=24&&quiet.glyph&&quiet.module&&/rgba\(0, 0, 0, 0\)|transparent/.test(quiet.bg),`the Actions toggle is a thin unfilled header row with a chevron (${quiet.w}×${quiet.h}, ${quiet.bg})`);
   ok(!/255, 255, 255\)|#fff\b|white/i.test(quiet.bar)&&quiet.bar!=='auto',`the drawer's scrollbar is quiet (${quiet.bar})`);
@@ -187,7 +194,7 @@ try{
  eq(await page.locator('#cm-card-inspector img').count(),0,'expired private reveal cannot remain in inspector');
  await page.locator('[data-action="board-inspect-close"]').click();
  // Face-down identity comes only from the seat projection, as for ordinary card rendering.
- await change(page,"table");
+ await change(page,"focus");
  const known=structuredClone(sample);known.revision=++revision;
  const knownCard=known.state.players[known.seat].zones.Hand.cards.find(c=>c.cardId===id);knownCard.faceDown=true;
  await show(known);await page.locator(`.cm-stage-fan .cm-bcard[data-card="${id}"]`).click({button:'right'});await page.locator('#cm-card-menu [data-action=board-card-menu-view]').click();
@@ -210,10 +217,10 @@ try{
  await change(page,'full');await page.reload();await page.locator('.cm-stage-region').waitFor();
  eq(await page.locator('#cm-board').getAttribute('data-view'),'full','saved 3D preference survives reload');
  mkdirSync(path.join(ROOT,'work/r2-proof'),{recursive:true});
- for(const mode of ['full','focus','table']){await change(page,mode);await page.screenshot({path:path.join(ROOT,`work/r2-proof/${mode}.png`)});}
+ for(const mode of ['focus','full']){await change(page,mode);await page.screenshot({path:path.join(ROOT,`work/r2-proof/${mode}.png`)});}
  await page.setViewportSize({width:390,height:844});await page.locator('#cm-board[data-phone]').waitFor();
  eq(await page.locator('#cm-board').getAttribute('data-view'),'focus','phone keeps its Focus layout');
- eq(await page.evaluate(()=>localStorage.getItem('cm-board-view')),'table','phone fallback does not overwrite desktop preference');
+ eq(await page.evaluate(()=>localStorage.getItem('cm-board-view')),'full','phone fallback does not overwrite desktop preference');
  eq(errors,[],'no page errors');await context.close();
  console.log(`board-r2-actions-inspection: ${checks} checks passed`);
 }finally{await close();}

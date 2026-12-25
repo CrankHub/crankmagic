@@ -4,23 +4,23 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {resultRecord} from '../game/room/result-record.mjs';
 const source=readFileSync(new URL('../crankmagic-table.js',import.meta.url),'utf8');
-let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++;};
-function setup({failRules=false,unknown=[],failDeck=false,cloud=false}={}){
+let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++;};const eq2=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};
+function setup({failRules=false,unknown=[],failDeck=false,cloud=false,all=['one','two'],latest=['one','two'],random=null,cards=null,seats=null,session=null}={}){
   const requests=[],notices=[],navigations=[],storage=new Map();let rulesFailed=false,modalBody='';
   const values={hostName:'Rob',kind2:'ai',name2:'Easy AI',kind3:'ai-easy',name3:'Other AI',kind4:'none',name4:'',startingLife:'30',bracketLimit:'3',deck:''};
-  const table={tableId:'table123456',phase:'selecting',youAreHost:true,seats:[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,name:'Easy AI',deck:null},{seatId:2,kind:'ai',occupied:true,name:'Other AI',deck:null}]};
+  const table={tableId:'table123456',phase:'selecting',youAreHost:true,seats:seats||[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,name:'Easy AI',deck:null},{seatId:2,kind:'ai',occupied:true,name:'Other AI',deck:null}]};
   const form={values,elements:Object.fromEntries(Object.keys(values).map(k=>[k,{focus(){},setAttribute(){}}]))};
   const document={addEventListener(){},querySelectorAll:()=>[],getElementById:id=>id==='cm-table-new'?form:{textContent:''},querySelector:selector=>cloud&&selector.startsWith('meta[')?{content:selector.includes('crankmagic-play')?'cloud':'on'}:null};
-  const precon=id=>({id,name:'Public '+id,commander:[{name:'Commander '+id}],cards:[['Commander '+id,1],['Basic '+id,99]]});
+  const precon=id=>({id,name:'Public '+id,releaseDate:'2026-0'+(1+all.indexOf(id)%9)+'-01',commander:[{name:'Commander '+id}],cards:cards?cards(id):[['Commander '+id,1],['Basic '+id,99]]});
   const C={esc:String,button:()=>'',card:id=>({name:id}),actions:{close(){}},views:{},HELP:{},state:{decks:[],games:[],preferences:{}},board:{close(){C.disconnected=true;},wants:()=>true,show(){}},render:async()=>{},signedInAs:()=> 'rob@example.test',go:(view,params)=>navigations.push({view,params}),notice:(text,error,options)=>notices.push({text,error,options})};
   C.cards=()=>[];C.colors=()=>'';C.modal=(_title,body)=>{modalBody=body;};
-  const context={CrankFeatures:[],performance,URLSearchParams,CSS:{escape:String},CrankAssets:{preconsLatest:'/latest',precons:'/precons',expect:v=>v},document,location:{origin:'https://example.test'},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},FormData:class{constructor(f){return Object.entries(f.values)[Symbol.iterator]();}},fetch:async(path,init={})=>{
+  const context={...(session?{sessionStorage:session}:{}),...(random?{crypto:{getRandomValues:v=>{v[0]=random();return v;}}}:{}),CrankFeatures:[],performance,URLSearchParams,CSS:{escape:String},CrankAssets:{preconsLatest:'/latest',precons:'/precons',expect:v=>v},document,location:{origin:'https://example.test'},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},FormData:class{constructor(f){return Object.entries(f.values)[Symbol.iterator]();}},fetch:async(path,init={})=>{
     const body=init.body?JSON.parse(init.body):null;requests.push({path,body});
-    if(path==='/latest')return Response.json({decks:[{id:'one'},{id:'two'}]});
-    if(path==='/precons')return Response.json({decks:[precon('one'),precon('two')]});
+    if(path==='/latest')return Response.json({decks:latest.map(id=>({id,setName:'Newest set'}))});
+    if(path==='/precons')return Response.json({decks:all.map(precon)});
     if(path==='/api/tables')return Response.json({table});
     if(path.endsWith('/rules')&&failRules&&!rulesFailed){rulesFailed=true;return Response.json({error:'Rules temporarily unavailable.'},{status:503});}
-    if(path.endsWith('/known'))return Response.json({unknown});
+    if(path.endsWith('/known'))return Response.json({unknown:typeof unknown==='function'?unknown(body.names):Array.isArray(unknown)?unknown.filter(n=>body.names.includes(n)):unknown});
     if(path.endsWith('/deck')&&failDeck)return Response.json({error:'Above this bracket.'},{status:409});
     return Response.json({table});
   }};
@@ -33,7 +33,7 @@ function setup({failRules=false,unknown=[],failDeck=false,cloud=false}={}){
   const api=x.requests.filter(r=>r.path.startsWith('/api/'));
   assert.deepEqual(api.map(r=>r.path),['/api/tables','/api/tables/table123456/rules','/api/tables/table123456/known','/api/tables/table123456/deck','/api/tables/table123456/deck']);checks++;
   ok(api[1].body.startingLife===30&&api[1].body.bracketLimit===3,'setup saves the requested rules before verifying or readying AI decks');
-  ok(api[3].body.deck.name==='Public one'&&api[4].body.deck.name==='Public two','AI seats receive distinct deterministic public precons through the existing deck command');
+  ok(new Set([api[3].body.deck.name,api[4].body.deck.name]).size===2&&[api[3],api[4]].every(r=>['Public one','Public two'].includes(r.body.deck.name)),'AI seats receive distinct public precons through the existing deck command');
   ok(api.slice(3).every(r=>r.body.deck.cards.length===99&&r.body.deck.commander.length===1),'only complete 100-card lists are assigned');
 }
 {
@@ -161,5 +161,139 @@ for(const change of['navigation','same-deck rerender','deck version','none']){
   ok(markup.includes('<summary>Public precons</summary>')&&(markup.match(/data-action="table-use-precon"/g)||[]).length===2,'the newer public precon catalog remains separately disclosed and available');
   x.storage.set('cm-table-deck-playable','off');await x.C.actions['table-deck']({dataset:{seat:'0'}});
   ok(!x.markup().includes('data-table-deck-playable checked'),'an explicit device opt-out is preserved when the chooser reopens');
+}
+/* ROB-666 (Rob, 2026-12-21): AI seats choose at random among every precon loaded, not only the newest release's. */
+{
+  /* The catalog in the chooser's order is [one (the newest release), three, two]. A random source that always answers 0
+     makes Fisher-Yates turn it into [three, two, one], so the seats get three and two -- neither the seat-indexed one and
+     two of before, nor the catalog's own order: the random source decides. */
+  const x=setup({all:['one','two','three'],latest:['one'],random:()=>0});await x.create();
+  const decks=x.requests.filter(r=>r.path.endsWith('/deck')).map(r=>[r.body.seatId,r.body.deck.name]);
+  assert.deepEqual(decks,[[1,'Public three'],[2,'Public two']],'the random source orders the precons the seats are given');checks++;
+}
+{
+  /* Over many tables, a seat is given more than one precon, and precons outside the newest release among them. */
+  const seen=new Set();
+  for(let i=0;i<40;i++){const x=setup({all:['one','two','three','four'],latest:['one']});await x.create();
+    const decks=x.requests.filter(r=>r.path.endsWith('/deck'));
+    ok(decks.length===2&&decks[0].body.deck.name!==decks[1].body.deck.name,'two AI seats are given two different precons while there are enough');
+    seen.add(decks[0].body.deck.name);}
+  ok(seen.size>=3&&[...seen].some(n=>n!=='Public one'),`the first AI seat's precon varies from table to table, from every precon loaded (${[...seen].sort().join(', ')})`);
+}
+{
+  /* More AI seats than playable precons: each seat is still given one, repeating only once every one is taken. */
+  const x=setup({all:['one'],latest:['one']});await x.create();
+  const decks=x.requests.filter(r=>r.path.endsWith('/deck'));
+  ok(decks.length===2&&decks.every(r=>r.body.deck.name==='Public one'),'with one playable precon, both AI seats are given it');
+}
+{
+  /* Only precons the table can play every card of are chosen, wherever in the catalog they are. */
+  const x=setup({all:['one','two','three'],latest:['one'],unknown:['Basic one','Basic two']});await x.create();
+  const decks=x.requests.filter(r=>r.path.endsWith('/deck'));
+  ok(decks.length===2&&decks.every(r=>r.body.deck.name==='Public three'),'an older precon the table can play is given when the newest cannot be');
+}
+{
+  /* Every precon names thousands of cards: the table is asked in parts of at most 2000 names (its own limit), and an unknown
+     name in a later part still keeps its deck from being chosen. */
+  const ids=Array.from({length:50},(_,i)=>'p'+i);
+  const cards=id=>[['Commander '+id,1],...Array.from({length:99},(_,i)=>[`${id} card ${i}`,1])];
+  /* Every deck but p0 (the newest release's, so the first part's) has a name the table cannot play; most of those are asked
+     in a later part, so only a joined answer leaves p0 the one deck to give. */
+  const x=setup({all:ids,latest:['p0'],cards,unknown:ids.filter(id=>id!=='p0').map(id=>`${id} card 98`)});await x.create();
+  const asks=x.requests.filter(r=>r.path.endsWith('/known'));
+  ok(asks.length===3&&asks.every(r=>r.body.names.length<=2000)&&asks.reduce((n,r)=>n+r.body.names.length,0)===50*100,`the ${50*100} names are asked in ${asks.length} parts of at most 2000`);
+  ok(asks.every(r=>JSON.stringify(r.body).length<64*1024),'each part fits the door\'s 64 KB');
+  /* The real precons, in parts of 2000 (ROB-677): the largest part is well under the door's 64 KB. */
+  const real=JSON.parse(readFileSync(new URL('../data/precons.json',import.meta.url),'utf8')).decks;
+  const every=[...new Set(real.flatMap(d=>[...d.commander.map(c=>c.name),...d.cards.map(([n])=>n)]))];
+  const largest=Math.max(...Array.from({length:Math.ceil(every.length/2000)},(_,i)=>new TextEncoder().encode(JSON.stringify({names:every.slice(i*2000,i*2000+2000)})).length));
+  ok(largest<56*1024,`every precon's ${every.length} names in parts of 2000: the largest is ${largest} bytes, under the door's 64 KB with room to grow`);
+  const decks=x.requests.filter(r=>r.path.endsWith('/deck'));
+  ok(decks.length===2&&decks.every(r=>r.body.deck.name==='Public p0'),'a deck with a name unknown in a later part is never chosen');
+}
+{
+  /* A malformed answer to any part is a failure, never a deck assumed playable. */
+  const ids=Array.from({length:25},(_,i)=>'p'+i);
+  const cards=id=>[['Commander '+id,1],...Array.from({length:99},(_,i)=>[`${id} card ${i}`,1])];
+  const x=setup({all:ids,latest:['p0'],cards});let n=0;const fetch0=x.context.fetch;
+  x.context.fetch=async(path,init)=>{if(String(path).endsWith('/known')&&++n===2)return Response.json({nothing:true});return fetch0(path,init);};
+  await x.create();
+  ok(!x.requests.some(r=>r.path.endsWith('/deck'))&&x.notices.at(-1).error&&x.notices.at(-1).text.includes('Deck verification is unavailable'),'a malformed second part assigns nothing and says so');
+}
+{
+  /* The chooser offers every precon: the newest release open, every other one folded away, newest first. */
+  const x=setup({all:['one','two','three'],latest:['two']});await x.C.tableApi.refresh(x.table.tableId);await x.C.actions['table-deck']({dataset:{seat:'1'}});
+  const markup=x.markup(),latestList=markup.split('data-precon-group="latest"')[1].split('</ul>')[0],olderList=markup.split('data-precon-group="older"')[1].split('</ul>')[0];
+  ok((markup.match(/data-action="table-use-precon"/g)||[]).length===3,'every precon loaded is in the chooser, so an AI seat can be changed to any of them');
+  ok(latestList.includes('precon:two')&&!latestList.includes('precon:one')&&!latestList.includes('precon:three'),'the newest release is listed first, on its own');
+  ok(markup.includes('<details class="cm-table-precon-older"><summary>Every other precon (2)</summary>')&&olderList.indexOf('precon:three')<olderList.indexOf('precon:one')&&olderList.indexOf('precon:one')>=0,'every other precon is folded away, the most recently released first');
+}
+/* ONLY THE PRECONS (Rob, 2026-12-21, ROB-669: "only the precons are the population AI randomly selects from ... by default,
+   only precons"): no deck but a precon is in the AI pool, a seat's persona does not choose, and the chooser lists no other
+   deck of CrankMagic's own beside the precons. */
+{
+  const seats=[{seatId:0,kind:'human',occupied:true},{seatId:1,kind:'ai',occupied:true,name:'Sable',persona:'sable',deck:null},{seatId:2,kind:'ai',occupied:true,name:'June',persona:'june',deck:null}];
+  const x=setup({seats,all:['one','two','three']});await x.create();
+  const decks=x.requests.filter(r=>r.path.endsWith('/deck')).map(r=>r.body.deck);
+  ok(decks.length===2&&decks.every(d=>['Public one','Public two','Public three'].includes(d.name)),`a seat with a persona is given a precon, like any other (${decks.map(d=>d.name).join(', ')})`);
+  ok(decks.every(d=>Object.keys(d).sort().join()==='cards,commander,name'),'and sent as a precon is: its name and its list');
+  const data=x.requests.map(r=>r.path).filter(p=>!p.startsWith('/api/'));
+  eq2([...new Set(data)].sort(),['/latest','/precons'],'the AI pool is read from the precons alone');
+}
+{
+  const x=setup({all:['one','two','three'],latest:['two']});x.C.state.decks=[];await x.C.tableApi.refresh(x.table.tableId);await x.C.actions['table-deck']({dataset:{seat:'1'}});
+  const markup=x.markup(),groups=[...markup.matchAll(/data-precon-group="([a-z]+)"/g)].map(m=>m[1]);
+  eq2(groups,['latest','older'],'the chooser lists the newest precons and every other precon, and nothing else of CrankMagic\'s own');
+  ok(!/House decks|house deck/i.test(markup),'no house decks anywhere in it');
+}
+/* EACH NAME ONCE A TABLE (ROB-677): the AI seats' decks and two opens of Choose a deck ask the table about the precons'
+   names once; a malformed answer is not kept, so the next question asks again. */
+{
+  const x=setup({all:['one','two','three']});x.C.state.decks=[];await x.create();
+  const known=()=>x.requests.filter(r=>r.path.endsWith('/known'));
+  const first=known().length;
+  ok(first>=1,`the AI seats' decks ask the table which names it cannot play (${first})`);
+  for(let i=0;i<2;i++){await x.C.tableApi.refresh(x.table.tableId);await x.C.actions['table-deck']({dataset:{seat:'0'}});await new Promise(r=>setTimeout(r,0));}
+  eq2(known().length,first,'opening Choose a deck twice asks it nothing more: every answer is kept for the table');
+  const asked=new Set(known().flatMap(r=>r.body.names));
+  eq2(known().reduce((n,r)=>n+r.body.names.length,0),asked.size,'and no name is asked twice');
+}
+{
+  let good=false;const x=setup({all:['one','two'],unknown:()=>good?[]:'not a list'});x.C.state.decks=[];await x.create();
+  ok(x.requests.filter(r=>r.path.endsWith('/deck')).length===0,'a malformed answer seats no deck');
+  const before=x.requests.filter(r=>r.path.endsWith('/known')).length;good=true;
+  await x.C.tableTools.autoDeckAI(x.table);
+  ok(x.requests.filter(r=>r.path.endsWith('/known')).length>before&&x.requests.filter(r=>r.path.endsWith('/deck')).length>=1,'and is not kept: the next question asks again, and the seat gets its precon');
+}
+/* ...FOR EVERY TABLE OF ITS KIND, ONCE A SESSION (ROB-677): every table of one kind answers alike, so the answers are kept
+   for the kind in the tab's session; a reload and a second table ask nothing again, a playtest table is asked for itself, two
+   questions at once never ask a name twice, and nothing malformed, kept or stored, is ever taken as an answer. */
+const sessionStub=()=>{const m=new Map();return {m,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+const knownAsks=(x)=>x.requests.filter(r=>r.path.endsWith('/known'));
+{
+  const session=sessionStub();
+  const a=setup({all:['one','two','three'],session});a.C.state.decks=[];await a.create();
+  ok(knownAsks(a).length>=1&&session.m.has('crankmagic-known-table'),'the first table\'s answers are kept in the tab\'s session');
+  const b=setup({all:['one','two','three'],session});b.C.state.decks=[];await b.create();
+  eq2(knownAsks(b).length,0,'a reload and a second table of the same kind ask nothing again');
+  ok(b.requests.filter(r=>r.path.endsWith('/deck')).length>=1,'and its AI seats still get their precons');
+  const c=setup({all:['one','two','three'],session});c.table.playtest=true;c.C.state.decks=[];await c.create();
+  ok(knownAsks(c).length>=1&&session.m.has('crankmagic-known-playtest'),'a playtest table, which can play more, is asked for itself');
+}
+{
+  const x=setup({all:['one','two']});x.C.state.decks=[];
+  await Promise.all([x.C.tableTools.autoDeckAI(x.table),x.C.tableTools.autoDeckAI(x.table)]);
+  const names=knownAsks(x).flatMap(r=>r.body.names);
+  ok(names.length>0&&names.length===new Set(names).size,'two questions at once wait their turn, and no name is asked twice');
+}
+{
+  const session=sessionStub();let good=false;
+  const x=setup({all:['one','two'],unknown:()=>good?[]:'not a list',session});x.C.state.decks=[];await x.create();
+  ok(!session.m.has('crankmagic-known-table'),'a malformed answer is not stored in the session');
+  for(const stored of['not json','{"Commander one":"yes","Basic one":1}','[true]']){
+    const s2=sessionStub();s2.setItem('crankmagic-known-table',stored);good=true;
+    const y=setup({all:['one'],unknown:()=>[],session:s2});y.C.state.decks=[];await y.create();
+    ok(knownAsks(y).some(r=>r.body.names.includes('Commander one')),`a stored value that is not an answer (${stored}) is asked again`);
+  }
 }
 console.log(`table-setup: ${checks} checks passed; ordered setup, reconnect recovery and idempotent owner result filing.`);

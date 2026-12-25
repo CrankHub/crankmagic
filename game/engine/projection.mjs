@@ -29,9 +29,11 @@
 
 import {characteristicsOf, deriving, lookOf, staticAbilities} from "./rules/layers.mjs";
 import {conditionHolds} from "./script/condition.mjs";
+import {amountOf} from "./script/amount.mjs";
 import {commanderKeyOf} from "./state/index.mjs";
 import {commanderTax} from "./rules/commander.mjs";
 import {aimsOf} from "./aims.mjs";
+import {tokenArtOf} from "./cards/token-art.mjs";
 
 export const PROJECTION_SCHEMA = "CommanderProbeProjection@1";
 
@@ -75,6 +77,38 @@ export function mayLookAt(state, object, viewer, controller = null) {
   }
   return false;
 }
+/* THE COUNT A PERMANENT TURNS ON (ROB-690; Rob, 2026-12-24: "we should have a counter on things that require devotion and similar.
+   For example, Purphoros, God of the Forge"). For each static ability of its own that holds by a count -- "as long as your devotion
+   to red is less than five", "as long as you control three or more artifacts" -- what that count is now, and the number at which the
+   ability changes. Counted by the very functions the rules use (script/amount.mjs), so the board counts nothing. Only counts anyone
+   at the table could make (COUNTED_IN_THE_OPEN; never of cards in a hand or a library). Counters on it are left out: they are
+   already said in `counters`. */
+const COUNTED_IN_THE_OPEN = ["devotion", "count", "permanentsEnteredThisTurn", "lifeLostThisTurn", "lifeGainedThisTurn", "spellsCastThisTurn", "lifeTotal", "differentPowers"];
+const inTheOpen = (count) => count !== null && typeof count === "object" && COUNTED_IN_THE_OPEN.some((key) => key in count)
+  && !/"(hand|library)"/i.test(JSON.stringify(count));
+function dependsOn(state, id, controller, abilities) {
+  const found = new Map();
+  for (const ability of abilities) {
+    if (ability.kind !== "static" || !ability.condition) continue;
+    const {compare, present, atLeast, atMost} = ability.condition;
+    const tests = [...[].concat(compare ?? []), ...(present && (Number.isInteger(atLeast) || Number.isInteger(atMost)) ? [{count: {count: present}, atLeast, atMost}] : [])];
+    for (const test of tests) {
+      if (!inTheOpen(test.count)) continue;
+      const needs = [test.atLeast, test.fewerThan, Number.isInteger(test.moreThan) ? test.moreThan + 1 : null, Number.isInteger(test.atMost) ? test.atMost + 1 : null].find((n) => Number.isInteger(n) && n > 1);
+      if (needs === undefined) continue;
+      const count = amountOf(state, test.count, {controller, source: id}), key = JSON.stringify([test.count, needs]);
+      if (!found.has(key)) found.set(key, {count, needs, ...(test.count.devotion ? {devotion: [...test.count.devotion]} : {}), text: ability.text ?? ""});
+    }
+  }
+  return [...found.values()];
+}
+/* A PERMANENT THAT IS A CREATURE ONLY PART OF THE TIME (the same words of Rob's: "a small print saying whether it's a creature or
+   not"): its card is a creature and it is not one now, or the reverse (a crewed Vehicle, a land that woke up), or an ability of its
+   own takes its creature type away or gives it. `types` says which it is. */
+const CREATURE = (types) => (types ?? []).includes("Creature");
+const sometimesCreature = (object, current, abilities) => CREATURE(object.types) !== CREATURE(current.types) || (current.subtypes ?? []).includes("Vehicle")
+  || abilities.some((a) => a.kind === "static" && a.affects?.self === true && a.condition && (a.condition.impending !== true || object.impending === true) && (CREATURE(a.apply?.removeTypes) || CREATURE(a.apply?.addTypes) || CREATURE(a.apply?.setTypes)));
+
 function cardFor(state, id, canSeeFace, viewer = null) {
   const object = state.objects[id];
   if (!object) return null;
@@ -94,17 +128,34 @@ function cardFor(state, id, canSeeFace, viewer = null) {
     tapped: object.tapped,
     damage: object.damage,
     counters: {...object.counters},
+    /* The count it turns on, and whether being a creature comes and goes (ROB-690): of a permanent with a face to read. */
+    ...(named && object.zone === "battlefield" ? (() => {
+      const abilities = current.abilities ?? object.abilities ?? [], depends = dependsOn(state, id, controller, abilities);
+      return {...(depends.length ? {depends} : {}), ...(sometimesCreature(object, current, abilities) ? {sometimesCreature: true} : {})};
+    })() : {}),
     /* Physical battlefield facts are public even when a face is hidden. Keep current reciprocal attachments only:
        a zone change makes a new object, and an Aura in a hidden zone must never gain an identity through its old host. */
     ...(object.zone === "battlefield" ? {
       ...(object.token === true ? {token: true} : {}),
+      /* A battle's protector (CR 310.9): public, the player who blocks for it and may never attack it. */
+      ...(Number.isInteger(object.protector) ? {protector: object.protector} : {}),
+      /* WHICH TOKEN'S PICTURE (ROB-542; docs/ui-lane/token-art-contract.md): a name is not a token (22 Spirits on Scryfall), so
+         the printing that is this token -- found by what it was made as (its copiable values, CR 707.2), not by what effects make
+         of it now. Absent for a token that is a copy of a card, drawn as that card by name. */
+      ...(named && object.token === true ? (() => { const art = tokenArtOf(object); return art ? {tokenArt: art} : {}; })() : {}),
       /* WHICH FACE IS UP (ROB-207; the UI's request #5): the back face of a double-faced permanent, said with its name. A name
          cannot say which side of one picture to draw (a modal double-faced land played as its back face, Mistgate Pathway).
          The front is the default and says nothing; `face` is only ever "back" here (an adventure's face is not a permanent's). */
       ...(named && object.face === "back" ? {face: "back"} : {}),
       /* WHAT IT LOOKS LIKE WHEN IT IS NOT ITS CARD (ROB-329, Oko's Elk): the token it has become, said with its name, so the
          board draws that token's picture. Present only while the effect holds; the next view without it is the revert. */
-      ...(named ? (() => { const look = lookOf(state, id); return look ? {appearance: look} : {}; })() : {}),
+      ...(named ? (() => {
+        const look = lookOf(state, id);
+        if (!look) return {};
+        /* The token it looks like, as the one above is found (ROB-542): Oko's 3/3 green Elk, not some Elk. */
+        const art = tokenArtOf({name: look.token, types: ["Creature"], subtypes: look.subtypes, colors: look.colors, power: look.power, toughness: look.toughness});
+        return {appearance: art ? {...look, art} : look};
+      })() : {}),
       attachments: (object.attachments ?? []).filter(id => state.objects[id]?.zone === "battlefield" && state.objects[id].attachedTo === object.id),
     } : {}),
 
@@ -133,7 +184,8 @@ function cardFor(state, id, canSeeFace, viewer = null) {
     ...(object.solved === true ? {solved: true} : {}),
     commander: object.commander === true,
     /* An emblem (CR 114), public in the command zone: what it does, its abilities' words, for the board to show. */
-    ...(object.emblem === true ? {emblem: true, text: (object.abilities ?? []).map((a) => a.text).filter(Boolean).join("\n")} : {}),
+    /* Each sentence once: an emblem whose one sentence is two abilities (Elspeth, Sun's Champion's +2/+2 and flying, ROB-192). */
+    ...(object.emblem === true ? {emblem: true, text: [...new Set((object.abilities ?? []).map((a) => a.text).filter(Boolean))].join("\n")} : {}),
     /* A candidate (card load step 5, Rob's decision 2): written by the card compiler, not yet reviewed, so the board labels
        it and offers "report a wrong card". Said only of a card this seat can name, as its name is. */
     ...(named && object.candidate === true ? {candidate: true} : {}),
@@ -236,6 +288,8 @@ function playerFor(state, player, viewer) {
     landsPlayed: player.landsPlayed,
     /* The monarch (CR 725): a designation of the game's, public, one player's at most (725.3) -- said only of that player. */
     ...(state.monarch === player.id ? {monarch: true} : {}),
+    /* Speed (CR 702.179): a player's, public -- said only of a player who has it. */
+    ...(Number.isInteger(player.speed) ? {speed: player.speed} : {}),
     zones,
   };
 }
@@ -274,7 +328,9 @@ function project(state, viewer) {
         attackingPlayerId: state.combat.attackingPlayerId,
         defenders: [...state.combat.defenders],
         attacks: state.combat.attacks.map((a) => ({
-          attacker: a.attacker, defender: a.defender, ...(a.planeswalker !== undefined ? {planeswalker: a.planeswalker} : {}), blocked: a.blocked, blockers: [...a.blockers],
+          attacker: a.attacker, defender: a.defender, ...(a.planeswalker !== undefined ? {planeswalker: a.planeswalker} : {}),
+          /* The battle attacked, `defender` its protector (CR 310.9d). */
+          ...(a.battle !== undefined ? {battle: a.battle} : {}), blocked: a.blocked, blockers: [...a.blockers],
         })),
       }
       : null,

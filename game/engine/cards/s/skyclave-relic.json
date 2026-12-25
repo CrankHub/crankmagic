@@ -1,0 +1,66 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Skyclave Relic",
+    "oracleId": "eb44b65d-6b56-4f20-a4fb-c5dd147a54c4",
+    "types": [
+      "Artifact"
+    ],
+    "subtypes": [],
+    "manaCost": "{3}",
+    "colors": [],
+    "colorIdentity": [],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "Kicker {3}\nIndestructible\nWhen this artifact enters, if it was kicked, create two tapped tokens that are copies of this artifact.\n{T}: Add one mana of any color.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "keyword",
+      "keyword": "kicker",
+      "cost": "{3}",
+      "text": "Kicker {3}"
+    },
+    {
+      "kind": "keyword",
+      "keyword": "indestructible",
+      "text": "Indestructible"
+    },
+    {
+      "kind": "triggered",
+      "text": "When this artifact enters, if it was kicked, create two tapped tokens that are copies of this artifact.",
+      "trigger": {
+        "on": "enters",
+        "who": "self"
+      },
+      "condition": {
+        "kicked": true
+      },
+      "effects": [
+        {
+          "effect": "copyPermanent",
+          "targets": "self",
+          "count": 2,
+          "tapped": true
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "mana": true,
+      "cost": [
+        {
+          "atom": "{T}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "anyColor": true
+        }
+      ],
+      "text": "{T}: Add one mana of any color."
+    }
+  ]
+}

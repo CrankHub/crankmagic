@@ -1,0 +1,116 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Grand Architect",
+    "oracleId": "7af1d7f9-058a-4ccb-96b7-fc391b615c09",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Vedalken",
+      "Artificer"
+    ],
+    "manaCost": "{1}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 1,
+    "toughness": 3
+  },
+  "oracleText": "Other blue creatures you control get +1/+1.\n{U}: Target artifact creature becomes blue until end of turn.\nTap an untapped blue creature you control: Add {C}{C}. Spend this mana only to cast artifact spells or activate abilities of artifacts.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Other blue creatures you control get +1/+1.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "controller": "you",
+        "colors": [
+          "U"
+        ],
+        "another": true
+      },
+      "apply": {
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "kind": "activated",
+      "text": "{U}: Target artifact creature becomes blue until end of turn.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{U}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "animate",
+          "targets": {
+            "target": 0
+          },
+          "addTypes": [],
+          "colors": [
+            "U"
+          ],
+          "until": "end-of-turn"
+        }
+      ],
+      "targets": [
+        {
+          "what": "permanent",
+          "types": [
+            "Artifact",
+            "Creature"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "activated",
+      "mana": true,
+      "text": "Tap an untapped blue creature you control: Add {C}{C}. Spend this mana only to cast artifact spells or activate abilities of artifacts.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "count": 1,
+          "selector": {
+            "colors": [
+              "U"
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "addMana",
+          "mana": {
+            "C": 2
+          },
+          "spendOnly": {
+            "spell": {
+              "types": [
+                "Artifact"
+              ]
+            },
+            "ability": {
+              "types": [
+                "Artifact"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

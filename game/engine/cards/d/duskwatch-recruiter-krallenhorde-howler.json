@@ -1,0 +1,123 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Duskwatch Recruiter // Krallenhorde Howler",
+    "oracleId": "87c43776-dd98-4e12-9b95-82d2b8f4f1ab",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Warrior",
+      "Werewolf"
+    ],
+    "manaCost": "{1}{G}",
+    "colors": [
+      "G"
+    ],
+    "colorIdentity": [
+      "G"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "{2}{G}: Look at the top three cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in any order.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{2}{G}: Look at the top three cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+      "cost": [
+        {
+          "atom": "mana",
+          "cost": "{2}{G}"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "dig",
+          "count": 3,
+          "take": 1,
+          "upTo": true,
+          "selector": {
+            "types": [
+              "Creature"
+            ]
+          },
+          "reveal": "taken",
+          "to": "hand",
+          "rest": "bottom"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+      "trigger": {
+        "on": "upkeep",
+        "yours": false
+      },
+      "effects": [
+        {
+          "effect": "setState",
+          "targets": "self",
+          "transform": true
+        }
+      ],
+      "condition": {
+        "spellsCastLastTurn": "none"
+      }
+    }
+  ],
+  "layout": "transform",
+  "back": {
+    "identity": {
+      "name": "Krallenhorde Howler",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Werewolf"
+      ],
+      "manaCost": null,
+      "colors": [
+        "G"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "oracleText": "Creature spells you cast cost {1} less to cast.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+    "abilities": [
+      {
+        "kind": "static",
+        "text": "Creature spells you cast cost {1} less to cast.",
+        "rule": "spells-cost-less",
+        "affects": {
+          "what": "spell",
+          "types": [
+            "Creature"
+          ]
+        },
+        "amount": 1
+      },
+      {
+        "kind": "triggered",
+        "text": "At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+        "trigger": {
+          "on": "upkeep",
+          "yours": false
+        },
+        "effects": [
+          {
+            "effect": "setState",
+            "targets": "self",
+            "transform": true
+          }
+        ],
+        "condition": {
+          "spellsCastLastTurn": "two by a player"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Whir of Invention",
+  "fixtures": {
+    "Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}"
+    },
+    "Big Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{5}"
+    }
+  },
+  "scenarios": [
+    {
+      "name": "X=2 from untapped lands (the table's way): the 2-mana Relic, not the 5-mana one, onto the battlefield",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "hybridTaps": true,
+      "preparedTaps": true,
+      "library": [
+        "Big Relic",
+        "Relic"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Whir of Invention"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Whir of Invention"
+              },
+              "count": 3
+            }
+          ]
+        },
+        {
+          "cast": "Whir of Invention",
+          "x": 2
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "asks": {
+                "seat": 0,
+                "options": [
+                  "Relic"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "answer": [
+            0
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Island",
+            "Island",
+            "Island",
+            "Wastes",
+            "Wastes",
+            "Relic"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Improvise: Rob's two untapped Relics pay for X=2, the three Islands for {U}{U}{U}",
+      "library": [
+        "Relic"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Island",
+            "Relic",
+            "Relic"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Whir of Invention"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Whir of Invention",
+          "x": 2,
+          "convoke": true
+        },
+        {
+          "choose": [
+            "Relic (1)",
+            "Relic (2)"
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": [
+            0
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Island",
+            "Island",
+            "Island",
+            "Relic",
+            "Relic",
+            "Relic"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Relic"
+        }
+      ]
+    },
+    {
+      "name": "\"Search\": Rob may find nothing, and the library is still shuffled",
+      "library": [
+        "Relic"
+      ],
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Island",
+            "Island",
+            "Island"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Whir of Invention"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "tap": "Island"
+        },
+        {
+          "cast": "Whir of Invention",
+          "x": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "answer": []
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Island",
+            "Island",
+            "Island"
+          ]
+        },
+        {
+          "event": "GameEventShuffle"
+        }
+      ]
+    }
+  ]
+}

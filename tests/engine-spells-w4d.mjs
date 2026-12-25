@@ -40,6 +40,10 @@ const script = (abilities, more = {}) => ({schema: "CrankCardScript@1", identity
   ok(compileScript(script([kicked])).problems.some((p) => /a card with kicker's/.test(p)), "a kicked script without kicker is refused");
   eq(compileScript(script([{kind: "keyword", text: "Kicker {1}", keyword: "kicker", cost: "{1}"}, kicked])).problems, [], "with kicker, it compiles");
   ok(compileScript(script([{kind: "keyword", text: "Kicker", keyword: "kicker", cost: "{X}"}, kicked])).problems.some((p) => /kicker is a mana cost/.test(p)), "kicker {X} is refused");
+  /* "Kicker--Sacrifice an artifact or creature" (Stomped by the Foot; ROB-636 c13): a sacrifice compiles, another cost that is not mana is refused. */
+  const sacrificeKicker = (cost) => compileScript(script([{kind: "keyword", text: "Kicker", keyword: "kicker", cost}, kicked])).problems;
+  eq(sacrificeKicker([{atom: "sacrifice", selector: {types: ["Creature"]}}]), [], "kicker that sacrifices a creature compiles");
+  ok(sacrificeKicker([{atom: "payLife", amount: 2}]).some((p) => /a kicker cost that is not mana is a sacrifice/.test(p)), "and kicker that pays life is refused");
   const empty = {...kicked, kicked: {targets: [], effects: []}};
   ok(compileScript(script([{kind: "keyword", text: "Kicker {1}", keyword: "kicker", cost: "{1}"}, empty])).problems.some((p) => /says its effects/.test(p)), "a kicked script with no effects is refused");
   /* "For each of those cards" (Sylvan Library): repeatFor over what was remembered; an unknown range refused. */

@@ -1,0 +1,59 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Agents of HYDRA",
+    "oracleId": "31816924-1430-4581-86e8-325e2ca16217",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Spy",
+      "Villain"
+    ],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 1,
+    "toughness": 1
+  },
+  "oracleText": "When this creature dies, create a 2/1 black Villain creature token with menace. (It can't be blocked except by two or more creatures.)",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature dies, create a 2/1 black Villain creature token with menace. (It can't be blocked except by two or more creatures.)",
+      "trigger": {
+        "on": "dies",
+        "who": "self"
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Villain",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Villain"
+            ],
+            "colors": [
+              "B"
+            ],
+            "power": 2,
+            "toughness": 1,
+            "keywords": [
+              "Menace"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

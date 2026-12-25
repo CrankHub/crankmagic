@@ -1,0 +1,133 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Thranduil, Sindarin Liege // Silvan Rally",
+    "oracleId": "f6771d32-395e-4832-b33d-cbc12dff1516",
+    "supertypes": [
+      "Legendary"
+    ],
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Elf",
+      "Noble"
+    ],
+    "manaCost": "{2}{G/U}{G/U}",
+    "colors": [
+      "U",
+      "G"
+    ],
+    "colorIdentity": [
+      "G",
+      "U"
+    ],
+    "power": 2,
+    "toughness": 3
+  },
+  "oracleText": "Other Elves you control get +1/+1.\nLandfall — Whenever a land you control enters, create a 1/1 green Elf creature token.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "Other Elves you control get +1/+1.",
+      "layer": 7,
+      "sublayer": "c",
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "subtypes": [
+          "Elf"
+        ],
+        "controller": "you",
+        "another": true
+      },
+      "apply": {
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, create a 1/1 green Elf creature token.",
+      "trigger": {
+        "on": "enters",
+        "who": "any",
+        "filter": {
+          "types": [
+            "Land"
+          ],
+          "controller": "you"
+        }
+      },
+      "effects": [
+        {
+          "effect": "createToken",
+          "count": 1,
+          "token": {
+            "name": "Elf",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Elf"
+            ],
+            "colors": [
+              "G"
+            ],
+            "power": 1,
+            "toughness": 1
+          }
+        }
+      ]
+    }
+  ],
+  "adventure": {
+    "identity": {
+      "name": "Silvan Rally",
+      "types": [
+        "Sorcery"
+      ],
+      "subtypes": [
+        "Adventure"
+      ],
+      "manaCost": "{1}{G/U}{G/U}",
+      "colors": [
+        "U",
+        "G"
+      ],
+      "power": null,
+      "toughness": null
+    },
+    "oracleText": "Mill four cards, then put up to two land cards from among them into your hand. (Then exile this card. You may cast the creature later from exile.)",
+    "abilities": [
+      {
+        "kind": "spell",
+        "text": "Mill four cards, then put up to two land cards from among them into your hand.",
+        "effects": [
+          {
+            "effect": "mill",
+            "count": 4,
+            "remember": true
+          },
+          {
+            "effect": "chooseCard",
+            "zone": "graveyard",
+            "among": "remembered",
+            "upTo": true,
+            "count": 2,
+            "selector": {
+              "types": [
+                "Land"
+              ]
+            },
+            "to": "hand"
+          }
+        ],
+        "targets": []
+      }
+    ]
+  }
+}

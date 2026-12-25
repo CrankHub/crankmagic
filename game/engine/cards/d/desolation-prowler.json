@@ -1,0 +1,45 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Desolation Prowler",
+    "oracleId": "ed9d4bb1-7335-45fd-b2ea-97b1f6491d7a",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Wolf"
+    ],
+    "manaCost": "{1}{B}",
+    "colors": [
+      "B"
+    ],
+    "colorIdentity": [
+      "B"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Pay 2 life: This creature gets +2/+2 until end of turn. Activate only once each turn.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Pay 2 life: This creature gets +2/+2 until end of turn. Activate only once each turn.",
+      "cost": [
+        {
+          "atom": "payLife",
+          "amount": 2
+        }
+      ],
+      "limit": 1,
+      "effects": [
+        {
+          "effect": "pump",
+          "targets": "self",
+          "power": 2,
+          "toughness": 2
+        }
+      ]
+    }
+  ]
+}

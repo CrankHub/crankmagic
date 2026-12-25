@@ -1,0 +1,65 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Patron Wizard",
+    "oracleId": "2d70b4fe-7aaf-4ffd-920c-023b44707e1f",
+    "types": [
+      "Creature"
+    ],
+    "subtypes": [
+      "Human",
+      "Wizard"
+    ],
+    "manaCost": "{U}{U}{U}",
+    "colors": [
+      "U"
+    ],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": 2,
+    "toughness": 2
+  },
+  "oracleText": "Tap an untapped Wizard you control: Counter target spell unless its controller pays {1}.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "Tap an untapped Wizard you control: Counter target spell unless its controller pays {1}.",
+      "cost": [
+        {
+          "atom": "tapCreature",
+          "selector": {
+            "subtypes": [
+              "Wizard"
+            ]
+          }
+        }
+      ],
+      "targets": [
+        {
+          "what": "spell"
+        }
+      ],
+      "effects": [
+        {
+          "effect": "unlessPays",
+          "who": {
+            "controllerOf": {
+              "target": 0
+            }
+          },
+          "amount": 1,
+          "effects": [
+            {
+              "effect": "counterSpell",
+              "spells": {
+                "target": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

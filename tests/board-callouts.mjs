@@ -20,6 +20,7 @@ const box = {console};
 box.globalThis = box;
 box.document = {addEventListener() {}, querySelector() {return null;}, querySelectorAll() {return [];}, getElementById() {return null;}, documentElement: {dataset: {}, classList: {add() {}, remove() {}}}, body: {append() {}}, createElement() {return {style: {}, setAttribute() {}, append() {}, remove() {}, animate() {return {finished: Promise.resolve()};}};}};
 box.addEventListener = () => {};
+box.innerWidth = 1440; box.innerHeight = 900; /* the window the board reads when it loads (its drawer opens on a desktop, ROB-534) */
 box.performance = {now: () => 0};
 box.setTimeout = () => 0; box.clearTimeout = () => {};
 vm.runInNewContext(readFileSync(new URL("../crankmagic-board.js", import.meta.url), "utf8"), box);
@@ -171,4 +172,18 @@ const words = (list) => list.map((c) => `${c.word}${c.number ? " " + c.number : 
   const [w7, n7] = after((n) => {n.events = [1, 2, 3, 4, 5].map((i) => cast(`event:${40 + i}`, 1 + (i % 3), `Spell ${i}`, 20 + i));});
   eq(calloutsFor(w7, n7).filter((c) => c.word === "CAST").length, 3, "three CASTs at most from one view");
 }
+/* A LATER VIEW OF THE SAME GAME (ROB-692): motion and callouts play for it. Between two slices of the AI seats' turns nobody is
+   asked, so the revision stands still and the events say whether anything happened. */
+{
+  const movedOn = (a, b) => box.CrankBoard.movedOn(a, b);
+  const v = (revision, last, more = {}) => ({matchId: "m", revision, events: last === null ? [] : [{eventId: `event:${last - 1}`}, {eventId: `event:${last}`}], ...more});
+  eq(movedOn(v(4, 10), v(5, 12)), true, "a view whose revision moved is a later one");
+  eq(movedOn(v(5, 10), v(4, 12)), false, "an older revision is not");
+  eq(movedOn(v(5, 10, {continuing: true}), v(5, 14, {continuing: true})), true, "between slices, the same revision with newer events is a later one");
+  eq(movedOn(v(5, 14, {continuing: true}), v(5, 14, {continuing: true})), false, "the same view sent again is not");
+  eq(movedOn(v(5, 14, {continuing: true}), v(5, null, {continuing: true})), false, "nor one that says nothing happened");
+  eq(movedOn(v(5, 10), v(5, 14)), false, "nor, with a person being asked, anything at the same revision");
+  eq([movedOn(null, v(1, 1)), movedOn(v(1, 1), {...v(2, 2), matchId: "n"})], [false, false], "nor a game's first view, nor another game's");
+}
+
 console.log(`board-callouts: ${checks} checks passed — the board's reading of a new view against the last: your turn, attackers against you, hits and life, a seat out, countered, proliferate and tokens, destroyed and exiled, counters grown, a response on the stack, a spell that came and went (CAST), the game's end; a hidden card never named; six at most.`);

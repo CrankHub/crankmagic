@@ -6,10 +6,11 @@
    by that name, which draws the front of the card. The view now says `face: "back"` (tests/room-view-face.mjs) and the board
    asks for the back of that card.
 
-     1. A land the view says is up on its back face is drawn from the back: its picture asks Scryfall for `face=back`.
+     1. A land the view says is up on its back face is drawn from the back: its picture is the back's on Scryfall's image host
+        (ROB-660, data/card-art.json), never the API.
      2. The same card played as its front face is drawn as it always was, with no `face=back`.
      3. A card with no `face` at all is untouched.
-     4. Every view agrees: Table, Focus and 3D draw the same picture.
+     4. Every view agrees: Focus and 3D draw the same picture.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-modal-face.mjs
@@ -41,7 +42,7 @@ function viewWith(name, face) {
 const srcOf = (page, id) => page.$eval(`#cm-board button.cm-bcard[data-card="${id}"] img`, (img) => img.getAttribute("src"));
 
 try {
-  for (const mode of ["table", "focus", "full"]) {
+  for (const mode of ["focus", "full"]) {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
     await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
     const page = await context.newPage();
@@ -66,7 +67,8 @@ try {
     const back = viewWith("Mistgate Pathway", "back");
     await show(back.v);
     const backSrc = await srcOf(page, back.id);
-    ok(/exact=Mistgate%20Pathway/.test(backSrc) && /[?&]face=back(&|$)/.test(backSrc), `${mode}: played as its back face, the picture asks for the back (${backSrc})`);
+    ok(/^https:\/\/cards\.scryfall\.io\/normal\/back\/7\/e\/7ef37cb3-d803-47d7-8a01-9c803aa2eadc\.jpg\?\d+$/.test(backSrc),
+      `${mode}: played as its back face, the picture is the back's, from the image host (${backSrc})`);
 
     const front = viewWith("Hengegate Pathway", null);
     await show(front.v);
@@ -79,7 +81,7 @@ try {
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
     await context.close();
   }
-  console.log(`board-modal-face: ${checks} checks passed -- a double-faced land played as its back face is drawn from the back in Table, Focus and 3D; played as its front, or not double-faced, nothing changes.`);
+  console.log(`board-modal-face: ${checks} checks passed -- a double-faced land played as its back face is drawn from the back in Focus and 3D; played as its front, or not double-faced, nothing changes.`);
 } finally {
   await close();
 }
