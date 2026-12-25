@@ -77,8 +77,8 @@ BREAKS = [
     ('census: a with clause ends at the next token', CENSUS, r'|, (?:a|an) (?:\d+|X|\*)\/', ''),
     # ---- Dance of the Dead: "that player" in a present condition ----
     ('dance: the present condition knows whom the trigger is about', CONDITION,
-     'if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {})})) continue;',
-     'if (!matchesSelector(condition.present, state, id, {controller, source})) continue;'),
+     'if (!matchesSelector(condition.present, state, id, {controller, source, ...(about ? {about} : {}), ...(lastKnown ? {lastKnown} : {})})) continue;',
+     'if (!matchesSelector(condition.present, state, id, {controller, source, ...(lastKnown ? {lastKnown} : {})})) continue;'),
     # ---- reconfigure (Lion Sash; CR 702.151) ----
     ('reconfigure: unattach attached to nothing does nothing', PERMANENTS,
      '  if (!source || source.zone !== "battlefield" || source.attachedTo === null || source.attachedTo === undefined) return [];\n',
