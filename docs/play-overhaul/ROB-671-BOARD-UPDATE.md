@@ -266,9 +266,10 @@ began). As the plan above says, with these differences and additions. Each is in
   `crankmagic-stage.css` and `crankmagic.css`: 54 rules and 11 selectors for `[data-fit=table]`, `[data-view=table]`,
   `.cm-board-table`, `.cm-board-slot`, `.cm-stage-max`, `.cm-board-rowbar`, `.cm-board-fan`, `.cm-board-sea` and
   `.cm-stage-flat`. `.cm-board-tabletop` is 3D's and the older layout's class, not the Table view's: untouched.
-* **Left in place, already dead before this piece:** the `.cm-board-pie` rules (the old center dial), the
-  `.cm-board-stage` rules, `identityFan` in `crankmagic-seat-art.js` (its last caller was the corner fan) and
-  `crankmagic-sea.js`. Removing them is a cleanup of its own.
+* **Left in place, already dead before this piece:** the `.cm-board-pie` rules (the old center dial) and the
+  `.cm-board-stage` rules; no script draws either. Removing them is a cleanup of its own. `identityFan` in
+  `crankmagic-seat-art.js` and `crankmagic-sea.js` are not dead: `crankmagic-game.js` and `crankmagic-table.js` still
+  use them. Only the Play board's use of them went.
 * **Tools.** `tools/lag-probe.mjs` measures 3D and Focus. `tools/board-fixture.mjs` is deleted: it waited for an
   element the board stopped drawing long ago, and `tools/board-shots.mjs` does its job.
 * **Tests.** About 55 suites chose the Table view. Each now reads Focus (or 3D) where the behavior is still there; an
