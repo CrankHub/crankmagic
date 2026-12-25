@@ -90,8 +90,16 @@ const MATCH_KEY = "room-match";
    house pilot could pay from a pool more than one way (X8b, 2026-10-06), seed 4 became a 75-turn game whose late board
    (The Scarab God, Teysa Karlov, a dozen attackers) costs 300-900 ms a step, and its longest slice took 9.0 s at 250 and
    6.7 s at 100 -- about 17 s on the slowest machine measured, which runs these games about 2.6 times slower
-   (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner. */
-export const SLICE_STEPS = 100;
+   (docs/review-response-2026-10-05.md, "Slices"). A person's decision ends a slice sooner.
+   100 until 2026-12-24, 50 since (ROB-692): the players see nothing until a slice is over, so its length is the board's
+   longest silence while the AI seats play. A slice also ends as an AI seat's turn begins (room.mjs, drive). Each slice costs
+   a save, so shorter is not free: over one game's late turns (Personal-HP, side by side) the AI seats' turns took 2.6 s in
+   slices of 50, 4.1 s in slices of 25 and 3.5 s in the old 100. */
+export const SLICE_STEPS = 50;
+/* A PERSON LEAVING OR ENDING THE GAME WHILE THE AI SEATS PLAY ON waits for them, this many slices at most, before the room
+   refuses (room.mjs, notWhileContinuing). With one long slice the request waited behind it and was mostly taken; with short
+   ones it lands between two of them, and would mostly be refused. */
+export const LEAVE_WAITS = 4;
 /* A SLICE THAT FAILED (ROB-575, Rob 2026-12-03: "I often get kicked out of game and told it was a cloud problem"). The AI
    seats' play is deterministic, so a slice that failed fails again where it failed, from the same save -- and an alarm that
    throws is retried by the platform six times and then never again, the AI seats stopped for good with nobody told. So the
@@ -322,6 +330,7 @@ export class GameTable extends GameRoom {
       watching: () => this.watchers()});
     this.registry = new Registry(ctx.storage);
     this.reportedAt = 0; this.resultsRetryAt = 0;
+    this.leaveWaits = options.leaveWaits ?? LEAVE_WAITS;
   }
 
   async load() {
@@ -414,7 +423,7 @@ export class GameTable extends GameRoom {
       if (route === "POST /table/request-join") return reply(201, {request: await t.lounge.requestJoin(who, now)});
       if (route === "POST /table/request") return reply(200, {table: await t.lounge.request(who, await body(), now)});
       if (route === "POST /table/quit") {
-        const room = await this.load(); const view = await t.lounge.quit(who, now);
+        const room = await this.waitForAi(w); const view = await t.lounge.quit(who, now);
         await this.schedule(); await this.share(room, w); this.announce({type: "quit", by: view.quit?.by ?? null});
         return reply(200, {table: view});
       }
@@ -443,8 +452,8 @@ export class GameTable extends GameRoom {
       if (route === "POST /table/rules") return reply(200, {table: await t.rules(email, await body(), now)});
       if (route === "POST /table/start") {await t.start(email, now); await this.schedule(); return reply(200, {table: await t.view(email)});}
       if (route === "POST /table/cancel") {const view = await t.cancel(email, now); await this.schedule(); return reply(200, {table: view});}
-      if (route === "POST /table/end") {const room = await this.load(); const view = await t.endGame(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
-      if (route === "POST /table/concede") {const room = await this.load(); const view = await t.concede(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
+      if (route === "POST /table/end") {const room = await this.waitForAi(w); const view = await t.endGame(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
+      if (route === "POST /table/concede") {const room = await this.waitForAi(w); const view = await t.concede(email, now); await this.schedule(); await this.share(room, w); return reply(200, {table: view});}
       /* Play again: the answer may start the next game's countdown, or settle the table; the alarm follows either. */
       if (route === "POST /table/rematch") {const view = await t.rematch(email, (await body()).accept, now); await this.schedule(); return reply(200, {table: view});}
       if (route === "GET /connect") {
@@ -552,6 +561,19 @@ export class GameTable extends GameRoom {
       await this.ctx.storage.delete(FAILURES_KEY);
       this.table.forgetRoom({steps: this.slice});
       return await this.load();
+    }
+    return room;
+  }
+
+  /** The AI seats played on for a person who is leaving or ending the game (LEAVE_WAITS), each slice shown as the alarm's
+      is. A slice that fails is caught and waits, as ever (playOn), and the room then refuses. */
+  async waitForAi(w) {
+    let room = await this.load();
+    for (let n = 0; n < this.leaveWaits && room?.continuing; n += 1) {
+      await this.playOn();
+      room = await this.load();
+      if (room) this.broadcast(w);
+      if (await this.ctx.storage.get(FAILURES_KEY)) break;
     }
     return room;
   }
