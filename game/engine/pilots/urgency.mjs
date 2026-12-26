@@ -29,6 +29,7 @@
  * Pure over the seat's view and public facts: nothing here reads a card the seat could not.
  */
 import {has, isLink, LINKS} from "./roles.mjs";
+import {dealt, staysHome} from "./combat-read.mjs";
 
 export const TIER_WEIGHT = Object.freeze({immediate: 1, near: 0.6, long: 0.3});
 export const URGENCY = Object.freeze({easy: 0, normal: 0.4, hard: 1});
@@ -40,7 +41,7 @@ const EVASION = {"Flying": 0.5, "Trample": 0.25, "Menace": 0.25, "Double Strike"
 
 const isCreature = (card) => (card?.types ?? []).includes("Creature");
 const clamp = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
-const hits = (c) => Math.max(0, c.power ?? 0) * (1 + (c.keywords ?? []).reduce((n, k) => n + (EVASION[k] ?? 0), 0));
+const hits = (c) => dealt(c) * (1 + (c.keywords ?? []).reduce((n, k) => n + (EVASION[k] ?? 0), 0));
 
 /**
  * The engine links each seat has on the board, and the table's reading of a card.
@@ -66,7 +67,7 @@ export function tiersOf(card, {facts = () => null, myLife = 40, links = new Map(
   const partner = (links.get(who) ?? 0) >= 2;            // another link in sight beside this one
   const t = {immediate: 0, near: 0, long: 0};
   const up = (tier, v) => {t[tier] = Math.max(t[tier], clamp(v));};
-  if (isCreature(card) && !(card.keywords ?? []).includes("Defender")) up("immediate", hits(card) / myLife);
+  if (isCreature(card) && !staysHome(card)) up("immediate", hits(card) / myLife);
   if (has(flags, "X")) up("immediate", 0.7);
   if (has(flags, "B")) {up("near", 0.4); if (myLife <= 12) up("immediate", 0.5);}
   if (has(flags, "L")) up(partner ? "near" : "long", partner ? 0.7 : 0.35);

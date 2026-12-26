@@ -47,6 +47,9 @@
 
 export const HOUSE_PILOT_ID = "house-pilot";
 
+/* The combat damage a creature assigns, as combat-read.mjs reads it for every other pilot: this one imports nothing. */
+const dealt = (card) => Math.max(0, card?.assigns ?? card?.power ?? 0);
+
 /**
  * A CHOICE'S REQUIREMENTS, MET (CR 508.1d: "other Goblin creatures you control attack each combat if able"): `indices`, with
  * as few options added as the record's `requires` asks -- for each, at least `least` of the options whose `by` value is
@@ -421,14 +424,14 @@ export function housePilot({seat, cards = () => null, picks = false} = {}) {
            can kill for free. The damage estimate assumes the defender blocks the biggest attackers. */
         const plans = opponents.map((p) => {
           const ready = [...byCreature].map(([cardId, list]) => [mine.get(cardId), list.find((o) => o.defenderId === p.playerId)])
-            .filter(([c, o]) => o && (c?.power ?? 0) > 0);
+            .filter(([c, o]) => o && dealt(c) > 0);
           const walls = blockersOf(p.playerId);
           const overwhelm = ready.length > walls.length;
-          const sent = ready.filter(([c]) => overwhelm || !walls.some((b) => (b.power ?? 0) >= (c?.toughness ?? 0) && (b.toughness ?? 0) > (c?.power ?? 0)));
+          const sent = ready.filter(([c]) => overwhelm || !walls.some((b) => dealt(b) >= (c?.toughness ?? 0) && (b.toughness ?? 0) > dealt(c)));
           /* No more than it can pay for (an attack tax, CR 508.1h; the record's `budget`): the strongest first. */
-          const affordable = new Set(keptWithin(choice, sent.slice().sort(([a, x], [b, y]) => (b?.power ?? 0) - (a?.power ?? 0) || x.index - y.index).map(([, o]) => o.index)));
+          const affordable = new Set(keptWithin(choice, sent.slice().sort(([a, x], [b, y]) => dealt(b) - dealt(a) || x.index - y.index).map(([, o]) => o.index)));
           const going = sent.filter(([, o]) => affordable.has(o.index));
-          const powers = going.map(([c]) => c?.power ?? 0).sort((a, b) => a - b);
+          const powers = going.map(([c]) => dealt(c)).sort((a, b) => a - b);
           const through = powers.slice(0, Math.max(0, powers.length - walls.length)).reduce((n, x) => n + x, 0);
           return {p, going, through, lethal: through >= p.life};
         }).filter((plan) => plan.going.length);
@@ -444,16 +447,16 @@ export function housePilot({seat, cards = () => null, picks = false} = {}) {
         const attacks = view.combat?.attacks.filter((a) => a.defender === seat) ?? [];
         const onBoard = new Map(view.players.flatMap((p) => creaturesOf(p)).map((c) => [c.cardId, c]));
         /* What would come at its life: an attack on one of its planeswalkers would not. */
-        const incoming = attacks.filter((a) => a.planeswalker === undefined).reduce((n, a) => n + (onBoard.get(a.attacker)?.power ?? 0), 0);
+        const incoming = attacks.filter((a) => a.planeswalker === undefined).reduce((n, a) => n + dealt(onBoard.get(a.attacker)), 0);
         const lethal = incoming >= self.life;
         const used = new Set(), blocked = new Set(), picks = [];
-        const good = (o) => { const b = onBoard.get(o.cardId), a = onBoard.get(o.attackerId); return (b?.power ?? 0) >= (a?.toughness ?? 0) && (b?.toughness ?? 0) > (a?.power ?? 0); };
+        const good = (o) => { const b = onBoard.get(o.cardId), a = onBoard.get(o.attackerId); return dealt(b) >= (a?.toughness ?? 0) && (b?.toughness ?? 0) > dealt(a); };
         /* One blocker each, so never on a creature with menace, which only two or more may block (CR 702.111b): the
            rules would refuse the whole declaration. Read from what it sees of the attacker. */
         const single = options.filter((o) => !(onBoard.get(o.attackerId)?.keywords ?? []).includes("Menace"));
         for (const o of single) if (good(o) && !used.has(o.cardId) && !blocked.has(o.attackerId)) { picks.push(o.index); used.add(o.cardId); blocked.add(o.attackerId); }
         if (lethal) {
-          const biggest = [...single].sort((x, y) => (onBoard.get(y.attackerId)?.power ?? 0) - (onBoard.get(x.attackerId)?.power ?? 0) || x.index - y.index);
+          const biggest = [...single].sort((x, y) => dealt(onBoard.get(y.attackerId)) - dealt(onBoard.get(x.attackerId)) || x.index - y.index);
           for (const o of biggest) if (!used.has(o.cardId) && !blocked.has(o.attackerId)) { picks.push(o.index); used.add(o.cardId); blocked.add(o.attackerId); }
         }
         /* And what the record requires ("must be blocked if able", CR 509.1c): those blocks added to its own -- kept, in order,
