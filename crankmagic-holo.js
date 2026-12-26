@@ -5,7 +5,7 @@
  *
  * In the 3D view, each creature in the combat on the table (the view's own `state.combat`, which is public) raises a
  * standee: the card's own art, the picture the board already shows, cropped to its art window, standing upright on the
- * card as a glowing plane. The attackers go forward toward the player or planeswalker they attack; a blocker steps out to
+ * card as a plane in the art's own colors, marked as a hologram by its scanlines, a faint flicker and a rim of light. The attackers go forward toward the player or planeswalker they attack; a blocker steps out to
  * meet its attacker; at combat damage an attacker lunges into its blocker, or an unblocked one runs on to the board it
  * attacks; a creature that leaves the battlefield dissolves where its standee stands; at the end of combat the rest go
  * back to their cards and sink into them. A face-down creature's standee is the card back, never its art.
@@ -29,8 +29,10 @@
   "use strict";
   /* How long each motion takes, in ms. */
   const MS = Object.freeze({rise: 320, travel: 760, lunge: 260, dissolve: 700, sink: 340, puff: 900});
-  /* The standee's picture: the art window of a normal card frame, as shares of the whole card image (x 7.5% to 92.5%, y 11% to 57%). */
-  let CROP = Object.freeze({x: .075, y: .11, w: .85, h: .46});
+  /* The standee's picture: the middle of a normal card frame's art window, where its creature mostly stands, as shares of the whole
+     card image (x 20% to 80%, y 11% to 57%). Rob, December 26, 2026, between the whole window in cyan and this crop in the art's own
+     colors: "B: true color, narrow". */
+  const CROP = Object.freeze({x: .2, y: .11, w: .6, h: .46});
   /* A standee is this many card heights tall (its width the art window's), its foot at the card's middle. */
   const TALL = 1;
   /* Never fewer plane pixels tall than this share of your own board's card: an attacker on a far board still reads. */
@@ -290,6 +292,11 @@
     layer?.remove();
     step = null;
   }
+  /** The middle of the fight on the table, in plane pixels: where the fighters stand and where they are going; null with none. */
+  function center() {
+    const pts = [...standees.values()].filter((st) => !st.gone).flatMap((st) => [st.home, st.at]);
+    return pts.length ? {x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length} : null;
+  }
   /** What is drawn now, for the suites: no card names, only ids, roles and where. */
   function diagnostics() {
     const now = performance.now();
@@ -297,7 +304,5 @@
       standees: [...standees.values()].map((st) => {const p = where(st, now); return {card: st.id, role: st.role, back: !st.src, flying: st.flying, gone: st.gone, moving: !!st.move, life: st.life?.kind || null, home: {x: Math.round(st.home.x), y: Math.round(st.home.y)}, at: {x: Math.round(p.x), y: Math.round(p.y)}};}),
       puffs: puffs.size, glows: layer ? layer.querySelectorAll(".cm-holo-glow").length : 0};
   }
-  /* TRIAL ONLY (removed before review): a crop to compare for Rob. */
-  function trial(o) {if (o?.crop) CROP = Object.freeze(o.crop); for (const st of standees.values()) {st.src = undefined;} }
-  root.CrankHolo = Object.freeze({update, place, clear, diagnostics, trial, MS, MAX, get CROP() {return CROP;}});
+  root.CrankHolo = Object.freeze({update, place, clear, center, diagnostics, MS, CROP, MAX});
 })(globalThis);
