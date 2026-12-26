@@ -37,6 +37,7 @@
 
 import {housePilot, meetRequirements, withinBudget, keptWithin} from "./house-pilot.mjs";
 import {threatTable, absurd} from "./threat.mjs";
+import {WIPE_RULES, wipePays, castsSomething, HAND} from "./deaths.mjs";
 import {reads, leaving, deedWorth, dangerOf} from "./deeds.mjs";
 import {reserveFor, RISK} from "./reserve.mjs";
 import {threatsOnTable, netOf, holdFor, URGENCY} from "./urgency.mjs";
@@ -109,6 +110,10 @@ const MOST_PAIRS = 4000;
 const MAIN = ["MAIN1", "MAIN2"];
 /* What a permanent that kills this seat next turn is worth taking, in worth: as much as a kill of its own. */
 const DANGER = 100;
+/* ...and one that would pay its owner for the wipe in this hand. */
+const PAYER = 14;
+/* How far past the target of the moment another has to be before the card is kept for it. */
+const PATIENCE = 1.3;
 /* What a whole life of an open seat is worth from `pilotRules` 6 (`pressure.open` before it). */
 const OPEN_SEAT = 30;
 const isLand = (card) => (card?.types ?? []).includes("Land");
@@ -418,6 +423,19 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const behind = boards(view).behind > 0;
     return actions.filter((a) => !(a.kind === "cast" && isWipe(a.label)) || (behind && !(a.x < (known(a.label)?.wipeAt ?? 0))));
   };
+  /* A WIPE THAT PAYS ITS TARGET (deaths.mjs; guidance 4.6): never one that kills this seat or hands that player the game. Normal and Hard keep
+     one that pays more than it takes too, unless this seat dies next turn anyway; and go for what pays first (`paying`). */
+  const paysOf = (view, name) => wipePays(view, seat, known(name)?.use, known, worth);
+  const spared = (view, offers) => offers.filter((a) => {
+    if (a.kind !== "cast" || !(isWipe(a.label) || known(a.label)?.use?.wipe)) return true;
+    const pays = paysOf(view, a.label);
+    return !pays || (!pays.fatal && (setting === "easy" || pays.net <= 0 || dangers(view).size > 0));
+  });
+  const paying = (view) => {
+    if (rules < WIPE_RULES || setting === "easy") return new Set();
+    const mine = zone(me(view), "Hand").filter((c) => isWipe(c.name)).map((c) => paysOf(view, c.name)).filter((p) => p && (p.fatal || p.net > 0));
+    return new Set(mine.flatMap((p) => p.from));
+  };
   /* ...and one with {X} in its cost, which no plan of whole spells weighs, once the mana reaches: its lands first, as L0 taps for X. */
   function xWipe(view, offered) {
     if (!(D.wipeBehind > 0) || view.turnPlayerId !== seat || !MAIN.includes(view.phase) || view.stackSize !== 0) return null;
@@ -434,8 +452,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* What taking a permanent off the table is worth to this level: its body for Easy, which goes for the biggest creature; for the others
      what it threatens as well (urgency.mjs), and at Hard how much of an engine it is. */
   function preyOf(view) {
+    const stops = paying(view);
     const table = threatsOnTable(view, {seat, facts: known}), rows = L?.topAim || reads(view) ? threatsOf(view) : null, first = L?.topAim ? rows.top : null;
-    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
+    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : (stops.has(card.cardId) ? PAYER : 0) + worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
       + (setting === "hard" ? 6 * engineRead(view, card, known) : 0) + (card.controller === first && worth(card) >= L.floor ? L.topAim : 0));
   }
   /* The same worth with its reason, for the game's record (behavior.mjs): the first that holds, in the order they count. */
@@ -489,6 +508,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     /* An X no larger than it has to be. */
     if (r.damage === "X" && objects.some((c) => isCreature(c) && a.x > (c.toughness ?? 0) - (c.damage ?? 0))) return 0;
     return best >= floorOf(r) ? best : 0;
+  }
+  /* The attacker or the spell of the moment is not worth the card when the same card could take something well past it: Normal and Hard keep it
+     for that, at the end of the turn before their own. What kills this seat next turn is past anything (`dangers`). */
+  function betterLater(view, offered, a, v, prey) {
+    if (rules < WIPE_RULES || setting === "easy" || endBeforeMine(view, seat)) return false;
+    return offered.some((o) => o.kind === "cast" && o.objectId === a.objectId && o !== a && readOffer(o, known)?.cls === "removal" && doesSomething(view, seat, o, known, tools).ok
+      && removalWorth(view, o, readOffer(o, known), prey) >= PATIENCE * v);
   }
   /* A ritual's mana, and a spell in hand (or its commander) that only the ritual's mana reaches: never mana that empties unspent. */
   function ritualPays(view, a, r, offered) {
@@ -590,7 +616,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         const saved = savedBy(view, seat, a, known, tools), most = Math.max(0, ...saved.map(worth));
         if (saved.some((c) => c.commander) || most >= L.save) consider(a, 10 + saved.reduce((n, c) => n + worth(c), 0));
       } else if (cls === "reaction") consider(a, reactionWorth(view, a, r));
-      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0) consider(a, v + aimOf(view, a, threats).press);}
+      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0 && !betterLater(view, offered, a, v, prey)) consider(a, v + aimOf(view, a, threats).press);}
       else if (cls === "trick") consider(a, trickWorth(view, a, r));
       else if (cls === "redirect") consider(a, redirectWorth(view, a, r));
       else if (cls === "wipe") consider(a, boardWorth(view, false) - boardWorth(view, true) - 6);
@@ -1180,6 +1206,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     choose(view, offered) {
       me(view);
       if (!Array.isArray(offered) || offered.length === 0) throw new Error("There are no legal actions to choose from");
+      if (rules >= WIPE_RULES) offered = spared(view, offered);
       /* ON THE LADDER, anything but its own main phase with the stack empty is a moment to answer in or to pass; and in that phase only the
          casts whose window it is, that do something, are plans (windows.mjs). */
       if (L && !(inOwnMain(view, seat) && view.stackSize === 0)) return respond(view, offered);
@@ -1340,7 +1367,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         : id.startsWith("declare-attackers:") && on.has("attack") ? attackPlan(view, choice)
         : id.startsWith("declare-blockers:") && on.has("block") ? blockPlan(view, choice)
         : null;
-      return scored ?? floor.answer(view, choice);
+      const said = scored ?? floor.answer(view, choice);
+      /* A hand that can cast nothing off its own lands is not kept (guidance 4.7), but by Easy; after two mulligans it is. */
+      if (rules >= WIPE_RULES && setting !== "easy" && id.startsWith("mulligan:") && Number(id.split(":")[2] ?? 0) < 2 && (choice.options ?? []).length > 1) {
+        const [keep, back] = choice.options.map((o, i) => o.index ?? i);
+        if (said.indices?.[0] === keep && !castsSomething(zone(me(view), "Hand"), known, {...HAND[setting], commander: zone(me(view), "Command")})) return {indices: [back]};
+      }
+      return said;
     },
   };
 }
