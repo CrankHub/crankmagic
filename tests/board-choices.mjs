@@ -317,7 +317,6 @@ async function wire(page) {
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, answer);
   await page.routeWebSocket(/\/api\/tables\/[a-z0-9]+\/connect$/, carry);
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
 }
 try {
   /* ---- 3a. the same choice in every view: 3D draws the Actions module the Focus view does (Rob, 2026-10-28: one HUD), read before

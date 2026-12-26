@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser,ROOT,firstRoom} from "./uat/browser-runner.mjs";
+import {openBrowser,ROOT} from "./uat/browser-runner.mjs";
 const {browser,base,stub,close}=await openBrowser({name:"board-card-sharpness",flag:"GEOMETRY_REQUIRED"});
 const sample=JSON.parse(readFileSync(path.join(ROOT,"docs/reference/replit-sample-views.json"),"utf8")).views[13];
 const html=readFileSync(path.join(ROOT,"index.html"),"utf8").replace("</head>",'<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -22,11 +22,10 @@ const table={tableId:"sharpfixture1",phase:"playing",matchId:sample.matchId,away
 const KEEP=Number(process.env.SHARP_KEEP||.6);
 let checks=0;
 const ok=(c,m)=>{assert.ok(c,m);checks++};
-/* `room`: the background kept on the device. The measure was set on the first room (below: "on the first backdrop"), and since ROB-682 a device that
-   kept none opens on the landscape, so the room is kept here by name; null leaves nothing kept, which is the landscape. */
-async function measure(zoom,room=firstRoom()){
+/* Measured on the landscape every device opens on (the rooms went, ROB-705). */
+async function measure(zoom){
   const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce",serviceWorkers:"block"});
-  await context.addInitScript(([z,room])=>{if(room){localStorage.setItem("cm-stage-background",room);localStorage.setItem("cm-stage-background-switched","1");}localStorage.setItem("cm-board-view","full");localStorage.setItem("crankmagic-audio-muted","true");localStorage.setItem("cm-board-zoom-v2",String(z));localStorage.setItem("cm-board-tilt-v5","38");localStorage.setItem("cm-board-pane","330");/* a camera of about 44 degrees on the first backdrop (floor 76 from straight down), the drawer at its former 330px. This measure picks the largest card wholly on screen and moves between 29 and 62% with the exact angle and layout (the bar is 60%); at 38 it stands clear. The default drawer is now 270 */localStorage.setItem("cm-stage-resolution","150");},[zoom,room]);
+  await context.addInitScript(([z])=>{localStorage.setItem("cm-board-view","full");localStorage.setItem("crankmagic-audio-muted","true");localStorage.setItem("cm-board-zoom-v2",String(z));localStorage.setItem("cm-board-tilt-v5","38");localStorage.setItem("cm-board-pane","330");/* a camera of about 44 degrees on the first backdrop (floor 76 from straight down), the drawer at its former 330px. This measure picks the largest card wholly on screen and moves between 29 and 62% with the exact angle and layout (the bar is 60%); at 38 it stands clear. The default drawer is now 270 */localStorage.setItem("cm-stage-resolution","150");},[zoom]);
   const page=await context.newPage();if(stub)await stub(page);
   await page.route("**://cards.scryfall.io/**",r=>r.fulfill({status:200,contentType:"image/png",body:CARD}));
   await page.route("**://api.scryfall.com/cards/named**",r=>r.fulfill({status:200,contentType:"image/png",body:CARD}));
@@ -89,16 +88,9 @@ try{
     console.log(`zoom ${zoom}%: ${Object.entries(m).map(([k,v])=>`${k} ${v.onScreen}px on screen (${v.css}px CSS) keeps ${Math.round(v.keeps*100)}% of the flat picture's fine detail`).join("; ")}`);
     ok(m.mat&&m.hand,`zoom ${zoom}%: a card on your mat and one in your hand are on screen`);
     ok(m.mat.keeps>=KEEP,`zoom ${zoom}%: the card on your mat, ${m.mat.onScreen}px wide, keeps ${Math.round(m.mat.keeps*100)}% of its picture's fine detail (at least ${KEEP*100}%; the hand's keeps ${Math.round(m.hand.keeps*100)}%)`);
-    if(m.rear)ok(m.rear.keeps>=KEEP,`zoom ${zoom}%: a card on an opponent's mat, ${m.rear.onScreen}px wide, keeps ${Math.round(m.rear.keeps*100)}% (at least ${KEEP*100}%)`);
   }
-  /* THE LANDSCAPE, what a device that kept nothing opens on (ROB-682): your own cards keep their fine print there as in a room. The other players' boards
-     stand far back on it and their cards are about 24px wide: a crop of some 15 by 10 pixels, too few for this measure (the same card read 81% on one
-     machine and 52% on another, December 25, 2026). So their number is printed and not held to the bar; in a room, above, it is. */
-  {
-    const m=await measure(100,null);
-    console.log(`landscape, zoom 100%: ${Object.entries(m).map(([k,v])=>`${k} ${v.onScreen}px on screen (${v.css}px CSS) keeps ${Math.round(v.keeps*100)}% of the flat picture's fine detail`).join("; ")}`);
-    ok(m.mat&&m.hand,'landscape: a card on your mat and one in your hand are on screen');
-    ok(m.mat.keeps>=KEEP,`landscape: the card on your mat, ${m.mat.onScreen}px wide, keeps ${Math.round(m.mat.keeps*100)}% of its picture's fine detail (at least ${KEEP*100}%)`);
-  }
-  console.log(`board-card-sharpness: ${checks} checks passed — in 3D, in a room at 100% and at the closest zoom, the cards on the mats keep their picture's fine print as the hand's do; on the landscape your own do.`);
+  /* The other players' boards stand far back on the landscape and their cards are about 24px wide: a crop of some 15 by 10 pixels, too few for this
+     measure (the same card read 81% on one machine and 52% on another, December 25, 2026). So their number is printed above and not held to the bar,
+     as it was not on the landscape before the rooms went (ROB-705). */
+  console.log(`board-card-sharpness: ${checks} checks passed — in 3D, on the landscape at 100% and at the closest zoom, the cards on your mat keep their picture's fine print as the hand's do.`);
 }finally{await close();}

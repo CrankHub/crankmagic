@@ -42,7 +42,6 @@ async function open(mode, width, height) {
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "r5@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await page.routeWebSocket(/\/api\/tables\/r5fixture01\/connect$/, (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
   await page.goto(`${base}/index.html#table?id=r5fixture01`);
   await page.locator("#cm-board .cm-stage-top").first().waitFor({timeout: 60000});
