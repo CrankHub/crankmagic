@@ -14,7 +14,9 @@
    --css    a stylesheet injected after the board is drawn: a trial of a look before it is written into the app
    --drawers leaves the Actions and Stack drawers as they open; without it both are shut
    --background the 3D background kept on the device: a room's id, or a landscape's (meadow; ROB-681). With none kept the
-             board opens on the landscape (ROB-682)
+             board opens on the landscape (ROB-682). Kept as a choice made since the landscape was the default: the
+             mark of the one-time switch is kept beside it (ROB-698). A browser from before it, whose room the board
+             forgets, is --keep cm-stage-background=<room id> with no --background
    --still   a landscape as its still, the picture a machine without a graphics card lays under the boards (ROB-682),
              on either browser
    --chrome  the installed Google Chrome with the graphics card switched on. Playwright's own browser draws without one
@@ -69,7 +71,7 @@ await context.addInitScript(([view, tilt, background, draw, resolution, keep]) =
   localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true");
   for (const [k, v] of keep) localStorage.setItem(k, v);
   if (tilt) localStorage.setItem("cm-board-tilt-v5", tilt);
-  if (background) localStorage.setItem("cm-stage-background", background); localStorage.setItem("cm-stage-background-switched", "1");
+  if (background) {localStorage.setItem("cm-stage-background", background); localStorage.setItem("cm-stage-background-switched", "1");}
   if (draw) localStorage.setItem("cm-stage-land-draw", draw);
   if (resolution) localStorage.setItem("cm-stage-resolution", resolution);
 }, [VIEW, TILT, BACKGROUND, STILL ? "still" : CHROME ? "" : "engine", RESOLUTION, KEEP]);
