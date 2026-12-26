@@ -77,6 +77,9 @@ BREAKS = [
     ('the Playable area slider offered in a room', 'crankmagic-board.js',
      '${landDrawn() && !matMax ? `<label title="How much',
      '${!matMax ? `<label title="How much'),
+    ('a board between two stages laid out for a landscape and styled for a room', 'crankmagic-stage.js',
+     "    s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');\n    if(s.canvas){",
+     "    delete s.host.dataset.land;s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');\n    if(s.canvas){"),
     ('the stage and the watch of the board\'s size not put back when the page is rendered again under it', 'crankmagic-board.js',
      """        if (said() !== before) draw();
         watch();

@@ -10,7 +10,13 @@
      4. a turn back while the board is still on its way ends where it began, exactly;
      5. Camera's Zoom slider, moved while the board glides, ends the glide: the slider's zoom is the zoom;
      6. with Reduce motion on there is no glide: the zoom is the whole of it before the wheel event has returned, the
-        same zoom to the pixel, and the board never says it is gliding.
+        same zoom to the pixel, and the board never says it is gliding;
+     7. a glide is over 200 ms after the wheel's last turn however slowly the machine draws, with no frame at all if
+        need be: whatever reads the zoom a quarter of a second after a turn reads the zoom the turn gave.
+
+   Nothing here waits on a frame that a slow machine might not draw in time: the glide is known to have begun from the
+   board's own word (`data-zoom-glide`, watched as it is set), and what must happen during a glide is sent from the
+   page, in the frame that shows the board on its way or in the task that turned the wheel.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-zoom-glide.mjs
@@ -86,6 +92,9 @@ const gliding = (page) => page.evaluate(() => "zoomGlide" in document.getElement
 /* Every frame from now: the board's width on the screen, whether it says it glides, and the place of the table under the pointer. */
 const watch = (page, at) => page.evaluate(({x, y}) => {
   const host = document.getElementById("cm-board"), frames = globalThis.__frames = [];
+  /* Whether a glide has begun since now: the board's own word, caught as it is set, frame or no frame. */
+  globalThis.__glided = false; globalThis.__said?.disconnect();
+  (globalThis.__said = new MutationObserver(() => {if ("zoomGlide" in host.dataset) globalThis.__glided = true;})).observe(host, {attributes: true, attributeFilter: ["data-zoom-glide"]});
   let on = true; globalThis.__unwatch = () => {on = false; return frames;};
   const tick = () => {
     if (!on) return;
@@ -96,7 +105,7 @@ const watch = (page, at) => page.evaluate(({x, y}) => {
   requestAnimationFrame(tick);
 }, at);
 const settled = async (page) => {
-  await page.waitForFunction(() => globalThis.__frames?.some((f) => f.glide) && !("zoomGlide" in document.getElementById("cm-board").dataset), null, {timeout: 8000});
+  await page.waitForFunction(() => globalThis.__glided && !("zoomGlide" in document.getElementById("cm-board").dataset), null, {timeout: 8000});
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return page.evaluate(() => globalThis.__unwatch());
 };
@@ -123,13 +132,13 @@ try {
       ok(await keptIs(page, want), `${name}: one turn of the wheel ends at ${want}% and is kept on this device (kept ${await kept(page)})`);
       ok(w1 > w0 * 1.2, `${name}: and the board is that much larger on the screen (${w0} to ${w1})`);
       const moving = frames.filter((f) => f.glide), between = [...new Set(moving.map((f) => Math.round(f.w * 100) / 100))].filter((w) => w > w0 + .5 && w < w1 - .5);
-      /* The glide goes by the clock and is over 260 ms after the turn: a 3D board drawn without a graphics card takes
-         a tenth of a second or more over a frame and shows one or two on the way (never none: section 6), where Focus
-         (and 3D on a graphics card) shows a dozen. */
-      const slow = mode === "full" && await page.evaluate(() => !!CrankStage.diagnostics().graphics?.software), least = slow ? 1 : 3;
+      /* The glide goes by the clock and is over 200 ms after the turn: a 3D board drawn without a graphics card takes
+         a tenth of a second or more over a frame, far more on a busy machine, and shows one frame on the way or none
+         (section 7), where Focus (and 3D on a graphics card) shows a dozen. */
+      const slow = mode === "full" && await page.evaluate(() => !!CrankStage.diagnostics().graphics?.software), least = slow ? 0 : 3;
       ok(between.length >= least, `${name}: it gets there through frames in between (${between.length} sizes between ${Math.round(w0)} and ${Math.round(w1)}, at least ${least} wanted: ${between.slice(0, 8).join(", ")})`);
       ok(frames.every((f, i) => !i || f.w >= frames[i - 1].w - .01), `${name}: each frame is nearer than the last, none goes back`);
-      ok(moving.length && moving[0].w < w1 - 1, `${name}: the first frame after the turn is not yet the whole of it (${moving[0]?.w} of ${w1})`);
+      ok(moving.length ? moving[0].w < w1 - 1 : slow, `${name}: the first frame after the turn is not yet the whole of it (${moving[0]?.w} of ${w1})`);
       near(frames[frames.length - 1].w, w1, .01, `${name}: the last frame is where the board rests`);
       /* 2. the place under the pointer stays under it, at every frame */
       const first = frames.find((f) => f.at), worst = Math.max(...frames.filter((f) => f.at).map((f) => Math.hypot(f.at[0] - first.at[0], f.at[1] - first.at[1])));
@@ -147,20 +156,20 @@ try {
       near(await frontWidth(page), w0, .01, `${name}: and the board is the size it began at`);
       await watch(page, at);
       await page.mouse.wheel(0, -240);
-      /* The turn back is sent from the page at the first frame of the glide, so no slow frame can let it arrive first. */
-      const midway = await page.evaluate(({x, y}) => new Promise((done) => {
-        const host = document.getElementById("cm-board"), tick = () => {
-          if (!("zoomGlide" in host.dataset)) {requestAnimationFrame(tick); return;}
-          requestAnimationFrame(() => {
-            const w = document.querySelector(BOARD).getBoundingClientRect().width;
-            document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", {deltaY: 240, clientX: x, clientY: y, bubbles: true, cancelable: true}));
-            done(w);
-          });
+      /* The turn back is sent from the page in the very frame that shows the board on its way, so nothing can let the glide end first. A machine too
+         slow to draw such a frame (3D without a graphics card, on a busy day) turns back once the glide is over, which must end at the same place. */
+      const midway = await page.evaluate(({x, y, lo, hi}) => new Promise((done) => {
+        const host = document.getElementById("cm-board"), back = (w) => {
+          document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", {deltaY: 240, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+          done(w);
+        }, tick = () => {
+          const w = document.querySelector(BOARD).getBoundingClientRect().width, on = "zoomGlide" in host.dataset;
+          if (on && w > lo + .5 && w < hi - .5) back(w); else if (!on && globalThis.__glided) back(null); else requestAnimationFrame(tick);
         };
-        tick();
-      }), at);
+        requestAnimationFrame(tick);
+      }), {...at, lo: w0, hi: w1});
       await settled(page);
-      ok(midway > w0 + .5 && midway < w1 - .5, `${name}: (the second turn came while the board was on its way: ${midway} between ${w0} and ${w1})`);
+      ok(midway === null ? slow : midway > w0 + .5 && midway < w1 - .5, `${name}: (the second turn came while the board was on its way: ${midway} between ${w0} and ${w1})`);
       near(await frontWidth(page), w0, .01, `${name}: turned back before it arrived, it ends where it began, exactly`);
       ok(await keptIs(page, "100"), `${name}: and 100% is what is kept`);
 
@@ -177,35 +186,48 @@ try {
       eq(await slider.inputValue(), want, `${name}: Camera's Zoom slider reads ${want}`);
       await page.mouse.move(at.x, at.y);
       await watch(page, at);
-      await page.mouse.wheel(0, 240);
-      await page.waitForFunction(() => globalThis.__frames.filter((f) => f.glide).length >= 2, null, {timeout: 8000});
-      await slider.evaluate((el) => {el.value = "120"; el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));});
+      /* The slider is moved in the task that turned the wheel: the glide has begun and cannot have ended. */
+      const begun = await page.evaluate(({x, y}) => {
+        const host = document.getElementById("cm-board"), el = host.querySelector('[data-stage-camera="zoom"]');
+        document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", {deltaY: 240, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+        const said = "zoomGlide" in host.dataset;
+        el.value = "120"; el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));
+        return said;
+      }, at);
+      ok(begun, `${name}: a turn of the wheel with Camera open starts a glide`);
       await page.waitForTimeout(500);
       await page.evaluate(() => globalThis.__unwatch());
       ok(!(await gliding(page)), `${name}: the slider moved while the board glided: the glide is over`);
       eq([await slider.inputValue(), await kept(page)], ["120", "120"], `${name}: and the slider's zoom is the zoom, kept`);
 
-      /* 6. it arrives on time however slowly the machine draws. Here a frame is drawn only every 320 ms: the first is on the way (never one jump), and the
-         second, drawn after the glide's 260 ms are up, is the zoom the turn gave. Counted frame by frame it took three and more, and whatever read the zoom
-         0.4 s after a turn (tests/board-3d-camera.mjs does) read one still on its way. */
+      /* 7. it arrives on time however slowly the machine draws. Here a frame is drawn only every 600 ms, longer than a glide lasts: the glide's timer lands
+         the zoom the turn gave 200 ms after the turn with no frame drawn at all. Left to its frames it ran on for as long as they took, and whatever read
+         the zoom 0.4 s after a turn (tests/board-3d-camera.mjs does) read one still on its way. */
       const wStart = await frontWidth(page), want2 = String(Math.round(turned(120, -240)));
-      const drawn = await page.evaluate(({x, y}) => new Promise((done) => {
-        const host = document.getElementById("cm-board"), real = globalThis.requestAnimationFrame, seen = [];
-        globalThis.requestAnimationFrame = (cb) => setTimeout(() => {
-          cb(performance.now());
-          seen.push(document.querySelector(BOARD).getBoundingClientRect().width);
-          if (!("zoomGlide" in host.dataset)) {globalThis.requestAnimationFrame = real; done(seen);}
-        }, 320);
+      const late = await page.evaluate(({x, y}) => new Promise((done) => {
+        const host = document.getElementById("cm-board"), real = globalThis.requestAnimationFrame, realCancel = globalThis.cancelAnimationFrame;
+        const width = () => document.querySelector(BOARD).getBoundingClientRect().width;
+        let frames = 0;
+        globalThis.requestAnimationFrame = (cb) => setTimeout(() => {frames += 1; cb(performance.now());}, 600);
+        globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
         document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", {deltaY: -240, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+        const turnedAt = {w: width(), said: "zoomGlide" in host.dataset};
+        setTimeout(() => {
+          const out = {turnedAt, frames, w: width(), said: "zoomGlide" in host.dataset, slider: host.querySelector('[data-stage-camera="zoom"]').value};
+          globalThis.requestAnimationFrame = real; globalThis.cancelAnimationFrame = realCancel;
+          done(out);
+        }, 400);
       }), at);
-      const sizes = [...new Set(drawn.map((w) => Math.round(w * 100) / 100))].filter((w) => Math.abs(w - wStart) > .5);
       await page.waitForTimeout(350);
       const wEnd = await frontWidth(page);
-      eq(sizes.length, 2, `${name}: a frame drawn only every 320 ms, a turn takes two: one on the way, then the zoom itself (sizes ${sizes.join(", ")} from ${wStart})`);
-      ok(sizes[0] > wStart + .5 && sizes[0] < wEnd - .5, `${name}: the first of them is on the way (${sizes[0]} between ${wStart} and ${wEnd})`);
-      near(sizes[1], wEnd, .01, `${name}: the second is where the board rests`);
+      ok(late.turnedAt.said, `${name}: no frame drawn for 600 ms: the turn starts a glide all the same`);
+      near(late.turnedAt.w, wStart, .01, `${name}: which has moved nothing yet`);
+      eq(late.frames, 0, `${name}: and 0.4 s later, still without a frame`);
+      ok(wEnd > wStart * 1.2, `${name}: (the turn makes the board that much larger: ${wStart} to ${wEnd})`);
+      near(late.w, wEnd, .01, `${name}: the board is where it rests`);
+      ok(!late.said, `${name}: the glide is over`);
       ok(await keptIs(page, want2), `${name}: at ${want2}%, the zoom the turn gave, kept (kept ${await kept(page)})`);
-      eq(await slider.inputValue(), want2, `${name}: and Camera's slider reads it`);
+      eq([late.slider, await slider.inputValue()], [want2, want2], `${name}: and Camera's slider read it then, and reads it now`);
       ok(!(await gliding(page)), `${name}: the board no longer says it glides`);
       ok(!errors.length, `${name}: no page error (${errors.join(" | ")})`);
       await context.close();

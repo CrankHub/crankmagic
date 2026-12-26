@@ -4313,7 +4313,7 @@ globalThis.CrankBoard = Object.seal({
            stood, without its stage: no landscape under it, its mats drawn over nothing, the action pop-up back at the top of the stage over the other
            players' boards (on a landscape they rise to the top), and no fit when the board changed size, until the next thing the game said. The watch
            is put back as the board is shown, and its first reading of the board's size fits the board and puts the stage back under it, before the
-           page is next painted. */
+           page is next painted. (Between the two the stage's place keeps its word that it is a landscape: crankmagic-stage.js, unmount.) */
         if (said() !== before) draw();
         watch();
       }
@@ -5364,17 +5364,20 @@ globalThis.CrankBoard = Object.seal({
   /* THE WHEEL'S ZOOM GLIDES (ROB-700; Rob, 2026-12-25: "can we make the scroll when zooming in and out with the scroll wheel smooth scroll?"). A turn of the
      wheel names the zoom to reach (`target`), and the board goes there over a few frames, quickly at first and slowing as it arrives (ZOOM_GLIDE_MS is the
      time in which it covers about two thirds of what is left, counted in ratios so 50% to 100% takes as long as 100% to 200%). At every frame the place under
-     the pointer stays under it, as it did at every turn. The zoom it ends at is the one a turn gave before, to the last digit: the last frame sets it. With
+     the pointer stays under it, as it did at every turn. The zoom it ends at is the one a turn gave before, to the last digit: the last frame sets it, or the timer below. With
      Reduce motion on there is no glide: a turn lands at once, as it always did. Anything else that sets the zoom while it glides (Camera's slider, Reset, Max,
      a look held with the right button) ends the glide where it is. While one is under way the board says so (`data-zoom-glide` on #cm-board), for a
      suite to wait on.
-     IT ARRIVES ON TIME. A glide is over ZOOM_GLIDE_MOST ms after the wheel's last turn, however slowly the machine draws: the first frame drawn after that
-     lands on the zoom the turn gave. (A 3D board drawn without a graphics card takes a tenth of a second and more over a frame, and one long frame can come
-     on any machine; counted frame by frame such a glide ran on for half a second and more, and whatever read the zoom soon after the turn read a zoom still
-     on its way.) Never at a glide's first frame, though: there is always one frame on the way, and never one jump. */
-  const ZOOM_GLIDE_MS = 45, ZOOM_GLIDE_FRAME = 96, ZOOM_GLIDE_MOST = 260;
-  let zoomGlide = null;
-  const glideEnd = () => {zoomGlide = null; delete document.getElementById("cm-board")?.dataset.zoomGlide;};
+     IT ARRIVES ON TIME. A glide is over ZOOM_GLIDE_MOST ms after the wheel's last turn, however slowly the machine draws: a timer lands it on the zoom the
+     turn gave, frame or no frame. (A 3D board drawn without a graphics card takes a tenth of a second and more over a frame, far more on a busy machine,
+     and one long frame can come on any machine; left to its frames such a glide ran on for half a second and more, and whatever read the zoom soon after
+     the turn read a zoom still on its way.) A machine that draws no frame in that time shows the zoom land in one step, as it did before there was a
+     glide. */
+  const ZOOM_GLIDE_MS = 36, ZOOM_GLIDE_MOST = 200;
+  let zoomGlide = null, zoomFrame = 0, zoomTimer = null;
+  const glideEnd = () => {zoomGlide = null; cancelAnimationFrame(zoomFrame); zoomFrame = 0; clearTimeout(zoomTimer); delete document.getElementById("cm-board")?.dataset.zoomGlide;};
+  /* A glide no longer stands: something else set the zoom, or the board it was on has gone. */
+  const glideOver = (g, host) => g.at !== camera.zoom || !view || !host?.querySelector(".cm-stage-region") || !globalThis.CrankStage;
   function zoomAt(host, next, x, y) {
     const before = CrankStage.pick(x, y);
     camera.zoom = next; fitStage(host);
@@ -5385,20 +5388,24 @@ globalThis.CrankBoard = Object.seal({
   }
   function zoomStep(now) {
     const g = zoomGlide, host = document.getElementById("cm-board");
+    zoomFrame = 0;
     if (!g) return;
-    g.frame = 0;
-    if (g.at !== camera.zoom || !view || !host?.querySelector(".cm-stage-region") || !globalThis.CrankStage) {glideEnd(); return;}
-    /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in about the
-       same time. No frame counts for more than ZOOM_GLIDE_FRAME ms, though, so a slow one still shows the way there;
-       and when the glide's time is up (`until`) the frame lands, unless it is the glide's first. */
-    const dt = Math.max(0, Math.min(ZOOM_GLIDE_FRAME, now - g.last)), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
+    if (glideOver(g, host)) {glideEnd(); return;}
+    /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in the same time. */
+    const dt = Math.max(0, now - g.last), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
     g.last = now;
     let z = camera.zoom * Math.pow(g.target / camera.zoom, k);
-    const there = Math.abs(Math.log(g.target / z)) < .002 || (now >= g.until && g.steps > 0);
+    const there = Math.abs(Math.log(g.target / z)) < .002;
     if (there) z = g.target;
-    g.steps += 1;
     zoomAt(host, z, g.x, g.y); g.at = camera.zoom;
-    if (there) glideEnd(); else g.frame = requestAnimationFrame(zoomStep);
+    if (there) glideEnd(); else zoomFrame = requestAnimationFrame(zoomStep);
+  }
+  /* The glide's time is up: it lands, whatever frames there were. */
+  function zoomLand() {
+    const g = zoomGlide, host = document.getElementById("cm-board");
+    if (!g) return;
+    if (!glideOver(g, host)) zoomAt(host, g.target, g.x, g.y);
+    glideEnd();
   }
   /* The wheel zooms toward the place under the pointer, the Camera's Zoom slider following and the zoom kept on this
      device as the slider keeps it. Over a row of cards that scrolls the wheel scrolls it, as it did (R3); with ⌘ or Ctrl
@@ -5416,8 +5423,9 @@ globalThis.CrankBoard = Object.seal({
     if (reduced()) {glideEnd(); zoomAt(host, next, event.clientX, event.clientY);}
     else {
       host.dataset.zoomGlide = "";
-      zoomGlide = {target: next, x: event.clientX, y: event.clientY, at: camera.zoom, last: gliding ? gliding.last : performance.now(), frame: gliding ? gliding.frame : 0, until: performance.now() + ZOOM_GLIDE_MOST, steps: gliding ? gliding.steps : 0};
-      if (!zoomGlide.frame) zoomGlide.frame = requestAnimationFrame(zoomStep);
+      zoomGlide = {target: next, x: event.clientX, y: event.clientY, at: camera.zoom, last: gliding ? gliding.last : performance.now()};
+      if (!zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
+      clearTimeout(zoomTimer); zoomTimer = setTimeout(zoomLand, ZOOM_GLIDE_MOST);
     }
     clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(zoomGlide ? zoomGlide.target : camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */
   }, {passive: false});

@@ -362,16 +362,34 @@ try {
       return {land: r.dataset.land || null, mat: getComputedStyle(r.querySelector(".cm-stage-front .cm-mat")).backgroundColor, theme: document.documentElement.dataset.theme || "", skin: document.documentElement.className};
     });
     const was = await state(), before = await places(page);
-    const said = await page.evaluate(async () => {await __areaAct("set-theme", {themeChoice: "chalk-coal"}); return document.body.textContent.includes("Chalk & Coal theme.");});
+    /* Read as the choice returns: the page under the board is being rendered, the old stage is gone and the new one is not up yet. The boards are still
+       laid out for the landscape, and the stage's place still says it is one, so nothing is styled for a room meanwhile. */
+    const said = await page.evaluate(async () => {
+      await __areaAct("set-theme", {themeChoice: "chalk-coal"});
+      const r = document.querySelector("#cm-board .cm-stage-region"), popup = r.querySelector(":scope > .cm-stage-actions").getBoundingClientRect();
+      return {said: document.body.textContent.includes("Chalk & Coal theme."), land: r.dataset.land || null, popupTop: popup.top - r.getBoundingClientRect().top};
+    });
     await settle(600);
+    const mounted = await page.evaluate(() => ({place: !!CrankStage.diagnostics().place, engine: !!document.querySelector("#cm-board [data-engine=babylon][data-renderer=webgl]")}));
+    eq(mounted, {place: true, engine: true}, "the page rendered again: a stage is up under the board again");
     const now = await state(), after = await places(page);
-    ok(said, "a theme is chosen with the board open, and the page says so");
-    ok(was.land && now.land === was.land, `the page rendered again: the stage is still the landscape it was (${was.land}, now ${now.land})`);
+    ok(said.said, "a theme is chosen with the board open, and the page says so");
+    ok(was.land && said.land === was.land, `as the choice returns the stage's place is still the landscape it was (${was.land}, then ${said.land})`);
+    near(said.popupTop, before.popup.t, .6, "and the action pop-up has not moved");
+    ok(now.land === was.land, `and it stays (${now.land})`);
     eq(now.mat, was.mat, "its mats are still not drawn");
     near((after.popup.t + after.popup.b) / 2, after.streamScreen, .6, "the action pop-up is still over the stream");
     ok(after.popup.t > Math.max(...after.rears.map((r) => r.b)) - 12, `and not over the other players' boards (${after.popup.t} under ${Math.max(...after.rears.map((r) => r.b))})`);
     near(after.top, before.top, .6, "the other players' boards are where they were");
     near(after.nearLeft, before.nearLeft, .6, "and so is yours");
+    /* The board made lower with the window as it is (so nothing but the watch of the board's own size can know): it is laid out again in the room it has. */
+    await page.evaluate(() => {const b = document.getElementById("cm-board"); b.style.height = `${b.getBoundingClientRect().height - 160}px`; b.style.flex = "none";});
+    await settle(600);
+    const low = await places(page);
+    ok(low.H < before.H - 100, `the board is made 160px lower, the window as it was (the stage ${before.H} high, then ${low.H})`);
+    ok(low.foot >= -.5 && low.front.b <= low.H + .5, `and your board is laid out again inside it (its near edge ${low.foot.toFixed(1)}px above the stage's foot)`);
+    await page.evaluate(() => {const b = document.getElementById("cm-board"); b.style.height = ""; b.style.flex = "";});
+    await settle(400);
     await page.setViewportSize({width: 1280, height: 800});
     await settle(600);
     const small = await places(page);

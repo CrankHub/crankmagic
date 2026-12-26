@@ -894,7 +894,10 @@
     s.unhear?.();s.video?.pause();s.environment?.remove();if(s.visibility)document.removeEventListener('visibilitychange',s.visibility);
     if(s.landVisibility)document.removeEventListener('visibilitychange',s.landVisibility);
     clearTimeout(s.landLater);if(s.looping){s.engine?.stopRenderLoop(s.frame);s.looping=false;}try{s.land?.dispose();}catch{/* gone with its scene */}s.land=null;
-    delete s.host.dataset.land;s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
+    /* The host keeps its word that it is a landscape (data-land) until a stage is next mounted on it (environment): the boards on it stay laid out for the
+       landscape meanwhile, and the page styles them by that word (no mats, the action pop-up over the stream). Taken off here, a board between two stages
+       (the page under it rendered again, ROB-700) stood laid out for a landscape and styled for a room, its pop-up over the other players' boards. */
+    s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
