@@ -16,6 +16,9 @@
      6. A browser already marked keeps its room: the switch happens once.
      7. It happens whatever the view: a browser that opens in Focus, where no background is drawn, is switched too, and
         3D then shows the landscape.
+     8. Restore default settings (ROB-699) forgets the kept background, which gives the landscape, and leaves the mark:
+        the mark is not a setting. A room picked after a reset is kept through a reload, so a reset never runs the
+        switch a second time.
 
    The landscape is asked for as its still (cm-stage-land-draw), which every browser can draw.
 
@@ -44,6 +47,7 @@ const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: 
 async function board(keep = {}, {view = "full"} = {}) {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
   await context.addInitScript(([kept, view]) => {
+    (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cm = C;});   /* the app's own object, for Restore default settings */
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
     localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
@@ -103,6 +107,20 @@ try {
     await b.open();
     eq([(await b.inRoom("a second reload")).backdrop, await b.kept()], [ROOM, [ROOM, "1", "felt-card"]], "and after another reload");
     eq(b.errors, [], "an old room: no browser errors");
+    await b.context.close();
+  }
+  /* ---------------------------------------------------------------- 8: Restore default settings, on a browser already switched */
+  {
+    const b = await board({[KEPT]: ROOM, [MARK]: "1", [DESIGN]: "felt-card"});
+    await b.inRoom("a room kept by a browser already switched");
+    await b.page.evaluate(() => globalThis.__cm.restorePlayDefaults());
+    const reset = await b.onLand("after Restore default settings");
+    eq([reset.land, reset.backdrop, reset.table, await b.kept()], ["meadow", "meadow", false, [null, "1", null]], "Restore default settings draws the landscape, forgets the room and the table design, and leaves the mark of the switch");
+    await b.pick(ROOM); await b.inRoom("a room picked after the reset");
+    await b.open();
+    const after = await b.inRoom("that room after a reload");
+    eq([after.backdrop, after.table, await b.kept()], [ROOM, true, [ROOM, "1", null]], "a room picked after a reset is kept through a reload: the reset does not run the switch again");
+    eq(b.errors, [], "Restore default settings: no browser errors");
     await b.context.close();
   }
   /* ---------------------------------------------------------------- 3: a background no longer offered */
