@@ -603,6 +603,13 @@ globalThis.CrankBoard = Object.seal({
      (CrankStage.geometry's `reach`). `stretch` is the drag under way, `stageGeom` the geometry the stage last drew. */
   const REACH_KEY = "cm-stage-reach-v1";
   camera.reach = Math.max(0, Math.min(1, Number(stored(REACH_KEY)) || 0));
+  /* THE PLAYABLE AREA ON A LANDSCAPE (ROB-700; Rob, 2026-12-25: "we should add a slider in camera. For playable area"): a percent of today's, kept on this
+     device (CrankStage.geometry's `area`, AREA its least, today's and most). In Max it is the most while Max lasts, and what is kept is what Restore gives back
+     (Rob, the same day: "Maximize this mat should now, with our changes, go to max playable area ... we should still be able to see the opponent's boards";
+     and, asked whether Maximize in 3D does both that and the full screen: "Yes, both"). */
+  const AREA_KEY = "cm-board-area-v1", areaRange = () => globalThis.CrankStage?.AREA || [70, 100, 130];
+  camera.area = (() => {const [lo, at, hi] = areaRange(), kept = stored(AREA_KEY), n = kept === null ? at : Number(kept); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : at;})();
+  const areaNow = () => (matMax ? areaRange()[2] : camera.area);
   let stretch = null, stageGeom = null;
   /* What the four corner handles hold: the table's corners, or on a landscape (no table: the plane's corners are open
      grass with nothing there to take hold of) the corners of your own side. */
@@ -1925,6 +1932,8 @@ globalThis.CrankBoard = Object.seal({
   /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the table's length on your
      side (Ctrl/⌘ + drag moves it too; 100% is the length it always had, the most is the screen's foot). */
   const lengthName = () => (landDrawn() ? "Length of your side" : "Table length on your side");
+  /* PROTOTYPE, for the side-by-side put to Rob (ROB-700): the other players' boards up to `n` px from the top of the stage, the action pop-up over the stream. */
+  const protoTop = () => {const v = stored("cm-proto-land-top"); return v === null || !Number.isFinite(Number(v)) ? undefined : Number(v);};
   /* The mat's width or height as a percent of its room at this window: the least it may be, the most (twice the room), and what it is. */
   function matSizeOf(axis) {
     const g = stageGeom, i = axis === "width" ? 0 : 1, k = i ? "height" : "width";
@@ -1954,7 +1963,7 @@ globalThis.CrankBoard = Object.seal({
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
     const most = g ? 100 + Math.floor(g.reachMost / g.base * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / g.base * 100) : 100 + Math.round(camera.reach * 100);
     return `<label title="Hand cards">✋ <input type="range" min="${lo}" max="${hi}" step="1" value="${hand}" data-board-scale="hand" aria-label="Hand cards" aria-valuetext="${hand}%"><output>${hand}%</output></label>
-        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [lo, hi, v] = matSizeOf(axis);
+        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}${landDrawn() && !matMax ? `<label title="How much of the screen the boards take from the land around them">Playable area <input type="range" min="${areaRange()[0]}" max="${areaRange()[2]}" step="1" value="${Math.round(camera.area)}" data-stage-area aria-label="Playable area" aria-valuetext="${Math.round(camera.area)}%"><output>${Math.round(camera.area)}%</output></label>` : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [lo, hi, v] = matSizeOf(axis);
           return `<label title="Mat ${axis}, as a share of the room this window gives it">${axis === "width" ? "Width" : "Height"} <input type="range" min="${lo}" max="${hi}" step="1" value="${v}" data-mat-size="${axis}" aria-label="Mat ${axis}" aria-valuetext="${v}%"><output>${v}%</output></label>`;}).join("") : ""}`;
   }
   function stageProfile(me) {
@@ -2155,7 +2164,7 @@ globalThis.CrankBoard = Object.seal({
     } else {host.style.removeProperty("--gut-l"); host.style.removeProperty("--gut-r");}
     if (flat) fitFan(host);   /* the tray's height first: the boards are fitted above it */
     const tray = host.querySelector(":scope > .cm-stage-hand");
-    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landTop: protoTop(), rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: table?.appearance?.background || appearance.background, table: tableDesignId(table?.appearance?.table || appearance.table),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
@@ -2208,6 +2217,7 @@ globalThis.CrankBoard = Object.seal({
     if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
+    if (stageGeom?.land && protoTop() !== undefined) {region.dataset.landActions = "stream"; region.style.setProperty("--land-stream-y", `${stageGeom.land.streamScreen.toFixed(1)}px`);} else {delete region.dataset.landActions; region.style.removeProperty("--land-stream-y");}
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
@@ -5202,6 +5212,38 @@ globalThis.CrankBoard = Object.seal({
     const w = most ? most[0] : (r?.width || 0) / 2, h = most ? most[1] : (r?.height || 0) * .44;
     camera.pan = {x: Math.max(-w, Math.min(w, camera.pan.x + dx)), y: Math.max(-h, Math.min(h + (stageGeom?.reach || 0), camera.pan.y + dy))};
   }
+  /* THE WHEEL'S ZOOM GLIDES (ROB-700; Rob, 2026-12-25: "can we make the scroll when zooming in and out with the scroll wheel smooth scroll?"). A turn of the
+     wheel names the zoom to reach (`target`), and the board goes there over a few frames, quickly at first and slowing as it arrives (ZOOM_GLIDE_MS is the
+     time in which it covers about two thirds of what is left, counted in ratios so 50% to 100% takes as long as 100% to 200%). At every frame the place under
+     the pointer stays under it, as it did at every turn. The zoom it ends at is the one a turn gave before, to the last digit: the last frame sets it. With
+     Reduce motion on there is no glide: a turn lands at once, as it always did. Anything else that sets the zoom while it glides (Camera's slider, Reset, Max,
+     a look held with the right button) ends the glide where it is. While one is under way the board says so (`data-zoom-glide` on #cm-board), for a
+     suite to wait on. */
+  const ZOOM_GLIDE_MS = 55;
+  let zoomGlide = null;
+  const glideEnd = () => {zoomGlide = null; delete document.getElementById("cm-board")?.dataset.zoomGlide;};
+  function zoomAt(host, next, x, y) {
+    const before = CrankStage.pick(x, y);
+    camera.zoom = next; fitStage(host);
+    const after = before && CrankStage.pick(x, y);
+    if (after) {panBy(before.world[0] - after.world[0], after.world[2] - before.world[2]); fitStage(host);}
+    const slider = host.querySelector('[data-stage-camera="zoom"]');
+    if (slider) {slider.value = Math.round(camera.zoom); slider.parentElement.querySelector("output").textContent = `${Math.round(camera.zoom)}%`;}
+  }
+  function zoomStep(now) {
+    const g = zoomGlide, host = document.getElementById("cm-board");
+    if (!g) return;
+    g.frame = 0;
+    if (g.at !== camera.zoom || !view || !host?.querySelector(".cm-stage-region") || !globalThis.CrankStage) {glideEnd(); return;}
+    /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in the same time. */
+    const dt = Math.max(0, now - g.last), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
+    g.last = now;
+    let z = camera.zoom * Math.pow(g.target / camera.zoom, k);
+    const there = Math.abs(Math.log(g.target / z)) < .002;
+    if (there) z = g.target;
+    zoomAt(host, z, g.x, g.y); g.at = camera.zoom;
+    if (there) glideEnd(); else g.frame = requestAnimationFrame(zoomStep);
+  }
   /* The wheel zooms toward the place under the pointer, the Camera's Zoom slider following and the zoom kept on this
      device as the slider keeps it. Over a row of cards that scrolls the wheel scrolls it, as it did (R3); with ⌘ or Ctrl
      (a trackpad's pinch arrives as one) it zooms there too. ⌘/Ctrl + and − still size the cards. */
@@ -5211,15 +5253,17 @@ globalThis.CrankBoard = Object.seal({
     if (event.target.closest("[data-zone-scroll]") && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     const host = region.closest("#cm-board"), unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? region.clientHeight : 1;
-    const next = Math.max(zoomLeast(), Math.min(CAMERA_MAX, camera.zoom * Math.exp(-(event.deltaY || event.deltaX) * unit * .0015)));
-    if (next === camera.zoom) return;
-    const before = CrankStage.pick(event.clientX, event.clientY);
-    camera.zoom = next; fitStage(host);
-    const after = before && CrankStage.pick(event.clientX, event.clientY);
-    if (after) {panBy(before.world[0] - after.world[0], after.world[2] - before.world[2]); fitStage(host);}
-    const slider = host.querySelector('[data-stage-camera="zoom"]');
-    if (slider) {slider.value = Math.round(camera.zoom); slider.parentElement.querySelector("output").textContent = `${Math.round(camera.zoom)}%`;}
-    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */
+    /* A step is taken from where the zoom is going, not from where it has got to: a trackpad's many fine steps add up to one place to reach, and are not eased twice. */
+    const gliding = zoomGlide && zoomGlide.at === camera.zoom ? zoomGlide : null, from = gliding ? gliding.target : camera.zoom;
+    const next = Math.max(zoomLeast(), Math.min(CAMERA_MAX, from * Math.exp(-(event.deltaY || event.deltaX) * unit * .0015)));
+    if (next === from) return;
+    if (reduced()) {glideEnd(); zoomAt(host, next, event.clientX, event.clientY);}
+    else {
+      host.dataset.zoomGlide = "";
+      zoomGlide = {target: next, x: event.clientX, y: event.clientY, at: camera.zoom, last: gliding ? gliding.last : performance.now(), frame: gliding ? gliding.frame : 0};
+      if (!zoomGlide.frame) zoomGlide.frame = requestAnimationFrame(zoomStep);
+    }
+    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(zoomGlide ? zoomGlide.target : camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */
   }, {passive: false});
   /* THE PEEK (Rob, 2026-10-28, Focus's own of 3D's "right-click and hold to look down over a section"): holding the right button on a board moves the view over it,
      then zooms in; letting go returns the view to where it was. On two planes (across and up the table, then the zoom), the camera's tilt having no place on a flat table. */
@@ -5326,9 +5370,9 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     matRect = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
-    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
+    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* RESTORE DEFAULT SETTINGS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
@@ -5680,6 +5724,17 @@ globalThis.CrankBoard = Object.seal({
     const el = event.target.closest?.("#cm-board [data-stage-length]"); if (!el) return;
     if (stretch?.slider) stretch = null;
     reachSet = true; keep(REACH_KEY, camera.reach.toFixed(4)); fitStage(document.getElementById("cm-board"));
+  });
+  /* Playable area in Camera: the land follows the slider as it moves, and is kept when it is let go. */
+  document.addEventListener("input", (event) => {
+    const el = event.target.closest?.("#cm-board [data-stage-area]"); if (!el) return;
+    const [lo, , hi] = areaRange(); camera.area = Math.max(lo, Math.min(hi, Number(el.value) || 100));
+    el.setAttribute("aria-valuetext", `${Math.round(camera.area)}%`); el.parentElement.querySelector("output").textContent = `${Math.round(camera.area)}%`;
+    fitStage(document.getElementById("cm-board"));
+  });
+  document.addEventListener("change", (event) => {
+    const el = event.target.closest?.("#cm-board [data-stage-area]"); if (!el) return;
+    keep(AREA_KEY, String(Math.round(camera.area))); fitStage(document.getElementById("cm-board"));
   });
   actions["board-pane"] = () => {paneShut = !paneShut; draw();};
   /* The button a menu was opened from, for Escape to give the focus back to. */

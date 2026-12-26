@@ -2196,7 +2196,14 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
    room), so the red of a life total in danger keeps 4.5:1 over the palest flower. */
 .cm-stage-region[data-land]{--land-haze:rgb(168 196 189);--mat-scrim:rgb(0 0 0 / .9);background:var(--land-haze)}
 #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-front>.cm-mat,
-#matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-mini>.cm-mat{background:rgb(8 22 12 / .22)!important;outline:1.5px solid rgb(255 255 255 / .28);outline-offset:-1px;border-radius:18px}
+#matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-mini>.cm-mat{background:none!important;outline:0;border-radius:18px}
+/* The line between a board's rows is a boundary of the same kind: on a landscape it is not drawn until the pointer or
+   the keyboard is on it, or it is being dragged, where it is the handle that sets the rows' heights (ROB-700). */
+#matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::before,
+#matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::after{background:none}
+.cm-dragging #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-zone-divider>.cm-board-grip::before{background:var(--v-accent)}
+/* PROTOTYPE (ROB-700): the action pop-up over the stream, between the boards, so the other players' boards can rise to the top of the stage. */
+.cm-stage-region[data-land][data-land-actions=stream] .cm-stage-actions{top:var(--land-stream-y,12px);transform:translate(-50%,-50%)}
 /* THE LAND AS A STILL (ROB-682): where the browser draws without a graphics card the landscape is a picture of the same
    land from straight overhead, laid on the boards' plane by one matrix (crankmagic-stage.js, picture and place) and kept
    at its own pixels. The page behind it is the picture's flat green, not the haze: the land goes on past the picture's
