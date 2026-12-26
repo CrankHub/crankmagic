@@ -15,6 +15,10 @@
  * 2. Proliferate across three players: a section for each, yours first, "All mine ×2" beside your name. Pressed, it picks
  *    your two creatures and nothing of anyone else's, nor your own player row (poison); pressed again, it takes them back.
  *    All mine, then Maya's creature by hand, Confirm: counters go on exactly those three.
+ * 3. All theirs (Rob, 2026-12-26: "yes", a button for each opponent's section too). Maya with two creatures and poison, Trey
+ *    with one: "All theirs ×2" beside Maya's name, "×1" beside Trey's, none in yours. Maya's picks her two creatures and
+ *    not her poison, nor anything of yours or Trey's; pressed again, takes them back. All theirs on both and All mine, Confirm:
+ *    a counter more on all five creatures, and nobody's poison moved. Focus and 3D at 1440x900, Focus at 1280x720.
  */
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync} from 'node:fs';
@@ -54,14 +58,15 @@ function nivTable(){
  throw new Error('no six triggers');
 }
 /* Proliferate with counters on creatures of all three players, and poison on Rob. */
-function proliferateTable(){
+function proliferateTable(mayaMore=false){
  const {state}=runScenario({name:'board-all-mine',seats:3,setup:[
   {seat:ROB,zone:'battlefield',cards:['Grizzly Bears','Ironroot Ox','Wastes'],sick:true},{seat:ROB,zone:'hand',cards:['Spread']},
-  {seat:MAYA,zone:'battlefield',cards:['Grizzly Bears'],sick:true},{seat:TREY,zone:'battlefield',cards:['Ironroot Ox'],sick:true}],
+  {seat:MAYA,zone:'battlefield',cards:mayaMore?['Grizzly Bears','Ironroot Ox']:['Grizzly Bears'],sick:true},{seat:TREY,zone:'battlefield',cards:['Ironroot Ox'],sick:true}],
   steps:[{tap:'Wastes'},{cast:'Spread'}]},catalog.definition,fixtures);
  const creatures=state.zones.battlefield.filter(id=>(state.objects[id].types??[]).includes('Creature'));
  creatures.forEach((id,i)=>{state.objects[id].counters={'+1/+1':1+(i%2)};});
  state.players[ROB].poison=1;
+ if(mayaMore)state.players[MAYA].poison=1;
  return {state,creatures};
 }
 function viewed(state,revision){
@@ -176,5 +181,45 @@ try{
   eq(errors,[],`${tag}: no browser errors`);
   await context.close();
  }
+
+ for(const [mode,width,height] of [['focus',1440,900],['full',1440,900],['focus',1280,720]]){
+  const tag=`all theirs ${mode} ${width}x${height}`,{state,creatures}=proliferateTable(true);
+  const [robBears,robOx,mayaBears,mayaOx,treyOx]=creatures;
+  const mayaId=state.players[MAYA].playerId;
+  for(let n=0;n<20&&!state.awaiting;n++)passPriority(state,null);
+  eq(state.awaiting?.effect,'proliferate',`${tag}: the game asks proliferate`);
+  const {page,context,errors,sent}=await open(state,mode,width,height);
+  const sections=page.locator('#cm-decision-slot .cm-proliferate-options>.cm-target-controller');
+  await sections.first().waitFor();
+  eq(await sections.locator('h3>span').allInnerTexts(),['You','Maya','Trey'],`${tag}: a section for each player, yours first`);
+  const maya=sections.nth(1).locator('[data-action=board-all-theirs]'),trey=sections.nth(2).locator('[data-action=board-all-theirs]'),mine=sections.first().locator('[data-action=board-all-mine]');
+  eq((await maya.innerText()).replace(/\s+/g,' ').trim(),'All theirs ×2',`${tag}: All theirs ×2 beside Maya's name`);
+  eq((await trey.innerText()).replace(/\s+/g,' ').trim(),'All theirs ×1',`${tag}: All theirs ×1 beside Trey's name`);
+  eq(await sections.first().locator('[data-action=board-all-theirs]').count(),0,`${tag}: none in your section`);
+  eq(await maya.getAttribute('aria-label'),"All theirs: select all 2 of Maya's permanents",`${tag}: it says whose`);
+  for(const [i,b] of [[1,maya],[2,trey]]){
+   const h=await sections.nth(i).locator('h3').boundingBox(),m=await b.boundingBox(),first=await sections.nth(i).locator('.v-button[data-action^=board-option]').first().boundingBox();
+   ok(m.y>=h.y-0.5&&m.y+m.height<=h.y+h.height+0.5&&m.y+m.height<=first.y+0.5&&m.x+m.width<=h.x+h.width+0.5,`${tag}: section ${i}'s on the line of the name, inside it, above the cards`);
+  }
+  await maya.click();
+  eq(await maya.getAttribute('aria-pressed'),'true',`${tag}: Maya's pressed`);
+  eq(await trey.getAttribute('aria-pressed'),'false',`${tag}: Trey's not`);
+  const choice=awaitingChoice(state),idx=id=>choice.options.find(o=>o.cardId===id).index,mayaRow=choice.options.find(o=>o.playerId===mayaId)?.index;
+  const pickedNow=await page.$$eval('#cm-decision-slot .is-picked[data-index]',bs=>bs.map(b=>Number(b.dataset.index)));
+  eq(pickedNow.sort(),[idx(mayaBears),idx(mayaOx)].sort(),`${tag}: exactly Maya's two creatures: none of yours or Trey's, not her poison`);
+  ok(mayaRow!==undefined,`${tag}: (Maya's player row, poison, is on offer and was left alone)`);
+  await shot(page,`all-theirs-${mode}-${width}`);
+  await maya.click();
+  eq(await page.locator('#cm-decision-slot .is-picked[data-index]').count(),0,`${tag}: pressed again, taken back`);
+  await maya.click();await trey.click();await mine.click();
+  eq((await page.$$eval('#cm-decision-slot .is-picked[data-index]',bs=>bs.map(b=>Number(b.dataset.index)))).sort(),creatures.map(idx).sort(),`${tag}: both All theirs and All mine pick all five creatures`);
+  await page.locator('#cm-decision-slot [data-action=board-confirm]').click();
+  await page.waitForFunction(()=>!document.querySelector('#cm-decision-slot .cm-proliferate-options'));
+  eq(answers(sent).at(-1).indices.slice().sort(),creatures.map(idx).sort(),`${tag}: the answer is the five creatures`);
+  eq([robBears,robOx,mayaBears,mayaOx,treyOx].map(id=>state.objects[id].counters['+1/+1']),[2,3,2,3,2],`${tag}: a counter more on each`);
+  eq([state.players[ROB].poison,state.players[MAYA].poison],[1,1],`${tag}: nobody's poison moved`);
+  eq(errors,[],`${tag}: no browser errors`);
+  await context.close();
+ }
 }finally{await close();}
-console.log(`board-all-remaining: ${checks} checks passed -- All remaining sends every unaimed Niv-Mizzet trigger at one target after its are-you-sure (Cancel sends nothing), and All mine picks only your own permanents in proliferate, in Focus and 3D (ROB-702).`);
+console.log(`board-all-remaining: ${checks} checks passed -- All remaining sends every unaimed Niv-Mizzet trigger at one target after its are-you-sure (Cancel sends nothing), All mine picks only your own permanents in proliferate and All theirs only that opponent's, in Focus and 3D (ROB-702).`);
