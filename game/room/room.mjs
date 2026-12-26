@@ -82,6 +82,7 @@
  * own numbers (game/engine/pilots/windows.mjs and ladder.mjs); the LLM seat is as it was.
  * `pilotRules` (Linear ROB-704, 2026-12-25), a number: how much of the rules its AI seats read, PILOT_RULES for a new match, 0
  * for one from before. 1: the damage a creature will assign and whether it can attack (projection.mjs `combat`; pilots/combat-read.mjs).
+ * 2: two blockers on an attacker with menace (scored-pilot.mjs `pairing`); from here on the seat's view says the number.
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -548,7 +549,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 1;
+export const PILOT_RULES = 2;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
@@ -708,7 +709,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   /* Match-scoped public damage only, persisted independently of the trimmed display history. A recreated pilot sees
      its public pressure summary; it never receives another player's cards or an unfiltered journal. */
   let pilotCombatMemory = null;
-  const pilotView = (seat) => ({...projectFor(state, seat, {combat: pilotRules >= 1}), ...(pilotProvocation ? {pilotCombat: combatMemoryFor(pilotCombatMemory, seat, state.turn, seats.length)} : {}), ...(pilotPressure ? {pilotPayoffs} : {})});
+  const pilotView = (seat) => ({...projectFor(state, seat, {combat: pilotRules >= 1}), ...(pilotRules >= 2 ? {pilotRules} : {}), ...(pilotProvocation ? {pilotCombat: combatMemoryFor(pilotCombatMemory, seat, state.turn, seats.length)} : {}), ...(pilotPressure ? {pilotPayoffs} : {})});
   /* A pilot's decision, once it is made: the pressure in it, if any. */
   const press = (seat, seen, what) => {
     if (!pilotPressure) return;
