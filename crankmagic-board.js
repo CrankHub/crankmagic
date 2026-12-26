@@ -5427,7 +5427,7 @@ globalThis.CrankBoard = Object.seal({
       if (!zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
       clearTimeout(zoomTimer); zoomTimer = setTimeout(zoomLand, ZOOM_GLIDE_MOST);
     }
-    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(zoomGlide ? zoomGlide.target : camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */
+    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(camera.zoom))), 250);   /* a maximized Focus's zoom is for now only; a glide is over by then (ZOOM_GLIDE_MOST), so this is the zoom the turn gave */
   }, {passive: false});
   /* THE PEEK (Rob, 2026-10-28, Focus's own of 3D's "right-click and hold to look down over a section"): holding the right button on a board moves the view over it,
      then zooms in; letting go returns the view to where it was. On two planes (across and up the table, then the zoom), the camera's tilt having no place on a flat table. */
