@@ -46,7 +46,7 @@ import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
 import {WATCHES_STRONG, dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
-import {LADDER, CHEAP, PERSONA_RULES, POLICES, playedDials} from "./ladder.mjs";
+import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, POLICES, playedDials} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
 import {dealt, staysHome, pumped} from "./combat-read.mjs";
@@ -320,7 +320,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* On the ladder a level leans of its own accord (ladder.mjs `lean`), and a persona's dial moves it only up. */
   if (ladder) for (const [k, v] of Object.entries(LADDER[setting].lean)) if (v > D[k]) {D[k] = v; D.any = true;}
   /* From `pilotRules` 6 it plays a share of its persona's dials instead, over a low floor (ladder.mjs, playedDials). */
-  if (ladder && rules >= PERSONA_RULES) Object.assign(D, playedDials(dialsOf(pressured ? disposition : null), setting, WATCHES_STRONG));
+  if (ladder && rules >= PERSONA_RULES) Object.assign(D, playedDials(dialsOf(pressured ? disposition : null), setting, WATCHES_STRONG, rules));
   /* Who hunts the card looks less at whose it is: what an answer is worth more at the top seat shrinks by its `engineFocus`. */
   const L = !ladder ? null : rules >= PERSONA_RULES && LADDER[setting].topAim ? {...LADDER[setting], topAim: LADDER[setting].topAim * (1 - D.engineFocus)} : LADDER[setting];
   const P = {...WEIGHTS.pressure, ...(W.pressure ?? {})};
@@ -453,8 +453,10 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
      what it threatens as well (urgency.mjs), and at Hard how much of an engine it is. */
   function preyOf(view) {
     const stops = paying(view);
+    /* A planeswalker about to use an ultimate it watches for is worth the card (ladder.mjs, WALKER_RULES), whoever's turn it is to wait for. */
+    const ultimate = (c) => {if (rules < WALKER_RULES || setting === "easy" || !isWalker(c)) return 0; const w = walkerRead(view, c, known); return watched(w, D.ultimateWatch) ? P.watchAim * D.ultimateWatch * pressing(w) : 0;};
     const table = threatsOnTable(view, {seat, facts: known}), rows = L?.topAim || reads(view) ? threatsOf(view) : null, first = L?.topAim ? rows.top : null;
-    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : (stops.has(card.cardId) ? PAYER : 0) + worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
+    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : (stops.has(card.cardId) ? PAYER : 0) + ultimate(card) + worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
       + (setting === "hard" ? 6 * engineRead(view, card, known) : 0) + (card.controller === first && worth(card) >= L.floor ? L.topAim : 0));
   }
   /* The same worth with its reason, for the game's record (behavior.mjs): the first that holds, in the order they count. */

@@ -86,6 +86,7 @@
  * 3: every source of mana it has, the ones tapped by hand too (rules/hand-taps.mjs), and the creature type or color a permanent names.
  * 4: what each permanent has done and what is leaving, and one leader for the whole table (pilots/deeds.mjs).
  * 5: a land taken back is an event of its own, so a record can count land drops.
+ * 8: a planeswalker close to its ultimate is worth the card, and Hard watches for one (pilots/ladder.mjs).
  * 7: a wipe that pays the player it is aimed at, and a hand that casts nothing (pilots/deaths.mjs).
  * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
  *
@@ -568,7 +569,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 7;
+export const PILOT_RULES = 8;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
