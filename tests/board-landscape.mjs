@@ -55,7 +55,7 @@ const sandbox = {performance, setTimeout, clearTimeout}; sandbox.globalThis = sa
 vm.runInContext(readFileSync(path.join(ROOT, "crankmagic-stage.js"), "utf8"), sandbox);
 const Stage = sandbox.CrankStage;
 {
-  const catalog = Stage.appearances.backgrounds;
+  const catalog = [...Stage.appearances.backgrounds];   /* an array of this realm: the sandbox's arrays are not deepEqual to ours */
   eq(catalog.map((x) => [x.id, x.name, x.land]), [["meadow", "Meadow", "meadow"], ["goblin-stronghold-land", "Goblin Badlands", "goblin-stronghold"], ["island-land", "Island Beach", "island"]], "the catalog is the three landscapes, Meadow first, and no room");
   ok(catalog.every((x) => !("video" in x) && !("poster" in x)), "no background has a video or a poster");
   /* 3. the default is named, not the list's first: the landscape, for a device that has kept none or one that is gone */

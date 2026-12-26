@@ -51,9 +51,9 @@ const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m} (${a} against ${
 
 async function board(mode, {width = 1440, height = 900, reduced = false} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: reduced ? "reduce" : "no-preference", serviceWorkers: "block"});
-  /* 3D draws the default landscape (the rooms and their tables went, ROB-705), drawn by the engine as a graphics card would draw it; the camera is
+  /* 3D draws the default landscape (the rooms and their tables went, ROB-705), as its still, as a browser drawing in software draws it (the engine draws the land too slowly there to time a 0.65 s look by its frames); the engine's camera is still placed at every move, and the plane's corners through it are held to the page's; the camera is
      set against the plane's corners as the engine draws them. */
-  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "engine");}, mode);
+  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");}, mode);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [], sent = [];

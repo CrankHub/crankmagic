@@ -246,8 +246,8 @@
     const list=appearances.backgrounds,found=list.find(x=>x.id===id);
     return found&&landDraw(found)?found:list.find(x=>x.id===DEFAULT_BACKGROUND);
   }
-  /** The landscape these options draw, or null: Focus, which is flat. */
-  const landOf=opts=>{if(!opts||opts.flat)return null;return backgroundOf(opts.background);};
+  /** The landscape these options draw, or null: Focus, which is flat, or a browser that can draw no landscape at all (no WebGL), whose stage cannot start. */
+  const landOf=opts=>{if(!opts||opts.flat)return null;const b=backgroundOf(opts.background);return landDraw(b)?b:null;};
   /** That landscape's still where this device draws it as one, or null: the engine draws it, or Focus. */
   const stillOf=opts=>{const b=landOf(opts);return b&&landDraw(b)==='still'?LAND_STILLS[b.land]:null;};
   /** The stage's geometry as it is drawn: its options, and its landscape's layout where it has one. */
@@ -700,11 +700,12 @@
       streamY:L.spec.streamY,stream:[.25,.5,.75].map(k=>{
         const x=L.spec.width*k,y=L.streamAt(x),X=(x-L.spec.width/2)/50,Z=-(y-L.spec.cy)/50,p=B.Vector3.Project(new B.Vector3(X,0,Z),B.Matrix.Identity(),s.scene.getTransformMatrix(),port);
         return {engine:[p.x,p.y],page:g.project(X*50+g.width/2,-Z*50+g.cy)};})}:null;
-    /* The plane's four corners as the engine draws them (on the ground, at the height the stream is drawn at), against `domQuad`, where the page
-       lays the same corners: the check the table top's corners made while there were tables (ROB-705). Only where the engine draws the land: a still
-       stops the engine drawing as the camera moves, so its camera would be stale, and there is nothing to compare (null). */
-    const quad=!s.land?null:[[0,0],[g.width,0],[g.width,g.planeHeight],[0,g.planeHeight]].flatMap(([x,y])=>{
-      const p=B.Vector3.Project(new B.Vector3((x-g.width/2)/50,0,-(y-g.cy)/50),B.Matrix.Identity(),s.scene.getTransformMatrix(),port);return [p.x,p.y];});
+    /* The plane's four corners through the engine's camera (on the ground, at the height the stream is drawn at), against `domQuad`, where the page
+       lays the same corners: the check the table top's corners made while there were tables (ROB-705). The camera's own matrices, made now: over a
+       still the engine draws nothing as the camera moves (paint still places its camera), so the scene's last frame would be stale. */
+    const view=s.camera.getViewMatrix(true).multiply(s.camera.getProjectionMatrix());
+    const quad=[[0,0],[g.width,0],[g.width,g.planeHeight],[0,g.planeHeight]].flatMap(([x,y])=>{
+      const p=B.Vector3.Project(new B.Vector3((x-g.width/2)/50,0,-(y-g.cy)/50),B.Matrix.Identity(),view,port);return [p.x,p.y];});
     /* The projection the DOM draws: its transform after the scale(k) of a mat laid out k times larger (sharpness). */
     const front=s.host.querySelector('.cm-stage-front'),k=Number(front?.dataset.sharp||1),shown=front?Array.from(new DOMMatrix(getComputedStyle(front).transform).toFloat64Array()).map((v,i)=>i<8?v*k:v):null;
     /* `frame` counts the scene's draws: a suite's way to see that a change drew once, or that the loop alone is drawing. */

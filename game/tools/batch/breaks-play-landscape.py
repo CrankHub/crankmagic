@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
-"""3D on a landscape (ROB-681): a room laid out as before, the land drawn in place of the table, moving only when it
-may, built once per rest, your side at its longest with its corner handles on its own corners, every word on a backing
-that holds over grass. And the landscape for everyone (ROB-682): the default where nothing is kept, a kept room
-honored, a still where the browser draws in software, laid where the page puts it and moved with the camera, and the
-switch for the land's motion. tests/board-landscape.mjs catches each.
+"""3D on a landscape (ROB-681): the land drawn under the boards, moving only when it may, built once per rest, your
+side at its longest with its corner handles on its own corners, every word on a backing that holds over grass. And the
+landscape for everyone (ROB-682): the default where nothing is kept, a kept landscape honored (a room kept from before
+ROB-705 drawn as Meadow), a still where the browser draws in software, laid where the page puts it and moved with the
+camera, and the switch for the land's motion. tests/board-landscape.mjs catches each.
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree:
 

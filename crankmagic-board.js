@@ -5182,7 +5182,7 @@ globalThis.CrankBoard = Object.seal({
      table. */
   const HOLD_MS = 200;
   const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, .cm-mat-handle, input, select, textarea";
-  let lastPress = null, hold = null, zoomKeep = null;
+  let lastPress = null, hold = null, zoomKeep = null, letGoAt = -Infinity;
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
   function panBy(dx, dy) {
@@ -5302,7 +5302,7 @@ globalThis.CrankBoard = Object.seal({
   });
   function letGo(event) {
     if (!hold || (event.pointerId !== undefined && event.pointerId !== hold.id) || (event.type === "pointerup" && event.button !== 2)) return;
-    const h = hold; hold = null; clearTimeout(h.timer);
+    const h = hold; hold = null; clearTimeout(h.timer); letGoAt = performance.now();
     if (h.looking) globalThis.CrankStage?.unlook();
     else if (h.card !== null && event.type === "pointerup" && view) {lastPress = {at: performance.now(), button: 2, type: "mouse"}; openCardMenu(h.card, {x: event.clientX, y: event.clientY}, h.el);}
   }
@@ -5817,6 +5817,9 @@ globalThis.CrankBoard = Object.seal({
     if (!view || !document.getElementById("cm-board")) return;
     if(event.target.closest?.('#cm-card-menu')){event.preventDefault();return;}
     if (hold) {event.preventDefault(); return;}   /* a right press on the 3D table, answered when it is let go */
+    /* ...and the menu event that comes with letting it go: Windows sends it on the release, after letGo has answered it (a look ended, or
+       the card's menu opened), however long the press was held. */
+    if (performance.now() - letGoAt < 300) {event.preventDefault(); return;}
     const el = event.target.closest?.(".cm-board .cm-bcard[data-card]"), stage = hud() && event.target.closest?.("#cm-board .cm-stage-region");
     const table = stage && !event.target.closest(OVERLAYS);
     if (!el && !stage) return;

@@ -133,7 +133,7 @@ try {
     eq(await stored(page, "cm-board-scale:hand"), null, "shown at once, not yet kept while the wheel may still turn");
     ok(await page.waitForFunction(() => Number(localStorage.getItem("cm-board-scale:hand")) > 100, null, {timeout: 2000}).then(() => true, () => false), "and kept on this device once it stops");
     const z1 = await diag(page);
-    ok(z1.quad.every((n, i) => Math.abs(n - rest.quad[i]) < 1e-6) && await stored(page, "cm-board-zoom-v2") === null, "the wheel over the hand does not zoom the table");
+    ok(z1.domQuad.every((n, i) => Math.abs(n - rest.domQuad[i]) < 1e-6) && await stored(page, "cm-board-zoom-v2") === null, "the wheel over the hand does not zoom the view (the page's plane is where it was)");
     spot = await onHand(page, FAN);
     await wheel(page, FAN, -100, 3);
     const up4 = await handNow(page, FAN);

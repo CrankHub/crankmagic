@@ -79,7 +79,7 @@ async function board(keep = {}, {view = "full"} = {}) {
   const drawn = () => page.evaluate(() => {const region = document.querySelector("#cm-board .cm-stage-region"), d = CrankStage.diagnostics();
     return {land: region.dataset.land ?? null, backdrop: d.backdrop?.id ?? null};});
   /* a landscape drawn: the stage is marked with it (`theme`: its land, "meadow" or "goblin-stronghold") */
-  const onLand = async (what, theme = "meadow") => {await page.waitForFunction((t) => document.querySelector("#cm-board .cm-stage-region")?.dataset.land === t, theme, {timeout: 30000}).catch(() => {throw new Error(`${what}: the landscape was not drawn in time`);}); return drawn();};
+  const onLand = async (what, theme = "meadow") => {await page.waitForFunction((t) => document.querySelector("#cm-board .cm-stage-region")?.dataset.land === t && !!CrankStage.diagnostics().backdrop?.id, theme, {timeout: 30000}).catch(() => {throw new Error(`${what}: the landscape was not drawn in time`);}); return drawn();};
   const onOther = (what) => onLand(what, "goblin-stronghold");
   const menu = async () => {if (!await page.locator("#cm-table-menu").count()) await page.locator("#cm-board [data-action=board-table-menu]").click(); return page.getByLabel("Background", {exact: true});};
   const pick = async (id) => {await (await menu()).selectOption(id);};

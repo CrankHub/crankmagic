@@ -79,12 +79,12 @@ const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETR
 /* 3D draws the default landscape (the rooms and their tables went, ROB-705), drawn by the engine as a graphics card would
    draw it, on every page this suite opens. A landscape opens with your side at its longest, under the hand; this suite
    was written against the length a room's table had, so each page keeps that length (0) once, and what the suite sets
-   afterwards stands. */
+   afterwards stands. A page that sets `cm-land-draw-here` in its session draws the land that way instead (the stack below). */
 {
   const newPage = browser.newPage.bind(browser);
   browser.newPage = async (options) => {
     const page = await newPage(options);
-    await page.addInitScript(() => {localStorage.setItem("cm-stage-land-draw", "engine"); if (!sessionStorage.getItem("cm-length-kept")) {sessionStorage.setItem("cm-length-kept", "1"); if (localStorage.getItem("cm-stage-reach-v1") === null) localStorage.setItem("cm-stage-reach-v1", "0");}});
+    await page.addInitScript(() => {localStorage.setItem("cm-stage-land-draw", sessionStorage.getItem("cm-land-draw-here") || "engine"); if (!sessionStorage.getItem("cm-length-kept")) {sessionStorage.setItem("cm-length-kept", "1"); if (localStorage.getItem("cm-stage-reach-v1") === null) localStorage.setItem("cm-stage-reach-v1", "0");}});
     return page;
   };
 }
@@ -529,6 +529,11 @@ try {
   assert.deepEqual(await order(),arranged,'arrangement survives reloading the game');
   console.log('table-tabletop: camera, drawers and arrangement passed');
   // An actual recorded two-entry stack: newest resolves first, every entry gets a readable image.
+  /* The stack's checks are the stack module's, not the land's: drawn by the engine in a browser that draws in software, the land
+     takes longer a frame than the pile's 360 ms cycle, and the cycle is over before a click comes back. So from here this page
+     draws the land as its still, as such a browser does by default. */
+  await page.evaluate(()=>sessionStorage.setItem('cm-land-draw-here','still'));
+  await page.reload();await page.locator('.cm-stage-region[data-renderer="webgl"][data-land-still]').waitFor();
   for(let i=0;i<20;i++) await page.request.post(`${address}/preview/frame`,{data:'1'});
   /* The board draws each of those views in turn; over a land the engine draws in software that takes a while, so the menu is pressed once the board has
      settled: the same Table button in place for a second and a half. */
