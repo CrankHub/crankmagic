@@ -12,8 +12,8 @@ A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with no
 SUITES = ['tests/board-landscape.mjs']
 BREAKS = [
     ("a room laid out at the landscape's height on the screen", 'crankmagic-stage.js',
-     'screenY=land?Math.max(h*LAND.screenY,LAND.top+farUp):h*.43;',
-     'screenY=Math.max(h*LAND.screenY,LAND.top+farUp);'),
+     'screenY=land?Math.max(h*LAND.screenY,top+farUp):h*.43;',
+     'screenY=Math.max(h*LAND.screenY,top+farUp);'),
     ('the table left standing under the land', 'crankmagic-stage.js',
      '    if(s.table){s.table.dispose();s.table=null;}\n    s.tableKey=null;\n    if(!root.CrankLand){',
      '    if(!root.CrankLand){'),
@@ -42,8 +42,8 @@ BREAKS = [
      "      s.still.style.transform=`matrix3d(${m.join(',')})`;",
      "      if(!s.still.style.transform)s.still.style.transform=`matrix3d(${m.join(',')})`;"),
     ("the still stretched to the stage's width, not set by the plane's", 'crankmagic-stage.js',
-     'k=P?w/P.across:0;',
-     'k=P?w/P.width:0;'),
+     'k=P?(w-inset*2)/P.across:0;',
+     'k=P?(w-inset*2)/P.width:0;'),
     ('the haze left on at the camera a person opens on', 'crankmagic-stage.js',
      's.haze.hidden=!(none>0);',
      's.haze.hidden=false;'),
