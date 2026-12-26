@@ -69,7 +69,6 @@ C.restorePlayDefaults=async()=>{
   forgetPlayKeys();
   const p=C.state.preferences||{};
   if(Object.keys(p.play||{}).length||p.reduceMotion)await commit({type:'preferences',values:{play:{},reduceMotion:false}},{renderView:false});
-  C.applyMotion?.();C.setCardScale?.(C.cardScale(),{save:false});
   C.playDefaultsLive?.();
   forgetPlayKeys();
 };
