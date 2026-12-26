@@ -1589,24 +1589,47 @@ export function triggerTargetsChoice(state, awaiting) {
     return {id: `trigger-targets:${entry.stackId}`, title: `${entry.name ?? "A triggered ability"}: choose ${modal.choose}${modal.upTo ? " or more" : ""}`, mode: "one", min: 1, max: 1, options};
   }
   const hostile = isHostile(entry.script.effects);
+  /* ALL REMAINING (ROB-702; Rob, 2026-12-26: "When I press the all triggers button, it would be the remaining unassigned
+     triggers"): the other triggers of the same kind still waiting for their targets, and, on each way to aim this one, whether
+     every one of them could be aimed the same way. Asked of each player, so it is offered, never assumed (AGENTS.md). */
+  const others = stillToAim(state, entry);
+  const fits = others.map((o) => new Set(targetChoices(state, o.script.targets, targeting(state, o.stackId).context).map(aimKey)));
+  const options = targetChoices(state, entry.script.targets, context).map((targets, index) => ({
+    index, label: targets.map((t) => targetName(state, t)).join(", "), targets, hostile,
+    ...(entry.cardId !== null ? {cardId: entry.cardId} : {}),
+    ...(fits.length && !targets.some(isChoosing) && fits.every((f) => f.has(aimKey(targets))) ? {allRemaining: true} : {}),
+  }));
   return {
     id: `trigger-targets:${entry.stackId}`,
     title: `Choose targets for ${entry.name ?? "a triggered ability"}`,
     mode: "one",
     min: 1,
     max: 1,
-    options: targetChoices(state, entry.script.targets, context).map((targets, index) => ({
-      index, label: targets.map((t) => targetName(state, t)).join(", "), targets, hostile,
-      ...(entry.cardId !== null ? {cardId: entry.cardId} : {}),
-    })),
+    /* `remaining`: how many triggers an "all remaining" answer aims, this one with them. */
+    ...(options.some((o) => o.allRemaining) ? {remaining: others.length + 1} : {}),
+    options,
   };
 }
 
+/* Two triggers ask the same question when one player controls both and they read the same: the same name, the same targets
+   and the same effects -- six "Niv-Mizzet deals 1 damage to any target". A modal one, a divided one, or one whose targets are
+   counted is asked on its own. */
+const aimKey = (targets) => JSON.stringify(targets);
+const askedAlike = (a, b) => a.playerId === b.playerId && !a.script?.modal && !b.script?.modal && !a.divided && !b.divided
+  && (a.name ?? null) === (b.name ?? null) && JSON.stringify(a.script?.targets) === JSON.stringify(b.script?.targets)
+  && JSON.stringify(a.script?.effects) === JSON.stringify(b.script?.effects);
+/* The other triggers on the stack still waiting for their targets that ask what this one asks. */
+const stillToAim = (state, entry) => state.stack.filter((e) => e !== entry && e.stage === "targeting" && askedAlike(e, entry));
+
 /** Apply the chosen targets, then ask for the next trigger's, if any. */
-export function resolveTriggerTargets(state, awaiting, indices, rng = null) {
+export function resolveTriggerTargets(state, awaiting, indices, rng = null, extra = {}) {
   const choice = triggerTargetsChoice(state, awaiting);
   const option = choice.options[indices?.[0]];
   if (!Array.isArray(indices) || indices.length !== 1 || !option) throw new Error("Invalid selection");
+  /* "All remaining" (ROB-702): refused, with what to do instead, where that target can't take every one of them. */
+  const all = extra?.allRemaining === true;
+  if (all && option.allRemaining !== true)
+    throw new Error(`${option.label} can't be the target of every remaining ${state.stack.find((e) => e.stackId === awaiting.stackId)?.name ?? "such"} trigger. Choose a target for this one.`);
   const {entry, context} = targeting(state, awaiting.stackId);
   state.awaiting = null;
   /* "Choose one at random" (Summon: Magus Sisters; CR 700.2): the game's random stream (rng.mjs) picks one of the modes that
@@ -1642,9 +1665,16 @@ export function resolveTriggerTargets(state, awaiting, indices, rng = null) {
   /* Its counted targets, if it has any, picked next. */
   if (entry.targets.some(isChoosing) && askCounted(state, entry)) return faced;
   entry.stage = "waiting";
+  /* "All remaining" (ROB-702): each other trigger asked the same, still unaimed, aimed the same way -- as if each were answered
+     with this target in turn (CR 603.3d); those of another kind are still asked. */
+  const alike = all ? stillToAim(state, entry) : [];
+  for (const other of alike) {
+    other.targets = structuredClone(targetChoices(state, other.script.targets, targeting(state, other.stackId).context).find((w) => aimKey(w) === aimKey(option.targets)));
+    other.stage = "waiting";
+  }
   askTriggerTargets(state);
   /* What it is aimed at becomes its target (ward, CR 702.21a); and aimed at an opponent or what is theirs, a crime (CR 700.13). */
-  return [...faced, ...becameTarget(state, entry), ...crimeCommitted(state, entry)];
+  return [...faced, ...[entry, ...alike].flatMap((e) => [...becameTarget(state, e), ...crimeCommitted(state, e)])];
 }
 
 function putOnStack(state, triggers) {
