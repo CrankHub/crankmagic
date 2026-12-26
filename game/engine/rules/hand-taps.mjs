@@ -10,7 +10,7 @@
  * This finds those taps for a seat's hand and command zone, cheapest first, and tries them on a copy of the game: what comes back is a
  * cast the rules offer once they are made. It reads the game and changes nothing. Same game, same answer.
  */
-import {parseManaCost, manaValue, sourceTapPlans, paymentOptions, addMana, poolSize, MANA_KEYS} from "./mana.mjs";
+import {parseManaCost, manaValue, sourceTapPlans, paymentOptions, poolSize, MANA_KEYS} from "./mana.mjs";
 import {manaOffers, manaAlternatives, castCost, legalActions, applyAction} from "./actions.mjs";
 import {abilitiesOf, deriving} from "./layers.mjs";
 import {poolFor, wouldPay} from "./restricted-mana.mjs";
@@ -82,12 +82,12 @@ function plan(units, filters, pool, cost, life, budget, depth = 0) {
     if (f.life > life) continue;
     for (const paid of sourceTapPlans(within(units.filter((u) => u.id !== f.objectId), 0), pool, f.cost, MOST_WAYS)) {
       const left = {...pool};
-      for (const t of paid.taps) addMana(left, units.find((u) => u.id === t.id).outputs[t.color]);
+      for (const t of paid.taps) plus(left, units.find((u) => u.id === t.id).outputs[t.color]);
       /* The pool pays it only one way, or the rules would ask which: left to a person. */
       const ways = paymentOptions(left, f.cost, {life: 0}, 2);
       if (ways.length !== 1) continue;
       for (const k of MANA_KEYS) left[k] = (left[k] ?? 0) - (ways[0].mana[k] ?? 0);
-      addMana(left, f.mana);
+      plus(left, f.mana);
       const spent = new Set([f.objectId, ...paid.taps.map((t) => t.id)]);
       const rest = plan(units.filter((u) => !spent.has(u.id)), filters.filter((g) => !spent.has(g.objectId)), left, cost, life - f.life, budget, depth + 1);
       if (!rest) continue;
@@ -98,6 +98,8 @@ function plan(units, filters, pool, cost, life, budget, depth = 0) {
   return best;
 }
 
+/* Mana counted in a plan's own sum, never in a player's pool (rules/restricted-mana.mjs, addPoolMana, is the only way into that). */
+function plus(sum, mana) {for (const k of MANA_KEYS) sum[k] = (sum[k] ?? 0) + (mana[k] ?? 0);}
 const sameMana = (a, b) => MANA_KEYS.every((k) => (a?.[k] ?? 0) === (b?.[k] ?? 0));
 const offerOf = (offers, step) => offers.find((o) => o.objectId === step.objectId && o.abilityId === step.abilityId && !o.costChoice && !o.extra && sameMana(o.mana, step.mana));
 
