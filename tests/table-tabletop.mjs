@@ -103,15 +103,18 @@ import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
 import {openBrowser} from "./uat/browser-runner.mjs";
 const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETRY_REQUIRED"});
-/* 3D draws the default landscape (the rooms and their tables went, ROB-705), drawn by the engine as a graphics card would
-   draw it, on every page this suite opens. A landscape opens with your side at its longest, under the hand; this suite
+/* 3D draws the default landscape (the rooms and their tables went, ROB-705) as its still, as a browser drawing in software
+   does by default, on every page this suite opens: every check here holds the page against the geometry or against the
+   plane's corners through the engine's camera, which is placed at every move over a still too. The engine draws the land
+   in software too slowly for this suite to fit a CI job's 20 minutes; only the check that the land itself stands still
+   for reduced motion reloads onto the engine's land. A landscape opens with your side at its longest, under the hand; this suite
    was written against the length a room's table had, so each page keeps that length (0) once, and what the suite sets
    afterwards stands. A page that sets `cm-land-draw-here` in its session draws the land that way instead (the stack below). */
 {
   const newPage = browser.newPage.bind(browser);
   browser.newPage = async (options) => {
     const page = await newPage(options);
-    await page.addInitScript(() => {localStorage.setItem("cm-stage-land-draw", sessionStorage.getItem("cm-land-draw-here") || "engine"); if (!sessionStorage.getItem("cm-length-kept")) {sessionStorage.setItem("cm-length-kept", "1"); if (localStorage.getItem("cm-stage-reach-v1") === null) localStorage.setItem("cm-stage-reach-v1", "0");}});
+    await page.addInitScript(() => {localStorage.setItem("cm-stage-land-draw", sessionStorage.getItem("cm-land-draw-here") || "still"); if (!sessionStorage.getItem("cm-length-kept")) {sessionStorage.setItem("cm-length-kept", "1"); if (localStorage.getItem("cm-stage-reach-v1") === null) localStorage.setItem("cm-stage-reach-v1", "0");}});
     return page;
   };
 }
@@ -514,7 +517,10 @@ try {
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   assert.equal(await page.locator('.cm-stage-rail .cm-stage-module[data-module="actions"]').count(),1,'one actual Actions module stays available when optional modules are hidden');
   console.log('table-tabletop: owner layouts, native module moves, private backs and six camera endpoints/reload/card planes passed');
-  /* The ground is compared once the land is built at the plane it stands under (a change of the plane builds it again after a rest). */
+  /* The ground is the engine's land here: this page reloads onto it. It is compared once the land is built at the plane it stands under (a change of
+     the plane builds it again after a rest). */
+  await page.evaluate(()=>sessionStorage.setItem('cm-land-draw-here','engine'));
+  await page.reload();await page.locator('.cm-stage-region[data-renderer="webgl"][data-land]:not([data-land-still])').waitFor();
   await page.waitForFunction(()=>{const d=CrankStage.diagnostics();return d.land?.current===true&&d.length.built===d.length.plane;},null,{timeout:90000});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForTimeout(300);
@@ -556,9 +562,8 @@ try {
   assert.deepEqual(await order(),arranged,'arrangement survives reloading the game');
   console.log('table-tabletop: camera, drawers and arrangement passed');
   // An actual recorded two-entry stack: newest resolves first, every entry gets a readable image.
-  /* The stack's checks are the stack module's, not the land's: drawn by the engine in a browser that draws in software, the land
-     takes longer a frame than the pile's 360 ms cycle, and the cycle is over before a click comes back. So from here this page
-     draws the land as its still, as such a browser does by default. */
+  /* Back to the still, as every other page here (the stack's checks are the stack module's, and the pile's 360 ms cycle is over
+     before a click comes back while the engine draws the land in software). */
   await page.evaluate(()=>sessionStorage.setItem('cm-land-draw-here','still'));
   await page.reload();await page.locator('.cm-stage-region[data-renderer="webgl"][data-land-still]').waitFor();
   for(let i=0;i<20;i++) await page.request.post(`${address}/preview/frame`,{data:'1'});
