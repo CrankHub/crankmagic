@@ -83,6 +83,7 @@
  * `pilotRules` (Linear ROB-704, 2026-12-25), a number: how much of the rules its AI seats read, PILOT_RULES for a new match, 0
  * for one from before. 1: the damage a creature will assign and whether it can attack (projection.mjs `combat`; pilots/combat-read.mjs).
  * 2: two blockers on an attacker with menace (scored-pilot.mjs `pairing`); from here on the seat's view says the number.
+ * 3: every source of mana it has, the ones tapped by hand too (rules/hand-taps.mjs), and the creature type or color a permanent names.
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -92,6 +93,8 @@ import {createState, addObject, shownName, shownFaceUp} from "../engine/state/in
 import {beginGame, advance, awaitingChoice, resolveAwaiting, cancelWay, cancelAwaiting} from "../engine/rules/turn.mjs";
 import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, manaSources} from "../engine/rules/actions.mjs";
 import {paymentWords} from "../engine/rules/mana.mjs";
+import {handTaps} from "../engine/rules/hand-taps.mjs";
+import {nameFor} from "../engine/pilots/naming.mjs";
 import {beforeTap, tapTaken, untappable, untapTaken} from "../engine/rules/untap-mana.mjs";
 import {beforePlay, observePlay, finishPlay, mayUndoPlay, undoPlay} from "../engine/rules/undo-play.mjs";
 import {beforeStep, observeStep, mayStepBack, stepBack as stepBackTo} from "./step-back.mjs";
@@ -549,7 +552,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 2;
+export const PILOT_RULES = 3;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
@@ -748,6 +751,18 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   };
   const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure, ladder: pilotLadder});
   const pilotFor = (seat) => pilots[seat] || (pilots[seat] = pilotMade(seat));
+  /* What an AI seat does with these offers: with them, the casts it could pay for by tapping by hand (rules/hand-taps.mjs; `pilotRules` 3),
+     and for one of those the tap to make now. The next one is worked out when it is asked again. */
+  const chosenBy = (pilot, seat, seen, actions) => {
+    const more = pilotRules >= 3 ? handTaps(state, seat, actions) : [];
+    const action = pilot.choose(seen, more.length ? [...actions, ...more] : actions);
+    return action.first ?? action;
+  };
+  /* And what it answers: the creature type or the color a permanent of its own names, from its own list (pilots/naming.mjs; `pilotRules` 3). */
+  const answeredBy = (pilot, seat, seen, choice) => {
+    const named = pilotRules >= 3 ? nameFor(seen, seat, choice, seats[seat].cards ?? [], facts) : null;
+    return named === null ? pilot.answer(seen, choice) : {indices: [named]};
+  };
   /* Whether the LLM seat asks for this decision (agent-pilot.mjs `consult`): never a seat that has left. */
   const consults = (seat, view, offer) => seats[seat].level === LLM && !leaving.includes(seat) && pilotFor(seat).consult?.(view, offer) === true;
 
@@ -820,7 +835,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           const seen = pilotView(seat);
           /* The LLM seat's close call: offered to the seat as to a person, for the table to answer through its model. */
           if (consults(seat, seen, {choice})) {controller.offer(choice); pendingSeat = seat; pendingActions = null; driven = 0; return;}
-          const a = pilotFor(seat).answer(seen, choice);
+          const a = answeredBy(pilotFor(seat), seat, seen, choice);
           step.acted = true; stepSaved = null; answerSaved = null;
           press(seat, seen, {choice, answer: a});
           behave(seat, seen, {choice, answer: a});
@@ -893,7 +908,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           controller.offer(priorityChoice(`priority:${state.turn}:${state.stepIndex}:${controller.revision}`, actions, state, seat));
           pendingSeat = seat; pendingActions = actions; driven = 0; return;
         }
-        const action = pilots[seat].choose(seen, actions);
+        const action = chosenBy(pilots[seat], seat, seen, actions);
         press(seat, seen, {action});
         behave(seat, seen, {actions, action});
         apply(seat, action, "pilot", false, actions); continue;
@@ -1661,10 +1676,10 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (pendingSeat !== seat || !controller.pending) throw new RoomError(409, "That seat is not being asked anything.");
       const pilot = pilotFor(seat), seen = pilotView(seat);
       if (pendingActions) {
-        const chosen = pilot.choose(seen, pendingActions);
+        const chosen = chosenBy(pilot, seat, seen, pendingActions);
         return {indices: [Math.max(0, pendingActions.indexOf(chosen))]};
       }
-      const given = pilot.answer(seen, awaitingChoice(state));
+      const given = answeredBy(pilot, seat, seen, awaitingChoice(state));
       return {indices: given.indices ?? [], ...(given.amounts ? {amounts: given.amounts} : {}), ...(given.value !== undefined ? {value: given.value} : {}), ...(given.cancel ? {cancel: true} : {})};
     },
 
