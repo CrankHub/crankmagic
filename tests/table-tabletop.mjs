@@ -684,7 +684,9 @@ try {
           assert.equal(await p.locator('#cm-board-decision .cm-board-options').evaluate(el=>el.scrollTop),0,`${where}: a new ${boundary} opens at the top`);
           await p.mouse.move(list.x,list.y);
           await p.mouse.wheel(0,10000);
-          await p.waitForTimeout(100);
+          /* The wheel's turn waited for, not a fixed 100 ms: a page drawing the land in software can take longer to land it (ROB-705; as ROB-173 below). */
+          if(count===150) await p.waitForFunction(()=>document.querySelector('#cm-board-decision .cm-board-options')?.scrollTop>0,null,{timeout:5000}).catch(()=>{});
+          else await p.waitForTimeout(100);
           if(count===150) assert.ok(await p.locator('#cm-board-decision .cm-board-options').evaluate(el=>el.scrollTop>0),`${where}: reset check starts from a genuinely scrolled list`);
         }
         await p.close();
