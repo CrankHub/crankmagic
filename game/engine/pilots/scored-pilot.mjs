@@ -431,6 +431,16 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
       + (setting === "hard" ? 6 * engineRead(view, card, known) : 0) + (card.controller === first && worth(card) >= L.floor ? L.topAim : 0));
   }
+  /* The same worth with its reason, for the game's record (behavior.mjs): the first that holds, in the order they count. */
+  const whyOf = (view) => {
+    const prey = preyOf(view), leads = leaderOf(threatsOf(view));
+    return (card) => {
+      const kills = dangers(view).get(card.cardId) ?? 0, d = reads(view) ? view.pilotDeeds?.did?.[card.cardId] : null;
+      return {worth: prey(card), why: gone(view, card) ? "it was leaving anyway" : kills >= 1 ? "it kills this seat next turn" : kills > 0 ? "it is part of what kills this seat next turn"
+        : d ? `it has ${[d.damage ? `dealt ${d.damage}` : "", d.cards ? `drawn ${d.cards}` : "", d.tokens ? `made ${d.tokens} tokens` : ""].filter(Boolean).join(", ")}`
+        : engineRead(view, card, known) > 0 ? (card.commander ? "a commander that has paid off" : "an engine") : leads === card.controller ? "its seat is clearly ahead" : "its size"};
+    };
+  };
   const premium = (r) => r.destroy || r.takes;
   const floorOf = (r) => L.floor * (premium(r) ? 1 : CHEAP);
   /* All the mana it could spend now: its pool and its untapped sources. */
@@ -1237,7 +1247,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     },
 
     /** WHAT THIS DECISION WAS, for the game's record and the calibration (behavior.mjs): read again from the same view. Pure. */
-    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend: (w) => defend({canPair: pairing(view), ...w})});},
+    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend: (w) => defend({canPair: pairing(view), ...w}), aim: whyOf});},
 
     /** How close its two best plans are -- the best's score less the second's, Infinity with fewer than two -- for the
         spells it would cast (`{actions}`) or an attack (`{choice}`): where a seat that may ask a model (the LLM seat, AI-2)
