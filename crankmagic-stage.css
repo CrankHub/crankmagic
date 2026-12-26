@@ -1951,6 +1951,9 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* Required decisions own the existing canvas pop-up for their entire sequence. */
 #matrix-v2 .cm-board .cm-required-popup{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;z-index:60;width:min(540px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 100px)!important;margin:0!important}
 #matrix-v2 .cm-board #cm-decision-slot.cm-required-popup>#cm-board-decision{padding:20px;box-sizing:border-box;max-height:calc(100dvh - 100px)!important;overflow:hidden;box-shadow:0 18px 60px #0009}
+/* Declaring attackers in Focus it starts under the creatures that may attack, and is as tall as the window leaves below them (placeAsk, crankmagic-board.js). */
+#matrix-v2 .cm-board .cm-required-popup[data-under]{top:var(--ask-top)!important;transform:translate(-50%,0)!important;max-height:var(--ask-max)!important}
+#matrix-v2 .cm-board #cm-decision-slot.cm-required-popup[data-under]>#cm-board-decision{max-height:var(--ask-max)!important}
 #matrix-v2 .cm-board .cm-choice-flow h2{margin:0 0 12px;font-size:var(--text-hud-heading,20px);line-height:1.25;text-align:center}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-card{display:block;width:100px;height:140px;object-fit:contain;align-self:center;margin:0 auto 14px;border-radius:6px}
 #matrix-v2 .cm-board .cm-choice-flow .cm-board-options{display:grid;gap:8px;min-width:0}
@@ -2227,6 +2230,8 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks{max-width:92%}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-pt{z-index:4}
+/* A card too short for a mark over its badge is snug (fitCardMarks): the badge is as tall as its figures, which have no tails to cut. */
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard[data-snug]>.cm-bcard-pt{padding-block:0;line-height:1}
 /* The count a card turns on (ROB-690): its devotion symbols, how many now and how many it needs; bright once it has them. Beside it, in small print, whether it is a creature now. */
 #matrix-v2 .cm-board .cm-bcard .cm-bcard-marks>.cm-bcard-mark.is-gauge{display:flex;align-items:center;gap:3px;width:max-content}
 #matrix-v2 .cm-board .cm-bcard-mark.is-gauge .cm-mana{display:inline-flex;flex:none}

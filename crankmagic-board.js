@@ -3820,6 +3820,28 @@ globalThis.CrankBoard = Object.seal({
     const explicit=module.classList.contains('has-height')?b.bottom-number(body,'paddingBottom')-r.top:Infinity;
     decision.style.maxHeight=`${Math.max(0,Math.floor(Math.min(room,explicit)))}px`;
   }
+  /* DECLARING ATTACKERS IN FOCUS, THE POP-UP STANDS UNDER THE CREATURES IT ASKS ABOUT (ROB-697, for ROB-689's "I should be able to
+     drag and drop cards to cause actions": a creature is dragged onto an opponent to attack them). The pop-up was in the middle
+     of the window whatever lay there, which in Focus is your board: at 1440x900 it left 15px of your creatures showing over its
+     top edge, and none of them at 1280x720; and with the board's top held where the action pop-up's line of words puts it
+     (fitStage) none at 1440x900 either. Where the middle of the window would put it over a creature that may attack, it starts
+     just under the lowest of them and is no taller than the window leaves below (its list scrolls, crankmagic-stage.css), so it
+     grows downward as attackers are named and the creatures stay where a mouse reaches them. It lies over your lands and your
+     hand, which that prompt does not use. Where the window leaves too little under them it stays in the middle, as it does in
+     3D, on the phone board, for every other prompt, and while you look at another player's board. */
+  const ASK_GAP = 8, ASK_EDGE = 12, ASK_LEAST = 260;
+  function placeAsk(host) {
+    const slot = host.querySelector(".cm-required-popup");
+    if (!slot) return;
+    slot.removeAttribute("data-under"); slot.style.removeProperty("--ask-top"); slot.style.removeProperty("--ask-max");
+    if (mode !== "focus" || !hud() || slot.classList.contains("is-paused") || view?.decision?.kind !== "attackers") return;
+    const may = new Set(view.decision.options.map((o) => String(o.cardId)));
+    const cards = [...host.querySelectorAll(".cm-stage-big .cm-mat [data-card-section] .cm-bcard[data-card]")].filter((c) => may.has(c.dataset.card));
+    if (!cards.length) return;
+    const under = Math.ceil(Math.max(...cards.map((c) => c.getBoundingClientRect().bottom))) + ASK_GAP, room = Math.floor(innerHeight - ASK_EDGE - under);
+    if (room < ASK_LEAST || slot.getBoundingClientRect().top >= under) return;
+    slot.dataset.under = ""; slot.style.setProperty("--ask-top", `${under}px`); slot.style.setProperty("--ask-max", `${room}px`);
+  }
   function fitDecisionSlot(host) {
     const slot=host.querySelector('#cm-decision-slot:not([hidden])');if(!slot||phone())return;
     for(const key of ['width','max-width','left','transform','margin-left','margin-right'])slot.style.removeProperty(key);
@@ -4030,6 +4052,7 @@ globalThis.CrankBoard = Object.seal({
       fitDrawerDecision(host);
       const ask = host.querySelector(".cm-board-main>.cm-board-ask, .cm-board-tabletop>.cm-board-ask");
       if (ask) ask.style.maxHeight = `${Math.max(160, Math.floor(innerHeight - ask.getBoundingClientRect().top - 12))}px`;
+      placeAsk(host);   /* before what stands beside the pop-up is placed */
       placeCallouts();
       placePeek();
       placePlays();
@@ -4769,12 +4792,20 @@ globalThis.CrankBoard = Object.seal({
      the bottom right on a small card ("0 stun" over "2/2" on a 73px card), and a card cut short shows more of it. Where the
      two do not fit side by side the marks stand on the badge's top edge, measured, and stack upward from there as they
      always did; where a card is too short even for that, the badge is the one drawn on top (crankmagic-stage.css). */
+  /* ...and a mark never leaves its card (ROB-697). A mark lifted over the badge of a short card rose past the card's top: 3px
+     over it on Focus's board at 1280x720, whose cards are 38px tall whenever the top is where the action pop-up's line of words
+     puts it (while another player had the turn before; always, now that the top holds). Where the lift would pass the top the
+     card is snug: its badge loses the padding over and under its figures (data-snug, crankmagic-stage.css), which is the room a
+     15px mark needs on a card that short; and on a card shorter still the mark stops at the top, under the badge. */
   function fitCardMarks(host) {
     for(const marks of host.querySelectorAll('.cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks')){
       const card=marks.parentElement,pt=card.querySelector(':scope>.cm-bcard-pt');
-      marks.style.removeProperty('bottom');
+      marks.style.removeProperty('bottom');card.removeAttribute('data-snug');
       if(!pt || !pt.offsetWidth || !marks.offsetWidth)continue;
-      if(marks.offsetLeft+marks.offsetWidth+2>pt.offsetLeft)marks.style.bottom=`${card.clientHeight-pt.offsetTop+2}px`;
+      if(marks.offsetLeft+marks.offsetWidth+2<=pt.offsetLeft)continue;
+      const lift=()=>card.clientHeight-pt.offsetTop+2,most=Math.max(0,card.clientHeight-marks.offsetHeight);
+      if(lift()>most)card.setAttribute('data-snug','');
+      marks.style.bottom=`${Math.min(lift(),most)}px`;
     }
   }
   function fitCombatStrip(host=document) {
