@@ -75,7 +75,9 @@ async function boardIn(view) {
     eq([s.bar, s.scrolls], [0, false], `${at}: nothing scrolls`);
     mats[width] = s.mat;
   }
-  if (view === "focus") ok(mats[1920] > mats[1440] && mats[1440] > mats[1280] && mats[1280] > 0, `${view}: the mat looked at grows and shrinks with the screen (${JSON.stringify(mats)})`);
+  /* ROB-697 (Rob, 2026-12-25: "the player's map should not be responsive to the screen size"): in Standard the mat looked at is the size it opened at,
+     whatever the screen. The mat that follows the screen is Max's, from the Table menu (tests/board-mat-maximize.mjs). Until then this line asked the reverse. */
+  if (view === "focus") ok(mats[1280] > 0 && mats[1920] === mats[1440] && mats[1440] === mats[1280] && mats[2560] === mats[1280], `${view}: in Standard the mat looked at keeps its size as the screen changes (${JSON.stringify(mats)})`);
   await page.click('[data-action="board-profile"]');
   ok(await page.evaluate(() => {const m = document.getElementById("cm-user-menu"), r = m.getBoundingClientRect(); return m.matches(":popover-open") && r.width > 100 && r.bottom <= innerHeight + 1;}), `${view}: the profile button opens the account menu in full screen`);
   await page.keyboard.press("Escape");

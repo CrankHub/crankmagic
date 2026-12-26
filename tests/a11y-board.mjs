@@ -747,26 +747,28 @@ try {
       ok(!ringless.length, `at ${w}, ${v}: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
       ok(!covered.length, `at ${w}, ${v}: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
     }
-    /* ONE MAT MAXIMIZED (ROB-675), in Focus and in 3D. The other boards are not drawn, so their part of the walk is gone; the life list is opened, since its rows
-       are then the buttons that show another player's mat. Everything left is reached in the same order, ringed and uncovered. */
+    /* MAX (ROB-697), in Focus and in 3D: the browser's full screen from the Table menu. Every board is still drawn, so the walk is the one above, in the same
+       order, ringed and uncovered; the item that leaves it is reached from the Table button, which is among the stops. */
     for (const v of ["focus", "full"]) {
       await view(page, v);
-      await page.locator('#cm-board [data-action="board-mat-max"]').click();
-      await page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="true"]').waitFor();
-      await page.locator('#cm-board [data-action="board-life-toggle"]').click();
-      await page.locator('#cm-board button.cm-stage-life').first().waitFor();
+      await page.locator('#cm-board [data-action="board-table-menu"]').click();
+      await page.locator('#cm-table-menu [data-action="board-max"]').click();
+      await page.locator("#cm-board[data-max]").waitFor();
       await rest(page);
       const stops = await tabWalk(page), order = runs(stops).filter((r) => r !== "none");
-      const want = EXPECT[v].filter((r) => r !== "others" && (order.includes(r) || r !== "ask"));
-      ok(order.filter((r) => !r.startsWith("outside")).join(" → ") === want.join(" → "), `at ${w}, ${v} with one mat maximized: Tab walks the board in reading order, each part once (${order.join(" → ")}; wanted ${want.join(" → ")})`);
+      const want = EXPECT[v].filter((r) => order.includes(r) || r !== "ask");
+      ok(order.filter((r) => !r.startsWith("outside")).join(" → ") === want.join(" → "), `at ${w}, ${v} in Max: Tab walks the board in reading order, each part once (${order.join(" → ")}; wanted ${want.join(" → ")})`);
       const all = await controlsOn(page), missed = all.filter((c) => !stops.some((s) => s.id === c.id));
-      ok(all.length >= 10 && !missed.length, `at ${w}, ${v} with one mat maximized: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
-      ok(stops.some((s) => /^Restore this mat/.test(s.what)) && stops.filter((s) => /^View .* board, \d+ life/.test(s.what)).length === 4, `at ${w}, ${v} with one mat maximized: Restore and the four life rows are among them`);
+      ok(all.length >= 10 && !missed.length, `at ${w}, ${v} in Max: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
+      ok(stops.some((s) => /^Table/.test(s.what)), `at ${w}, ${v} in Max: the Table button, whose menu holds Restore, is among them`);
       const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer && !s.underHand);
-      ok(!ringless.length, `at ${w}, ${v} with one mat maximized: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
-      ok(!covered.length, `at ${w}, ${v} with one mat maximized: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
-      await page.locator('#cm-board [data-action="board-mat-max"]').click();
-      await page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="false"]').waitFor();
+      ok(!ringless.length, `at ${w}, ${v} in Max: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
+      ok(!covered.length, `at ${w}, ${v} in Max: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
+      await page.locator('#cm-board [data-action="board-table-menu"]').click();
+      const restore = page.locator('#cm-table-menu [data-action="board-max"]');
+      ok((await restore.textContent()).trim() === "Restore", `at ${w}, ${v} in Max: the Table menu's first item says Restore`);
+      await restore.click();
+      await page.locator("#cm-board:not([data-max])").waitFor();
     }
     await view(page, "focus");
   }
@@ -1296,17 +1298,18 @@ try {
       await rest(rob.page);
       await readWords(rob.page, "#cm-board", `${t}, ${v}`);
     }
-    /* one mat maximized (ROB-675), its life list open: the button lit, the rows as buttons, the mat at its largest */
+    /* Max (ROB-697), its Table menu open: the mat at the screen's size, and the item that says Restore */
     for (const v of ["focus", "full"]) {
       await view(rob.page, v);
-      await rob.page.locator('#cm-board [data-action="board-mat-max"]').click();
-      await rob.page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="true"]').waitFor();
-      await rob.page.locator('#cm-board [data-action="board-life-toggle"]').click();
-      await rob.page.locator('#cm-board button.cm-stage-life').first().waitFor();
+      await rob.page.locator('#cm-board [data-action="board-table-menu"]').click();
+      await rob.page.locator('#cm-table-menu [data-action="board-max"]').click();
+      await rob.page.locator("#cm-board[data-max]").waitFor();
+      await rob.page.locator('#cm-board [data-action="board-table-menu"]').click();
+      await rob.page.locator('#cm-table-menu [data-action="board-max"]').waitFor();
       await rest(rob.page);
-      await readWords(rob.page, "#cm-board", `${t}, ${v}, one mat maximized`);
-      await rob.page.locator('#cm-board [data-action="board-mat-max"]').click();
-      await rob.page.locator('#cm-board [data-action="board-mat-max"][aria-pressed="false"]').waitFor();
+      await readWords(rob.page, "#cm-board", `${t}, ${v}, Max, the Table menu open`);
+      await rob.page.locator('#cm-table-menu [data-action="board-max"]').click();
+      await rob.page.locator("#cm-board:not([data-max])").waitFor();
     }
     await view(rob.page, "focus");
   }
