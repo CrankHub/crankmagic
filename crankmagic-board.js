@@ -4254,7 +4254,6 @@ globalThis.CrankBoard = Object.seal({
       /* What the table has said so far: the last 50 come with the table; the room's chat frames add to them. */
       for (const m of t.chat || []) if (!chatLog.some((x) => x.id === m.id)) chatLog.push(m);
       chatLog.sort((a, b) => a.id - b.id);
-      const wasAttached = attached;
       attached = true;
       /* The table's list of who is away is the truth; the room's "away" frames only say it sooner. What it says
          of each seat (away, its mat) is redrawn when it changes. */
@@ -4276,9 +4275,10 @@ globalThis.CrankBoard = Object.seal({
         /* THE PAGE UNDER AN OPEN BOARD IS RENDERED AGAIN (ROB-700). Choosing a theme, say, renders the page: the table page is left (detach, which takes the
            stage and the watch of the board's size away) and shown again at once, its board still standing. With nothing new to draw the board stayed as it
            stood, without its stage: no landscape under it, its mats drawn over nothing, the action pop-up back at the top of the stage over the other
-           players' boards (on a landscape they rise to the top), and no fit when the window changed size, until the next thing the game said. The stage and
-           the watch are put back as the board is shown. */
-        if (said() !== before) draw(); else if (!wasAttached && view) fit();
+           players' boards (on a landscape they rise to the top), and no fit when the board changed size, until the next thing the game said. The watch
+           is put back as the board is shown, and its first reading of the board's size fits the board and puts the stage back under it, before the
+           page is next painted. */
+        if (said() !== before) draw();
         watch();
       }
       shell(true);

@@ -313,7 +313,10 @@ try {
       const q = await places(page);
       eq([q.vw, q.vh], [width, height], `${at}, Max: the browser is full screen, the size the window was`);
       eq([q.area, await kept(page)], [130, "85"], `${at}, Max: the play area is the largest, and the slider's own 85 is still what is kept`);
-      eq(await slider(page).count(), 0, `${at}, Max: the slider is not offered`);
+      await camera(page);
+      ok(await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible(), `${at}, Max: Camera opens`);
+      eq(await slider(page).count(), 0, `${at}, Max: and it does not offer the slider`);
+      await shut(page);
       eq(q.rears.length, 3, `${at}, Max: all three of the other players' boards are drawn`);
       ok(q.rears.every((r) => r.w > 40 && r.h > 20 && r.l >= -.5 && r.t >= -.5 && r.r <= q.vw + .5 && r.b <= q.vh + .5), `${at}, Max: each wholly on the screen (${JSON.stringify(q.rears.map((r) => [Math.round(r.l), Math.round(r.t), Math.round(r.r), Math.round(r.b)]))})`);
       const c = await rearCards(page);
