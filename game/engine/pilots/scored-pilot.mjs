@@ -43,9 +43,9 @@ import {threatsOnTable, netOf, holdFor, URGENCY} from "./urgency.mjs";
 import {has as hasFlag, isLink} from "./roles.mjs";
 import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
-import {dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
+import {WATCHES_STRONG, dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
-import {LADDER, CHEAP} from "./ladder.mjs";
+import {LADDER, CHEAP, PERSONA_RULES, POLICES, playedDials} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
 import {dealt, staysHome, pumped} from "./combat-read.mjs";
@@ -109,6 +109,8 @@ const MOST_PAIRS = 4000;
 const MAIN = ["MAIN1", "MAIN2"];
 /* What a permanent that kills this seat next turn is worth taking, in worth: as much as a kill of its own. */
 const DANGER = 100;
+/* What a whole life of an open seat is worth from `pilotRules` 6 (`pressure.open` before it). */
+const OPEN_SEAT = 30;
 const isLand = (card) => (card?.types ?? []).includes("Land");
 const isCreature = (card) => (card?.types ?? []).includes("Creature");
 const has = (card, keyword) => (card?.keywords ?? []).includes(keyword);
@@ -295,7 +297,7 @@ export function pick(plans, setting, roll, temperature = TEMPERATURE) {
  *   it plays its persona's pressure (pressure.mjs) and finishes a second seat it can kill (false for a match from before either);
  *   `ladder`: it casts in a spell's window, never for nothing, and by its level's numbers (windows.mjs, ladder.mjs; the match's `pilotLadder`).
  */
-export function scoredPilot({seat, cards = () => null, deck = [], setting = "normal", seed = "", parts = PARTS, weights = WEIGHTS, temperature: baseTemperature = TEMPERATURE, picks = false, disposition = null, off = [], pressured = true, ladder = false} = {}) {
+export function scoredPilot({seat, cards = () => null, deck = [], setting = "normal", seed = "", parts = PARTS, weights = WEIGHTS, temperature: baseTemperature = TEMPERATURE, picks = false, disposition = null, off = [], pressured = true, ladder = false, rules = 0} = {}) {
   if (!SETTINGS.includes(setting)) throw new Error(`The house pilot plays at ${SETTINGS.slice(0, -1).join(", ")} or ${SETTINGS.at(-1)}, not ${setting}`);
   const on = new Set(parts);
   /* WHAT THE BENCH TURNS OFF, one at a time, to measure each (tools/pilot-bench.mjs --off): "reserve", "assign", "urgency", "hold", "chains". */
@@ -312,8 +314,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   const D = dialsOf(pressured ? disposition : null), finishes = pressured && setting !== "easy";
   /* On the ladder a level leans of its own accord (ladder.mjs `lean`), and a persona's dial moves it only up. */
   if (ladder) for (const [k, v] of Object.entries(LADDER[setting].lean)) if (v > D[k]) {D[k] = v; D.any = true;}
-  const L = ladder ? LADDER[setting] : null;
+  /* From `pilotRules` 6 it plays a share of its persona's dials instead, over a low floor (ladder.mjs, playedDials). */
+  if (ladder && rules >= PERSONA_RULES) Object.assign(D, playedDials(dialsOf(pressured ? disposition : null), setting, WATCHES_STRONG));
+  /* Who hunts the card looks less at whose it is: what an answer is worth more at the top seat shrinks by its `engineFocus`. */
+  const L = !ladder ? null : rules >= PERSONA_RULES && LADDER[setting].topAim ? {...LADDER[setting], topAim: LADDER[setting].topAim * (1 - D.engineFocus)} : LADDER[setting];
   const P = {...WEIGHTS.pressure, ...(W.pressure ?? {})};
+  /* An open seat outweighs the floor every Hard seat leans at the leader with, for the one persona who looks for it. */
+  if (rules >= PERSONA_RULES) P.open = Math.max(P.open, OPEN_SEAT);
   /* Its own deck's engine (chains.mjs): how many cards of its list are links, which its player knows. */
   const deckLinks = linksIn(deck, known);
 
@@ -598,8 +605,12 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
      worthy, and there, short of the top, not every time -- drawn once a spell, so being asked again about it changes nothing. */
   function counterspell(view, offered) {
     if (!L.counter) return null;
+    /* The one who polices the table keeps it for the leader's spell, and always takes that one (guidance 6.2). */
+    const leads = rules >= PERSONA_RULES && D.leaderFocus >= POLICES ? leaderOf(threatsOf(view)) : null, ahead = leads === seat ? null : leads;
     for (const c of counterChances(view, seat, offered, known, worth, readOffer)) {
       if (c.value < L.counter.least) break;
+      if (ahead !== null && c.entry.playerId !== ahead && c.value < 1) continue;
+      if (ahead === null || c.entry.playerId !== ahead)
       if (c.value < 1 && chance(seed, seat, view.turn, "counter", c.entry.stackId) >= L.counter.often) continue;
       const price = (a) => (Number.isFinite(manaValue(a.label)) ? manaValue(a.label) : 9) + 4 * spentOn(view, a) + (known(a.label)?.use?.counterAll ? 3 : 0);
       const cheapest = c.offers.filter((a) => !givesUpCommander(view, a)).sort((a, b) => price(a) - price(b) || a.objectId - b.objectId)[0];
