@@ -11,9 +11,15 @@ H = 'crankmagic-holo.js'
 B = 'crankmagic-board.js'
 S = 'crankmagic-stage.js'
 BREAKS = [
-    ('a face-down card shows its art', H,
-     'src: img && !el.classList.contains("is-back") ? img.currentSrc || img.src : null,',
-     'src: img ? img.currentSrc || img.src : null,'),
+    # A face-down card: the board draws it with no picture, so the standee has none to take. What can go wrong is the
+    # standee's own picture outliving the turn face down, or the back not drawn. (Ignoring the card's is-back class when
+    # reading its picture cannot be caught: the board never puts a picture in a card it draws as the back.)
+    ('the old picture kept when a standing card turns face down', H,
+     '    st.el.replaceChildren();\n',
+     ''),
+    ('a face-down standee not drawn as the back', H,
+     'st.el.classList.toggle("is-back", !st.src);',
+     'st.el.classList.toggle("is-back", false);'),
     ('standees drawn in Focus', B,
      '{on: !!region && stageEnabled() && p.on,',
      '{on: !!region && p.on,'),

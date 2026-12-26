@@ -155,10 +155,21 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   await page.waitForTimeout(900);
   eq(await eye(), moved, "after combat it stays where the player put it: nothing eases back");
 
+  /* Face down: the attacker stands with its art, then turns face down in the same fight (a manifest, a morph's
+     opponent's view). Its standee becomes the card back, as the board's own card does, and keeps none of the old picture. */
+  const look = (id) => page.evaluate((id) => {const el = document.querySelector(`.cm-holo[data-card="${id}"]`);
+    return el && {imgs: el.querySelectorAll("img").length, scans: el.querySelectorAll(".cm-holo-scan").length, back: el.classList.contains("is-back"),
+      card: document.querySelectorAll(`.cm-stage-region .cm-bcard[data-card="${id}"] img`).length};}, id);
+  await send("declared");
+  let r = await look(RUNNER);
+  ok(r && r.imgs === 1 && !r.back, "the attacker first stands with its own art");
   await send("faceDown");
-  d = await holo(); s = byCard(d);
+  d = await holo(); s = byCard(d); r = await look(RUNNER);
+  eq(r?.card, 0, "the board shows the face-down card with no picture");
   ok(s[RUNNER]?.back, "a face-down attacker's standee is the card back");
-  eq(await page.evaluate((id) => document.querySelectorAll(`.cm-holo[data-card="${id}"] img`).length, RUNNER), 0, "with no picture in it at all");
+  ok(r?.back, "and it is drawn as the card back");
+  eq(r?.imgs, 0, "with no picture in it at all, the old one gone too");
+  eq(r?.scans, 1, "and one set of scanlines, not one left from its art");
 
   /* Focus: none. */
   await page.locator('[data-action="board-camera"]').first().click();
