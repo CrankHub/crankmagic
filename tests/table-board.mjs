@@ -436,11 +436,10 @@ try {
   const tableGeo = await rob.page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const mine = box(".cm-stage-big > .cm-mat"), theirs = box(".cm-stage-rear .cm-stage-mini"), host = box("#cm-board"), hand = box(".cm-stage-hand"), region = box(".cm-stage-region");
-    const hostStyle = getComputedStyle(document.getElementById("cm-board"));
-    const gutL = parseFloat(hostStyle.getPropertyValue("--gut-l")) || 0, gutR = parseFloat(hostStyle.getPropertyValue("--gut-r")) || 0;
     return {behind: theirs.bottom <= mine.top + 2, larger: mine.width > theirs.width + 1, mineIsRob: document.querySelector(".cm-stage-big > .cm-mat").classList.contains("is-you"),
       ratio: Math.round(mine.width / mine.height * 100) / 100,
-      fits: mine.right <= region.right - gutR + 1 && mine.left >= region.left + gutL - 1 && theirs.right <= region.right - gutR + 1 && theirs.left >= region.left + gutL - 1 && theirs.top >= region.top - 1 && mine.bottom <= hand.bottom + 1,
+      /* ROB-697: the stage knows no drawer. The board looked at is in the middle of the stage, the others in their row over it, all inside the stage. */
+      fits: mine.right <= region.right + 1 && mine.left >= region.left - 1 && Math.abs((mine.left + mine.right) / 2 - (region.left + region.right) / 2) <= 1 && theirs.right <= region.right + 1 && theirs.left >= region.left - 1 && theirs.top >= region.top - 1 && mine.bottom <= hand.bottom + 1,
       whole: host.left === 0 && host.top === 0 && host.width === innerWidth && host.height === innerHeight,
       library: document.querySelectorAll(".cm-stage-region .cm-mat [data-zone=library]").length, trayBelow: hand.bottom <= innerHeight + 1 && hand.left === region.left && hand.width === region.width && mine.bottom <= hand.bottom + 1,
       dial: document.querySelectorAll(".cm-board-pie, .cm-board-center").length, grid: document.querySelectorAll(".cm-board-table, [data-layout=grid], .cm-stage-slot[data-area]").length, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth};
@@ -448,7 +447,7 @@ try {
   const initialRows = await rob.page.evaluate(tableFacts);
   ok(tableGeo.whole, "the game fills the window: the board is the whole viewport, the rail under it");
   ok(tableGeo.mineIsRob && tableGeo.behind && tableGeo.larger, "Focus: two boards, Rob's the one looked at, Maya's behind it and smaller");
-  ok(tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.largest, `the board looked at is 16:9 (${tableGeo.ratio}), whole and between the drawers' gutters, the other behind it between them too, with its cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
+  ok(tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.largest, `the board looked at is 16:9 (${tableGeo.ratio}), whole and in the middle of the stage, the other behind it inside the stage too, with its cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
   ok(tableGeo.library === 2 && tableGeo.trayBelow, "each board draws its Library pile, and the hand sits along the foot of the window, the stage's whole width, no board reaching below it");
   /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Table vitals open from a vitals pill), and so is the grid it sat in (ROB-673). */
   ok(tableGeo.dial === 0 && tableGeo.grid === 0 && tableGeo.sideways === 0, "no dial lies over the boards, nothing of the Table view's grid is drawn, and nothing scrolls sideways");

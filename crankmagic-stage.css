@@ -1194,10 +1194,6 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-board .cm-stage-life{display:flex;gap:6px;min-width:0;white-space:nowrap}
 #matrix-v2 .cm-board .cm-stage-life>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #matrix-v2 .cm-board .cm-stage-life>b{flex:none}
-/* While one mat is maximized a row is a button that shows that player's mat (ROB-675): the same line, pressable, the mat shown underlined. */
-#matrix-v2 .cm-board button.cm-stage-life{width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;pointer-events:auto}   /* the turn box lets the pointer through to the table; its controls take it */
-#matrix-v2 .cm-board button.cm-stage-life[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
-#matrix-v2 .cm-board button.cm-stage-life:focus-visible{outline:2px solid var(--v-accent);outline-offset:1px}
 
 /* CAMERA (Rob, 2026-10-26). The sliders are bare ranges, not fields: the general input rule's 10px 12px padding and 42px
    height kept each thumb short of both ends. Each slider row is 25% closer to the next than it was (49px to 37px). */
@@ -1810,7 +1806,7 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-board-pane .cm-board-tile{grid-template-rows:auto;gap:0;padding:5px 8px}
 #matrix-v2 .cm-lb-grid .cm-lobby-seat>header>.cm-seat-remove{pointer-events:auto}
 
-/* THE DRAWERS ARE THE TOP LAYER (Rob, 2026-10-28: "when a drawer opens, the table and hand of cards shifts. They shouldn't. The drawers should not affect the canvas. They should sit as the top layer"): the stage and the hand are the window's whole width whatever is open, and a drawer lies over them. The flat views keep their boards clear of where the drawers lie (--gut-l, --gut-r: the same whether a drawer is open or not), so nothing moves when one opens. */
+/* THE DRAWERS ARE THE TOP LAYER (Rob, 2026-10-28: "when a drawer opens, the table and hand of cards shifts. They shouldn't. The drawers should not affect the canvas. They should sit as the top layer"): the stage and the hand are the window's whole width whatever is open, and a drawer lies over them. No board is placed by a drawer (ROB-697): Focus's mat is where the player set it, and the hand's fan alone keeps clear of where the drawers lie (--gut-l, --gut-r: the same whether a drawer is open or not), so nothing moves when one opens. */
 .cm-board[data-shell=shared]>:is(.cm-stage-region,.cm-stage-hand){margin-left:0;margin-right:0}
 
 /* THE MAT'S EDGES AND ITS PILES (Rob, 2026-10-28): the divider between the lands and the battlefield moves only those two; Commander and Exile stay at the top right of the mat, Library and Graveyard at the bottom right, whatever the divider does, and the mat has almost no margin round it (it kept 62px above, for a card of you that is no longer there, and 48px below). */
@@ -1857,7 +1853,7 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 
 /* THE FLAT STAGE'S BOARDS (Rob, 2026-10-28; the Focus board, as he asked it): the four piles are the size of a playing card -- Command and Exile at the top, Library and Graveyard at
    the foot -- with the History between them, not a pane along the bottom; and no board's cards are larger than its height can hold. */
-#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]{--bc:min(var(--bc-cap,136px),max(calc(clamp(60px,var(--mat-fit-w,var(--mat-w,1060px))*.078,136px)*var(--board-scale,1)),var(--caption-card-min,0px)))}   /* --mat-fit-w: a mat drawn out of 16:9 (ROB-675) keeps the cards of the largest 16:9 inside it */
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]{--bc:min(var(--bc-cap,136px),max(calc(clamp(60px,var(--mat-fit-w,var(--mat-w,1060px))*.078,136px)*var(--board-scale,1)),var(--caption-card-min,0px)))}   /* --mat-fit-w (ROB-697): a mat the player has drawn out keeps the cards of the mat it opened as, so a larger mat holds more cards and the zoom says how large they are seen; in Max, those of the largest 16:9 inside the screen's room */
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus]>.cm-mat-grid{grid-template-rows:var(--field-px) 8px var(--lands-px)}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-pile{grid-row:1 / -1;height:var(--pile-row)}
 #matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit=focus] .cm-board-pile:is([data-zone=command],[data-zone=exile]){align-self:start}

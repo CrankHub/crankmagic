@@ -443,7 +443,8 @@ globalThis.CrankBoard = Object.seal({
   /* FOCUS IN TWO MODES, STANDARD AND MAX (ROB-697; Rob, 2026-12-25: "I want to clean all that up and redo it clean, where there are two modes, standard and max ...
      When in standard view ... the player's map should not be responsive to the screen size. Instead, the user can adjust their map size by dragging the left and
      right, top and bottom of their map. We do not maintain the aspect ratio"). It replaces ROB-675's rectangle kept as shares of a room between the drawers.
-     STANDARD: `matRect` is the mat's rectangle in layout pixels ({x, y, w, h}; CrankStage.flatGeometry says from where). It is the person's: eight handles on its
+     STANDARD: `matRect` is the mat's rectangle in layout pixels ({x, y, w, h}; CrankStage.flatGeometry says from where) and `c`, the width its cards are sized
+     from: the fitted mat's, so a mat drawn out holds more cards at the size they were, and the zoom says how large they are seen. It is the person's: eight handles on its
      edges and corners draw it out, to twice its room each way ("a user could have their board much bigger than the visible size"), two Camera sliders do the same
      for the keyboard, and a double click on an edge or Camera's Reset gives the fitted size back. Set by hand it is kept on this device (MAT_RECT_KEY). With nothing
      kept it is the largest 16:9 that fitted when Focus was first laid out, held from then on in memory: the window and the drawers size it no more.
@@ -452,7 +453,7 @@ globalThis.CrankBoard = Object.seal({
      mode"), at 100% and in the middle while it lasts (`maxCamera` holds the zoom and place it gives back). In 3D it is the full screen and nothing else: the table
      already fills the stage. Leaving the full screen any way (Escape is the browser's own) ends it. */
   const MAT_RECT_KEY = "cm-board-mat-rect-v1", MAT_SIDE_KEY = "cm-board-mat-side-v1", MAT_EDGES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
-  let matRect = (() => {try {const r = JSON.parse(stored(MAT_RECT_KEY) || "null"); return r && ["x", "y", "w", "h"].every((k) => Number.isFinite(r[k])) && r.w > 0 && r.h > 0 && r.y >= 0 ? {x: r.x, y: r.y, w: r.w, h: r.h} : null;} catch {return null;}})();
+  let matRect = (() => {try {const r = JSON.parse(stored(MAT_RECT_KEY) || "null"); return r && ["x", "y", "w", "h"].every((k) => Number.isFinite(r[k])) && r.w > 0 && r.h > 0 && r.y >= 0 ? {x: r.x, y: r.y, w: r.w, h: r.h, ...(r.c > 0 ? {c: r.c} : {})} : null;} catch {return null;}})();
   let matMax = false, maxCamera = null;
   try {localStorage.removeItem("cm-board-focus-box-v1");} catch {/* nothing kept */}   /* ROB-675's rectangle, in shares of a room that is gone */
   /* THE DIVIDER BESIDE THE PILES AND HISTORY (ROB-675; Rob, 2026-12-21: "as I stretch the mat width, I want to be able to resize the divider between the right side
@@ -1916,10 +1917,10 @@ globalThis.CrankBoard = Object.seal({
   function matRectNow() {
     const g = stageGeom, f = g?.front;
     if (!g?.flat || !f || !g.room || g.max) return null;
-    return {x: f.x - g.width / 2, y: f.y - g.room.y, w: f.width, h: f.height};
+    return {x: f.x - g.width / 2, y: f.y - g.room.y, w: f.width, h: f.height, c: matRect?.c > 0 ? matRect.c : g.fit};   /* c: the width its cards are sized from, the fitted mat's, held as the mat is drawn out */
   }
   function setMatRect(r, {save = true} = {}) {
-    matRect = r ? {x: Math.round(r.x), y: Math.max(0, Math.round(r.y)), w: Math.round(r.w), h: Math.round(r.h)} : null;
+    matRect = r ? {x: Math.round(r.x), y: Math.max(0, Math.round(r.y)), w: Math.round(r.w), h: Math.round(r.h), ...(r.c > 0 ? {c: Math.round(r.c)} : {})} : null;
     if (save) {if (matRect) keep(MAT_RECT_KEY, JSON.stringify(matRect)); else {try {localStorage.removeItem(MAT_RECT_KEY);} catch {/* nothing kept */}}}
     fit();
   }
@@ -4601,9 +4602,7 @@ globalThis.CrankBoard = Object.seal({
     /* A board in the Boards module focuses it; pressed again it gives the focus back (Rob, 2026-10-28), to your own board, in Focus as in 3D. The view stays
        the view it was (ROB-673: there is no Table view to return to). */
     if (el.closest(".cm-board-tile") && focus === seat && !phone() && seat !== view.seat) {focus = view.seat; return draw();}
-    const row = !!el.closest(".cm-stage-life-list");
     focus = seat; draw();
-    if (row) document.querySelector(`#cm-board .cm-stage-life-list [data-seat="${seat}"]`)?.focus({preventScroll: true});
   };
   actions["board-rotate"] = (el) => {
     const n = players().length;

@@ -150,7 +150,7 @@
     const rear=Array.from({length:others},(_,i)=>surface({x:x0+i*(rw+GRID_GAP),y:stripY+labelH,width:rw,height:rh}));
     return {flat:true,focus:true,width:w,height:h,planeHeight:h,base:h,cy:h/2,reach:0,reachMost:0,sx:z,sy:z,angle:0,yaw:0,distance:1,focal:1,screenY:cy,pan:at,panMost:[Math.max(w/2,cx-big.x,big.x+big.width-cx),Math.max(h*.44,cy-big.y,big.y+big.height-cy)],center:[cx,cy],
       camera:{eye:[0,1,0],yaw:0,pitch:Math.PI/2,right:[1,0,0],up:[0,0,1],ahead:[0,-1,0]},project:view,unproject,quad:[...view(0,0),...view(w,0),...view(w,h),...view(0,h)],
-      labelH,rear,front:surface(big),room,fitted,least,most,max:!!max,shaped:!!(max||rect),board:{width:big.width,height:big.height,strip:stripH}};
+      labelH,rear,front:surface(big),room,fitted,least,most,max:!!max,shaped:!!(max||rect),fit:Math.round(Math.min(big.width,big.height*16/9,!max&&rect&&num(rect.c,0)>0?num(rect.c,0):Infinity)),board:{width:big.width,height:big.height,strip:stripH}};
   }
   /* The backdrops: each video at up to three heights, 720, 1080 and 1440 lines, never more than its source (environment,
      backdropLines). The list between the markers is written by tools/stage-backdrops.mjs from a folder of videos. */
@@ -496,8 +496,9 @@
       const front=s.host.querySelector('.cm-stage-slot');
       if(front){
         position(front,g.front);size(front,g.front);
-        /* A mat out of 16:9 keeps the cards of the largest 16:9 inside it: wider, it holds more cards in a row; taller, more rows (Rob, 2026-12-21). */
-        if(g.shaped)front.style.setProperty('--mat-fit-w',`${Math.round(Math.min(g.front.width,g.front.height*16/9))}px`);else front.style.removeProperty('--mat-fit-w');
+        /* A mat drawn out keeps its cards: they are sized from the width the mat was fitted at (`rect.c`), never from more than the largest 16:9 inside it. So a
+           larger mat holds more cards, in a row and in rows, and the zoom says how large they are seen (ROB-697: "balancing between their zoom and their max size"). */
+        if(g.shaped)front.style.setProperty('--mat-fit-w',`${g.fit}px`);else front.style.removeProperty('--mat-fit-w');
       }
     }
     return g;
