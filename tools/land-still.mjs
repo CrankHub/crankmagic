@@ -39,7 +39,9 @@ import {findPlaywright, serveRepo, WEB_HOST, ROOT} from "../tests/uat/browser-ru
 export const FRAME = Object.freeze({across: 1920, stage: 1000, x: -1000, y: -1100, width: 3920, height: 3100, fade: 240, pull: 60, at: 2.2});
 
 export function catalogLine(entries) {
-  const one = (e) => `${e.id}:{src:${JSON.stringify(e.src)},size:[${e.size.join(",")}],plane:{x:${e.plane.x},y:${e.plane.y},width:${e.plane.width},height:${e.plane.height},across:${e.plane.across},streamY:${e.plane.streamY}},grass:[${e.grass.join(",")}]}`;
+  /* a name that is not a bare word (goblin-stronghold) is quoted, or the stage file would not parse */
+  const key = (id) => (/^[A-Za-z_$][\w$]*$/.test(id) ? id : JSON.stringify(id));
+  const one = (e) => `${key(e.id)}:{src:${JSON.stringify(e.src)},size:[${e.size.join(",")}],plane:{x:${e.plane.x},y:${e.plane.y},width:${e.plane.width},height:${e.plane.height},across:${e.plane.across},streamY:${e.plane.streamY}},grass:[${e.grass.join(",")}]}`;
   return `  const LAND_STILLS={${entries.map(one).join(",")}};`;
 }
 export function writeCatalog(stageFile, entries) {

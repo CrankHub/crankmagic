@@ -61,6 +61,14 @@
       "version": 1,
       "sha": "c447dd7677b419db"
     },
+    "assets/land/goblin-stronghold-still.webp": {
+      "version": 1,
+      "sha": "968542b083954caa"
+    },
+    "assets/land/island-still.webp": {
+      "version": 1,
+      "sha": "10d906baaf8d7693"
+    },
     "assets/land/meadow-still.webp": {
       "version": 1,
       "sha": "905889fffdba959c"
@@ -158,8 +166,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 830,
-      "sha": "6a756f04f389a62a"
+      "version": 831,
+      "sha": "cee57c654adaa6aa"
     },
     "crankmagic-assets.js": {
       "version": 49,
@@ -374,8 +382,8 @@
       "sha": "3a48e53437824c55"
     },
     "crankmagic-stage-land.js": {
-      "version": 1,
-      "sha": "2ab20f7864a608d1"
+      "version": 3,
+      "sha": "238ea3f57f54b33e"
     },
     "crankmagic-stage-paint.js": {
       "version": 1,
@@ -386,20 +394,20 @@
       "sha": "66bbfde592de2d04"
     },
     "crankmagic-stage.css": {
-      "version": 214,
-      "sha": "3f2455f2daa3cd8d"
+      "version": 216,
+      "sha": "3288e4ec2845dcdb"
     },
     "crankmagic-stage.js": {
-      "version": 57,
-      "sha": "d076179308ee6137"
+      "version": 59,
+      "sha": "9d9fc7aedd46ebee"
     },
     "crankmagic-strategies.js": {
       "version": 4,
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 813,
-      "sha": "2dd112a84d061c9f"
+      "version": 814,
+      "sha": "5bb9cefdf80e1428"
     },
     "crankmagic-table.js": {
       "version": 64,
