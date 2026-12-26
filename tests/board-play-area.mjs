@@ -12,7 +12,8 @@
      1. A board has no shade and no line: your board and each of the others' have no background and no outline, and
         the line between a board's rows is not drawn until the pointer is on it.
      2. The other players' boards are 1.4 times the 19% of the resting length they were, and their far edge is 24 px
-        from the top of the stage.
+        from the top of the stage. Every row of theirs, and their piles' counts, end over their name plate; where a
+        window is too low for that at the smallest card (1280x720), the boards are taller by just what it takes.
      3. The action pop-up lies over the stream: the stream runs through it, and it is over no card and no name plate.
      4. The turn box is over no board: the first of the other players' boards begins to its right.
      5. Camera has a "Playable area" slider, 70 to 130, at 100. At 130 the land beside your board's near corners, beside
@@ -103,8 +104,10 @@ const setArea = async (page, settle, v) => {
   await slider(page).evaluate((el, v) => {el.value = String(v); el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));}, v);
   await settle();
 };
-/* Every card of the other players' boards: on the screen, and the browser's own hit at its middle is that card. */
-const rearCards = (page) => page.evaluate(() => {
+const shut = async (page) => {if (await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) {await page.getByRole("button", {name: "Camera", exact: false}).click(); await page.waitForTimeout(80);}};
+/* Every card of the other players' boards: on the screen, and the browser's own hit at its middle is that card. Camera's
+   menu is shut first: open, it lies over the far right of their row, as any open menu lies over what is under it. */
+const rearCards = async (page) => {await shut(page); return page.evaluate(() => {
   const out = {boards: 0, cards: 0, off: [], covered: []};
   for (const b of document.querySelectorAll("#cm-board .cm-stage-rear")) {
     out.boards += 1;
@@ -118,7 +121,7 @@ const rearCards = (page) => page.evaluate(() => {
     }
   }
   return out;
-});
+});};
 const over = (a, b) => a && b && a.l < b.r - .5 && b.l < a.r - .5 && a.t < b.b - .5 && b.t < a.b - .5;
 
 try {
@@ -142,8 +145,11 @@ try {
     ok(drawn.mats.every((m) => !m.shade && !m.line && !m.border), `${at}: no board has a shade, an outline or a border (${JSON.stringify(drawn.mats)})`);
     ok(drawn.lines.length >= 2 && drawn.lines.every((l) => !l), `${at}: the line between a board's rows is not drawn at rest (${drawn.lines.length} looked at)`);
     {
-      const grip = page.locator("#cm-board .cm-stage-front .cm-zone-divider > .cm-board-grip").first(), g = await grip.boundingBox();
-      await page.mouse.move(g.x + g.width * .7, g.y + g.height / 2); await settle(150);
+      /* a place on the line that nothing lies over: in a lower window the hand's cards stand over its middle */
+      const grip = page.locator("#cm-board .cm-stage-front .cm-zone-divider > .cm-board-grip").first();
+      const g = await grip.evaluate((el) => {const r = el.getBoundingClientRect(), y = r.top + r.height / 2; for (let f = .95; f > 0; f -= .05) {const x = r.left + r.width * f; if (document.elementFromPoint(x, y) === el) return {x, y};} return null;});
+      ok(g, `${at}: the row line can be reached by the pointer`);
+      await page.mouse.move(g.x, g.y); await settle(150);
       const lit = await grip.evaluate((el) => el.matches(":hover") && !/rgba\(.*,\s*0\)|transparent/.test(getComputedStyle(el, "::before").backgroundColor));
       ok(lit, `${at}: with the pointer on it the row line is drawn, as the handle it is`);
       await page.mouse.move(p.W - 4, p.H - 4); await settle(150);
@@ -151,7 +157,19 @@ try {
 
     /* ---- 2. the others' boards, taller, up to the top ---- */
     const span = p.H * .88;
-    for (const h of p.rearHeight) near(h / span, .19 * 1.4, .0005, `${at}: another player's board is 1.4 times the 19% of the resting length it was`);
+    /* a board's rows against its plate, in the board's own px: what the rows take, the room over the plate, the lowest card or count */
+    const rows = await page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-stage-rear")].map((rear) => {
+      const grid = rear.querySelector(".cm-mat-grid"), plate = rear.querySelector(".cm-stage-seat-label").getBoundingClientRect();
+      const low = Math.max(...[...grid.querySelectorAll(".cm-bcard, figcaption")].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => r.bottom));
+      return {need: grid.scrollHeight, room: grid.clientHeight, low, plate: plate.top};
+    }));
+    eq(rows.length, 3, `${at}: three other boards to measure`);
+    ok(rows.every((r) => r.need <= r.room + .5 && r.low <= r.plate + .5), `${at}: every row of the others' boards, and their piles' counts, end over the name plate (${JSON.stringify(rows.map((r) => [r.need, r.room, Math.round(r.low), Math.round(r.plate)]))})`);
+    if (height >= 900) for (const h of p.rearHeight) near(h / span, .19 * 1.4, .0005, `${at}: another player's board is 1.4 times the 19% of the resting length it was`);
+    else {
+      ok(p.rearHeight.every((h) => h / span > .19 * 1.4), `${at}: in a window this low another player's board is taller than 1.4 times what it was (${p.rearHeight.map((h) => (h / span).toFixed(3))})`);
+      ok(rows.every((r) => r.need >= r.room - 1.5), `${at}: and no taller than its rows need at the smallest card (${JSON.stringify(rows.map((r) => [r.need, r.room]))})`);
+    }
     near(p.top, 24, .6, `${at}: their far edge is 24 px from the top of the stage`);
     ok(p.rears.length === 3 && p.rears.every((r) => r.l >= -.5 && r.t >= -.5 && r.r <= p.W + .5 && r.b <= p.H + .5), `${at}: all three are wholly on the stage (${JSON.stringify(p.rears.map((r) => [Math.round(r.l), Math.round(r.t), Math.round(r.r), Math.round(r.b)]))})`);
 
@@ -206,7 +224,11 @@ try {
       near(q.rowRight / p.rowRight, .7, .002, `${at}: the others' row ends 70% as far from the middle`);
       near(q.top, p.top, .6, `${at}: and nothing else has moved: their far edge`);
       near(q.foot, p.foot, .6, `${at}: your near edge`);
-      near(q.streamScreen, p.streamScreen, .6, `${at}: the stream`);
+      /* In a window 720 high a narrower board's name plate wraps to a second line, and the boards are that much taller for their rows. */
+      if (height >= 900) near(q.streamScreen, p.streamScreen, .6, `${at}: the stream`);
+      else ok(q.streamScreen >= p.streamScreen - .6 && q.streamScreen <= p.streamScreen + 20, `${at}: the stream, but for a name plate's second line (${q.streamScreen.toFixed(1)} against ${p.streamScreen.toFixed(1)})`);
+      const fit = await page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-stage-rear .cm-mat-grid")].map((g) => [g.scrollHeight, g.clientHeight]));
+      ok(fit.length === 3 && fit.every(([need, room]) => need <= room + .5), `${at}: at 70 every row of theirs ends over the name plate still (${JSON.stringify(fit)})`);
       const c = await rearCards(page);
       ok(c.boards === 3 && !c.off.length && !c.covered.length, `${at}: at 70 every card of the others' boards is on the screen and reachable (${JSON.stringify(c)})`);
     }

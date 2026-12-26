@@ -2204,19 +2204,28 @@ globalThis.CrankBoard = Object.seal({
       opts.capB = caption ? Math.ceil(caption.getBoundingClientRect().bottom - at.top + 6) : 0;
     }
     host.toggleAttribute("data-max", matMax);
-    CrankStage.mount(region, opts); stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
+    CrankStage.mount(region, opts);
+    /* On a landscape the other players' cards are sized to stand over their name plate (ROB-700; REAR_ROWS, crankmagic-stage.js): what the plate and the gap over it take. */
+    const onLand = !flat && region.hasAttribute("data-land");
+    const plateNow = () => onLand ? Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear")].map((rear) => {const label = rear.querySelector(".cm-stage-seat-label"); return label ? label.offsetHeight + (parseFloat(getComputedStyle(rear).rowGap) || 0) : 0;})) : 0;
+    opts.rearLabel = plateNow();
+    stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     /* Standard, with nothing kept: the fitted mat of this first layout is held, so the window and the drawers size it no more (ROB-697). Not while the full
        screen is still being left: the window is not yet the size it will be. */
     if (flat && !matMax && !matRect && !document.fullscreenElement && hud() && stageGeom?.flat) matRect = matRectNow();
     // A scaled seat label must leave a complete card row on its rear mat. Keep the original
     // projection unless the measured label and raster cannot fit their allocated rear surface.
+    // On a landscape it leaves every row (ROB-700): the tallest plate, and the rows at the smallest card a board may draw.
+    // A plate is measured again once the boards are laid: on a narrower board its words wrap, and it is taller.
+    const plate=plateNow();
     const rearMin=Math.max(0,...[...region.querySelectorAll('.cm-stage-rear')].map(rear=>{
       const grid=rear.querySelector('.cm-mat-grid'),label=rear.querySelector('.cm-stage-seat-label');if(!grid)return 0;
       const css=getComputedStyle(grid),gap=parseFloat(getComputedStyle(rear).rowGap)||0;
+      if(onLand)return plate+CrankStage.REAR_ROWS[0]+CrankStage.REAR_ROWS[1]*Math.max(18,parseFloat(rear.querySelector('.cm-mat')?.style.getPropertyValue('--caption-card-min'))||0);
       const raster=Math.max(0,...[...grid.querySelectorAll('.cm-bcard')].map(card=>card.offsetHeight));
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
-    if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
+    if(!flat&&(plate!==opts.rearLabel||stageGeom?.rear.some(rear=>rear.height<rearMin))){opts.rearLabel=plate;if(stageGeom?.rear.some(rear=>rear.height<rearMin))opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
     /* On a landscape the action pop-up lies over the stream, where the resting camera draws it (ROB-700). */

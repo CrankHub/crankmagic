@@ -66,6 +66,15 @@
          edge stops REACH_PAD + `foot` above the bottom of the stage, as it does today at its longest under a high camera.
          The plane is not turned on a landscape (`rotation` is 0 there); were it, the area would be today's. */
   const AREA=Object.freeze([70,100,130]), AREA_TREES=1/3;
+  /* THE OTHER PLAYERS' ROWS CLEAR THEIR NAME PLATE (ROB-700). A board of theirs is its rows and, under them, its name
+     plate. Its cards were sized from the board's height as if the plate were 28 px; it is 49, so the last row and the
+     piles' counts ran under the plate (at every window size before the boards were made taller, and in a window 720
+     high after). On a landscape the host says what the plate and the gap over it take (`rearLabel`), and a card is no
+     wider than lets every row stand over the plate: the rows are REAR_ROWS[0] px and REAR_ROWS[1] card widths high
+     (two rows of permanents, the line between, the lands with a turned stack, the piles with their counts; measured
+     at 27, 35 and 44 px cards: 137, 161 and 187). Where the smallest card a board may draw still does not fit, the
+     host asks for a taller board (`rearMin`), as it always has for one row. */
+  const REAR_ROWS=Object.freeze([58,2.95]);
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
   function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, area = 100} = {}) {
@@ -530,7 +539,8 @@
     root.CrankTables?.hold?.();
     const g=geo(s,{look:s.pose,seats:Math.max(0,(s.opts.mats||[]).length-1)});
     s.view=g;
-    for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,(g.rear[i].height-28)/4.8)}px`);}
+    const plate=landOf(s.opts)?Number(s.opts.rearLabel)||0:0;
+    for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,Math.min((g.rear[i].height-28)/4.8,plate?(g.rear[i].height-plate-REAR_ROWS[0])/REAR_ROWS[1]:Infinity))}px`);}
     position(s.host.querySelector('.cm-stage-front'),g.front);
     s.host.style.setProperty('--stage-card',`${Math.floor(clamp((g.front.height-64)/5.5,24,112)*1.3*(1+.8*(clamp(s.opts.cards??100,70,200)-100)/100))}px`);
     seat(s);
@@ -882,7 +892,7 @@
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
