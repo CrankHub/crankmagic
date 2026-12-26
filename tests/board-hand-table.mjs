@@ -25,7 +25,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-hand-table", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -52,13 +52,14 @@ const settle = (page, ms = 120) => page.waitForTimeout(ms);
 
 async function board(mode, {width = 1440, height = 900, hand = 4, init = {}, ready = `#cm-board .cm-bcard[data-card='${ISLAND}']`} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
-  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
-  await context.addInitScript(([m, init, room]) => {
+  /* 3D draws the default landscape (the rooms and their tables went, ROB-705) as its still, as a browser drawing in software does; the part
+     about your side's length has the engine draw it (`init`), since it reads the land's own builds. */
+  await context.addInitScript(([m, init]) => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
-    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");
+    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
     for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v);
-  }, [mode, init, firstRoom()]);
+  }, [mode, init]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [], sent = [], view = viewOf(hand);
@@ -132,7 +133,7 @@ try {
     eq(await stored(page, "cm-board-scale:hand"), null, "shown at once, not yet kept while the wheel may still turn");
     ok(await page.waitForFunction(() => Number(localStorage.getItem("cm-board-scale:hand")) > 100, null, {timeout: 2000}).then(() => true, () => false), "and kept on this device once it stops");
     const z1 = await diag(page);
-    ok(z1.quad.every((n, i) => Math.abs(n - rest.quad[i]) < 1e-6) && await stored(page, "cm-board-zoom-v2") === null, "the wheel over the hand does not zoom the table");
+    ok(z1.domQuad.every((n, i) => Math.abs(n - rest.domQuad[i]) < 1e-6) && await stored(page, "cm-board-zoom-v2") === null, "the wheel over the hand does not zoom the view (the page's plane is where it was)");
     spot = await onHand(page, FAN);
     await wheel(page, FAN, -100, 3);
     const up4 = await handNow(page, FAN);
@@ -357,10 +358,13 @@ try {
 
   /* ================= 3. your side of the table, lengthened ================= */
   {
-    const {page, context, errors, acts, reload} = await board("full", {hand: 4});
+    /* A landscape opens with your side at its longest (reachDefault); a length of 0 kept is where this starts. */
+    const {page, context, errors, acts, reload} = await board("full", {hand: 4, init: {"cm-stage-reach-v1": "0", "cm-stage-land-draw": "engine"}});
     const region = await page.locator(".cm-stage-region").boundingBox();
+    const rested = () => page.waitForFunction(() => {const d = CrankStage.diagnostics(); return d.land?.current && d.length.built === d.length.plane;}, null, {timeout: 20000});
+    await rested();
     const rest = await diag(page);
-    eq([rest.length.reach, rest.length.scale], [0, 1], "at first the table is the length it always was");
+    eq([rest.length.reach, rest.length.built], [0, rest.length.plane], "with a length of 0 kept, your side is its shortest, the land built at it");
     ok(misalign(rest) < .03 && mismatrix(rest) < .001, `and the DOM and Babylon tables agree (${misalign(rest)}px)`);
     if (SHOTS) await page.screenshot({path: path.join(SHOTS, "table-default.png")});
     const spots = await page.evaluate(() => {
@@ -386,7 +390,7 @@ try {
     eq(await cursor(spots.mat), plain, `and let go, it is the mat's again (${plain})`);
     /* Ctrl + drag down: longer, every frame aligned */
     const tiltWas = await stored(page, "cm-board-tilt-v5"), cardWas = await page.evaluate(() => getComputedStyle(document.querySelector(".cm-stage-region")).getPropertyValue("--stage-card"));
-    await page.evaluate(() => {globalThis.__frames = []; const loop = () => {const d = CrankStage.diagnostics(); if (d.length) __frames.push({reach: d.length.reach, scale: d.length.scale, builds: d.length.builds, mis: Math.max(...d.quad.map((n, i) => Math.abs(n - d.domQuad[i]))), mm: Math.max(...d.front.shown.map((n, i) => Math.abs(n - d.front.matrix[i])))}); globalThis.__raf = requestAnimationFrame(loop);}; loop();});
+    await page.evaluate(() => {globalThis.__frames = []; const loop = () => {const d = CrankStage.diagnostics(); if (d.length) __frames.push({reach: d.length.reach, builds: d.land?.builds, mis: Math.max(...d.quad.map((n, i) => Math.abs(n - d.domQuad[i]))), mm: Math.max(...d.front.shown.map((n, i) => Math.abs(n - d.front.matrix[i])))}); globalThis.__raf = requestAnimationFrame(loop);}; loop();});
     await page.mouse.move(spots.mat.x, spots.mat.y);
     await page.keyboard.down("Control");
     await page.mouse.down();
@@ -394,16 +398,17 @@ try {
     await page.waitForTimeout(150);
     const mid = await diag(page);
     eq(await page.evaluate(() => document.getElementById("cm-board").dataset.stretch), "on", "while it is dragged the board says so (↕ everywhere on it)");
-    ok(mid.length.reach > 30 && mid.length.scale > 1 && mid.length.builds === rest.length.builds, `mid-drag the table is longer, the table built at rest stretched rather than built again (${JSON.stringify(mid.length)})`);
+    ok(mid.length.reach > 30 && mid.land.builds === rest.land.builds, `mid-drag your side is longer, the land not built again while it moves (${JSON.stringify(mid.length)})`);
     ok(misalign(mid) < .05 && mismatrix(mid) < .001, `and the DOM and Babylon tables agree mid-drag (${misalign(mid).toFixed(4)}px)`);
     await page.mouse.move(spots.mat.x, spots.mat.y + 120, {steps: 6});
     await page.mouse.up();
     await page.keyboard.up("Control");
     await page.waitForTimeout(200);
     const frames = await page.evaluate(() => {cancelAnimationFrame(__raf); return __frames;});
+    await rested();
     const longer = await diag(page);
     ok(frames.length >= 5 && Math.max(...frames.map((f) => f.mis)) < .05 && Math.max(...frames.map((f) => f.mm)) < .001, `through every frame of the drag the DOM cards stay on the Babylon table (${frames.length} frames, ${Math.max(...frames.map((f) => f.mis)).toFixed(4)}px)`);
-    ok(longer.length.reach > mid.length.reach && longer.length.scale === 1 && longer.length.builds === rest.length.builds + 1, `let go, it is longer still and built once at its length (${JSON.stringify(longer.length)})`);
+    ok(longer.length.reach > mid.length.reach && longer.length.built === longer.length.plane && longer.land.builds === rest.land.builds + 1, `let go, it is longer still and the land built once at its length (${JSON.stringify(longer.length)})`);
     /* the pointer crossed about as much table as the table grew: the plane under the pointer, before and after */
     const crossed = await page.evaluate(([a, b]) => CrankStage.pick(b.x, b.y).y - CrankStage.pick(a.x, a.y).y, [spots.mat, {x: spots.mat.x, y: spots.mat.y + 120}]);
     near(longer.length.reach, crossed, 1, "it grew by as much table as the pointer crossed");
@@ -440,22 +445,26 @@ try {
     /* remembered */
     const keptReach = await stored(page, "cm-stage-reach-v1");
     await reload();
+    await rested();
     const after = await diag(page);
     near(after.length.reach / after.length.base, Number(keptReach), 1e-3, `after a reload your side is as long as you left it (${keptReach})`);
-    ok(misalign(after) < .03 && mismatrix(after) < .001 && after.length.scale === 1, `and built at that length, aligned (${misalign(after)}px)`);
+    ok(misalign(after) < .03 && mismatrix(after) < .001 && after.length.built === after.length.plane, `and built at that length, aligned (${misalign(after)}px)`);
     /* a plain drag on the mat still moves the view; on the bare table it still tilts; a held right button still looks */
-    const matSpot = await page.evaluate(() => {
+    const findMat = () => page.evaluate(() => {
       const r = document.querySelector(".cm-stage-region").getBoundingClientRect();
       for (let y = r.top + r.height * .45; y < r.top + r.height * .62; y += 7) for (let x = r.left + r.width * .3; x < r.right - 40; x += 9) {const el = document.elementFromPoint(x, y); if (el?.closest(".cm-stage-front .cm-mat") && !el.closest(".cm-bcard, button, a, [role=button], [data-zone-scroll], [draggable=true]")) return {x, y};}
       return null;
     });
+    const matSpot = await findMat();
     await page.mouse.move(matSpot.x, matSpot.y); await page.mouse.down(); await page.mouse.move(matSpot.x - 120, matSpot.y, {steps: 6}); await page.mouse.up();
     const panned = await diag(page);
     ok(panned.pan.x > 40 && Math.abs(panned.length.reach - after.length.reach) < 1e-6, `a plain drag on the mat still moves the view, the length unchanged (${JSON.stringify(panned.pan)})`);
     ok(misalign(panned) < .03, `aligned (${misalign(panned)}px)`);
     /* (No ⌖ Center since Oct 26: Camera's Reset puts every camera setting back, the length too.) Dragged back, the view
        is where it was. */
-    await page.mouse.move(matSpot.x - 120, matSpot.y); await page.mouse.down(); await page.mouse.move(matSpot.x, matSpot.y, {steps: 6}); await page.mouse.up();
+    /* From wherever the mat now is under the pointer (the plane's scale is not the screen's, so the spot first pressed has moved on by more than the drag). */
+    const backSpot = await findMat();
+    await page.mouse.move(backSpot.x, backSpot.y); await page.mouse.down(); await page.mouse.move(backSpot.x + 120, backSpot.y, {steps: 6}); await page.mouse.up();
     const back = await diag(page);
     ok(Math.abs(back.pan.x) < 1 && Math.abs(back.length.reach - after.length.reach) < 1e-6, `dragged back, the view is where it was and the length unchanged (${JSON.stringify(back.pan)})`);
     await page.mouse.move(spots.ground.x, spots.ground.y); await page.mouse.down(); await page.mouse.move(spots.ground.x, spots.ground.y + 20, {steps: 5}); await page.mouse.up();
@@ -506,12 +515,13 @@ try {
     eq([(await diag(page)).length.reach, await stored(page, "cm-stage-reach-v1")], [0, "0"], "Ctrl + double-click puts the length back");
     /* ↕ in Camera: the same length, by slider or keys, back to 100% */
     await page.getByRole("button", {name: "Camera", exact: false}).click();
-    const L = page.getByRole("slider", {name: "Table length on your side", exact: true});
+    const L = page.getByRole("slider", {name: "Length of your side", exact: true});
     await L.focus(); for (let i = 0; i < 10; i += 1) await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(150);
+    await rested();
     const keyed = await diag(page);
     near(keyed.length.reach / keyed.length.base, .1, 1e-6, "→ on ↕ lengthens your side a percent at a time");
-    ok(keyed.length.scale === 1 && misalign(keyed) < .03, "built at its length and aligned");
+    ok(keyed.length.built === keyed.length.plane && misalign(keyed) < .03, "built at its length and aligned");
     await L.fill("100");
     eq([(await diag(page)).length.reach, await stored(page, "cm-stage-reach-v1")], [0, "0.0000"], "↕ at 100% is the length it always had");
     ok((await page.evaluate(() => __menus)).every((open) => !open), "the browser's own menu never opened");

@@ -4,7 +4,7 @@
  * "a stream that is running through the canvas 80% up to the canvas ... That stream has movement to it. Imagine little
  * trees along the edges and the sides on the canvas that blow slightly with the breeze periodically"; 2026-12-22: "an
  * enjoyable, open play surface screenwide").
- * A landscape is a background of the 3D view with no table and no room behind it: a meadow, a stream between the other
+ * A landscape (every background since the filmed rooms went, ROB-705) is the 3D view's ground, with no table: a meadow, a stream between the other
  * players' boards and yours, trees that stand up, lean in gusts and cast shadows that lean with them, cloud shadows that
  * drift, motes in the air. It is drawn by the engine the stage already loads, on the stage's own canvas, under the
  * stage's own camera, so it tilts, zooms and pans with the boards. Everything here is drawn from code: no picture or
@@ -387,7 +387,7 @@
       motes: {colors: [[0, 1, .97, .78, 0], [.25, 1, .97, .78, .5], [.75, .92, 1, .85, .42], [1, 1, 1, 1, 0]], size: [.045, .1], life: [5, 10], rate: 26, gravity: [0, 0, 0], dir: [[.5, .02, .05], [1, .14, .3]]},
       count: {trees: ["broadleaf", "round", "pine"], bushes: ["bush"], reeds: ["tuft"], stones: ["stone"]}},
 
-    /* Inspired by the Goblin Stronghold room: a volcanic waste at night, a river of lava, a spiked palisade with braziers. */
+    /* Inspired by the old Goblin Stronghold room (removed, ROB-705): a volcanic waste at night, a river of lava, a spiked palisade with braziers. */
     "goblin-stronghold": {key: "GOBLIN", ground: LAND_GOBLIN, glow: true, water: LAVA_F, waterName: "land lava", haze: [.16, .12, .11],
       light: {fill: .36, ground: [.18, .10, .07], sun: .52, sunColor: [1, .74, .56]},
       look: ({bush, roll, R}) => ({kind: bush ? "boulder" : roll < .55 ? "crag" : "snag", tint: tint(R, [.85, 1.1], [.85, 1.05], [.85, 1])}),
@@ -433,7 +433,7 @@
       motes: {colors: [[0, 1, .55, .15, 0], [.2, 1, .62, .2, .9], [.7, 1, .35, .08, .6], [1, .6, .1, .05, 0]], size: [.035, .085], life: [3, 7], rate: 34, gravity: [0, .06, 0], dir: [[.15, .5, .05], [.45, 1.1, .25]]},
       count: {trees: ["crag", "snag"], bushes: ["boulder", "stake", "brazier"], reeds: ["tuft"], stones: ["stone"]}},
 
-    /* Inspired by the Island room: a beach of pale sand, a turquoise lagoon for the stream, palms, and the sea past them. */
+    /* Inspired by the old Island room (removed, ROB-705): a beach of pale sand, a turquoise lagoon for the stream, palms, and the sea past them. */
     island: {key: "ISLAND", ground: LAND_ISLAND, water: SURF_F, waterName: "land surf", haze: [.74, .86, .90],
       light: {fill: .62, ground: [.50, .46, .36], sun: .74, sunColor: [1, .97, .90]},
       look: ({bush, roll, R}) => ({kind: bush ? "shrub" : roll < .8 ? "palm" : "rock", tint: tint(R, [.86, 1.1], [.9, 1.08], [.84, 1.04])}),

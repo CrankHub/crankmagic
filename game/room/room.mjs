@@ -85,6 +85,9 @@
  * 2: two blockers on an attacker with menace (scored-pilot.mjs `pairing`); from here on the seat's view says the number.
  * 3: every source of mana it has, the ones tapped by hand too (rules/hand-taps.mjs), and the creature type or color a permanent names.
  * 4: what each permanent has done and what is leaving, and one leader for the whole table (pilots/deeds.mjs).
+ * 5: a land taken back is an event of its own, so a record can count land drops.
+ * 7: a wipe that pays the player it is aimed at, and a hand that casts nothing (pilots/deaths.mjs).
+ * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -96,7 +99,9 @@ import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, esca
 import {paymentWords} from "../engine/rules/mana.mjs";
 import {handTaps} from "../engine/rules/hand-taps.mjs";
 import {nameFor} from "../engine/pilots/naming.mjs";
+import {deathFacts} from "../engine/pilots/deaths.mjs";
 import {emptyDeeds, rememberDeeds, goingSoon} from "../engine/pilots/deeds.mjs";
+import {event, cardRef} from "../engine/script/effects/zones.mjs";
 import {beforeTap, tapTaken, untappable, untapTaken} from "../engine/rules/untap-mana.mjs";
 import {beforePlay, observePlay, finishPlay, mayUndoPlay, undoPlay} from "../engine/rules/undo-play.mjs";
 import {beforeStep, observeStep, mayStepBack, stepBack as stepBackTo} from "./step-back.mjs";
@@ -200,7 +205,7 @@ const factsOf = (c) => {
      and the mana it `makes`: which land a search should find for the spells a pilot holds (house-pilot.mjs, `picks`). */
   return c ? {manaValue: manaValueOf(c.manaCost), types: c.types || [], subtypes: c.subtypes || [], power: c.power ?? null, toughness: c.toughness ?? null,
     colors: c.colors || [], makes: manaColors(c),
-    ...(/\{X\}/.test(c.manaCost || "") ? {x: true} : {}), ...lifeOf(c),
+    ...(/\{X\}/.test(c.manaCost || "") ? {x: true} : {}), ...(/\{[^}]*\/[^}]*\}/.test(c.manaCost || "") ? {hybrid: true} : {}), ...deathFacts(c), ...lifeOf(c),
     activated: (c.abilities || []).filter((a) => a.kind === "activated").map((a) => ({id: a.id, cost: a.cost || [], effects: a.effects || []}))} : null;
 };
 
@@ -552,16 +557,18 @@ export function triggerRun(stack) {
  * (easy's chance); without a setting, L0. Both see only the seat's projection. `picks`: the match's `pilotPicks`.
  * `pressure`: its `pilotPressure`, which plays a persona's pressure dials and finishes a second seat (pilots/pressure.mjs).
  */
-export function seatPilot({seat, cards, deck = [], level = null, persona = null, seed = "", picks = false, provocation = true, pressure = true, ladder = false}) {
+export function seatPilot({seat, cards, deck = [], level = null, persona = null, seed = "", picks = false, provocation = true, pressure = true, ladder = false, rules = 0}) {
   /* A PERSONA'S OVERRIDES (roster.mjs `dispositionFor`): the pilot is made with them, so the seat plays its difficulty as that persona
      would; a seat without one plays the plain difficulty, as every table has. */
   const given = persona && level ? dispositionFor(level, persona) : null;
   const disposition = given && !provocation ? {...given, grudge: 0} : given;
   if (level === LLM) return agentPilot({seat, cards, deck, seed, picks, disposition, pressured: pressure});
+  /* A new match's seat knows how much of the rules it reads as it is made: how it plays its persona's dials turns on it. */
+  if (level && rules) return scoredPilot({rules, seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder});
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 4;
+export const PILOT_RULES = 7;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
@@ -757,10 +764,10 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     const seat = state.activePlayer;
     if (finished() || seats[seat]?.pilot !== "house" || state.players[seat].lost || !["MAIN2", "END_OF_TURN"].includes(state.phase)) return;
     if (behaved.open?.stood.phase === state.phase && behaved.open.stood.stack === state.stack.length) return;
-    behaved.open = {seatId: seats[seat].seatId, stood: {...turnStands(projectFor(state, seat), seat, facts), phase: state.phase, stack: state.stack.length}};
+    behaved.open = {seatId: seats[seat].seatId, stood: {...turnStands(pilotView(seat), seat, facts), phase: state.phase, stack: state.stack.length}};
     behaved.at += 1;
   };
-  const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure, ladder: pilotLadder});
+  const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure, ladder: pilotLadder, rules: pilotRules});
   const pilotFor = (seat) => pilots[seat] || (pilots[seat] = pilotMade(seat));
   /* What an AI seat does with these offers: with them, the casts it could pay for by tapping by hand (rules/hand-taps.mjs; `pilotRules` 3),
      and for one of those the tap to make now. The next one is worked out when it is asked again. */
@@ -1132,6 +1139,10 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      Resolve all ("standing"), for one whose cast passes (`passAfterCast`, "cast"), or for one who yielded the turn
      ("yield"); `hold`, a person casting who holds priority; `offered`, the offers the action was picked from on this same
      game (an AI seat's, drive), for the rules to check it against. */
+  /* A land taken back, said in the journal, so a land drop can be counted once (ROB-704; `pilotRules` 5). The state is the one before it. */
+  const landGoesBack = (seat, id) => {
+    if (pilotRules >= 5 && state.objects[id]) write([event("GameEventLandTakenBack", state, {land: cardRef(state, id), player: {playerId: seat, name: state.players[seat].name}})]);
+  };
   function apply(seat, action, by = "person", hold = false, offered = null) {
     answerSaved = null;
     /* Any input of a person's ends a step-back window (their first action in the new step, or another person's answer); a
@@ -1141,6 +1152,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const previous = playBack;
       state = undoPlay(state, previous, seat, rng.checkpoint());
       playBack = null; landBack = null; taken = null; castBy = null;
+      if (previous.kind === "play-land") landGoesBack(seat, previous.original);
       note(`${seats[seat].name}: ${previous.name} undone`);
       return;
     }
@@ -1152,7 +1164,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       step.acted = true;
       state = landBack.before;
       taken = landBack.taken ?? null;
+      const original = landBack.original;
       landBack = null;
+      landGoesBack(seat, original);
       note(`${seats[seat].name} took back ${action.name}: it is in their hand again, and their land drop unused`);
       return;
     }
@@ -1197,7 +1211,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       if (before) {
         const there = new Set(before.zones.battlefield), id = state.zones.battlefield.find((x) => !there.has(x) && state.objects[x]?.controller === seat);
         /* Not one that asked anything or put anything on the stack as it entered (a landfall trigger): that has happened since. */
-        if (id !== undefined && !state.awaiting && state.stack.length === before.stack.length) landBack = {player: seat, objectId: id, name: state.objects[id].card, before, taken: run, after: hashState(state)};
+        if (id !== undefined && !state.awaiting && state.stack.length === before.stack.length) landBack = {player: seat, objectId: id, original: action.objectId, name: state.objects[id].card, before, taken: run, after: hashState(state)};
       }
       if (passAfterCast && by === "person" && !hold && !playBack && (action.kind === "cast" || action.kind === "activate")) castBy = seat;
       if (passStack && by === "person" && hold && (action.kind === "cast" || action.kind === "activate")) heldBy = seat;
@@ -1261,7 +1275,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         if (s.pilot !== "house") continue;
         const t = structuredClone(behaved.seats[s.seatId] ?? emptyTally());
         if (behaved.open?.seatId === s.seatId) closeTurn(t, behaved.open.stood);
-        out[s.seatId] = recorded(t);
+        /* What it held as the game ended; a seat that lost holds nothing. */
+        const at = seats.indexOf(s);
+        out[s.seatId] = {...recorded(t), atEnd: state.players[at].lost ? null : projectFor(state, at).players[at].zones.Hand.cards.map((c) => c.name)};
       }
       return out;
     },

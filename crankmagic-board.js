@@ -601,10 +601,9 @@ globalThis.CrankBoard = Object.seal({
   function applySpacing(host) {if(host)host.style.setProperty('--card-space',String(spacing()/100));}
   /* TILT, 0 TO 90, THE TABLE'S ANGLE TO THE SCENE'S FLOOR (Rob, 2026-10-26: "tilt the table from 0 degrees to 90 degrees ...
      0 degrees should have no angle to the floor. 90 degrees should be perpendicular to the floor"; 2026-10-27: "I want true 0
-     degree angle to the slope of the floor that it sits on ... the measured angle of the floor in the video"). At 0 the table
-     lies on the floor the backdrop's video shows, seen at the slope that floor is seen at (CrankStage.floorTilt, per
-     backdrop; the first, seated, eye's 45 degrees of camera tilt looked about 35 steeper than the floor). At 90 it stands up
-     facing you, seen straight on. Between, the camera tilts in step. Kept as v4: v3 was measured from the 45 degrees.
+     degree angle to the slope of the floor that it sits on ... the measured angle of the floor in the video"). At 0 the boards
+     lie at the slope a filmed room's floor was seen at (CrankStage.floorTilt; one number for every landscape since the rooms
+     went, ROB-705). At 90 they stand up facing you, seen straight on. Between, the camera tilts in step. Kept as v4: v3 was measured from the 45 degrees.
      THE ANGLE 3D OPENS AT (ROB-674; Rob, 2026-12-21: "I want the default angle in the 3D view to be the angle observed in
      the screenshot provided"): 52, nearer straight down than the 40 it was; a whole card lying on the far side is then about
      as tall as it is wide, as in his reference (1.05; 0.89 at 40). Kept as v5: every device that ever moved the slider has an
@@ -639,11 +638,9 @@ globalThis.CrankBoard = Object.seal({
   /* A BACKGROUND KEPT BEFORE THE LANDSCAPE GOES TO THE LANDSCAPE, ONCE (ROB-698; Rob, 2026-12-25, asked "Should old saved backgrounds switch to the landscape
      automatically?": "Yes, switch them"). A room picked on this browser before the landscape was the default (ROB-682) was still read here, so that browser never
      saw the landscape. Once per browser, a kept background that is not a landscape -- a room, or one no longer offered -- is forgotten, and 3D opens on the
-     default. The mark is kept from then on, so a room picked afterward is that person's choice and stays; a kept landscape is left as it is. The table design
-     (cm-stage-table) is its own choice, drawn only in a room, and is not touched: it is there for a room picked later. Without the stage's catalog, or a
-     browser that keeps nothing, nothing is done. */
-  /* The mark is not a setting: Restore default settings (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark, so a
-     room picked after a reset is not switched at the next load. */
+     default. The mark is kept from then on; a kept landscape is left as it is. Since ROB-705 there are no rooms to pick, and a room still kept on a browser
+     that already has the mark is drawn as the default (CrankStage.backgroundOf). Without the stage's catalog, or a browser that keeps nothing, nothing is done. */
+  /* The mark is not a setting: Restore default settings (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark. */
   const BACKGROUND_SWITCHED_KEY = "cm-stage-background-switched";
   (() => {
     const list = globalThis.CrankStage?.appearances?.backgrounds;
@@ -654,7 +651,7 @@ globalThis.CrankBoard = Object.seal({
       localStorage.setItem(BACKGROUND_SWITCHED_KEY, "1");
     } catch {/* a browser that keeps nothing has no old choice to switch */}
   })();
-  const appearance = {background: stored("cm-stage-background") || "", table: stored("cm-stage-table") || ""};
+  const appearance = {background: stored("cm-stage-background") || ""};
   /* ON A LANDSCAPE YOUR SIDE STARTS AT ITS LONGEST (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface
      screenwide"). A landscape is a background with no table (CrankStage, LANDS): `landDrawn` is true where one is chosen
      and this device can draw it. With no length kept, your side there runs as far as the camera allows, down under the
@@ -666,8 +663,6 @@ globalThis.CrankBoard = Object.seal({
   const reachDefault = () => (landDrawn() ? 1 : 0);
   let reachSet = false;
   const reachKept = () => reachSet || stored(REACH_KEY) !== null;
-  /* The table design: a saved id, an older one (wooden, stone, obsidian) or none, resolved through the catalog (ROB-100). */
-  const tableDesignId = (id) => (globalThis.CrankStage ? CrankStage.tableDesign(id).id : id);
   let blockSelected = null, blockAttacker = null, blockPending = null, blockResult = null, blockListOpen = false, blockEpoch = 0;
   // One check in flight: checked echoes the choice ID, but not a draft/request ID.
   const blocking = () => view?.status !== "finished" && view?.decision?.mode === "many" && Array.isArray(view.decision.legalBlocks);
@@ -1928,11 +1923,10 @@ globalThis.CrankBoard = Object.seal({
       <header><b>Stack & history</b>${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close table panel')}</header>${stageModules('right')}</aside>
       <button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${stageSide}" aria-controls="cm-stack-drawer" aria-label="${stageSide ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${chatUnread && !stageSide ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${chatUnread && !stageSide ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>${!phone()&&historyOpen?historyMenu():''}`;
   }
-  /* PLAY SETTINGS, BACKGROUND AND TABLE DESIGN live here (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
+  /* PLAY SETTINGS AND THE BACKGROUND live here (the table design went with the rooms, ROB-705) (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
      drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${hud() ? maxItem() : ''}${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${CrankStage.backgroundOf(appearance.background).id===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>${landDrawn() ? "" : `
-<label class="cm-stage-style">Table <select data-stage-style="table" aria-label="Table design">${(CrankStage.appearances.tables).map(x=>`<option value="${x.id}"${tableDesignId(appearance.table)===x.id?" selected":""}>${x.name}</option>`).join("")}</select></label>`}` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${hud() ? maxItem() : ''}${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${CrankStage.backgroundOf(appearance.background).id===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}
         ${stageEnabled() ? `<label>Tilt <input type="range" min="0" max="${TILT_MAX}" value="${Math.round(camera.tilt)}" data-stage-camera="tilt" aria-label="Table tilt"><output>${Math.round(camera.tilt)}°</output></label>` : ""}
@@ -1941,9 +1935,9 @@ globalThis.CrankBoard = Object.seal({
         ${stageSliders()}
         <label>Spacing <input type="range" min="-70" max="20" step="1" value="${spacing()}" data-board-spacing aria-label="Card spacing" aria-valuetext="${spacing()}%"><output>${spacing()}%</output></label>
 </div>` : ""}</div>`; }
-  /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the table's length on your
-     side (Ctrl/⌘ + drag moves it too; 100% is the length it always had, the most is the screen's foot). */
-  const lengthName = () => (landDrawn() ? "Length of your side" : "Table length on your side");
+  /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the length of your
+     side (Ctrl/⌘ + drag moves it too; 100% is the shortest, the most is the screen's foot). Named for the table until the rooms went (ROB-705). */
+  const lengthName = () => "Length of your side";
   /* The mat's width or height as a percent of its room at this window: the least it may be, the most (twice the room), and what it is. */
   function matSizeOf(axis) {
     const g = stageGeom, i = axis === "width" ? 0 : 1, k = i ? "height" : "width";
@@ -2175,7 +2169,7 @@ globalThis.CrankBoard = Object.seal({
     if (flat) fitFan(host);   /* the tray's height first: the boards are fitted above it */
     const tray = host.querySelector(":scope > .cm-stage-hand");
     const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
-      background: table?.appearance?.background || appearance.background, table: tableDesignId(table?.appearance?.table || appearance.table),
+      background: table?.appearance?.background || appearance.background,
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
       combat: view.state.phase?.startsWith("COMBAT_") ?? false, instant: view.state.stack.some((s) => /Instant/i.test(typeLineOf(s))),
@@ -4792,11 +4786,10 @@ globalThis.CrankBoard = Object.seal({
     }
   }
   document.addEventListener("change", event => {
-    const el=event.target.closest?.("[data-stage-style]");if(!el)return;
-    const key=el.dataset.stageStyle, list=key==="background"?CrankStage.appearances.backgrounds:CrankStage.appearances.tables;
+    const el=event.target.closest?.("[data-stage-style=background]");if(!el)return;
     /* A landscape this device cannot draw is not taken (its option is disabled; this holds for a value set any other way). */
-    if(key==="background"&&CrankStage.backgroundOf(el.value).id!==el.value){draw();return;}
-    if(list.some(x=>x.id===el.value)){appearance[key]=el.value;keep(`cm-stage-${key}`,el.value);draw();}
+    if(CrankStage.backgroundOf(el.value).id!==el.value){draw();return;}
+    if(CrankStage.appearances.backgrounds.some(x=>x.id===el.value)){appearance.background=el.value;keep("cm-stage-background",el.value);draw();}
   });
   actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
   let modulePress = null;
@@ -5314,7 +5307,7 @@ globalThis.CrankBoard = Object.seal({
      table. */
   const HOLD_MS = 200;
   const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, .cm-mat-handle, input, select, textarea";
-  let lastPress = null, hold = null, zoomKeep = null;
+  let lastPress = null, hold = null, zoomKeep = null, letGoAt = -Infinity;
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
   function panBy(dx, dy) {
@@ -5435,7 +5428,7 @@ globalThis.CrankBoard = Object.seal({
   });
   function letGo(event) {
     if (!hold || (event.pointerId !== undefined && event.pointerId !== hold.id) || (event.type === "pointerup" && event.button !== 2)) return;
-    const h = hold; hold = null; clearTimeout(h.timer);
+    const h = hold; hold = null; clearTimeout(h.timer); letGoAt = performance.now();
     if (h.looking) globalThis.CrankStage?.unlook();
     else if (h.card !== null && event.type === "pointerup" && view) {lastPress = {at: performance.now(), button: 2, type: "mouse"}; openCardMenu(h.card, {x: event.clientX, y: event.clientY}, h.el);}
   }
@@ -5460,7 +5453,7 @@ globalThis.CrankBoard = Object.seal({
   C.playDefaultsLive = () => {
     setMatMax(false);
     mode = "full"; if (view) focus = view.seat;
-    appearance.background = ""; appearance.table = "";
+    appearance.background = "";
     cardRows.clear(); cardSpots.clear();
     stageRail = railAtFirst(); lifeShut = false; matPreview = null; historyTextPreview = null; historyTextOpen = false;
     if (audio && globalThis.CrankAudio?.DEFAULTS) {const d = CrankAudio.DEFAULTS; audio.setBusVolume("sfx", d.sfx); audio.setBusVolume("bgm", d.bgm); audio.setMuted(d.muted);}
@@ -5951,6 +5944,9 @@ globalThis.CrankBoard = Object.seal({
     if (!view || !document.getElementById("cm-board")) return;
     if(event.target.closest?.('#cm-card-menu')){event.preventDefault();return;}
     if (hold) {event.preventDefault(); return;}   /* a right press on the 3D table, answered when it is let go */
+    /* ...and the menu event that comes with letting it go: Windows sends it on the release, after letGo has answered it (a look ended, or
+       the card's menu opened), however long the press was held. */
+    if (performance.now() - letGoAt < 300) {event.preventDefault(); return;}
     const el = event.target.closest?.(".cm-board .cm-bcard[data-card]"), stage = hud() && event.target.closest?.("#cm-board .cm-stage-region");
     const table = stage && !event.target.closest(OVERLAYS);
     if (!el && !stage) return;

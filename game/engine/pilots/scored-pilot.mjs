@@ -37,15 +37,16 @@
 
 import {housePilot, meetRequirements, withinBudget, keptWithin} from "./house-pilot.mjs";
 import {threatTable, absurd} from "./threat.mjs";
+import {WIPE_RULES, wipePays, castsSomething, HAND} from "./deaths.mjs";
 import {reads, leaving, deedWorth, dangerOf} from "./deeds.mjs";
 import {reserveFor, RISK} from "./reserve.mjs";
 import {threatsOnTable, netOf, holdFor, URGENCY} from "./urgency.mjs";
 import {has as hasFlag, isLink} from "./roles.mjs";
 import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
-import {dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
+import {WATCHES_STRONG, dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
-import {LADDER, CHEAP} from "./ladder.mjs";
+import {LADDER, CHEAP, PERSONA_RULES, POLICES, playedDials} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
 import {dealt, staysHome, pumped} from "./combat-read.mjs";
@@ -109,6 +110,12 @@ const MOST_PAIRS = 4000;
 const MAIN = ["MAIN1", "MAIN2"];
 /* What a permanent that kills this seat next turn is worth taking, in worth: as much as a kill of its own. */
 const DANGER = 100;
+/* ...and one that would pay its owner for the wipe in this hand. */
+const PAYER = 14;
+/* How far past the target of the moment another has to be before the card is kept for it. */
+const PATIENCE = 1.3;
+/* What a whole life of an open seat is worth from `pilotRules` 6 (`pressure.open` before it). */
+const OPEN_SEAT = 30;
 const isLand = (card) => (card?.types ?? []).includes("Land");
 const isCreature = (card) => (card?.types ?? []).includes("Creature");
 const has = (card, keyword) => (card?.keywords ?? []).includes(keyword);
@@ -295,7 +302,7 @@ export function pick(plans, setting, roll, temperature = TEMPERATURE) {
  *   it plays its persona's pressure (pressure.mjs) and finishes a second seat it can kill (false for a match from before either);
  *   `ladder`: it casts in a spell's window, never for nothing, and by its level's numbers (windows.mjs, ladder.mjs; the match's `pilotLadder`).
  */
-export function scoredPilot({seat, cards = () => null, deck = [], setting = "normal", seed = "", parts = PARTS, weights = WEIGHTS, temperature: baseTemperature = TEMPERATURE, picks = false, disposition = null, off = [], pressured = true, ladder = false} = {}) {
+export function scoredPilot({seat, cards = () => null, deck = [], setting = "normal", seed = "", parts = PARTS, weights = WEIGHTS, temperature: baseTemperature = TEMPERATURE, picks = false, disposition = null, off = [], pressured = true, ladder = false, rules = 0} = {}) {
   if (!SETTINGS.includes(setting)) throw new Error(`The house pilot plays at ${SETTINGS.slice(0, -1).join(", ")} or ${SETTINGS.at(-1)}, not ${setting}`);
   const on = new Set(parts);
   /* WHAT THE BENCH TURNS OFF, one at a time, to measure each (tools/pilot-bench.mjs --off): "reserve", "assign", "urgency", "hold", "chains". */
@@ -312,8 +319,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   const D = dialsOf(pressured ? disposition : null), finishes = pressured && setting !== "easy";
   /* On the ladder a level leans of its own accord (ladder.mjs `lean`), and a persona's dial moves it only up. */
   if (ladder) for (const [k, v] of Object.entries(LADDER[setting].lean)) if (v > D[k]) {D[k] = v; D.any = true;}
-  const L = ladder ? LADDER[setting] : null;
+  /* From `pilotRules` 6 it plays a share of its persona's dials instead, over a low floor (ladder.mjs, playedDials). */
+  if (ladder && rules >= PERSONA_RULES) Object.assign(D, playedDials(dialsOf(pressured ? disposition : null), setting, WATCHES_STRONG));
+  /* Who hunts the card looks less at whose it is: what an answer is worth more at the top seat shrinks by its `engineFocus`. */
+  const L = !ladder ? null : rules >= PERSONA_RULES && LADDER[setting].topAim ? {...LADDER[setting], topAim: LADDER[setting].topAim * (1 - D.engineFocus)} : LADDER[setting];
   const P = {...WEIGHTS.pressure, ...(W.pressure ?? {})};
+  /* An open seat outweighs the floor every Hard seat leans at the leader with, for the one persona who looks for it. */
+  if (rules >= PERSONA_RULES) P.open = Math.max(P.open, OPEN_SEAT);
   /* Its own deck's engine (chains.mjs): how many cards of its list are links, which its player knows. */
   const deckLinks = linksIn(deck, known);
 
@@ -411,6 +423,19 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const behind = boards(view).behind > 0;
     return actions.filter((a) => !(a.kind === "cast" && isWipe(a.label)) || (behind && !(a.x < (known(a.label)?.wipeAt ?? 0))));
   };
+  /* A WIPE THAT PAYS ITS TARGET (deaths.mjs; guidance 4.6): never one that kills this seat or hands that player the game. Normal and Hard keep
+     one that pays more than it takes too, unless this seat dies next turn anyway; and go for what pays first (`paying`). */
+  const paysOf = (view, name) => wipePays(view, seat, known(name)?.use, known, worth);
+  const spared = (view, offers) => offers.filter((a) => {
+    if (a.kind !== "cast" || !(isWipe(a.label) || known(a.label)?.use?.wipe)) return true;
+    const pays = paysOf(view, a.label);
+    return !pays || (!pays.fatal && (setting === "easy" || pays.net <= 0 || dangers(view).size > 0));
+  });
+  const paying = (view) => {
+    if (rules < WIPE_RULES || setting === "easy") return new Set();
+    const mine = zone(me(view), "Hand").filter((c) => isWipe(c.name)).map((c) => paysOf(view, c.name)).filter((p) => p && (p.fatal || p.net > 0));
+    return new Set(mine.flatMap((p) => p.from));
+  };
   /* ...and one with {X} in its cost, which no plan of whole spells weighs, once the mana reaches: its lands first, as L0 taps for X. */
   function xWipe(view, offered) {
     if (!(D.wipeBehind > 0) || view.turnPlayerId !== seat || !MAIN.includes(view.phase) || view.stackSize !== 0) return null;
@@ -427,10 +452,21 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* What taking a permanent off the table is worth to this level: its body for Easy, which goes for the biggest creature; for the others
      what it threatens as well (urgency.mjs), and at Hard how much of an engine it is. */
   function preyOf(view) {
+    const stops = paying(view);
     const table = threatsOnTable(view, {seat, facts: known}), rows = L?.topAim || reads(view) ? threatsOf(view) : null, first = L?.topAim ? rows.top : null;
-    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
+    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : (stops.has(card.cardId) ? PAYER : 0) + worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
       + (setting === "hard" ? 6 * engineRead(view, card, known) : 0) + (card.controller === first && worth(card) >= L.floor ? L.topAim : 0));
   }
+  /* The same worth with its reason, for the game's record (behavior.mjs): the first that holds, in the order they count. */
+  const whyOf = (view) => {
+    const prey = preyOf(view), leads = leaderOf(threatsOf(view));
+    return (card) => {
+      const kills = dangers(view).get(card.cardId) ?? 0, d = reads(view) ? view.pilotDeeds?.did?.[card.cardId] : null;
+      return {worth: prey(card), why: gone(view, card) ? "it was leaving anyway" : kills >= 1 ? "it kills this seat next turn" : kills > 0 ? "it is part of what kills this seat next turn"
+        : d ? `it has ${[d.damage ? `dealt ${d.damage}` : "", d.cards ? `drawn ${d.cards}` : "", d.tokens ? `made ${d.tokens} tokens` : ""].filter(Boolean).join(", ")}`
+        : engineRead(view, card, known) > 0 ? (card.commander ? "a commander that has paid off" : "an engine") : leads === card.controller ? "its seat is clearly ahead" : "its size"};
+    };
+  };
   const premium = (r) => r.destroy || r.takes;
   const floorOf = (r) => L.floor * (premium(r) ? 1 : CHEAP);
   /* All the mana it could spend now: its pool and its untapped sources. */
@@ -472,6 +508,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     /* An X no larger than it has to be. */
     if (r.damage === "X" && objects.some((c) => isCreature(c) && a.x > (c.toughness ?? 0) - (c.damage ?? 0))) return 0;
     return best >= floorOf(r) ? best : 0;
+  }
+  /* The attacker or the spell of the moment is not worth the card when the same card could take something well past it: Normal and Hard keep it
+     for that, at the end of the turn before their own. What kills this seat next turn is past anything (`dangers`). */
+  function betterLater(view, offered, a, v, prey) {
+    if (rules < WIPE_RULES || setting === "easy" || endBeforeMine(view, seat)) return false;
+    return offered.some((o) => o.kind === "cast" && o.objectId === a.objectId && o !== a && readOffer(o, known)?.cls === "removal" && doesSomething(view, seat, o, known, tools).ok
+      && removalWorth(view, o, readOffer(o, known), prey) >= PATIENCE * v);
   }
   /* A ritual's mana, and a spell in hand (or its commander) that only the ritual's mana reaches: never mana that empties unspent. */
   function ritualPays(view, a, r, offered) {
@@ -573,7 +616,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         const saved = savedBy(view, seat, a, known, tools), most = Math.max(0, ...saved.map(worth));
         if (saved.some((c) => c.commander) || most >= L.save) consider(a, 10 + saved.reduce((n, c) => n + worth(c), 0));
       } else if (cls === "reaction") consider(a, reactionWorth(view, a, r));
-      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0) consider(a, v + aimOf(view, a, threats).press);}
+      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0 && !betterLater(view, offered, a, v, prey)) consider(a, v + aimOf(view, a, threats).press);}
       else if (cls === "trick") consider(a, trickWorth(view, a, r));
       else if (cls === "redirect") consider(a, redirectWorth(view, a, r));
       else if (cls === "wipe") consider(a, boardWorth(view, false) - boardWorth(view, true) - 6);
@@ -588,8 +631,12 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
      worthy, and there, short of the top, not every time -- drawn once a spell, so being asked again about it changes nothing. */
   function counterspell(view, offered) {
     if (!L.counter) return null;
+    /* The one who polices the table keeps it for the leader's spell, and always takes that one (guidance 6.2). */
+    const leads = rules >= PERSONA_RULES && D.leaderFocus >= POLICES ? leaderOf(threatsOf(view)) : null, ahead = leads === seat ? null : leads;
     for (const c of counterChances(view, seat, offered, known, worth, readOffer)) {
       if (c.value < L.counter.least) break;
+      if (ahead !== null && c.entry.playerId !== ahead && c.value < 1) continue;
+      if (ahead === null || c.entry.playerId !== ahead)
       if (c.value < 1 && chance(seed, seat, view.turn, "counter", c.entry.stackId) >= L.counter.often) continue;
       const price = (a) => (Number.isFinite(manaValue(a.label)) ? manaValue(a.label) : 9) + 4 * spentOn(view, a) + (known(a.label)?.use?.counterAll ? 3 : 0);
       const cheapest = c.offers.filter((a) => !givesUpCommander(view, a)).sort((a, b) => price(a) - price(b) || a.objectId - b.objectId)[0];
@@ -1159,6 +1206,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     choose(view, offered) {
       me(view);
       if (!Array.isArray(offered) || offered.length === 0) throw new Error("There are no legal actions to choose from");
+      if (rules >= WIPE_RULES) offered = spared(view, offered);
       /* ON THE LADDER, anything but its own main phase with the stack empty is a moment to answer in or to pass; and in that phase only the
          casts whose window it is, that do something, are plans (windows.mjs). */
       if (L && !(inOwnMain(view, seat) && view.stackSize === 0)) return respond(view, offered);
@@ -1237,7 +1285,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     },
 
     /** WHAT THIS DECISION WAS, for the game's record and the calibration (behavior.mjs): read again from the same view. Pure. */
-    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend: (w) => defend({canPair: pairing(view), ...w})});},
+    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend: (w) => defend({canPair: pairing(view), ...w}), aim: whyOf});},
 
     /** How close its two best plans are -- the best's score less the second's, Infinity with fewer than two -- for the
         spells it would cast (`{actions}`) or an attack (`{choice}`): where a seat that may ask a model (the LLM seat, AI-2)
@@ -1319,7 +1367,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         : id.startsWith("declare-attackers:") && on.has("attack") ? attackPlan(view, choice)
         : id.startsWith("declare-blockers:") && on.has("block") ? blockPlan(view, choice)
         : null;
-      return scored ?? floor.answer(view, choice);
+      const said = scored ?? floor.answer(view, choice);
+      /* A hand that can cast nothing off its own lands is not kept (guidance 4.7), but by Easy; after two mulligans it is. */
+      if (rules >= WIPE_RULES && setting !== "easy" && id.startsWith("mulligan:") && Number(id.split(":")[2] ?? 0) < 2 && (choice.options ?? []).length > 1) {
+        const [keep, back] = choice.options.map((o, i) => o.index ?? i);
+        if (said.indices?.[0] === keep && !castsSomething(zone(me(view), "Hand"), known, {...HAND[setting], commander: zone(me(view), "Command")})) return {indices: [back]};
+      }
+      return said;
     },
   };
 }

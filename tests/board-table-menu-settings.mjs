@@ -1,11 +1,11 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 
-   PLAY SETTINGS, BACKGROUND AND TABLE DESIGN ARE IN THE TABLE MENU, NOT UNDER CAMERA (ROB-220, Luke's playtest of 2026-10-28; SET-01).
+   PLAY SETTINGS AND BACKGROUND ARE IN THE TABLE MENU, NOT UNDER CAMERA (ROB-220, Luke's playtest of 2026-10-28; SET-01).
 
    Luke could not find backgrounds, or the drawer modules (which live inside Play settings), without being walked to them:
    both were under Camera, which is the view's own (seats, tilt, zoom, sizes). Rob: they belong in the Table top menu.
 
-     1. Table ▾ holds Play settings, and in 3D the Background and Table design pickers.
+     1. Table ▾ holds Play settings, and in 3D the Background picker (the Table design picker went with the rooms, ROB-705).
      2. Camera ▾ holds none of them.
      3. Play settings opens from Table ▾ and holds Set Side Drawer Modules.
      4. A Background chosen in Table ▾ is applied.
@@ -16,7 +16,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-table-menu-settings", flag: "GEOMETRY_REQUIRED"});
 const views = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views;
@@ -30,8 +30,7 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
 async function board(mode) {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
-  /* ROB-682: with no background kept 3D opens on the landscape, where the Table menu offers no Table design (there is no table). This suite is about the menu's pickers, so it keeps a room first. */
-  await context.addInitScript(([m, room]) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");}}, [mode, firstRoom()]);
+  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];
@@ -55,11 +54,11 @@ try {
     await page.locator("[data-action=board-table-menu]").click();
     ok(await page.locator("#cm-table-menu [data-action=board-tools]").count() === 1, `${mode}: Table ▾ holds Play settings`);
     ok(await page.locator("#cm-table-menu [data-stage-style=background]").count() === (threeD ? 1 : 0), `${mode}: and the Background picker ${threeD ? "in 3D" : "only where there is a 3D scene"}`);
-    ok(await page.locator("#cm-table-menu [data-stage-style=table]").count() === (threeD ? 1 : 0), `${mode}: and the Table design picker likewise`);
+    ok(await page.locator("#cm-table-menu [data-stage-style=table]").count() === 0, `${mode}: and no Table design picker: the designs went with the rooms`);
 
     await page.locator("[data-action=board-camera]").click();
     ok(await page.locator(".cm-stage-camera [data-action=board-tools]").count() === 0, `${mode}: Camera ▾ no longer holds Play settings`);
-    ok(await page.locator(".cm-stage-camera [data-stage-style]").count() === 0, `${mode}: nor Background or Table design`);
+    ok(await page.locator(".cm-stage-camera [data-stage-style]").count() === 0, `${mode}: nor Background`);
     ok(await page.locator(".cm-stage-camera [data-stage-camera=zoom]").count() === 1, `${mode}: Camera keeps its own controls`);
 
     await page.locator("[data-action=board-table-menu]").click();
@@ -76,7 +75,7 @@ try {
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
     await context.close();
   }
-  console.log(`board-table-menu-settings: ${checks} checks passed -- Play settings, Background and Table design are in the Table menu, Camera holds none of them, and Play settings still reaches the drawer modules.`);
+  console.log(`board-table-menu-settings: ${checks} checks passed -- Play settings and Background are in the Table menu, Camera holds none of them, and Play settings still reaches the drawer modules.`);
 } finally {
   await close();
 }
