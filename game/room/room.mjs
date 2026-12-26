@@ -86,6 +86,7 @@
  * 3: every source of mana it has, the ones tapped by hand too (rules/hand-taps.mjs), and the creature type or color a permanent names.
  * 4: what each permanent has done and what is leaving, and one leader for the whole table (pilots/deeds.mjs).
  * 5: a land taken back is an event of its own, so a record can count land drops.
+ * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -554,16 +555,18 @@ export function triggerRun(stack) {
  * (easy's chance); without a setting, L0. Both see only the seat's projection. `picks`: the match's `pilotPicks`.
  * `pressure`: its `pilotPressure`, which plays a persona's pressure dials and finishes a second seat (pilots/pressure.mjs).
  */
-export function seatPilot({seat, cards, deck = [], level = null, persona = null, seed = "", picks = false, provocation = true, pressure = true, ladder = false}) {
+export function seatPilot({seat, cards, deck = [], level = null, persona = null, seed = "", picks = false, provocation = true, pressure = true, ladder = false, rules = 0}) {
   /* A PERSONA'S OVERRIDES (roster.mjs `dispositionFor`): the pilot is made with them, so the seat plays its difficulty as that persona
      would; a seat without one plays the plain difficulty, as every table has. */
   const given = persona && level ? dispositionFor(level, persona) : null;
   const disposition = given && !provocation ? {...given, grudge: 0} : given;
   if (level === LLM) return agentPilot({seat, cards, deck, seed, picks, disposition, pressured: pressure});
+  /* A new match's seat knows how much of the rules it reads as it is made: how it plays its persona's dials turns on it. */
+  if (level && rules) return scoredPilot({rules, seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder});
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 5;
+export const PILOT_RULES = 6;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
@@ -762,7 +765,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     behaved.open = {seatId: seats[seat].seatId, stood: {...turnStands(pilotView(seat), seat, facts), phase: state.phase, stack: state.stack.length}};
     behaved.at += 1;
   };
-  const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure, ladder: pilotLadder});
+  const pilotMade = (seat) => makePilot({seat, cards: facts, deck: seats[seat].cards, level: seats[seat].level ?? null, persona: seats[seat].persona ?? null, seed: matchSeed, picks: pilotPicks, provocation: pilotProvocation, pressure: pilotPressure, ladder: pilotLadder, rules: pilotRules});
   const pilotFor = (seat) => pilots[seat] || (pilots[seat] = pilotMade(seat));
   /* What an AI seat does with these offers: with them, the casts it could pay for by tapping by hand (rules/hand-taps.mjs; `pilotRules` 3),
      and for one of those the tap to make now. The next one is worked out when it is asked again. */
