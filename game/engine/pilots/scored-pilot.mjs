@@ -37,6 +37,7 @@
 
 import {housePilot, meetRequirements, withinBudget, keptWithin} from "./house-pilot.mjs";
 import {threatTable, absurd} from "./threat.mjs";
+import {reads, leaving, deedWorth, dangerOf} from "./deeds.mjs";
 import {reserveFor, RISK} from "./reserve.mjs";
 import {threatsOnTable, netOf, holdFor, URGENCY} from "./urgency.mjs";
 import {has as hasFlag, isLink} from "./roles.mjs";
@@ -106,6 +107,8 @@ export const BAND = 3;
 const MOST_PAIRS = 4000;
 
 const MAIN = ["MAIN1", "MAIN2"];
+/* What a permanent that kills this seat next turn is worth taking, in worth: as much as a kill of its own. */
+const DANGER = 100;
 const isLand = (card) => (card?.types ?? []).includes("Land");
 const isCreature = (card) => (card?.types ?? []).includes("Creature");
 const has = (card, keyword) => (card?.keywords ?? []).includes(keyword);
@@ -338,13 +341,27 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* An offer's targets: how many are on the side its effect is meant for (as L0 counts them), and what they are worth. */
   /* What taking that permanent off the table is worth to its pressure, beside its body: a planeswalker about to use its ultimate, an
      engine or a commander that has paid off, and whatever the seat clearly ahead has. */
+  /* What taking that permanent is worth for what it has done and is about to do (deeds.mjs; ROB-704, guidance 4.4), in worth, 0 in a match
+     from before: above all what kills this seat next turn, at any level; then, but for Easy, its deeds; and between equals the leader's. */
+  let read = {view: null, danger: null};
+  const dangers = (view) => {
+    if (read.view !== view) {
+      const mine = creaturesOf(view, seat).filter((c) => !c.tapped);
+      read = {view, danger: reads(view) ? dangerOf(view, seat, (list) => absorb(list, mine, mayBlock, pairing(view))) : new Map()};
+    }
+    return read.danger;
+  };
+  const moreOn = (view, card, threats) => (!reads(view) || !card || isLand(card) || card.controller === seat ? 0
+    : DANGER * (dangers(view).get(card.cardId) ?? 0) + (setting === "easy" ? 0 : deedWorth(view, card)) + (leaderOf(threats) === card.controller ? 0.5 : 0));
+  const gone = (view, card) => reads(view) && !!card && leaving(view, card, known);
   const pressOn = (view, card, threats) => {
     const topped = L?.topAim && card && !isLand(card) && card.controller === threats.top ? L.topAim : 0;
-    if (!(D.any || topped) || !card || card.controller === seat) return 0;
+    const more = moreOn(view, card, threats);
+    if (!(D.any || topped || more) || !card || card.controller === seat) return 0;
     /* Enough of its own on the stack is aimed there already: one for anything, and for a planeswalker one for each point of loyalty. */
     const coming = (view.stack ?? []).filter((e) => e.playerId === seat && (e.targets ?? []).flat().some((t) => t?.kind === "object" && t.id === card.cardId)).length;
     if (coming >= (isWalker(card) ? Math.max(1, card.counters?.loyalty ?? 1) : 1)) return 0;
-    let v = topped;
+    let v = topped + more;
     if (D.engineFocus > 0) v += P.engineAim * D.engineFocus * engineRead(view, card, known);
     if (D.leaderFocus > 0 && !isLand(card) && leaderOf(threats) === card.controller) v += P.leaderAim * D.leaderFocus;
     if (D.ultimateWatch > 0 && isWalker(card)) {const w = walkerRead(view, card, known); if (watched(w, D.ultimateWatch)) v += P.watchAim * D.ultimateWatch * pressing(w);}
@@ -374,6 +391,8 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       const theirs = t.kind === "player" ? t.id !== seat : t.kind === "ability" ? ((view.stack ?? []).find((e) => e.stackId === t.id)?.playerId ?? seat) !== seat
         : (card?.controller ?? seat) !== seat;
       if (theirs !== against) continue;
+      /* Nothing is spent on what is leaving anyway: a Saga on its last chapter. */
+      if (theirs && gone(view, card)) continue;
       on += 1;
       /* A hostile target is worth more on a bigger threat's board: the engine it feeds, not only the body. */
       const holder = t.kind === "player" ? t.id : card ? card.controller : null;
@@ -408,8 +427,8 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* What taking a permanent off the table is worth to this level: its body for Easy, which goes for the biggest creature; for the others
      what it threatens as well (urgency.mjs), and at Hard how much of an engine it is. */
   function preyOf(view) {
-    const table = threatsOnTable(view, {seat, facts: known}), first = L?.topAim ? threatsOf(view).top : null;
-    return (card) => (!card || card.controller === seat || isLand(card) ? 0 : worth(card) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
+    const table = threatsOnTable(view, {seat, facts: known}), rows = L?.topAim || reads(view) ? threatsOf(view) : null, first = L?.topAim ? rows.top : null;
+    return (card) => (!card || card.controller === seat || isLand(card) || gone(view, card) ? 0 : worth(card) + moreOn(view, card, rows) + (setting === "easy" ? 0 : 4 * (table.items.get(card.cardId)?.urgency ?? 0))
       + (setting === "hard" ? 6 * engineRead(view, card, known) : 0) + (card.controller === first && worth(card) >= L.floor ? L.topAim : 0));
   }
   const premium = (r) => r.destroy || r.takes;
@@ -1210,7 +1229,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
           if (!card || card.controller === seat) continue;
           const w = isWalker(card) ? walkerRead(view, card, known) : null;
           if (w && watched(w, D.ultimateWatch)) say("ultimateWatch", card.controller, card, `${by} ${card.name}, loyalty ${w.loyalty}: its ultimate at ${w.ultimate} is ${turnsAway(w)}`);
-          else if (D.engineFocus > 0 && engineRead(view, card, known) > 0) say("engineRemoval", card.controller, card, `${by} ${card.name}, ${card.commander ? "a commander that has paid off" : "an engine"}`);
+          else if ((D.engineFocus > 0 || reads(view)) && engineRead(view, card, known) > 0) say("engineRemoval", card.controller, card, `${by} ${card.name}, ${card.commander ? "a commander that has paid off" : "an engine"}`);
           else if (leader === card.controller) say("leaderFocus", card.controller, card, `${by} ${card.name}: its seat is clearly ahead`);
         }
       }
