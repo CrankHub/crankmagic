@@ -34,7 +34,7 @@
  */
 import {createTable, transitionTable, countdownBlockers} from "../contracts/table-lifecycle.mjs";
 import {coachBrief} from "./coach-brief.mjs";
-import {startRoom, openRoom, RoomError, basicCards} from "./room.mjs";
+import {startRoom, openRoom, RoomError, basicCards, PILOT_RULES} from "./room.mjs";
 import {createMatchStore} from "../engine/storage.mjs";
 import {resultRecord} from "./result-record.mjs";
 import {loungeOn} from "./lounge.mjs";
@@ -559,6 +559,8 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* They cast an instant in its window and never for nothing, counter what is worth countering, and each level plays by its own
          numbers (Linear ROB-693; pilots/windows.mjs, ladder.mjs): new matches only, as the rest (room.mjs, `pilotLadder`). */
       pilotLadder: true,
+      /* They read the rules a creature fights by (Linear ROB-704; pilots/combat-read.mjs): new matches only, as the rest (room.mjs, `pilotRules`). */
+      pilotRules: PILOT_RULES,
       /* A playtest table seats the card compiler's candidates, labeled (Rob's decision 2; card load step 5): new matches only,
          so one launched before replays with the cards it was dealt (room.mjs, `candidates`). */
       ...(record.playtest === true ? {candidates: true} : {})};
