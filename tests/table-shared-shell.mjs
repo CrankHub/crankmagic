@@ -38,7 +38,8 @@ try {
     if(await page.locator('.cm-stage-rail').isVisible()) await page.locator('.cm-stage-left').click();
     const surface=page.locator('.cm-stage-region');
     const slots=()=>page.evaluate(()=>[...document.querySelectorAll('.cm-stage-slot,.cm-stage-rear')].map(e=>{const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];}));
-    const before=await surface.boundingBox(),slotsBefore=await slots();assert.ok(before.width>0&&before.height>0,'board has visible area');
+    const front=()=>page.evaluate(()=>{const e=document.querySelector('.cm-stage-front');if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];});
+    const before=await surface.boundingBox(),slotsBefore=await slots(),frontBefore=await front();assert.ok(before.width>0&&before.height>0,'board has visible area');
     assert.equal(slotsBefore.length,view==='full'?3:4,'a flat view draws its four boards; 3D its three other seats as tiles over the canvas');
     for(const [control,drawer] of [['.cm-stage-left','.cm-stage-rail'],['.cm-stage-right','.cm-stage-side']]) {
       await page.locator(control).click();
@@ -46,7 +47,21 @@ try {
       /* Actions used to reserve space beside the board (the stage and the boards moved over for it). Drawers are the top layer now: the stage, the hand and
          every board stay exactly where they were, the drawer lies over them (a pointer at its edge finds it), and a flat view's boards sit clear of it. */
       assert.deepEqual(await surface.boundingBox(),before,drawer==='.cm-stage-rail'?'Actions lies over the stage and does not move it':'optional right drawer keeps board geometry');
-      assert.deepEqual(await slots(),slotsBefore,'a drawer moves no board');
+      /* ROB-700, 3D on a landscape: the other players' boards rise to the top of the stage, where the turn box and the drawers' tabs are. An open drawer
+         carries those in over the stage, and the row of their boards gives way to it, so all three stay in view (Rob, 2026-12-25: "we should still be able
+         to see the opponent's boards. Those don't disappear"). Your own board keeps its sides and its near edge; where the narrower boards' name plates wrap
+         (a low window) they stand a little taller and your board's far edge gives them that, 24px at most. All is back where it was when the drawer shuts.
+         Focus, and a room, are as they were: a drawer moves no board. */
+      const gives=view==='full'&&await surface.evaluate(el=>el.hasAttribute('data-land')),slotsOpen=await slots();
+      if(gives){
+        const edge=await page.locator(drawer).boundingBox(),left=drawer==='.cm-stage-rail';
+        assert.equal(slotsOpen.length,3,'3D, a drawer open: the three other boards are still drawn');
+        assert.ok(slotsOpen.every(b=>b[2]>60&&b[3]>60&&(left?b[0]>=Math.round(edge.x+edge.width)-1:b[0]+b[2]<=Math.round(edge.x)+1)),`3D, a drawer open: every other board is whole beside it, none under it (${JSON.stringify(slotsOpen)} beside ${JSON.stringify([Math.round(edge.x),Math.round(edge.x+edge.width)])})`);
+        assert.ok(slotsOpen.every((b,i)=>i===0||b[0]>=slotsOpen[i-1][0]+slotsOpen[i-1][2]-1),'3D, a drawer open: the three keep their order, none over another');
+        const mine=await front();
+        assert.deepEqual([mine[0],mine[2],mine[1]+mine[3]],[frontBefore[0],frontBefore[2],frontBefore[1]+frontBefore[3]],'3D, a drawer open: your own board keeps its sides and its near edge');
+        assert.ok(mine[1]>=frontBefore[1]&&mine[1]-frontBefore[1]<=24,`3D, a drawer open: its far edge gives the other boards 24px at most (${mine[1]-frontBefore[1]})`);
+      } else assert.deepEqual(slotsOpen,slotsBefore,'a drawer moves no board');
       /* (a point near the drawer's top: the recorded preview's own control bar floats over the foot of the right drawer) */
       const lies=await page.evaluate(d=>{const r=document.querySelector(d).getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+30);return {over:!!hit?.closest(d),left:r.left,right:r.right};},drawer);
       assert.ok(lies.over,'the drawer is the top layer: it is what a pointer finds over the stage');
@@ -76,6 +91,7 @@ try {
       await page.locator(control).click();
       await page.locator(drawer).waitFor({state:'hidden'});
       assert.equal(await page.locator(drawer).getAttribute('inert'),'','closed drawer is inert');
+      assert.deepEqual(await slots(),slotsBefore,'the drawer shut, every board is where it was');
     }
     const header=await page.locator('.cm-stage-top').boundingBox();assert.ok(header.x>=0&&header.x+header.width<=width+1,'header fits');
     for(const action of ['board-menu','board-history','board-tools']) {

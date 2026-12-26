@@ -31,7 +31,7 @@ const src = (f) => readFileSync(path.join(ROOT, f), "utf8");
    code, so a key dropped from the reset fails rather than passes. Values that must name a real choice are filled in the page. */
 const PLAY = {
   "cm-board-view": "focus", "cm-board-tilt-v5": "30", "cm-board-tilt-v4": "31", "cm-board-tilt-v2": "32", "cm-board-zoom-v2": "140",
-  "cm-stage-card-size-v2": "130", "cm-stage-reach-v1": "0.7", "cm-board-scale:board": "120", "cm-board-scale:hand": "125",
+  "cm-stage-card-size-v2": "130", "cm-stage-reach-v1": "0.7", "cm-board-area-v1": "118", "cm-board-scale:board": "120", "cm-board-scale:hand": "125",
   "cm-card-scale:board": "130", "cm-play-hud-scale": "150", "cm-board-history-text": "18", "cm-board-spacing": "-30",
   "cm-board-mat-rect-v1": JSON.stringify({x: -300, y: 20, w: 600, h: 320, c: 600}),   /* ROB-697: Focus's mat as set by hand */
   "cm-board-focus-box-v1": JSON.stringify({l: 40, t: 30, r: 40, b: 30}), "cm-board-mat-side-v1": "0.3", "cm-board-hold": "on",

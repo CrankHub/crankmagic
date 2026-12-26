@@ -622,6 +622,13 @@ globalThis.CrankBoard = Object.seal({
      (CrankStage.geometry's `reach`). `stretch` is the drag under way, `stageGeom` the geometry the stage last drew. */
   const REACH_KEY = "cm-stage-reach-v1";
   camera.reach = Math.max(0, Math.min(1, Number(stored(REACH_KEY)) || 0));
+  /* THE PLAYABLE AREA ON A LANDSCAPE (ROB-700; Rob, 2026-12-25: "we should add a slider in camera. For playable area"): a percent of today's, kept on this
+     device (CrankStage.geometry's `area`, AREA its least, today's and most). In Max it is the most while Max lasts, and what is kept is what Restore gives back
+     (Rob, the same day: "Maximize this mat should now, with our changes, go to max playable area ... we should still be able to see the opponent's boards";
+     and, asked whether Maximize in 3D does both that and the full screen: "Yes, both"). */
+  const AREA_KEY = "cm-board-area-v1", areaRange = () => globalThis.CrankStage?.AREA || [70, 100, 130];
+  camera.area = (() => {const [lo, at, hi] = areaRange(), kept = stored(AREA_KEY), n = kept === null ? at : Number(kept); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : at;})();
+  const areaNow = () => (matMax ? areaRange()[2] : camera.area);
   let stretch = null, stageGeom = null;
   /* What the four corner handles hold: the table's corners, or on a landscape (no table: the plane's corners are open
      grass with nothing there to take hold of) the corners of your own side. */
@@ -1973,7 +1980,7 @@ globalThis.CrankBoard = Object.seal({
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
     const most = g ? 100 + Math.floor(g.reachMost / g.base * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / g.base * 100) : 100 + Math.round(camera.reach * 100);
     return `<label title="Hand cards">✋ <input type="range" min="${lo}" max="${hi}" step="1" value="${hand}" data-board-scale="hand" aria-label="Hand cards" aria-valuetext="${hand}%"><output>${hand}%</output></label>
-        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [lo, hi, v] = matSizeOf(axis);
+        ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}${landDrawn() && !matMax ? `<label title="How much of the screen the boards take from the land around them">Playable area <input type="range" min="${areaRange()[0]}" max="${areaRange()[2]}" step="1" value="${Math.round(camera.area)}" data-stage-area aria-label="Playable area" aria-valuetext="${Math.round(camera.area)}%"><output>${Math.round(camera.area)}%</output></label>` : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [lo, hi, v] = matSizeOf(axis);
           return `<label title="Mat ${axis}, as a share of the room this window gives it">${axis === "width" ? "Width" : "Height"} <input type="range" min="${lo}" max="${hi}" step="1" value="${v}" data-mat-size="${axis}" aria-label="Mat ${axis}" aria-valuetext="${v}%"><output>${v}%</output></label>`;}).join("") : ""}`;
   }
   function stageProfile(me) {
@@ -2174,7 +2181,18 @@ globalThis.CrankBoard = Object.seal({
     } else {host.style.removeProperty("--gut-l"); host.style.removeProperty("--gut-r");}
     if (flat) fitFan(host);   /* the tray's height first: the boards are fitted above it */
     const tray = host.querySelector(":scope > .cm-stage-hand");
-    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    /* WHAT LIES OVER THE STAGE'S TOP CORNERS (ROB-700). On a landscape the other players' boards rise to the top of the stage, where the turn box and the two
+       drawers' tabs are: the row of their boards begins and ends clear of them (crankmagic-stage.js, `land.clear` and `land.clearRight`). They are taken where
+       they are now: an open Actions drawer carries its tab and the turn box in over the stage, an open Stack drawer its tab, and the row gives way to them, so
+       all three boards are seen whatever is open (Rob, 2026-12-25: "we should still be able to see the opponent's boards. Those don't disappear"). Your own
+       board keeps its sides and its near edge; in a low window, where the narrower boards' name plates wrap and stand taller, its far edge gives them that
+       (some 20px). All is back as it was when the drawer shuts. */
+    const capBox = flat || !hud() ? null : region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect();
+    /* The turn box and the Actions tab are both at the left: what is cleared there is the farther right and the lower of the two. A tab's reach is from its own edge of the stage. */
+    const tabBox = (side) => {const b = flat ? null : host.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect(); return b?.width ? {x: Math.round((side === "left" ? b.right - at0.left : at0.right - b.left) + 10), y: Math.round(b.bottom - at0.top + 6)} : null;};
+    const tabL = tabBox("left"), capClear = capBox?.width ? {x: Math.round(capBox.right - at0.left + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
+    const landClear = capClear || tabL ? {x: Math.max(capClear?.x || 0, tabL?.x || 0), y: Math.max(capClear?.y || 0, tabL?.y || 0)} : null, landClearRight = tabBox("right");
+    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: table?.appearance?.background || appearance.background, table: tableDesignId(table?.appearance?.table || appearance.table),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
@@ -2212,21 +2230,32 @@ globalThis.CrankBoard = Object.seal({
       opts.capB = caption ? Math.ceil(caption.getBoundingClientRect().bottom - at.top + 6) : 0;
     }
     host.toggleAttribute("data-max", matMax);
-    CrankStage.mount(region, opts); stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
+    CrankStage.mount(region, opts);
+    /* On a landscape the other players' cards are sized to stand over their name plate (ROB-700; REAR_ROWS, crankmagic-stage.js): what the plate and the gap over it take. */
+    const onLand = !flat && region.hasAttribute("data-land");
+    const plateNow = () => onLand ? Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear")].map((rear) => {const label = rear.querySelector(".cm-stage-seat-label"); return label ? label.offsetHeight + (parseFloat(getComputedStyle(rear).rowGap) || 0) : 0;})) : 0;
+    opts.rearLabel = plateNow();
+    stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     /* Standard, with nothing kept: the fitted mat of this first layout is held, so the window and the drawers size it no more (ROB-697). Not while the full
        screen is still being left: the window is not yet the size it will be. */
     if (flat && !matMax && !matRect && !document.fullscreenElement && hud() && stageGeom?.flat) matRect = matRectNow();
     // A scaled seat label must leave a complete card row on its rear mat. Keep the original
     // projection unless the measured label and raster cannot fit their allocated rear surface.
+    // On a landscape it leaves every row (ROB-700): the tallest plate, and the rows at the smallest card a board may draw.
+    // A plate is measured again once the boards are laid: on a narrower board its words wrap, and it is taller.
+    const plate=plateNow();
     const rearMin=Math.max(0,...[...region.querySelectorAll('.cm-stage-rear')].map(rear=>{
       const grid=rear.querySelector('.cm-mat-grid'),label=rear.querySelector('.cm-stage-seat-label');if(!grid)return 0;
       const css=getComputedStyle(grid),gap=parseFloat(getComputedStyle(rear).rowGap)||0;
+      if(onLand)return plate+CrankStage.REAR_ROWS[0]+CrankStage.REAR_ROWS[1]*Math.max(18,parseFloat(rear.querySelector('.cm-mat')?.style.getPropertyValue('--caption-card-min'))||0);
       const raster=Math.max(0,...[...grid.querySelectorAll('.cm-bcard')].map(card=>card.offsetHeight));
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
-    if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
+    if(!flat&&(plate!==opts.rearLabel||stageGeom?.rear.some(rear=>rear.height<rearMin))){opts.rearLabel=plate;if(stageGeom?.rear.some(rear=>rear.height<rearMin))opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
+    /* On a landscape the action pop-up lies over the stream, where the resting camera draws it (ROB-700). */
+    if (stageGeom?.land) region.style.setProperty("--land-stream-y", `${stageGeom.land.streamScreen.toFixed(1)}px`); else region.style.removeProperty("--land-stream-y");
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
@@ -4278,7 +4307,16 @@ globalThis.CrankBoard = Object.seal({
         C.main.innerHTML = `<div class="cm-board" id="cm-board" data-view="${mode}"></div><div class="cm-board-callouts" id="cm-board-callouts" aria-hidden="true"></div><div class="cm-board-plays" id="cm-board-plays" aria-hidden="true"></div><aside class="cm-board-coach" id="cm-board-coach" aria-label="CrankMagic Coach" hidden></aside><p class="cm-sr-only" id="cm-board-said" role="status" aria-live="polite" aria-atomic="true"></p>`;
         draw();
         watch();
-      } else if (said() !== before) draw();
+      } else {
+        /* THE PAGE UNDER AN OPEN BOARD IS RENDERED AGAIN (ROB-700). Choosing a theme, say, renders the page: the table page is left (detach, which takes the
+           stage and the watch of the board's size away) and shown again at once, its board still standing. With nothing new to draw the board stayed as it
+           stood, without its stage: no landscape under it, its mats drawn over nothing, the action pop-up back at the top of the stage over the other
+           players' boards (on a landscape they rise to the top), and no fit when the board changed size, until the next thing the game said. The watch
+           is put back as the board is shown, and its first reading of the board's size fits the board and puts the stage back under it, before the
+           page is next painted. (Between the two the stage's place keeps its word that it is a landscape: crankmagic-stage.js, unmount.) */
+        if (said() !== before) draw();
+        watch();
+      }
       shell(true);
       if (!socket && status !== "reconnecting") connect();
       prefer();
@@ -4830,7 +4868,7 @@ globalThis.CrankBoard = Object.seal({
      row is a quiet cue to scroll; it is only reserved when a whole row fits above it. */
   function fitCardRows(host) {
     fitCardMarks(host);
-    const free=el=>{for(const k of ['height','padding-top','box-sizing'])el.style.removeProperty(k);};
+    const free=el=>{for(const k of ['height','max-height','padding-top','box-sizing'])el.style.removeProperty(k);};
     for(const field of host.querySelectorAll('.cm-board-field'))free(field);
     for(const section of host.querySelectorAll('[data-card-section]:not(.cm-board-placed)')) {
       free(section);
@@ -4857,6 +4895,24 @@ globalThis.CrankBoard = Object.seal({
         if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingTop=`${4+air}px`;}   /* the whole box: the air, the rows, and the peek under them */
         viewport.style.height=`${inset+air+rows*(cellHeight+gap)+peek}px`;
       }
+    }
+    /* A BATTLEFIELD THAT SCROLLS SHOWS IT (ROB-700). Its height is what the divider leaves it, so whether a row was cut at its foot -- the only sign
+       that there are rows below -- was chance: three rows could fit to the pixel, or the foot fall in the gap between two groups, and nothing said
+       the fourth was there (a board 33px taller did exactly that at 1440x900). Where a battlefield has more than it shows and no card is cut at its
+       foot, it ends a little short of the last whole row's foot, by the peek a row of lands shows of the next: that row is the cue. Measured as the
+       battlefield rests, whatever it is scrolled to, so scrolling it changes nothing. */
+    for(const field of host.querySelectorAll('.cm-board-field')){
+      const room=field.clientHeight;if(!room || field.scrollHeight<=room+1)continue;
+      const rows=[];
+      for(const card of field.querySelectorAll('[data-card-section]:not(.cm-board-placed)>[data-card]')){
+        let y=0,el=card;while(el && el!==field){y+=el.offsetTop;el=el.offsetParent;}
+        if(el===field && card.offsetHeight)rows.push([y,y+card.offsetHeight]);
+      }
+      if(!rows.length || rows.some(([top,foot])=>top<room-6 && foot>room))continue;
+      const whole=rows.filter(([,foot])=>foot<=room);if(!whole.length)continue;
+      const [top,foot]=whole.reduce((a,b)=>b[1]>a[1]?b:a),peek=Math.max(10,Math.round((foot-top)*.16));
+      if(foot-peek-top<12)continue;
+      field.style.boxSizing='border-box';field.style.maxHeight=`${field.offsetHeight-(room-(foot-peek))}px`;   /* its height is the stylesheet's (auto, the divider's share): this is the most of it */
     }
     clearOfPlaced(host);
   }
@@ -5305,6 +5361,52 @@ globalThis.CrankBoard = Object.seal({
     const w = most ? most[0] : (r?.width || 0) / 2, h = most ? most[1] : (r?.height || 0) * .44;
     camera.pan = {x: Math.max(-w, Math.min(w, camera.pan.x + dx)), y: Math.max(-h, Math.min(h + (stageGeom?.reach || 0), camera.pan.y + dy))};
   }
+  /* THE WHEEL'S ZOOM GLIDES (ROB-700; Rob, 2026-12-25: "can we make the scroll when zooming in and out with the scroll wheel smooth scroll?"). A turn of the
+     wheel names the zoom to reach (`target`), and the board goes there over a few frames, quickly at first and slowing as it arrives (ZOOM_GLIDE_MS is the
+     time in which it covers about two thirds of what is left, counted in ratios so 50% to 100% takes as long as 100% to 200%). At every frame the place under
+     the pointer stays under it, as it did at every turn. The zoom it ends at is the one a turn gave before, to the last digit: the last frame sets it, or the timer below. With
+     Reduce motion on there is no glide: a turn lands at once, as it always did. Anything else that sets the zoom while it glides (Camera's slider, Reset, Max,
+     a look held with the right button) ends the glide where it is. While one is under way the board says so (`data-zoom-glide` on #cm-board), for a
+     suite to wait on.
+     IT ARRIVES ON TIME. A glide is over ZOOM_GLIDE_MOST ms after the wheel's last turn, however slowly the machine draws: a timer lands it on the zoom the
+     turn gave, frame or no frame. (A 3D board drawn without a graphics card takes a tenth of a second and more over a frame, far more on a busy machine,
+     and one long frame can come on any machine; left to its frames such a glide ran on for half a second and more, and whatever read the zoom soon after
+     the turn read a zoom still on its way.) A machine that draws no frame in that time shows the zoom land in one step, as it did before there was a
+     glide. */
+  const ZOOM_GLIDE_MS = 36, ZOOM_GLIDE_MOST = 200;
+  let zoomGlide = null, zoomFrame = 0, zoomTimer = null;
+  const glideEnd = () => {zoomGlide = null; cancelAnimationFrame(zoomFrame); zoomFrame = 0; clearTimeout(zoomTimer); delete document.getElementById("cm-board")?.dataset.zoomGlide;};
+  /* A glide no longer stands: something else set the zoom, or the board it was on has gone. */
+  const glideOver = (g, host) => g.at !== camera.zoom || !view || !host?.querySelector(".cm-stage-region") || !globalThis.CrankStage;
+  function zoomAt(host, next, x, y) {
+    const before = CrankStage.pick(x, y);
+    camera.zoom = next; fitStage(host);
+    const after = before && CrankStage.pick(x, y);
+    if (after) {panBy(before.world[0] - after.world[0], after.world[2] - before.world[2]); fitStage(host);}
+    const slider = host.querySelector('[data-stage-camera="zoom"]');
+    if (slider) {slider.value = Math.round(camera.zoom); slider.parentElement.querySelector("output").textContent = `${Math.round(camera.zoom)}%`;}
+  }
+  function zoomStep(now) {
+    const g = zoomGlide, host = document.getElementById("cm-board");
+    zoomFrame = 0;
+    if (!g) return;
+    if (glideOver(g, host)) {glideEnd(); return;}
+    /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in the same time. */
+    const dt = Math.max(0, now - g.last), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
+    g.last = now;
+    let z = camera.zoom * Math.pow(g.target / camera.zoom, k);
+    const there = Math.abs(Math.log(g.target / z)) < .002;
+    if (there) z = g.target;
+    zoomAt(host, z, g.x, g.y); g.at = camera.zoom;
+    if (there) glideEnd(); else zoomFrame = requestAnimationFrame(zoomStep);
+  }
+  /* The glide's time is up: it lands, whatever frames there were. */
+  function zoomLand() {
+    const g = zoomGlide, host = document.getElementById("cm-board");
+    if (!g) return;
+    if (!glideOver(g, host)) zoomAt(host, g.target, g.x, g.y);
+    glideEnd();
+  }
   /* The wheel zooms toward the place under the pointer, the Camera's Zoom slider following and the zoom kept on this
      device as the slider keeps it. Over a row of cards that scrolls the wheel scrolls it, as it did (R3); with ⌘ or Ctrl
      (a trackpad's pinch arrives as one) it zooms there too. ⌘/Ctrl + and − still size the cards. */
@@ -5314,15 +5416,18 @@ globalThis.CrankBoard = Object.seal({
     if (event.target.closest("[data-zone-scroll]") && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     const host = region.closest("#cm-board"), unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? region.clientHeight : 1;
-    const next = Math.max(zoomLeast(), Math.min(CAMERA_MAX, camera.zoom * Math.exp(-(event.deltaY || event.deltaX) * unit * .0015)));
-    if (next === camera.zoom) return;
-    const before = CrankStage.pick(event.clientX, event.clientY);
-    camera.zoom = next; fitStage(host);
-    const after = before && CrankStage.pick(event.clientX, event.clientY);
-    if (after) {panBy(before.world[0] - after.world[0], after.world[2] - before.world[2]); fitStage(host);}
-    const slider = host.querySelector('[data-stage-camera="zoom"]');
-    if (slider) {slider.value = Math.round(camera.zoom); slider.parentElement.querySelector("output").textContent = `${Math.round(camera.zoom)}%`;}
-    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */
+    /* A step is taken from where the zoom is going, not from where it has got to: a trackpad's many fine steps add up to one place to reach, and are not eased twice. */
+    const gliding = zoomGlide && zoomGlide.at === camera.zoom ? zoomGlide : null, from = gliding ? gliding.target : camera.zoom;
+    const next = Math.max(zoomLeast(), Math.min(CAMERA_MAX, from * Math.exp(-(event.deltaY || event.deltaX) * unit * .0015)));
+    if (next === from) return;
+    if (reduced()) {glideEnd(); zoomAt(host, next, event.clientX, event.clientY);}
+    else {
+      host.dataset.zoomGlide = "";
+      zoomGlide = {target: next, x: event.clientX, y: event.clientY, at: camera.zoom, last: gliding ? gliding.last : performance.now()};
+      if (!zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
+      clearTimeout(zoomTimer); zoomTimer = setTimeout(zoomLand, ZOOM_GLIDE_MOST);
+    }
+    clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(camera.zoom))), 250);   /* a maximized Focus's zoom is for now only; a glide is over by then (ZOOM_GLIDE_MOST), so this is the zoom the turn gave */
   }, {passive: false});
   /* THE PEEK (Rob, 2026-10-28, Focus's own of 3D's "right-click and hold to look down over a section"): holding the right button on a board moves the view over it,
      then zooms in; letting go returns the view to where it was. On two planes (across and up the table, then the zoom), the camera's tilt having no place on a flat table. */
@@ -5429,9 +5534,9 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     matRect = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
-    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
+    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* RESTORE DEFAULT SETTINGS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
@@ -5783,6 +5888,17 @@ globalThis.CrankBoard = Object.seal({
     const el = event.target.closest?.("#cm-board [data-stage-length]"); if (!el) return;
     if (stretch?.slider) stretch = null;
     reachSet = true; keep(REACH_KEY, camera.reach.toFixed(4)); fitStage(document.getElementById("cm-board"));
+  });
+  /* Playable area in Camera: the land follows the slider as it moves, and is kept when it is let go. */
+  document.addEventListener("input", (event) => {
+    const el = event.target.closest?.("#cm-board [data-stage-area]"); if (!el) return;
+    const [lo, , hi] = areaRange(); camera.area = Math.max(lo, Math.min(hi, Number(el.value) || 100));
+    el.setAttribute("aria-valuetext", `${Math.round(camera.area)}%`); el.parentElement.querySelector("output").textContent = `${Math.round(camera.area)}%`;
+    fitStage(document.getElementById("cm-board"));
+  });
+  document.addEventListener("change", (event) => {
+    const el = event.target.closest?.("#cm-board [data-stage-area]"); if (!el) return;
+    keep(AREA_KEY, String(Math.round(camera.area))); fitStage(document.getElementById("cm-board"));
   });
   actions["board-pane"] = () => {paneShut = !paneShut; draw();};
   /* The button a menu was opened from, for Escape to give the focus back to. */

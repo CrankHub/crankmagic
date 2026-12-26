@@ -28,38 +28,95 @@
      2026-12-22: "an enjoyable, open play surface screenwide"). `land` lays the same plane out for a landscape, and
      without it every number below is what it always was (tests/board-landscape.mjs holds that, field by field):
        - the picture sits higher: the plane's resting center at `screenY` of the height, not 43%, so the other players'
-         boards are at the top. Their far edge is never above `top` px down the stage: the action pop-up lies over the
-         top of it (12 down; 60 tall, 80 where it has a second line, as "Yield this turn" has), and a board behind it
-         had cards nobody could see or press (ROB-682: with the landscape the default, tests/a11y-board.mjs and
-         tests/table-board.mjs found them). So in every window short of some 2,000px tall the boards begin under
-         the pop-up, as a table's do, and the stream runs between a fifth and a third of the way down. Worked out for the resting camera at this tilt alone, as `reachMost`
-         is: a zoom or a pan never moves it;
+         boards are at the top. Their far edge is never above `top` px down the stage. That was 96 while the action
+         pop-up lay over the top of the stage (12 down; 60 tall, 80 where it has a second line, as "Yield this turn"
+         has): a board behind it had cards nobody could see or press (ROB-682). Since ROB-700 the pop-up of a
+         landscape lies over the stream (`land.streamScreen`; Rob, 2026-12-26: "Move the button over the river"), where
+         no board is, and `top` is the 24 px a board keeps from the stage's edge: the other players' boards rise to
+         the top of the stage and the wood behind them stands that much farther back. Worked out for the resting
+         camera at this tilt alone, as `reachMost` is: a zoom or a pan never moves it;
        - the other players' boards take `rear` of the resting length, not 24%;
        - a stream runs between their boards and yours: `stream` px more between them, the water `streamWidth` wide down
          the middle of that gap (`land.streamY`, plane pixels);
        - the longest your side runs is also the length at which its near corners are `side` px inside the stage's sides:
          a low camera widens the near edge, and the bottom of the screen alone would let it past them. */
-  const LAND=Object.freeze({screenY:.355,rear:.19,stream:90,streamWidth:54,top:96,side:12,edge:22,foot:18});
+  const LAND=Object.freeze({screenY:.355,rear:.266,back:.076,stream:90,streamWidth:54,top:24,side:12,edge:22,foot:18});
+  /* THE OTHER PLAYERS' BOARDS, TALLER, AND THE PLAYABLE AREA (ROB-700; Rob, 2026-12-25: "The opponent's boards should be
+     about 40% increased height, pushing the trees at the top back. And we should add a slider in camera. For playable
+     area. And when that is at max, the trees are 1/3 the width on each side and height above and below the playable
+     area as it currently is").
+       - `rear` was .19 of the resting length and is 1.4 times that. The boards grow away from you, not toward you: the
+         plane runs `back` of the resting length farther at its far end, its center with it, so the stream and your
+         board are drawn where they were and the trees past the far edge stand that much farther back. (Where the
+         far edge is already at `top` -- a camera lower than some 45 degrees -- there is no farther back on the
+         screen, and the picture comes down by the difference.)
+       - `area` is the playable area, a percent of today's: AREA is the least, today's and the most.
+         BELOW 100 the boards are that much narrower across, yours and the row of the others, in the middle of the
+         plane; the land's trees stand in to their sides (crankmagic-stage-land.js lays them from the boards). Nothing
+         else moves: the camera, the stream and the lengths are today's.
+         ABOVE 100 the land around the boards gives way on all four sides at once. At 100 the resting camera leaves
+         four margins: above the other players' far edge (T), under your board's near edge at its longest (B), and
+         beside the boards at those two edges (far and near). Each is multiplied by one number, 1 at 100 and AREA_TREES
+         at the most, and the camera that draws the boards with exactly those margins is worked out: it stands farther
+         off with a longer lens (the far end of a tilted board is narrower on the screen, and the only way to widen it
+         without the near end leaving the screen is to flatten the view), and the plane is longer at both ends. One
+         such camera exists for each way of setting the plane's center between the two edges; the one kept has the
+         center where it was, as a share of the way, so the boards are seen from the angle they were.
+         Two margins have floors: the far edge never rises above `top`, and your near
+         edge stops REACH_PAD + `foot` above the bottom of the stage, as it does today at its longest under a high camera.
+         The plane is not turned on a landscape (`rotation` is 0 there); were it, the area would be today's. */
+  const AREA=Object.freeze([70,100,130]), AREA_TREES=1/3;
+  /* THE OTHER PLAYERS' ROWS CLEAR THEIR NAME PLATE (ROB-700). A board of theirs is its rows and, under them, its name
+     plate. Its cards were sized from the board's height as if the plate were 28 px; it is 49, so the last row and the
+     piles' counts ran under the plate (at every window size before the boards were made taller, and in a window 720
+     high after). On a landscape the host says what the plate and the gap over it take (`rearLabel`), and a card is no
+     wider than lets every row stand over the plate: the rows are REAR_ROWS[0] px and REAR_ROWS[1] card widths high
+     (two rows of permanents, the line between, the lands with a turned stack, the piles with their counts; measured
+     at 27, 35 and 44 px cards: 137, 161 and 187). Where the smallest card a board may draw still does not fit, the
+     host asks for a taller board (`rearMin`), as it always has for one row. */
+  const REAR_ROWS=Object.freeze([58,2.95]);
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
-  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null} = {}) {
+  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, area = 100} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
-    const base=h*.88, sx=.902*clamp(zoom,60,200)/100, sy=sx*Math.cos(angle);
-    const cx=w/2, cy=base/2, distance=Math.max(w,h)*2.5, focal=sx*distance;
+    const sin=Math.sin(angle), cos=Math.cos(angle);
+    /* `span` is the height the shares are of; `base` the plane's resting length: on a landscape `back` more, at its far end. */
+    const span=h*.88, base=span*(1+(land?LAND.back:0)), cx=w/2, d0=Math.max(w,h)*2.5, cy0=span/2+base-span;
+    const play=land&&Math.abs(q)<1e-9?clamp(Number(area)||100,AREA[0],AREA[2]):100;
+    /* The resting camera: the scale at the plane's center, how far off it stands, the center's place on the plane and on the screen. */
+    let rs=.902, distance=d0, cy=cy0;
     /* The far boards' far edge (plane y 18) under the resting camera is at screenY less `farUp`. */
-    const farZ=c*(cy-18), farUp=.902*distance*farZ*Math.cos(angle)/(distance+farZ*Math.sin(angle));
-    const screenY=land?Math.max(h*LAND.screenY,LAND.top+farUp):h*.43;
+    const farZ=c*(cy-18), farUp=rs*distance*farZ*cos/(distance+farZ*sin);
+    const top=LAND.top;
+    let screenY=land?Math.max(h*LAND.screenY,top+farUp):h*.43;
     /* The resting camera's ray through the bottom of the screen less the pad, down the middle of the view, meets the
        table's plane at world depth Z: the farthest the near edge may come toward the viewer. */
-    const rest=Math.PI/2-angle, b0=(h-REACH_PAD-screenY)/(.902*distance), ry=-Math.sin(rest)-b0*Math.cos(rest), rz=Math.cos(rest)-b0*Math.sin(rest);
-    const edgeZ=ry<0?-distance*Math.sin(angle)+(distance*Math.cos(angle)/-ry)*rz:-Infinity;
+    const rest=Math.PI/2-angle, b0=(h-REACH_PAD-screenY)/(rs*distance), ry=-Math.sin(rest)-b0*Math.cos(rest), rz=Math.cos(rest)-b0*Math.sin(rest);
+    const edgeZ=ry<0?-distance*sin+(distance*cos/-ry)*rz:-Infinity;
     /* On a landscape: the depth at which the resting camera draws your board's near corners `side` px inside the stage. */
-    const sideZ=land&&Math.sin(angle)>1e-6?(.902*distance*(cx-LAND.edge)/Math.max(1,cx-LAND.side)-distance)/Math.sin(angle):-Infinity;
+    const sideZ=land&&sin>1e-6?(rs*distance*(cx-LAND.edge)/Math.max(1,cx-LAND.side)-distance)/sin:-Infinity;
     const reachSide=land?c*-sideZ+cy-base+LAND.foot:Infinity;
-    const reachMost=Math.max(0,Math.min(base,c*-edgeZ+cy-base,reachSide)), reachPx=Math.min(reachMost,clamp(reach,0,1)*base);
+    let reachMost=Math.max(0,Math.min(span,c*-edgeZ+cy-base,reachSide));
+    if(play>100){
+      /* The four margins at 100, measured down the middle of the view and at the boards' own edges (`edge` in from the plane's). */
+      const mu=1-(1-AREA_TREES)*(play-100)/(AREA[2]-100), Zt=cy-18, Zb=cy-(base+reachMost-LAND.foot);
+      const yAt=Z=>screenY-rs*d0*Z*cos/(d0+Z*sin), half=Z=>rs*d0*(cx-LAND.edge)/(d0+Z*sin);
+      const T0=yAt(Zt), B0=h-yAt(Zb), Sf=cx-half(Zt), Sn=cx-half(Zb), H0=h-B0-T0;
+      if(H0>1&&Zt-Zb>1&&Sn>0&&Sf>=Sn&&cos>1e-6){
+        const T=Math.max(Math.min(T0,top),mu*T0), B=Math.max(Math.min(B0,REACH_PAD+LAND.foot),mu*B0), H=h-B-T;
+        const near=cx-mu*Sn, rho=(cx-mu*Sf)/near, kappa=near/(cx-LAND.edge), phi=-Zb/(Zt-Zb);
+        distance=d0*(H/H0)/mu;
+        rs=kappa/(1+phi*(1/rho-1));
+        const rows=rs*H/(kappa*kappa*rho*cos), zt=(1-phi)*rows;
+        cy=18+zt; screenY=T+rs*distance*zt*cos/(distance+zt*sin);
+        reachMost=Math.max(0,18+rows+LAND.foot-base);
+      }
+    }
+    const sx=rs*clamp(zoom,60,200)/100, sy=sx*cos, focal=sx*distance;
+    const reachPx=Math.min(reachMost,clamp(reach,0,1)*Math.max(span,reachMost));
     const planeHeight=base+reachPx;
-    const at={x:clamp(pan?.x,-cx,cx),y:clamp(pan?.y,-cy,cy+reachPx)}, L=look||{};
+    const at={x:clamp(pan?.x,-cx,cx),y:clamp(pan?.y,-cy,base-cy+reachPx)}, L=look||{};
     const eye=[at.x+(L.x||0),distance*Math.cos(angle)+(L.y||0),-at.y-distance*Math.sin(angle)+(L.z||0)];
     const turn=L.yaw||0, pitch=Math.PI/2-angle+(L.pitch||0), ct=Math.cos(turn), st=Math.sin(turn), cp=Math.cos(pitch), sp=Math.sin(pitch);
     const right=[ct,0,-st], up=[st*sp,cp,ct*sp], ahead=[st*cp,-sp,ct*cp];
@@ -84,9 +141,30 @@
     }
     const quad=[...project(0,0),...project(w,0),...project(w,planeHeight),...project(0,planeHeight)], [ox,oy]=quad;
     const share=land?LAND.rear:.24,stream=land?LAND.stream:0;
-    const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,rearH=Math.min(Math.max(base*share,Number(rearMin)||0),Math.max(base*share,planeHeight-90-stream)),rearW=(w-margin*2-gap*(count-1))/count;
-    const rear=Array.from({length:seats},(_,i)=>surface({x:margin+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
-    const frontY=rearY+rearH+22+stream,front=surface({x:margin,y:frontY,width:w-margin*2,height:planeHeight-frontY-18});
+    /* Under 100 the boards are narrower by `inset` a side, in the middle of the plane. */
+    const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,inset=play<100?(1-play/100)*(cx-margin):0;
+    const rearH=Math.min(Math.max(span*share,Number(rearMin)||0),Math.max(span*share,planeHeight-90-stream));
+    /* WHAT LIES OVER THE TOP CORNERS IS OVER NO BOARD (ROB-700). The turn box and the Actions drawer's tab lie at the
+       top left of the stage (carried in over it by the drawer when it is open), the Stack drawer's tab at the top
+       right, and the other players' boards now rise to the top. `land.clear` is how far in from the stage's left they
+       reach and their bottom, `land.clearRight` the same from its right: the row of the boards begins and ends far
+       enough in that the resting camera draws its outer edges inside those lower corners. That corner is the one
+       that counts: a board's edge leans outward toward the viewer. A box that ends above the boards' far edge moves
+       nothing; at most 35% of the plane's width is given up at either side. */
+    let rearX=margin+inset,rearEnd=w-margin-inset;
+    const K=land&&land.clear,KR=land&&land.clearRight;
+    if((K||KR)&&Math.abs(q)<1e-9&&cos>1e-6){
+      const depth=y=>{const u=screenY-y,den=rs*distance*cos-u*sin;return den>1e-6?distance*u/den:Infinity;};
+      const zFar=cy-rearY,zNear=cy-rearY-rearH;
+      /* the plane's x that the resting camera draws at stage x, at the depth of a box's bottom (no nearer than the row's near edge) */
+      const planeX=(x,y)=>{const z=depth(Number(y)||0);return z<zFar?cx+(x-cx)*(distance+Math.max(zNear,z)*sin)/(rs*distance):null;};
+      const left=K?planeX(Number(K.x)||0,K.y):null,right=KR?planeX(w-(Number(KR.x)||0),KR.y):null;
+      if(left!==null)rearX=clamp(left,rearX,w*.35);
+      if(right!==null)rearEnd=clamp(right,w*.65,rearEnd);
+    }
+    const rearW=(rearEnd-rearX-gap*(count-1))/count;
+    const rear=Array.from({length:seats},(_,i)=>surface({x:rearX+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
+    const frontY=rearY+rearH+22+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});
     const streamY=rearY+rearH+11+stream/2;
     /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
        the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
@@ -94,12 +172,21 @@
        drawn. `haze` is where the far land is lost on the screen, down the middle of the view: the y at which the haze is
        whole and the y at which it begins, as the engine's fog is over the distance from the eye (1.62 and 1.09 times
        the resting distance). A camera high over the land has both above the top of the screen. */
-    const P=land&&land.still||null,k=P?w/P.across:0;
-    const hazeAt=m=>{const H=eye[1],D=distance*m;if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
-    return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,focal,screenY,pan:at,
+    /* A still is as wide as the boards are: under 100 it is that much smaller, about the middle, and its trees stand in. */
+    const P=land&&land.still||null,k=P?(w-inset*2)/P.across:0;
+    /* THE HAZE STAYS ON THE LAND. It begins and is whole at two distances from the eye, LAND_HAZE times the resting
+       distance at 100. A camera that stands farther off would take both with it, off past the land's far end, and the
+       end would show as a line: so the two places on the ground, down the middle, are kept, and the distances are the
+       eye's to them. At 100 and under these are the two they always were. */
+    const fogAt=m=>{const Z=d0*(Math.sqrt(sin*sin+m*m-1)-sin)+cy-cy0;return Math.sqrt(distance*distance+Z*Z+2*distance*Z*sin);};
+    const fog=land?[fogAt(LAND_HAZE[0]),fogAt(LAND_HAZE[1])]:null;
+    /* Where the resting camera draws the middle of the stream, down the middle of the view: a zoom or a pan never moves it. */
+    const streamZ=cy-streamY, streamScreen=screenY-rs*distance*streamZ*cos/(distance+streamZ*sin);
+    const hazeAt=D=>{const H=eye[1];if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
+    return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,dolly:distance/d0,focal,screenY,pan:at,
       camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,quad,rear,front,
-      ...(land?{land:{streamY,streamWidth:LAND.streamWidth,
-        ...(P?{still:surface({x:P.x*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(LAND_HAZE[1]),hazeAt(LAND_HAZE[0])]}:null)}}:null)};
+      ...(land?{land:{streamY,streamWidth:LAND.streamWidth,streamScreen,area:play,fog,
+        ...(P?{still:surface({x:inset+P.x*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(fog[1]),hazeAt(fog[0])]}:null)}}:null)};
   }
   /* THE FLAT TABLE (Rob, 2026-10-28: Focus is the 3D view's HUD and functions without the canvas; the Table view, a grid of every seat's board, went with
      ROB-673). It lays its boards on a plane at no tilt and sets them as the 3D view's are -- one matrix each -- so the same zoom (the wheel, Camera's slider) and
@@ -255,7 +342,7 @@
   /** That landscape's still where this device draws it as one, or null: the engine draws it, or it is a room. */
   const stillOf=opts=>{const b=landOf(opts);return b&&landDraw(b)==='still'?LAND_STILLS[b.land]:null;};
   /** The stage's geometry as it is drawn: its options, and its landscape's layout where it has one. */
-  const geo=(s,more)=>{const pic=stillOf(s.opts);return geometry(s.box.width,s.box.height,{...s.opts,...more,land:pic?{still:pic.plane}:!!landOf(s.opts)});};
+  const geo=(s,more)=>{const pic=stillOf(s.opts);return geometry(s.box.width,s.box.height,{...s.opts,...more,land:pic?{still:pic.plane,clear:s.opts.landClear,clearRight:s.opts.landClearRight}:landOf(s.opts)?{clear:s.opts.landClear,clearRight:s.opts.landClearRight}:false});};
   function resolution(){let v=null;try{v=localStorage.getItem(RES_KEY);}catch{/* no storage: the default */}return v===null||!Number.isFinite(Number(v))?resDefault():resStep(v);}
   let previewRes=null;
   const resNow=()=>previewRes??resolution();
@@ -292,7 +379,7 @@
   let landLibrary=null;
   /* A landscape's builder is fetched when one is first drawn: a device that keeps to rooms never loads it. */
   function loadLand() {
-    if (!landLibrary) landLibrary=script('crankmagic-stage-land.js?v=3',()=>root.CrankLand).catch(error=>{landLibrary=null;throw error;});
+    if (!landLibrary) landLibrary=script('crankmagic-stage-land.js?v=4',()=>root.CrankLand).catch(error=>{landLibrary=null;throw error;});
     return landLibrary;
   }
   /* THE BACKDROP'S RESOLUTION (Rob, 2026-10-26: "Maintain resolution in line with settings selection with 2k at max
@@ -458,7 +545,8 @@
     root.CrankTables?.hold?.();
     const g=geo(s,{look:s.pose,seats:Math.max(0,(s.opts.mats||[]).length-1)});
     s.view=g;
-    for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,(g.rear[i].height-28)/4.8)}px`);}
+    const plate=landOf(s.opts)?Number(s.opts.rearLabel)||0:0;
+    for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,Math.min((g.rear[i].height-28)/4.8,plate?(g.rear[i].height-plate-REAR_ROWS[0])/REAR_ROWS[1]:Infinity))}px`);}
     position(s.host.querySelector('.cm-stage-front'),g.front);
     s.host.style.setProperty('--stage-card',`${Math.floor(clamp((g.front.height-64)/5.5,24,112)*1.3*(1+.8*(clamp(s.opts.cards??100,70,200)-100)/100))}px`);
     seat(s);
@@ -532,7 +620,12 @@
     // The geometry's own camera in Babylon's units: its eye, and its turn and pitch as Babylon's yaw and pitch, no roll.
     const {eye,yaw,pitch}=g.camera;
     s.camera.position.set(eye[0]/unit,eye[1]/unit,eye[2]/unit);s.camera.rotation.set(pitch,yaw,0);
-    const projection=B.Matrix.PerspectiveFovLH(2*Math.atan(g.height/(2*g.focal)),g.width/g.height,.1,200);
+    /* The nearest and farthest the camera draws, as far off as it stands: a playable area over 100 moves it back (`dolly`, 1 otherwise). */
+    /* The nearest and farthest the engine draws go out with the camera (`dolly`, 1 at rest). Over a landscape the
+       nearest is 2 units, not a tenth of one: the eye is never that near anything on the land, and the water lies a
+       hundredth of a unit over the ground, which a camera three times as far off could not tell apart from it with
+       the nearer plane (ROB-700: dark bars across the stream at the largest playable area). */
+    const projection=B.Matrix.PerspectiveFovLH(2*Math.atan(g.height/(2*g.focal)),g.width/g.height,(g.land?2:.1)*g.dolly,200*g.dolly);
     // The plane's resting center at the geometry's screenY: 43% of the height for a table, above the hand; higher on a landscape.
     projection.m[9]=land?2*(.5-g.screenY/g.height):.14;
     s.camera.freezeProjectionMatrix(projection);
@@ -559,7 +652,7 @@
       return;
     }
     const rect=r=>[r.x,r.y,r.width,r.height].map(Math.round);
-    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:g.cy,streamY:g.land.streamY,streamWidth:g.land.streamWidth,rear:g.rear.map(rect),front:rect(g.front),quality:q};
+    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:Math.round(g.cy*100)/100,streamY:g.land.streamY,streamWidth:g.land.streamWidth,rear:g.rear.map(rect),front:rect(g.front),fog:g.land.fog.map(Math.round),quality:q};
     const key=s.landWant=JSON.stringify(spec);
     if(!s.land||(s.landKey!==key&&s.landRested&&!s.opts.live)){
       const at=landClock(s);
@@ -784,6 +877,9 @@
       /* A landscape is its own backdrop: no video plays, whatever room was drawn before it. */
       backdrop:drawn?{id:drawn.id,lines:null,src:null}:{id:s.backdrop??null,lines:s.environment?.dataset.lines?Number(s.environment.dataset.lines):null,src:s.video?.getAttribute('src')??null},
       land,
+      /* Where the stage has put the boards (ROB-700): the playable area asked for (null in a room), the stream's line down the screen, how far back the camera
+         stands, and each board's place on the plane and its four corners on the page. */
+      place:{area:g.land?g.land.area??null:null,streamScreen:g.land?g.land.streamScreen??null:null,dolly:g.dolly,front:{x:g.front.x,width:g.front.width,quad:g.front.quad},rear:g.rear.map(r=>({x:r.x,width:r.width,height:r.height,quad:r.quad}))},
       /* A still: its picture, whether it has arrived, the rectangle's corners as the page's geometry puts them and the matrix the picture is shown with, and the haze's two lines. */
       still:g.land?.still&&s.still?.isConnected?{id:drawn?.id??null,src:s.still.getAttribute('src'),size:[s.still.width,s.still.height],loaded:s.still.complete&&s.still.naturalWidth>0,rect:{x:g.land.still.x,y:g.land.still.y,width:g.land.still.width,height:g.land.still.height},
         quad:g.land.still.quad,shown:Array.from(new DOMMatrix(getComputedStyle(s.still).transform).toFloat64Array()),haze:{lines:g.land.haze,hidden:s.haze.hidden},grass:s.host.style.getPropertyValue('--land-grass')}:null,
@@ -798,11 +894,14 @@
     s.unhear?.();s.video?.pause();s.environment?.remove();if(s.visibility)document.removeEventListener('visibilitychange',s.visibility);
     if(s.landVisibility)document.removeEventListener('visibilitychange',s.landVisibility);
     clearTimeout(s.landLater);if(s.looping){s.engine?.stopRenderLoop(s.frame);s.looping=false;}try{s.land?.dispose();}catch{/* gone with its scene */}s.land=null;
-    delete s.host.dataset.land;s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
+    /* The host keeps its word that it is a landscape (data-land) until a stage is next mounted on it (environment): the boards on it stay laid out for the
+       landscape meanwhile, and the page styles them by that word (no mats, the action pop-up over the stream). Taken off here, a board between two stages
+       (the page under it rendered again, ROB-700) stood laid out for a landscape and styled for a room, its pop-up over the other players' boards. */
+    s.ground?.remove();delete s.host.dataset.landStill;s.host.style.removeProperty('--land-grass');
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
