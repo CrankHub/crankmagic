@@ -655,10 +655,10 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
           if (U >= 1 && net <= 0) aim = {on: aim.on, value: aim.press, press: aim.press};
         }
       }
-      const key = W.aimed * aim.value + U * W.urgency * gain - (L ? spentOn(view, a) : 0), prev = bySpell.get(a.objectId);
+      const key = W.aimed * aim.value + U * W.urgency * gain - (L ? spentOn(view, a) : 0) - (a.price ?? 0), prev = bySpell.get(a.objectId);
       /* ITS OWN CHAIN (chains.mjs): a cast that is an engine link is worth more than the mana it spends. */
       const chain = (without.has("chains") ? 0 : chainBonus({setting, flags: known(a.label)?.flags, boardLinks, deckLinks}))
-        + (behind && isWipe(a.label) ? P.wipe * D.wipeBehind * (0.5 + 0.5 * behind) : 0);
+        + (behind && isWipe(a.label) ? P.wipe * D.wipeBehind * (0.5 + 0.5 * behind) : 0) - (a.price ?? 0);
       if (!prev || key > prev.key) bySpell.set(a.objectId, {a, aim, cost, gain, key, chain});
     }
     const spells = [...bySpell.values()].sort((x, y) => y.cost - x.cost || x.a.objectId - y.a.objectId).slice(0, 12);
@@ -667,7 +667,8 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       if (declined.size && !scores && actions.filter((a) => a.kind === "cast").every((a) => declined.has(a.objectId))) return {declined: true};
       return null;
     }
-    const sources = new Set(actions.filter((a) => a.kind === "activate-mana" && !a.costChoice).map((a) => a.objectId)).size;
+    /* With the filters a cast paid for by hand goes through (`taps`, rules/hand-taps.mjs): each is one more mana, and on offer only once paid. */
+    const sources = new Set([...actions.filter((a) => a.kind === "activate-mana" && !a.costChoice).map((a) => a.objectId), ...actions.flatMap((a) => a.taps ?? [])]).size;
     /* HARD LEAVES MANA UP for an instant answer, on its own turn, when the table holds a seed worth answering. */
     const holds = L ? L.hold === "worry" || (L.hold === "leader" && leaderOf(threats) !== null) : U >= 1;
     const worry = holds && !without.has("hold") && view.turnPlayerId === seat && MAIN.includes(view.phase) && view.turn > view.players.length * 2
@@ -1142,7 +1143,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       /* ON THE LADDER, anything but its own main phase with the stack empty is a moment to answer in or to pass; and in that phase only the
          casts whose window it is, that do something, are plans (windows.mjs). */
       if (L && !(inOwnMain(view, seat) && view.stackSize === 0)) return respond(view, offered);
-      const done = L && L.oneSpell > 0 && battlefield(view).some((c) => c.controller === seat && isLand(c) && c.tapped) && chance(seed, seat, view.turn, "one-spell") < L.oneSpell;
+      /* Mana floating is a spell it is paying for by hand (rules/hand-taps.mjs), not one it has cast: it goes on. */
+      const paying = (view.pilotRules ?? 0) >= 3 && (me(view).mana ?? []).some((m) => m.amount > 0);
+      const done = L && L.oneSpell > 0 && !paying && battlefield(view).some((c) => c.controller === seat && isLand(c) && c.tapped) && chance(seed, seat, view.turn, "one-spell") < L.oneSpell;
       const allowed = L ? sensible(view, done ? offered.filter((a) => a.kind !== "cast" || a.from === "command") : offered) : offered;
       const actions = withoutKept(view, allowed);
       /* A land, and a planeswalker's ability, first, as L0 plays them; then the spells it plans; the rest is L0's. */

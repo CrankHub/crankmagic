@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 794 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 795 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1172,6 +1172,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-seat-counters` — `tests/engine-seat-counters.mjs` (AI seats counter spells: what a spell on the stack is worth stopping, Easy never, Normal what wins or wipes, Hard about two worthy spells in three; the mana kept up for one)
 - `engine-assigned-damage` — `tests/engine-assigned-damage.mjs` (AI seats read the damage a creature will assign and whether it can attack: a wall that assigns its toughness is blocked, attacked with, kept home from and counted as a threat; an older match reads as it did)
 - `engine-menace-blocks` — `tests/engine-menace-blocks.mjs` (AI seats put two blockers on a creature with menace: always when it would kill them, otherwise when it is worth it; two held home for one; an older match blocks as it did)
+- `engine-hand-taps` — `tests/engine-hand-taps.mjs` (AI seats tap by hand what a cast does not tap for itself: mana for one creature type, a color that costs a life, filters and Signets; the type and color a permanent names; a whole game where the commander is cast only so)
 - `engine-commander-rules` — `tests/engine-commander-rules.mjs` (an AI seat casts its commander when it can pay for it, and gives it up last to any cost, sacrifice or keep-one choice)
 - `engine-ladder` — `tests/engine-ladder.mjs` (what Easy, Normal and Hard do differently, counted: the kill taken, the leader attacked, one spell a turn; how the counts are kept and judged against Rob's bands; a whole game a level with no spell wasted)
 - `room-behavior-record` — `tests/room-behavior-record.mjs` (the game record's block for each AI seat: hand and unspent mana at each turn's end, cards held, counterspell chances and uses, blockers able and declared; the same after the room is reopened; never in a shared table's seat record)
