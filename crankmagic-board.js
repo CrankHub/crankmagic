@@ -5329,11 +5329,13 @@ globalThis.CrankBoard = Object.seal({
      card forgets every Play key this device keeps and empties the Play preferences, then calls this so a board already open
      takes the defaults without a reload: what the board holds in memory (the view, the camera, the Focus mat's size and
      side, the appearance, the left drawer, the life list, the sound) goes back to the code's own defaults, the room is told
-     the turn's stops again, and the camera reset above redraws. Cards moved by hand in a game are that game's, not settings. */
+     the turn's stops again, and the camera reset above redraws. Cards moved by hand in a game go back to where the board
+     lays them (Rob, ROB-699: "To both"), so what the board holds of them is let go too. */
   C.playDefaultsLive = () => {
     setMatMax(false);
     mode = "full"; if (view) focus = view.seat;
     appearance.background = ""; appearance.table = "";
+    cardRows.clear(); cardSpots.clear();
     stageRail = railAtFirst(); lifeShut = false; matPreview = null; historyTextPreview = null; historyTextOpen = false;
     if (audio && globalThis.CrankAudio?.DEFAULTS) {const d = CrankAudio.DEFAULTS; audio.setBusVolume("sfx", d.sfx); audio.setBusVolume("bgm", d.bgm); audio.setMuted(d.muted);}
     C.setCardScale?.(C.cardScale(), {save: false});
