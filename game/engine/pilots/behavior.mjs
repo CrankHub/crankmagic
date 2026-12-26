@@ -14,6 +14,7 @@ import {counterChances, WORTHY, aimedAtEntry} from "./counters.mjs";
 import {engineRead, leaderOf} from "./pressure.mjs";
 import {threatTable} from "./threat.mjs";
 import {withinBudget} from "./house-pilot.mjs";
+import {dealt} from "./combat-read.mjs";
 
 const isCreature = (card) => (card?.types ?? []).includes("Creature");
 const isLand = (card) => (card?.types ?? []).includes("Land");
@@ -66,10 +67,10 @@ export function noticed(view, seat, {actions = null, action = null, choice = nul
     const reach = new Set(options.map((o) => o.defenderId));
     if (leader !== null && picked.length && reach.has(leader)) out.push({note: "leader", sent: picked.length, at: picked.filter((o) => o.defenderId === leader).length, foes: reach.size});
     /* No more attackers than it can pay for (an attack tax): the strongest first, as a plan keeps them. */
-    const paid = (list) => (choice.budget === undefined ? list : list.slice().sort((a, b) => (where.get(b.cardId)?.power ?? 0) - (where.get(a.cardId)?.power ?? 0)).reduce((kept, o) => (withinBudget(choice, [...kept, o].map((x) => x.index ?? options.indexOf(x))) ? [...kept, o] : kept), []));
+    const paid = (list) => (choice.budget === undefined ? list : list.slice().sort((a, b) => dealt(where.get(b.cardId)) - dealt(where.get(a.cardId))).reduce((kept, o) => (withinBudget(choice, [...kept, o].map((x) => x.index ?? options.indexOf(x))) ? [...kept, o] : kept), []));
     const kills = (all, foe) => {
       const list = paid(all.filter((o) => o.defenderId === foe.playerId && o.planeswalkerId === undefined));
-      const going = [...new Set(list.map((o) => o.cardId))].map((c) => where.get(c)).filter((c) => c && (c.power ?? 0) > 0);
+      const going = [...new Set(list.map((o) => o.cardId))].map((c) => where.get(c)).filter((c) => c && dealt(c) > 0);
       return going.length > 0 && defend({attackers: going, blockers: boardOf(view).filter((c) => c.controller === foe.playerId && isCreature(c) && !c.tapped), life: foe.life, worth}).through >= foe.life;
     };
     const foes = view.players.filter((p) => p.playerId !== seat && p.health?.status === "active"), could = foes.filter((f) => kills(options, f));
