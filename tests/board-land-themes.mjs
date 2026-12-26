@@ -7,8 +7,9 @@
    and the updated Island", so Golden Fields is not a landscape here.
    crankmagic-stage-land.js (THEMES), crankmagic-stage.js (LANDS, LAND_STILLS), crankmagic-stage.css (each land's haze).
 
-     1. The catalog: Goblin Stronghold and Island are landscapes after the rooms, with ids and names of
-        their own (none is a room's), the Tilt slider meaning the same camera on each as on Meadow.
+     1. The catalog: Goblin Stronghold and Island are landscapes after Meadow, with ids and names of their own (none is
+        the id or name of the room it is inspired by, which ROB-705 removed), the Tilt slider meaning the same camera on
+        each as on Meadow.
      2. Each has its still: the stage's catalog names a WebP of its own under assets/land/, the file is in the
         repository and held to its bytes by tests/asset-versions.mjs, over the same rectangle as Meadow's, and it is not
         Meadow's picture (its flat edge color is its own). Each has a haze of its own in the stylesheet.
@@ -35,26 +36,26 @@ let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 
-/* The two new lands: the background's id, the land the builder draws, and the room each is inspired by. */
+/* The two new lands: the background's id, the land the builder draws, and the room each is inspired by (its id and name; removed, ROB-705). */
 const LANDS = [
-  {id: "goblin-stronghold-land", land: "goblin-stronghold", room: "goblin-stronghold"},
-  {id: "island-land", land: "island", room: "island"}];
+  {id: "goblin-stronghold-land", land: "goblin-stronghold", room: "goblin-stronghold", roomName: "Goblin Stronghold"},
+  {id: "island-land", land: "island", room: "island", roomName: "Island"}];
 
 /* ------------------------------------------------------------------ 1 to 3: without a browser */
 const sandbox = {performance, setTimeout, clearTimeout}; sandbox.globalThis = sandbox; vm.createContext(sandbox);
 vm.runInContext(readFileSync(path.join(ROOT, "crankmagic-stage.js"), "utf8"), sandbox);
 vm.runInContext(readFileSync(path.join(ROOT, "crankmagic-stage-land.js"), "utf8"), sandbox);
 const Stage = sandbox.CrankStage, Land = sandbox.CrankLand;
-const catalog = Stage.appearances.backgrounds, lastRoom = catalog.findLastIndex((x) => x.video);
+const catalog = Stage.appearances.backgrounds;
 const stills = readCatalog(path.join(ROOT, "crankmagic-stage.js")), meadowStill = stills.find((x) => x.id === "meadow");
 const recorded = JSON.stringify(JSON.parse(readFileSync(path.join(ROOT, "tests/fixtures/asset-versions.json"), "utf8")));
 const css = readFileSync(path.join(ROOT, "crankmagic-stage.css"), "utf8");
 eq([...Land.lands].sort(), ["goblin-stronghold", "island", "meadow"], "the builder draws three lands: Meadow and the two new ones");
-for (const {id, land, room} of LANDS) {
-  const entry = catalog.find((x) => x.id === id), theRoom = catalog.find((x) => x.id === room);
+for (const {id, land, room, roomName} of LANDS) {
+  const entry = catalog.find((x) => x.id === id);
   ok(entry && entry.land === land && !entry.video && !entry.poster, `${id} is in the catalog as a landscape drawing "${land}"`);
-  ok(catalog.indexOf(entry) > lastRoom, `${id} comes after every room`);
-  ok(theRoom && theRoom.video && theRoom.id !== entry.id && theRoom.name !== entry.name, `${id} has an id and a name of its own beside the ${theRoom?.name} room ("${entry.name}")`);
+  ok(catalog.indexOf(entry) > catalog.findIndex((x) => x.id === "meadow"), `${id} comes after Meadow`);
+  ok(room !== entry.id && roomName !== entry.name && !catalog.some((x) => x.id === room), `${id} has an id and a name of its own, not the ${roomName} room's, which is gone ("${entry.name}")`);
   eq(Stage.backgroundOf(id).id, id, `${id}, kept, is the background drawn`);
   eq(Stage.floorTilt(id), Stage.floorTilt("meadow"), `the Tilt slider means the same camera on ${id} as on Meadow`);
   ok(Land.lands.includes(land), `the builder knows "${land}" by name`);
@@ -97,7 +98,6 @@ async function board({draw = "engine", keep = {}} = {}) {
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
   let opened = false;
   const open = async () => {
@@ -142,7 +142,6 @@ async function board({draw = "engine", keep = {}} = {}) {
     const d = await b.settled(land);
     ok(d.land.land === land && d.land.id === land, `${id}: the engine draws "${land}", not the meadow`);
     ok(d.land.trees > 20 && d.land.bushes > 10 && d.land.reeds > 100 && d.land.stones > 10, `and stands it up: ${d.land.trees} trees, ${d.land.bushes} bushes, ${d.land.reeds} reeds, ${d.land.stones} stones`);
-    ok(d.parts.length === 0 && d.quad === null, "with no table in the scene");
     ok(d.land.triangles <= 600000, `within Meadow's budget of triangles (${d.land.triangles} of 600,000)`);
     ok(d.land.drawCalls === null || d.land.drawCalls <= 20, `and of draw calls (${d.land.drawCalls} of 20)`);
     eq(d.backdrop.id, id, "the stage reports it as its backdrop");

@@ -25,7 +25,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-3d-camera", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -51,8 +51,9 @@ const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m} (${a} against ${
 
 async function board(mode, {width = 1440, height = 900, reduced = false} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: reduced ? "reduce" : "no-preference", serviceWorkers: "block"});
-  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite sets the camera against the table's mesh, so it keeps a room first; the camera over the landscape is tests/board-landscape.mjs. */
-  await context.addInitScript(([m, room]) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");}}, [mode, firstRoom()]);
+  /* 3D draws the default landscape (the rooms and their tables went, ROB-705), as its still, as a browser drawing in software draws it (the engine draws the land too slowly there to time a 0.65 s look by its frames); the engine's camera is still placed at every move, and the plane's corners through it are held to the page's; the camera is
+     set against the plane's corners as the engine draws them. */
+  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");}, mode);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [], sent = [];
@@ -96,7 +97,7 @@ const rightClickCard = async (page, id, where = ".cm-stage-fan") => {
 const diag = (page) => page.evaluate(() => CrankStage.diagnostics());
 /* How far the lean has gone at 35% of the time (its phase .2-.8, eased): what it has taken back of the rise by the peak. */
 const phase35 = () => {const x = (.35 - .2) / .6; return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;};
-/* The Babylon table and the DOM surfaces, one projection: the table's corners as Babylon draws them against the DOM's, and
+/* The Babylon ground and the DOM surfaces, one projection: the plane's corners as Babylon draws them against the DOM's (the table's until ROB-705), and
    the front mat's matrix3d as the browser applied it against the geometry's. */
 const misalign = (d) => Math.max(...d.quad.map((n, i) => Math.abs(n - d.domQuad[i])));
 const mismatrix = (d) => Math.max(...d.front.shown.map((n, i) => Math.abs(n - d.front.matrix[i])));

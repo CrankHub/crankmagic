@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-zoom-glide", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -40,18 +40,19 @@ const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m} (${a} against ${
 /* What a turn of the wheel gives, as the board has always worked it out: the zoom times e to the turn over 667. */
 const turned = (from, delta) => Math.max(10, Math.min(200, from * Math.exp(-delta * .0015)));
 
-/* 3D is opened on a room: the camera over the landscape is tests/board-landscape.mjs, and a room's table draws in a
-   browser without a graphics card at a speed a suite can wait for. */
+/* 3D is opened on the landscape drawn as its still (cm-stage-land-draw): the engine's land is tests/board-landscape.mjs,
+   and the still draws in a browser without a graphics card at a speed a suite can wait for. The boards are laid by
+   the same geometry either way. */
 async function board(mode, {width = 1440, height = 900, reduced = false} = {}) {
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: reduced ? "reduce" : "no-preference", serviceWorkers: "block"});
   /* Your board as the page draws it: Focus's large board, or 3D's front one. Named in the page for the frames' own reads. */
   await context.addInitScript((sel) => {globalThis.BOARD = sel;}, mode === "full" ? "#cm-board .cm-stage-front" : "#cm-board .cm-stage-big");
-  await context.addInitScript(([m, room]) => {
+  await context.addInitScript(([m]) => {
     if (sessionStorage.getItem("glide-seeded")) return;
     sessionStorage.setItem("glide-seeded", "1");
     localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");
-    localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");
-  }, [mode, firstRoom()]);
+    localStorage.setItem("cm-stage-land-draw", "still");
+  }, [mode]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];

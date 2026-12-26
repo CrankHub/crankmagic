@@ -37,7 +37,6 @@ async function open(hash, {file = PAGES[0], view = "focus", phase = "playing", w
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "full@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await page.routeWebSocket(/\/api\/tables\/fullscreen01\/connect$/, (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
   await page.goto(`${base}/${file}${hash}`);
   await page.locator(ready).first().waitFor({timeout: 60000});

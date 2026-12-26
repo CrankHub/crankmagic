@@ -26,7 +26,7 @@
      6. Maximize in 3D: the browser is full screen, the play area is the largest whatever the slider says, the slider
         is not offered, and all three of the other players' boards are drawn and wholly on the screen with every card
         of theirs reachable. Restore: the window again, and the play area the slider's own.
-     7. A room has no play area to set: Camera offers no such slider there.
+     7. Focus has no play area to set: Camera offers no such slider there.
 
    The suite's browser draws in software: the landscape is asked for as its still (cm-stage-land-draw), whose boards
    are laid by the same geometry as the engine's.
@@ -37,7 +37,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-play-area", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[30];
@@ -52,17 +52,16 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m} (${a} against ${b}, within ${tol})`);
 
-async function board({width, height, keep = {}, room = false} = {}) {
+async function board({width, height, keep = {}, view = "full"} = {}) {
   /* The screen is the window's size, so the full screen of Max is the size the window was. */
   const context = await browser.newContext({viewport: {width, height}, screen: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
-  await context.addInitScript(([kept, room]) => {
+  await context.addInitScript(([kept, view]) => {
     (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__areaAct = (name, data) => C.actions[name]({dataset: data});});   /* section 8 chooses a theme */
     if (sessionStorage.getItem("area-seeded")) return;   /* a reload keeps what the page itself kept */
     sessionStorage.setItem("area-seeded", "1");
-    localStorage.setItem("cm-board-view", "full"); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
-    if (room) {localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");}
+    localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
-  }, [keep, room ? firstRoom() : ""]);
+  }, [keep, view]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];
@@ -78,8 +77,8 @@ async function board({width, height, keep = {}, room = false} = {}) {
   const open = async () => {
     if (opened) await page.reload(); else await page.goto(`${base}/index.html#table?id=${TABLE}`);
     opened = true;
-    await page.locator("#cm-board .cm-stage-front .cm-bcard").first().waitFor({timeout: 30000});
-    await page.locator("[data-engine=babylon][data-renderer=webgl]").waitFor({timeout: 30000});
+    await page.locator(view === "full" ? "#cm-board .cm-stage-front .cm-bcard" : "#cm-board .cm-stage-big .cm-bcard").first().waitFor({timeout: 30000});
+    if (view === "full") await page.locator("[data-engine=babylon][data-renderer=webgl]").waitFor({timeout: 30000});
     await page.evaluate(async () => {await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));});
     await page.evaluate(() => {for (const sel of ['[data-action="board-stage-rail"][aria-expanded="true"]', '[data-action="board-stage-side"][aria-expanded="true"]']) document.querySelector(sel)?.click();});
     await settle(500);
@@ -341,13 +340,13 @@ try {
     await context.close();
   }
 
-  /* ---- 7. a room has no play area ---- */
+  /* ---- 7. Focus has no play area: its boards are flat, with no land around them to give way ---- */
   {
-    const {page, context, errors} = await board({width: 1600, height: 900, room: true, keep: {[KEY]: "130"}});
-    await camera(page);
-    eq(await slider(page).count(), 0, "a room: Camera offers no Playable area slider");
-    eq(await page.evaluate(() => CrankStage.diagnostics().place.area), null, "a room: and the stage lays its table as it always did, whatever is kept");
-    ok(!errors.length, `a room: no page error (${errors.join(" | ")})`);
+    const {page, context, errors} = await board({width: 1600, height: 900, view: "focus", keep: {[KEY]: "130"}});
+    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    ok(await page.getByRole("slider", {name: "Table zoom", exact: true}).isVisible(), "Focus: Camera opens, with its Zoom");
+    eq(await slider(page).count(), 0, "Focus: Camera offers no Playable area slider, whatever is kept");
+    ok(!errors.length, `Focus: no page error (${errors.join(" | ")})`);
     await context.close();
   }
 
@@ -363,7 +362,7 @@ try {
     });
     const was = await state(), before = await places(page);
     /* Read as the choice returns: the page under the board is being rendered, the old stage is gone and the new one is not up yet. The boards are still
-       laid out for the landscape, and the stage's place still says it is one, so nothing is styled for a room meanwhile. */
+       laid out for the landscape, and the stage's place still says it is one, so nothing is styled as if it were not meanwhile. */
     const said = await page.evaluate(async () => {
       await __areaAct("set-theme", {themeChoice: "chalk-coal"});
       const r = document.querySelector("#cm-board .cm-stage-region"), popup = r.querySelector(":scope > .cm-stage-actions").getBoundingClientRect();

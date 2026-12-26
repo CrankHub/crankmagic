@@ -20,8 +20,8 @@
  * It is drawn at one pixel per plane pixel -- the builder's grass keeps its blades and flowers only that close -- and
  * kept at --scale of that (half: 1960x1550).
  *
- * Written to assets/land/<id>-still.webp, a folder of its own: tools/stage-backdrops.mjs deletes every picture under
- * assets/environments/ that it did not make. Then the catalog between the land-stills:begin and land-stills:end
+ * Written to assets/land/<id>-still.webp, a folder of its own (the rooms' pictures under assets/environments/ went with
+ * the rooms, ROB-705). Then the catalog between the land-stills:begin and land-stills:end
  * markers in crankmagic-stage.js is written again, the file named with a ?v= number that goes up by one whenever the
  * picture's bytes change: tests/asset-versions.mjs holds every .webp the app names to that rule, so after a new
  * picture run `node tests/asset-versions.mjs --update` (and bump crankmagic-stage.js's own ?v=, since it changed).

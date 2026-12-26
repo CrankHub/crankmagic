@@ -51,7 +51,7 @@ try {
          carries those in over the stage, and the row of their boards gives way to it, so all three stay in view (Rob, 2026-12-25: "we should still be able
          to see the opponent's boards. Those don't disappear"). Your own board keeps its sides and its near edge; where the narrower boards' name plates wrap
          (a low window) they stand a little taller and your board's far edge gives them that, 24px at most. All is back where it was when the drawer shuts.
-         Focus, and a room, are as they were: a drawer moves no board. */
+         Focus is as it was: a drawer moves no board. */
       const gives=view==='full'&&await surface.evaluate(el=>el.hasAttribute('data-land')),slotsOpen=await slots();
       if(gives){
         const edge=await page.locator(drawer).boundingBox(),left=drawer==='.cm-stage-rail';
