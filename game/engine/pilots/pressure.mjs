@@ -19,6 +19,7 @@
  */
 import {has, isLink, LINKS} from "./roles.mjs";
 import {PRESSURE} from "./roster.mjs";
+import {flagsNow} from "./deeds.mjs";
 
 export const DIAL_KEYS = PRESSURE;
 /** What each dial's decisions are called in the game's record. */
@@ -70,14 +71,15 @@ export const pressing = (read) => (read.cls >= 2 ? 1 : 0.6) * (read.turns <= 1 ?
  */
 export function engineRead(view, card, facts) {
   if (!card || isLand(card)) return 0;
-  const f = facts(card.name) ?? {}, links = [...LINKS].filter((l) => has(f.flags, l)).length;
+  const f = {...facts(card.name), flags: flagsNow(view, card, facts)}, links = [...LINKS].filter((l) => has(f.flags, l)).length;
   const paid = view.pilotPayoffs?.[card.cardId] ?? 0;
   if (card.commander) return paid >= PAID_OFF ? clamp(0.6 + 0.1 * (paid - PAID_OFF)) : isLink(f.flags) && paid ? 0.4 : 0;
   return clamp((links ? 0.3 + 0.15 * links : 0) + (has(f.flags, "D") ? 0.2 : 0) + (links ? Math.min(0.3, 0.1 * paid) : 0));
 }
 
-/** The seat clearly ahead of the table, or null: the top threat, standing LEAD or more over the mean, with someone else to compare it to. */
-export const leaderOf = (threats) => (threats.rows.length > 1 && threats.top !== null && threats.over(threats.top) >= LEAD ? threats.top : null);
+/** The seat clearly ahead of the table, or null: from `pilotRules` 4 the one the whole table reads (deeds.mjs, leaderAt); before it the top
+    threat, standing LEAD or more over the mean, with someone else to compare it to. */
+export const leaderOf = (threats) => (threats.leader !== undefined ? threats.leader : threats.rows.length > 1 && threats.top !== null && threats.over(threats.top) >= LEAD ? threats.top : null);
 
 /**
  * How open a seat is, 0 to 1: 1 with no untapped creature to block with, and a half when it has tapped every land with an engine in the
