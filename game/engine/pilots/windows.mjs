@@ -23,6 +23,8 @@
  * Everything here is pure over the seat's view and public facts, and knows no difficulty: a level's numbers are in ladder.mjs.
  */
 
+import {dealt, staysHome} from "./combat-read.mjs";
+
 const MAIN = ["MAIN1", "MAIN2"];
 /** The steps in which attackers are declared and damage is still to come. */
 const FIGHTING = ["COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAGE"];
@@ -216,7 +218,7 @@ export function savedBy(view, seat, action, facts, {fight = null} = {}) {
 function clearsTheWay(view, seat, card) {
   if (view.phase !== "MAIN1" || !isCreature(card) || card.tapped) return false;
   const walls = board(view).filter((c) => c.controller === card.controller && isCreature(c) && !c.tapped).length;
-  const ready = board(view).filter((c) => c.controller === seat && isCreature(c) && !c.tapped && !c.sick && (c.power ?? 0) > 0 && !has(c, "Defender")).length;
+  const ready = board(view).filter((c) => c.controller === seat && isCreature(c) && !c.tapped && !c.sick && dealt(c) > 0 && !staysHome(c)).length;
   return ready >= walls;
 }
 

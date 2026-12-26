@@ -28,6 +28,7 @@
  */
 
 import {characteristicsOf, deriving, lookOf, staticAbilities} from "./rules/layers.mjs";
+import {combatDamageOf, cantAttack, defenderLifted} from "./rules/statics.mjs";
 import {conditionHolds} from "./script/condition.mjs";
 import {amountOf} from "./script/amount.mjs";
 import {commanderKeyOf} from "./state/index.mjs";
@@ -109,7 +110,18 @@ const CREATURE = (types) => (types ?? []).includes("Creature");
 const sometimesCreature = (object, current, abilities) => CREATURE(object.types) !== CREATURE(current.types) || (current.subtypes ?? []).includes("Vehicle")
   || abilities.some((a) => a.kind === "static" && a.affects?.self === true && a.condition && (a.condition.impending !== true || object.impending === true) && (CREATURE(a.apply?.removeTypes) || CREATURE(a.apply?.addTypes) || CREATURE(a.apply?.setTypes)));
 
-function cardFor(state, id, canSeeFace, viewer = null) {
+/* WHAT A CREATURE DOES IN COMBAT, where its power and keywords do not say it (ROB-704): `assigns`, the damage it assigns when that is
+   not its power (CR 510.1a: Felothar the Steadfast's walls); `swings`, whether it can attack the viewer -- the viewer's own, anyone --
+   when defender or its absence says otherwise (CR 508.1c, 702.3b). Public: a table works both out from the cards it sees. */
+function combatOf(state, id, current, controller, viewer) {
+  if (!current.types.includes("Creature")) return {};
+  const assigns = Math.max(0, combatDamageOf(state, id)), wall = current.keywords.includes("Defender");
+  const at = controller === viewer ? undefined : viewer;
+  const swings = (!wall || defenderLifted(state, id, at)) && (at === undefined || !cantAttack(state, id, at));
+  return {...(assigns !== Math.max(0, current.power ?? 0) ? {assigns} : {}), ...(swings === wall ? {swings} : {})};
+}
+
+function cardFor(state, id, canSeeFace, viewer = null, combat = false) {
   const object = state.objects[id];
   if (!object) return null;
   const faceDown = object.faceDown === true;
@@ -166,6 +178,7 @@ function cardFor(state, id, canSeeFace, viewer = null) {
     power: shown ? current.power : null,
     toughness: shown ? current.toughness : null,
     keywords: shown ? [...current.keywords] : [],
+    ...(combat && shown && object.zone === "battlefield" ? combatOf(state, id, current, controller, viewer) : {}),
     ...(object.zone === "battlefield" && object.merged ? {components: object.merged.map(part => ({
       name: part.faceDown && viewer !== controller ? null : part.physical.card, faceDown: part.faceDown === true,
       commander: part.physical.commander === true})), mutations: object.mutations ?? 0,
@@ -246,14 +259,14 @@ function handShown(state, ids, viewer) {
   return ids.filter((id) => (asking?.handRevealed === true && asking.cards.includes(id)) || (asking?.handLookedBy === viewer && asking.cards.includes(id)) || opening.includes(id));
 }
 
-function zoneFor(state, zone, owner, viewer) {
+function zoneFor(state, zone, owner, viewer, combat) {
   const ids = zone === "battlefield" || zone === "exile"
     ? state.zones[zone].filter((id) => state.objects[id].owner === owner)
     : state.zones[zone][owner];
   const rule = VISIBILITY[zone];
   const visible = rule === "public" || (rule === "owner" && viewer === owner);
   const looked = zone === "library" ? topLookedAtBy(state, viewer, ids) : 0;
-  const cards = visible ? ids.map((id) => cardFor(state, id, true, viewer)).filter(Boolean)
+  const cards = visible ? ids.map((id) => cardFor(state, id, true, viewer, combat)).filter(Boolean)
     : zone === "hand" ? handShown(state, ids, viewer).map((id) => cardFor(state, id, true)).filter(Boolean)
     : zone === "library" && ids.length && (looked || topSeenBy(state, owner, viewer)) ? ids.slice(0, Math.max(1, looked)).map((id) => cardFor(state, id, true)).filter(Boolean) : [];
   return {
@@ -265,9 +278,9 @@ function zoneFor(state, zone, owner, viewer) {
   };
 }
 
-function playerFor(state, player, viewer) {
+function playerFor(state, player, viewer, combat) {
   const zones = {};
-  for (const [key, name] of Object.entries(ZONE_NAMES)) zones[name] = zoneFor(state, key, player.id, viewer);
+  for (const [key, name] of Object.entries(ZONE_NAMES)) zones[name] = zoneFor(state, key, player.id, viewer, combat);
   return {
     playerId: player.id,
     name: player.name,
@@ -300,12 +313,14 @@ function playerFor(state, player, viewer) {
  * @param {object} state
  * @param {?number} viewer  the seat, or null for a spectator — who sees no hand at all, which is
  *                          the safe default for anyone not in a seat
+ * @param {{combat?: boolean}} options  `combat`: each creature also says what it does in combat where its power and keywords do not
+ *                          (`combatOf`), for an AI seat to plan by; the board is never sent it
  */
-export function projectFor(state, viewer) {
+export function projectFor(state, viewer, {combat = false} = {}) {
   /* It only reads: every object it derives, derived once (rules/layers.mjs, deriving). */
-  return deriving(state, () => project(state, viewer));
+  return deriving(state, () => project(state, viewer, combat && viewer !== null));
 }
-function project(state, viewer) {
+function project(state, viewer, combat) {
   if (viewer !== null && !state.players[viewer])
     throw new Error(`There is no seat ${viewer} at this table to project for`);
 
@@ -322,7 +337,7 @@ function project(state, viewer) {
     turnPlayerId: state.activePlayer,
     priorityPlayerId: state.priorityPlayer,
     phase: state.phase,
-    players: state.players.map((player) => playerFor(state, player, viewer)),
+    players: state.players.map((player) => playerFor(state, player, viewer, combat)),
     combat: state.combat
       ? {
         attackingPlayerId: state.combat.attackingPlayerId,

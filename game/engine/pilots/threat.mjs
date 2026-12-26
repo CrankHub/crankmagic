@@ -29,6 +29,7 @@
  */
 
 import {isLink} from "./roles.mjs";
+import {dealt, staysHome} from "./combat-read.mjs";
 
 export const SIGNALS = Object.freeze(["life", "hitters", "growth", "ramp", "engine", "commander"]);
 
@@ -71,10 +72,10 @@ export function threatTable(view, {seat, cards = () => null, setting = "normal",
   /* The turns a seat has taken, near enough: the game's turn count over the seats. */
   const turns = Math.max(1, Math.ceil((view?.turn ?? 1) / Math.max(1, view?.players?.length ?? 1)));
   const myLife = Math.max(1, me?.life ?? 40);
-  const hits = (c) => Math.max(0, c.power ?? 0) * (1 + (c.keywords ?? []).reduce((n, k) => n + (EVASION[k] ?? 0), 0));
+  const hits = (c) => dealt(c) * (1 + (c.keywords ?? []).reduce((n, k) => n + (EVASION[k] ?? 0), 0));
   const raw = foes.map((p) => {
     const cards = board(p).filter((c) => c.controller === p.playerId);
-    const hitters = cards.filter((c) => isCreature(c) && !(c.keywords ?? []).includes("Defender")).reduce((n, c) => n + hits(c), 0);
+    const hitters = cards.filter((c) => isCreature(c) && !staysHome(c)).reduce((n, c) => n + hits(c), 0);
     const nonland = cards.filter((c) => !isLand(c)).length;
     const sources = cards.filter((c) => isLand(c) || (known(c.name)?.makes ?? []).length > 0).length;
     /* ENGINE: the compounding permanents on their board, from the role flags the room hands every pilot with a card's other facts. */

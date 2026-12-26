@@ -47,6 +47,7 @@ import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, att
 import {LADDER, CHEAP} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
+import {dealt, staysHome, pumped} from "./combat-read.mjs";
 import {createRng} from "../rng.mjs";
 
 export const SCORED_PILOT_ID = "house-pilot-l1";
@@ -108,7 +109,7 @@ const MAIN = ["MAIN1", "MAIN2"];
 const isLand = (card) => (card?.types ?? []).includes("Land");
 const isCreature = (card) => (card?.types ?? []).includes("Creature");
 const has = (card, keyword) => (card?.keywords ?? []).includes(keyword);
-const power = (card) => Math.max(0, card?.power ?? 0);
+const power = dealt;
 const hits = (card) => power(card) * (has(card, "Double Strike") ? 2 : 1);
 
 /**
@@ -443,7 +444,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   function trickWorth(view, a, r) {
     if (!r.pumpBy) return 0;
     const where = new Map(battlefield(view).map((c) => [c.cardId, c])), aimed = new Set((a.targets ?? []).flat().filter((t) => t?.kind === "object").map((t) => t.id));
-    const grown = (c) => (c.controller === seat && (r.pumpBy.all || aimed.has(c.cardId)) ? {...c, power: (c.power ?? 0) + r.pumpBy.power, toughness: (c.toughness ?? 0) + r.pumpBy.toughness, keywords: [...(c.keywords ?? []), ...r.pumpBy.keywords]} : c);
+    const grown = (c) => (c.controller === seat && (r.pumpBy.all || aimed.has(c.cardId)) ? pumped(c, r.pumpBy) : c);
     let gain = 0;
     const through = new Map();
     for (const x of view.combat?.attacks ?? []) {
@@ -749,7 +750,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       const guards = [...mine.values()].filter((c) => !c.tapped && !lostIds.has(c.cardId) && (!goingIds.has(c.cardId) || has(c, "Vigilance")));
       const each = foes.map((o) => {
         const gone = new Set((blockersLostOf(o.playerId) ?? []).map((c) => c.cardId));
-        const theirs = creaturesOf(view, o.playerId).filter((c) => !gone.has(c.cardId) && !has(c, "Defender") && power(c) > 0);
+        const theirs = creaturesOf(view, o.playerId).filter((c) => !gone.has(c.cardId) && !staysHome(c) && power(c) > 0);
         return defend({attackers: theirs, blockers: guards, life: self.life, worth}).through;
       }).sort((a, b) => b - a);
       return (each[0] ?? 0) + W.others * each.slice(1).reduce((n, x) => n + x, 0);
@@ -788,12 +789,12 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     if (risk !== null && foes.length) {
       const canAttack = new Set(choice.options.filter((o) => o.planeswalkerId === undefined).map((o) => o.cardId));
       const awake = [...mine.values()].filter((c) => !c.tapped);
-      const guards = awake.filter((c) => has(c, "Defender") || power(c) <= 0 || has(c, "Vigilance"));
-      const candidates = awake.filter((c) => canAttack.has(c.cardId) && power(c) > 0 && !has(c, "Defender") && !has(c, "Vigilance"));
+      const guards = awake.filter((c) => staysHome(c) || power(c) <= 0 || has(c, "Vigilance"));
+      const candidates = awake.filter((c) => canAttack.has(c.cardId) && power(c) > 0 && !staysHome(c) && !has(c, "Vigilance"));
       const sole = foes.length === 1 ? foes[0] : null;
       const wins = sole && defend({attackers: awake.filter((c) => canAttack.has(c.cardId) && power(c) > 0), blockers: creaturesOf(view, sole.playerId).filter((c) => !c.tapped), life: sole.life, worth}).through >= sole.life;
       if (!wins) {
-        const theirsOf = (id) => creaturesOf(view, id).filter((c) => !has(c, "Defender") && power(c) > 0);
+        const theirsOf = (id) => creaturesOf(view, id).filter((c) => !staysHome(c) && power(c) > 0);
         for (const id of reserveFor({candidates, guards, foes: foes.map((f) => ({playerId: f.playerId, life: f.life})), myLife: self.life, theirs: theirsOf,
           blockersOf: (id2) => creaturesOf(view, id2).filter((c) => !c.tapped), threatOf: (id2) => threats.of(id2), through: absorb, worth, risk})) keepHome.add(id);
       }
