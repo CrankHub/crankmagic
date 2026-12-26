@@ -56,7 +56,7 @@ async function board(mode, {width = 1440, height = 900, hand = 4, init = {}, rea
   await context.addInitScript(([m, init, room]) => {
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
-    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-background", room);
+    localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");
     for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v);
   }, [mode, init, firstRoom()]);
   const page = await context.newPage();

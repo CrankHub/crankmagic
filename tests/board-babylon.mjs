@@ -13,7 +13,7 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];
   await page.addInitScript(()=>localStorage.setItem('cm-stage-rotation','75'));
   /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
-  await page.addInitScript(room=>{if(!sessionStorage.getItem('cm-room-kept')){sessionStorage.setItem('cm-room-kept','1');localStorage.setItem('cm-stage-background',room);}},firstRoom());
+  await page.addInitScript(room=>{if(!sessionStorage.getItem('cm-room-kept')){sessionStorage.setItem('cm-room-kept','1');localStorage.setItem('cm-stage-background',room); localStorage.setItem('cm-stage-background-switched', '1');}},firstRoom());
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`${base}/index.html#table?id=tablepreview01`);
   await page.locator('[data-engine=babylon]').waitFor();

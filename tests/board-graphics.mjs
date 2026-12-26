@@ -42,7 +42,7 @@ const ok=(c,m)=>{assert.ok(c,m);checks++};
 const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++};
 const context=await browser.newContext({viewport:{width:1830,height:830},reducedMotion:"reduce",serviceWorkers:"block"});
 /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
-await context.addInitScript(room=>{if(location.protocol!=="about:"&&!sessionStorage.getItem("gfx-started")){sessionStorage.setItem("gfx-started","1");localStorage.setItem("cm-board-view","full");localStorage.setItem("crankmagic-audio-muted","true");localStorage.setItem("cm-stage-background",room);}},firstRoom());
+await context.addInitScript(room=>{if(location.protocol!=="about:"&&!sessionStorage.getItem("gfx-started")){sessionStorage.setItem("gfx-started","1");localStorage.setItem("cm-board-view","full");localStorage.setItem("crankmagic-audio-muted","true");localStorage.setItem("cm-stage-background",room); localStorage.setItem("cm-stage-background-switched", "1");}},firstRoom());
 const page=await context.newPage();if(stub)await stub(page);
 const errors=[];page.on("pageerror",x=>errors.push(x.message));
 await page.route(`${base}/index.html*`,r=>r.fulfill({contentType:"text/html",body:html}));
