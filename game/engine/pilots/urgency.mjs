@@ -30,6 +30,7 @@
  */
 import {has, isLink, LINKS} from "./roles.mjs";
 import {dealt, staysHome} from "./combat-read.mjs";
+import {factsNow} from "./deeds.mjs";
 
 export const TIER_WEIGHT = Object.freeze({immediate: 1, near: 0.6, long: 0.3});
 export const URGENCY = Object.freeze({easy: 0, normal: 0.4, hard: 1});
@@ -87,13 +88,14 @@ export function urgencyOf(card, ctx) {
 
 /** Every opposing permanent's urgency, by card id, and the spells opponents have on the stack. */
 export function threatsOnTable(view, {seat, facts = () => null}) {
-  const ctx = {...readTable(view, {seat, facts}), facts};
+  /* What is on the battlefield by what it still does (deeds.mjs); a spell on the stack has all of it to come. */
+  const now = factsNow(view, facts), ctx = {...readTable(view, {seat, facts: now}), facts: now}, coming = {...ctx, facts};
   const items = new Map();
   for (const p of view?.players ?? []) {
     if (p.playerId === seat) continue;
     for (const c of p.zones?.Battlefield?.cards ?? []) if (c.controller === p.playerId) items.set(c.cardId, {card: c, controller: p.playerId, urgency: urgencyOf(c, ctx)});
   }
-  const stack = (view?.stack ?? []).filter((e) => e.playerId !== seat && e.name).map((e) => ({name: e.name, playerId: e.playerId, urgency: urgencyOf({name: e.name, playerId: e.playerId, types: []}, ctx)}));
+  const stack = (view?.stack ?? []).filter((e) => e.playerId !== seat && e.name).map((e) => ({name: e.name, playerId: e.playerId, urgency: urgencyOf({name: e.name, playerId: e.playerId, types: []}, coming)}));
   return {ctx, items, stack, total: [...items.values()].reduce((n, i) => n + i.urgency, 0)};
 }
 
