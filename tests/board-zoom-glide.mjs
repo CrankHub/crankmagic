@@ -123,9 +123,10 @@ try {
       ok(await keptIs(page, want), `${name}: one turn of the wheel ends at ${want}% and is kept on this device (kept ${await kept(page)})`);
       ok(w1 > w0 * 1.2, `${name}: and the board is that much larger on the screen (${w0} to ${w1})`);
       const moving = frames.filter((f) => f.glide), between = [...new Set(moving.map((f) => Math.round(f.w * 100) / 100))].filter((w) => w > w0 + .5 && w < w1 - .5);
-      /* The glide goes by the clock: a 3D board drawn without a graphics card takes a tenth of a second or more over a
-         frame, so it has room for one or two on the way, where Focus (and 3D on a graphics card) has a dozen. */
-      const slow = mode === "full" && await page.evaluate(() => !!CrankStage.diagnostics().graphics?.software), least = slow ? 1 : 3;
+      /* The glide goes by the clock, no frame counting for more than 96 ms: a 3D board drawn without a graphics card
+         takes a tenth of a second or more over a frame and shows two on the way, where Focus (and 3D on a graphics
+         card) shows a dozen. */
+      const slow = mode === "full" && await page.evaluate(() => !!CrankStage.diagnostics().graphics?.software), least = slow ? 2 : 3;
       ok(between.length >= least, `${name}: it gets there through frames in between (${between.length} sizes between ${Math.round(w0)} and ${Math.round(w1)}, at least ${least} wanted: ${between.slice(0, 8).join(", ")})`);
       ok(frames.every((f, i) => !i || f.w >= frames[i - 1].w - .01), `${name}: each frame is nearer than the last, none goes back`);
       ok(moving.length && moving[0].w < w1 - 1, `${name}: the first frame after the turn is not yet the whole of it (${moving[0]?.w} of ${w1})`);
@@ -146,9 +147,18 @@ try {
       near(await frontWidth(page), w0, .01, `${name}: and the board is the size it began at`);
       await watch(page, at);
       await page.mouse.wheel(0, -240);
-      await page.waitForFunction(() => globalThis.__frames.filter((f) => f.glide).length >= 2, null, {timeout: 8000});
-      const midway = await frontWidth(page);
-      await page.mouse.wheel(0, 240);
+      /* The turn back is sent from the page at the first frame of the glide, so no slow frame can let it arrive first. */
+      const midway = await page.evaluate(({x, y}) => new Promise((done) => {
+        const host = document.getElementById("cm-board"), tick = () => {
+          if (!("zoomGlide" in host.dataset)) {requestAnimationFrame(tick); return;}
+          requestAnimationFrame(() => {
+            const w = document.querySelector(BOARD).getBoundingClientRect().width;
+            document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", {deltaY: 240, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+            done(w);
+          });
+        };
+        tick();
+      }), at);
       await settled(page);
       ok(midway > w0 + .5 && midway < w1 - .5, `${name}: (the second turn came while the board was on its way: ${midway} between ${w0} and ${w1})`);
       near(await frontWidth(page), w0, .01, `${name}: turned back before it arrived, it ends where it began, exactly`);

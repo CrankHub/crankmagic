@@ -1,0 +1,273 @@
+/* THE LANDSCAPE'S PLAY AREA (ROB-700). Rob, 2026-12-25, of 3D on the Meadow: "there should be no boundaries by the
+   semi-translucent mat. That should not exist. It will be invisible to the end user. The opponent's boards should be
+   about 40% increased height, pushing the trees at the top back. And we should add a slider in camera. For playable
+   area. And when that is at max, the trees are 1/3 the width on each side and height above and below the playable area
+   as it currently is. At maximum, the playable area is 70% the width of the current play area." Of Max: "Maximize this
+   mat should now, with our changes, go to max playable area. And when it pushes everything back, it should push the
+   trees back and the opponent's boards. So we should still be able to see the opponent's boards. Those don't
+   disappear." And, 2026-12-26, of where the taller boards take their room: "Move the button over the river".
+
+   In a real browser, at 1920x1080, 1600x900 and 1280x720, 3D on the landscape:
+
+     1. A board has no shade and no line: your board and each of the others' have no background and no outline, and
+        the line between a board's rows is not drawn until the pointer is on it.
+     2. The other players' boards are 1.4 times the 19% of the resting length they were, and their far edge is 24 px
+        from the top of the stage.
+     3. The action pop-up lies over the stream: the stream runs through it, and it is over no card and no name plate.
+     4. The turn box is over no board: the first of the other players' boards begins to its right.
+     5. Camera has a "Playable area" slider, 70 to 130, at 100. At 130 the land beside your board's near corners, beside
+        the others' far corner and under your board is a third of what it is at 100 (the foot never under its floor),
+        at 115 two thirds; at 70 your board and the others' row are 70% as wide, about the middle; every board is on
+        the screen at each. The setting is kept on the device, a reload honors it, Camera's Reset forgets it.
+     6. Maximize in 3D: the browser is full screen, the play area is the largest whatever the slider says, the slider
+        is not offered, and all three of the other players' boards are drawn and wholly on the screen with every card
+        of theirs reachable. Restore: the window again, and the play area the slider's own.
+     7. A room has no play area to set: Camera offers no such slider there.
+
+   The suite's browser draws in software: the landscape is asked for as its still (cm-stage-land-draw), whose boards
+   are laid by the same geometry as the engine's.
+
+   GEOMETRY_REQUIRED=1 refuses a missing browser.
+     node tests/board-play-area.mjs
+*/
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import path from "node:path";
+import {openBrowser, ROOT, firstRoom} from "./uat/browser-runner.mjs";
+
+const {browser, base, stub, close} = await openBrowser({name: "board-play-area", flag: "GEOMETRY_REQUIRED"});
+const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[30];
+const html = readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", '<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
+const TABLE = "area000001";
+const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: [], blockers: [], youAreHost: true, rules: {},
+  seats: sample.state.players.map((p) => ({seatId: p.playerId, name: p.name, kind: p.playerId === sample.seat ? "human" : "ai", you: p.playerId === sample.seat, occupied: true, ready: true, mat: "felt"}))};
+const KEY = "cm-board-area-v1";
+
+let checks = 0;
+const ok = (c, m) => {assert.ok(c, m); checks += 1;};
+const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
+const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m} (${a} against ${b}, within ${tol})`);
+
+async function board({width, height, keep = {}, room = false} = {}) {
+  /* The screen is the window's size, so the full screen of Max is the size the window was. */
+  const context = await browser.newContext({viewport: {width, height}, screen: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
+  await context.addInitScript(([kept, room]) => {
+    if (sessionStorage.getItem("area-seeded")) return;   /* a reload keeps what the page itself kept */
+    sessionStorage.setItem("area-seeded", "1");
+    localStorage.setItem("cm-board-view", "full"); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
+    if (room) {localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");}
+    for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
+  }, [keep, room ? firstRoom() : ""]);
+  const page = await context.newPage();
+  if (stub) await stub(page);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: html}));
+  await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
+  await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
+  await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
+  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
+  await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
+  const settle = async (ms = 350) => {await page.waitForTimeout(ms); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));};
+  let opened = false;
+  const open = async () => {
+    if (opened) await page.reload(); else await page.goto(`${base}/index.html#table?id=${TABLE}`);
+    opened = true;
+    await page.locator("#cm-board .cm-stage-front .cm-bcard").first().waitFor({timeout: 30000});
+    await page.locator("[data-engine=babylon][data-renderer=webgl]").waitFor({timeout: 30000});
+    await page.evaluate(async () => {await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));});
+    await page.evaluate(() => {for (const sel of ['[data-action="board-stage-rail"][aria-expanded="true"]', '[data-action="board-stage-side"][aria-expanded="true"]']) document.querySelector(sel)?.click();});
+    await settle(500);
+  };
+  await open();
+  return {page, context, errors, settle, reload: open};
+}
+/* Where the boards are, on the stage (px from its left and top): the stage's own geometry, and the page's elements. */
+const places = (page) => page.evaluate(() => {
+  const region = document.querySelector("#cm-board .cm-stage-region"), R = region.getBoundingClientRect(), d = CrankStage.diagnostics(), p = d.place;
+  const box = (el) => {if (!el) return null; const b = el.getBoundingClientRect(); return {l: b.left - R.left, t: b.top - R.top, r: b.right - R.left, b: b.bottom - R.top, w: b.width, h: b.height};};
+  const fq = p.front.quad, last = p.rear[p.rear.length - 1].quad, first = p.rear[0].quad;
+  return {W: R.width, H: R.height, vw: innerWidth, vh: innerHeight, area: p.area, streamScreen: p.streamScreen, base: d.length.base,
+    rearHeight: p.rear.map((r) => r.height), rearX: p.rear[0].x, frontWidth: p.front.width,
+    /* a quad is its four corners in turn from the far left: far left, far right, near right, near left */
+    top: first[1], farRight: R.width - last[2], farLeftX: first[0], nearLeft: fq[6], nearRight: R.width - fq[4], foot: R.height - fq[5], nearWidth: fq[4] - fq[6], rowRight: last[2] - R.width / 2,
+    rears: [...document.querySelectorAll("#cm-board .cm-stage-rear")].map(box), front: box(document.querySelector("#cm-board .cm-stage-front")),
+    caption: box(region.querySelector(":scope > .cm-stage-caption")), popup: box(region.querySelector(":scope > .cm-stage-actions"))};
+});
+const firstEdge = (page, y) => page.evaluate((y) => {const q = CrankStage.diagnostics().place.rear[0].quad; return q[0] + (q[6] - q[0]) * (y - q[1]) / (q[7] - q[1]);}, y);
+const kept = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
+const slider = (page) => page.locator('#cm-board [data-stage-area]');
+const camera = async (page) => {if (!await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) await page.getByRole("button", {name: "Camera", exact: false}).click();};
+const setArea = async (page, settle, v) => {
+  await camera(page);
+  await slider(page).evaluate((el, v) => {el.value = String(v); el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));}, v);
+  await settle();
+};
+/* Every card of the other players' boards: on the screen, and the browser's own hit at its middle is that card. */
+const rearCards = (page) => page.evaluate(() => {
+  const out = {boards: 0, cards: 0, off: [], covered: []};
+  for (const b of document.querySelectorAll("#cm-board .cm-stage-rear")) {
+    out.boards += 1;
+    for (const c of b.querySelectorAll(".cm-bcard[data-card]")) {
+      const r = c.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      out.cards += 1;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) {out.off.push(c.dataset.card); continue;}
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !(hit.closest(".cm-bcard") && hit.closest(".cm-stage-rear") === b)) out.covered.push(`${c.dataset.card} under ${hit?.className || "nothing"}`);
+    }
+  }
+  return out;
+});
+const over = (a, b) => a && b && a.l < b.r - .5 && b.l < a.r - .5 && a.t < b.b - .5 && b.t < a.b - .5;
+
+try {
+  for (const [width, height] of [[1920, 1080], [1600, 900], [1280, 720]]) {
+    const at = `${width}x${height}`;
+    const {page, context, errors, settle, reload} = await board({width, height});
+    const p = await places(page);
+
+    /* ---- 1. no shade, no line ---- */
+    const drawn = await page.evaluate(() => {
+      const clear = (c) => /rgba\(.*,\s*0\)|transparent/.test(c), out = {mats: [], lines: []};
+      for (const m of document.querySelectorAll("#cm-board .cm-stage-front > .cm-mat, #cm-board .cm-stage-mini > .cm-mat")) {
+        const c = getComputedStyle(m); out.mats.push({shade: !clear(c.backgroundColor) || c.backgroundImage !== "none", line: c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0, border: ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(c[`border${s}Width`]) > 0 && c[`border${s}Style`] !== "none" && !clear(c[`border${s}Color`]))});
+      }
+      for (const g of document.querySelectorAll("#cm-board :is(.cm-stage-front, .cm-stage-mini) .cm-zone-divider > .cm-board-grip")) for (const pseudo of ["::before", "::after"]) {
+        const c = getComputedStyle(g, pseudo); if (c.content !== "none") out.lines.push(!clear(c.backgroundColor) || c.backgroundImage !== "none");
+      }
+      return out;
+    });
+    eq(drawn.mats.length, 4, `${at}: your board and the three others' are there`);
+    ok(drawn.mats.every((m) => !m.shade && !m.line && !m.border), `${at}: no board has a shade, an outline or a border (${JSON.stringify(drawn.mats)})`);
+    ok(drawn.lines.length >= 2 && drawn.lines.every((l) => !l), `${at}: the line between a board's rows is not drawn at rest (${drawn.lines.length} looked at)`);
+    {
+      const grip = page.locator("#cm-board .cm-stage-front .cm-zone-divider > .cm-board-grip").first(), g = await grip.boundingBox();
+      await page.mouse.move(g.x + g.width * .7, g.y + g.height / 2); await settle(150);
+      const lit = await grip.evaluate((el) => el.matches(":hover") && !/rgba\(.*,\s*0\)|transparent/.test(getComputedStyle(el, "::before").backgroundColor));
+      ok(lit, `${at}: with the pointer on it the row line is drawn, as the handle it is`);
+      await page.mouse.move(p.W - 4, p.H - 4); await settle(150);
+    }
+
+    /* ---- 2. the others' boards, taller, up to the top ---- */
+    const span = p.H * .88;
+    for (const h of p.rearHeight) near(h / span, .19 * 1.4, .0005, `${at}: another player's board is 1.4 times the 19% of the resting length it was`);
+    near(p.top, 24, .6, `${at}: their far edge is 24 px from the top of the stage`);
+    ok(p.rears.length === 3 && p.rears.every((r) => r.l >= -.5 && r.t >= -.5 && r.r <= p.W + .5 && r.b <= p.H + .5), `${at}: all three are wholly on the stage (${JSON.stringify(p.rears.map((r) => [Math.round(r.l), Math.round(r.t), Math.round(r.r), Math.round(r.b)]))})`);
+
+    /* ---- 3. the action pop-up over the stream ---- */
+    ok(p.popup && p.popup.h > 0, `${at}: the action pop-up is shown`);
+    ok(p.popup.t < p.streamScreen && p.streamScreen < p.popup.b, `${at}: the stream runs through it (${p.popup.t.toFixed(1)} to ${p.popup.b.toFixed(1)}, the stream at ${p.streamScreen.toFixed(1)})`);
+    near(p.popup.t, p.streamScreen - 30, .6, `${at}: 30 px of it above the stream's middle`);
+    const under = await page.evaluate(() => {
+      const pop = document.querySelector("#cm-board .cm-stage-region > .cm-stage-actions").getBoundingClientRect(), hit = [];
+      for (const el of document.querySelectorAll("#cm-board .cm-stage-rear .cm-bcard[data-card], #cm-board .cm-stage-front .cm-bcard[data-card], #cm-board .cm-stage-rear .cm-seat-header, #cm-board .cm-stage-seat-label")) {
+        const r = el.getBoundingClientRect(); if (r.width && r.height && r.left < pop.right - .5 && pop.left < r.right - .5 && r.top < pop.bottom - .5 && pop.top < r.bottom - .5) hit.push(el.dataset.card || el.className);
+      }
+      return hit;
+    });
+    eq(under, [], `${at}: it is over no card and no name plate`);
+
+    /* ---- 4. the turn box over no board ---- */
+    ok(p.caption && p.caption.h > 0, `${at}: the turn box is shown`);
+    const edge = await firstEdge(page, Math.min(p.caption.b, p.rears[0].b));
+    ok(edge >= p.caption.r, `${at}: the first board's left edge is to the right of the turn box at the box's foot (${edge.toFixed(1)} against ${p.caption.r.toFixed(1)})`);
+    ok(p.rearX > 22.5, `${at}: (the row begins farther in than the plane's own margin: ${p.rearX.toFixed(1)})`);
+    const cards100 = await rearCards(page);
+    ok(cards100.boards === 3 && cards100.cards > 0 && !cards100.off.length && !cards100.covered.length, `${at}: every card of the others' boards is on the screen and reachable (${JSON.stringify(cards100)})`);
+
+    /* ---- 5. the slider ---- */
+    await camera(page);
+    eq(await slider(page).evaluate((el) => [el.min, el.max, el.value, el.getAttribute("aria-label"), el.closest("label").textContent.replace(/\s+/g, " ").trim()]), ["70", "130", "100", "Playable area", "Playable area 100%"], `${at}: Camera has the Playable area slider, 70 to 130, at 100%`);
+    eq([p.area, await kept(page)], [100, null], `${at}: the play area is today's and nothing is kept for it`);
+    const floor = 26;
+    for (const [v, mu] of [[130, 1 / 3], [115, 2 / 3]]) {
+      await setArea(page, settle, v);
+      const q = await places(page);
+      eq([q.area, await kept(page)], [v, String(v)], `${at}: at ${v} the stage lays the boards for ${v}, and it is kept`);
+      near(q.nearLeft, p.nearLeft * mu, 1, `${at}: at ${v} the land left of your board's near corner is ${mu === 1 / 3 ? "a third" : "two thirds"} of today's`);
+      near(q.nearRight, p.nearRight * mu, 1, `${at}: at ${v} the land right of it too`);
+      near(q.farRight, p.farRight * mu, 1, `${at}: at ${v} the land beside the others' far corner too`);
+      near(q.foot, Math.max(Math.min(p.foot, floor), p.foot * mu), 1, `${at}: at ${v} the land under your board too, never under its floor of ${floor} px`);
+      near(q.top, Math.max(Math.min(p.top, 24), p.top * mu), 1, `${at}: at ${v} their far edge keeps its 24 px`);
+      ok(q.nearWidth > p.nearWidth && q.rears.every((r) => r.l >= -.5 && r.t >= -.5 && r.r <= q.W + .5 && r.b <= q.H + .5) && q.front.l >= -.5 && q.front.r <= q.W + .5 && q.front.b <= q.H + .5,
+        `${at}: at ${v} your board is wider on the screen (${q.nearWidth.toFixed(0)} from ${p.nearWidth.toFixed(0)}) and every board is on the stage`);
+      ok(q.popup.t < q.streamScreen && q.streamScreen < q.popup.b, `${at}: at ${v} the pop-up is over the stream still`);
+      const c = await rearCards(page);
+      ok(c.boards === 3 && !c.off.length && !c.covered.length, `${at}: at ${v} every card of the others' boards is on the screen and reachable (${JSON.stringify(c)})`);
+    }
+    await setArea(page, settle, 70);
+    {
+      const q = await places(page);
+      eq([q.area, await kept(page)], [70, "70"], `${at}: at 70 the stage lays the boards for 70, and it is kept`);
+      near(q.frontWidth / p.frontWidth, .7, .0005, `${at}: at 70 your board is 70% as wide`);
+      near(q.nearWidth / p.nearWidth, .7, .002, `${at}: and 70% as wide on the screen at its near edge`);
+      near((q.nearLeft + q.nearWidth / 2), q.W / 2, .6, `${at}: about the middle of the stage`);
+      near(q.rowRight / p.rowRight, .7, .002, `${at}: the others' row ends 70% as far from the middle`);
+      near(q.top, p.top, .6, `${at}: and nothing else has moved: their far edge`);
+      near(q.foot, p.foot, .6, `${at}: your near edge`);
+      near(q.streamScreen, p.streamScreen, .6, `${at}: the stream`);
+      const c = await rearCards(page);
+      ok(c.boards === 3 && !c.off.length && !c.covered.length, `${at}: at 70 every card of the others' boards is on the screen and reachable (${JSON.stringify(c)})`);
+    }
+    await reload();
+    {
+      const q = await places(page);
+      eq([q.area, await kept(page)], [70, "70"], `${at}: a reload honors the kept play area`);
+      await camera(page);
+      eq(await slider(page).inputValue(), "70", `${at}: and the slider reads it`);
+      await page.locator("#cm-board [data-action=board-camera-reset]").click(); await settle();
+      const r = await places(page);
+      eq([r.area, await kept(page)], [100, null], `${at}: Camera's Reset puts the play area back to today's and forgets the kept one`);
+      near(r.nearLeft, p.nearLeft, .6, `${at}: your board where it was`);
+    }
+
+    /* ---- 6. Maximize in 3D ---- */
+    await setArea(page, settle, 85);
+    const own = await places(page);
+    await page.locator("#cm-board [data-action=board-table-menu]").click();
+    await page.locator('#cm-table-menu [data-action="board-max"]').click();
+    await page.waitForFunction(() => !!document.fullscreenElement && document.getElementById("cm-board").hasAttribute("data-max"), null, {timeout: 15000});
+    await settle(700);
+    {
+      const q = await places(page);
+      eq([q.vw, q.vh], [width, height], `${at}, Max: the browser is full screen, the size the window was`);
+      eq([q.area, await kept(page)], [130, "85"], `${at}, Max: the play area is the largest, and the slider's own 85 is still what is kept`);
+      eq(await slider(page).count(), 0, `${at}, Max: the slider is not offered`);
+      eq(q.rears.length, 3, `${at}, Max: all three of the other players' boards are drawn`);
+      ok(q.rears.every((r) => r.w > 40 && r.h > 20 && r.l >= -.5 && r.t >= -.5 && r.r <= q.vw + .5 && r.b <= q.vh + .5), `${at}, Max: each wholly on the screen (${JSON.stringify(q.rears.map((r) => [Math.round(r.l), Math.round(r.t), Math.round(r.r), Math.round(r.b)]))})`);
+      const c = await rearCards(page);
+      ok(c.boards === 3 && c.cards === cards100.cards && !c.off.length && !c.covered.length, `${at}, Max: every card of theirs is on the screen and reachable (${JSON.stringify(c)})`);
+      ok(q.nearWidth > own.nearWidth && q.rears[0].h > own.rears[0].h, `${at}, Max: your board and theirs are larger than at the slider's own 85 (${q.nearWidth.toFixed(0)} from ${own.nearWidth.toFixed(0)}; ${q.rears[0].h.toFixed(0)} from ${own.rears[0].h.toFixed(0)})`);
+      const edge = await firstEdge(page, Math.min(q.caption.b, q.rears[0].b));
+      ok(edge >= q.caption.r, `${at}, Max: the turn box is over no board (${edge.toFixed(1)} against ${q.caption.r.toFixed(1)})`);
+      ok(q.popup.t < q.streamScreen && q.streamScreen < q.popup.b, `${at}, Max: the pop-up is over the stream`);
+    }
+    await page.locator("#cm-board [data-action=board-table-menu]").click();
+    await page.locator('#cm-table-menu [data-action="board-max"]').click();
+    await page.waitForFunction(() => !document.fullscreenElement && !document.getElementById("cm-board").hasAttribute("data-max"), null, {timeout: 15000});
+    await settle(700);
+    {
+      const q = await places(page);
+      eq([q.area, await kept(page)], [85, "85"], `${at}, Restore: the play area is the slider's own again`);
+      near(q.nearLeft, own.nearLeft, .6, `${at}, Restore: your board where it was`);
+      await camera(page);
+      eq(await slider(page).inputValue(), "85", `${at}, Restore: and the slider is offered again, at 85`);
+    }
+    ok(!errors.length, `${at}: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
+
+  /* ---- 7. a room has no play area ---- */
+  {
+    const {page, context, errors} = await board({width: 1600, height: 900, room: true, keep: {[KEY]: "130"}});
+    await camera(page);
+    eq(await slider(page).count(), 0, "a room: Camera offers no Playable area slider");
+    eq(await page.evaluate(() => CrankStage.diagnostics().place.area), null, "a room: and the stage lays its table as it always did, whatever is kept");
+    ok(!errors.length, `a room: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
+} finally {
+  await close();
+}
+console.log(`board-play-area: ${checks} checks passed`);

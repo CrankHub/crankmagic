@@ -1932,8 +1932,6 @@ globalThis.CrankBoard = Object.seal({
   /* 3D's two sizes beside Cards: ✋ the hand's cards (the wheel over the hand moves it too), ↕ the table's length on your
      side (Ctrl/⌘ + drag moves it too; 100% is the length it always had, the most is the screen's foot). */
   const lengthName = () => (landDrawn() ? "Length of your side" : "Table length on your side");
-  /* PROTOTYPE, for the side-by-side put to Rob (ROB-700): the other players' boards up to `n` px from the top of the stage, the action pop-up over the stream. */
-  const protoTop = () => {const v = stored("cm-proto-land-top"); return v === null || !Number.isFinite(Number(v)) ? undefined : Number(v);};
   /* The mat's width or height as a percent of its room at this window: the least it may be, the most (twice the room), and what it is. */
   function matSizeOf(axis) {
     const g = stageGeom, i = axis === "width" ? 0 : 1, k = i ? "height" : "width";
@@ -2164,7 +2162,11 @@ globalThis.CrankBoard = Object.seal({
     } else {host.style.removeProperty("--gut-l"); host.style.removeProperty("--gut-r");}
     if (flat) fitFan(host);   /* the tray's height first: the boards are fitted above it */
     const tray = host.querySelector(":scope > .cm-stage-hand");
-    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landTop: protoTop(), rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    /* The turn box's right and bottom on the stage, where it rests (the left drawer moves the box, and nothing else):
+       on a landscape the other players' boards begin clear of it (ROB-700; crankmagic-stage.js, `land.clear`). */
+    const capBox = flat || !hud() ? null : region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect();
+    const landClear = capBox?.width ? {x: Math.round(capBox.right - at0.left - drawerL + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
+    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: table?.appearance?.background || appearance.background, table: tableDesignId(table?.appearance?.table || appearance.table),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
@@ -2217,7 +2219,8 @@ globalThis.CrankBoard = Object.seal({
     if(!flat&&stageGeom?.rear.some(rear=>rear.height<rearMin)){opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
-    if (stageGeom?.land && protoTop() !== undefined) {region.dataset.landActions = "stream"; region.style.setProperty("--land-stream-y", `${stageGeom.land.streamScreen.toFixed(1)}px`);} else {delete region.dataset.landActions; region.style.removeProperty("--land-stream-y");}
+    /* On a landscape the action pop-up lies over the stream, where the resting camera draws it (ROB-700). */
+    if (stageGeom?.land) region.style.setProperty("--land-stream-y", `${stageGeom.land.streamScreen.toFixed(1)}px`); else region.style.removeProperty("--land-stream-y");
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
@@ -5219,7 +5222,7 @@ globalThis.CrankBoard = Object.seal({
      Reduce motion on there is no glide: a turn lands at once, as it always did. Anything else that sets the zoom while it glides (Camera's slider, Reset, Max,
      a look held with the right button) ends the glide where it is. While one is under way the board says so (`data-zoom-glide` on #cm-board), for a
      suite to wait on. */
-  const ZOOM_GLIDE_MS = 55;
+  const ZOOM_GLIDE_MS = 55, ZOOM_GLIDE_FRAME = 96;
   let zoomGlide = null;
   const glideEnd = () => {zoomGlide = null; delete document.getElementById("cm-board")?.dataset.zoomGlide;};
   function zoomAt(host, next, x, y) {
@@ -5235,8 +5238,10 @@ globalThis.CrankBoard = Object.seal({
     if (!g) return;
     g.frame = 0;
     if (g.at !== camera.zoom || !view || !host?.querySelector(".cm-stage-region") || !globalThis.CrankStage) {glideEnd(); return;}
-    /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in the same time. */
-    const dt = Math.max(0, now - g.last), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
+    /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in about the
+       same time. No frame counts for more than ZOOM_GLIDE_FRAME ms, though, so the slowest still shows the way there
+       (three steps) and never one jump. */
+    const dt = Math.max(0, Math.min(ZOOM_GLIDE_FRAME, now - g.last)), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
     g.last = now;
     let z = camera.zoom * Math.pow(g.target / camera.zoom, k);
     const there = Math.abs(Math.log(g.target / z)) < .002;

@@ -2190,8 +2190,10 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 
 /* ON A LANDSCAPE (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface screenwide"). The stage's region says which
    landscape it lies on (data-land, crankmagic-stage.js); every rule of it is under that attribute, so a room is drawn as
-   it always was. No table edge and no panel: past the land's far edge is the haze it fades into, and a board is a light
-   shade with a thin line around it, the grass showing through. */
+   it always was. No table edge and no panel: past the land's far edge is the haze it fades into. A board has no shade
+   and no line around it either (ROB-700; Rob, 2026-12-25: "there should be no boundaries by the semi-translucent mat.
+   That should not exist. It will be invisible to the end user"): the cards lie on the grass, and the board is still
+   there to drop on, drag and scroll. */
 /* Grass is lighter than any table and it moves: the scrim every word on a board stands on is deeper here (80% black in a
    room), so the red of a life total in danger keeps 4.5:1 over the palest flower. */
 .cm-stage-region[data-land]{--land-haze:rgb(168 196 189);--mat-scrim:rgb(0 0 0 / .9);background:var(--land-haze)}
@@ -2202,8 +2204,10 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::before,
 #matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::after{background:none}
 .cm-dragging #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-zone-divider>.cm-board-grip::before{background:var(--v-accent)}
-/* PROTOTYPE (ROB-700): the action pop-up over the stream, between the boards, so the other players' boards can rise to the top of the stage. */
-.cm-stage-region[data-land][data-land-actions=stream] .cm-stage-actions{top:var(--land-stream-y,12px);transform:translate(-50%,-50%)}
+/* The action pop-up lies over the stream, between the boards (ROB-700; Rob, 2026-12-26: "Move the button over the
+   river"), so the other players' boards rise to the top of the stage. A pop-up of one line is 60px tall and the stream
+   runs through its middle; a taller one grows toward your side. --land-stream-y is the board's, from the stage's geometry. */
+.cm-stage-region[data-land] .cm-stage-actions{top:calc(var(--land-stream-y,42px) - 30px)}
 /* THE LAND AS A STILL (ROB-682): where the browser draws without a graphics card the landscape is a picture of the same
    land from straight overhead, laid on the boards' plane by one matrix (crankmagic-stage.js, picture and place) and kept
    at its own pixels. The page behind it is the picture's flat green, not the haze: the land goes on past the picture's
