@@ -123,10 +123,10 @@ try {
       ok(await keptIs(page, want), `${name}: one turn of the wheel ends at ${want}% and is kept on this device (kept ${await kept(page)})`);
       ok(w1 > w0 * 1.2, `${name}: and the board is that much larger on the screen (${w0} to ${w1})`);
       const moving = frames.filter((f) => f.glide), between = [...new Set(moving.map((f) => Math.round(f.w * 100) / 100))].filter((w) => w > w0 + .5 && w < w1 - .5);
-      /* The glide goes by the clock, no frame counting for more than 96 ms: a 3D board drawn without a graphics card
-         takes a tenth of a second or more over a frame and shows two on the way, where Focus (and 3D on a graphics
-         card) shows a dozen. */
-      const slow = mode === "full" && await page.evaluate(() => !!CrankStage.diagnostics().graphics?.software), least = slow ? 2 : 3;
+      /* The glide goes by the clock and is over 260 ms after the turn: a 3D board drawn without a graphics card takes
+         a tenth of a second or more over a frame and shows one or two on the way (never none: section 6), where Focus
+         (and 3D on a graphics card) shows a dozen. */
+      const slow = mode === "full" && await page.evaluate(() => !!CrankStage.diagnostics().graphics?.software), least = slow ? 1 : 3;
       ok(between.length >= least, `${name}: it gets there through frames in between (${between.length} sizes between ${Math.round(w0)} and ${Math.round(w1)}, at least ${least} wanted: ${between.slice(0, 8).join(", ")})`);
       ok(frames.every((f, i) => !i || f.w >= frames[i - 1].w - .01), `${name}: each frame is nearer than the last, none goes back`);
       ok(moving.length && moving[0].w < w1 - 1, `${name}: the first frame after the turn is not yet the whole of it (${moving[0]?.w} of ${w1})`);
@@ -184,6 +184,29 @@ try {
       await page.evaluate(() => globalThis.__unwatch());
       ok(!(await gliding(page)), `${name}: the slider moved while the board glided: the glide is over`);
       eq([await slider.inputValue(), await kept(page)], ["120", "120"], `${name}: and the slider's zoom is the zoom, kept`);
+
+      /* 6. it arrives on time however slowly the machine draws. Here a frame is drawn only every 320 ms: the first is on the way (never one jump), and the
+         second, drawn after the glide's 260 ms are up, is the zoom the turn gave. Counted frame by frame it took three and more, and whatever read the zoom
+         0.4 s after a turn (tests/board-3d-camera.mjs does) read one still on its way. */
+      const wStart = await frontWidth(page), want2 = String(Math.round(turned(120, -240)));
+      const drawn = await page.evaluate(({x, y}) => new Promise((done) => {
+        const host = document.getElementById("cm-board"), real = globalThis.requestAnimationFrame, seen = [];
+        globalThis.requestAnimationFrame = (cb) => setTimeout(() => {
+          cb(performance.now());
+          seen.push(document.querySelector(BOARD).getBoundingClientRect().width);
+          if (!("zoomGlide" in host.dataset)) {globalThis.requestAnimationFrame = real; done(seen);}
+        }, 320);
+        document.elementFromPoint(x, y).dispatchEvent(new WheelEvent("wheel", {deltaY: -240, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+      }), at);
+      const sizes = [...new Set(drawn.map((w) => Math.round(w * 100) / 100))].filter((w) => Math.abs(w - wStart) > .5);
+      await page.waitForTimeout(350);
+      const wEnd = await frontWidth(page);
+      eq(sizes.length, 2, `${name}: a frame drawn only every 320 ms, a turn takes two: one on the way, then the zoom itself (sizes ${sizes.join(", ")} from ${wStart})`);
+      ok(sizes[0] > wStart + .5 && sizes[0] < wEnd - .5, `${name}: the first of them is on the way (${sizes[0]} between ${wStart} and ${wEnd})`);
+      near(sizes[1], wEnd, .01, `${name}: the second is where the board rests`);
+      ok(await keptIs(page, want2), `${name}: at ${want2}%, the zoom the turn gave, kept (kept ${await kept(page)})`);
+      eq(await slider.inputValue(), want2, `${name}: and Camera's slider reads it`);
+      ok(!(await gliding(page)), `${name}: the board no longer says it glides`);
       ok(!errors.length, `${name}: no page error (${errors.join(" | ")})`);
       await context.close();
     }

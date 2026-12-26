@@ -30,4 +30,10 @@ BREAKS = [
     ('a glide carrying on after Camera\'s slider set the zoom', 'crankmagic-board.js',
      'if (g.at !== camera.zoom || !view ||',
      'if (!view ||'),
+    ('a glide running on past its time on a machine that draws slowly', 'crankmagic-board.js',
+     '< .002 || (now >= g.until && g.steps > 0);',
+     '< .002;'),
+    ('a slow machine\'s glide landing at its first frame, in one jump', 'crankmagic-board.js',
+     '< .002 || (now >= g.until && g.steps > 0);',
+     '< .002 || now >= g.until;'),
 ]

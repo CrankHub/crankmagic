@@ -2166,7 +2166,8 @@ globalThis.CrankBoard = Object.seal({
        drawers' tabs are: the row of their boards begins and ends clear of them (crankmagic-stage.js, `land.clear` and `land.clearRight`). They are taken where
        they are now: an open Actions drawer carries its tab and the turn box in over the stage, an open Stack drawer its tab, and the row gives way to them, so
        all three boards are seen whatever is open (Rob, 2026-12-25: "we should still be able to see the opponent's boards. Those don't disappear"). Your own
-       board does not move for a drawer, as before. */
+       board keeps its sides and its near edge; in a low window, where the narrower boards' name plates wrap and stand taller, its far edge gives them that
+       (some 20px). All is back as it was when the drawer shuts. */
     const capBox = flat || !hud() ? null : region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect();
     /* The turn box and the Actions tab are both at the left: what is cleared there is the farther right and the lower of the two. A tab's reach is from its own edge of the stage. */
     const tabBox = (side) => {const b = flat ? null : host.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect(); return b?.width ? {x: Math.round((side === "left" ? b.right - at0.left : at0.right - b.left) + 10), y: Math.round(b.bottom - at0.top + 6)} : null;};
@@ -4253,6 +4254,7 @@ globalThis.CrankBoard = Object.seal({
       /* What the table has said so far: the last 50 come with the table; the room's chat frames add to them. */
       for (const m of t.chat || []) if (!chatLog.some((x) => x.id === m.id)) chatLog.push(m);
       chatLog.sort((a, b) => a.id - b.id);
+      const wasAttached = attached;
       attached = true;
       /* The table's list of who is away is the truth; the room's "away" frames only say it sooner. What it says
          of each seat (away, its mat) is redrawn when it changes. */
@@ -4270,7 +4272,15 @@ globalThis.CrankBoard = Object.seal({
         C.main.innerHTML = `<div class="cm-board" id="cm-board" data-view="${mode}"></div><div class="cm-board-callouts" id="cm-board-callouts" aria-hidden="true"></div><div class="cm-board-plays" id="cm-board-plays" aria-hidden="true"></div><aside class="cm-board-coach" id="cm-board-coach" aria-label="CrankMagic Coach" hidden></aside><p class="cm-sr-only" id="cm-board-said" role="status" aria-live="polite" aria-atomic="true"></p>`;
         draw();
         watch();
-      } else if (said() !== before) draw();
+      } else {
+        /* THE PAGE UNDER AN OPEN BOARD IS RENDERED AGAIN (ROB-700). Choosing a theme, say, renders the page: the table page is left (detach, which takes the
+           stage and the watch of the board's size away) and shown again at once, its board still standing. With nothing new to draw the board stayed as it
+           stood, without its stage: no landscape under it, its mats drawn over nothing, the action pop-up back at the top of the stage over the other
+           players' boards (on a landscape they rise to the top), and no fit when the window changed size, until the next thing the game said. The stage and
+           the watch are put back as the board is shown. */
+        if (said() !== before) draw(); else if (!wasAttached && view) fit();
+        watch();
+      }
       shell(true);
       if (!socket && status !== "reconnecting") connect();
       prefer();
@@ -5285,8 +5295,12 @@ globalThis.CrankBoard = Object.seal({
      the pointer stays under it, as it did at every turn. The zoom it ends at is the one a turn gave before, to the last digit: the last frame sets it. With
      Reduce motion on there is no glide: a turn lands at once, as it always did. Anything else that sets the zoom while it glides (Camera's slider, Reset, Max,
      a look held with the right button) ends the glide where it is. While one is under way the board says so (`data-zoom-glide` on #cm-board), for a
-     suite to wait on. */
-  const ZOOM_GLIDE_MS = 55, ZOOM_GLIDE_FRAME = 96;
+     suite to wait on.
+     IT ARRIVES ON TIME. A glide is over ZOOM_GLIDE_MOST ms after the wheel's last turn, however slowly the machine draws: the first frame drawn after that
+     lands on the zoom the turn gave. (A 3D board drawn without a graphics card takes a tenth of a second and more over a frame, and one long frame can come
+     on any machine; counted frame by frame such a glide ran on for half a second and more, and whatever read the zoom soon after the turn read a zoom still
+     on its way.) Never at a glide's first frame, though: there is always one frame on the way, and never one jump. */
+  const ZOOM_GLIDE_MS = 45, ZOOM_GLIDE_FRAME = 96, ZOOM_GLIDE_MOST = 260;
   let zoomGlide = null;
   const glideEnd = () => {zoomGlide = null; delete document.getElementById("cm-board")?.dataset.zoomGlide;};
   function zoomAt(host, next, x, y) {
@@ -5303,13 +5317,14 @@ globalThis.CrankBoard = Object.seal({
     g.frame = 0;
     if (g.at !== camera.zoom || !view || !host?.querySelector(".cm-stage-region") || !globalThis.CrankStage) {glideEnd(); return;}
     /* By the clock, not by the frame: a machine that draws slowly takes fewer, larger steps and arrives in about the
-       same time. No frame counts for more than ZOOM_GLIDE_FRAME ms, though, so the slowest still shows the way there
-       (three steps) and never one jump. */
+       same time. No frame counts for more than ZOOM_GLIDE_FRAME ms, though, so a slow one still shows the way there;
+       and when the glide's time is up (`until`) the frame lands, unless it is the glide's first. */
     const dt = Math.max(0, Math.min(ZOOM_GLIDE_FRAME, now - g.last)), k = 1 - Math.exp(-dt / ZOOM_GLIDE_MS);
     g.last = now;
     let z = camera.zoom * Math.pow(g.target / camera.zoom, k);
-    const there = Math.abs(Math.log(g.target / z)) < .002;
+    const there = Math.abs(Math.log(g.target / z)) < .002 || (now >= g.until && g.steps > 0);
     if (there) z = g.target;
+    g.steps += 1;
     zoomAt(host, z, g.x, g.y); g.at = camera.zoom;
     if (there) glideEnd(); else g.frame = requestAnimationFrame(zoomStep);
   }
@@ -5329,7 +5344,7 @@ globalThis.CrankBoard = Object.seal({
     if (reduced()) {glideEnd(); zoomAt(host, next, event.clientX, event.clientY);}
     else {
       host.dataset.zoomGlide = "";
-      zoomGlide = {target: next, x: event.clientX, y: event.clientY, at: camera.zoom, last: gliding ? gliding.last : performance.now(), frame: gliding ? gliding.frame : 0};
+      zoomGlide = {target: next, x: event.clientX, y: event.clientY, at: camera.zoom, last: gliding ? gliding.last : performance.now(), frame: gliding ? gliding.frame : 0, until: performance.now() + ZOOM_GLIDE_MOST, steps: gliding ? gliding.steps : 0};
       if (!zoomGlide.frame) zoomGlide.frame = requestAnimationFrame(zoomStep);
     }
     clearTimeout(zoomKeep); if (!maxCamera) zoomKeep = setTimeout(() => keep("cm-board-zoom-v2", String(Math.round(zoomGlide ? zoomGlide.target : camera.zoom))), 250);   /* a maximized Focus's zoom is for now only */

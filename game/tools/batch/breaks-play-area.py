@@ -77,4 +77,13 @@ BREAKS = [
     ('the Playable area slider offered in a room', 'crankmagic-board.js',
      '${landDrawn() && !matMax ? `<label title="How much',
      '${!matMax ? `<label title="How much'),
+    ('the stage not put back when the page is rendered again under the open board', 'crankmagic-board.js',
+     'if (said() !== before) draw(); else if (!wasAttached && view) fit();',
+     'if (said() !== before) draw();'),
+    ('the watch of the board\'s size not put back when the page is rendered again under it', 'crankmagic-board.js',
+     """        if (said() !== before) draw(); else if (!wasAttached && view) fit();
+        watch();
+      }""",
+     """        if (said() !== before) draw(); else if (!wasAttached && view) fit();
+      }"""),
 ]

@@ -56,6 +56,7 @@ async function board({width, height, keep = {}, room = false} = {}) {
   /* The screen is the window's size, so the full screen of Max is the size the window was. */
   const context = await browser.newContext({viewport: {width, height}, screen: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
   await context.addInitScript(([kept, room]) => {
+    (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__areaAct = (name, data) => C.actions[name]({dataset: data});});   /* section 8 chooses a theme */
     if (sessionStorage.getItem("area-seeded")) return;   /* a reload keeps what the page itself kept */
     sessionStorage.setItem("area-seeded", "1");
     localStorage.setItem("cm-board-view", "full"); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
@@ -344,6 +345,35 @@ try {
     eq(await slider(page).count(), 0, "a room: Camera offers no Playable area slider");
     eq(await page.evaluate(() => CrankStage.diagnostics().place.area), null, "a room: and the stage lays its table as it always did, whatever is kept");
     ok(!errors.length, `a room: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
+
+  /* ---- 8. the page is rendered again under the open board: the landscape stays, and so does the fit to the window ----
+     Choosing a theme renders the page. The table page is left and shown again at once, its board still standing; leaving takes the stage and the watch of
+     the board's size away, and with nothing new to draw they were not put back: no landscape (the mats drawn over nothing), the action pop-up at the top of
+     the stage over the other players' boards, no fit when the window changed, until the game next said something. */
+  {
+    const {page, context, errors, settle} = await board({width: 1440, height: 900});
+    const state = () => page.evaluate(() => {
+      const r = document.querySelector("#cm-board .cm-stage-region");
+      return {land: r.dataset.land || null, mat: getComputedStyle(r.querySelector(".cm-stage-front .cm-mat")).backgroundColor, theme: document.documentElement.dataset.theme || "", skin: document.documentElement.className};
+    });
+    const was = await state(), before = await places(page);
+    const said = await page.evaluate(async () => {await __areaAct("set-theme", {themeChoice: "chalk-coal"}); return document.body.textContent.includes("Chalk & Coal theme.");});
+    await settle(600);
+    const now = await state(), after = await places(page);
+    ok(said, "a theme is chosen with the board open, and the page says so");
+    ok(was.land && now.land === was.land, `the page rendered again: the stage is still the landscape it was (${was.land}, now ${now.land})`);
+    eq(now.mat, was.mat, "its mats are still not drawn");
+    near((after.popup.t + after.popup.b) / 2, after.streamScreen, .6, "the action pop-up is still over the stream");
+    ok(after.popup.t > Math.max(...after.rears.map((r) => r.b)) - 12, `and not over the other players' boards (${after.popup.t} under ${Math.max(...after.rears.map((r) => r.b))})`);
+    near(after.top, before.top, .6, "the other players' boards are where they were");
+    near(after.nearLeft, before.nearLeft, .6, "and so is yours");
+    await page.setViewportSize({width: 1280, height: 800});
+    await settle(600);
+    const small = await places(page);
+    ok(small.W < before.W - 100 && small.frontWidth < before.frontWidth - 50 && small.nearRight >= 0 && small.nearLeft >= 0, `the window made smaller, the board still fits itself to it (${before.frontWidth} wide at ${before.W}, ${small.frontWidth} at ${small.W})`);
+    ok(!errors.length, `the page rendered again: no page error (${errors.join(" | ")})`);
     await context.close();
   }
 } finally {
