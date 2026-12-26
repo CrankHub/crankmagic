@@ -2107,6 +2107,7 @@ globalThis.CrankBoard = Object.seal({
       }).join("")}</div>${n>limit?arrow(1):""}
       ${n===0?'<span class="cm-stage-hand-empty cm-sr-only">No cards in hand</span>':""}</section></div>`;
   }
+  let flatTop = {key: "", top: 0};   /* where Focus's boards start, held (fitStage) */
   function fitStage(host) {
     const region = host.querySelector(".cm-stage-region");
     if (!region || !globalThis.CrankStage) {globalThis.CrankStage?.unmount(); return;}
@@ -2148,7 +2149,16 @@ globalThis.CrankBoard = Object.seal({
       const caption = host.querySelector(":scope .cm-stage-caption"), at = region.getBoundingClientRect();
       /* Focus's boards start under the action pop-up (the 3D view's others are far enough back to lie under it). */
       const barEl = host.querySelector(":scope .cm-stage-actions");
-      opts.top = barEl ? Math.ceil(barEl.getBoundingClientRect().bottom - at.top + 6) : Math.round(76 * hudScale() / 100);
+      /* THE TOP HOLDS (ROB-697; Rob, 2026-12-25, of Focus: "Switching between players when drawers open and close with pop-ups"). The pop-up's bottom was
+         measured at every layout, and a prompt that must be answered takes the pop-up away: every board rose 3px until it was answered. The top is now the
+         lowest the pop-up has stood for this size of its words (the HUD scale) and this width of window (its buttons are smaller under 1100px), and never
+         less than where a pop-up of one row stands (12px down, 60px tall, 52px under 1100px, and 6px clear: 79 and 71 at a HUD of 100%;
+         crankmagic-stage.css), so a board that opens on a prompt is where it stays. It is not given back when the pop-up goes or shortens. Read from the
+         pop-up's own box, which its rise does not move. */
+      const topKey = `${hudScale()}|${innerWidth <= 1100}`;
+      if (flatTop.key !== topKey) flatTop = {key: topKey, top: Math.round((innerWidth <= 1100 ? 71 : 79) * hudScale() / 100)};
+      if (barEl) flatTop.top = Math.max(flatTop.top, barEl.offsetTop + barEl.offsetHeight + region.clientTop + 6);
+      opts.top = flatTop.top;
       opts.padL = caption ? Math.ceil(caption.getBoundingClientRect().width + 54) : 0;
       const nameEl = region.querySelector(".cm-stage-boardname");
       opts.labelH = Math.ceil((nameEl?.offsetHeight || Math.round(22 * hudScale() / 100)) + 4);
