@@ -22,23 +22,50 @@ for (const width of [1024, 1280, 1400]) for (const tilt of [0, 40, 60]) for (con
     assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= width && r.y + r.height <= 550, "interactive mats fit at every camera endpoint");
   }
 }
-/* The flat stage is Focus (the Table view's grid went with ROB-673, and with it its 16:9 boards side by side and "yours 12 percent larger"): Rob, 2026-10-28, "each mat had a
-   specific aspect ratio" -- the board looked at 16:9, the others behind it, inside the stage and clear of the drawers' gutters. */
+/* The flat stage is Focus (the Table view's grid went with ROB-673, and with it its 16:9 boards side by side and "yours 12 percent larger"). ROB-697 (Rob,
+   2026-12-25: "two modes, standard and max ... the player's map should not be responsive to the screen size ... You don't switch back and forth between the top and
+   the side ... default to the top"): the others are one row across the top, and the stage knows no drawer. STANDARD with nothing kept is the largest 16:9 under that
+   row and above the hand; a kept rectangle is laid out as it is, whatever the window, up to twice its room each way; MAX is the room, whole. */
 for (const [w, h] of [[1280, 720], [1440, 900], [1863, 902]]) for (const seats of [1, 2, 3, 4]) {
-  const opts = {seats, reserve: 200, top: 76, padL: 204, capB: 190, inL: 310, inR: 380, labelH: 24};
-  const focus = scope.CrankStage.flatGeometry(w, h, opts), again = scope.CrankStage.flatGeometry(w, h, {...opts});
+  const opts = {seats, reserve: 200, top: 76, padL: 204, capB: 190, labelH: 24}, flat = (more) => scope.CrankStage.flatGeometry(w, h, {...opts, ...more});
+  const focus = flat(), again = flat(), at = `${w}x${h}, ${seats} seats`;
   assert.equal(focus.focus, true, "the flat stage lays Focus, and nothing else");
   assert.ok(!("grid" in focus) && !("slot" in focus) && !("rect" in focus), "nothing of the grid is returned: no grid, no slot, no rect by area");
-  assert.ok(Math.abs(focus.front.width * 9 / 16 - focus.front.height) <= 1, `the board looked at in Focus is 16:9 (${focus.front.width}x${focus.front.height} at ${w}x${h}, ${seats} seats)`);
-  assert.ok(focus.front.x >= opts.inL && focus.front.x + focus.front.width <= w - opts.inR + 1 && focus.front.y + focus.front.height <= h - opts.reserve + 1, "Focus's board lies between the gutters and above the hand");
-  assert.ok(focus.front.y >= 0 && focus.front.y + focus.front.height <= h, "Focus's board is inside the window: the game fits it, whatever its size");
+  assert.ok(!("column" in focus) && !("solo" in focus) && !("boxed" in focus), "nor of ROB-675's layouts: no column at the side, no one-mat state, no box in shares of a room");
+  assert.ok(Math.abs(focus.front.width * 9 / 16 - focus.front.height) <= 1, `with nothing kept the board looked at is 16:9 (${focus.front.width}x${focus.front.height} at ${at})`);
+  assert.ok(focus.front.x >= 10 && focus.front.x + focus.front.width <= w - 10 + 1 && focus.front.y + focus.front.height <= h - opts.reserve + 1, `it lies inside the stage's margins and above the hand (${at})`);
+  assert.ok(Math.abs(focus.front.x + focus.front.width / 2 - w / 2) <= 1, `in the middle of the stage, whatever drawer is open (${at})`);
+  assert.ok(focus.front.y >= 0 && focus.front.y + focus.front.height <= h, "and inside the window: a board as it opens fits it");
   assert.equal(focus.rear.length, seats - 1, "one board behind for every other seat");
-  for (const r of focus.rear) assert.ok(r.x >= opts.inL && r.x + r.width <= w - opts.inR + 1 && r.y + r.height <= focus.front.y + 1, "the others in Focus lie between the gutters and behind the board looked at");
+  for (const r of focus.rear) assert.ok(r.x >= 10 && r.x + r.width <= w - 10 + 1 && r.y + r.height <= focus.front.y + 1, `the others lie inside the stage and above the board looked at (${at})`);
+  for (const r of focus.rear) assert.equal(r.y, focus.rear[0].y, `the others are one row across the top, never a column at the side (${at})`);
+  for (const r of focus.rear) assert.ok(r.x >= opts.padL, `the row starts to the right of the turn box where it stands beside it (${at})`);
   for (const r of focus.rear) assert.ok(Math.abs(r.width - focus.rear[0].width) <= 1 && Math.abs(r.height - focus.rear[0].height) <= 1, "the others' boards are the same size");
   for (const [i, a] of focus.rear.entries()) for (const b of focus.rear.slice(i + 1)) assert.ok(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1, "the others' boards do not overlap");
   assert.deepEqual(JSON.parse(JSON.stringify([focus.front, focus.rear])), JSON.parse(JSON.stringify([again.front, again.rear])), "the same inputs lay the boards the same");
-  const zoomed = scope.CrankStage.flatGeometry(w, h, {...opts, zoom: 150, pan: {x: 40, y: 0}});
+  const zoomed = flat({zoom: 150, pan: {x: 40, y: 0}});
   assert.ok(Math.abs(zoomed.front.matrix[0] - 1.5) < 1e-9, "the 3D view's zoom scales a flat board by one matrix");
+  /* Standard: the kept rectangle is the mat, to the pixel, in this window and in a smaller and a larger one. */
+  const rect = {x: -300, y: 20, w: 900, h: 500}, kept = flat({rect});
+  assert.deepEqual([kept.front.x, kept.front.y, kept.front.width, kept.front.height], [Math.round(w / 2) - 300, kept.room.y + 20, 900, 500], `a kept rectangle is laid out as it is: its left from the stage's middle, its top from the room's (${at})`);
+  for (const [dw, dh] of [[-300, -200], [400, 300]]) {
+    const other = scope.CrankStage.flatGeometry(w + dw, h + dh, {...opts, rect});
+    assert.deepEqual([other.front.width, other.front.height], [900, 500], `a window ${dw < 0 ? "smaller" : "larger"} by ${Math.abs(dw)}x${Math.abs(dh)} does not size the kept mat (${at})`);
+    assert.equal(other.front.x - (w + dw) / 2, kept.front.x - w / 2, "and it hangs from the stage's middle as it did");
+  }
+  assert.deepEqual(Array.from(focus.most), [Math.round(focus.room.width * 2), Math.round(focus.room.height * 2)], `the most a mat may be drawn out to is twice its room each way (${at})`);
+  assert.deepEqual(Array.from(focus.least), [Math.min(420, focus.room.width), Math.min(300, focus.room.height)], "the least is MAT_MIN, or the room where the room is smaller");
+  const huge = flat({rect: {x: -focus.room.width, y: 0, w: focus.most[0], h: focus.most[1]}});
+  assert.ok(huge.front.width === focus.most[0] && huge.front.height === focus.most[1] && huge.front.x + huge.front.width > w && huge.front.y + huge.front.height > h, `a mat at its most is laid out whole, past the window's right and foot (${huge.front.width}x${huge.front.height} at ${at})`);
+  assert.ok(huge.panMost[0] >= huge.front.x + huge.front.width - w / 2 - 1 && huge.panMost[1] >= huge.front.y + huge.front.height - huge.center[1] - 1, "and the view can be moved until its farthest edge is at the middle");
+  assert.ok(Math.abs(flat({rect: huge.front && {x: -focus.room.width, y: 0, w: focus.most[0], h: focus.most[1]}, zoom: 10}).front.matrix[0] - .1) < 1e-9 && Math.abs(flat({zoom: 3}).front.matrix[0] - .1) < 1e-9, "Focus zooms out to 10%, and no further");
+  const tiny = flat({rect: {x: -focus.room.width, y: 0, w: focus.most[0], h: focus.most[1]}, zoom: 10}).front.quad;
+  assert.ok(tiny[2] - tiny[0] <= w * .2 + 1 && tiny[5] - tiny[1] <= h * .2 + 1, `at 10% a mat at its most is a fifth of the stage or less each way (${Math.round(tiny[2] - tiny[0])}x${Math.round(tiny[5] - tiny[1])} at ${at})`);
+  /* Max: the room, whole, whatever is kept; the others in their row as ever. */
+  const max = flat({rect, max: true});
+  assert.deepEqual([max.front.x, max.front.y, max.front.width, max.front.height], [max.room.x, max.room.y, Math.floor(max.room.width), Math.floor(max.room.height)], `Max: the mat is its whole room (${at})`);
+  assert.ok(max.front.x === 10 && max.front.x + max.front.width === w - 10 && max.front.y + max.front.height <= h - opts.reserve, "from margin to margin and down to the hand");
+  assert.deepEqual(JSON.parse(JSON.stringify(max.rear)), JSON.parse(JSON.stringify(focus.rear)), "and the others' row is where it was");
 }
 console.log("table-tabletop: flat Focus geometry passed");
 assert.deepEqual(Array.from(scope.CrankStage.carousel(9,8)),[8,0,1,2,3,4,5]);
