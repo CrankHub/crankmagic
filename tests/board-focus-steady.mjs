@@ -207,6 +207,15 @@ async function popups(page,was,settle,send,v,at,tag){
  const l=await steady(page,was,`${at}, a prompt to answer`);eq(l.seat,0,`${at}: the prompt is asked over your own board`);await shot(page,`${tag}-popup-prompt`);
  const again=structuredClone(v);again.revision=v.revision+2;v.revision=again.revision;
  send(again);await gone('#cm-board .cm-required-popup','the prompt');
+ /* another player's turn: the action pop-up is at its usual tallest, Yield this turn with a line of words under it, and on your own turn it is one row again */
+ const theirs=structuredClone(v);theirs.revision=v.revision+1;theirs.state.turnPlayerId=1;theirs.mayYield=true;
+ send(theirs);await page.locator('#cm-board .cm-stage-actions .cm-board-yield-control small').waitFor();await settle(400);await away(page);
+ await steady(page,was,`${at}, another player's turn, the action pop-up at its tallest`);await shot(page,`${tag}-popup-yield`);
+ {const g=await page.evaluate(()=>{const b=document.querySelector('#cm-board .cm-stage-actions').getBoundingClientRect(),r=[...document.querySelectorAll('#cm-board .cm-stage-rear')].map(el=>el.getBoundingClientRect().top);return {bar:b.bottom,row:Math.min(...r)};});
+  ok(g.row>=g.bar,`${at}: the row of boards starts under the taller pop-up (${g.row} against ${g.bar})`);}
+ const mine=structuredClone(v);mine.revision=v.revision+2;v.revision=mine.revision;
+ send(mine);await gone('#cm-board .cm-board-yield-control','the taller pop-up');await settle(300);
+ await steady(page,was,`${at}, your own turn again, the action pop-up one row`);
  const after=await lay(page);sound(after,`${at}, after the pop-ups`,{whole:false});await reach(page,after,`${at}, after the pop-ups`);
 }
 const MAX='#cm-table-menu [data-action="board-max"]';

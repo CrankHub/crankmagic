@@ -13,6 +13,9 @@ Browser suites: run with GEOMETRY_REQUIRED=1, from the repository root, with not
 """
 SUITES = ['tests/board-mat-resize.mjs', 'tests/board-mat-maximize.mjs']
 BREAKS = [
+    ('Max asking a browser for a full screen it said it has not', 'crankmagic-board.js',
+     'if (document.fullscreenEnabled !== false && !document.fullscreenElement && el.requestFullscreen)',
+     'if (!document.fullscreenElement && el.requestFullscreen)'),
     # ---- the layout
     ('a kept rectangle ignored by the layout', 'crankmagic-stage.js',
      ':rect?{x:Math.round(w/2+num(rect.x,-fw/2)),',
@@ -105,7 +108,7 @@ BREAKS = [
      '${matMax ? "Restore" : "Maximize"}</button>`',
      'Maximize</button>`'),
     ('the full screen never asked for', 'crankmagic-board.js',
-     'if (!document.fullscreenElement && el.requestFullscreen) Promise.resolve(',
+     'if (document.fullscreenEnabled !== false && !document.fullscreenElement && el.requestFullscreen) Promise.resolve(',
      'if (false && el.requestFullscreen) Promise.resolve('),
     ('the full screen kept after Restore', 'crankmagic-board.js',
      '    else leaveFullscreen();\n  }',

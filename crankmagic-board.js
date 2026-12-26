@@ -487,8 +487,9 @@ globalThis.CrankBoard = Object.seal({
   function setMatMax(on) {
     if (on === matMax) return;
     matMax = on; maxCameraHold(on && mode === "focus");
-    /* The full screen is asked of the browser, from the press itself. One that refuses (an embedded page, a phone) still gets the board filling its window. */
-    if (on) {const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) Promise.resolve(el.requestFullscreen({navigationUI: "hide"})).catch(() => {});}
+    /* The full screen is asked of the browser, from the press itself. One that refuses, or says beforehand that it has none (an embedded page, a phone:
+       document.fullscreenEnabled), still gets the board filling its window, and is not asked. */
+    if (on) {const el = document.documentElement; if (document.fullscreenEnabled !== false && !document.fullscreenElement && el.requestFullscreen) Promise.resolve(el.requestFullscreen({navigationUI: "hide"})).catch(() => {});}
     else leaveFullscreen();
   }
   /* The window symbols everyone knows: one window for maximize, two for restore. The word beside it says which. */
@@ -2170,14 +2171,16 @@ globalThis.CrankBoard = Object.seal({
       /* THE TOP HOLDS (ROB-697; Rob, 2026-12-25, of Focus: "Switching between players when drawers open and close with pop-ups"). The boards start under
          the action pop-up, whose bottom was measured at every layout; a prompt that must be answered takes the pop-up away, and every board rose 2px (more
          with a larger HUD) until it was answered. The top is now held for this size of the HUD's words and this width of window (the pop-up's buttons are
-         smaller under 1100px): it starts as where a pop-up of one row ends, read once from one that is drawn unseen and taken away again, so a board that
-         opens on a prompt is already where it stays; a taller pop-up moves it down, and it is not given back when the pop-up goes or shortens. Read from
-         the pop-up's own box, which its rise does not move. */
+         smaller under 1100px): it starts as where the pop-up ends at its usual tallest, a button with a line of words under it ("Yield this turn", shown
+         whenever another player has the turn; without this every board dropped 20px then and rose again on your own turn), read once from one that is
+         drawn unseen and taken away again, so a board that opens on a prompt is already where it stays; a pop-up taller still moves it down, and it is
+         not given back when the pop-up goes or shortens. Read from the pop-up's own box, which its rise does not move. */
       const topKey = `${hudScale()}|${innerWidth <= 1100}`;
       if (flatTop.key !== topKey) {
-        const probe = document.createElement("div"), word = document.createElement("button");
-        probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden";
-        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = "Pass"; probe.append(word); region.append(probe);
+        const probe = document.createElement("div"), both = document.createElement("span"), word = document.createElement("button"), line = document.createElement("small");
+        probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden"; both.className = "cm-board-yield-control";
+        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = "Yield this turn"; line.textContent = "Pass all priority; still choose";
+        both.append(word, line); probe.append(both); region.append(probe);
         const down = probe.offsetTop, tall = probe.offsetHeight;
         probe.remove();
         flatTop = tall ? {key: topKey, top: down + tall + region.clientTop + 6} : {key: "", top: Math.round(76 * hudScale() / 100)};

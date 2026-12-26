@@ -49,9 +49,11 @@ function viewed(state,revision){
  v.decision=describeDecision(state,choice,actions,v.state);
  return {v,actions};
 }
-async function open(v,{width=1440,height=900,mode='focus',keep={},phone=false}={}){
+async function open(v,{width=1440,height=900,mode='focus',keep={},phone=false,noFull=false}={}){
  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block',...(phone?{hasTouch:true,isMobile:true}:{})});
  await context.addInitScript(([mode,keep])=>{if(sessionStorage.getItem('mat-seeded'))return;sessionStorage.setItem('mat-seeded','1');localStorage.setItem('cm-board-view',mode);localStorage.setItem('crankmagic-audio-muted','true');localStorage.setItem('cm-stage-rail','shut');for(const [k,x] of Object.entries(keep))localStorage.setItem(k,x);},[mode,keep]);
+ /* a browser that has no full screen to give says so beforehand, as a page embedded without leave to does */
+ if(noFull)await context.addInitScript(()=>Object.defineProperty(Document.prototype,'fullscreenEnabled',{get:()=>false}));
  const page=await context.newPage();page.setDefaultTimeout(60000);if(stub)await stub(page);
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -200,6 +202,24 @@ try{
   eq(await state(page),{max:false,full:false,any:false},'a reload in Max: the board opens in Standard, in a window');
   {const r=await rect(page);for(const k of ['x','y','w','h'])near(r[k],r0[k],1,`and the mat's ${k} is the kept one`);}
   eq(errors,[],'kept: no browser errors');await context.close();
+ }
+ /* ================================================================== a browser with no full screen to give */
+ {
+  const {page,context,errors,settle}=await open(v,{noFull:true});
+  const r0=await rect(page),b0=await bounds(page);
+  let b=await item(page);
+  eq([b.count,b.text,b.hit],[1,'Maximize',true],'no full screen to give: the item is there all the same');
+  await page.mouse.click(b.x,b.y);await page.locator('#cm-board[data-max]').waitFor();await settle(450);
+  eq(await state(page),{max:true,full:false,any:false},'no full screen to give: the board is in Max in its window, and the browser was not asked for one');
+  const m=await rect(page),bm=await bounds(page);
+  await isRoom(page,m,bm,'Max in a window');
+  ok(m.w>r0.w*1.5 && bm.rear.length===3,'Max in a window: the mat is the whole room and every board is drawn');
+  b=await item(page);eq(b.text,'Restore','Max in a window: the item says Restore');
+  await page.mouse.click(b.x,b.y);await page.waitForFunction(()=>!document.getElementById('cm-board').hasAttribute('data-max'));await settle(450);
+  const r2=await rect(page);
+  eq(await state(page),{max:false,full:false,any:false},'Max in a window, restored: Standard again');
+  for(const k of ['x','y','w','h'])near(r2[k],r0[k],1,`Max in a window, restored: the mat's ${k} is what it was`);
+  eq(errors,[],'no full screen to give: no browser errors');await context.close();
  }
  /* ================================================================== 3D */
  {
