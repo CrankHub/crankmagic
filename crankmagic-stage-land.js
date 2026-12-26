@@ -115,27 +115,6 @@
       g=mix(g, vec3(.97,.98,.96), (1.-smoothstep(0.,12.,abs(p.y-shore-lap-6.)))*.8);
       return g*1.04*ldCloud(p);
     }`;
-  /* Golden Fields: ripe wheat in rows, light running across it in the wind, a farm lane of packed earth for the stream. */
-  const LAND_FIELDS = `${NOISE}
-    vec3 ldLand(vec3 P){
-      vec2 p=ldPlane(P); float t=landB.x;
-      float foot=length(fwidth(p)), near=1.-smoothstep(1.3,3.2,foot);
-      float big=ldF(p/420.), mid=ldF(p/70.+9.);
-      vec3 g=mix(vec3(.60,.44,.17), vec3(.86,.70,.34), smoothstep(.28,.70,big));
-      g=mix(g, vec3(.70,.55,.23), smoothstep(.55,.78,mid)*.35);
-      float row=sin(p.y*.16+ldN(p/90.)*3.)*.5+.5;
-      g*=.94+.10*row;
-      float st=ldN(vec2(p.x/1.3, p.y/5.)); g*=mix(1., .82+.30*st, near);
-      float wave=sin((p.x*.8+p.y*.35)/90.-t*1.6+ldF(p/300.)*4.);
-      g*=1.+.11*smoothstep(.2,1.,wave);
-      vec2 c=floor(p/8.), f=fract(p/8.); float h=ldH(c+3.1);
-      vec2 o=vec2(ldH(c+11.7),ldH(c+23.9))*.6+.2;
-      float bloom=(1.-smoothstep(1.2,2.3,length(f-o)*8.))*step(.93,h)*smoothstep(.60,.70,ldF(p/170.+51.))*near;
-      g=mix(g, h>.975?vec3(.30,.42,.82):vec3(.82,.16,.10), bloom*.9);
-      float sd=abs(p.y-ldStream(p.x))-landA.w*.5+(ldN(p/13.)-.5)*6.;
-      g=mix(g, vec3(.36,.46,.17)*(.85+.3*ldN(p/3.)), (1.-smoothstep(2.,13.,sd))*.85);
-      return g*1.04*ldCloud(p);
-    }`;
   /* The wind, in a plant's own space: a gust that crosses the land every few seconds, a breeze between gusts, and a
      flutter at the leaves. The lean grows with the square of the height, so a trunk's foot stays where it stands. */
   const SWAY = `
@@ -234,19 +213,6 @@
       col+=spec*vec3(1.,.98,.92)+glint*vec3(1.)*.9;
       col*=ldCloud(p);
       gl_FragColor=vec4(col, (1.-smoothstep(.90,1.0,a))*.96);
-    }`;
-  /* A farm lane: packed earth with two wheel ruts and a strip of grass up the middle; nothing in it moves. */
-  const LANE_F = `${RIBBON}
-    void main(){
-      vec2 p=ldPlane(vP); float hw=landA.w*.5;
-      float across=p.y-ldStream(p.x), a=abs(across)/hw;
-      vec3 col=mix(vec3(.50,.38,.25), vec3(.66,.53,.37), ldF(p/18.));
-      col*=.86+.24*ldN(p/2.2);
-      float rut=1.-smoothstep(.06,.16,abs(a-.48)); col=mix(col, col*vec3(.70,.64,.58), rut*.8);
-      col=mix(col, vec3(.38,.46,.18)*(.8+.4*ldN(p/2.5)), (1.-smoothstep(.10,.22,a))*.8);
-      col=mix(col, vec3(.60,.58,.54), step(.985,ldH(floor(p/2.6)))*.8);
-      col*=ldCloud(p);
-      gl_FragColor=vec4(col, 1.-smoothstep(.86,1.0,a));
     }`;
 
   /* ------------------------------------------------------------------ the engine's material plug-ins */
@@ -504,26 +470,7 @@
         tuft: {name: "land beach grass", sway: 2.0, twoSided: true, from: "tufts", shadow: false, scale: (p) => p.r / U},
         stone: {name: "land pebble", sway: null, from: "stones", lift: -.02, scale: (p) => p.r / .5 / U}},
       motes: {colors: [[0, 1, 1, 1, 0], [.3, 1, 1, .95, .55], [.7, .9, 1, 1, .4], [1, 1, 1, 1, 0]], size: [.03, .07], life: [4, 8], rate: 14, gravity: [0, 0, 0], dir: [[.6, .02, .05], [1.1, .1, .3]]},
-      count: {trees: ["palm"], bushes: ["shrub", "rock"], reeds: ["tuft"], stones: ["stone"]}},
-
-    /* Inspired by the Golden Fields room: ripe wheat to every side, a farm lane for the stream, haystacks and a few oaks. */
-    "golden-fields": {key: "FIELDS", ground: LAND_FIELDS, water: LANE_F, waterName: "land lane", haze: [.84, .80, .66],
-      light: {fill: .60, ground: [.42, .34, .18], sun: .70, sunColor: [1, .94, .80]},
-      look: ({bush, roll, R}) => ({kind: bush ? "haystack" : roll < .86 ? "wheat" : "oak", tint: tint(R, [.88, 1.1], [.88, 1.08], [.8, 1.05])}),
-      models: ({blob, trunk, merge, blades}) => ({
-        wheat: blades("land wheat", {n: 11, low: [.50, .36, .12], top: [.92, .76, .38], lean: .08, wd: .032, head: [.88, .70, .30]}),
-        haystack: merge("land haystack", [blob({r: .45, y: .3, sy: .75, seed: 41, low: [.55, .40, .14], top: [.92, .76, .38], fine: 3})]),
-        oak: merge("land oak", [trunk(.4, .08, .05), blob({r: .33, y: .64, sy: .95, seed: 42, low: [.16, .30, .09], top: [.52, .62, .24], fine: 3}), blob({r: .2, x: .2, y: .52, z: -.1, seed: 43, low: [.16, .30, .09], top: [.52, .62, .24]}), blob({r: .18, x: -.19, y: .56, z: .12, seed: 44, low: [.16, .30, .09], top: [.52, .62, .24]})]),
-        tuft: blades("land verge grass", {low: [.22, .30, .10], top: [.62, .66, .30]}),
-        stone: merge("land field stone", [blob({r: .5, y: .16, sy: .5, seed: 12, low: [.40, .36, .30], top: [.72, .68, .60]})])}),
-      kinds: {
-        wheat: {name: "land wheat", sway: 2.0, twoSided: true, shadow: false, scale: (p) => p.r / U * 2.6},
-        haystack: {name: "land haystack", sway: null, scale: (p) => p.r / .45 / U},
-        oak: {name: "land oak", sway: 1, scale: (p) => p.r / .30 / U},
-        tuft: {name: "land verge grass", sway: 2.2, twoSided: true, from: "tufts", shadow: false, scale: (p) => p.r / U},
-        stone: {name: "land field stone", sway: null, from: "stones", lift: -.02, scale: (p) => p.r / .5 / U}},
-      motes: {colors: [[0, 1, .92, .62, 0], [.25, 1, .9, .6, .55], [.75, .96, .86, .55, .4], [1, 1, 1, 1, 0]], size: [.035, .08], life: [5, 10], rate: 30, gravity: [0, 0, 0], dir: [[.6, .02, .05], [1.1, .16, .3]]},
-      count: {trees: ["oak"], bushes: ["haystack"], reeds: ["wheat", "tuft"], stones: ["stone"]}}};
+      count: {trees: ["palm"], bushes: ["shrub", "rock"], reeds: ["tuft"], stones: ["stone"]}}};
   for (const [id, t] of Object.entries(THEMES)) t.id = id;
 
   /* ------------------------------------------------------------------ build */

@@ -2203,7 +2203,6 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* Each land's own haze (ROB-701), the fog color its builder sets (crankmagic-stage-land.js, THEMES). */
 .cm-stage-region[data-land=goblin-stronghold]{--land-haze:rgb(41 31 28)}
 .cm-stage-region[data-land=island]{--land-haze:rgb(189 219 230)}
-.cm-stage-region[data-land=golden-fields]{--land-haze:rgb(214 204 168)}
 #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-front>.cm-mat,
 #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-stage-mini>.cm-mat{background:rgb(8 22 12 / .22)!important;outline:1.5px solid rgb(255 255 255 / .28);outline-offset:-1px;border-radius:18px}
 /* THE LAND AS A STILL (ROB-682): where the browser draws without a graphics card the landscape is a picture of the same

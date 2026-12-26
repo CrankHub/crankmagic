@@ -3,9 +3,11 @@
    MORE LANDSCAPES BESIDE MEADOW (ROB-701; Rob, 2026-12-26: "Use our existing backgrounds as inspiration for the other
    backgrounds, particularly the meadow, island, golden fields, and goblin stronghold. And if I were to focus anywhere,
    it would be goblin stronghold and island"; 2026-12-25, asked: drawn from code like Meadow, Goblin Stronghold first).
+   Narrowed the same day (relayed by the orchestrator): "only keep these 3 that are Meadow, the updated Goblin Stronghold,
+   and the updated Island", so Golden Fields is not a landscape here.
    crankmagic-stage-land.js (THEMES), crankmagic-stage.js (LANDS, LAND_STILLS), crankmagic-stage.css (each land's haze).
 
-     1. The catalog: Goblin Stronghold, Island and Golden Fields are landscapes after the rooms, with ids and names of
+     1. The catalog: Goblin Stronghold and Island are landscapes after the rooms, with ids and names of
         their own (none is a room's), the Tilt slider meaning the same camera on each as on Meadow.
      2. Each has its still: the stage's catalog names a WebP of its own under assets/land/, the file is in the
         repository and held to its bytes by tests/asset-versions.mjs, over the same rectangle as Meadow's, and it is not
@@ -33,11 +35,10 @@ let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 
-/* The three new lands: the background's id, the land the builder draws, and the room each is inspired by. */
+/* The two new lands: the background's id, the land the builder draws, and the room each is inspired by. */
 const LANDS = [
   {id: "goblin-stronghold-land", land: "goblin-stronghold", room: "goblin-stronghold"},
-  {id: "island-land", land: "island", room: "island"},
-  {id: "golden-fields-land", land: "golden-fields", room: "golden-fields"}];
+  {id: "island-land", land: "island", room: "island"}];
 
 /* ------------------------------------------------------------------ 1 to 3: without a browser */
 const sandbox = {performance, setTimeout, clearTimeout}; sandbox.globalThis = sandbox; vm.createContext(sandbox);
@@ -48,7 +49,7 @@ const catalog = Stage.appearances.backgrounds, lastRoom = catalog.findLastIndex(
 const stills = readCatalog(path.join(ROOT, "crankmagic-stage.js")), meadowStill = stills.find((x) => x.id === "meadow");
 const recorded = JSON.stringify(JSON.parse(readFileSync(path.join(ROOT, "tests/fixtures/asset-versions.json"), "utf8")));
 const css = readFileSync(path.join(ROOT, "crankmagic-stage.css"), "utf8");
-eq([...Land.lands].sort(), ["goblin-stronghold", "golden-fields", "island", "meadow"], "the builder draws four lands: Meadow and the three new ones");
+eq([...Land.lands].sort(), ["goblin-stronghold", "island", "meadow"], "the builder draws three lands: Meadow and the two new ones");
 for (const {id, land, room} of LANDS) {
   const entry = catalog.find((x) => x.id === id), theRoom = catalog.find((x) => x.id === room);
   ok(entry && entry.land === land && !entry.video && !entry.poster, `${id} is in the catalog as a landscape drawing "${land}"`);

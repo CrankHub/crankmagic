@@ -65,10 +65,6 @@
       "version": 1,
       "sha": "968542b083954caa"
     },
-    "assets/land/golden-fields-still.webp": {
-      "version": 1,
-      "sha": "acb01eb0bfae367e"
-    },
     "assets/land/island-still.webp": {
       "version": 1,
       "sha": "10d906baaf8d7693"
@@ -170,8 +166,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 829,
-      "sha": "0ccdaba297639e20"
+      "version": 830,
+      "sha": "6a756f04f389a62a"
     },
     "crankmagic-assets.js": {
       "version": 49,
@@ -386,8 +382,8 @@
       "sha": "3a48e53437824c55"
     },
     "crankmagic-stage-land.js": {
-      "version": 2,
-      "sha": "b409d81cc5e5ba37"
+      "version": 3,
+      "sha": "238ea3f57f54b33e"
     },
     "crankmagic-stage-paint.js": {
       "version": 1,
@@ -398,20 +394,20 @@
       "sha": "66bbfde592de2d04"
     },
     "crankmagic-stage.css": {
-      "version": 214,
-      "sha": "aa8c353e8855f110"
+      "version": 215,
+      "sha": "d169899722d7eca5"
     },
     "crankmagic-stage.js": {
-      "version": 57,
-      "sha": "c31c416967115dec"
+      "version": 58,
+      "sha": "713a29de27b6f316"
     },
     "crankmagic-strategies.js": {
       "version": 4,
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 812,
-      "sha": "85986a806c9a63d6"
+      "version": 813,
+      "sha": "d210655982d7f3ce"
     },
     "crankmagic-table.js": {
       "version": 64,
