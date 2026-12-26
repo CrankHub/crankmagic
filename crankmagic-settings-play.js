@@ -41,8 +41,10 @@ C.settingsPlayCard=card=>{
    (PLAY_KEYS, and the zone splits by PLAY_PREFIXES), or the account's Play preferences (`play`: stop at every step, the
    callouts, the drawer layout), which sync with the library. Forgetting a key gives the code's own default back, since each
    reader falls back to it; `play` emptied does the same for the preferences. Nothing else is touched: decks, the collection,
-   games and their records, the load, the account, the theme and the Workshop's views stay, as do three Rob has not called
-   Play (Reduce motion, the default card size, cards moved by hand in a game; asked on ROB-699). The board, the stage and the
+   games and their records, the load, the account, the theme and the Workshop's views stay. Rob, 2026-12-25, asked on ROB-699
+   whether three more are Play: "To both", yes to all three, so they are reset too: Reduce motion (`reduceMotion`, off), the
+   default card size (`cm-card-scale`, and the Table's old S/M/L it carries over from), and cards moved by hand in a game
+   (their rows and spots, by prefix). The board, the stage and the
    sound take the defaults at once (C.playDefaultsLive, crankmagic-board.js); the audio player writes its defaults back as it
    applies them, so the keys are forgotten again after it. tests/settings-play-defaults.mjs sets each one and proves the reset. */
 const PLAY_KEYS=[
@@ -56,13 +58,17 @@ const PLAY_KEYS=[
   /* the table: your play mat, and only playable decks in the deck picker */
   'cm-mat','cm-table-deck-playable',
   /* the sound: effects, music, mute */
-  'crankmagic-audio-sfx','crankmagic-audio-bgm','crankmagic-audio-muted'];
-const PLAY_PREFIXES=['cm-board-zone-split:'];
+  'crankmagic-audio-sfx','crankmagic-audio-bgm','crankmagic-audio-muted',
+  /* the default card size, everywhere a view has not set its own (Rob, ROB-699), and the old S/M/L it is carried over from */
+  'cm-card-scale','cm-tabletop-size'];
+/* the board's zone splits, and cards moved by hand in a game: their rows and their spots (Rob, ROB-699) */
+const PLAY_PREFIXES=['cm-board-zone-split:','cm-card-rows:','cm-card-spots:'];
 C.PLAY_DEFAULTS={keys:PLAY_KEYS,prefixes:PLAY_PREFIXES};
 const forgetPlayKeys=()=>{try{const gone=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(PLAY_KEYS.includes(k)||PLAY_PREFIXES.some(p=>k.startsWith(p)))gone.push(k);}gone.forEach(k=>localStorage.removeItem(k));}catch{/* no storage: nothing kept to forget */}};
 C.restorePlayDefaults=async()=>{
   forgetPlayKeys();
-  if(Object.keys((C.state.preferences||{}).play||{}).length)await commit({type:'preferences',values:{play:{}}},{renderView:false});
+  const p=C.state.preferences||{};
+  if(Object.keys(p.play||{}).length||p.reduceMotion)await commit({type:'preferences',values:{play:{},reduceMotion:false}},{renderView:false});
   C.playDefaultsLive?.();
   forgetPlayKeys();
 };

@@ -7,11 +7,12 @@
  *      Play setting set away from its default and settings that are not Play set too, the button asks once, in plain words;
  *      Cancel changes nothing.
  *   2. Restore defaults puts each Play setting back to the code's own default (the key forgotten, so every reader falls back
- *      to its default; the account's Play preferences emptied) and the card shows the defaults. The decks, the game record,
- *      the theme, Reduce motion, the default card size, a game's hand-moved cards, the lobby, the Library's views and the
- *      AI Coach settings are as they were.
+ *      to its default; the account's Play preferences emptied) and the card shows the defaults. Rob's three (ROB-699, "To
+ *      both"): Reduce motion is off again and the page moves, the default card size is the code's and the page draws at it,
+ *      and cards moved by hand in a game are forgotten. The decks, the game record, the theme, the lobby, the Library's
+ *      views and the AI Coach settings are as they were.
  *   3. A board already open takes the defaults without a reload: kept in Focus, it is in 3D after the reset; the graphics
- *      resolution and the sound are the defaults.
+ *      resolution and the sound are the defaults; a card placed by hand on its battlefield is back in its row.
  *
  * SHOT_DIR=<folder> also saves the Settings card with the button and the confirmation (for Rob, ROB-699).
  * Needs Playwright and Chromium; GEOMETRY_REQUIRED=1 (CI) turns a missing browser into a failure.
@@ -39,8 +40,12 @@ const PLAY = {
   "cm-board-split:side": "0.3", "cm-board-life-shut": "1",
   "cm-stage-background": null, "cm-stage-table": null, "cm-stage-resolution": "80", "cm-stage-land-motion": "off",
   "cm-mat": null, "cm-table-deck-playable": "off",
-  "crankmagic-audio-sfx": "0.9", "crankmagic-audio-bgm": "0.7", "crankmagic-audio-muted": "true"};
-const PREFIXED = {"cm-board-zone-split:focus:1": "0.3", "cm-board-zone-split:full:2": "0.7"};
+  "crankmagic-audio-sfx": "0.9", "crankmagic-audio-bgm": "0.7", "crankmagic-audio-muted": "true",
+  /* the default card size and the Table's old S/M/L it carries over from (Rob, ROB-699) */
+  "cm-card-scale": "90", "cm-tabletop-size": "L"};
+const PREFIXED = {"cm-board-zone-split:focus:1": "0.3", "cm-board-zone-split:full:2": "0.7",
+  /* cards moved by hand in a game: their rows and spots (Rob, ROB-699) */
+  "cm-card-rows:local:m1:0": JSON.stringify({c1: "lands"}), "cm-card-spots:local:m1:0": JSON.stringify([["c2", 0.4, 0.5]])};
 /* Kept by the Play files but not a setting: each stays through the reset. */
 const NOT_SETTINGS = {
   "cm-stage-land-draw": "the suites' way to draw the landscape in software, never a player's choice",
@@ -48,9 +53,8 @@ const NOT_SETTINGS = {
   "crankmagic-play-seat": "your seat in the game you are at, so a reload takes you back to it",
   "crankmagic-known-": "this tab's cache of which cards a kind of table can play (sessionStorage)",
   "cm-lobby": "the lobby you are setting up: decks and seats for the next game"};
-/* Kept, and left alone: not Play, or not yet called Play by Rob (ROB-699). */
-const KEPT = {"cm-card-scale": "90", "cm-card-rows:local:m1:0": JSON.stringify({c1: "lands"}), "cm-card-spots:local:m1:0": "[]",
-  "cm-lobby": JSON.stringify({bracket: 4}), "crankmagic-play-seat": "s1", "cm-stage-land-draw": "engine", "cm-stage-background-switched": "1", "cm-tabletop-canvas": "grid"};
+/* Kept, and left alone: not Play. */
+const KEPT = {"cm-lobby": JSON.stringify({bracket: 4}), "crankmagic-play-seat": "s1", "cm-stage-land-draw": "engine", "cm-stage-background-switched": "1", "cm-tabletop-canvas": "grid"};
 
 /* 0. Every Play key is on one side or the other. */
 {
@@ -68,7 +72,7 @@ const KEPT = {"cm-card-scale": "90", "cm-card-rows:local:m1:0": JSON.stringify({
   grab("crankmagic-table.js", /[A-Z_]+_KEY\s*=\s*"([^"]+)"/g);
   grab("crankmagic-game.js", /\bKEY\s*=\s*"([^"]+)"/g);
   for (const m of src("crankmagic-audio.js").match(/KEYS\s*=\s*\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)) found.add(m[1]);
-  const named = new Set([...Object.keys(PLAY), ...Object.keys(NOT_SETTINGS), "cm-board-zone-split:"]);
+  const named = new Set([...Object.keys(PLAY), ...Object.keys(NOT_SETTINGS), "cm-board-zone-split:", "cm-card-rows:", "cm-card-spots:"]);
   /* The view's old tilts are named in the board's reset rather than as constants. */
   for (const k of found) ok(named.has(k), `${k}, kept by a Play file, is either reset by Restore default settings or named as not a setting`);
   ok(found.size >= 30, `the Play files' keys were found (${found.size})`);
@@ -109,6 +113,10 @@ try {
   await playCard(page).waitFor({timeout: 30000});
   const card = playCard(page);
   eq(await card.locator("[data-action=set-step-by-step]").getAttribute("aria-checked"), "true", "before: Stop at every step is On");
+  eq(await page.evaluate(() => document.documentElement.dataset.motion), "reduce", "before: Reduce motion holds the page still");
+  eq(await page.locator("[data-action=set-motion]").getAttribute("aria-checked"), "true", "before: the Reduce motion switch is On");
+  const cardScale = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim());
+  eq(await cardScale(), "0.9", "before: the page draws cards at the default card size set, 90%");
   eq(await card.locator("[data-settings-overlay]").inputValue(), "20", "before: the callouts are at 20%");
   eq(await card.locator("[data-stage-resolution]").inputValue(), "80", "before: the graphics resolution is 80%");
   eq(await card.locator("[data-settings-mat]").inputValue(), chosen["cm-mat"], "before: the play mat is the one chosen");
@@ -140,8 +148,13 @@ try {
   eq(after.preferences.play, {}, "the account's Play preferences are empty: Stop at every step, the callouts and the drawer layout take their defaults");
   eq(after.decks.map((d) => d.id), decksBefore, "every deck stays");
   ok(after.games.some((g) => g.id === "game:defaults:1" || g.gameId === "game:defaults:1"), "the game record stays");
-  eq([after.preferences.reduceMotion, after.preferences.theme, after.preferences.confirmSkips, after.preferences.aiCoach?.coachSees],
-    [true, "light", {archive: true}, "board"], "Reduce motion, the theme, Confirmations and the AI Coach settings stay");
+  eq([after.preferences.theme, after.preferences.confirmSkips, after.preferences.aiCoach?.coachSees],
+    ["light", {archive: true}, "board"], "the theme, Confirmations and the AI Coach settings stay");
+  eq(after.preferences.reduceMotion, false, "Reduce motion is off again in the account's preferences (Rob, ROB-699)");
+  ok(await page.evaluate(() => document.documentElement.dataset.motion !== "reduce"), "and the page moves again at once");
+  eq(await page.locator("[data-action=set-motion]").getAttribute("aria-checked"), "false", "the Reduce motion switch shows Off");
+  eq(await cardScale(), String(await page.evaluate(() => globalThis.__cm.cardScale() / 100)), "the page draws cards at the code's default card size");
+  ok((await cardScale()) !== "0.9", "and no longer at the 90% that was set");
   const card2 = playCard(page);
   eq(await card2.locator("[data-settings-overlay]").inputValue(), "60", "the card shows the callouts' default, 60%");
   eq(await card2.locator("[data-stage-resolution]").inputValue(), String(await page.evaluate(() => CrankStage.resolution())), "the graphics resolution is the stage's default");
@@ -160,7 +173,9 @@ try {
     seats: sample.state.players.map((p) => ({seatId: p.playerId, name: p.name, kind: p.playerId === sample.seat ? "human" : "ai", you: p.playerId === sample.seat, occupied: true}))};
   const ctx = await browser.newContext({viewport: {width: 1400, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
   await capture(ctx);
-  await ctx.addInitScript(() => {if (!sessionStorage.getItem("r699")) {sessionStorage.setItem("r699", "1"); for (const [k, v] of Object.entries({"cm-board-view": "focus", "cm-stage-resolution": "80", "crankmagic-audio-muted": "true", "crankmagic-audio-sfx": "0.9"})) localStorage.setItem(k, v);}});
+  await ctx.addInitScript(() => {if (!sessionStorage.getItem("r699")) {sessionStorage.setItem("r699", "1"); for (const [k, v] of Object.entries({"cm-board-view": "focus", "cm-stage-resolution": "80", "crankmagic-audio-muted": "true", "crankmagic-audio-sfx": "0.9"})) localStorage.setItem(k, v);
+    /* a card of yours placed by hand on the battlefield (Everflowing Chalice, card 461 of the recorded view), as a drag leaves it */
+    localStorage.setItem("cm-card-spots:r699@example.com:sample-7:0", JSON.stringify([["461", 0.3, 0.4]])); localStorage.setItem("cm-card-spots:local:sample-7:0", JSON.stringify([["461", 0.3, 0.4]]));}});
   const board = await ctx.newPage(); if (stub) await stub(board);
   const boardErrors = []; board.on("pageerror", (x) => boardErrors.push(x.message));
   await board.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: html}));
@@ -173,6 +188,8 @@ try {
   await board.locator("#cm-board .cm-stage-top").first().waitFor({timeout: 60000});
   eq(await board.evaluate(() => document.getElementById("cm-board").dataset.view), "focus", "before: the board opens in the kept view, Focus");
   eq(await board.evaluate(() => CrankStage.resolution()), 80, "before: at the kept resolution");
+  const placed = () => board.locator("#cm-board .cm-board-placed .cm-placed").count();
+  eq(await placed(), 1, "before: the card placed by hand stands where it was let go");
   const drawnAt = () => board.evaluate(() => {const c = document.querySelector("#cm-board canvas.cm-stage-canvas, canvas.cm-stage-canvas"); return c && c.clientWidth ? Math.round(100 * c.width / c.clientWidth / (devicePixelRatio || 1)) : null;});
   /* The board's sound player, as a game makes it: Mute pressed twice leaves it muted, as kept. */
   await board.evaluate(() => {globalThis.__cm.actions["board-mute"](); globalThis.__cm.actions["board-mute"]();});
@@ -181,6 +198,10 @@ try {
   await board.evaluate(() => globalThis.__cm.restorePlayDefaults());
   await board.waitForFunction(() => document.getElementById("cm-board")?.dataset.view === "full", null, {timeout: 10000});
   ok(true, "after: the open board is in 3D, the default view, without a reload");
+  await board.evaluate(() => globalThis.__cm.actions["board-view"]({dataset: {view: "focus"}}));
+  await board.waitForFunction(() => document.getElementById("cm-board")?.dataset.view === "focus", null, {timeout: 10000});
+  eq(await placed(), 0, "back in Focus, where it stood, the card placed by hand is in its row again (Rob, ROB-699)");
+  await board.evaluate(() => {globalThis.__cm.actions["board-view"]({dataset: {view: "full"}}); localStorage.removeItem("cm-board-view");});
   eq(await board.evaluate(() => performance.getEntriesByType("navigation").length + ":" + performance.timeOrigin), loads, "the page was not reloaded");
   ok((await board.evaluate(() => CrankStage.resolution())) !== 80, "the graphics resolution is the default again");
   /* Now in 3D: the resolution set on the slider, then the reset, and the table already drawn changes with it. */
