@@ -4028,8 +4028,17 @@ globalThis.CrankBoard = Object.seal({
       placeCallouts();
       placePeek();
       placePlays();
+      holo(host);
     } finally {fitting = false;}
     placeHistorySize();
+  }
+  /* THE HOLOGRAM STANDEES (ROB-369, H0; crankmagic-holo.js): in the 3D view, each creature in the combat on the table stands
+     up from its card as its art in light, goes at what it attacks and dissolves where it dies. Settings › Play: Holograms
+     (on unless switched off) and Effects, the smoke and glow over them (0 to 100, 60 unless set). Phones draw no 3D view. */
+  const holoPrefs = () => {const p = (C.state.preferences || {}).play || {}, v = Number(p.effects); return {on: p.holograms !== false, effects: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60};};
+  function holo(host) {
+    const region = host.querySelector(".cm-stage-region"), p = holoPrefs();
+    globalThis.CrankHolo?.update(view, region, {on: !!region && stageEnabled() && p.on, effects: p.effects, reduced: reduced()});
   }
   /* The optional Coach uses the shared inspection space unless assigned to a drawer module. */
   function dock() {
