@@ -86,6 +86,7 @@
  * 3: every source of mana it has, the ones tapped by hand too (rules/hand-taps.mjs), and the creature type or color a permanent names.
  * 4: what each permanent has done and what is leaving, and one leader for the whole table (pilots/deeds.mjs).
  * 5: a land taken back is an event of its own, so a record can count land drops.
+ * 7: a wipe that pays the player it is aimed at, and a hand that casts nothing (pilots/deaths.mjs).
  * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
@@ -98,6 +99,7 @@ import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, esca
 import {paymentWords} from "../engine/rules/mana.mjs";
 import {handTaps} from "../engine/rules/hand-taps.mjs";
 import {nameFor} from "../engine/pilots/naming.mjs";
+import {deathFacts} from "../engine/pilots/deaths.mjs";
 import {emptyDeeds, rememberDeeds, goingSoon} from "../engine/pilots/deeds.mjs";
 import {event, cardRef} from "../engine/script/effects/zones.mjs";
 import {beforeTap, tapTaken, untappable, untapTaken} from "../engine/rules/untap-mana.mjs";
@@ -203,7 +205,7 @@ const factsOf = (c) => {
      and the mana it `makes`: which land a search should find for the spells a pilot holds (house-pilot.mjs, `picks`). */
   return c ? {manaValue: manaValueOf(c.manaCost), types: c.types || [], subtypes: c.subtypes || [], power: c.power ?? null, toughness: c.toughness ?? null,
     colors: c.colors || [], makes: manaColors(c),
-    ...(/\{X\}/.test(c.manaCost || "") ? {x: true} : {}), ...lifeOf(c),
+    ...(/\{X\}/.test(c.manaCost || "") ? {x: true} : {}), ...(/\{[^}]*\/[^}]*\}/.test(c.manaCost || "") ? {hybrid: true} : {}), ...deathFacts(c), ...lifeOf(c),
     activated: (c.abilities || []).filter((a) => a.kind === "activated").map((a) => ({id: a.id, cost: a.cost || [], effects: a.effects || []}))} : null;
 };
 
@@ -566,7 +568,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 6;
+export const PILOT_RULES = 7;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
