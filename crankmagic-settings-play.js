@@ -33,8 +33,44 @@ C.settingsPlayCard=card=>{
       +(C.hudTextScaleSlider?`<p class="cm-settings-label">HUD</p><div class="cm-settings-row">${C.hudTextScaleSlider()}</div>`:'')
       +`<p class="cm-settings-label">Overlay</p><div class="cm-settings-row"><label class="cm-settings-slider">Callouts over the table<input type="range" min="0" max="100" step="1" value="${overlay}" data-settings-overlay aria-label="Callouts over the table" aria-valuetext="${overlay===0?'off':overlay+'%'}"><output>${overlay===0?'Off':overlay+'%'}</output></label></div>`
       +`<p class="cm-muted">What just happened at the table, called out in a word over the board: an attack coming in, a hit, a spell countered, your turn. Off at the left; louder and longer toward the right. Reduce motion shows each one without its entrance.</p>`
-      +`<p class="cm-muted">Off, a step of your turn with nothing in it for you to do passes by itself, and the table stops where there is something: a land to play, a spell you can pay for, an attack. On, it stops at every step (upkeep, draw, main, combat, the end step), and you move on from each one yourself. Either way your turn never ends by itself: in your end step the button reads End turn. At a table, from its next step.</p>`);
+      +`<p class="cm-muted">Off, a step of your turn with nothing in it for you to do passes by itself, and the table stops where there is something: a land to play, a spell you can pay for, an attack. On, it stops at every step (upkeep, draw, main, combat, the end step), and you move on from each one yourself. Either way your turn never ends by itself: in your end step the button reads End turn. At a table, from its next step.</p>`
+      +`<div class="cm-settings-row cm-settings-defaults">${b('Restore default settings','restore-play-defaults')}</div><p class="cm-muted">Every Play setting back to its default. Decks and data stay.</p>`);
 };
+/* RESTORE DEFAULT SETTINGS (ROB-699; Rob, 2026-12-25: "add a 'restore default settings' button in the settings screen. This
+   resets all Play settings, not decks or data."). Every Play setting is one of two kinds: a key this device keeps
+   (PLAY_KEYS, and the zone splits by PLAY_PREFIXES), or the account's Play preferences (`play`: stop at every step, the
+   callouts, the drawer layout), which sync with the library. Forgetting a key gives the code's own default back, since each
+   reader falls back to it; `play` emptied does the same for the preferences. Nothing else is touched: decks, the collection,
+   games and their records, the load, the account, the theme and the Workshop's views stay, as do three Rob has not called
+   Play (Reduce motion, the default card size, cards moved by hand in a game; asked on ROB-699). The board, the stage and the
+   sound take the defaults at once (C.playDefaultsLive, crankmagic-board.js); the audio player writes its defaults back as it
+   applies them, so the keys are forgotten again after it. tests/settings-play-defaults.mjs sets each one and proves the reset. */
+const PLAY_KEYS=[
+  /* the board: view, camera, Focus mat, sizes, drawers, stops */
+  'cm-board-view','cm-board-tilt-v5','cm-board-tilt-v4','cm-board-tilt-v2','cm-board-zoom-v2','cm-stage-card-size-v2','cm-stage-reach-v1',
+  'cm-board-scale:board','cm-board-scale:hand','cm-card-scale:board','cm-play-hud-scale','cm-board-history-text','cm-board-spacing',
+  'cm-board-focus-box-v1','cm-board-mat-side-v1','cm-board-hold','cm-board-skip-empty','cm-play-left-drawer','cm-board-pane',
+  'cm-board-panel-w','cm-board-module-h','cm-board-desk-card','cm-board-split:panel','cm-board-split:side','cm-board-life-shut',
+  /* the stage: background (the landscape by default), table design, graphics resolution, landscape motion */
+  'cm-stage-background','cm-stage-table','cm-stage-resolution','cm-stage-land-motion',
+  /* the table: your play mat, and only playable decks in the deck picker */
+  'cm-mat','cm-table-deck-playable',
+  /* the sound: effects, music, mute */
+  'crankmagic-audio-sfx','crankmagic-audio-bgm','crankmagic-audio-muted'];
+const PLAY_PREFIXES=['cm-board-zone-split:'];
+C.PLAY_DEFAULTS={keys:PLAY_KEYS,prefixes:PLAY_PREFIXES};
+const forgetPlayKeys=()=>{try{const gone=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(PLAY_KEYS.includes(k)||PLAY_PREFIXES.some(p=>k.startsWith(p)))gone.push(k);}gone.forEach(k=>localStorage.removeItem(k));}catch{/* no storage: nothing kept to forget */}};
+C.restorePlayDefaults=async()=>{
+  forgetPlayKeys();
+  if(Object.keys((C.state.preferences||{}).play||{}).length)await commit({type:'preferences',values:{play:{}}},{renderView:false});
+  C.playDefaultsLive?.();
+  forgetPlayKeys();
+};
+actions['restore-play-defaults']=()=>C.form('Restore default settings','<p class="cm-full" id="cm-play-defaults-ask">Reset all Play settings to their defaults? Your decks and data stay.</p>',async()=>{
+  await C.restorePlayDefaults();
+  notice('Play settings are back to their defaults. Your decks and data are as they were.');
+  if(C.route?.().view==='settings')C.go('settings');
+},'Restore defaults');
 /* STOP AT EVERY STEP OF MY TURN (Rob, 2026-10-11): kept with the preferences (`play`), and told to the room by the board
    (crankmagic-board.js, prefer). */
 actions['set-step-by-step']=async()=>{const play=(C.state.preferences||{}).play||{},on=play.stepByStep!==true;await commit({type:'preferences',values:{play:{...play,stepByStep:on}}});notice(on?'Your turn now stops at every step; you move on from each yourself.':'Steps of your turn with nothing to do pass by themselves again. Your turn still never ends without you.');};
