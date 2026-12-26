@@ -23,7 +23,6 @@ BREAKS = [
      '  C.playDefaultsLive?.();\n  forgetPlayKeys();\n', '  C.playDefaultsLive?.();\n'),
     ('the open board keeps its view', BOARD,
      '    mode = "full"; if (view) focus = view.seat;\n', ''),
-    ('the open board keeps its resolution', BOARD,
-     '    globalThis.CrankStage?.previewResolution?.(null);\n    globalThis.CrankStage?.landMotionKept?.();\n    prefer();\n',
-     '    globalThis.CrankStage?.landMotionKept?.();\n    prefer();\n'),
+    ('the open board keeps its sound', BOARD,
+     '    if (audio && globalThis.CrankAudio?.DEFAULTS) {', '    if (false) {'),
 ]

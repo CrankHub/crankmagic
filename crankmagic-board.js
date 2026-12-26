@@ -5319,7 +5319,6 @@ globalThis.CrankBoard = Object.seal({
     stageRail = railAtFirst(); lifeShut = false; matPreview = null; historyTextPreview = null; historyTextOpen = false;
     if (audio && globalThis.CrankAudio?.DEFAULTS) {const d = CrankAudio.DEFAULTS; audio.setBusVolume("sfx", d.sfx); audio.setBusVolume("bgm", d.bgm); audio.setMuted(d.muted);}
     C.setCardScale?.(C.cardScale(), {save: false});
-    globalThis.CrankStage?.previewResolution?.(null);
     globalThis.CrankStage?.landMotionKept?.();
     prefer();
     applyHistoryText(document.getElementById("cm-board"));

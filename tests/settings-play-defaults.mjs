@@ -172,6 +172,9 @@ try {
   eq(await board.evaluate(() => document.getElementById("cm-board").dataset.view), "focus", "before: the board opens in the kept view, Focus");
   eq(await board.evaluate(() => CrankStage.resolution()), 80, "before: at the kept resolution");
   const drawnAt = () => board.evaluate(() => {const c = document.querySelector("#cm-board canvas.cm-stage-canvas, canvas.cm-stage-canvas"); return c && c.clientWidth ? Math.round(100 * c.width / c.clientWidth / (devicePixelRatio || 1)) : null;});
+  /* The board's sound player, as a game makes it: Mute pressed twice leaves it muted, as kept. */
+  await board.evaluate(() => {globalThis.__cm.actions["board-mute"](); globalThis.__cm.actions["board-mute"]();});
+  eq(await board.evaluate(() => [localStorage.getItem("crankmagic-audio-muted"), localStorage.getItem("crankmagic-audio-sfx")]), ["true", "0.9"], "before: the board's sound is muted, effects at 90%");
   const loads = await board.evaluate(() => performance.getEntriesByType("navigation").length + ":" + performance.timeOrigin);
   await board.evaluate(() => globalThis.__cm.restorePlayDefaults());
   await board.waitForFunction(() => document.getElementById("cm-board")?.dataset.view === "full", null, {timeout: 10000});
@@ -188,6 +191,11 @@ try {
   ok(Math.abs((await drawnAt()) - want) <= 2, `after the reset the open 3D table is drawn at the default at once (${await drawnAt()}% against ${want}%)`);
   eq(await board.evaluate(() => ["cm-board-view", "cm-stage-resolution", "crankmagic-audio-muted", "crankmagic-audio-sfx"].map((k) => localStorage.getItem(k))), [null, null, null, null],
     "and the device keeps none of them, so the sound is back at its default volumes and unmuted");
+  /* The sound the board holds, read where a player reads it: the board's Settings window. */
+  const soundShown = async () => {await board.evaluate(() => globalThis.__cm.actions["board-tools"]()); await board.locator(".cm-board-sounds").first().waitFor({state: "attached", timeout: 10000});
+    const shown = await board.evaluate(() => ({sfx: document.querySelector('.cm-board-sounds [data-board-sound="sfx"]')?.value, mute: document.querySelector('.cm-board-sounds [data-action="board-mute"]')?.textContent.trim()}));
+    await board.keyboard.press("Escape"); return shown;};
+  eq(await soundShown(), {sfx: String(Math.round(await board.evaluate(() => CrankAudio.DEFAULTS.sfx * 100))), mute: "Mute"}, "the open board's sound is the default: effects at their default volume, not muted");
   eq(boardErrors, [], "no page errors on the board");
   await ctx.close();
 } finally {
