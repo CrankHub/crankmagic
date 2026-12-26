@@ -112,6 +112,8 @@ const MAIN = ["MAIN1", "MAIN2"];
 const DANGER = 100;
 /* ...and one that would pay its owner for the wipe in this hand. */
 const PAYER = 14;
+/* How far past the target of the moment another has to be before the card is kept for it. */
+const PATIENCE = 1.3;
 /* What a whole life of an open seat is worth from `pilotRules` 6 (`pressure.open` before it). */
 const OPEN_SEAT = 30;
 const isLand = (card) => (card?.types ?? []).includes("Land");
@@ -507,6 +509,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     if (r.damage === "X" && objects.some((c) => isCreature(c) && a.x > (c.toughness ?? 0) - (c.damage ?? 0))) return 0;
     return best >= floorOf(r) ? best : 0;
   }
+  /* The attacker or the spell of the moment is not worth the card when the same card could take something well past it: Normal and Hard keep it
+     for that, at the end of the turn before their own. What kills this seat next turn is past anything (`dangers`). */
+  function betterLater(view, offered, a, v, prey) {
+    if (rules < WIPE_RULES || setting === "easy" || endBeforeMine(view, seat)) return false;
+    return offered.some((o) => o.kind === "cast" && o.objectId === a.objectId && o !== a && readOffer(o, known)?.cls === "removal" && doesSomething(view, seat, o, known, tools).ok
+      && removalWorth(view, o, readOffer(o, known), prey) >= PATIENCE * v);
+  }
   /* A ritual's mana, and a spell in hand (or its commander) that only the ritual's mana reaches: never mana that empties unspent. */
   function ritualPays(view, a, r, offered) {
     const made = Object.values(r.mana ?? {}).reduce((n, v) => n + Math.max(0, countOf(view, typeof v === "number" ? v : v)), 0), colors = Object.keys(r.mana ?? {});
@@ -607,7 +616,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         const saved = savedBy(view, seat, a, known, tools), most = Math.max(0, ...saved.map(worth));
         if (saved.some((c) => c.commander) || most >= L.save) consider(a, 10 + saved.reduce((n, c) => n + worth(c), 0));
       } else if (cls === "reaction") consider(a, reactionWorth(view, a, r));
-      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0) consider(a, v + aimOf(view, a, threats).press);}
+      else if (cls === "removal") {const v = removalWorth(view, a, r, prey); if (v > 0 && !betterLater(view, offered, a, v, prey)) consider(a, v + aimOf(view, a, threats).press);}
       else if (cls === "trick") consider(a, trickWorth(view, a, r));
       else if (cls === "redirect") consider(a, redirectWorth(view, a, r));
       else if (cls === "wipe") consider(a, boardWorth(view, false) - boardWorth(view, true) - 6);

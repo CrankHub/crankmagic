@@ -3,7 +3,7 @@
 /* A WIPE THAT PAYS THE PLAYER IT IS AIMED AT, AND A HAND THAT CASTS NOTHING (Linear ROB-704; docs/ai-players/GUIDANCE-2026-12-25.md, 4.6 and
  * 4.7, case 8). A seat wiped a board with a death drain, a doubler and a Treasure maker, and lost to what the deaths paid. Here the payout is
  * counted off the cards; Normal and Hard keep that wipe and go for what pays; a seat that dies next turn may still take the chance, but not
- * when the payout kills it or wins that player the game (Rob, December 26, 2026). And no hand is kept that can cast none of its spells.
+ * when the payout kills it or wins that player the game (Rob, December 26, 2026). A card is kept for the better target (4.4). And no hand is kept that can cast none of its spells.
  */
 import assert from "node:assert/strict";
 import {deathFacts, payoutTo, dyingTo, wipePays, castsSomething, HAND, WIPE_RULES} from "../game/engine/pilots/deaths.mjs";
@@ -70,6 +70,23 @@ const board = (bodies = 3, lives = [40, 40, 40, 40]) => {
   eq(at("normal"), big, "Normal, with no wipe in hand, takes the big creature");
   t.hand("Wrath of God");
   eq(LEVELS.slice(1).map((level) => [drain, again, rich].includes(at(level))), [true, true], "with one kept in hand, a card that would pay for it goes first");
+}
+
+/* ---- A card kept for the better target ---- */
+{
+  /* Seat 3's body attacks; the best thing on the table is somebody else's, and sits there. */
+  const shoots = (level, small, best, {life = 40, phase = "COMBAT_DECLARE_ATTACKERS", rules = PILOT_RULES, attacks = true, offers = 2, holder = 2} = {}) => {
+    const t = table({lives: [life, 40, 40, 40]}), at = t.creature(3, ...small), big = t.creature(holder, ...best);
+    const v = seen(t, {phase, turn: 3, combat: attacks ? {attacks: [{attacker: at, defender: 0}], blocks: []} : null});
+    const a = pilot(level, rules).choose(v, [{kind: "pass"}, ...[at, big].slice(0, offers).map((id) => cast("Mortify", on(id), {hostile: true}))]);
+    return a.kind !== "cast" ? "waits" : a.targets[0].id === at ? "attacker" : "best";
+  };
+  eq(LEVELS.map((level) => shoots(level, [5, 5], [12, 12])), ["attacker", "waits", "waits"], "an attacker is let through when the card could take something far past it: not by Easy");
+  eq(LEVELS.slice(1).map((level) => shoots(level, [5, 5], [12, 12], {phase: "END_OF_TURN", attacks: false})), ["best", "best"], "which it then takes, at the end of the turn before its own");
+  eq(LEVELS.slice(1).map((level) => shoots(level, [8, 8], [8, 9], {holder: 3})), ["attacker", "attacker"], "one about as good is not waited for");
+  eq(LEVELS.slice(1).map((level) => shoots(level, [5, 5], [12, 12], {offers: 1})), ["attacker", "attacker"], "nor one this card cannot take");
+  eq(LEVELS.slice(1).map((level) => shoots(level, [5, 5], [12, 12], {life: 5})), ["attacker", "attacker"], "nor anything when the attacker kills this seat");
+  eq(shoots("hard", [5, 5], [12, 12], {rules: WIPE_RULES - 1}), "attacker", "and a match from before shoots the attacker");
 }
 
 /* ---- The opening hand ---- */
