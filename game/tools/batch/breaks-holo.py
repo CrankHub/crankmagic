@@ -32,9 +32,11 @@ BREAKS = [
     ('smoke at Effects 0', H,
      '    if (opts.reduced || !(opts.effects > 0) || !layer) return;',
      '    if (opts.reduced || !layer) return;'),
-    ('smoke under Reduce motion', H,
-     '    if (opts.reduced || !(opts.effects > 0) || !layer) return;',
-     '    if (!(opts.effects > 0) || !layer) return;'),
+    # Under Reduce motion nothing that makes smoke runs (no lunge, no arrival, no dissolve), so smoke's own Reduce-motion
+    # guard cannot be caught alone; what is broken here is the dissolve, the one path to smoke that Reduce motion stops.
+    ('a dying standee dissolves under Reduce motion', H,
+     '    if (opts.reduced) {drop(st); return;}\n    st.life = {kind,',
+     '    st.life = {kind,'),
     ('the glow kept at Effects 0', H,
      'st.glow.hidden = !(opts.effects > 0);',
      'st.glow.hidden = false;'),
@@ -50,9 +52,8 @@ BREAKS = [
     ('standees never placed by the stage', S,
      'root.CrankHolo?.place(s.host,g)',
      'void 0'),
-    ('standees left behind when the stage goes flat', S,
-     'root.CrankHolo?.clear();   /* standees are the 3D view',
-     'void 0;   /* standees are the 3D view'),
+    # The stage's own clear on going flat is not broken here: the board's draw clears the standees in Focus first, and
+    # breaking that is 'standees drawn in Focus' above.
     ('no travel toward the defender', H,
      'const APPROACH = .42',
      'const APPROACH = 0'),
