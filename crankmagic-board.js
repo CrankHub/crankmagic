@@ -612,6 +612,8 @@ globalThis.CrankBoard = Object.seal({
      default. The mark is kept from then on, so a room picked afterward is that person's choice and stays; a kept landscape is left as it is. The table design
      (cm-stage-table) is its own choice, drawn only in a room, and is not touched: it is there for a room picked later. Without the stage's catalog, or a
      browser that keeps nothing, nothing is done. */
+  /* The mark is not a setting: Restore default settings (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark, so a
+     room picked after a reset is not switched at the next load. */
   const BACKGROUND_SWITCHED_KEY = "cm-stage-background-switched";
   (() => {
     const list = globalThis.CrankStage?.appearances?.backgrounds;
@@ -5322,6 +5324,23 @@ globalThis.CrankBoard = Object.seal({
     focusBox = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault()}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
+  };
+  /* RESTORE DEFAULT SETTINGS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
+     card forgets every Play key this device keeps and empties the Play preferences, then calls this so a board already open
+     takes the defaults without a reload: what the board holds in memory (the view, the camera, the Focus mat's size and
+     side, the appearance, the left drawer, the life list, the sound) goes back to the code's own defaults, the room is told
+     the turn's stops again, and the camera reset above redraws. Cards moved by hand in a game are that game's, not settings. */
+  C.playDefaultsLive = () => {
+    setMatMax(false);
+    mode = "full"; if (view) focus = view.seat;
+    appearance.background = ""; appearance.table = "";
+    stageRail = railAtFirst(); lifeShut = false; matPreview = null; historyTextPreview = null; historyTextOpen = false;
+    if (audio && globalThis.CrankAudio?.DEFAULTS) {const d = CrankAudio.DEFAULTS; audio.setBusVolume("sfx", d.sfx); audio.setBusVolume("bgm", d.bgm); audio.setMuted(d.muted);}
+    C.setCardScale?.(C.cardScale(), {save: false});
+    globalThis.CrankStage?.landMotionKept?.();
+    prefer();
+    applyHistoryText(document.getElementById("cm-board"));
+    actions["board-camera-reset"]();
   };
   /* FOCUS'S MAT BY A CORNER OR A SIDE (ROB-675): the handle's own edge, or two edges, follow the pointer and the opposite ones stay. The pointer's travel on the
      screen is divided by the stage's zoom, since the room is measured before it. The press is not stopped: to everything else that listens for one it is a press
