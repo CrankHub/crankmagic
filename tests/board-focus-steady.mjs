@@ -333,8 +333,9 @@ try{
   await context.close();
  }
  /* ---------------------------------------------------------------- a board that opens on a prompt, then is answered */
- for(const [width,height] of [[1440,900],[1024,700]]){
-  const size=`${width}x${height}`,{page,context,errors,settle,send}=await open(asked(v,v.revision+1),{width,height});
+ /* the HUD at its largest too: there the pop-up's words make it taller, and the old guess for a board with no pop-up was 70px off */
+ for(const [width,height,hud] of [[1440,900,100],[1024,700,100],[1440,900,200]]){
+  const size=`${width}x${height}${hud===100?'':`, HUD ${hud}%`}`,{page,context,errors,settle,send}=await open(asked(v,v.revision+1),{width,height,keep:{'cm-play-hud-scale':String(hud)}});
   await page.locator('#cm-board .cm-required-popup').waitFor();await settle(400);await away(page);
   const was=await lay(page);
   eq([was.seat,was.max,await page.locator('#cm-board .cm-stage-actions').count()],[0,false,0],`${size}: the board opened on a prompt to answer, with no action pop-up over the boards`);
@@ -344,6 +345,7 @@ try{
   const now=await steady(page,was,`${size}, the prompt answered and the action pop-up back`);sound(now,`${size}, the prompt answered`);await reach(page,now,`${size}, the prompt answered`);
   const bar=await page.evaluate(()=>document.querySelector('#cm-board .cm-stage-actions').getBoundingClientRect().bottom);
   ok(now.rear.every(r=>r.y>=bar),`${size}: and the row of boards starts under the action pop-up (${now.rear[0].y} against ${bar})`);
+  eq(await page.locator('#cm-board .cm-stage-actions').count(),1,`${size}: one action pop-up is drawn, the one read unseen is gone`);
   eq(errors,[],`${size}, opened on a prompt: no browser errors`);
   await context.close();
  }

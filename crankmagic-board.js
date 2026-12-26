@@ -2165,14 +2165,21 @@ globalThis.CrankBoard = Object.seal({
       const caption = host.querySelector(":scope .cm-stage-caption"), at = region.getBoundingClientRect();
       /* Focus's boards start under the action pop-up (the 3D view's others are far enough back to lie under it). */
       const barEl = host.querySelector(":scope .cm-stage-actions");
-      /* THE TOP HOLDS (ROB-697; Rob, 2026-12-25, of Focus: "Switching between players when drawers open and close with pop-ups"). The pop-up's bottom was
-         measured at every layout, and a prompt that must be answered takes the pop-up away: every board rose 3px until it was answered. The top is now the
-         lowest the pop-up has stood for this size of its words (the HUD scale) and this width of window (its buttons are smaller under 1100px), and never
-         less than where a pop-up of one row stands (12px down, 60px tall, 52px under 1100px, and 6px clear: 79 and 71 at a HUD of 100%;
-         crankmagic-stage.css), so a board that opens on a prompt is where it stays. It is not given back when the pop-up goes or shortens. Read from the
-         pop-up's own box, which its rise does not move. */
+      /* THE TOP HOLDS (ROB-697; Rob, 2026-12-25, of Focus: "Switching between players when drawers open and close with pop-ups"). The boards start under
+         the action pop-up, whose bottom was measured at every layout; a prompt that must be answered takes the pop-up away, and every board rose 2px (more
+         with a larger HUD) until it was answered. The top is now held for this size of the HUD's words and this width of window (the pop-up's buttons are
+         smaller under 1100px): it starts as where a pop-up of one row ends, read once from one that is drawn unseen and taken away again, so a board that
+         opens on a prompt is already where it stays; a taller pop-up moves it down, and it is not given back when the pop-up goes or shortens. Read from
+         the pop-up's own box, which its rise does not move. */
       const topKey = `${hudScale()}|${innerWidth <= 1100}`;
-      if (flatTop.key !== topKey) flatTop = {key: topKey, top: Math.round((innerWidth <= 1100 ? 71 : 79) * hudScale() / 100)};
+      if (flatTop.key !== topKey) {
+        const probe = document.createElement("div"), word = document.createElement("button");
+        probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden";
+        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = "Pass"; probe.append(word); region.append(probe);
+        const down = probe.offsetTop, tall = probe.offsetHeight;
+        probe.remove();
+        flatTop = tall ? {key: topKey, top: down + tall + region.clientTop + 6} : {key: "", top: Math.round(76 * hudScale() / 100)};
+      }
       if (barEl) flatTop.top = Math.max(flatTop.top, barEl.offsetTop + barEl.offsetHeight + region.clientTop + 6);
       opts.top = flatTop.top;
       opts.padL = caption ? Math.ceil(caption.getBoundingClientRect().width + 54) : 0;
