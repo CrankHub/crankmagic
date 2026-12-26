@@ -245,7 +245,7 @@ try{
   const {page,context,errors}=await open(v,{width:390,height:844,phone:true});
   await page.locator(TABLE).first().click();await page.locator('#cm-table-menu [data-action="board-history"]').waitFor();
   ok(await page.locator('#cm-table-menu button').count()>=3,'the phone board\'s Table menu is open');
-  eq([await page.locator('#cm-board [data-action="board-max"]').count(),await page.locator('#cm-board .cm-mat-handle').count(),await page.locator('#cm-board .cm-mat-outline').count()],[0,0,0],'the phone board has no Maximize item, no handles and no outline');
+  eq([await page.locator('#cm-board [data-action="board-max"]').count(),await page.locator('#cm-board .cm-mat-handle').count(),await page.locator('#cm-board .cm-mat-outline').count(),await page.locator('#cm-board [data-drag="matside"]').count()],[0,0,0,0],'the phone board has no Maximize item, no handles, no outline and no divider');
   eq(errors,[],'phone: no browser errors');await context.close();
  }
 }finally{await close();}

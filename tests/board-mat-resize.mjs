@@ -67,6 +67,11 @@ for(const [w,h] of WINDOWS){
  eq([[a.front.width,a.front.height,a.fit],[b.front.width,b.front.height,b.fit]],[[1000,520,700],[1000,520,700]],'a kept rectangle is as wide and as tall in a smaller window, and its cards as large');
  eq([c.front.width,c.front.height,c.fit],[1000,520,700],'and in a larger one');
  eq([a.front.x-1920/2,b.front.x-1280/2,c.front.x-2560/2],[-400,-400,-400],'and hangs from the stage\'s middle in each');}
+/* a window so low that its room is under the smallest mat: the fitted mat is as tall as the room, and that is the least a handle stops at there */
+{const tiny=flat(700,420,{reserve:150,top:80});
+ ok(tiny.room.height<300,'a window where the room is under the smallest mat');
+ near(tiny.front.height,tiny.room.height,1,'there the mat is the room, and no taller');
+ eq(tiny.least[1],tiny.room.height,'and the least a mat may be drawn down to is the room\'s height');}
 
 /* ------------------------------------------------------------------ 2: Focus in a browser */
 const {browser,base,stub,close}=await openBrowser({name:'board-mat-resize',flag:'GEOMETRY_REQUIRED'});
@@ -413,6 +418,7 @@ try{
   const hMost=await set('height','End'),b=await rect(page);
   eq(hMost.value,200,'Height at its most reads 200%');
   near(b.y,r0.y,1,'Height grows the mat downward: its top stays under the other boards');ok(b.h>r0.h*1.9,`to twice its room (${b.h} against the fitted ${r0.h})`);
+  eq(await faint(page),[],'largest by the sliders: no text under 10px (History 8) is smaller than the fitted mat draws it');
   eq(await scrolls(page),[0,0,0,0,0,0],'largest by the sliders: nothing scrolls');
   await shot(page,'sliders-largest');
   const wLeast=await set('width','Home'),hLeast=await set('height','Home'),c=await rect(page);
