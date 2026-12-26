@@ -7,18 +7,21 @@
    never saw the landscape. Proven here, in a real browser, from what the browser keeps:
 
      1. An old room, with no mark of the switch: 3D opens on the landscape, the room is forgotten and the mark is kept.
-        The table design kept beside it is not touched. A reload changes nothing more.
-     2. A room picked afterward is that player's choice: it is drawn, kept, and still there after a reload, on the
-        table design that was kept all along.
+        A table design kept beside it is not touched. A reload changes nothing more.
+     2. Another landscape picked afterward is that player's choice: it is drawn, kept, and still there after a reload.
      3. A kept background that is no longer offered goes the same way as an old room.
      4. A kept landscape is left as it is.
-     5. A browser that kept nothing keeps nothing still, takes the mark, and keeps a room picked later.
-     6. A browser already marked keeps its room: the switch happens once.
+     5. A browser that kept nothing keeps nothing still, takes the mark, and keeps a landscape picked later.
+     6. A browser already marked is not switched again: a room it still keeps is left kept, and drawn as Meadow, since
+        the rooms are gone (ROB-705).
      7. It happens whatever the view: a browser that opens in Focus, where no background is drawn, is switched too, and
         3D then shows the landscape.
      8. Restore default settings (ROB-699) forgets the kept background, which gives the landscape, and leaves the mark:
-        the mark is not a setting. A room picked after a reset is kept through a reload, so a reset never runs the
+        the mark is not a setting. A landscape picked after a reset is kept through a reload, so a reset never runs the
         switch a second time.
+
+   Since ROB-705 (Rob, 2026-12-25: "only keep these 3") there are no rooms to pick: where this suite once picked a room
+   it picks Goblin Badlands, and the old room a browser kept is the first of the six that were removed.
 
    The landscape is asked for as its still (cm-stage-land-draw), which every browser can draw.
 
@@ -28,13 +31,13 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, firstRoom, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 const KEPT = "cm-stage-background", MARK = "cm-stage-background-switched", DESIGN = "cm-stage-table";
-const ROOM = firstRoom();
+const ROOM = "dwarven-king", OTHER = "goblin-stronghold-land";   /* a room removed by ROB-705; the landscape picked in its place */
 
 const {browser, base, stub, close} = await openBrowser({name: "board-background-switch", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[30];
@@ -61,7 +64,6 @@ async function board(keep = {}, {view = "full"} = {}) {
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
   let opened = false;
   const open = async () => {
@@ -75,51 +77,51 @@ async function board(keep = {}, {view = "full"} = {}) {
   /* what the browser keeps, and what the stage draws */
   const kept = () => page.evaluate(([a, b, c]) => [localStorage.getItem(a), localStorage.getItem(b), localStorage.getItem(c)], [KEPT, MARK, DESIGN]);
   const drawn = () => page.evaluate(() => {const region = document.querySelector("#cm-board .cm-stage-region"), d = CrankStage.diagnostics();
-    return {land: region.dataset.land ?? null, backdrop: d.backdrop?.id ?? null, table: (d.parts?.length || 0) > 0, design: d.graphics?.design ?? null};});
-  /* a landscape: the stage says so and no table part is in the scene; a room: a table is */
-  const onLand = async (what) => {await page.waitForFunction(() => document.querySelector("#cm-board .cm-stage-region")?.dataset.land === "meadow" && !(CrankStage.diagnostics().parts?.length > 0), null, {timeout: 30000}).catch(() => {throw new Error(`${what}: the landscape was not drawn in time`);}); return drawn();};
-  const inRoom = async (what) => {await page.waitForFunction(() => !document.querySelector("#cm-board .cm-stage-region")?.hasAttribute("data-land") && CrankStage.diagnostics().parts?.length > 0, null, {timeout: 30000}).catch(() => {throw new Error(`${what}: the room's table was not drawn in time`);}); return drawn();};
+    return {land: region.dataset.land ?? null, backdrop: d.backdrop?.id ?? null};});
+  /* a landscape drawn: the stage is marked with it (`theme`: its land, "meadow" or "goblin-stronghold") */
+  const onLand = async (what, theme = "meadow") => {await page.waitForFunction((t) => document.querySelector("#cm-board .cm-stage-region")?.dataset.land === t, theme, {timeout: 30000}).catch(() => {throw new Error(`${what}: the landscape was not drawn in time`);}); return drawn();};
+  const onOther = (what) => onLand(what, "goblin-stronghold");
   const menu = async () => {if (!await page.locator("#cm-table-menu").count()) await page.locator("#cm-board [data-action=board-table-menu]").click(); return page.getByLabel("Background", {exact: true});};
   const pick = async (id) => {await (await menu()).selectOption(id);};
-  return {page, context, errors, open, kept, drawn, onLand, inRoom, menu, pick};
+  return {page, context, errors, open, kept, drawn, onLand, onOther, menu, pick};
 }
 
 try {
-  /* ---------------------------------------------------------------- 1 and 2: an old room, and a room picked afterward */
+  /* ---------------------------------------------------------------- 1 and 2: an old room, and a landscape picked afterward */
   {
     const b = await board({[KEPT]: ROOM, [DESIGN]: "felt-card"});
     const first = await b.onLand("an old room kept");
-    eq([first.land, first.backdrop, first.table], ["meadow", "meadow", false], "a browser that kept a room before the landscape opens 3D on the landscape, with no table");
+    eq([first.land, first.backdrop], ["meadow", "meadow"], "a browser that kept a room before the landscape opens 3D on the landscape");
     eq(await b.kept(), [null, "1", "felt-card"], "the old room is forgotten, the mark of the switch is kept, and the table design is not touched");
     eq(await (await b.menu()).inputValue(), "meadow", "the Table menu shows Meadow as the background drawn");
     await b.page.locator("#cm-board [data-action=board-table-menu]").click();
     await b.open();
     const again = await b.onLand("after a reload");
     eq([again.land, again.backdrop, await b.kept()], ["meadow", "meadow", [null, "1", "felt-card"]], "a reload: the landscape still, and nothing more is changed");
-    /* 2. a room picked now is the player's choice */
-    await b.pick(ROOM);
-    const room = await b.inRoom("a room picked after the switch");
-    eq([room.land, room.backdrop, room.table, room.design], [null, ROOM, true, "felt-card"], "a room picked afterward is drawn: a table in that room, on the table design that was kept all along");
-    eq(await b.kept(), [ROOM, "1", "felt-card"], "and it is kept");
+    /* 2. a landscape picked now is the player's choice */
+    await b.pick(OTHER);
+    const other = await b.onOther("a landscape picked after the switch");
+    eq([other.land, other.backdrop], ["goblin-stronghold", OTHER], "another landscape picked afterward is drawn");
+    eq(await b.kept(), [OTHER, "1", "felt-card"], "and it is kept");
     await b.open();
-    const still = await b.inRoom("the picked room after a reload");
-    eq([still.land, still.backdrop, still.table, await b.kept()], [null, ROOM, true, [ROOM, "1", "felt-card"]], "a reload draws that room: the switch happens once, and a later pick stays");
+    const still = await b.onOther("the picked landscape after a reload");
+    eq([still.land, still.backdrop, await b.kept()], ["goblin-stronghold", OTHER, [OTHER, "1", "felt-card"]], "a reload draws that landscape: the switch happens once, and a later pick stays");
     await b.open();
-    eq([(await b.inRoom("a second reload")).backdrop, await b.kept()], [ROOM, [ROOM, "1", "felt-card"]], "and after another reload");
+    eq([(await b.onOther("a second reload")).backdrop, await b.kept()], [OTHER, [OTHER, "1", "felt-card"]], "and after another reload");
     eq(b.errors, [], "an old room: no browser errors");
     await b.context.close();
   }
   /* ---------------------------------------------------------------- 8: Restore default settings, on a browser already switched */
   {
-    const b = await board({[KEPT]: ROOM, [MARK]: "1", [DESIGN]: "felt-card"});
-    await b.inRoom("a room kept by a browser already switched");
+    const b = await board({[KEPT]: OTHER, [MARK]: "1", [DESIGN]: "felt-card"});
+    await b.onOther("a landscape kept by a browser already switched");
     await b.page.evaluate(() => globalThis.__cm.restorePlayDefaults());
     const reset = await b.onLand("after Restore default settings");
-    eq([reset.land, reset.backdrop, reset.table, await b.kept()], ["meadow", "meadow", false, [null, "1", null]], "Restore default settings draws the landscape, forgets the room and the table design, and leaves the mark of the switch");
-    await b.pick(ROOM); await b.inRoom("a room picked after the reset");
+    eq([reset.land, reset.backdrop, await b.kept()], ["meadow", "meadow", [null, "1", null]], "Restore default settings draws Meadow, forgets the kept background and an old table design, and leaves the mark of the switch");
+    await b.pick(OTHER); await b.onOther("a landscape picked after the reset");
     await b.open();
-    const after = await b.inRoom("that room after a reload");
-    eq([after.backdrop, after.table, await b.kept()], [ROOM, true, [ROOM, "1", null]], "a room picked after a reset is kept through a reload: the reset does not run the switch again");
+    const after = await b.onOther("that landscape after a reload");
+    eq([after.backdrop, await b.kept()], [OTHER, [OTHER, "1", null]], "a landscape picked after a reset is kept through a reload: the reset does not run the switch again");
     eq(b.errors, [], "Restore default settings: no browser errors");
     await b.context.close();
   }
@@ -146,18 +148,18 @@ try {
     const b = await board();
     const d = await b.onLand("nothing kept");
     eq([d.land, d.backdrop, await b.kept()], ["meadow", "meadow", [null, "1", null]], "a browser that kept nothing opens on the landscape, keeps no background, and is marked");
-    await b.pick(ROOM); await b.inRoom("a room picked on a new browser");
+    await b.pick(OTHER); await b.onOther("a landscape picked on a new browser");
     await b.open();
-    const room = await b.inRoom("that room after a reload");
-    eq([room.backdrop, room.table, await b.kept()], [ROOM, true, [ROOM, "1", null]], "a room picked there is kept through a reload");
+    const other = await b.onOther("that landscape after a reload");
+    eq([other.backdrop, await b.kept()], [OTHER, [OTHER, "1", null]], "a landscape picked there is kept through a reload");
     eq(b.errors, [], "nothing kept: no browser errors");
     await b.context.close();
   }
   /* ---------------------------------------------------------------- 6: already marked */
   {
     const b = await board({[KEPT]: ROOM, [MARK]: "1"});
-    const room = await b.inRoom("a marked browser's room");
-    eq([room.land, room.backdrop, room.table, await b.kept()], [null, ROOM, true, [ROOM, "1", null]], "a browser already marked keeps its room: it is drawn and kept");
+    const room = await b.onLand("a marked browser's room");
+    eq([room.land, room.backdrop, await b.kept()], ["meadow", "meadow", [ROOM, "1", null]], "a browser already marked is not switched again: its room stays kept, and is drawn as Meadow since the rooms went");
     eq(b.errors, [], "already marked: no browser errors");
     await b.context.close();
   }
@@ -169,7 +171,7 @@ try {
     await b.page.locator('#cm-board .cm-stage-camera [data-action=board-view][data-view="full"]').click();
     await b.page.locator("[data-engine=babylon][data-renderer=webgl]").waitFor({timeout: 30000});
     const d = await b.onLand("3D after Focus");
-    eq([d.land, d.backdrop, d.table], ["meadow", "meadow", false], "and 3D then shows the landscape");
+    eq([d.land, d.backdrop], ["meadow", "meadow"], "and 3D then shows the landscape");
     eq(b.errors, [], "Focus first: no browser errors");
     await b.context.close();
   }

@@ -181,8 +181,8 @@ const stagingProfile = PROFILES["cloud-staging"];
   eq(names(vars(stagingProfile.sharing)), [], "staging passes no invitation policy id and no Access API token");
   eq(names(vars({...stagingProfile.sharing, accessPolicyId: "p-1,p-2", accessPolicyIdGeneral: "g-1,g-2", accessPolicyIdInsider: "i-1,i-2"})), [], "a profile still naming the retired policy ids passes none of them through");
 }
-ok(["crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-tables.js", "crankmagic-stage-paint.js", "crankmagic-stage-land.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"].every(f => sb.has(f)), "staging carries the live Babylon renderer, table geometry, its skins' painter, the landscape's builder and upstream license");
-ok(![...built.keys()].some(f => f === "vendor/babylon.js" || f === "vendor/BABYLON-LICENSE.txt" || f === "crankmagic-stage-tables.js" || f === "crankmagic-stage-paint.js" || f === "crankmagic-stage-land.js"), "the non-Play profile does not include the tabletop renderer");
+ok(["crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-stage-land.js", "vendor/babylon.js", "vendor/BABYLON-LICENSE.txt"].every(f => sb.has(f)), "staging carries the live Babylon renderer, the landscape's builder and upstream license");
+ok(![...built.keys()].some(f => f === "vendor/babylon.js" || f === "vendor/BABYLON-LICENSE.txt" || f === "crankmagic-stage-land.js"), "the non-Play profile does not include the tabletop renderer");
 
 eq([sw2.durable_objects, sw2.migrations], [{bindings: [{name: "TABLES", class_name: "GameTable"}]}, [{tag: "tables-v1", new_sqlite_classes: ["GameTable"]}]], "staging binds TABLES to the table's Durable Object, made once by a SQLite-class migration");
 /* ROB-575: past 30 s of CPU in one request, message or alarm the object is reset and every player at the table dropped. */

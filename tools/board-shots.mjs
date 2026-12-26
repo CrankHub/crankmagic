@@ -13,10 +13,10 @@
    --tilt   Camera's Tilt, as its slider reads it (kept under every tilt key the board has had, so it applies)
    --css    a stylesheet injected after the board is drawn: a trial of a look before it is written into the app
    --drawers leaves the Actions and Stack drawers as they open; without it both are shut
-   --background the 3D background kept on the device: a room's id, or a landscape's (meadow; ROB-681). With none kept the
-             board opens on the landscape (ROB-682). Kept as a choice made since the landscape was the default: the
-             mark of the one-time switch is kept beside it (ROB-698). A browser from before it, whose room the board
-             forgets, is --keep cm-stage-background=<room id> with no --background
+   --background the 3D background kept on the device: a landscape's id (meadow, goblin-stronghold-land, island-land;
+             ROB-681, ROB-701). With none kept the board opens on Meadow (ROB-682). Kept as a choice made since the
+             landscape was the default: the mark of the one-time switch is kept beside it (ROB-698). A filmed room kept
+             from before ROB-705 is drawn as Meadow
    --still   a landscape as its still, the picture a machine without a graphics card lays under the boards (ROB-682),
              on either browser
    --chrome  the installed Google Chrome with the graphics card switched on. Playwright's own browser draws without one
@@ -27,7 +27,7 @@
    --perf    with --chrome and --motion: the time between frames over 300 frames, twice, and the engine's own timers,
              into <name>-perf.json. Run it with nothing else drawing on the machine
    --drag    with --perf: the bare ground is dragged up and down through the timed frames (a drag there is the Tilt), so
-             the camera moves at every one of them: what a still, or a room's table, costs to move in this browser
+             the camera moves at every one of them: what a still costs to move in this browser
    --frames  that many stills of a landscape's motion over --span milliseconds (4000), into <name>-frames/
    --resolution  the Graphics resolution kept on the device, 50 to 200 (percent of the screen's pixels; unset, the default)
    --keep   key=value, as often as wanted: kept on the device before the board loads (ROB-675: a mat's kept rectangle,
@@ -82,7 +82,6 @@ await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/htm
 await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "shots@example.com"}}));
 await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
 await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
 await page.routeWebSocket(/\/api\/tables\/boardshots01\/connect$/, (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
 await page.goto(`${base}/index.html#table?id=boardshots01`);
 await page.locator("#cm-board .cm-stage-top, #cm-board .cm-phone-rail").first().waitFor({timeout: 60000});   /* the desktop board's top bar, or the phone board's rail */
@@ -95,7 +94,7 @@ await page.waitForTimeout(2500);
 for (const sel of PRESS) {await page.locator(sel).first().click(); await page.waitForTimeout(700);}
 /* A landscape: its speed first, with the motion running; then one moment held for the still. */
 const landOn = await page.evaluate(() => !!globalThis.CrankStage?.diagnostics?.().land);
-/* --perf with a room chosen times the page's own frames beside it: a room draws its table only when something changes. */
+/* --perf times the page's own frames. */
 if (PERF) {
   if (landOn) await page.evaluate(() => globalThis.CrankStage.landMeasure());
   const run = () => page.evaluate((n) => new Promise((resolve) => {
@@ -103,7 +102,7 @@ if (PERF) {
     const step = (now) => {if (last) gaps.push(now - last); last = now; if (gaps.length < n) requestAnimationFrame(step); else {
       const sorted = [...gaps].sort((a, b) => a - b), at = (k) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * k))] * 10) / 10, d = globalThis.CrankStage.diagnostics();
       resolve({frames: n, fps: Math.round(10000 / (gaps.reduce((a, b) => a + b, 0) / n)) / 10, median: at(.5), p95: at(.95), p99: at(.99), worst: at(1), over25ms: gaps.filter((g) => g > 25).length,
-        ...(d.land ? {drawn: d.land.frames, looping: d.land.looping, gpuFrameMs: d.land.gpuFrameMs, engineFrameMs: d.land.engineFrameMs, drawCalls: d.land.drawCalls, triangles: d.land.triangles} : {room: d.backdrop?.id ?? null})});
+        ...(d.land ? {drawn: d.land.frames, looping: d.land.looping, gpuFrameMs: d.land.gpuFrameMs, engineFrameMs: d.land.engineFrameMs, drawCalls: d.land.drawCalls, triangles: d.land.triangles} : {background: d.backdrop?.id ?? null})});
     }};
     requestAnimationFrame(step);
   }), 300);

@@ -14,7 +14,7 @@
         beside Table is not drawn while the drawer is open ("I have no idea what that left-triangle/arrow ... is meant to do").
     12. The Camera menu: View seats and Reset are its first row, HUD text under them; no slider runs under its word.
     13. The bar between a mat's land and battlefield resizes them and leaves the table where it is.
-    14. Zero tilt is the floor's own slope in the backdrop: steeper than the seated 45 degrees it was.
+    14. Zero tilt is the floor slope every landscape shares: steeper than the seated 45 degrees it was.
     15. A tall Actions module around a short list shows no scrollbar of either kind.
     16. The ribbon's life stands on the player name's baseline, and the step now under way keeps the line of the other steps.
     18. The Turn row has a fold arrow that hides and shows the life box under it; priority is a blue dot at the right of the holder's life.
@@ -41,12 +41,6 @@ await page.route(`${base}/index.html*`,r=>r.fulfill({contentType:"text/html",bod
 await page.route(`${base}/api/me`,r=>r.fulfill({json:{email:"r5@example.com"}}));
 await page.route(`${base}/api/library**`,r=>r.fulfill({json:{head:null}}));
 await page.route(`${base}/api/tables**`,r=>r.fulfill({json:{table,now:Date.now()}}));
-await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/,r=>{
-  const body=readFileSync(path.join(ROOT,new URL(r.request().url()).pathname.slice(1))),m=/bytes=(\d+)-(\d*)/.exec(r.request().headers().range||"");
-  if(!m)return r.fulfill({status:200,contentType:"video/webm",headers:{"accept-ranges":"bytes"},body});
-  const a=Number(m[1]),b=m[2]?Math.min(Number(m[2]),body.length-1):body.length-1;
-  return r.fulfill({status:206,contentType:"video/webm",headers:{"accept-ranges":"bytes","content-range":`bytes ${a}-${b}/${body.length}`},body:body.subarray(a,b+1)});
-});
 await page.routeWebSocket(/\/api\/tables\/r5fixture01\/connect$/,ws=>{ws.send(JSON.stringify({type:"view",view:sample}));});
 await page.goto(`${base}/index.html#table?id=r5fixture01`);
 await page.locator('.cm-stage-region[data-renderer="webgl"]').waitFor({timeout:60000});
@@ -144,7 +138,7 @@ const pilesBefore=await piles();
 const before=await page.evaluate(()=>({front:getComputedStyle(document.querySelector(".cm-stage-front")).transform,field:document.querySelector(".cm-stage-front .cm-mat-grid").style.getPropertyValue("--field-px")}));
 const gb=await grip.boundingBox();
 /* ROB-682: on a landscape your side runs down under your hand, and the hand lies over the divider and most of the lands. A person lowers the hand with its tab to reach what is under
-   it, as a drawer is shut (tests/board-r4-input.mjs); so does a press here that would land on the hand, and it raises the hand again afterward. In a room nothing is lowered. */
+   it, as a drawer is shut (tests/board-r4-input.mjs); so does a press here that would land on the hand, and it raises the hand again afterward. */
 const clearOfHand=async(x,y)=>{const under=await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.cm-stage-hand'),[x,y]),tab=async()=>{if(under){await page.locator('.cm-stage-hand-label').click();await page.waitForTimeout(250);}};await tab();return tab;};
 const raiseHand=await clearOfHand(gb.x+gb.width/2,gb.y+gb.height/2);
 await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2);await page.mouse.down();await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2-26,{steps:8});await page.mouse.up();await page.waitForTimeout(250);
@@ -161,7 +155,7 @@ const handMid=await page.evaluate(()=>{const mid=[...document.querySelectorAll("
 near(handMid.mid,handMid.seen,3,"the center card of the hand is the center of the window, with the drawers open over it");
 /* 14. */
 const [floor,limit]=await page.evaluate(()=>[CrankStage.appearances.backgrounds.map(b=>CrankStage.floorTilt(b.id)),CrankStage.TILT_LIMIT]);
-ok(floor.length>=1&&floor.every(t=>t>=60&&t<=limit),`every backdrop's floor lies past the seated 45 degrees, within the camera's limit (${floor.join(", ")})`);
+ok(floor.length>=1&&floor.every(t=>t>=60&&t<=limit),`every landscape's floor lies past the seated 45 degrees, within the camera's limit (${floor.join(", ")})`);
 /* 15. */
 const tall=await page.evaluate(()=>{const body=document.querySelector('.cm-stage-module[data-module="actions"]>.cm-module-body');body.style.height="560px";body.style.maxHeight="560px";
   return [...body.querySelectorAll("*"),body].filter(e=>/auto|scroll/.test(getComputedStyle(e).overflowY+getComputedStyle(e).overflowX)).map(e=>({cls:e.className.toString().slice(0,30),ox:getComputedStyle(e).overflowX,oy:getComputedStyle(e).overflowY,y:e.scrollHeight>e.clientHeight+1,x:e.scrollWidth>e.clientWidth+1}));});

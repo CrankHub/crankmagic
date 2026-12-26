@@ -53,7 +53,8 @@ const PLAY_KEYS=[
   'cm-board-scale:board','cm-board-scale:hand','cm-card-scale:board','cm-play-hud-scale','cm-board-history-text','cm-board-spacing',
   'cm-board-focus-box-v1','cm-board-mat-side-v1','cm-board-hold','cm-board-skip-empty','cm-play-left-drawer','cm-board-pane',
   'cm-board-panel-w','cm-board-module-h','cm-board-desk-card','cm-board-split:panel','cm-board-split:side','cm-board-life-shut',
-  /* the stage: background (the landscape by default), table design, graphics resolution, landscape motion */
+  /* the stage: background (the landscape by default), graphics resolution, landscape motion; and the table design a
+     browser kept before the designs went with the rooms (ROB-705), forgotten here like the older tilts */
   'cm-stage-background','cm-stage-table','cm-stage-resolution','cm-stage-land-motion',
   /* the table: your play mat, and only playable decks in the deck picker */
   'cm-mat','cm-table-deck-playable',

@@ -48,7 +48,7 @@ const PREFIXED = {"cm-board-zone-split:focus:1": "0.3", "cm-board-zone-split:ful
 /* Kept by the Play files but not a setting: each stays through the reset. */
 const NOT_SETTINGS = {
   "cm-stage-land-draw": "the suites' way to draw the landscape in software, never a player's choice",
-  "cm-stage-background-switched": "the mark that this browser's old room went to the landscape once (ROB-698); forgotten, a room picked after the reset would be switched at the next load",
+  "cm-stage-background-switched": "the mark that this browser's old room went to the landscape once (ROB-698): a record of what happened to this browser, not a choice",
   "crankmagic-play-seat": "your seat in the game you are at, so a reload takes you back to it",
   "crankmagic-known-": "this tab's cache of which cards a kind of table can play (sessionStorage)",
   "cm-lobby": "the lobby you are setting up: decks and seats for the next game"};
@@ -102,7 +102,7 @@ try {
     const S = globalThis.CrankStage, other = (list, def) => list.map((x) => x.id ?? x[0]).find((id) => id !== def);
     const set = {...play,
       "cm-stage-background": other(S.appearances.backgrounds, S.DEFAULT_BACKGROUND),
-      "cm-stage-table": other(S.appearances.tables, S.tableDesign("").id),
+      "cm-stage-table": "stone-dais",   /* a table design a browser kept before the designs went with the rooms (ROB-705) */
       "cm-mat": other(globalThis.__cm.tableTools.MATS, "felt")};
     for (const [k, v] of Object.entries({...set, ...prefixed, ...kept})) localStorage.setItem(k, v);
     return set;
@@ -159,7 +159,7 @@ try {
   eq(await card2.locator("[data-stage-resolution]").inputValue(), String(await page.evaluate(() => CrankStage.resolution())), "the graphics resolution is the stage's default");
   ok((await card2.locator("[data-stage-resolution]").inputValue()) !== "80", "and no longer 80%");
   eq(await card2.locator("[data-settings-mat]").inputValue(), "felt", "the play mat is the default, Felt");
-  eq(await page.locator("[data-settings-table]").inputValue(), await page.evaluate(() => CrankStage.tableDesign("").id), "the table design is the default");
+  eq(await page.locator("[data-settings-table]").count(), 0, "and Settings offers no Table design: the designs went with the rooms");
   eq(await page.evaluate(() => CrankStage.landDraw()), await page.evaluate(() => CrankStage.landDraw(CrankStage.DEFAULT_BACKGROUND)), "the background is the landscape, the default");
   ok(/back to their defaults/.test(await page.locator("#cm-notice").innerText().catch(() => "")), "a notice says it is done");
   eq(errors, [], "no page errors");
@@ -181,7 +181,6 @@ try {
   await board.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "r699@example.com"}}));
   await board.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await board.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await board.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await board.routeWebSocket(/\/api\/tables\/r699fixture\/connect$/, (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
   await board.goto(`${base}/index.html#table?id=r699fixture`);
   await board.locator("#cm-board .cm-stage-top").first().waitFor({timeout: 60000});
