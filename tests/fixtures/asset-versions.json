@@ -61,6 +61,18 @@
       "version": 1,
       "sha": "c447dd7677b419db"
     },
+    "assets/land/goblin-stronghold-still.webp": {
+      "version": 1,
+      "sha": "968542b083954caa"
+    },
+    "assets/land/golden-fields-still.webp": {
+      "version": 1,
+      "sha": "acb01eb0bfae367e"
+    },
+    "assets/land/island-still.webp": {
+      "version": 1,
+      "sha": "10d906baaf8d7693"
+    },
     "assets/land/meadow-still.webp": {
       "version": 1,
       "sha": "905889fffdba959c"
@@ -158,8 +170,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 828,
-      "sha": "21bcb45e742ef3e3"
+      "version": 829,
+      "sha": "0ccdaba297639e20"
     },
     "crankmagic-assets.js": {
       "version": 49,
@@ -374,8 +386,8 @@
       "sha": "3a48e53437824c55"
     },
     "crankmagic-stage-land.js": {
-      "version": 1,
-      "sha": "2ab20f7864a608d1"
+      "version": 2,
+      "sha": "b409d81cc5e5ba37"
     },
     "crankmagic-stage-paint.js": {
       "version": 1,
@@ -386,20 +398,20 @@
       "sha": "66bbfde592de2d04"
     },
     "crankmagic-stage.css": {
-      "version": 213,
-      "sha": "1d1f95238e8cf0af"
+      "version": 214,
+      "sha": "aa8c353e8855f110"
     },
     "crankmagic-stage.js": {
-      "version": 56,
-      "sha": "0d4a5a74aa512e17"
+      "version": 57,
+      "sha": "c31c416967115dec"
     },
     "crankmagic-strategies.js": {
       "version": 4,
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 811,
-      "sha": "cd11baf293fa8900"
+      "version": 812,
+      "sha": "85986a806c9a63d6"
     },
     "crankmagic-table.js": {
       "version": 64,
