@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 793 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 798 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1171,6 +1171,9 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-effect-check` — `tests/engine-effect-check.mjs` (a spell is aimed where it changes the board: nothing destroys the indestructible, damage takes what it can kill, premium removal waits for a target worth it, by level)
 - `engine-seat-counters` — `tests/engine-seat-counters.mjs` (AI seats counter spells: what a spell on the stack is worth stopping, Easy never, Normal what wins or wipes, Hard about two worthy spells in three; the mana kept up for one)
 - `engine-assigned-damage` — `tests/engine-assigned-damage.mjs` (AI seats read the damage a creature will assign and whether it can attack: a wall that assigns its toughness is blocked, attacked with, kept home from and counted as a threat; an older match reads as it did)
+- `engine-menace-blocks` — `tests/engine-menace-blocks.mjs` (AI seats put two blockers on a creature with menace: always when it would kill them, otherwise when it is worth it; two held home for one; an older match blocks as it did)
+- `engine-hand-taps` — `tests/engine-hand-taps.mjs` (AI seats tap by hand what a cast does not tap for itself: mana for one creature type, a color that costs a life, filters and Signets; the type and color a permanent names; a whole game where the commander is cast only so)
+- `engine-deeds` — `tests/engine-deeds.mjs` (AI seats aim removal at what kills them next turn, then at what has done the most, never at what is leaving or spent; one leader for the whole table, none before each seat has had four turns)
 - `engine-commander-rules` — `tests/engine-commander-rules.mjs` (an AI seat casts its commander when it can pay for it, and gives it up last to any cost, sacrifice or keep-one choice)
 - `engine-ladder` — `tests/engine-ladder.mjs` (what Easy, Normal and Hard do differently, counted: the kill taken, the leader attacked, one spell a turn; how the counts are kept and judged against Rob's bands; a whole game a level with no spell wasted)
 - `room-behavior-record` — `tests/room-behavior-record.mjs` (the game record's block for each AI seat: hand and unspent mana at each turn's end, cards held, counterspell chances and uses, blockers able and declared; the same after the room is reopened; never in a shared table's seat record)
@@ -1186,6 +1189,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-storage` — `tests/engine-storage.mjs`
 - `engine-targets` — `tests/engine-targets.mjs`
 - `engine-trigger-targets` — `tests/engine-trigger-targets.mjs`
+- `engine-all-remaining-targets` — `tests/engine-all-remaining-targets.mjs` (All remaining: one answer aims every alike trigger still unaimed, partway too; refused where nothing is left to share; ROB-702)
 - `game-record` — `tests/game-record.mjs`
 - `gate-baseline` — `tests/gate-baseline.mjs`
 - `generators` — `tests/generators.mjs`
@@ -1302,6 +1306,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-block-none-all` — `tests/board-block-none-all.mjs` (ROB-333, kept by ROB-544: one button reads ⊘ No blocks with nothing assigned and ⛨ Send N otherwise; no attacker is settled one by one, an attacker left alone is not blocked; one press sends [] or exactly the assigned pairs; keyboard, phone layout)
 - `board-commander-hand` — `tests/board-commander-hand.mjs`
 - `board-attack-all` — `tests/board-attack-all.mjs` ("All at <player>" and None on Declare attackers: picks only, a swarm sent at one player in one press)
+- `board-all-remaining` — `tests/board-all-remaining.mjs` (All remaining on a trigger's target rows with its are-you-sure, and All mine in proliferate, against the real engine, Focus and 3D; ROB-702)
 - `board-callouts-place` — `tests/board-callouts-place.mjs` (callouts never over a question asked of you: below it, above it or out of sight, back in place once it is answered, and seen on the phone)
 - `board-ending-rematch` — `tests/board-ending-rematch.mjs`
 - `board-r3-zone-navigation` — `tests/board-r3-zone-navigation.mjs` (100 cards per seat; independent zone wheel, keyboard and blank-space drag; preserved scroll positions; no game actions; a battlefield with rows below shows one cut at its foot at nine window heights, ROB-700)

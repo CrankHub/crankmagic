@@ -153,6 +153,11 @@ globalThis.CrankBoard = Object.seal({
   try {lifeShut = localStorage.getItem("cm-board-life-shut") === "1";} catch {/* the list stays open for this page only */}
   let actionCard = null, draftRevision = null;
   let choiceFlow = null, flowPaused = false, popupDrawers = null, flowFrom = null;
+  /* "All remaining" picked on a trigger's target row (ROB-702): which answer, for which question and revision, and whether Confirm
+     has opened its are-you-sure (allAsk). Any other pick, a new question or Cancel forgets it. */
+  let allAt = null, allAsk = false;
+  const allChosen = (d, step) => allAt && d && allAt.choice === d.id && allAt.revision === view.revision && step?.status === 'confirm' && step.index === allAt.index
+    ? {label: allAt.label} : null;
   /* REPLACING ONE SOURCE'S MANA (Rob, 2026-12-21: "I want to be able to click that swamp in the confirm screen, press replace.
      Then on my battlefield, tap the basic mana, then tap the signet"). `lastFlow` is the last cast or activation this board sent
      from priority, and its picks (modes, targets), so a payment question the room asks after it can be backed out of and taken
@@ -231,7 +236,14 @@ globalThis.CrankBoard = Object.seal({
     const choiceButton=(c,i)=>`<button type="button" class="v-button cm-flow-option" data-action="board-flow-choice" data-flow-choice="${i}" data-indices="${c.indices.join(" ")}" data-kind="${e(c.kind)}"${['target','card','mana-source'].includes(c.kind)?` data-peek-card="${e(c.kind==='target'?c.value?.[1]:c.value)}"`:""} data-revision="${view.revision}" data-choice="${e(d.id)}" data-match="${e(view.matchId)}"${sending?' disabled':''}>${visual(c)}<span>${label(c)}</span>${duplicates.has(c.label)?` <small>${e(twinMark(Array.isArray(c.value)?c.value.at(-1):c.value) || step.choices.filter(n=>n.label===c.label).indexOf(c)+1)}</small>`:''}</button>`;
     const landChoice=c=>c.kind==='target' && c.value?.[0]==='object' && findCard(c.value[1])?.types?.includes('Land');
     const rest=step.choices.filter(c=>!landChoice(c)),lands=step.choices.filter(landChoice);
-    const renderChoices=nodes=>nodes.map(c=>choiceButton(c,step.choices.indexOf(c))).join('');
+    /* ALL REMAINING (ROB-702; Rob, 2026-12-26: "to the right of the target name, justified to the right of the row box, is a all
+       triggers or other wording"): a target every trigger still unaimed could take carries, at the right end of its row, the one
+       press that sends them all there -- "All remaining", Rob's own words for it, with how many it sends. Confirm then asks once
+       more (allAsk). Only where the room marks it (`allRemaining`, game/engine/rules/trigger.mjs); never on a row that stands
+       for more than one answer. */
+    const allFor=c=>d.remaining>1 && c.indices.length===1 && d.options.find(o=>o.index===c.indices[0])?.allRemaining===true;
+    const allButton=(c,i)=>`<button type="button" class="v-button compact cm-flow-all" data-action="board-flow-all" data-flow-choice="${i}" data-revision="${view.revision}" data-choice="${e(d.id)}" data-match="${e(view.matchId)}" aria-label="${e(`All remaining: send all ${d.remaining} remaining triggers at ${c.label}`)}"${sending?' disabled':''}>All remaining <b>×${d.remaining}</b></button>`;
+    const renderChoices=nodes=>nodes.map(c=>{const i=step.choices.indexOf(c);return allFor(c)?`<div class="cm-flow-row">${choiceButton(c,i)}${allButton(c,i)}</div>`:choiceButton(c,i);}).join('');
     const choices=rest.length && lands.length ? `${renderChoices(rest)}<details class="cm-flow-lands cm-board-lands-group" data-lands-for="${e(d.id)}"${landsOpen===view.decision.id?' open':''}><summary>Lands ${lands.length}</summary>${renderChoices(lands)}</details>` : renderChoices(step.choices);
     const review=step.trail.filter(n=>!['source','action','count'].includes(n.kind) && !(n.key==='payment-method' && !n.value.length));
     const reviewRows=[];
@@ -249,6 +261,13 @@ globalThis.CrankBoard = Object.seal({
       else reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${inner}</li>`);
     }
     const forRun = forRunNote(d) + rewindNote(d);
+    /* "All remaining" chosen (allAt): the review says so, and Confirm asks once more before anything is sent (Rob: "I get a pop-up
+       saying, are you sure you want to send all triggers at, and then the card's name ... confirm or cancel"). Cancel goes back to
+       the list with nothing assigned. */
+    const all=allChosen(d,step);
+    if(all && allAsk)return `<section class="cm-board-decision cm-choice-flow cm-flow-all-ask" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" role="alertdialog" aria-labelledby="cm-flow-all-q"><h2 id="cm-flow-all-q">Are you sure you want to send all ${d.remaining} remaining triggers at ${e(all.label)}?</h2>
+      <div class="cm-decide-actions">${b('Confirm','board-flow-all-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId},true,{disabled:sending})}${b('Cancel','board-flow-all-cancel',{},false,{disabled:sending})}</div></section>`;
+    if(all)reviewRows.push(`<li data-kind="all-remaining" class="cm-flow-all-note"><span>All remaining</span><b>×${d.remaining}</b></li>`);
     return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
       <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):''}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
@@ -748,7 +767,7 @@ globalThis.CrankBoard = Object.seal({
     if (next.spectator === true && (next.seat === null || next.seat === undefined)) next = {...next, seat: 0};
     view = next;
     mergeHistory(next);
-    if (was?.revision !== next.revision || was?.matchId !== next.matchId || was?.seat !== next.seat) {choiceFlow=null;flowPaused=false;targetPage=0;targetReviewing=false;targetCycles.clear();cardMenu=null;firstCardClick=null;document.getElementById("cm-card-menu")?.remove();picked = []; amounts = []; draftRevision = null; actionCard = null;}
+    if (was?.revision !== next.revision || was?.matchId !== next.matchId || was?.seat !== next.seat) {choiceFlow=null;allAt=null;allAsk=false;flowPaused=false;targetPage=0;targetReviewing=false;targetCycles.clear();cardMenu=null;firstCardClick=null;document.getElementById("cm-card-menu")?.remove();picked = []; amounts = []; draftRevision = null; actionCard = null;}
     if (inspection?.automatic && was?.revision !== next.revision) inspection = null;
     if (inspection && (was?.matchId !== next.matchId || was?.seat !== next.seat)) inspection = null;
     yieldReady = true;
@@ -769,7 +788,7 @@ globalThis.CrankBoard = Object.seal({
     if (focus === null) focus = view.seat;
     /* On a phone the board you are looking at is the only one on screen: when you are asked, it is yours. */
     if (phone() && view.decision && view.decision.id !== before) focus = view.seat;
-    if ((view.decision && view.decision.id) !== before) {choiceFlow=null;flowPaused=false;actionCard=null;draftRevision=null;picked = []; amounts = []; sending = false; alsoOpen = false; if(view.decision && view.decision.kind !== "priority") {actionsShut = false;}}
+    if ((view.decision && view.decision.id) !== before) {choiceFlow=null;allAt=null;allAsk=false;flowPaused=false;actionCard=null;draftRevision=null;picked = []; amounts = []; sending = false; alsoOpen = false; if(view.decision && view.decision.kind !== "priority") {actionsShut = false;}}
     if (priorBlocks !== blockContext()) {blockEpoch++; blockAttacker=null;picked = []; blockSelected = null; blockResult = null; blockListOpen = false;}
     // The popup owns its source image; required choices never open an automatic side inspection.
     checkBlocks();
@@ -2718,6 +2737,23 @@ globalThis.CrankBoard = Object.seal({
   };
   /* An option that names a card the seat can read carries it for the hover (peek). */
   const peekOf = (o) => (o.cardId !== undefined && (findCard(o.cardId)?.name || shownCard(o.cardId)) ? ` data-peek-card="${o.cardId}"` : "");
+  /* PROLIFERATE, BY PLAYER, WITH ALL MINE (ROB-702; Rob, 2026-12-26: "a fast select at the top for all my creatures, all mine ...
+     as a button next to my name above all my cards in my section. So I can press that, and that just selects them all, and then I
+     hit confirm"). Proliferate's choices (game/engine/script/effects/asking.mjs: one per permanent with a counter, `cardId`, and
+     per player with one, `playerId`) are drawn in a section for each player -- yours first -- and yours has All mine beside your
+     name: it picks every permanent of yours on offer, and pressed again with all of them picked, takes them back out. Your own
+     player row is left for you to pick: it can hold poison, which proliferating would only add to. */
+  const proliferating = (d) => /^proliferate:/.test(String(d?.id || "")) && d.mode === "many";
+  const ownerOf = (o) => (o.playerId !== undefined ? o.playerId : findCard(o.cardId)?.controller);
+  const mineToPick = (d) => d.options.filter((o) => o.cardId !== undefined && isYou(ownerOf(o))).map((o) => o.index);
+  function proliferateGroups(d, stacks, rows) {
+    const by = new Map();
+    for (const s of stacks) {const id = ownerOf(s[0]); if (!by.has(id)) by.set(id, []); by.get(id).push(s);}
+    const order = [...by.keys()].sort((a, b) => (isYou(b) - isYou(a)) || (a ?? 99) - (b ?? 99));
+    const mine = mineToPick(d), allPicked = mine.length > 0 && mine.every((i) => picked.includes(i));
+    const allMine = mine.length ? `<button type="button" class="v-button compact cm-all-mine" data-action="board-all-mine" aria-pressed="${allPicked}" aria-label="All mine: ${allPicked ? "take back" : "select"} all ${mine.length} of your permanents"${sending ? " disabled" : ""}>All mine <b>×${mine.length}</b></button>` : "";
+    return `<div class="cm-target-options cm-proliferate-options">${order.map((id) => `<section class="cm-target-controller${isYou(id) ? " is-mine" : ""}" data-owner="${e(String(id))}"><h3><span>${e(controllerName(id))}</span>${isYou(id) ? allMine : ""}</h3>${rows(by.get(id))}</section>`).join("")}</div>`;
+  }
   function decision() {
     const d = view.decision;
     if (!d || view.status === "finished" || d.kind === "draw") return "";
@@ -2798,7 +2834,7 @@ globalThis.CrankBoard = Object.seal({
       foot = b("OK", "board-confirm", {}, true, {disabled: sending});
     }
     else if (d.mode === "many") {
-      body = grouped(sameStacks(d));
+      body = proliferating(d) ? proliferateGroups(d, sameStacks(d), landGroup) : grouped(sameStacks(d));
       const ok = picked.length >= d.min && picked.length <= d.max;
       foot = `<span class="cm-muted">${picked.length} chosen · ${d.min === d.max ? d.min : `${d.min} to ${d.max}`}</span>${b("Confirm", "board-confirm", {}, true, {disabled: !ok || sending})}`;
     } else if (d.mode === "order") {
@@ -4367,17 +4403,53 @@ globalThis.CrankBoard = Object.seal({
     draw();
   }
   actions["board-option"] = (el) => option(Number(el.dataset.index));
+  /* All mine (ROB-702; proliferateGroups): every permanent of yours on offer picked, kept beside what else you picked; with all of
+     them picked already, taken back out. Then Confirm, as ever. */
+  actions["board-all-mine"] = () => {
+    const d = view?.decision;
+    if (!d || sending || !proliferating(d)) return;
+    const mine = mineToPick(d);
+    if (!mine.length) return;
+    picked = mine.every((i) => picked.includes(i)) ? picked.filter((i) => !mine.includes(i)) : [...new Set([...picked, ...mine])].slice(0, d.max);
+    draftRevision = view.revision;
+    draw();
+  };
   actions['board-flow-choice'] = el => {
     if(!choiceFlow || sending || Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)return;
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
     if(!node)return;
+    allAt=null;allAsk=false;
     choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);aimFlow();draw();
   };
-  actions['board-flow-back'] = () => {if(choiceFlow && !sending){flowAim=null;choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
+  /* "All remaining" on a row (ROB-702): that target picked, as its row would pick it, and remembered as all of them; the review
+     says so and Confirm asks once more. */
+  actions['board-flow-all'] = el => {
+    if(!choiceFlow || sending || Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)return;
+    const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
+    if(!node || node.indices.length!==1 || view.decision.options.find(o=>o.index===node.indices[0])?.allRemaining!==true)return;
+    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);
+    allAt={choice:view.decision.id,revision:view.revision,index:node.indices[0],label:node.label};allAsk=false;
+    aimFlow();draw();
+  };
+  actions['board-flow-all-confirm'] = el => {
+    if(!choiceFlow || sending || !allAsk || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
+    const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
+    if(!answer || !allChosen(view.decision,CrankChoiceFlow.step(choiceFlow)))return;
+    allAsk=false;
+    send({...answer,allRemaining:true});
+  };
+  /* Cancel on the are-you-sure: back to the list of targets, nothing assigned. */
+  actions['board-flow-all-cancel'] = () => {
+    if(sending)return;
+    allAt=null;allAsk=false;flowAim=null;choiceFlow=null;draw();
+    document.querySelector('#cm-board-decision .cm-flow-option')?.focus({preventScroll:true});
+  };
+  actions['board-flow-back'] = () => {if(choiceFlow && !sending){allAt=null;allAsk=false;flowAim=null;choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
   actions['board-flow-confirm'] = el => {
     if(!choiceFlow || sending || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
     if(!answer)return;
+    if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))){allAsk=true;draw();document.querySelector('[data-action=board-flow-all-confirm]')?.focus({preventScroll:true});return;}
     if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId}:null;}
     endSwap();
     send(answer);
@@ -4427,7 +4499,7 @@ globalThis.CrankBoard = Object.seal({
   actions['board-swap-cancel'] = () => {if(manaSwap){endSwap();draw();}};
   actions['board-flow-cancel'] = () => {
     if(sending)return;
-    choiceFlow=null;picked=[];amounts=[];draftRevision=null;targetReviewing=false;if(blocking()){blockResult=null;}
+    choiceFlow=null;allAt=null;allAsk=false;picked=[];amounts=[];draftRevision=null;targetReviewing=false;if(blocking()){blockResult=null;}
     /* Your own cast or activation, stopped by the room to ask its targets or payment (`cancel.way` "back-out"): Cancel ends it there
        and then, the card back where it was and priority yours again -- no Resume (ROB-205). An action not yet sent ends here, as ever. */
     if(view.decision.kind!=='priority' && view.decision.cancel?.way==='back-out'){cancelQuestion();return;}
@@ -6030,7 +6102,7 @@ globalThis.CrankBoard = Object.seal({
     if(C.accountMenuOpen?.() || document.querySelector('#cm-user-menu:popover-open'))return;
     const popup=document.querySelector('.cm-required-popup:not(.is-paused)');
     if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){
-      if(event.key==='Escape'){event.preventDefault();actions['board-flow-cancel']();return;}
+      if(event.key==='Escape'){event.preventDefault();actions[allAsk?'board-flow-all-cancel':'board-flow-cancel']();return;}
       if(event.key==='Tab'){
         const controls=[...popup.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(el.matches('summary')||!el.closest('details:not([open])'));});
         const at=controls.indexOf(document.activeElement),next=event.shiftKey?at-1:at+1;

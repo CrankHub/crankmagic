@@ -96,6 +96,9 @@ function admits(state, player, entry, use) {
   return false;
 }
 
+/** Whether mana `source` would make, spent only as `spendOnly` says, could pay for `use` (rules/hand-taps.mjs asks before it is made). */
+export const wouldPay = (state, player, spendOnly, source, use) => admits(state, player, {...chosenFor(spendOnly, state.objects[source]), source}, use);
+
 /** Mana with a rider: in the pool, and remembered beside it (`whenSpent`, the source's mana ability's). */
 export function addRider(state, player, mana, whenSpent, source) {
   const list = (state.players[player].manaRiders ??= []);
