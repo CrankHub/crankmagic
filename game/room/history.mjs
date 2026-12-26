@@ -108,11 +108,15 @@ export function historyLines(event, names = []) {
     case "GameEventPlayerLivesChanged":
       if (f.lost) return line(`${who(f.player.playerId)} lost the game${f.lossReason ? ` (${f.lossReason})` : ""}`, by(f.player.playerId));
       return f.oldLives === f.newLives ? [] : line(`${who(f.player.playerId)}: ${f.oldLives} → ${f.newLives} life`, by(f.player.playerId));
-    case "GameEventPlayerDamaged":
-      return line(`${mention(f.source)} dealt ${f.amount} to ${who(f.target.playerId)}`, {...src(f.source), targets: [{kind: "player", id: f.target.playerId, name: who(f.target.playerId)}]});
+    /* What dealt it: a source gone before the damage was dealt (sacrificed to its own ability) by the name it had, and one the
+       engine cannot name as no card at all -- never as a face-down one, which says it is (ROB-703). */
+    case "GameEventPlayerDamaged": {
+      const from = f.source ?? f.departedSource;
+      return line(`${from ? mention(from) : "Damage"} dealt ${f.amount} to ${who(f.target.playerId)}`, {...src(from), targets: [{kind: "player", id: f.target.playerId, name: who(f.target.playerId)}]});
+    }
     case "GameEventCardDamaged": {
-      const dealer = f.source ? mention(f.source) : "Damage", hit = mention(f.card);
-      return line(`${dealer} dealt ${f.amount} to ${hit}`, {...src(f.source), ...(named(f.card) ? {targets: [{kind: "object", id: f.card.cardId ?? null, name: f.card.name}]} : {})});
+      const from = f.source ?? f.departedSource, dealer = from ? mention(from) : "Damage", hit = mention(f.card);
+      return line(`${dealer} dealt ${f.amount} to ${hit}`, {...src(from), ...(named(f.card) ? {targets: [{kind: "object", id: f.card.cardId ?? null, name: f.card.name}]} : {})});
     }
     case "GameEventAttackersDeclared": {
       const all = f.attackers || [];
