@@ -606,6 +606,22 @@ globalThis.CrankBoard = Object.seal({
   const handStarts = new Map();
   /* How many hand cards the fan shows before it pages (fitFan measures it; 7 at the least, as it always was). */
   let handFit = 7;
+  /* A BACKGROUND KEPT BEFORE THE LANDSCAPE GOES TO THE LANDSCAPE, ONCE (ROB-698; Rob, 2026-12-25, asked "Should old saved backgrounds switch to the landscape
+     automatically?": "Yes, switch them"). A room picked on this browser before the landscape was the default (ROB-682) was still read here, so that browser never
+     saw the landscape. Once per browser, a kept background that is not a landscape -- a room, or one no longer offered -- is forgotten, and 3D opens on the
+     default. The mark is kept from then on, so a room picked afterward is that person's choice and stays; a kept landscape is left as it is. The table design
+     (cm-stage-table) is its own choice, drawn only in a room, and is not touched: it is there for a room picked later. Without the stage's catalog, or a
+     browser that keeps nothing, nothing is done. */
+  const BACKGROUND_SWITCHED_KEY = "cm-stage-background-switched";
+  (() => {
+    const list = globalThis.CrankStage?.appearances?.backgrounds;
+    if (!list || stored(BACKGROUND_SWITCHED_KEY)) return;
+    const kept = stored("cm-stage-background");
+    try {
+      if (kept !== null && !list.find((x) => x.id === kept)?.land) localStorage.removeItem("cm-stage-background");
+      localStorage.setItem(BACKGROUND_SWITCHED_KEY, "1");
+    } catch {/* a browser that keeps nothing has no old choice to switch */}
+  })();
   const appearance = {background: stored("cm-stage-background") || "", table: stored("cm-stage-table") || ""};
   /* ON A LANDSCAPE YOUR SIDE STARTS AT ITS LONGEST (ROB-681; Rob, 2026-12-22: "an enjoyable, open play surface
      screenwide"). A landscape is a background with no table (CrankStage, LANDS): `landDrawn` is true where one is chosen
