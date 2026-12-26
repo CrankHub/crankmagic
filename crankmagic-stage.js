@@ -861,6 +861,9 @@
       /* A landscape is its own backdrop: no video plays, whatever room was drawn before it. */
       backdrop:drawn?{id:drawn.id,lines:null,src:null}:{id:s.backdrop??null,lines:s.environment?.dataset.lines?Number(s.environment.dataset.lines):null,src:s.video?.getAttribute('src')??null},
       land,
+      /* Where the stage has put the boards (ROB-700): the playable area asked for (null in a room), the stream's line down the screen, how far back the camera
+         stands, and each board's place on the plane and its four corners on the page. */
+      place:{area:g.land?g.land.area??null:null,streamScreen:g.land?g.land.streamScreen??null:null,dolly:g.dolly,front:{x:g.front.x,width:g.front.width,quad:g.front.quad},rear:g.rear.map(r=>({x:r.x,width:r.width,height:r.height,quad:r.quad}))},
       /* A still: its picture, whether it has arrived, the rectangle's corners as the page's geometry puts them and the matrix the picture is shown with, and the haze's two lines. */
       still:g.land?.still&&s.still?.isConnected?{id:drawn?.id??null,src:s.still.getAttribute('src'),size:[s.still.width,s.still.height],loaded:s.still.complete&&s.still.naturalWidth>0,rect:{x:g.land.still.x,y:g.land.still.y,width:g.land.still.width,height:g.land.still.height},
         quad:g.land.still.quad,shown:Array.from(new DOMMatrix(getComputedStyle(s.still).transform).toFloat64Array()),haze:{lines:g.land.haze,hidden:s.haze.hidden},grass:s.host.style.getPropertyValue('--land-grass')}:null,
