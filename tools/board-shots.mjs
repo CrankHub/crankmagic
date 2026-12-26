@@ -30,10 +30,10 @@
              the camera moves at every one of them: what a still, or a room's table, costs to move in this browser
    --frames  that many stills of a landscape's motion over --span milliseconds (4000), into <name>-frames/
    --resolution  the Graphics resolution kept on the device, 50 to 200 (percent of the screen's pixels; unset, the default)
-   --keep   key=value, as often as wanted: kept on the device before the board loads (ROB-675: a mat's kept rectangle,
-            cm-board-focus-box-v1={"l":0,"t":0,"r":0,"b":0})
+   --keep   key=value, as often as wanted: kept on the device before the board loads (ROB-697: a mat's kept rectangle,
+            cm-board-mat-rect-v1={"x":-500,"y":0,"w":1000,"h":560,"c":700})
    --press  a selector, as often as wanted: each is clicked in turn once the board is drawn, before the picture
-            (ROB-675: [data-action=board-mat-max])
+            (ROB-697, Max: [data-action=board-table-menu] then [data-action=board-max])
 
    The card pictures come from the network as they do in the app, so `pictures` can differ from run to run. Nothing here
    is a test: it asserts nothing. A machine without Playwright is an error here, not a skip. */
