@@ -2248,3 +2248,24 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 #matrix-v2 .cm-board .cm-stage-hand-label{display:inline-flex;align-items:center;gap:.4em}
 #matrix-v2 .cm-board .cm-stage-hand-label b{font-weight:700}
+
+/* THE HOLOGRAM STANDEES (ROB-369, H0; crankmagic-holo.js). One layer over the mats and under the turn box, the pop-ups and
+   the corners, seen through and never pressed: each standee is the middle of the card's art window in its own colors (Rob,
+   December 26, 2026: "B: true color, narrow"), marked as a hologram by scanlines drifting up, a faint flicker, a rim of light
+   and a foot that fades into the card. The glow on the ground under it and the smoke at a clash are the Effects layer
+   (--holo-effects, 0 to 1). Each element is painted at twice its size and drawn down by its matrix. */
+.cm-holo-layer{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}   /* after the mats (1), under the turn box (2) */
+.cm-holo,.cm-holo-glow,.cm-holo-puff{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;backface-visibility:hidden}
+.cm-holo{overflow:hidden;border-radius:6px;isolation:isolate;
+  -webkit-mask-image:linear-gradient(to top,transparent 0,rgb(0 0 0 / .55) 9%,#000 22%);mask-image:linear-gradient(to top,transparent 0,rgb(0 0 0 / .55) 9%,#000 22%);
+  box-shadow:inset 0 0 14px 2px rgb(90 211 255 / .9),0 0 10px 2px rgb(90 211 255 / .55)}
+.cm-holo img{position:absolute;max-width:none;object-fit:fill;filter:saturate(1.05) brightness(1.08);opacity:.9;animation:cm-holo-flicker 1.7s steps(1,end) infinite}
+.cm-holo.is-back{background:radial-gradient(ellipse at 50% 45%,rgb(120 170 255 / .55),rgb(40 70 150 / .35) 60%,rgb(20 30 80 / .2))}
+.cm-holo-scan{position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(to bottom,rgb(160 235 255 / .14) 0 2px,rgb(0 18 40 / .22) 2px 6px);background-size:100% 12px;animation:cm-holo-scan 2.4s linear infinite}
+.cm-holo-glow{border-radius:50%;background:radial-gradient(closest-side,rgb(120 225 255 / .85),rgb(60 180 255 / .35) 55%,transparent);mix-blend-mode:screen;filter:opacity(var(--holo-effects,.6))}
+.cm-holo-puff i{position:absolute;left:25%;top:40%;width:50%;height:50%;border-radius:50%;background:radial-gradient(closest-side,rgb(235 246 255 / .9),rgb(170 205 235 / .45) 50%,transparent);
+  opacity:0;animation:cm-holo-puff .9s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes cm-holo-scan{to{background-position:0 -12px}}
+@keyframes cm-holo-flicker{0%{opacity:.9}23%{opacity:.86}31%{opacity:.94}54%{opacity:.88}61%{opacity:.92}88%{opacity:.85}}
+@keyframes cm-holo-puff{0%{opacity:.95;transform:translate(0,0) scale(.3)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(calc(var(--s) * 1.7))}}
+.cm-holo-layer[data-reduced="on"] :is(.cm-holo img,.cm-holo-scan){animation:none}

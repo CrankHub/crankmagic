@@ -82,6 +82,17 @@
       const k=-eye[1]/ray[1],X=eye[0]+k*ray[0],Z=eye[2]+k*ray[2],Y=-Z;
       return {x:c*X+q*Y+cx,y:-q*X+c*Y+cy,world:[X,0,Z]};
     }
+    /* STANDING UP FROM THE TABLE (ROB-369, the hologram standees, crankmagic-holo.js): a page element `width` by `height`
+       plane pixels, standing on the table with the middle of its foot at plane point (x, y), `lift` above it, and turned to
+       face the camera across (a billboard about the upright). `lean` tips it back toward the camera, from upright (0) to
+       square to the view (1): seen from above, an upright plane is foreshortened to a sliver. The same pinhole as the mats,
+       so it stays on its card whatever the camera does. */
+    function stand(x,y,width,height,lift=0,lean=0) {
+      const k=Math.max(0,Math.min(1,lean)),n0=up[0]*k,n1=1-k+up[1]*k,n2=up[2]*k,nl=Math.hypot(n0,n1,n2)||1,tall=[n0/nl,n1/nl,n2/nl];
+      const b=world(x,y),tl=[b[0]-right[0]*width/2+tall[0]*height,lift+tall[1]*height,b[2]-right[2]*width/2+tall[2]*height];
+      const o=toScreen(tl),u=toScreen([tl[0]+right[0],tl[1],tl[2]+right[2]]),v=toScreen([tl[0]-tall[0],tl[1]-tall[1],tl[2]-tall[2]]);
+      return {matrix:[u[0]-o[0],u[1]-o[1],0,u[2]-o[2],v[0]-o[0],v[1]-o[1],0,v[2]-o[2],0,0,1,0,o[0],o[1],0,o[2]],depth:o[2]};
+    }
     const quad=[...project(0,0),...project(w,0),...project(w,planeHeight),...project(0,planeHeight)], [ox,oy]=quad;
     const share=land?LAND.rear:.24,stream=land?LAND.stream:0;
     const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,rearH=Math.min(Math.max(base*share,Number(rearMin)||0),Math.max(base*share,planeHeight-90-stream)),rearW=(w-margin*2-gap*(count-1))/count;
@@ -101,7 +112,7 @@
     const P=land&&land.still||null,k=P?w/P.across:0;
     const hazeAt=m=>{const H=eye[1],D=distance*m;if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
     return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,focal,screenY,pan:at,
-      camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,quad,rear,front,
+      camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,stand,lay:surface,quad,rear,front,
       ...(land?{land:{streamY,streamWidth:LAND.streamWidth,
         ...(P?{still:surface({x:P.x*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(LAND_HAZE[1]),hazeAt(LAND_HAZE[0])]}:null)}}:null)};
   }
@@ -491,10 +502,13 @@
       s.still.style.transform=`matrix3d(${m.join(',')})`;
       s.haze.hidden=!(none>0);s.haze.style.setProperty('--haze-full',`${Math.round(Math.max(-4000,Math.min(g.height,full)))}px`);s.haze.style.setProperty('--haze-none',`${Math.round(Math.max(-4000,Math.min(g.height*2,none)))}px`);
     }
-    if(s.engine&&!s.lostContext)paint(s,g);return g;
+    if(s.engine&&!s.lostContext)paint(s,g);
+    root.CrankHolo?.place(s.host,g);   /* the hologram standees ride the same camera (ROB-369) */
+    return g;
   }
   /* The flat stage (Focus): the boards laid out by flatGeometry, set by one matrix each. A board's own layout is computed at the size it is drawn (--row-w, --mat-w). */
   function placeFlat(s) {
+    root.CrankHolo?.clear();   /* standees are the 3D view's alone (ROB-369) */
     const o=s.opts, cards=1+.8*(clamp(o.cards??100,70,200)-100)/100, seatsN=(o.mats||[]).length;
     const g=flatGeometry(s.box.width,s.box.height,{zoom:o.zoom,pan:o.pan,seats:seatsN,reserve:o.reserve||0,top:o.top||0,padL:o.padL||0,capB:o.capB||0,stripMin:o.stripMin||0,inL:o.inL||0,inR:o.inR||0,labelH:o.labelH||0,box:o.box||null,solo:!!o.solo,outL:o.outL??null,outR:o.outR??null});
     s.view=g;
@@ -816,6 +830,7 @@
   }
   function unmount() {
     const s=current;current=null;if(!s)return;
+    root.CrankHolo?.clear();
     if(s.look?.raf)cancelAnimationFrame(s.look.raf);
     s.unhear?.();s.video?.pause();s.environment?.remove();if(s.visibility)document.removeEventListener('visibilitychange',s.visibility);
     if(s.landVisibility)document.removeEventListener('visibilitychange',s.landVisibility);
@@ -824,7 +839,7 @@
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,floorTilt,TILT_LIMIT,carousel,appearances,backdropLines,tableDesign,DEFAULT_TABLE,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});

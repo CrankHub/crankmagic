@@ -2175,6 +2175,7 @@ globalThis.CrankBoard = Object.seal({
         opts.top = barEl ? Math.ceil(barEl.getBoundingClientRect().bottom - at.top + 2) : opts.top;
       }
     }
+    if (!flat) Object.assign(opts, fightOpts(opts));   /* the camera into the fight (ROB-369) */
     CrankStage.mount(region, opts); stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     // A scaled seat label must leave a complete card row on its rear mat. Keep the original
     // projection unless the measured label and raster cannot fit their allocated rear surface.
@@ -4028,8 +4029,55 @@ globalThis.CrankBoard = Object.seal({
       placeCallouts();
       placePeek();
       placePlays();
+      holo(host);
     } finally {fitting = false;}
     placeHistorySize();
+  }
+  /* THE HOLOGRAM STANDEES (ROB-369, H0; crankmagic-holo.js): in the 3D view, each creature in the combat on the table stands
+     up from its card as its art in light, goes at what it attacks and dissolves where it dies. Settings › Play: Holograms
+     (on unless switched off) and Effects, the smoke and glow over them (0 to 100, 60 unless set). Phones draw no 3D view. */
+  const holoPrefs = () => {const p = (C.state.preferences || {}).play || {}, v = Number(p.effects); return {on: p.holograms !== false, effects: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60};};
+  function holo(host) {
+    const region = host.querySelector(".cm-stage-region"), p = holoPrefs();
+    globalThis.CrankHolo?.update(view, region, {on: !!region && stageEnabled() && p.on, effects: p.effects, reduced: reduced()});
+    fightCamera(host);
+  }
+  /* THE CAMERA INTO THE FIGHT (ROB-369; Rob, 2026-11-01: "a tiltable three-dimensional experience"): in the 3D view, while a
+     combat is on the table, the camera eases a little lower (FIGHT.tilt degrees), a little closer (FIGHT.zoom) and part of the
+     way (FIGHT.pan) toward the middle of the fight, from wherever the player left it; at the end of combat it eases back. It
+     never fights the player: a wheel, a drag, a held look or a Camera slider during the fight keeps the view where it is then
+     (foldFight: the offset becomes the player's own camera) and nothing eases back. Reduce motion: the camera does not move. */
+  const FIGHT = {tilt: 8, zoom: .1, pan: .3, ms: 700};
+  const fight = {k: 0, to: 0, from: 0, t0: 0, raf: 0, pan: {x: 0, y: 0}, folded: false};
+  const fightOpts = (o) => {
+    if (!(fight.k > 0)) return o;
+    const k = fight.k, p = camera.pan || {x: 0, y: 0};
+    return {...o, tilt: o.tilt + FIGHT.tilt * k, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
+  };
+  function fightCamera(host) {
+    const on = stageEnabled() && !reduced() && !!(view?.state?.combat?.attacks || []).length && view.status !== "finished";
+    if (!on) fight.folded = false;
+    const want = on && !fight.folded ? 1 : 0, mid = globalThis.CrankHolo?.center?.();
+    if (want && mid && stageGeom) fight.pan = {x: mid.x - stageGeom.width / 2, y: mid.y - stageGeom.cy};
+    if (reduced() && fight.k) {cancelAnimationFrame(fight.raf); fight.raf = 0; fight.k = 0; fight.to = 0; fitStage(host); return;}
+    if (want === fight.to) return;
+    fight.to = want; fight.from = fight.k; fight.t0 = performance.now();
+    cancelAnimationFrame(fight.raf);
+    const step = (now) => {
+      const t = Math.min(1, (now - fight.t0) / FIGHT.ms), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      fight.k = fight.from + (fight.to - fight.from) * e;
+      const h = document.getElementById("cm-board"); if (h && stageEnabled()) fitStage(h);
+      fight.raf = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    fight.raf = requestAnimationFrame(step);
+  }
+  /* The player moved the camera mid-fight: what the fight added becomes theirs, and the ease stops. */
+  function foldFight() {
+    if (!(fight.k > 0) && !fight.raf) return;
+    cancelAnimationFrame(fight.raf); fight.raf = 0;
+    const o = fightOpts({tilt: cameraTilt(), zoom: camera.zoom}), floor = globalThis.CrankStage?.floorTilt?.(backdropId()) ?? TILT_SEATED;
+    camera.tilt = Math.max(0, Math.min(TILT_MAX, TILT_MAX - o.tilt * TILT_MAX / floor)); camera.zoom = Math.max(60, Math.min(CAMERA_MAX, o.zoom)); camera.pan = o.pan || camera.pan;
+    fight.k = 0; fight.to = 0; fight.folded = !!(view?.state?.combat?.attacks || []).length;
   }
   /* The optional Coach uses the shared inspection space unless assigned to a drawer module. */
   function dock() {
@@ -5155,7 +5203,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener('pointerdown',event=>{
     if(event.button!==0||!event.target.matches?.('.cm-stage-canvas, .cm-stage-region'))return;
     const region=event.target.closest('.cm-stage-region'),host=region.closest('.cm-board');
-    const start={y:event.clientY,tilt:camera.tilt};
+    foldFight();const start={y:event.clientY,tilt:camera.tilt};
     region.setPointerCapture(event.pointerId);
     const move=next=>{
       if(next.pointerId!==event.pointerId)return;
@@ -5172,7 +5220,7 @@ globalThis.CrankBoard = Object.seal({
   });
   document.addEventListener("input", (event) => {
     const el = event.target.closest?.("[data-stage-camera]"); if (!el) return;
-    const key = el.dataset.stageCamera; camera[key] = Number(el.value);
+    foldFight(); const key = el.dataset.stageCamera; camera[key] = Number(el.value);
     el.parentElement.querySelector("output").textContent = `${el.value}${key === "tilt" ? "°" : "%"}`;
     fit();
   });
@@ -5193,6 +5241,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
   function panBy(dx, dy) {
+    foldFight();
     const r = document.querySelector("#cm-board .cm-stage-region")?.getBoundingClientRect(), w = (r?.width || 0) / 2, h = (r?.height || 0) * .44;
     camera.pan = {x: Math.max(-w, Math.min(w, camera.pan.x + dx)), y: Math.max(-h, Math.min(h + (stageGeom?.reach || 0), camera.pan.y + dy))};
   }
@@ -5205,6 +5254,7 @@ globalThis.CrankBoard = Object.seal({
     if (event.target.closest("[data-zone-scroll]") && !event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     const host = region.closest("#cm-board"), unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? region.clientHeight : 1;
+    foldFight();
     const next = Math.max(60, Math.min(CAMERA_MAX, camera.zoom * Math.exp(-(event.deltaY || event.deltaX) * unit * .0015)));
     if (next === camera.zoom) return;
     const before = CrankStage.pick(event.clientX, event.clientY);
@@ -5298,7 +5348,7 @@ globalThis.CrankBoard = Object.seal({
     const h = hold = {id: event.pointerId, card: el ? Number(el.dataset.card) : null, el, x: event.clientX, y: event.clientY, looking: false};
     /* Let go anywhere, even outside the window, and the camera still looks back. */
     try {document.documentElement.setPointerCapture(event.pointerId);} catch {/* the release still arrives inside the window */}
-    h.timer = setTimeout(() => {if (hold !== h) return; h.looking = true; peek(null); closeCardMenu(false); CrankStage.look(h.x, h.y);}, HOLD_MS);
+    h.timer = setTimeout(() => {if (hold !== h) return; h.looking = true; peek(null); closeCardMenu(false); foldFight(); CrankStage.look(h.x, h.y);}, HOLD_MS);
   });
   /* Before the look starts, the place it will look at follows the pointer; once it looks, the pointer turns the head: by
      how far, and which way, it has gone from the place held (CrankStage.steer). */
