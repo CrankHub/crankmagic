@@ -110,7 +110,7 @@ const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETR
   const newPage = browser.newPage.bind(browser), room = firstRoom();
   browser.newPage = async (options) => {
     const page = await newPage(options);
-    await page.addInitScript((id) => {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (localStorage.getItem("cm-stage-background") === null) localStorage.setItem("cm-stage-background", id);}}, room);
+    await page.addInitScript((id) => {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (localStorage.getItem("cm-stage-background") === null) localStorage.setItem("cm-stage-background", id); localStorage.setItem("cm-stage-background-switched", "1");}}, room);
     return page;
   };
 }

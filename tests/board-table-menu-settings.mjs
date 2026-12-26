@@ -31,7 +31,7 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 async function board(mode) {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
   /* ROB-682: with no background kept 3D opens on the landscape, where the Table menu offers no Table design (there is no table). This suite is about the menu's pickers, so it keeps a room first. */
-  await context.addInitScript(([m, room]) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); localStorage.setItem("cm-stage-background", room);}}, [mode, firstRoom()]);
+  await context.addInitScript(([m, room]) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true"); if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");}}, [mode, firstRoom()]);
   const page = await context.newPage();
   if (stub) await stub(page);
   const errors = [];
