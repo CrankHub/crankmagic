@@ -139,23 +139,48 @@ export function fight(attacker, blocker) {
 
 /* What a blocked trampler still deals the player: all but lethal damage to its blocker, one for deathtouch (CR 702.19c). */
 const trampleOver = (attacker, blocker) => (!has(attacker, "Trample") ? 0
-  : Math.max(0, hits(attacker) - (has(attacker, "Deathtouch") ? 1 : Math.max(0, (blocker.toughness ?? 0) - (blocker.damage ?? 0)))));
+  : Math.max(0, hits(attacker) - [blocker].flat().reduce((n, b) => n + (has(attacker, "Deathtouch") ? 1 : Math.max(0, (b.toughness ?? 0) - (b.damage ?? 0))), 0)));
 
 /* Who may block whom when the rules are not asking (a plan, or the swing back): flying needs flying or reach (CR 702.9b),
-   and menace two blockers (CR 702.111b), which this one-blocker model never gives it. */
-export const mayBlock = (blocker, attacker) => !has(attacker, "Menace")
-  && (!has(attacker, "Flying") || has(blocker, "Flying") || has(blocker, "Reach"));
+   and menace two blockers (CR 702.111b), which one alone never is. */
+const reaches = (blocker, attacker) => !has(attacker, "Flying") || has(blocker, "Flying") || has(blocker, "Reach");
+export const mayBlock = (blocker, attacker) => !has(attacker, "Menace") && reaches(blocker, attacker);
+/* And who may be one of the two on an attacker with menace (ROB-704): in a match whose seats read that much of the rules (room.mjs,
+   `pilotRules` 2), null in one from before, which never blocked such an attacker and replays so. */
+const mayPair = (blocker, attacker) => has(attacker, "Menace") && reaches(blocker, attacker);
+export const pairing = (view) => ((view?.pilotRules ?? 0) >= 2 ? mayPair : null);
+
+/** One attacker against two blockers at once: who dies, the attacker putting its damage where it kills the most. */
+export function fightTwo(attacker, pair, worth) {
+  const left = (c) => (c.toughness ?? 0) - (c.damage ?? 0), quick = (c) => has(c, "First Strike") || has(c, "Double Strike");
+  const kills = (from) => power(attacker) > 0 && !has(attacker, "Indestructible") && (from.some((b) => power(b) > 0 && has(b, "Deathtouch")) || from.reduce((n, b) => n + hits(b), 0) >= left(attacker));
+  /* First strikers that kill it before it strikes lose nothing. */
+  if (!quick(attacker) && kills(pair.filter(quick))) return {attackerDies: true, lost: []};
+  const needs = (b) => (has(attacker, "Deathtouch") ? 1 : left(b)), can = pair.filter((b) => !has(b, "Indestructible") && power(attacker) > 0);
+  const both = can.length === 2 && can.reduce((n, b) => n + needs(b), 0) <= hits(attacker);
+  const lost = both ? can : can.filter((b) => needs(b) <= hits(attacker)).sort((x, y) => worth(y) - worth(x) || x.cardId - y.cardId).slice(0, 1);
+  return {attackerDies: kills(quick(attacker) ? pair.filter((b) => quick(b) || !lost.includes(b)) : pair), lost};
+}
+/* Every two of these, no more than PAIR_MOST of them. */
+const PAIR_MOST = 12;
+const pairsOf = (list) => list.slice(0, PAIR_MOST).flatMap((x, i) => list.slice(i + 1, PAIR_MOST).map((y) => [x, y]));
 
 /**
  * HOW A SENSIBLE DEFENDER MEETS AN ATTACK, one blocker to an attacker: first the blocks that kill and survive, then the
  * trades that cost it no more than they take, then blockers that survive and stop the damage, and then, only while what
  * gets through would kill it, chump blocks -- the cheapest blocker before the biggest attacker. The worthiest attacker is
  * answered first throughout. `canBlock(blocker, attacker)` says what the rules allow; `toPlayer(attacker)` whether its
- * damage is at the player (an attack on a planeswalker is not). Returns the blocks, the damage through, and who dies.
+ * damage is at the player (an attack on a planeswalker is not). `canPair(blocker, attacker)`, where given: which may be one of two on an
+ * attacker one cannot block (menace, CR 702.111b); its block is then the two of them. When all that still leaves it dead, every
+ * blocker is put where it stops the most instead (`soak`), if that saves it. Returns the blocks, the damage through, and who dies.
  */
-export function defend({attackers, blockers, life, canBlock = mayBlock, worth, toPlayer = () => true}) {
-  const free = [...blockers], blocks = new Map();
-  const assign = (a, b) => {blocks.set(a.cardId, b); free.splice(free.indexOf(b), 1);};
+export function defend({attackers, blockers, life, canBlock = mayBlock, canPair = null, worth, toPlayer = () => true}) {
+  const free = [...blockers];
+  let blocks = new Map();
+  const assign = (a, b) => {blocks.set(a.cardId, b); for (const one of [b].flat()) free.splice(free.indexOf(one), 1);};
+  const cost = (pair) => worth(pair[0]) + worth(pair[1]);
+  /* The two it may put on this attacker, the least of its creatures first. */
+  const twos = (a) => (canPair ? pairsOf(free.filter((b) => canPair(b, a)).sort((x, y) => worth(x) - worth(y) || x.cardId - y.cardId)).sort((x, y) => cost(x) - cost(y)) : []);
   const byWorth = [...attackers].sort((x, y) => worth(y) - worth(x) || x.cardId - y.cardId);
   const cheapest = (list) => list.sort((x, y) => worth(x) - worth(y) || x.cardId - y.cardId)[0];
   for (const want of ["free", "trade", "wall"]) {
@@ -168,7 +193,14 @@ export function defend({attackers, blockers, life, canBlock = mayBlock, worth, t
         if (want === "trade") return r.attackerDies && r.blockerDies && worth(b) <= worth(a);
         return !r.blockerDies;
       })());
-      if (fits.length) assign(a, cheapest(fits));
+      if (fits.length) {assign(a, cheapest(fits)); continue;}
+      const two = twos(a).find((pair) => {
+        const r = fightTwo(a, pair, worth);
+        if (want === "free") return r.attackerDies && !r.lost.length;
+        if (want === "trade") return r.attackerDies && r.lost.reduce((n, b) => n + worth(b), 0) <= worth(a);
+        return !r.lost.length;
+      });
+      if (two) assign(a, two);
     }
   }
   const through = () => attackers.filter((a) => toPlayer(a)).reduce((n, a) => n + (blocks.has(a.cardId) ? trampleOver(a, blocks.get(a.cardId)) : hits(a)), 0);
@@ -178,12 +210,24 @@ export function defend({attackers, blockers, life, canBlock = mayBlock, worth, t
     if (through() < life) break;
     if (blocks.has(a.cardId)) continue;
     const able = free.filter((b) => canBlock(b, a));
-    if (able.length) assign(a, cheapest(able));
+    if (able.length) {assign(a, cheapest(able)); continue;}
+    const [two] = twos(a);
+    if (two) assign(a, two);
+  }
+  if (canPair && through() >= life) {
+    const wall = soak(attackers.filter((a) => toPlayer(a)), blockers, canBlock, canPair);
+    if (wall.through < life) blocks = wall.blocks;
   }
   const attackersLost = [], blockersLost = [];
   for (const a of attackers) {
     const b = blocks.get(a.cardId);
     if (!b) continue;
+    if (Array.isArray(b)) {
+      const r = fightTwo(a, b, worth);
+      if (r.attackerDies) attackersLost.push(a);
+      blockersLost.push(...r.lost);
+      continue;
+    }
     const r = fight(a, b);
     if (r.attackerDies) attackersLost.push(a);
     if (r.blockerDies) blockersLost.push(b);
@@ -195,19 +239,31 @@ export function defend({attackers, blockers, life, canBlock = mayBlock, worth, t
  * WHAT GETS THROUGH A DEFENDER THAT BLOCKS TO ABSORB: the planning model behind the reserve (reserve.mjs), where `defend` above is
  * the model of a sensible defender, one that never chumps until it must. Here every blocker is put where it cuts the most damage
  * -- a blocked attacker deals none, a trampler all but what its blocker soaks (CR 702.19), a flyer is met only by a flyer or reach --
- * one blocker to an attacker, the biggest cut first. Returns the damage through; the creatures' fates are not its business.
+ * one blocker to an attacker -- two to one with menace, where `canPair` says who may be one of them -- the biggest cut first. Returns
+ * the damage through; the creatures' fates are not its business.
  */
-export function absorb(attackers, blockers, canBlock = mayBlock) {
-  const pairs = [];
-  for (const a of attackers) for (const b of blockers) if (canBlock(b, a)) pairs.push({a, b, cut: hits(a) - trampleOver(a, b)});
-  pairs.sort((x, y) => y.cut - x.cut || x.a.cardId - y.a.cardId || x.b.cardId - y.b.cardId);
-  const usedA = new Set(), usedB = new Set();
-  let cut = 0;
-  for (const p of pairs) {
-    if (p.cut <= 0 || usedA.has(p.a.cardId) || usedB.has(p.b.cardId)) continue;
-    usedA.add(p.a.cardId); usedB.add(p.b.cardId); cut += p.cut;
+export function absorb(attackers, blockers, canBlock = mayBlock, canPair = null) {return soak(attackers, blockers, canBlock, canPair).through;}
+function soak(attackers, blockers, canBlock, canPair) {
+  const ways = [];
+  for (const a of attackers) {
+    for (const b of blockers) if (canBlock(b, a)) ways.push({a, b, n: 1, cut: hits(a) - trampleOver(a, b)});
+    if (canPair) for (const b of pairsOf(blockers.filter((x) => canPair(x, a)))) ways.push({a, b, n: 2, cut: hits(a) - trampleOver(a, b)});
   }
-  return attackers.reduce((n, a) => n + hits(a), 0) - cut;
+  const first = (w) => (w.n === 1 ? w.b : w.b[0]).cardId, total = attackers.reduce((n, a) => n + hits(a), 0);
+  /* The biggest cut first; and, where two may go on one, the biggest for each blocker spent: whichever stops more. */
+  const tried = (by) => {
+    const blocks = new Map(), used = new Set();
+    let cut = 0;
+    for (const w of [...ways].sort((x, y) => by(y) - by(x) || x.a.cardId - y.a.cardId || first(x) - first(y))) {
+      if (w.cut <= 0 || blocks.has(w.a.cardId) || [w.b].flat().some((b) => used.has(b.cardId))) continue;
+      blocks.set(w.a.cardId, w.b); for (const b of [w.b].flat()) used.add(b.cardId); cut += w.cut;
+    }
+    return {blocks, through: total - cut};
+  };
+  const most = tried((w) => w.cut);
+  if (!canPair) return most;
+  const each = tried((w) => w.cut / w.n);
+  return each.through < most.through ? each : most;
 }
 
 /* A chance in [0, 1) from the match's seed, the seat and the question: the same every time it is asked. */
@@ -469,7 +525,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const target = (a.targets ?? []).flat().find((t) => t?.kind === "player");
     if (target && target.id !== view.combat.attackingPlayerId) return 0;
     const open = attacks.filter((x) => !x.blocked && x.planeswalker === undefined).map((x) => where.get(x.attacker)).filter(Boolean).reduce((n, c) => n + hits(c), 0);
-    const guards = view.phase === "COMBAT_DECLARE_ATTACKERS" ? absorb(coming, creaturesOf(view, seat).filter((c) => !c.tapped)) : open;
+    const guards = view.phase === "COMBAT_DECLARE_ATTACKERS" ? absorb(coming, creaturesOf(view, seat).filter((c) => !c.tapped), mayBlock, pairing(view)) : open;
     const life = me(view).life;
     if (guards >= life) return W.lethal;
     if (r.reaction === "attackers") {const taken = coming.reduce((n, c) => n + worth(c), 0); return taken >= 2 * L.floor ? taken : 0;}
@@ -741,7 +797,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const self = me(view);
     const mine = new Map(creaturesOf(view, seat).map((c) => [c.cardId, c]));
     const foes = opponents(view);
-    const plans = [];
+    const plans = [], canPair = pairing(view);
     if (mine.size * foes.reduce((n, o) => n + creaturesOf(view, o.playerId).length, 0) > MOST_PAIRS) return null;
     /* What every opponent could swing back with, at the creatures it would have untapped. */
     const swingBack = (lost, blockersLostOf, going) => {
@@ -751,7 +807,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       const each = foes.map((o) => {
         const gone = new Set((blockersLostOf(o.playerId) ?? []).map((c) => c.cardId));
         const theirs = creaturesOf(view, o.playerId).filter((c) => !gone.has(c.cardId) && !staysHome(c) && power(c) > 0);
-        return defend({attackers: theirs, blockers: guards, life: self.life, worth}).through;
+        return defend({canPair, attackers: theirs, blockers: guards, life: self.life, worth}).through;
       }).sort((a, b) => b - a);
       return (each[0] ?? 0) + W.others * each.slice(1).reduce((n, x) => n + x, 0);
     };
@@ -792,11 +848,11 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       const guards = awake.filter((c) => staysHome(c) || power(c) <= 0 || has(c, "Vigilance"));
       const candidates = awake.filter((c) => canAttack.has(c.cardId) && power(c) > 0 && !staysHome(c) && !has(c, "Vigilance"));
       const sole = foes.length === 1 ? foes[0] : null;
-      const wins = sole && defend({attackers: awake.filter((c) => canAttack.has(c.cardId) && power(c) > 0), blockers: creaturesOf(view, sole.playerId).filter((c) => !c.tapped), life: sole.life, worth}).through >= sole.life;
+      const wins = sole && defend({canPair, attackers: awake.filter((c) => canAttack.has(c.cardId) && power(c) > 0), blockers: creaturesOf(view, sole.playerId).filter((c) => !c.tapped), life: sole.life, worth}).through >= sole.life;
       if (!wins) {
         const theirsOf = (id) => creaturesOf(view, id).filter((c) => !staysHome(c) && power(c) > 0);
         for (const id of reserveFor({candidates, guards, foes: foes.map((f) => ({playerId: f.playerId, life: f.life})), myLife: self.life, theirs: theirsOf,
-          blockersOf: (id2) => creaturesOf(view, id2).filter((c) => !c.tapped), threatOf: (id2) => threats.of(id2), through: absorb, worth, risk})) keepHome.add(id);
+          blockersOf: (id2) => creaturesOf(view, id2).filter((c) => !c.tapped), threatOf: (id2) => threats.of(id2), through: (at, by) => absorb(at, by, mayBlock, canPair), pairs: canPair !== null, worth, risk})) keepHome.add(id);
       }
     }
     for (const p of foes) {
@@ -806,7 +862,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       const walls = creaturesOf(view, p.playerId).filter((c) => !c.tapped);
       const score = (set) => {
         const going = set.map((r) => r.c);
-        const out = defend({attackers: going, blockers: walls, life: p.life, worth});
+        const out = defend({canPair, attackers: going, blockers: walls, life: p.life, worth});
         const lethal = going.length > 0 && out.through >= p.life;
         /* The damage, and the same damage again by the seat's threat (threat × effect): it goes where it does the most. */
         const effect = damageEffect(out.through, p.life);
@@ -859,7 +915,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         const here = set.filter((r) => r.o.defenderId === f.playerId);
         if (!here.length) continue;
         const aimed = new Map(here.filter((r) => r.o.planeswalkerId !== undefined).map((r) => [r.o.cardId, r.o.planeswalkerId]));
-        const out = defend({attackers: here.map((r) => r.c), blockers: wallsOf.get(f.playerId), life: f.life, worth, toPlayer: (c) => !aimed.has(c.cardId)});
+        const out = defend({canPair, attackers: here.map((r) => r.c), blockers: wallsOf.get(f.playerId), life: f.life, worth, toPlayer: (c) => !aimed.has(c.cardId)});
         const kill = out.through >= f.life, effect = damageEffect(out.through, f.life);
         value += W.damage * effect * soft(f.playerId) + PULL * threats.over(f.playerId) * effect + (kill ? KILL : 0)
           + W.damage * grudge * effect * pressure(f.playerId) + lean.get(f.playerId) * effect
@@ -972,7 +1028,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
         for (const r of at) {
           if (r.o.defenderId !== f.playerId || !fits([...set, ...mineAt], r)) continue;
           mineAt = [...mineAt, r];
-          if (mineAt.reduce((n, x) => n + hits(x.c), 0) >= f.life && defend({attackers: mineAt.map((x) => x.c), blockers: wallsOf.get(f.playerId), life: f.life, worth}).through >= f.life) return mineAt;
+          if (mineAt.reduce((n, x) => n + hits(x.c), 0) >= f.life && defend({canPair, attackers: mineAt.map((x) => x.c), blockers: wallsOf.get(f.playerId), life: f.life, worth}).through >= f.life) return mineAt;
         }
         return null;
       };
@@ -1029,15 +1085,20 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const blockers = [...new Set(choice.options.map((o) => o.cardId))].map((id) => onBoard.get(id)).filter(Boolean);
     if (attackers.length * blockers.length > MOST_PAIRS) return null;
     const allowed = new Map(choice.options.map((o) => [`${o.cardId}:${o.attackerId}`, o.index]));
-    /* One blocker each, so never a creature with menace, which two or more must block (CR 702.111b). */
-    const canBlock = (b, a) => !has(a, "Menace") && allowed.has(`${b.cardId}:${a.cardId}`);
+    /* One blocker each, two for a creature with menace (CR 702.111b), unless only one may block it (`capped`). */
+    const offered = (b, a) => allowed.has(`${b.cardId}:${a.cardId}`);
+    const canBlock = (b, a) => !has(a, "Menace") && offered(b, a);
+    const single = (a) => choice.capped?.by === "attackerId" && choice.capped.most?.[a.cardId] < 2;
+    const canPair = pairing(view) ? (b, a) => has(a, "Menace") && offered(b, a) && !single(a) : null;
     /* A level that misses blocks (ladder.mjs `block`) takes the damage, when it can afford to: no more than half its life. */
     if (L && L.block < 1 && !(choice.min > 0) && !(choice.requires ?? []).length && chance(seed, seat, view.turn, "block") >= L.block
       && 2 * attackers.filter((a) => atMe.has(a.cardId)).reduce((n, a) => n + hits(a), 0) <= self.life) return {indices: []};
-    const out = defend({attackers, blockers, life: self.life, canBlock, worth, toPlayer: (a) => atMe.has(a.cardId)});
-    const indices = [...out.blocks].map(([attackerId, b]) => allowed.get(`${b.cardId}:${attackerId}`));
+    const out = defend({attackers, blockers, life: self.life, canBlock, canPair, worth, toPlayer: (a) => atMe.has(a.cardId)});
+    const indices = [...out.blocks].flatMap(([attackerId, b]) => [b].flat().map((one) => allowed.get(`${one.cardId}:${attackerId}`)));
     /* Kept, in order, to what it can pay to block with (a block tax, Archangel of Tithes; CR 509.1d). */
-    const kept = keptWithin(choice, indices.slice(0, Math.max(choice.min ?? 0, Math.min(choice.max ?? indices.length, indices.length))));
+    const paid = keptWithin(choice, indices.slice(0, Math.max(choice.min ?? 0, Math.min(choice.max ?? indices.length, indices.length))));
+    /* Half of a pair it could not pay for is no block at all. */
+    const at = (i) => choice.options.find((o) => o.index === i).attackerId, kept = paid.filter((i) => !Array.isArray(out.blocks.get(at(i))) || paid.filter((j) => at(j) === at(i)).length > 1);
     /* And what the record requires ("must be blocked if able", CR 509.1c): those blocks added to its plan. */
     return {indices: Array.isArray(choice.requires) && choice.requires.length ? meetRequirements(choice, kept) : kept};
   }
@@ -1154,7 +1215,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     },
 
     /** WHAT THIS DECISION WAS, for the game's record and the calibration (behavior.mjs): read again from the same view. Pure. */
-    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend});},
+    behaviorOf(view, what) {return noticed(view, seat, what, known, {worth, fight, defend: (w) => defend({canPair: pairing(view), ...w})});},
 
     /** How close its two best plans are -- the best's score less the second's, Infinity with fewer than two -- for the
         spells it would cast (`{actions}`) or an attack (`{choice}`): where a seat that may ask a model (the LLM seat, AI-2)
