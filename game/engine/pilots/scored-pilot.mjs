@@ -37,7 +37,7 @@
 
 import {housePilot, meetRequirements, withinBudget, keptWithin} from "./house-pilot.mjs";
 import {threatTable, absurd} from "./threat.mjs";
-import {WIPE_RULES, wipePays, castsSomething} from "./deaths.mjs";
+import {WIPE_RULES, wipePays, castsSomething, HAND} from "./deaths.mjs";
 import {reads, leaving, deedWorth, dangerOf} from "./deeds.mjs";
 import {reserveFor, RISK} from "./reserve.mjs";
 import {threatsOnTable, netOf, holdFor, URGENCY} from "./urgency.mjs";
@@ -1362,7 +1362,7 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
       /* A hand that can cast nothing off its own lands is not kept (guidance 4.7), but by Easy; after two mulligans it is. */
       if (rules >= WIPE_RULES && setting !== "easy" && id.startsWith("mulligan:") && Number(id.split(":")[2] ?? 0) < 2 && (choice.options ?? []).length > 1) {
         const [keep, back] = choice.options.map((o, i) => o.index ?? i);
-        if (said.indices?.[0] === keep && !castsSomething(zone(me(view), "Hand"), known)) return {indices: [back]};
+        if (said.indices?.[0] === keep && !castsSomething(zone(me(view), "Hand"), known, {...HAND[setting], commander: zone(me(view), "Command")})) return {indices: [back]};
       }
       return said;
     },

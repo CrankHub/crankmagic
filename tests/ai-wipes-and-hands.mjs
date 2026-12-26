@@ -6,7 +6,7 @@
  * when the payout kills it or wins that player the game (Rob, December 26, 2026). And no hand is kept that can cast none of its spells.
  */
 import assert from "node:assert/strict";
-import {deathFacts, payoutTo, dyingTo, wipePays, castsSomething, WIPE_RULES} from "../game/engine/pilots/deaths.mjs";
+import {deathFacts, payoutTo, dyingTo, wipePays, castsSomething, HAND, WIPE_RULES} from "../game/engine/pilots/deaths.mjs";
 import {seatPilot, PILOT_RULES} from "../game/room/room.mjs";
 import {tableDefinition} from "../game/engine/cards/definitions.mjs";
 import {calibrationGame} from "../tools/pressure-calibration.mjs";
@@ -83,6 +83,12 @@ const board = (bodies = 3, lives = [40, 40, 40, 40]) => {
   eq(LEVELS.map((level) => keeps(level, right)), [true, true, true], "with one spell it can cast, it is kept");
   eq(keeps("hard", wrong, 2), true, "after two mulligans it is kept");
   eq(keeps("hard", wrong, 0, WIPE_RULES - 1), true, "and a match from before kept it");
+  const late = ["Forest", "Forest", "Forest", "Murder", "Counterspell", "Mortify", "Craterhoof Behemoth"];
+  eq(LEVELS.map((level) => keeps(level, late)), [true, false, false], "a play that only comes at eight mana is none by turn three");
+  const asks = (commander, more, ...names) => castsSomething(names.map((name) => ({name, types: cards(name)?.types ?? []})), cards, {...more, commander: [{name: commander}]});
+  eq([asks("Atraxa, Praetors' Voice", HAND.hard, "Forest", "Beast Within"), asks("Atraxa, Praetors' Voice", HAND.normal, "Forest", "Beast Within"), asks("Atraxa, Praetors' Voice", HAND.hard, "Forest", "Island", "Swamp", "Beast Within")], [false, true, true], "Hard wants all but one of its commander's colors; Normal only a play");
+  eq(asks("Atraxa, Praetors' Voice", HAND.hard, "Forest", "Island", "Beast Within", "Arcane Signet"), true, "a cheap mana rock counts toward them");
+  eq(asks("Ayara, First of Locthwain", HAND.normal, "Swamp", "Craterhoof Behemoth"), true, "and its commander is a play");
   const could = (...names) => castsSomething(names.map((name) => ({name, types: cards(name)?.types ?? []})), cards);
   eq([could("Evolving Wilds", "Murder"), could("Forest", "Sol Ring"), could("Forest", "Mortify"), could("Forest", "A card nobody knows", "Murder")], [true, true, false, true], "a land that fetches is any color, a colorless spell is any land's, and a card it cannot read decides nothing");
 }

@@ -77,10 +77,17 @@ export function wipePays(view, seat, use, facts, worth) {
   }
   return most;
 }
-/** Whether a hand could ever cast one of its spells off its own lands' colors: a land that fetches another is any color, as is a hybrid cost. */
-export function castsSomething(hand, facts) {
+/* What each level asks of a hand (guidance, section 5): Normal a play by turn three, Hard that and its commander's colors but for one, which
+   the draws before it can find. Easy keeps two to five lands, whatever they make. */
+export const HAND = Object.freeze({normal: Object.freeze({by: 3}), hard: Object.freeze({by: 3, missing: 1})});
+/** Whether a hand could cast one of its spells (costing up to `by`) off its own lands' colors: a land that fetches another is any color, as is
+    a hybrid cost. `missing`: how many of the commander's colors (`commander`, its cards) its lands and cheap mana may lack. */
+export function castsSomething(hand, facts, {by = Infinity, missing = Infinity, commander = []} = {}) {
   const cards = hand.map((c) => ({land: (c.types ?? []).includes("Land"), f: facts(c.name)})), lands = cards.filter((c) => c.land), spells = cards.filter((c) => !c.land);
   if (!spells.length || cards.some((c) => !c.f) || lands.some((l) => !(l.f.makes ?? []).some((m) => "WUBRG".includes(m)) && !(l.f.makes ?? []).length)) return true;
   const made = new Set(lands.flatMap((l) => l.f.makes ?? []));
-  return spells.some((s) => s.f.hybrid || (s.f.colors ?? []).every((k) => made.has(k)));
+  const leads = commander.map((c) => facts(c.name)).filter(Boolean), pays = (f) => f.hybrid || (f.colors ?? []).every((k) => made.has(k));
+  if (![...spells.map((s) => s.f), ...leads].some((f) => (f.manaValue ?? 0) <= by && pays(f))) return false;
+  const rocks = new Set([...made, ...spells.filter((s) => (s.f.manaValue ?? 0) <= 2 && pays(s.f)).flatMap((s) => s.f.makes ?? [])]);
+  return leads.every((f) => f.hybrid || (f.colors ?? []).filter((k) => !rocks.has(k)).length <= missing);
 }
