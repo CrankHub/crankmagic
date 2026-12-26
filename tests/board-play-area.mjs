@@ -15,7 +15,10 @@
         from the top of the stage. Every row of theirs, and their piles' counts, end over their name plate; where a
         window is too low for that at the smallest card (1280x720), the boards are taller by just what it takes.
      3. The action pop-up lies over the stream: the stream runs through it, and it is over no card and no name plate.
-     4. The turn box is over no board: the first of the other players' boards begins to its right.
+     4. The turn box is over no board: the first of the other players' boards begins to its right. With the Actions
+        drawer open (it carries its tab and the turn box in over the stage) the row begins to the right of all three,
+        and with the Stack drawer open it ends to the left of that drawer and its tab: every card of the others is
+        still reachable, your own board has not moved, and shut again the row is where it was.
      5. Camera has a "Playable area" slider, 70 to 130, at 100. At 130 the land beside your board's near corners, beside
         the others' far corner and under your board is a third of what it is at 100 (the foot never under its floor),
         at 115 two thirds; at 70 your board and the others' row are 70% as wide, about the middle; every board is on
@@ -95,6 +98,7 @@ const places = (page) => page.evaluate(() => {
     rears: [...document.querySelectorAll("#cm-board .cm-stage-rear")].map(box), front: box(document.querySelector("#cm-board .cm-stage-front")),
     caption: box(region.querySelector(":scope > .cm-stage-caption")), popup: box(region.querySelector(":scope > .cm-stage-actions"))};
 });
+const lastEdge = (page, y) => page.evaluate((y) => {const r = CrankStage.diagnostics().place.rear, q = r[r.length - 1].quad; return q[2] + (q[4] - q[2]) * (y - q[3]) / (q[5] - q[3]);}, y);
 const firstEdge = (page, y) => page.evaluate((y) => {const q = CrankStage.diagnostics().place.rear[0].quad; return q[0] + (q[6] - q[0]) * (y - q[1]) / (q[7] - q[1]);}, y);
 const kept = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
 const slider = (page) => page.locator('#cm-board [data-stage-area]');
@@ -194,6 +198,38 @@ try {
     const cards100 = await rearCards(page);
     ok(cards100.boards === 3 && cards100.cards > 0 && !cards100.off.length && !cards100.covered.length, `${at}: every card of the others' boards is on the screen and reachable (${JSON.stringify(cards100)})`);
 
+    /* ---- 4b. an open drawer hides no board of theirs ---- */
+    for (const [side, action, sel] of [["Actions", "board-stage-rail", ".cm-stage-rail"], ["Stack", "board-stage-side", ".cm-stage-side"]]) {
+      await page.locator(`#cm-board .cm-stage-handle[data-action="${action}"]`).click(); await settle(600);
+      const d = await page.evaluate(([action, sel]) => {
+        const R = document.querySelector("#cm-board .cm-stage-region").getBoundingClientRect(), box = (el) => {if (!el) return null; const b = el.getBoundingClientRect(); return {l: b.left - R.left, t: b.top - R.top, r: b.right - R.left, b: b.bottom - R.top, w: b.width};};
+        const tab = document.querySelector(`#cm-board .cm-stage-handle[data-action="${action}"]`);
+        return {open: tab.getAttribute("aria-expanded"), tab: box(tab), drawer: box(document.querySelector(`#cm-board > ${sel}.is-open`))};
+      }, [action, sel]);
+      ok(d.open === "true" && d.drawer && d.drawer.w > 100, `${at}: the ${side} drawer is open (${JSON.stringify(d.drawer)})`);
+      const q = await places(page), c = await rearCards(page);
+      ok(c.boards === 3 && c.cards === cards100.cards && !c.off.length && !c.covered.length, `${at}, ${side} open: every card of the others' boards is on the screen and reachable (${JSON.stringify(c)})`);
+      if (side === "Actions") {
+        const foot = Math.min(Math.max(d.tab.b, q.caption.b), q.rears[0].b), edge = await firstEdge(page, foot), reach = Math.max(d.drawer.r, d.tab.r, q.caption.r);
+        ok(edge >= reach, `${at}, Actions open: the first board begins to the right of the drawer, its tab and the turn box (${edge.toFixed(1)} against ${reach.toFixed(1)})`);
+        ok(q.rearX > p.rearX + 50, `${at}, Actions open: (the row has given way: it begins at ${q.rearX.toFixed(0)}, from ${p.rearX.toFixed(0)})`);
+      } else {
+        const foot = Math.min(d.tab.b, q.rears[2].b), edge = await lastEdge(page, foot), reach = Math.min(d.drawer.l, d.tab.l);
+        ok(edge <= reach, `${at}, Stack open: the last board ends to the left of the drawer and its tab (${edge.toFixed(1)} against ${reach.toFixed(1)})`);
+        ok(q.rowRight < p.rowRight - 50, `${at}, Stack open: (the row has given way: it ends ${q.rowRight.toFixed(0)} from the middle, from ${p.rowRight.toFixed(0)})`);
+      }
+      near(q.nearLeft, p.nearLeft, .6, `${at}, ${side} open: your own board has not moved: its near left corner`);
+      near(q.nearRight, p.nearRight, .6, `${at}, ${side} open: its near right corner`);
+      near(q.foot, p.foot, .6, `${at}, ${side} open: its near edge`);
+      near(q.top, p.top, .6, `${at}, ${side} open: and the others' far edge is where it was`);
+      await page.locator(`#cm-board .cm-stage-handle[data-action="${action}"]`).click(); await settle(600);
+    }
+    {
+      const q = await places(page);
+      near(q.rearX, p.rearX, .6, `${at}: with both drawers shut the row begins where it did`);
+      near(q.rowRight, p.rowRight, .6, `${at}: and ends where it did`);
+    }
+
     /* ---- 5. the slider ---- */
     await camera(page);
     eq(await slider(page).evaluate((el) => [el.min, el.max, el.value, el.getAttribute("aria-label"), el.closest("label").textContent.replace(/\s+/g, " ").trim()]), ["70", "130", "100", "Playable area", "Playable area 100%"], `${at}: Camera has the Playable area slider, 70 to 130, at 100%`);
@@ -205,7 +241,13 @@ try {
       eq([q.area, await kept(page)], [v, String(v)], `${at}: at ${v} the stage lays the boards for ${v}, and it is kept`);
       near(q.nearLeft, p.nearLeft * mu, 1, `${at}: at ${v} the land left of your board's near corner is ${mu === 1 / 3 ? "a third" : "two thirds"} of today's`);
       near(q.nearRight, p.nearRight * mu, 1, `${at}: at ${v} the land right of it too`);
-      near(q.farRight, p.farRight * mu, 1, `${at}: at ${v} the land beside the others' far corner too`);
+      /* ...unless the Stack drawer's tab, at the top right of the stage, is in the way first: the row stops 10 px short of it, at the tab's foot */
+      if (Math.abs(q.farRight - p.farRight * mu) <= 1) near(q.farRight, p.farRight * mu, 1, `${at}: at ${v} the land beside the others' far corner too`);
+      else {
+        const tab = await page.evaluate(() => {const R = document.querySelector("#cm-board .cm-stage-region").getBoundingClientRect(), b = document.querySelector("#cm-board .cm-stage-handle.cm-stage-right").getBoundingClientRect(); return {l: b.left - R.left, b: b.bottom - R.top};});
+        ok(q.farRight > p.farRight * mu, `${at}: at ${v} the land beside the others' far corner is more than ${mu === 1 / 3 ? "a third" : "two thirds"} of today's only because the Stack tab is there (${q.farRight.toFixed(1)} against ${(p.farRight * mu).toFixed(1)})`);
+        near(await lastEdge(page, tab.b + 6), tab.l - 10, 1, `${at}: at ${v} the row ends 10 px short of the Stack tab, at the tab's foot`);
+      }
       near(q.foot, Math.max(Math.min(p.foot, floor), p.foot * mu), 1, `${at}: at ${v} the land under your board too, never under its floor of ${floor} px`);
       near(q.top, Math.max(Math.min(p.top, 24), p.top * mu), 1, `${at}: at ${v} their far edge keeps its 24 px`);
       ok(q.nearWidth > p.nearWidth && q.rears.every((r) => r.l >= -.5 && r.t >= -.5 && r.r <= q.W + .5 && r.b <= q.H + .5) && q.front.l >= -.5 && q.front.r <= q.W + .5 && q.front.b <= q.H + .5,

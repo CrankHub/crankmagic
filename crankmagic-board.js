@@ -2162,11 +2162,17 @@ globalThis.CrankBoard = Object.seal({
     } else {host.style.removeProperty("--gut-l"); host.style.removeProperty("--gut-r");}
     if (flat) fitFan(host);   /* the tray's height first: the boards are fitted above it */
     const tray = host.querySelector(":scope > .cm-stage-hand");
-    /* The turn box's right and bottom on the stage, where it rests (the left drawer moves the box, and nothing else):
-       on a landscape the other players' boards begin clear of it (ROB-700; crankmagic-stage.js, `land.clear`). */
+    /* WHAT LIES OVER THE STAGE'S TOP CORNERS (ROB-700). On a landscape the other players' boards rise to the top of the stage, where the turn box and the two
+       drawers' tabs are: the row of their boards begins and ends clear of them (crankmagic-stage.js, `land.clear` and `land.clearRight`). They are taken where
+       they are now: an open Actions drawer carries its tab and the turn box in over the stage, an open Stack drawer its tab, and the row gives way to them, so
+       all three boards are seen whatever is open (Rob, 2026-12-25: "we should still be able to see the opponent's boards. Those don't disappear"). Your own
+       board does not move for a drawer, as before. */
     const capBox = flat || !hud() ? null : region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect();
-    const landClear = capBox?.width ? {x: Math.round(capBox.right - at0.left - drawerL + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
-    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    /* The turn box and the Actions tab are both at the left: what is cleared there is the farther right and the lower of the two. A tab's reach is from its own edge of the stage. */
+    const tabBox = (side) => {const b = flat ? null : host.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect(); return b?.width ? {x: Math.round((side === "left" ? b.right - at0.left : at0.right - b.left) + 10), y: Math.round(b.bottom - at0.top + 6)} : null;};
+    const tabL = tabBox("left"), capClear = capBox?.width ? {x: Math.round(capBox.right - at0.left + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
+    const landClear = capClear || tabL ? {x: Math.max(capClear?.x || 0, tabL?.x || 0), y: Math.max(capClear?.y || 0, tabL?.y || 0)} : null, landClearRight = tabBox("right");
+    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: table?.appearance?.background || appearance.background, table: tableDesignId(table?.appearance?.table || appearance.table),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,

@@ -144,19 +144,25 @@
     /* Under 100 the boards are narrower by `inset` a side, in the middle of the plane. */
     const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,inset=play<100?(1-play/100)*(cx-margin):0;
     const rearH=Math.min(Math.max(span*share,Number(rearMin)||0),Math.max(span*share,planeHeight-90-stream));
-    /* THE TURN BOX IS OVER NO BOARD (ROB-700). It lies at the top left of the stage, and the other players' boards now
-       rise to the top: `land.clear` is the box's right and bottom on the stage, and the row of their boards begins
-       far enough in that the resting camera draws its left edge to the right of the box's lower corner. That corner
-       is the one that counts: a board's edge leans outward toward the viewer. A box that ends above the boards'
-       far edge moves nothing; at most a quarter of the plane's width is given up. */
-    let rearX=margin+inset;
-    const K=land&&land.clear;
-    if(K&&Math.abs(q)<1e-9&&cos>1e-6){
+    /* WHAT LIES OVER THE TOP CORNERS IS OVER NO BOARD (ROB-700). The turn box and the Actions drawer's tab lie at the
+       top left of the stage (carried in over it by the drawer when it is open), the Stack drawer's tab at the top
+       right, and the other players' boards now rise to the top. `land.clear` is how far in from the stage's left they
+       reach and their bottom, `land.clearRight` the same from its right: the row of the boards begins and ends far
+       enough in that the resting camera draws its outer edges inside those lower corners. That corner is the one
+       that counts: a board's edge leans outward toward the viewer. A box that ends above the boards' far edge moves
+       nothing; at most 35% of the plane's width is given up at either side. */
+    let rearX=margin+inset,rearEnd=w-margin-inset;
+    const K=land&&land.clear,KR=land&&land.clearRight;
+    if((K||KR)&&Math.abs(q)<1e-9&&cos>1e-6){
       const depth=y=>{const u=screenY-y,den=rs*distance*cos-u*sin;return den>1e-6?distance*u/den:Infinity;};
-      const zFar=cy-rearY,zNear=cy-rearY-rearH,z=depth(Number(K.y)||0);
-      if(z<zFar){const s=rs*distance/(distance+Math.max(zNear,z)*sin);rearX=clamp(cx+((Number(K.x)||0)-cx)/s,rearX,w*.25);}
+      const zFar=cy-rearY,zNear=cy-rearY-rearH;
+      /* the plane's x that the resting camera draws at stage x, at the depth of a box's bottom (no nearer than the row's near edge) */
+      const planeX=(x,y)=>{const z=depth(Number(y)||0);return z<zFar?cx+(x-cx)*(distance+Math.max(zNear,z)*sin)/(rs*distance):null;};
+      const left=K?planeX(Number(K.x)||0,K.y):null,right=KR?planeX(w-(Number(KR.x)||0),KR.y):null;
+      if(left!==null)rearX=clamp(left,rearX,w*.35);
+      if(right!==null)rearEnd=clamp(right,w*.65,rearEnd);
     }
-    const rearW=(w-margin-inset-rearX-gap*(count-1))/count;
+    const rearW=(rearEnd-rearX-gap*(count-1))/count;
     const rear=Array.from({length:seats},(_,i)=>surface({x:rearX+i*(rearW+gap),y:rearY,width:rearW,height:rearH}));
     const frontY=rearY+rearH+22+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});
     const streamY=rearY+rearH+11+stream/2;
@@ -336,7 +342,7 @@
   /** That landscape's still where this device draws it as one, or null: the engine draws it, or it is a room. */
   const stillOf=opts=>{const b=landOf(opts);return b&&landDraw(b)==='still'?LAND_STILLS[b.land]:null;};
   /** The stage's geometry as it is drawn: its options, and its landscape's layout where it has one. */
-  const geo=(s,more)=>{const pic=stillOf(s.opts);return geometry(s.box.width,s.box.height,{...s.opts,...more,land:pic?{still:pic.plane,clear:s.opts.landClear}:landOf(s.opts)?{clear:s.opts.landClear}:false});};
+  const geo=(s,more)=>{const pic=stillOf(s.opts);return geometry(s.box.width,s.box.height,{...s.opts,...more,land:pic?{still:pic.plane,clear:s.opts.landClear,clearRight:s.opts.landClearRight}:landOf(s.opts)?{clear:s.opts.landClear,clearRight:s.opts.landClearRight}:false});};
   function resolution(){let v=null;try{v=localStorage.getItem(RES_KEY);}catch{/* no storage: the default */}return v===null||!Number.isFinite(Number(v))?resDefault():resStep(v);}
   let previewRes=null;
   const resNow=()=>previewRes??resolution();
