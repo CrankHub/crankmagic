@@ -231,7 +231,7 @@
      where the table stands: read from the horizon and the floor's span in each clip's first frame (a camera of about a 35-degree
      lens). ESTIMATES, to be corrected by eye here; the camera tilt that lies the table flat on it is 90 less this. A backdrop not
      listed (one added by tools/stage-backdrops.mjs) is taken at FLOOR_DEFAULT. */
-  const FLOOR_ELEVATION = {"studious-retreat": 16, "japanese-samurai": 13, "dwarven-king": 14, "goblin-stronghold": 21, "golden-fields": 12, "island": 16, "meadow": 14}, FLOOR_DEFAULT = 15;
+  const FLOOR_ELEVATION = {"studious-retreat": 16, "japanese-samurai": 13, "dwarven-king": 14, "goblin-stronghold": 21, "golden-fields": 12, "island": 16, "meadow": 14, "goblin-stronghold-land": 14, "island-land": 14}, FLOOR_DEFAULT = 15;
   const TILT_LIMIT = 80;
   const floorTilt = id => 90 - (FLOOR_ELEVATION[id] ?? FLOOR_DEFAULT);
   /* THE LANDSCAPES (ROB-681): backgrounds with no video and no table. `land` names what crankmagic-stage-land.js
@@ -239,12 +239,12 @@
      means the same camera on it. Kept outside the markers below, whose list tools/stage-backdrops.mjs rewrites, and
      after the rooms in the catalog: the first background is the default, and that is still a room (ROB-682 decides
      the default). */
-  const LANDS=[{id:"meadow",name:"Meadow",land:"meadow"}];
+  const LANDS=[{id:"meadow",name:"Meadow",land:"meadow"},{id:"goblin-stronghold-land",name:"Goblin Badlands",land:"goblin-stronghold"},{id:"island-land",name:"Island Beach",land:"island"}];
   /* THE STILLS (ROB-682): each landscape's picture from straight overhead, for a machine that draws without a
      graphics card. `plane` is the rectangle the picture shows, in the pixels of a plane `across` wide, with the stream
      at `streamY`; `grass` the flat green its edges fade into. Written by tools/land-still.mjs. */
   /* land-stills:begin */
-  const LAND_STILLS={meadow:{src:"assets/land/meadow-still.webp?v=1",size:[1960,1550],plane:{x:-1000,y:-1100,width:3920,height:3100,across:1920,streamY:241.2},grass:[81,124,46]}};
+  const LAND_STILLS={meadow:{src:"assets/land/meadow-still.webp?v=1",size:[1960,1550],plane:{x:-1000,y:-1100,width:3920,height:3100,across:1920,streamY:241.2},grass:[81,124,46]},island:{src:"assets/land/island-still.webp?v=1",size:[1960,1550],plane:{x:-1000,y:-1100,width:3920,height:3100,across:1920,streamY:241.2},grass:[211,190,145]},"goblin-stronghold":{src:"assets/land/goblin-stronghold-still.webp?v=1",size:[1960,1550],plane:{x:-1000,y:-1100,width:3920,height:3100,across:1920,streamY:241.2},grass:[30,22,17]}};
   /* land-stills:end */
   /* backdrops:begin */
   const BACKDROPS=[{id:"dwarven-king",name:"Dwarven King",poster:"assets/environments/dwarven-king-poster.jpg?v=ce56fc00",video:{720:"assets/environments/dwarven-king-720.webm?v=46fb486e",1080:"assets/environments/dwarven-king-1080.webm?v=f69c5735",1440:"assets/environments/dwarven-king-1440.webm?v=3a8afdcd"}},{id:"goblin-stronghold",name:"Goblin Stronghold",poster:"assets/environments/goblin-stronghold-poster.jpg?v=8bbf2db7",video:{720:"assets/environments/goblin-stronghold-720.webm?v=fae2bd14",1080:"assets/environments/goblin-stronghold-1080.webm?v=d706bdee",1440:"assets/environments/goblin-stronghold-1440.webm?v=0f0c9a66"}},{id:"golden-fields",name:"Golden Fields",poster:"assets/environments/golden-fields-poster.jpg?v=696fd3b1",video:{720:"assets/environments/golden-fields-720.webm?v=9e675296",1080:"assets/environments/golden-fields-1080.webm?v=e560ca38",1440:"assets/environments/golden-fields-1440.webm?v=a45b2556"}},{id:"island",name:"Island",poster:"assets/environments/island-poster.jpg?v=aacadaee",video:{720:"assets/environments/island-720.webm?v=55ace2f6"}},{id:"japanese-samurai",name:"Japanese Samurai",poster:"assets/environments/japanese-samurai-poster.jpg?v=fb02fadd",video:{720:"assets/environments/japanese-samurai-720.webm?v=aff25dba",1080:"assets/environments/japanese-samurai-1080.webm?v=7e2c32d4",1440:"assets/environments/japanese-samurai-1440.webm?v=0c57e8dc"}},{id:"studious-retreat",name:"Studious Retreat",poster:"assets/environments/studious-retreat-poster.jpg?v=e8810c3d",video:{720:"assets/environments/studious-retreat-720.webm?v=58ecd5e8",1080:"assets/environments/studious-retreat-1080.webm?v=0ecd0017",1440:"assets/environments/studious-retreat-1440.webm?v=ad87c4e2"}}];
@@ -364,7 +364,7 @@
   let landLibrary=null;
   /* A landscape's builder is fetched when one is first drawn: a device that keeps to rooms never loads it. */
   function loadLand() {
-    if (!landLibrary) landLibrary=script('crankmagic-stage-land.js?v=1',()=>root.CrankLand).catch(error=>{landLibrary=null;throw error;});
+    if (!landLibrary) landLibrary=script('crankmagic-stage-land.js?v=4',()=>root.CrankLand).catch(error=>{landLibrary=null;throw error;});
     return landLibrary;
   }
   /* THE BACKDROP'S RESOLUTION (Rob, 2026-10-26: "Maintain resolution in line with settings selection with 2k at max
