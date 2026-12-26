@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 791 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 793 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1186,6 +1186,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-storage` — `tests/engine-storage.mjs`
 - `engine-targets` — `tests/engine-targets.mjs`
 - `engine-trigger-targets` — `tests/engine-trigger-targets.mjs`
+- `engine-all-remaining-targets` — `tests/engine-all-remaining-targets.mjs` (All remaining: one answer aims every alike trigger still unaimed, partway too; refused where nothing is left to share; ROB-702)
 - `game-record` — `tests/game-record.mjs`
 - `gate-baseline` — `tests/gate-baseline.mjs`
 - `generators` — `tests/generators.mjs`
@@ -1302,6 +1303,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-block-none-all` — `tests/board-block-none-all.mjs` (ROB-333, kept by ROB-544: one button reads ⊘ No blocks with nothing assigned and ⛨ Send N otherwise; no attacker is settled one by one, an attacker left alone is not blocked; one press sends [] or exactly the assigned pairs; keyboard, phone layout)
 - `board-commander-hand` — `tests/board-commander-hand.mjs`
 - `board-attack-all` — `tests/board-attack-all.mjs` ("All at <player>" and None on Declare attackers: picks only, a swarm sent at one player in one press)
+- `board-all-remaining` — `tests/board-all-remaining.mjs` (All remaining on a trigger's target rows with its are-you-sure, and All mine in proliferate, against the real engine, Focus and 3D; ROB-702)
 - `board-callouts-place` — `tests/board-callouts-place.mjs` (callouts never over a question asked of you: below it, above it or out of sight, back in place once it is answered, and seen on the phone)
 - `board-ending-rematch` — `tests/board-ending-rematch.mjs`
 - `board-r3-zone-navigation` — `tests/board-r3-zone-navigation.mjs` (100 cards per seat; independent zone wheel, keyboard and blank-space drag; preserved scroll positions; no game actions)
