@@ -752,8 +752,10 @@ try {
   ok(fullGeo[0] === 0 && fullGeo[1] === 0 && fullGeo[2] === fullGeo[4] && fullGeo[3] === fullGeo[5] && fullGeo[6] === 0, `Full screen takes the whole window by itself where the browser gives no full screen (${fullGeo.slice(0, 4).join(",")} of ${fullGeo[4]}×${fullGeo[5]})`);
   ok(await maya.page.locator(".cm-stage-rear .cm-seatboard").count() === 1 && await maya.page.locator(".cm-full-mine .cm-seatboard.is-you").count() === 1, "the other seat across the top, hers across the foot");
   /* A mat's own width: one painted sharp is laid out k times larger and shrunk back by its matrix (crankmagic-stage.js, sharpness; data-sharp is k). */
-  const backRow = await maya.page.evaluate(() => {const w = (s) => {const el = document.querySelector(s); return parseFloat(getComputedStyle(el).width) / (Number(el.dataset.sharp) || 1);}; return {rear: w(".cm-stage-rear"), front: w(".cm-stage-front")};});
-  ok(Math.abs(backRow.rear - backRow.front) < 1, `the one other seat spans the whole back row, as wide as her own mat (${Math.round(backRow.rear)} of ${Math.round(backRow.front)}px), not a third of it`);
+  const backRow = await maya.page.evaluate(() => {const w = (s) => {const el = document.querySelector(s); return parseFloat(getComputedStyle(el).width) / (Number(el.dataset.sharp) || 1);}; const row = CrankStage.diagnostics().place.rear; return {rear: w(".cm-stage-rear"), front: w(".cm-stage-front"), row: row.at(-1).x + row.at(-1).width - row[0].x, slots: row.length};});
+  /* The back row was as wide as her own mat (1152 of 1236px). Since ROB-700 the other players' boards rise to the top of the stage, so the row is laid
+     clear of what lies over the top corners: here both drawers are open, and it runs between their tabs and the turn box. The one seat still has all of it. */
+  ok(backRow.slots === 1 && Math.abs(backRow.rear - backRow.row) < 1 && backRow.rear > backRow.front / 3 + 40, `the one other seat spans the whole back row (${Math.round(backRow.rear)}px, the row laid clear of the open drawers; her own mat is ${Math.round(backRow.front)}px), not a third of it`);
   ok(await maya.page.locator('[data-action=board-3d], [data-action=board-stage]').count()===0, "Full screen always uses the tabletop; there is no 3D toggle");
   await maya.page.getByRole('button',{name:'Camera',exact:false}).click();
   await maya.page.getByRole('slider',{name:'Table tilt',exact:true}).fill('90');
@@ -803,8 +805,10 @@ try {
   await maya.page.waitForFunction(() => !document.querySelector("#cm-board-callouts .cm-callout"), null, {timeout: 20000});
   await chooseView(maya.page,"full"); await fullTools(maya.page);
   await maya.page.locator(".cm-stage-rail").waitFor();
-  const pillClear = await maya.page.evaluate(() => {const controls = document.querySelector(".cm-stage-actions") || document.querySelector(".cm-stage-top"), pill = controls.getBoundingClientRect(), first = document.querySelector(".cm-full-mine .cm-seatboard-body").getBoundingClientRect(); return pill.height > 0 && first.top >= pill.bottom;});
-  ok(pillClear, "the rendered turn controls stay above her board without covering its first row");
+  const pillClear = await maya.page.evaluate(() => {const controls = document.querySelector(".cm-stage-actions") || document.querySelector(".cm-stage-top"), pill = controls.getBoundingClientRect(), cards = [...document.querySelectorAll(".cm-full-mine .cm-bcard[data-card]")].map((c) => c.getBoundingClientRect()), stream = parseFloat(document.querySelector(".cm-stage-region").style.getPropertyValue("--land-stream-y")), top = document.querySelector(".cm-stage-region").getBoundingClientRect().top;
+    /* Over the stream, between the boards (ROB-700): it stood at the top of the stage, above the first board. No card of either board is under it by more than a pixel. */
+    return pill.height > 0 && cards.length > 0 && Math.abs(pill.top + pill.height / 2 - top - stream) < 1 && !cards.some((r) => r.width && r.left < pill.right && pill.left < r.right && r.top < pill.bottom - 1 && pill.top < r.bottom - 1);});
+  ok(pillClear, "the rendered turn controls lie over the stream, between the boards, covering no card of hers nor of the other seat's");
   await maya.page.getByRole("button",{name:"Camera",exact:false}).click();
   await maya.page.getByRole("button",{name:"Next seat",exact:true}).click();
   await maya.page.getByRole("button",{name:"Camera",exact:false}).click();

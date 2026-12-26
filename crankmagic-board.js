@@ -4786,7 +4786,7 @@ globalThis.CrankBoard = Object.seal({
      row is a quiet cue to scroll; it is only reserved when a whole row fits above it. */
   function fitCardRows(host) {
     fitCardMarks(host);
-    const free=el=>{for(const k of ['height','padding-top','box-sizing'])el.style.removeProperty(k);};
+    const free=el=>{for(const k of ['height','max-height','padding-top','box-sizing'])el.style.removeProperty(k);};
     for(const field of host.querySelectorAll('.cm-board-field'))free(field);
     for(const section of host.querySelectorAll('[data-card-section]:not(.cm-board-placed)')) {
       free(section);
@@ -4813,6 +4813,24 @@ globalThis.CrankBoard = Object.seal({
         if(viewport===section){viewport.style.boxSizing='border-box';viewport.style.paddingTop=`${4+air}px`;}   /* the whole box: the air, the rows, and the peek under them */
         viewport.style.height=`${inset+air+rows*(cellHeight+gap)+peek}px`;
       }
+    }
+    /* A BATTLEFIELD THAT SCROLLS SHOWS IT (ROB-700). Its height is what the divider leaves it, so whether a row was cut at its foot -- the only sign
+       that there are rows below -- was chance: three rows could fit to the pixel, or the foot fall in the gap between two groups, and nothing said
+       the fourth was there (a board 33px taller did exactly that at 1440x900). Where a battlefield has more than it shows and no card is cut at its
+       foot, it ends a little short of the last whole row's foot, by the peek a row of lands shows of the next: that row is the cue. Measured as the
+       battlefield rests, whatever it is scrolled to, so scrolling it changes nothing. */
+    for(const field of host.querySelectorAll('.cm-board-field')){
+      const room=field.clientHeight;if(!room || field.scrollHeight<=room+1)continue;
+      const rows=[];
+      for(const card of field.querySelectorAll('[data-card-section]:not(.cm-board-placed)>[data-card]')){
+        let y=0,el=card;while(el && el!==field){y+=el.offsetTop;el=el.offsetParent;}
+        if(el===field && card.offsetHeight)rows.push([y,y+card.offsetHeight]);
+      }
+      if(!rows.length || rows.some(([top,foot])=>top<room-6 && foot>room))continue;
+      const whole=rows.filter(([,foot])=>foot<=room);if(!whole.length)continue;
+      const [top,foot]=whole.reduce((a,b)=>b[1]>a[1]?b:a),peek=Math.max(10,Math.round((foot-top)*.16));
+      if(foot-peek-top<12)continue;
+      field.style.boxSizing='border-box';field.style.maxHeight=`${field.offsetHeight-(room-(foot-peek))}px`;   /* its height is the stylesheet's (auto, the divider's share): this is the most of it */
     }
     clearOfPlaced(host);
   }

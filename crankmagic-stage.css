@@ -2211,9 +2211,11 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::after{background:none}
 .cm-dragging #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-zone-divider>.cm-board-grip::before{background:var(--v-accent)}
 /* The action pop-up lies over the stream, between the boards (ROB-700; Rob, 2026-12-26: "Move the button over the
-   river"), so the other players' boards rise to the top of the stage. A pop-up of one line is 60px tall and the stream
-   runs through its middle; a taller one grows toward your side. --land-stream-y is the board's, from the stage's geometry. */
-.cm-stage-region[data-land] .cm-stage-actions{top:calc(var(--land-stream-y,42px) - 30px)}
+   river"), so the other players' boards rise to the top of the stage. The stream runs through its middle whatever its
+   height: one line is 60px, and one with a second line (80px) grew toward your side and lay over the tops of your first
+   row of cards, where their names are. --land-stream-y is the board's, from the stage's geometry; translate, not
+   transform, which centers the pop-up across the stage and is what its rise animates. */
+.cm-stage-region[data-land] .cm-stage-actions{top:var(--land-stream-y,42px);translate:0 -50%}
 /* THE LAND AS A STILL (ROB-682): where the browser draws without a graphics card the landscape is a picture of the same
    land from straight overhead, laid on the boards' plane by one matrix (crankmagic-stage.js, picture and place) and kept
    at its own pixels. The page behind it is the picture's flat green, not the haze: the land goes on past the picture's

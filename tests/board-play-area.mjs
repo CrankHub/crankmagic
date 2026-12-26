@@ -180,7 +180,7 @@ try {
     /* ---- 3. the action pop-up over the stream ---- */
     ok(p.popup && p.popup.h > 0, `${at}: the action pop-up is shown`);
     ok(p.popup.t < p.streamScreen && p.streamScreen < p.popup.b, `${at}: the stream runs through it (${p.popup.t.toFixed(1)} to ${p.popup.b.toFixed(1)}, the stream at ${p.streamScreen.toFixed(1)})`);
-    near(p.popup.t, p.streamScreen - 30, .6, `${at}: 30 px of it above the stream's middle`);
+    near((p.popup.t + p.popup.b) / 2, p.streamScreen, .6, `${at}: through its middle`);
     const under = await page.evaluate(() => {
       const pop = document.querySelector("#cm-board .cm-stage-region > .cm-stage-actions").getBoundingClientRect(), hit = [];
       for (const el of document.querySelectorAll("#cm-board .cm-stage-rear .cm-bcard[data-card], #cm-board .cm-stage-front .cm-bcard[data-card], #cm-board .cm-stage-rear .cm-seat-header, #cm-board .cm-stage-seat-label")) {
@@ -189,6 +189,21 @@ try {
       return hit;
     });
     eq(under, [], `${at}: it is over no card and no name plate`);
+    /* A pop-up with a second line is 80 px tall ("Yield this turn" over its note). It keeps the stream through its middle, so it is over none of
+       your cards, whose names are at their tops, and at most the last few pixels of a name plate. */
+    const tall = await page.evaluate(() => {
+      const el = document.querySelector("#cm-board .cm-stage-region > .cm-stage-actions"), R = document.querySelector("#cm-board .cm-stage-region").getBoundingClientRect();
+      el.style.minHeight = "80px"; const pop = el.getBoundingClientRect(), cards = [], plates = [];
+      const over = (r) => r.width && r.height && r.left < pop.right - .5 && pop.left < r.right - .5 ? Math.min(r.bottom, pop.bottom) - Math.max(r.top, pop.top) : 0;
+      for (const c of document.querySelectorAll("#cm-board .cm-stage-front .cm-bcard[data-card], #cm-board .cm-stage-rear .cm-bcard[data-card]")) if (over(c.getBoundingClientRect()) > .5) cards.push(c.dataset.card);
+      for (const c of document.querySelectorAll("#cm-board .cm-stage-seat-label")) plates.push(Math.max(0, over(c.getBoundingClientRect())));
+      el.style.removeProperty("min-height");
+      return {h: pop.height, mid: (pop.top + pop.bottom) / 2 - R.top, cards, plates: Math.max(0, ...plates)};
+    });
+    near(tall.h, 80, .6, `${at}: (a pop-up with a second line, 80 px tall)`);
+    near(tall.mid, p.streamScreen, .6, `${at}: with a second line the stream still runs through its middle`);
+    eq(tall.cards, [], `${at}: and it is over no card, yours or theirs`);
+    ok(tall.plates <= 8, `${at}: and over no more than the last 8 px of a name plate (${tall.plates.toFixed(1)})`);
 
     /* ---- 4. the turn box over no board ---- */
     ok(p.caption && p.caption.h > 0, `${at}: the turn box is shown`);

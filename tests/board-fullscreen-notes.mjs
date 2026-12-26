@@ -114,14 +114,16 @@ try {
         const rail = document.querySelector(".cm-stage-rail.is-open"), side = document.querySelector(".cm-stage-side.is-open"), cap = document.querySelector(".cm-stage-caption")?.getBoundingClientRect();
         const seenL = rail ? rail.getBoundingClientRect().right : region.left, seenR = side ? side.getBoundingClientRect().left : region.right;
         return {inRegion: !!el.closest(".cm-stage-region"), words: [...el.querySelectorAll("button")].map((b) => b.textContent.trim()), tall: Math.min(...[...el.querySelectorAll("button")].map((b) => b.getBoundingClientRect().height)),
-          font: parseFloat(getComputedStyle(el.querySelector("button")).fontSize), center: Math.abs(r.left + r.width / 2 - (seenL + seenR) / 2), top: r.top - region.top, underDrawer: r.left < seenL - 1 || r.right > seenR + 1, overBox: !!cap && r.left < cap.right && r.right > cap.left && r.top < cap.bottom && r.bottom > cap.top,
+          font: parseFloat(getComputedStyle(el.querySelector("button")).fontSize), center: Math.abs(r.left + r.width / 2 - (seenL + seenR) / 2), top: r.top - region.top, middle: r.top + r.height / 2 - region.top, stream: parseFloat(document.querySelector(".cm-stage-region").style.getPropertyValue("--land-stream-y")) || null, underDrawer: r.left < seenL - 1 || r.right > seenR + 1, overBox: !!cap && r.left < cap.right && r.right > cap.left && r.top < cap.bottom && r.bottom > cap.top,
           strip: document.querySelectorAll(".cm-stage-top [data-action=board-pass], .cm-stage-top .cm-full-pill [data-action=board-skip]").length};
       });
       ok(bar.inRegion && bar.words.includes("Next step") && bar.words.includes("Skip to end"), `${mode}: Next step and Skip to end stand over the table (${bar.words.join(", ")})`);
       /* Reduced about 12% once (49px, 17px), and a further 15% or so at Rob's word on 2026-10-27: 42px high, the type held at the HUD's 15px floor. */
       ok(bar.tall >= 41 && bar.tall <= 43 && bar.font === 15, `${mode}: actions reduced about 15% more while retaining readable targets (${Math.round(bar.tall)}px tall, ${bar.font}px words)`);
       /* Was "centered in the window"; the drawers lie over the stage, so the pop-up is centered between them (app change of 2026-10-28), never under a drawer nor over the turn box. */
-      ok(bar.center < 4 && bar.top < 40, `${mode}: at the top of the table, centered between the drawers (${Math.round(bar.center)}px off center, ${Math.round(bar.top)}px down)`);
+      /* On a landscape (3D) the pop-up lies over the stream, between the boards (ROB-700; Rob, 2026-12-26: "Move the button over the river"); it was at the top of the table there too. */
+      if (bar.stream) ok(bar.center < 4 && Math.abs(bar.middle - bar.stream) < 1, `${mode}: over the stream, centered between the drawers (${Math.round(bar.center)}px off center, its middle ${Math.round(bar.middle)}px down, the stream ${Math.round(bar.stream)}px)`);
+      else ok(bar.center < 4 && bar.top < 40, `${mode}: at the top of the table, centered between the drawers (${Math.round(bar.center)}px off center, ${Math.round(bar.top)}px down)`);
       ok(!bar.underDrawer && !bar.overBox, `${mode}: and under no drawer, over no turn box (${JSON.stringify({underDrawer: bar.underDrawer, overBox: bar.overBox})})`);
       eq(bar.strip, 0, `${mode}: and not in the strip as well`);
     }
