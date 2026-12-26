@@ -102,14 +102,25 @@ export function dangerOf(view, seat, through) {
 /** Turns each seat has had before anyone leads; and how far ahead of the next the first must stand: this many times as much, and this much more. */
 export const LEADER = Object.freeze({turns: 4, times: 1.25, by: 8});
 /** How a seat stands, in worth: what is on its board, what that has done, and the life it has gained past where it started. */
-export function standingOf(view, player, facts) {
+export function standingOf(view, player, facts, said = null) {
   const start = view.startingLife ?? 40;
   const cards = board(view).filter((c) => c.controller === player.playerId && !isLand(c));
   const held = cards.reduce((n, c) => {
     const mv = facts(c.name)?.manaValue, links = [...LINKS].filter((l) => has(flagsNow(view, c, facts), l)).length;
+    if (said) {said.engines += 3 * links; said.deeds += Math.min(12, deedWorth(view, c) / 2);}
     return n + (isCreature(c) ? dealt(c) + Math.max(0, c.toughness ?? 0) / 2 : Number.isFinite(mv) ? Math.min(mv, 8) : 2) + 3 * links + Math.min(12, deedWorth(view, c) / 2);
   }, 0);
   return held + Math.min(40, Math.max(0, player.life - start) / 4);
+}
+/** The same read said for the record (behavior.mjs): who leads, who stands first, by how much over the next, and what the first's standing is
+    made of -- its board, its engines, what they have done, the life past its start. */
+export function leaderRead(view, facts) {
+  const all = view.players.filter((p) => p.health?.status === "active").map((p) => {
+    const of = {engines: 0, deeds: 0}, v = standingOf(view, p, facts, of), life = Math.min(40, Math.max(0, p.life - (view.startingLife ?? 40)) / 4);
+    return {id: p.playerId, v, of: {board: v - of.engines - of.deeds - life, ...of, life}};
+  }).sort((a, b) => b.v - a.v || a.id - b.id);
+  const r = (n) => Math.round(n * 10) / 10;
+  return {leader: leaderAt(view, facts), first: all[0].id, by: r(all[0].v - (all[1]?.v ?? 0)), of: Object.fromEntries(Object.entries(all[0].of).map(([k, n]) => [k, r(n)]))};
 }
 /** The seat clearly ahead of the whole table, whoever asks, or null. */
 export function leaderAt(view, facts) {

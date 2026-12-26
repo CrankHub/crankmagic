@@ -6,7 +6,7 @@
  * is never pressed is not tested, and one pressed at every turn is not tested by people.
  *
  *   node tools/pressure-calibration.mjs --backup <file> --test "<deck name>" [--opponents "A|B|C"] [--personas vera,dane,rook]
- *        [--level normal] [--test-level normal] [--ladder] [--before] [--games 40] [--from 1] [--jobs 12] [--json <out>]
+ *        [--level normal] [--test-level normal] [--ladder | --signatures] [--before] [--games 40] [--from 1] [--jobs 12] [--json <out>]
  *
  * It watches the pilots, not the board after the fact: each AI seat's pilot is the room's own (`seatPilot`), and what it is shown and what
  * it answers is counted as it goes by. The test deck's own pilot is the plain house pilot at the same level with one habit added here and
@@ -14,6 +14,8 @@
  * `--test-level` holds the test deck's own pilot at one level while the opponents' changes, as the same person plays every level.
  * `--ladder` prints the difficulty ladder (ROB-693) instead: every row of Rob's table of 2026-12-24, from each AI seat's own counts
  * (game/engine/pilots/behavior.mjs), which the room keeps for a game's record.
+ * `--signatures` prints what each persona is known by (ROB-704, guidance 6.2), a column a persona: is Vera the one who removes engines,
+ * Dane the one who goes at the leader, Rook the one who hits the open seat; and who missed land drops or never attacked.
  * `--before` plays the same games with the pilots as they were before the ladder, counted the same way.
  * Attack damage is counted as declared: the power sent, at a player or at that player's planeswalkers.
  */
@@ -96,7 +98,8 @@ export async function calibrationGame({decks, personas, level, testLevel = level
   const view = room.view("s0"), episodes = [...seen.episodes.values()];
   return {seed, status: room.status, turns: view.state.turn, winner: view.result?.winner ?? null, won: view.result?.winner === "s0" || view.result?.winner === "Test", ms: Date.now() - started, refused: room.refusals.total,
     declarations: seen.declarations, walkerRounds: seen.walkerTurns.size, episodes, engine: seen.engine.size, wipes: seen.wipes, ledAt: seen.ledAt, ledAll: seen.ledAll, leaderDeclarations: seen.leaderTurns.size, sent: seen.sent, sentAt: seen.sentAt,
-    pressure: room.pressure?.totals ?? null, events: room.pressure?.events ?? [], behavior: Object.entries(room.behavior ?? {}).filter(([id]) => id !== `s${TEST}`).map(([, t]) => t)};
+    pressure: room.pressure?.totals ?? null, events: room.pressure?.events ?? [], behavior: Object.entries(room.behavior ?? {}).filter(([id]) => id !== `s${TEST}`).map(([, t]) => t),
+    seats: Object.entries(room.behavior ?? {}).filter(([id]) => id !== `s${TEST}`).map(([id, t]) => ({persona: personas[Number(id.slice(1)) - 1], pressure: room.pressure?.totals?.[id] ?? {}, behavior: t}))};
 }
 
 const sorted = (list) => [...list].sort((a, b) => a - b);
@@ -162,6 +165,29 @@ export function ladderTable(games, level) {
   ];
 }
 
+/** What each persona did, a row a measure and a value a persona: a share of what it could have, or a mean a game. Judged by nobody. */
+export function signatureTable(games) {
+  const names = [...new Set(games.flatMap((g) => g.seats.map((s) => s.persona)))], r1 = (n) => (n === null ? null : Math.round(n * 10) / 10);
+  const rows = [], add = (key, measure, unit, of) => rows.push({key, measure, unit, values: Object.fromEntries(names.map((name) => [name, r1(of(games.flatMap((g) => g.seats.filter((s) => s.persona === name))))]))});
+  const sum = (seats, of) => seats.reduce((n, s) => n + of(s), 0), a = (key, measure, of) => add(key, measure, "", (seats) => (seats.length ? sum(seats, of) / seats.length : null));
+  const share = (key, measure, n, d) => add(key, measure, "%", (seats) => percent(sum(seats, n), sum(seats, d)));
+  const said = (kind) => (s) => s.pressure[kind] ?? 0, list = (key) => (s) => s.behavior[key] ?? [];
+  a("answers", "Removal spells and counterspells, a game", (s) => list("answers")(s).length);
+  share("best", "...with nothing better passed over", (s) => list("answers")(s).filter((x) => !x.over).length, (s) => list("answers")(s).length);
+  a("engine", "Answers at an engine, a game", said("engineRemoval"));
+  a("leader", "Attacks and answers at the leader, a game", said("leaderFocus"));
+  a("open", "Attacks at an open seat, a game", said("openBoard"));
+  a("walker", "Attacks and answers at planeswalkers, a game", (s) => said("walkerAttack")(s) + said("ultimateWatch")(s));
+  a("wipe", "Wipes when behind, a game", said("wipeBehind"));
+  share("sent", "Able attackers sent", (s) => list("swings")(s).reduce((n, x) => n + x.sent, 0), (s) => list("swings")(s).reduce((n, x) => n + x.able, 0));
+  share("home", "Games it never attacked in, of those it could have", (s) => (list("swings")(s).length && list("swings")(s).every((x) => !x.sent) ? 1 : 0), (s) => (list("swings")(s).length ? 1 : 0));
+  share("missed", "Turns a land drop was missed with a land in hand", (s) => list("lands")(s).filter((x) => !x.played && x.held).length, (s) => list("lands")(s).length);
+  share("dry", "Turns with no land to play", (s) => list("lands")(s).filter((x) => !x.played && !x.held).length, (s) => list("lands")(s).length);
+  add("unspent", "Mana unspent as its turn ends, mean", "", (seats) => {const all = seats.flatMap(list("turns")); return all.length ? all.reduce((n, x) => n + x.unspent, 0) / all.length : null;});
+  a("mulligans", "Mulligans, a game", (s) => s.behavior.opening?.mulligans ?? 0);
+  return {names, rows};
+}
+
 if (!isMainThread) {
   const {tableCards} = await import("../cloud/game-room.mjs");
   parentPort.on("message", async (seed) => {
@@ -186,7 +212,11 @@ if (!isMainThread) {
   games.sort((a, b) => a.seed - b.seed);
   const played = games.filter((g) => !g.error);
   console.log(`${test}\nagainst ${opponents.map((d, i) => `${personas[i]} (${d})`).join(", ")}, at ${level}: ${played.length} games${games.length > played.length ? `, ${games.length - played.length} threw` : ""}, ${played.reduce((n, g) => n + g.refused, 0)} AI answers refused\n`);
-  console.log("| Measure | Target | Measured | In band | Over |\n|---|---|---|---|---|");
-  for (const r of process.argv.includes("--ladder") ? ladderTable(played, level) : calibrationTable(played)) console.log(`| ${r.measure} | ${r.target} | ${r.said} | ${r.ok === null ? "-" : r.ok ? "yes" : "NO"} | ${r.of} |`);
+  if (process.argv.includes("--signatures")) {
+    const {names, rows} = signatureTable(played);
+    console.log(`| Measure | ${names.join(" | ")} |\n|---|${names.map(() => "---|").join("")}`);
+    for (const r of rows) console.log(`| ${r.measure} | ${names.map((n) => (r.values[n] === null ? "-" : `${r.values[n]}${r.unit}`)).join(" | ")} |`);
+  } else console.log("| Measure | Target | Measured | In band | Over |\n|---|---|---|---|---|");
+  if (!process.argv.includes("--signatures")) for (const r of process.argv.includes("--ladder") ? ladderTable(played, level) : calibrationTable(played)) console.log(`| ${r.measure} | ${r.target} | ${r.said} | ${r.ok === null ? "-" : r.ok ? "yes" : "NO"} | ${r.of} |`);
   if (arg("json")) writeFileSync(arg("json"), JSON.stringify(games, null, 1));
 }
