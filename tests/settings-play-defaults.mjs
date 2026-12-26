@@ -48,11 +48,12 @@ const PREFIXED = {"cm-board-zone-split:focus:1": "0.3", "cm-board-zone-split:ful
 /* Kept by the Play files but not a setting: each stays through the reset. */
 const NOT_SETTINGS = {
   "cm-stage-land-draw": "the suites' way to draw the landscape in software, never a player's choice",
+  "cm-stage-background-switched": "the mark that this browser's old room went to the landscape once (ROB-698); forgotten, a room picked after the reset would be switched at the next load",
   "crankmagic-play-seat": "your seat in the game you are at, so a reload takes you back to it",
   "crankmagic-known-": "this tab's cache of which cards a kind of table can play (sessionStorage)",
   "cm-lobby": "the lobby you are setting up: decks and seats for the next game"};
 /* Kept, and left alone: not Play. */
-const KEPT = {"cm-lobby": JSON.stringify({bracket: 4}), "crankmagic-play-seat": "s1", "cm-stage-land-draw": "engine", "cm-tabletop-canvas": "grid"};
+const KEPT = {"cm-lobby": JSON.stringify({bracket: 4}), "crankmagic-play-seat": "s1", "cm-stage-land-draw": "engine", "cm-stage-background-switched": "1", "cm-tabletop-canvas": "grid"};
 
 /* 0. Every Play key is on one side or the other. */
 {
