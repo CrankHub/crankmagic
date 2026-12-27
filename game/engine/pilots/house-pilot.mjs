@@ -458,10 +458,34 @@ export function housePilot({seat, cards = () => null, picks = false} = {}) {
         if (lethal) {
           const biggest = [...single].sort((x, y) => dealt(onBoard.get(y.attackerId)) - dealt(onBoard.get(x.attackerId)) || x.index - y.index);
           for (const o of biggest) if (!used.has(o.cardId) && !blocked.has(o.attackerId)) { picks.push(o.index); used.add(o.cardId); blocked.add(o.attackerId); }
+          /* And two on a creature with menace (`pilotRules` 2; ROB-704): with the blockers left, or, when what is through still kills it,
+             two on the biggest of them before anything else and the rest as above. */
+          if ((view.pilotRules ?? 0) >= 2) {
+            const hit = (id) => dealt(onBoard.get(id)), at = (i) => options.find((o) => o.index === i).attackerId;
+            const atMe = new Set(attacks.filter((a) => a.planeswalker === undefined).map((a) => a.attacker));
+            const through = (list) => {const met = new Set(list.map(at)); return [...atMe].filter((a) => !met.has(a)).reduce((n, a) => n + hit(a), 0);};
+            const fierce = [...new Set(options.filter((o) => !single.includes(o) && atMe.has(o.attackerId) && !(choice.capped?.most?.[o.attackerId] < 2)).map((o) => o.attackerId))].sort((x, y) => hit(y) - hit(x) || x - y);
+            const least = (o) => dealt(onBoard.get(o.cardId)) + (onBoard.get(o.cardId)?.toughness ?? 0);
+            const twos = (list) => {
+              const busy = new Set(list.map((i) => options.find((o) => o.index === i).cardId)), out = [...list];
+              for (const id of fierce) {
+                if (through(out) < self.life) break;
+                const pair = options.filter((o) => o.attackerId === id && !busy.has(o.cardId)).sort((x, y) => least(x) - least(y) || x.index - y.index).slice(0, 2);
+                if (pair.length === 2) for (const o of pair) {out.push(o.index); busy.add(o.cardId);}
+              }
+              return out;
+            };
+            const after = twos(picks), before = twos([]), busy = new Set(before.map((i) => options.find((o) => o.index === i).cardId));
+            for (const o of biggest) if (!busy.has(o.cardId) && !before.some((i) => at(i) === o.attackerId)) {before.push(o.index); busy.add(o.cardId);}
+            picks.splice(0, picks.length, ...(through(after) < self.life || through(before) >= through(after) ? after : before));
+          }
         }
         /* And what the record requires ("must be blocked if able", CR 509.1c): those blocks added to its own -- kept, in order,
            to what it can pay to block with (a block tax, Archangel of Tithes; CR 509.1d). */
-        const kept = keptWithin(choice, picks.slice(0, Math.max(min, Math.min(max, picks.length))));
+        const paid = keptWithin(choice, picks.slice(0, Math.max(min, Math.min(max, picks.length))));
+        /* Never one alone on a creature with menace: half of a pair it could not pay for is no block. */
+        const met = (i) => options.find((o) => o.index === i).attackerId, alone = (i) => !single.some((o) => o.index === i) && paid.filter((j) => met(j) === met(i)).length < 2;
+        const kept = paid.filter((i) => !alone(i));
         return {indices: Array.isArray(choice.requires) && choice.requires.length ? meetRequirements(choice, kept) : kept};
       }
       /* A trigger's targets (engine 2.4c): aimed as a cast is -- a hostile one at an opponent's things. */

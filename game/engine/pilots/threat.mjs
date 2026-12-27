@@ -30,6 +30,7 @@
 
 import {isLink} from "./roles.mjs";
 import {dealt, staysHome} from "./combat-read.mjs";
+import {reads, flagsNow, leaderAt, lifeSignals} from "./deeds.mjs";
 
 export const SIGNALS = Object.freeze(["life", "hitters", "growth", "ramp", "engine", "commander"]);
 
@@ -43,6 +44,9 @@ export const THREAT_WEIGHTS = Object.freeze({
   normal: Object.freeze({life: 0.8, hitters: 1, growth: 0.9, ramp: 1, engine: 0.6, commander: 0.2}),
   hard: Object.freeze({life: 0.6, hitters: 1, growth: 0.8, ramp: 1, engine: 1.2, commander: 1}),
 });
+
+/* What the two signals of life past its start add (deeds.mjs, lifeSignals): on top of the mean, so a table where nobody has gained reads as it did. */
+export const LIFE_WEIGHTS = Object.freeze({easy: Object.freeze({lifeUp: 1, lifeGain: 0.5}), normal: Object.freeze({lifeUp: 1, lifeGain: 1}), hard: Object.freeze({lifeUp: 1, lifeGain: 1})});
 
 /* The same keyword worth L1 gives a creature (scored-pilot.mjs WEIGHTS.keyword), as a fraction of its power: evasion and
    extra damage make a hitter faster. */
@@ -73,17 +77,20 @@ export function threatTable(view, {seat, cards = () => null, setting = "normal",
   const turns = Math.max(1, Math.ceil((view?.turn ?? 1) / Math.max(1, view?.players?.length ?? 1)));
   const myLife = Math.max(1, me?.life ?? 40);
   const hits = (c) => dealt(c) * (1 + (c.keywords ?? []).reduce((n, k) => n + (EVASION[k] ?? 0), 0));
+  /* From `pilotRules` 4 (deeds.mjs): life past its start and life gained a turn, which a share of the table's highest life cannot show, and
+     one leader for the whole table rather than each seat's own. */
+  const now = reads(view), more = now ? LIFE_WEIGHTS[setting] ?? LIFE_WEIGHTS.normal : {}, keys = [...SIGNALS, ...Object.keys(more)];
   const raw = foes.map((p) => {
     const cards = board(p).filter((c) => c.controller === p.playerId);
     const hitters = cards.filter((c) => isCreature(c) && !staysHome(c)).reduce((n, c) => n + hits(c), 0);
     const nonland = cards.filter((c) => !isLand(c)).length;
     const sources = cards.filter((c) => isLand(c) || (known(c.name)?.makes ?? []).length > 0).length;
     /* ENGINE: the compounding permanents on their board, from the role flags the room hands every pilot with a card's other facts. */
-    const links = cards.filter((c) => isLink(known(c.name)?.flags)).length;
+    const links = cards.filter((c) => isLink(flagsNow(view, c, known))).length;
     /* COMMANDER: the class of the strongest commander they have, in the command zone or on the battlefield -- public either way. */
     const commanders = [...(p?.zones?.Command?.cards ?? []), ...cards.filter((c) => c.commander)];
     const commander = commanders.reduce((m, c) => Math.max(m, known(c.name)?.commanderClass ?? 0), 0);
-    return {playerId: p.playerId, life: Math.max(0, p.life ?? 0), hitters: hitters / myLife, growth: nonland / turns, ramp: sources / turns, links, commander};
+    return {playerId: p.playerId, life: Math.max(0, p.life ?? 0), ...(now ? {extra: lifeSignals(view, p, turns)} : {}), hitters: hitters / myLife, growth: nonland / turns, ramp: sources / turns, links, commander};
   });
   const most = (key) => raw.reduce((m, r) => Math.max(m, r[key]), 0);
   const topLife = most("life"), topGrowth = most("growth"), topRamp = most("ramp");
@@ -95,9 +102,10 @@ export function threatTable(view, {seat, cards = () => null, setting = "normal",
       ramp: topRamp > 0 ? clamp(r.ramp / topRamp) : 0,
       engine: looks && r.links >= rule.least ? clamp(r.links / rule.over) : 0,
       commander: looks ? clamp(r.commander) : 0,
+      ...r.extra,
     };
-    const total = SIGNALS.reduce((n, k) => n + (w[k] ?? 0), 0);
-    const score = total > 0 ? SIGNALS.reduce((n, k) => n + (w[k] ?? 0) * signals[k], 0) / total : 0;
+    const total = SIGNALS.reduce((n, k) => n + (w[k] ?? 0), 0), weigh = (k) => more[k] ?? w[k] ?? 0;
+    const score = total > 0 ? keys.reduce((n, k) => n + weigh(k) * signals[k], 0) / total : 0;
     return {playerId: r.playerId, signals, score, life: r.life};
   });
   /* Easy keeps a rank: the top row is 1, the rest 0; a tie goes to the lowest life, then the earlier seat. */
@@ -110,7 +118,7 @@ export function threatTable(view, {seat, cards = () => null, setting = "normal",
   /* The table's mean: a pilot weighs a seat's score against it, so the table says WHERE to go, never WHETHER to attack
      at all -- with one opponent every seat is the mean, and the threat term is nothing. */
   const mean = rows.length ? rows.reduce((n, r) => n + r.score, 0) / rows.length : 0;
-  return {rows: rows.map(({playerId, signals, score}) => ({playerId, signals, score})), top, mean, of: (playerId) => byId.get(playerId) ?? 0,
+  return {rows: rows.map(({playerId, signals, score}) => ({playerId, signals, score})), top, mean, ...(now ? {leader: leaderAt(view, known)} : {}), of: (playerId) => byId.get(playerId) ?? 0,
     over: (playerId) => (byId.has(playerId) ? byId.get(playerId) - mean : 0)};
 }
 

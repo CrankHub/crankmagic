@@ -40,9 +40,10 @@ const sigmoid = (x) => 1 / (1 + Math.exp(-x));
  *          theirs: (playerId: number) => object[], blockersOf: (playerId: number) => object[], threatOf: (playerId: number) => number,
  *          through: (attackers: object[], blockers: object[]) => number, worth: (card: object) => number, risk: number}} args
  *   `candidates`: my creatures that could attack and would stop blocking if they did; `guards`: mine that block either way
- *   (defenders, power 0, vigilance). Returns the card ids to hold home.
+ *   (defenders, power 0, vigilance). `pairs`: two together are tried where no one alone helps, since an attacker with menace is
+ *   blocked by two (CR 702.111b; ROB-704). Returns the card ids to hold home.
  */
-export function reserveFor({candidates, guards, foes, myLife, theirs, blockersOf, threatOf, through, worth, risk}) {
+export function reserveFor({candidates, guards, foes, myLife, theirs, blockersOf, threatOf, through, worth, risk, pairs = false}) {
   if (!candidates.length || !foes.length || candidates.length > MOST_CANDIDATES || foes.some((o) => theirs(o.playerId).length > MOST_THEIRS)) return [];
   const life = Math.max(1, myLife);
   /* P(o): the chance o comes at me, from what each could do to me against what each could do to the table's top threat. */
@@ -75,7 +76,15 @@ export function reserveFor({candidates, guards, foes, myLife, theirs, blockersOf
       if (better) best = {c, s};
     }
     /* Nothing cuts the expected damage or lifts a lethal: holding more home is no help, and the rest may as well attack. */
-    if (best.s.expected >= now.expected - 1e-9 && !(now.lethal && !best.s.lethal)) break;
+    const helps = (s) => s.expected < now.expected - 1e-9 || (now.lethal && !s.lethal);
+    if (!helps(best.s)) {
+      const two = !pairs ? null : pool.flatMap((x, i) => pool.slice(i + 1).map((y) => ({both: [x, y], s: state([...held, x, y])}))).filter((t) => helps(t.s))
+        .sort((x, y) => x.s.expected - y.s.expected || worth(x.both[0]) + worth(x.both[1]) - worth(y.both[0]) - worth(y.both[1]))[0];
+      if (!two) break;
+      for (const c of two.both) {held.push(c); pool.splice(pool.indexOf(c), 1);}
+      now = two.s;
+      continue;
+    }
     held.push(best.c);
     pool.splice(pool.indexOf(best.c), 1);
     now = best.s;
