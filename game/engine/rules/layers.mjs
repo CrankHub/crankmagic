@@ -254,6 +254,9 @@ function applyEffect(current, effect) {
   }
   /* "Enchanted permanent is a colorless Forest land" (Song of the Dryads): its subtypes set, every other one lost (CR 205.1b). */
   if (change.setSubtypes) { current.subtypes = [...change.setSubtypes]; current.everyCreatureType = false; }
+  /* And a basic land type set (withLandTypes; CR 305.7): the abilities its rules text gave it go with its old types, here in
+     layer 4 -- never one another effect gives it, nor a keyword counter's, which come in layer 6. */
+  if (change.landTypeSet === true) { current.keywords = [...new Set((current.counterKeywords ?? []).map(([word]) => word))]; current.lostAbilities = true; }
   /* "Becomes a green Elk creature" (Oko, Thief of Crowns), "is a Turtle" (Retro-Mutation): its creature types set, and only
      those -- each other subtype kept, an Elked Food still a Food (CR 205.1a: a set subtype replaces those of its own set);
      a changeling's every creature type among those replaced. */
@@ -457,7 +460,35 @@ function gatherEffects(state) {
   for (const effect of state.effects ?? []) {
     found.push({...effect, sourceController: effect.sourceController ?? null});
   }
-  return found;
+  return state.landTypeLoss === true ? withLandTypes(state, found) : found;
+}
+
+/* A LAND'S TYPE SET TO A BASIC ONE (CR 305.7; ROB-192): "enchanted permanent is a colorless Forest land" (Song of the Dryads)
+   takes away the abilities its rules text gave it and gives the type's mana ability, both as part of the type change, in
+   layer 4 -- not in layer 6, as "loses all abilities" does (CR 613.1f). So:
+     - an ability another effect gives it, older or newer, it keeps (Chromatic Lantern's on an Island; hexproof from Heroic
+       Intervention; an indestructible counter);
+     - its own static abilities that begin in layer 4 have no effect either: whether they exist depends on this one (CR
+       613.8a), so a Dryad of the Ilysian Grove or an Urborg under it changes no land;
+     - an effect that does say "loses all abilities" (Oko's +1) takes the mana ability too, whichever is newer.
+   A definition also writes the loss and the mana ability as a layer-6 part of the same words (partOf), which is what a match
+   launched before `landTypeLoss` (state/index.mjs) reads, and replays with; here that part is left out for the layer-4 one. */
+const setsLandType = (effect) => effect.layer === 4 && (effect.apply?.setSubtypes ?? []).some((type) => BASIC_LAND_MANA[type]);
+function withLandTypes(state, found) {
+  const setters = found.filter(setsLandType);
+  if (!setters.length) return found;
+  const parts = new Set(setters.map((effect) => effect.partOf));
+  /* Whose own abilities are gone: a permanent such an effect reaches, unless that effect's own source has lost it the same way.
+     `asking`, the permanents already being asked about: two that enchant each other are not asked forever. */
+  const lost = (id, asking = []) => !asking.includes(id) && setters.some((effect) => affects(state, effect, printed(state, id), effect.sourceController)
+    && (effect.partOf === undefined || !lost(effect.sourceId, [...asking, id])));
+  /* One that began in an earlier layer ("you control enchanted creature, and it's a ...") goes on applying (CR 613.6). */
+  const begun = new Set(found.filter((effect) => effect.layer < 4).map((effect) => effect.partOf));
+  const known = new Map();
+  const gone = (id) => { if (!known.has(id)) known.set(id, lost(id)); return known.get(id); };
+  return found.filter((effect) => effect.partOf === undefined || !((effect.layer >= 4 && !begun.has(effect.partOf) && gone(effect.sourceId))
+    || (effect.layer === 6 && effect.apply?.removeAllAbilities === true && parts.has(effect.partOf))))
+    .map((effect) => (setsLandType(effect) ? {...effect, apply: {...effect.apply, landTypeSet: true}} : effect));
 }
 
 /* A COUNTED CHANGE (script/amount.mjs): "power and toughness each equal to the number of cards in your hand" (CR 604.3,
@@ -520,7 +551,7 @@ const trial = (c) => ({...c, types: [...c.types], subtypes: [...c.subtypes], col
    answer is the same either way; `pruneCheck` makes the trial anyway and throws if the two disagree (the suites). */
 const READS = {types: ["types"], subtypes: ["types", "subtypes"], controller: ["controller"], colors: ["colors"], colorless: ["colors"], keywords: ["keywords"]};
 const WRITES = {controller: "controller", addTypes: "types", setTypes: "types", removeTypes: "types", addSubtypes: "subtypes", setSubtypes: "subtypes", setCreatureTypes: "subtypes",
-  allCreatureTypes: "subtypes", removeLandTypes: "subtypes", setColors: "colors", removeAllAbilities: "abilities", addAbilities: "abilities", addKeywords: "abilities", setPower: "pt",
+  allCreatureTypes: "subtypes", removeLandTypes: "subtypes", setColors: "colors", removeAllAbilities: "abilities", landTypeSet: "abilities", addAbilities: "abilities", addKeywords: "abilities", setPower: "pt",
   setToughness: "pt", power: "pt", toughness: "pt", switchPT: "pt"};
 /* Operations on one field that give the same result in either order (canonical sorts types and keywords). */
 const COMMUTING = {types: ["addTypes"], abilities: ["addKeywords"], pt: ["power", "toughness"], subtypes: ["allCreatureTypes"]};
@@ -762,7 +793,8 @@ function lostEffect(state, effect, begun, losers) {
 function intrinsicMana(state, id, current) {
   /* An object with the land card type and a basic land type has it (CR 305.6): a nonland given one has none. */
   if (!current.types.includes("Land")) return;
-  const own = state.objects[id].subtypes ?? [];
+  /* A type it prints whose ability went with its rules text (CR 305.7) is given its own again, by the type set. */
+  const own = current.lostAbilities ? [] : state.objects[id].subtypes ?? [];
   for (const type of current.subtypes) {
     const color = BASIC_LAND_MANA[type];
     if (!color || own.includes(type)) continue;
@@ -794,7 +826,7 @@ function derive(state, id, counts = true, through = 7) {
   const applied = (effect) => {
     if (effect.partOf !== undefined) begun.add(effect.partOf);
     if (effect.apply?.removeAllAbilities) removedBy.push(effect.partOf);
-    if (effect.apply?.removeAllAbilities) takers.push(effect.sourceName ?? state.objects[effect.sourceId]?.card ?? null);
+    if (effect.apply?.removeAllAbilities || effect.apply?.landTypeSet) takers.push(effect.sourceName ?? state.objects[effect.sourceId]?.card ?? null);
     if (effect.apply?.setCreatureTypes) typesSet.push(effect.apply.setCreatureTypes);
     return applyEffect(current, effect.apply?.manaValueX === true ? withManaValueX(state, id, effect) : effect);
   };
@@ -930,6 +962,20 @@ export function abilitiesOf(state, id) {
   if (object.zone === "hand") return [...(object.abilities ?? []), ...ninjutsuGiven(state, id)];
   if (object.zone !== "battlefield" || !abilitiesChange(state)) return object.abilities ?? [];
   return heldAbilities(object, characteristicsOf(state, id));
+}
+
+/**
+ * A SAGA'S CHAPTER ABILITIES AS IT NOW IS (ROB-192; CR 715.3c, 715.4, numbered 714 before November 2026): what a lore counter is
+ * put on it for, and what its sacrifice waits on. None for a permanent that is no Saga now, or has lost them -- The Eldest
+ * Reborn under Song of the Dryads, an Urza's Saga Ultima took the abilities of -- so it gets no counter and is not sacrificed.
+ * No effect gives a permanent a chapter, so one that prints none is not derived. A match launched before `landTypeLoss` reads
+ * the printed ones, as it did.
+ */
+export function chaptersOf(state, id) {
+  const chapters = (abilities) => (abilities ?? []).filter((a) => a.kind === "triggered" && Number.isInteger(a.trigger?.chapter));
+  const own = chapters(state.objects[id].abilities);
+  if (state.landTypeLoss !== true || !own.length) return own;
+  return subtypesOf(state, id).includes("Saga") ? chapters(abilitiesOf(state, id)) : [];
 }
 
 /* NINJUTSU (CR 702.49a): "{cost}, Return an unblocked attacking creature you control to its owner's hand: Put this card onto
