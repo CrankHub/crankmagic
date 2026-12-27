@@ -33,7 +33,6 @@ import {replayTape} from "../../game/room/replay.mjs";
 import {tableCards} from "../../cloud/game-room.mjs";
 import {NO_PERSON_REASON} from "../../game/room/room.mjs";
 import {createGame, openNewGame} from "./new-game.mjs";
-import {firstRoom} from "./browser-runner.mjs";
 
 const require = createRequire(import.meta.url);
 const playwright = require(process.env.UAT_PLAYWRIGHT || "playwright");
@@ -142,9 +141,6 @@ const API_EVERY = 2500;
 
 try {
   const context = await browser.newContext({viewport: {width: 1400, height: 900}, acceptDownloads: true});
-  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. The opening-hands check below is about the table's parts, so this
-     person keeps a room first, as one who chose it has (once: what the walk keeps afterward stands). */
-  await context.addInitScript((room) => {try {if (!sessionStorage.getItem("cm-room-kept")) {sessionStorage.setItem("cm-room-kept", "1"); if (!localStorage.getItem("cm-stage-background")) localStorage.setItem("cm-stage-background", room); localStorage.setItem("cm-stage-background-switched", "1");}} catch {/* a document with no storage of its own (the sign-in's blank page) keeps nothing */}}, firstRoom());
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   const {stubNetwork} = await import("./scryfall-stub.mjs"); await stubNetwork(page, []);
@@ -223,7 +219,7 @@ try {
   await page.locator('[data-action=board-view][data-view=full]').click();
   await page.locator('[data-engine=babylon][data-renderer=webgl]').waitFor({timeout: 30000});
   const scene = await page.evaluate(() => CrankStage.diagnostics());
-  ok(scene.renderer === "babylon" && ["top", "side", "leg"].every((part) => scene.parts.includes(part)), "Full screen mounts the Babylon table during opening hands, before turn one");
+  ok(scene.renderer === "babylon" && scene.backdrop.id === "meadow", "Full screen mounts the Babylon stage on the landscape during opening hands, before turn one");
   await page.locator("[data-action=board-camera]").click();
   await page.locator('[data-action=board-view][data-view=focus]').click();
   const whale = await page.evaluate(async () => {

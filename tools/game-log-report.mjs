@@ -167,6 +167,18 @@ export function readGame(game, facts) {
       if (from === "Battlefield" && Number.isInteger(pFrom) && pFrom < n) {take(field[pFrom], name); if (Number.isInteger(owner) && owner < n) card(owner, name).diedOrLeft += 1;}
       continue;
     }
+    /* A land taken back (room.mjs, `takeBackLand`): the play never was. */
+    if (e.k === "GameEventLandTakenBack") {
+      const name = f.land && f.land.name, p = f.player && f.player.playerId;
+      const at = plays.findLastIndex((x) => x.kind === "land" && x.card === name && x.turn === e.t && Number.isInteger(p) && x.seat === seatInfo[p]?.seatId);
+      if (at < 0) continue;
+      const [play] = plays.splice(at, 1);
+      const c = card(p, name); c.played -= 1; c.playedRounds.pop(); c.enteredRound.pop();
+      take(field[p], name); enterHand(p, name); c.seen -= 1;
+      const waited = seenAt.get(`${p}|${name}`); waited.push(waited.pop() - (play.roundsInHand ?? 0));
+      if (row && row.player === p) row.played.splice(row.played.findLastIndex((x) => x.kind === "land" && x.card === name), 1);
+      continue;
+    }
     if (e.k === "GameEventLandPlayed" || (e.k === "GameEventSpellAbilityCast" && f.sa && f.sa.isSpell)) {
       const land = e.k === "GameEventLandPlayed", name = land ? f.land && f.land.name : f.card && f.card.name;
       const p = land ? f.player && f.player.playerId : f.si && f.si.actor ? f.si.actor.playerId : f.card && f.card.controller;

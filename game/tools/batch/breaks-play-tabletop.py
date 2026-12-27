@@ -37,6 +37,6 @@ BREAKS = [
      'if (el) keep(el.dataset.stageCamera === "tilt"',
      'if (el) String(el.dataset.stageCamera === "tilt"'),
     ('the kept Camera not read back', 'crankmagic-board.js',
-     'const camera = {cards: Math.max(70, Math.min(CAMERA_MAX, Number(stored("cm-stage-card-size-v2")) || 100)), tilt: tiltStored(), zoom: Math.max(60, Math.min(CAMERA_MAX, Number(stored("cm-board-zoom-v2")) || 100))};',
+     'const camera = {cards: Math.max(70, Math.min(CAMERA_MAX, Number(stored("cm-stage-card-size-v2")) || 100)), tilt: tiltStored(), zoom: Math.max(10, Math.min(CAMERA_MAX, Number(stored("cm-board-zoom-v2")) || 100))};',
      'const camera = {cards: 100, tilt: TILT_DEFAULT, zoom: 100};'),
 ]

@@ -8,6 +8,8 @@
  *   Same      every seat is shown the same history; it survives the room being put away and woken.
  *   Room      conceding and End game are lines too. (addToHistory trims to its newest 300 when asked to; the room asks for none: it keeps
  *             the whole game, tests/room-history-full.mjs.)
+ *   Gone      damage from a card that is gone by then (Oni-Cult Anvil sacrificed to its own ability; ROB-703) names that card, never
+ *             "a face-down card": played with real cards. A face-down source is still never named.
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -17,6 +19,9 @@ import {createRng} from "../game/engine/rng.mjs";
 import {randomLegalPilot} from "../game/engine/pilots/random-legal.mjs";
 import {startRoom, openRoom, basicCards, HISTORY_VIEW} from "../game/room/room.mjs";
 import {historyLines, addToHistory, HISTORY_LIMIT} from "../game/room/history.mjs";
+import {tableEvent} from "../game/room/events.mjs";
+import {runScenario} from "../game/engine/cards/scenario.mjs";
+import {loadCardIndex} from "../game/tools/engine-cards.mjs";
 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
@@ -48,6 +53,8 @@ eq(say(ev("GameEventPlayerLivesChanged", {player: {playerId: 1}, oldLives: 40, n
 eq(say(ev("GameEventPlayerLivesChanged", {player: {playerId: 1}, oldLives: 0, newLives: 0, lost: true, lossReason: "conceded"})), ["Maya lost the game (conceded)"], "a loss, and why");
 eq(say(ev("GameEventPlayerDamaged", {source: card("Bear"), target: {playerId: 1}, amount: 2})), ["Bear dealt 2 to Maya"], "damage to a player");
 eq(say(ev("GameEventCardDamaged", {source: card("Bear"), card: card("Elf", 1), amount: 2})), ["Bear dealt 2 to Elf"], "damage to a creature");
+eq(say(ev("GameEventPlayerDamaged", {source: null, target: {playerId: 1}, amount: 2})), ["Damage dealt 2 to Maya"], "a source nobody can name is not said to be a face-down card");
+eq(say(ev("GameEventPlayerDamaged", {source: card(null, 0, {faceDown: true}), target: {playerId: 1}, amount: 2})), ["a face-down card dealt 2 to Maya"], "a source that is face down still is");
 eq(say(ev("GameEventAttackersDeclared", {player: {playerId: 0}, attackers: [{card: card("Bear")}, {card: card("Wolf")}]})), ["Rob attacked with Bear, Wolf"], "attackers");
 eq(say(ev("GameEventBlockersDeclared", {player: {playerId: 1}, blockers: [{card: card("Elf", 1), blocking: card("Bear")}]})), ["Maya: Elf blocked Bear"], "blockers");
 eq(say(ev("GameEventGameOutcome", {winner: 1, reason: "last player standing"})), ["Maya won"], "the outcome");
@@ -156,6 +163,52 @@ ok(linesRead > 10000, `no seat's history named a card only a hidden zone held: $
   const room = await startRoom({storage, matchId: "hist-time", cards, pod: POD, seed: "h-time"});
   await room.leave("rob", "timed-out");
   ok(room.view("maya").history.some((l) => l.text === "Rob ran out of time · not finished"), "running out of time is a line, as not finished");
+}
+
+/* 4. DAMAGE FROM A CARD THAT IS GONE (ROB-703; CR 113.7a, 608.2h), played through the rules: the line names it as it was, the table's
+   event says the same, and the engine's `source` stays null, so nothing triggers on a card that is not there. */
+{
+  const index = loadCardIndex();
+  const free = (name, effects, targets = []) => ({types: ["Instant"], manaCost: "{0}", colors: [], spell: {id: "s0", text: name, targets, effects}});
+  const creature = {what: "permanent", types: ["Creature"]};
+  const FIX = {
+    Bear: {types: ["Creature"], subtypes: ["Bear"], manaCost: "{0}", colors: ["G"], power: 2, toughness: 2},
+    Zap: free("Destroy target creature.", [{effect: "destroy", targets: {target: 0}}], [creature]),
+    Wipe: free("Wipe deals 9 damage to each creature.", [{effect: "damageAll", amount: 9}]),
+    Pinger: {types: ["Creature"], subtypes: ["Wizard"], manaCost: "{0}", colors: ["R"], power: 1, toughness: 1,
+      abilities: [{id: "a0", kind: "activated", text: "{T}: Pinger deals 1 damage to each opponent.", cost: [{atom: "{T}"}], targets: [], effects: [{effect: "dealDamage", amount: 1, who: "opponent"}]}]},
+    Spiteful: {types: ["Creature"], subtypes: ["Horror"], manaCost: "{0}", colors: ["R"], power: 1, toughness: 1,
+      abilities: [{id: "a0", kind: "triggered", text: "Whenever Spiteful is dealt damage, it deals 1 damage to each opponent.", trigger: {on: "GameEventCardDamaged", to: "self"}, targets: [], effects: [{effect: "dealDamage", amount: 1, who: "opponent"}]}]},
+  };
+  const board = (...cards) => ({seat: 0, zone: "battlefield", cards}), hand = (...cards) => ({seat: 0, zone: "hand", cards});
+  const dealt = (setup, steps) => {
+    const {events} = runScenario({name: "gone", setup, steps}, index.definition, FIX);
+    return events.filter((e) => /^GameEvent(Player|Card)Damaged$/.test(e.kind));
+  };
+  const names = (list) => list.map((e) => [say(e)[0], e.data.fields.source?.name ?? null, tableEvent(e, "event:1").source?.name ?? null]);
+  const target = (name) => [{card: name}];
+
+  const anvil = dealt([board("Oni-Cult Anvil")], [{activate: "Oni-Cult Anvil", sacrifice: "Oni-Cult Anvil"}, {resolve: true}, {resolve: true}]);
+  eq(names(anvil), [["Oni-Cult Anvil dealt 1 to Maya", null, "Oni-Cult Anvil"]], "sacrificed to its own ability, Oni-Cult Anvil is named");
+  const [line] = historyLines(anvil[0], NAMES);
+  eq([line.source.name, line.cards.map((c) => c.name)], ["Oni-Cult Anvil", ["Oni-Cult Anvil"]], "and is the line's source and one of its cards, to hover");
+
+  const inResponse = [{activate: "Pinger"}, {cast: "Zap", targets: target("Pinger")}, {resolve: true}, {resolve: true}];
+  eq(names(dealt([board("Pinger"), hand("Zap")], inResponse)), [["Pinger dealt 1 to Maya", null, "Pinger"]], "destroyed with its ability on the stack, its source is named");
+
+  const dies = (choice) => dealt([board("Shady Informant"), hand("Zap"), {seat: 1, zone: "battlefield", cards: ["Bear"]}],
+    [{cast: "Zap", targets: target("Shady Informant")}, {resolve: true}, {choose: [choice]}, {resolve: true}]);
+  eq(names(dies("Maya")), [["Shady Informant dealt 2 to Maya", null, "Shady Informant"]], "a creature's own death trigger, on a choice made while it waits: named");
+  eq(names(dies("Bear")), [["Shady Informant dealt 2 to Bear", null, "Shady Informant"]], "and so when it deals the damage to a creature");
+
+  const wiped = dealt([board("Syr Konrad, the Grim", "Bear"), hand("Wipe")], [{cast: "Wipe"}, {resolve: true}, {resolve: true}]).filter((e) => e.kind === "GameEventPlayerDamaged");
+  eq(names(wiped), [["Syr Konrad, the Grim dealt 1 to Maya", null, "Syr Konrad, the Grim"]], "it died with the creature its trigger is about: named");
+  const spite = dealt([board("Spiteful"), hand("Wipe")], [{cast: "Wipe"}, {resolve: true}, {resolve: true}]).filter((e) => e.kind === "GameEventPlayerDamaged");
+  eq(names(spite), [["Spiteful dealt 1 to Maya", null, "Spiteful"]], "killed by the damage it triggers on, gone before that trigger reached the stack: named");
+
+  const surge = dealt([board("Warstorm Surge"), hand("Bear", "Zap")],
+    [{cast: "Bear"}, {resolve: true}, {choose: ["Maya"]}, {cast: "Zap", targets: target("Bear")}, {resolve: true}, {resolve: true}]);
+  eq(names(surge), [["Bear dealt 2 to Maya", null, "Bear"]], "\"it deals damage\" by the creature a trigger is about, gone: that creature is named, not Warstorm Surge");
 }
 
 console.log(`game-history: ${checks} checks passed — the table's history in words: every line public, the same for every seat, ${linesRead} lines read in three games with nothing hidden named, the room's own lines kept.`);

@@ -47,7 +47,6 @@ async function open(mode, width, height) {
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "monarch@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   let socket = null;
   await page.routeWebSocket(/\/api\/tables\/monarch01\/connect$/, (ws) => {socket = ws; ws.send(JSON.stringify({type: "view", view: crowned(FRIEND, 61)}));});
   await page.goto(`${base}/index.html#table?id=monarch01`);

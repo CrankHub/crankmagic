@@ -109,7 +109,7 @@ BREAKS = [
      '  if (entry.script?.modal?.random && Number.isInteger(entry.randomMode)) return entry.script.modal.modes.map((_, i) => i).filter((i) => i !== entry.randomMode);\n', ''),
     ('no roll: the player chooses the mode', TR, '    if (modal.random && !Number.isInteger(entry.randomMode))\n', '    if (false)\n'),
     ('the first mode always', TR, '    entry.randomMode = rng.pick(able);', '    entry.randomMode = able[0];'),
-    ('the roll without the random stream', TU, '    const events = resolveTriggerTargets(state, awaiting, indices, rng);', '    const events = resolveTriggerTargets(state, awaiting, indices);'),
+    ('the roll without the random stream', TU, '    const events = resolveTriggerTargets(state, awaiting, indices, rng, extra);', '    const events = resolveTriggerTargets(state, awaiting, indices, null, extra);'),
     # Generous Patron, Rikku
     ('one or more of any kind, once for each kind', TR,
      ' || (trigger.on === "GameEventCardCounters" && trigger.counterAdded === true && trigger.counter === "any");', ';'),

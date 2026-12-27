@@ -11,6 +11,10 @@
        joins the row; Line up puts every card back. No card of a row is left lying under a placed one.
      * Declaring attackers, a creature dropped on an opponent attacks them and dropped on your own mat stays home; declaring
        blockers, dropped on an attacker it blocks it. Picks only.
+     * In Focus the Declare attackers pop-up stands under the creatures that may attack (ROB-697), at 1280x640, 1280x720,
+       1440x900 and 1920x1080: each of them is whole and on top where a mouse presses it, the pop-up ends inside the window, and it is still
+       under them once an attacker is named and it has grown. In 3D, and in a window too low to hold it under them, it is in
+       the middle of the window as it always was.
    GEOMETRY_REQUIRED=1 refuses a missing browser. UAT_SHOTS=<folder> keeps pictures. DRAG_PART=focus|full|touch runs one part. */
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync} from 'node:fs';
@@ -84,6 +88,9 @@ const middle=(page,sel)=>page.evaluate(sel=>{const r=document.querySelector(sel)
 const handOrder=page=>page.locator('#cm-board .cm-stage-fan .cm-bcard[data-card]').evaluateAll(els=>els.map(e=>Number(e.dataset.card)));
 const sectionOf=(page,id)=>page.evaluate(sel=>document.querySelector(sel)?.closest('[data-card-section]')?.dataset.cardSection.split(':')[1] || null,FIELD(id));
 const asked=page=>page.locator('.cm-required-popup, #cm-card-menu').count();
+/* The Declare attackers pop-up against your creatures that may attack: where it starts and ends, the lowest of them, and whether each is on top at its middle. */
+const asks=(page,ids)=>page.evaluate(ids=>{const slot=document.querySelector('.cm-required-popup'),p=slot.getBoundingClientRect(),cards=ids.map(id=>document.querySelector(`#cm-board .cm-mat.is-you .cm-bcard[data-card="${id}"]`)),boxes=cards.map(c=>c.getBoundingClientRect());
+ return {under:slot.hasAttribute('data-under'),top:Math.round(p.top),bottom:Math.round(p.bottom),mid:p.top+p.height/2,low:Math.round(Math.max(...boxes.map(b=>b.bottom))),win:innerHeight,onTop:cards.map((c,i)=>c.contains(document.elementFromPoint(boxes[i].x+boxes[i].width/2,boxes[i].y+boxes[i].height/2)))};},ids);
 const part=name=>!process.env.DRAG_PART || process.env.DRAG_PART===name;
 try{
  for(const mode of ['focus','full'].filter(part)){
@@ -205,10 +212,20 @@ try{
   const fight=structuredClone(v);rev+=1;fight.revision=rev;fight.state.phase='COMBAT_DECLARE_ATTACKERS';
   fight.decision={id:`declare-attackers:${rev}`,kind:'attackers',mode:'many',title:'Declare attackers',min:0,max:2,options:[bear,giant].map((cardId,index)=>({index,label:'Attack',cardId,defenderId:1}))};
   await feed(fight);
+  let ask=await asks(page,[bear,giant]);
+  if(mode==='focus'){
+   ok(ask.under && ask.top>=ask.low,w+`the Declare attackers pop-up starts under the creatures that may attack (${ask.top} under ${ask.low})`);
+   eq(ask.onTop,[true,true],w+'so each of them is on top at its middle, where a mouse presses it');
+   ok(ask.bottom<=ask.win-8,w+`and the pop-up ends inside the window (${ask.bottom} of ${ask.win})`);
+  }else{
+   eq(ask.under,false,w+'the Declare attackers pop-up is not moved for the board in 3D');
+   ok(Math.abs(ask.mid-ask.win/2)<=1,w+`it is in the middle of the window (${ask.mid} of ${ask.win})`);
+  }
   const target=await page.evaluate(()=>{for(const m of document.querySelectorAll('#cm-board .cm-mat[data-seat="1"]')){const r=m.getBoundingClientRect();for(let x=.05;x<.98;x+=.03)for(let y=.05;y<.98;y+=.04){const px=r.x+r.width*x,py=r.y+r.height*y,h=document.elementFromPoint(px,py);if(h && m.contains(h) && !h.closest('.cm-bcard'))return {x:px,y:py};}}return null;})
    || await middle(page,'[data-action=board-attack-target][data-target="1:"]');
   g=await hold(page,await pointOn(page,FIELD(bear)),target);eq([g.landing,g.tag],['attack',`⚔ ${v.state.players[1].name}`],w+'a creature held over an opponent attacks them');
   await drop(page);eq(await page.locator(`[data-action=board-attack-back][data-card="${bear}"]`).count()>0,true,w+'let go, it is sent there');
+  if(mode==='focus'){const named=await asks(page,[bear,giant]);ok(named.bottom>ask.bottom && named.top>=named.low && named.bottom<=named.win-8,w+`an attacker named, the pop-up has grown and is still under the creatures, inside the window (${named.top} to ${named.bottom}, the lowest creature ${named.low})`);eq(named.onTop,[true,true],w+'and each creature is still on top at its middle');}
   const home=await bare(page,[.8,.8]);g=await hold(page,await pointOn(page,FIELD(bear)),home);eq(g.landing,'home',w+'held over your own mat it stays home');
   await drop(page);eq(await page.locator(`[data-action=board-attack-back][data-card="${bear}"]`).count(),0,w+'and is taken back');
   eq(acts(sent).length,4,w+'picks only: nothing is sent before Confirm');
@@ -227,6 +244,36 @@ try{
   eq(sent.filter(s=>s.type==='check').at(-1)?.indices,[0],w+'let go, the block is drafted and checked');
   eq(acts(sent).length,4,w+'and not sent');
   }
+  eq(errors,[],w+'no page errors');
+  await context.close();
+ }
+
+ /* ---- the Declare attackers pop-up and your creatures in Focus, at the other window sizes (ROB-697) ---- */
+ if(part('focus'))for(const [width,height,fits] of [[1280,720,true],[1920,1080,true],[1280,640,true],[1280,540,false]]){   /* at 1280x640 the window, not the list, ends the pop-up */
+  const state=game(),ids=name=>Object.values(state.objects).filter(o=>o.card===name && o.zone==='battlefield' && o.controller===0).map(o=>o.id);
+  const [bear]=ids('Grizzly Bears'),[giant]=ids('Hill Giant'),{v}=viewed(state,1);
+  const {page,context,errors,sent,feed}=await open(v,'focus',{width,height}),w=`focus ${width}x${height}: `;
+  const fight=structuredClone(v);fight.revision=2;fight.state.phase='COMBAT_DECLARE_ATTACKERS';
+  fight.decision={id:'declare-attackers:2',kind:'attackers',mode:'many',title:'Declare attackers',min:0,max:2,options:[bear,giant].map((cardId,index)=>({index,label:'Attack',cardId,defenderId:1}))};
+  await feed(fight);
+  let ask=await asks(page,[bear,giant]);
+  if(fits){
+   ok(ask.top>=ask.low,w+`the Declare attackers pop-up starts under the creatures that may attack (${ask.top} under ${ask.low})`);
+   eq(ask.onTop,[true,true],w+'each of them is on top at its middle');
+   ok(ask.bottom<=ask.win-8,w+`the pop-up ends inside the window (${ask.bottom} of ${ask.win})`);
+   const target=await page.evaluate(()=>{for(const m of document.querySelectorAll('#cm-board .cm-mat[data-seat="1"]')){const r=m.getBoundingClientRect();for(let x=.05;x<.98;x+=.03)for(let y=.05;y<.98;y+=.04){const px=r.x+r.width*x,py=r.y+r.height*y,h=document.elementFromPoint(px,py);if(h && m.contains(h) && !h.closest('.cm-bcard'))return {x:px,y:py};}}return null;})
+    || await middle(page,'[data-action=board-attack-target][data-target="1:"]');
+   const g=await hold(page,await pointOn(page,FIELD(bear)),target);eq(g.landing,'attack',w+'a creature is held from the board and over an opponent attacks them');
+   await drop(page);eq(await page.locator(`[data-action=board-attack-back][data-card="${bear}"]`).count()>0,true,w+'let go, it is sent there');
+   ask=await asks(page,[bear,giant]);
+   ok(ask.top>=ask.low && ask.bottom<=ask.win-8,w+`an attacker named, the pop-up is still under the creatures and inside the window (${ask.top} to ${ask.bottom}, the lowest creature ${ask.low})`);
+   eq(ask.onTop,[true,true],w+'and each creature is still on top at its middle');
+  }else{
+   ok(ask.win-12-(ask.low+8)<260,w+`a window too low to hold the pop-up under the creatures (${ask.win-12-(ask.low+8)}px under them)`);
+   eq(ask.under,false,w+'leaves it where it was');
+   ok(Math.abs(ask.mid-ask.win/2)<=1,w+`in the middle of the window (${ask.mid} of ${ask.win})`);
+  }
+  eq(acts(sent).length,0,w+'nothing is sent');
   eq(errors,[],w+'no page errors');
   await context.close();
  }

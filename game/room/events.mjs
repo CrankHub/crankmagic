@@ -57,9 +57,10 @@ export function tableEvent(event, eventId) {
     case "GameEventCardTapped":
       return at("tap", {card: card(f.card), tapped: f.tapped !== false});
     case "GameEventPlayerDamaged":
-      return at("damage", {source: card(f.source), target: {player: f.target.playerId}, amount: f.amount});
+      /* A source already gone is said by the name it had, as the history says it (ROB-703). */
+      return at("damage", {source: card(f.source ?? f.departedSource), target: {player: f.target.playerId}, amount: f.amount});
     case "GameEventCardDamaged":
-      return at("damage", {source: card(f.source), target: {card: card(f.card)}, amount: f.amount});
+      return at("damage", {source: card(f.source ?? f.departedSource), target: {card: card(f.card)}, amount: f.amount});
     case "GameEventPlayerLivesChanged":
       if (f.lost) return at("lost", {player: f.player.playerId, ...(f.lossReason ? {reason: f.lossReason} : {})});
       return f.oldLives === f.newLives ? null : at("life", {player: f.player.playerId, from: f.oldLives, to: f.newLives});

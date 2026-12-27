@@ -60,7 +60,6 @@ async function board({view, width, height, keep = {}, game = sample}) {
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {ws.send(JSON.stringify({type: "view", view: game}));});
   await page.goto(`${base}/index.html#table?id=${TABLE}`);
   await page.locator("#cm-board .cm-mat [data-card-section] .cm-bcard").first().waitFor({timeout: 60000});
@@ -186,6 +185,25 @@ for (const v of VIEWS) {
     await b.page.mouse.move(2, 2);
   }
   eq(b.errors, [], `${at}: no script error on the way`);
+  await b.context.close();
+}
+
+/* 2, on a card too short for a mark over its power and toughness (ROB-697): a board its player has drawn small, the cards at their
+   smallest. The mark stops at the top of its card, where before it rose past it, and the power and toughness is drawn over what
+   the mark cannot clear. (Focus at 1280x720, above, is the card a little taller: there the mark is clear of both.) */
+{
+  const b = await board({view: "focus", width: 1440, height: 900, keep: {"cm-board-mat-rect-v1": JSON.stringify({x: -210, y: 0, w: 420, h: 236, c: 420})}});
+  const short = await b.page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-stage-big .cm-mat [data-card-section] .cm-bcard")].map((c) => {
+    const marks = c.querySelector(":scope > .cm-bcard-marks"), pt = c.querySelector(":scope > .cm-bcard-pt"), z = (el) => Number(getComputedStyle(el).zIndex) || 0;
+    const shown = (el) => !!el && el.offsetWidth > 0 && getComputedStyle(el).visibility !== "hidden";
+    return shown(marks) && shown(pt) ? {name: c.getAttribute("aria-label") || "", tall: c.clientHeight, top: marks.offsetTop, end: marks.offsetTop + marks.offsetHeight, badge: pt.offsetHeight, over: z(pt) - z(marks)} : null;
+  }).filter(Boolean));
+  ok(short.some((c) => c.tall < c.end - c.top + c.badge), `a board drawn small: a card of yours is too short for a mark over its power and toughness (${JSON.stringify(short)})`);
+  for (const c of short) {
+    ok(c.top >= 0 && c.end <= c.tall, `a board drawn small: the mark on "${c.name}" stays on its card (${c.top} to ${c.end} of ${c.tall})`);
+    ok(c.over > 0, `a board drawn small: the power and toughness of "${c.name}" is drawn over what the mark cannot clear`);
+  }
+  eq(b.errors, [], "a board drawn small: no script error on the way");
   await b.context.close();
 }
 

@@ -65,18 +65,6 @@ export async function serveRepo() {
    Chromium in CI did not, and the restore failed there with nothing on screen but a timeout. */
 export const WEB_HOST = "crankmagic.localhost";
 
-/* THE FIRST ROOM (ROB-682). With no background kept, 3D opens on the landscape, where there is no table. A suite that
-   is about the table object (its meshes, its skins, its quad against the page's) keeps this room first, as a person
-   who chose a room has: `localStorage.setItem("cm-stage-background", firstRoom())` before the page loads, and beside
-   it the mark that this browser has been through the one-time switch to the landscape (ROB-698:
-   `cm-stage-background-switched`), as it is for anyone who picked a room since. A room kept without the mark is a
-   choice from before the landscape, and the board forgets it (tests/board-background-switch.mjs). Read from the
-   stage's own catalog, since tools/stage-backdrops.mjs rewrites it. */
-export function firstRoom() {
-  const m = /\/\* backdrops:begin \*\/\s*const BACKDROPS=\[\{id:"([^"]+)"/.exec(readFileSync(path.join(ROOT, "crankmagic-stage.js"), "utf8"));
-  if (!m) throw new Error("browser-runner: no room found in crankmagic-stage.js's catalog");
-  return m[1];
-}
 const webArgs = () => [`--host-resolver-rules=MAP ${WEB_HOST} 127.0.0.1`];
 
 /* THE BROWSER MATRIX (docs/plan-to-done-2026-09-30.md, Part 6: "Chrome, Edge, Safari and Firefox on the desk"). A

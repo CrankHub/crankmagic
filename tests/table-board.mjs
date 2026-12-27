@@ -436,11 +436,10 @@ try {
   const tableGeo = await rob.page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const mine = box(".cm-stage-big > .cm-mat"), theirs = box(".cm-stage-rear .cm-stage-mini"), host = box("#cm-board"), hand = box(".cm-stage-hand"), region = box(".cm-stage-region");
-    const hostStyle = getComputedStyle(document.getElementById("cm-board"));
-    const gutL = parseFloat(hostStyle.getPropertyValue("--gut-l")) || 0, gutR = parseFloat(hostStyle.getPropertyValue("--gut-r")) || 0;
     return {behind: theirs.bottom <= mine.top + 2, larger: mine.width > theirs.width + 1, mineIsRob: document.querySelector(".cm-stage-big > .cm-mat").classList.contains("is-you"),
       ratio: Math.round(mine.width / mine.height * 100) / 100,
-      fits: mine.right <= region.right - gutR + 1 && mine.left >= region.left + gutL - 1 && theirs.right <= region.right - gutR + 1 && theirs.left >= region.left + gutL - 1 && theirs.top >= region.top - 1 && mine.bottom <= hand.bottom + 1,
+      /* ROB-697: the stage knows no drawer. The board looked at is in the middle of the stage, the others in their row over it, all inside the stage. */
+      fits: mine.right <= region.right + 1 && mine.left >= region.left - 1 && Math.abs((mine.left + mine.right) / 2 - (region.left + region.right) / 2) <= 1 && theirs.right <= region.right + 1 && theirs.left >= region.left - 1 && theirs.top >= region.top - 1 && mine.bottom <= hand.bottom + 1,
       whole: host.left === 0 && host.top === 0 && host.width === innerWidth && host.height === innerHeight,
       library: document.querySelectorAll(".cm-stage-region .cm-mat [data-zone=library]").length, trayBelow: hand.bottom <= innerHeight + 1 && hand.left === region.left && hand.width === region.width && mine.bottom <= hand.bottom + 1,
       dial: document.querySelectorAll(".cm-board-pie, .cm-board-center").length, grid: document.querySelectorAll(".cm-board-table, [data-layout=grid], .cm-stage-slot[data-area]").length, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth};
@@ -448,7 +447,7 @@ try {
   const initialRows = await rob.page.evaluate(tableFacts);
   ok(tableGeo.whole, "the game fills the window: the board is the whole viewport, the rail under it");
   ok(tableGeo.mineIsRob && tableGeo.behind && tableGeo.larger, "Focus: two boards, Rob's the one looked at, Maya's behind it and smaller");
-  ok(tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.largest, `the board looked at is 16:9 (${tableGeo.ratio}), whole and between the drawers' gutters, the other behind it between them too, with its cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
+  ok(tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.largest, `the board looked at is 16:9 (${tableGeo.ratio}), whole and in the middle of the stage, the other behind it inside the stage too, with its cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
   ok(tableGeo.library === 2 && tableGeo.trayBelow, "each board draws its Library pile, and the hand sits along the foot of the window, the stage's whole width, no board reaching below it");
   /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Table vitals open from a vitals pill), and so is the grid it sat in (ROB-673). */
   ok(tableGeo.dial === 0 && tableGeo.grid === 0 && tableGeo.sideways === 0, "no dial lies over the boards, nothing of the Table view's grid is drawn, and nothing scrolls sideways");
@@ -496,8 +495,23 @@ try {
     await rob.page.waitForTimeout(400);
     const shortRows=await rob.page.evaluate(tableFacts);
     ok(shortRows.valid&&shortRows.largest,'at 1280x600 the board looked at keeps its 16:9 and is the largest');
-    await verifyTableAccess(rob.page,shortRows);
+    /* ROB-697 (Rob, 2026-12-25: "the player's map should not be responsive to the screen size. Instead, the user can adjust their map size by dragging"): the
+       window made shorter does not shrink the board, so its foot can lie under the hand. This asked that the Lands row be in reach at 1280x600 as the window
+       left it; it now asks that the board is the size it was, and that a double click on an edge, which fits it to the window it is in, puts the Lands row in
+       reach. The same double click fits it again for the window the suite goes on in. */
+    ok(Math.abs(shortRows.boards[0].width-smallerRows.boards[0].width)<=1,`at 1280x600 the board looked at is the size it was at 1280x720: Standard does not follow the window (${Math.round(shortRows.boards[0].width)} against ${Math.round(smallerRows.boards[0].width)})`);
+    const refit=async()=>{
+      const at=await rob.page.evaluate(()=>{for(const edge of ['e','w','n','s']){const el=document.querySelector(`#cm-board .cm-mat-handle[data-edge="${edge}"]`);if(!el)continue;const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&el.contains(document.elementFromPoint(x,y)))return {x,y};}return null;});
+      ok(!!at,'an edge of the board looked at is under the mouse');
+      await rob.page.mouse.dblclick(at.x,at.y);await rob.page.waitForTimeout(400);await rob.page.mouse.move(2,2);
+    };
+    await refit();
+    const fittedRows=await rob.page.evaluate(tableFacts);
+    ok(fittedRows.valid&&fittedRows.largest&&fittedRows.boards[0].width<shortRows.boards[0].width-1,`a double click on an edge fits the board to the 1280x600 window: 16:9, the largest, and smaller than it was (${Math.round(fittedRows.boards[0].width)} against ${Math.round(shortRows.boards[0].width)})`);
+    await verifyTableAccess(rob.page,fittedRows);
     await rob.page.setViewportSize(was);
+    await rob.page.waitForTimeout(400);
+    await refit();
   }
   ok(await rob.page.locator(`.cm-stage-region .cm-mat[data-seat='${activeSeat}']`).getByRole('button',{name:new RegExp(`^${land}(?:,|:|$)`)}).count()>0, "the land played is on its owner's board on the flat stage too, whichever board is looked at");
   await shot(rob.page, "board-table-1400");
@@ -703,8 +717,11 @@ try {
   await rob.page.mouse.move(paneGrip.x + paneGrip.width / 2 + 200, paneGrip.y + 200, {steps: 4});
   await rob.page.mouse.up();
   const pane1 = await paneGeo();
-  ok(pane0.pane === 270 && Math.abs(pane1.pane - 470) <= 2 && pane1.tile > pane0.tile + 150 && pane1.bigBox[0] >= pane1.pane - 1 && pane1.bigBox[2] <= pane0.bigBox[2] && Math.abs(pane1.ratio - 16 / 9) < 0.02,
-    `the divider of the Boards drawer drags: 200px right, the drawer ${pane0.pane} → ${pane1.pane}px, the tiles growing with it, and the board looked at gives way to the wider drawer's gutter, staying 16:9 and clear of it (${JSON.stringify(pane0.bigBox)} → ${JSON.stringify(pane1.bigBox)}); opening or closing the drawer moves nothing, only its width does`);
+  /* ROB-697 (Rob, 2026-12-25: "conflicts with existing code on the way that the board is responsive to the drawers and the window size. I want to clean all that
+     up"): this asked that the board looked at give way to a wider drawer's gutter; the stage knows no drawer now, so it asks that the board is where it was and
+     as large, the wider drawer lying over its edge as the top layer. */
+  ok(pane0.pane === 270 && Math.abs(pane1.pane - 470) <= 2 && pane1.tile > pane0.tile + 150 && JSON.stringify(pane1.bigBox) === JSON.stringify(pane0.bigBox) && Math.abs(pane1.ratio - 16 / 9) < 0.02,
+    `the divider of the Boards drawer drags: 200px right, the drawer ${pane0.pane} → ${pane1.pane}px, the tiles growing with it, and the board looked at stays where it was and as large, 16:9 (${JSON.stringify(pane0.bigBox)} → ${JSON.stringify(pane1.bigBox)}): neither the drawer's width nor opening or closing it moves the board`);
   ok(pane0.mini === 0 && pane1.mini === 2 && pane1.robLands >= 1 && pane1.inert, `and past 400px each tile is a miniature of that seat's board, cards and all (the Forest on Rob's: ${pane1.robLands}), only to look at`);
   await shot(rob.page, "pane-miniatures-1400");
   await rob.page.locator(".cm-board-tile[data-seat='1'] .cm-board-tile-main").click();
@@ -1979,7 +1996,7 @@ async function verifyTableAccess(page, facts) {
   ok(facts.horizontal, 'the boards never introduce horizontal overflow');
   const size = page.viewportSize();
   /* With Actions shut, a question you hold is raised as the pop-up over the table (the stage's ask(), above the boards by design, z-index over them); with Actions open it sits in
-     that drawer, which lies over no board's gutter. A pointer reaching the Lands row is measured with the question in the drawer, then Actions is put back as it was. */
+     that drawer, at the stage's edge. A pointer reaching the Lands row is measured with the question in the drawer, then Actions is put back as it was. */
   const popped = await page.locator(".cm-stage-region #cm-board-decision").count();
   if (popped) {await rail(page, true); await page.locator(".cm-stage-region #cm-board-decision").waitFor({state: "detached", timeout: 3000});}
   const reached = await page.evaluate(() => {

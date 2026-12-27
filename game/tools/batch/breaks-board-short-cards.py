@@ -38,6 +38,13 @@ BREAKS = [
     ('a mark drawn over the power and toughness of a card too short to lift it clear', 'crankmagic-stage.css',
      '.cm-bcard>.cm-bcard-pt{z-index:4}',
      '.cm-bcard>.cm-bcard-pt{}'),
+    # ROB-697: a mark never leaves its card.
+    ('a mark lifted past the top of a card too short for it', 'crankmagic-board.js',
+     "marks.style.bottom=`${Math.min(lift(),most)}px`;",
+     "marks.style.bottom=`${lift()}px`;"),
+    ('the badge of a short card left as tall as on a card with room, so the mark sits on it', 'crankmagic-stage.css',
+     '.cm-bcard[data-snug]>.cm-bcard-pt{padding-block:0;line-height:1}',
+     '.cm-bcard[data-snug]>.cm-bcard-pt{}'),
     ('3D opening at the old angle', 'crankmagic-board.js',
      'TILT_DEFAULT = 52;',
      'TILT_DEFAULT = 40;'),

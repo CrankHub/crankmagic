@@ -102,7 +102,7 @@ const backLand = (object) => object.mdfc !== undefined && object.mdfc.transformi
    takes off -- generic mana only, the printed generic first and then the tax, never below nothing. The offer and the
    payment read it here, so they cannot disagree. `targets`, the targets chosen for it: its total cost is determined once
    they are (CR 601.2c, then 601.2f), and "this spell costs {1} less to cast if it targets an attacking creature" reads them. */
-function castCost(state, player, id, tax, free = false, instead = null, extra = "", targets = null, X = undefined) {
+export function castCost(state, player, id, tax, free = false, instead = null, extra = "", targets = null, X = undefined) {
   /* Without paying its mana cost (CR 118.9): nothing for the cost itself, and X is 0 (CR 107.3b); the tax still counts.
      `instead`, an alternative cost's mana (flashback, CR 702.34a): paid rather than the mana cost, reduced like it. And
      `extra`, an additional cost's mana ("blight 1 or pay {3}", Bogslither's Embrace): added to it, free or not (CR 601.2f). */
@@ -1802,7 +1802,7 @@ function manaPickable(state, player, id, ability, mana, watchers) {
 }
 
 /** Its mana abilities' activations, each an offer (CR 605.3a): any time the player has priority, whatever the step. */
-function manaOffers(state, player) {
+export function manaOffers(state, player) {
   const actions = [];
   /* The triggered mana abilities that may ask a tap for a pick, read once for every offer (manaPickable). */
   const watchers = manaWatchers(state);

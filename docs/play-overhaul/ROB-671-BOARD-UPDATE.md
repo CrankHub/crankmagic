@@ -639,6 +639,38 @@ maximize in 3D builds on D2's layout). As the plan above says, with these differ
   battlefield card's printed name stands in for a picture that has not loaded and is under 10px on the fitted mat
   already (12% of a 60px card); it is read like any other text, so a mat whose cards shrank fails on it.
 
+#### C1 and C3 replaced: Standard and Max (ROB-697, December 25, 2026)
+
+Rob, December 25, 2026: "The focus map resizing does not work well. First, I don't want a blue outline to always stay
+there, only when the cursor goes to the edge. Second, there's some conflicts with existing code on the way that the
+board is responsive to the drawers and the window size. I want to clean all that up and redo it clean, where there are
+two modes, standard and max."
+
+What C1 and C3 say above is history. C2 (the divider) stands. What Focus's mat is now:
+
+* **Standard.** The mat is a rectangle in pixels (`cm-board-mat-rect-v1`, `{x, y, w, h, c}`: its left edge from the
+  stage's middle, its top from the room under the others' row, its width and height, and the width its cards are sized
+  from). No window size and no drawer sizes or moves it. The player sets it by any of four sides or four corners, with
+  no proportion kept, from 420 by 300 out to twice the room each way (`MAT_MOST`), so past the window. With nothing
+  kept it opens as the largest 16:9 of the room it first sees, and holds that for the visit; a double click on an edge,
+  or Camera's Reset, fits it again. `cm-board-focus-box-v1` is removed from the device when the board loads.
+* **Cards keep their size as the mat grows.** A mat drawn out holds more cards a line, at the size they had (`c`,
+  `--mat-fit-w`); the zoom says how large they are seen. C1 grew the cards with the mat.
+* **Zoom.** Focus zooms from 10% to 200% (`FLAT_ZOOM`; 3D still stops at 60%), and the view moves to the far edge of a
+  mat larger than the window (`panMost`), by dragging the mat's cloth, the wheel, or Camera.
+* **The outline.** One blue outline over the mat's rectangle, seen only with the pointer at an edge or an edge being
+  dragged. Your mat's standing ring is not worn in Focus.
+* **The others.** Always a row across the top, small. The column at the side is gone, with its switch.
+* **Max.** The Table menu's first item, the window symbol and "Maximize" (then "Restore"). It asks the browser for
+  its full screen; in Focus the mat is its whole room under the others' row at 100%, and follows the screen. Every
+  board stays drawn, so C3's one-mat state, its button on the mat, the life rows as buttons and the rules for what
+  points at a mat not drawn are gone. Nothing of Max is kept: the kept rectangle and zoom come back on Restore, when
+  the browser leaves the full screen (Escape), and after a reload. In 3D it is the full screen and nothing else.
+* **Proof.** `tests/board-mat-resize.mjs` and `tests/board-mat-maximize.mjs`, both rewritten; the breaks in
+  `game/tools/batch/breaks-mat-resize.py`. `tests/board-browser-fullscreen.mjs` (ROB-696) asked that Focus's mat grow
+  with the screen in the browser's full screen: it now asks that Standard's mat keep its size there, and the mat that
+  follows the screen is Max's.
+
 ---
 
 ## 6. Piece D: the open surface (D1, ROB-681; D2, ROB-682)

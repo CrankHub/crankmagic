@@ -29,3 +29,27 @@ export const LADDER = Object.freeze({
   hard: Object.freeze({floor: 5, ownTurn: 0, waits: true, save: 3.5, counter: Object.freeze({least: 0.5, often: 0.65}), hold: "worry", commander: 12, oneSpell: 0, finish: 1, temperature: 0, block: 1, split: false, lean: Object.freeze({leaderFocus: 0.8, engineFocus: 0.4})}),
 });
 export const CHEAP = 0.6;
+
+/* A PERSONA AT EACH LEVEL (ROB-704; docs/ai-players/GUIDANCE-2026-12-25.md, 6.1), from `pilotRules` 6. `lean` raised every seat at Hard to
+   Dane's own 0.8 at the leader, so Vera, Rook and Dane played alike. Now the level plays a share of a persona's dials, and only Hard sets a
+   floor, low enough that whoever a persona is known for still is: the order between two personas is the same at every level. */
+export const PERSONA_RULES = 6;
+export const PLAYED = Object.freeze({
+  easy: Object.freeze({share: 0.5, floor: Object.freeze({})}),
+  normal: Object.freeze({share: 0.8, floor: Object.freeze({})}),
+  hard: Object.freeze({share: 1, floor: Object.freeze({leaderFocus: 0.5, engineFocus: 0.3})}),
+});
+/** The dials a seat plays with, from its persona's (`dials`, pressure.mjs dialsOf). Which ultimates it watches for at all is who it is, not
+    how well it plays: a share never takes `ultimateWatch` under the line between them (`strong`). */
+export function playedDials(dials, setting, strong = 0) {
+  const {share, floor} = PLAYED[setting], out = {...dials, any: false};
+  for (const k of Object.keys(dials)) {
+    if (k === "any") continue;
+    out[k] = Math.max(dials[k] * share, floor[k] ?? 0);
+    if (k === "ultimateWatch" && dials[k] >= strong) out[k] = Math.max(out[k], strong);
+    if (out[k] > 0) out.any = true;
+  }
+  return out;
+}
+/** From this much `leaderFocus` as played, a seat polices the table: its counterspells are the leader's, short of what ends the game. */
+export const POLICES = 0.6;
