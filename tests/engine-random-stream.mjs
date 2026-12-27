@@ -161,10 +161,13 @@ const LIB = Array.from({length: 20}, (_, i) => (i % 3 === 0 ? "Bear" : i % 3 ===
   eq(refused(() => resolveAwaiting(s, [], null, null)), "The engine is not waiting on anything", "and the question is closed");
 }
 {
-  /* Nothing among them that may be taken: nobody is asked, and the rest still go to the bottom. */
+  /* Nothing among them that may be taken: Rob sees them and says OK (ROB-707), and the rest still go to the bottom. */
   const s = play([], 2, {library: ["Forest", "Forest", "Ogre"]});
   beginResolution(s, [{effect: "dig", count: 2, selector: {nonTypes: ["Land"]}, upTo: true, to: "exile", rest: "bottom", random: true}], {controller: 0}, createRng("none"));
-  eq([s.awaiting, s.resolving, names(s, "library", 0)[0], names(s, "library", 0).slice(-2)], [null, null, "Ogre", ["Forest", "Forest"]], "no question; the two Forests at the bottom, the Ogre now on top");
+  const shown = awaitingChoice(s);
+  eq([shown.mode, shown.options.map((o) => o.label)], ["ack", ["Forest", "Forest"]], "nothing to take: the two Forests shown, with only an OK");
+  resolveAwaiting(s, [], null, createRng("none2"));
+  eq([s.awaiting, s.resolving, names(s, "library", 0)[0], names(s, "library", 0).slice(-2)], [null, null, "Ogre", ["Forest", "Forest"]], "after the OK: the two Forests at the bottom, the Ogre now on top");
 }
 {
   /* dig's rest in a random order: the stream's -- either order turns up across seeds -- and refused without the stream,

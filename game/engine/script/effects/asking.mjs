@@ -493,9 +493,21 @@ export const dig = {
     const offered = budget === undefined ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Reveal the top four": each card, revealed before anything is taken (CR 701.20a). */
     const revealed = params.reveal === true ? revealedEvents(state, looker, looked) : [];
-    /* Nothing among them that may be taken: nobody is asked, and the rest go where they go. */
+    /* Nothing among them that may be taken: nothing to choose, and the rest go where they go. */
     if (offered.length === 0) {
       const events = [...revealed];
+      /* "LOOK AT THE TOP SEVEN CARDS OF YOUR LIBRARY. YOU MAY REVEAL A PLANESWALKER CARD FROM AMONG THEM" (Carth the Lion, ROB-707;
+         CR 701.20e): looked at, so its looker sees them -- even with none of the kind to take. Rob, 2026-12-27: Carth entered
+         and he was never shown the seven. A private look whose rest go to the bottom unasked (in a random order, or one card)
+         is shown as an acknowledgment of the cards looked at; the rest go once it is answered. A look with an order to choose
+         already shows them (digRestAsked), and a revealed one shows them to everyone. Its random order still needs the
+         stream from the start, as when the rest went at once. */
+      if (fits !== null && params.reveal !== true && (params.rest ?? "bottom") === "bottom" && (params.random === true || looked.length === 1)) {
+        if (params.random === true && !rng) throw new Error("A random order needs the game's random stream");
+        state.awaiting = {kind: "effect-choice", effect: "dig", player: looker, step: "look", cards: looked, lookingFor: noun(params.selector),
+          rest: "bottom", random: params.random === true, ...(params.remember ? {remember: true} : {})};
+        return true;
+      }
       /* Two or more of them to the bottom in any order: that order is still the looker's to choose (digRestAsked). */
       if (digRestAsked(state, {player: looker, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }
       digRest(state, looker, looked, {rest: params.rest ?? "bottom", random: params.random === true}, rng, events);
@@ -549,6 +561,10 @@ export const dig = {
 
   choice(state, awaiting) {
     /* The rest's order on the bottom (digRestAsked): all of them, the first chosen highest. */
+    /* Looked at, nothing of the kind among them (ROB-707): the cards, to see, and OK. */
+    if (awaiting.step === "look") return {id: `dig-look:${awaiting.cards.join(",")}`,
+      title: `Top ${awaiting.cards.length} of your library: no ${String(awaiting.lookingFor).replace(/^an? /, "")} card to take`,
+      mode: "ack", min: 0, max: 0, options: cardOptions(state, awaiting.cards)};
     if (awaiting.step === "order") return {id: `dig-order:${awaiting.cards.join(",")}`, title: "Put the rest on the bottom of your library in any order, the first you choose highest",
       mode: "order", min: awaiting.cards.length, max: awaiting.cards.length, options: cardOptions(state, awaiting.cards)};
     if (awaiting.groups) {
@@ -557,13 +573,19 @@ export const dig = {
         mode: "many", min: 0, max: 1, options: cardOptions(state, offered)};
     }
     const offered = awaiting.offered ?? awaiting.cards;
+    /* Every card looked at, in the order looked at (ROB-707): those that cannot be taken shown beside those that can -- the
+       player looked at all of them (CR 701.20e) -- and never an option. Only for a private look: a revealed one is already
+       shown to every seat. */
+    const looked = !awaiting.revealed && offered.length < awaiting.cards.length
+      ? {looked: awaiting.cards.map((id) => ({cardId: id, label: state.objects[id].card, offered: offered.includes(id)}))} : {};
     if (awaiting.budget !== undefined) {
       const left = budgetLeft(state, awaiting);
-      return {id: `dig:${awaiting.cards.join(",")}:${awaiting.picked.join(",")}`,
+      return {...looked, id: `dig:${awaiting.cards.join(",")}:${awaiting.picked.join(",")}`,
         title: `Choose a card to put onto the ${awaiting.to}: total mana value ${awaiting.budget} or less left${awaiting.picked.length ? `, ${awaiting.picked.map((id) => state.objects[id].card).join(", ")} chosen` : ""}`,
         mode: "one", min: 1, max: 1, options: [...cardOptions(state, left), {index: left.length, label: "No more"}]};
     }
     return {
+      ...looked,
       id: `dig:${awaiting.cards.join(",")}`,
       title: awaiting.toByType ? `Choose ${awaiting.min === 0 ? "up to " : ""}${awaiting.take} to reveal`
         : awaiting.to === "exile" ? `Choose ${awaiting.min === 0 ? "up to " : ""}${awaiting.take} to exile${awaiting.faceDown ? " face down" : ""}`
@@ -577,6 +599,13 @@ export const dig = {
   },
 
   apply(state, awaiting, indices, extra = {}, rng = null) {
+    /* Seen (ROB-707): the rest to the bottom, as they would have gone unasked. */
+    if (awaiting.step === "look") {
+      if ((indices ?? []).length !== 0) throw new Error("Nothing among them can be taken: say you have seen them");
+      const events = [];
+      digRest(state, awaiting.player, awaiting.cards, {rest: "bottom", random: awaiting.random === true}, rng, events);
+      return awaiting.remember ? {events, remembered: []} : events;
+    }
     /* The order answered (inOrder: one an answer leaves out keeps its place after them): to the bottom in that order, each
        still in the library -- and what the dig took, remembered now. */
     if (awaiting.step === "order") {
