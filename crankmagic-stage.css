@@ -202,9 +202,6 @@
 .cm-stage-region [data-card-group="creatures"]{grid-row:1}.cm-stage-region [data-card-group="others"]{grid-row:2}
 .cm-stage-front .cm-board-group h3,.cm-stage-region .cm-mat-label,.cm-stage-mini .cm-board-group h3{display:none!important}
 .cm-stage-front .cm-board-lands,.cm-stage-mini .cm-board-lands{grid-column:1;grid-row:3;padding:0;overflow:auto;background:none;border:0}
-/* ROB-98 (Rob, Oct 18: "Go with the 48px land spacing"): the front mat keeps 48px clear at its foot, so the hand fan, at
-   rest or with a card hovered, never covers a land's upper half (docs/play-overhaul/ROB-98-LAND-SPACING.md). */
-.cm-stage-front>.cm-mat{padding-bottom:48px}
 .cm-stage-region .cm-board-lands .cm-board-cards{flex-direction:row;flex-wrap:nowrap;gap:8px}
 .cm-stage-region .cm-board-lands .cm-board-cards>*+*{margin-top:0}
 .cm-stage-region .cm-board-group .cm-board-cards{flex-wrap:nowrap;gap:8px}
@@ -472,6 +469,9 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 .cm-board-partners>.cm-bcard+.cm-bcard{position:absolute;z-index:2;left:22%;top:30%;box-shadow:0 2px 8px rgb(0 0 0 / .55)}
 /* WHAT YOU WERE SHOWN (ROB-169): the cards an acknowledgment is about, large enough to read. */
 .cm-board-shown{display:flex;flex-wrap:wrap;gap:8px;--bc:96px}
+/* ROB-707: a dig's cards looked at that cannot be taken, dimmed beside those that can. */
+.cm-board-looked{margin-bottom:8px;--bc:64px}
+.cm-board-looked-card:not(.is-offered){opacity:.45}
 
 /* ROB'S FULLSCREEN NOTES (Oct 21). */
 /* A card you can use now: its outline brighter, with a glow (Rob: "make the green outlines around cards more prominent"); a
