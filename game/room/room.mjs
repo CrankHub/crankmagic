@@ -569,7 +569,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 8;
+export const PILOT_RULES = 9;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 

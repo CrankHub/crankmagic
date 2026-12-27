@@ -30,6 +30,12 @@ export const LADDER = Object.freeze({
 });
 export const CHEAP = 0.6;
 
+/* EASY, GENTLER (ROB-704; Rob's ranges of 2026-12-26: his deck wins 45 to 65% at Easy), from `pilotRules` 9. Over 120 seeded games a deck
+   against his salty, friendly and normal AI decks, Purphoros won 42.9% and Teysa 43.3%. The same three mistakes, each made more often: a
+   second spell it could have paid for, a good block, a kill it did not see. One that would kill it is still always blocked. */
+export const EASY_RULES = 9;
+export const EASIER = Object.freeze({oneSpell: 0.85, block: 0.25, finish: 0.35});
+
 /* A PERSONA AT EACH LEVEL (ROB-704; docs/ai-players/GUIDANCE-2026-12-25.md, 6.1), from `pilotRules` 6. `lean` raised every seat at Hard to
    Dane's own 0.8 at the leader, so Vera, Rook and Dane played alike. Now the level plays a share of a persona's dials, and only Hard sets a
    floor, low enough that whoever a persona is known for still is: the order between two personas is the same at every level. */
