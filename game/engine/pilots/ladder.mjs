@@ -41,8 +41,8 @@ export const PLAYED = Object.freeze({
 });
 /** The dials a seat plays with, from its persona's (`dials`, pressure.mjs dialsOf). Which ultimates it watches for at all is who it is, not
     how well it plays: a share never takes `ultimateWatch` under the line between them (`strong`). */
-export function playedDials(dials, setting, strong = 0) {
-  const {share, floor} = PLAYED[setting], out = {...dials, any: false};
+export function playedDials(dials, setting, strong = 0, rules = 0) {
+  const {share, floor: least} = PLAYED[setting], floor = setting === "hard" && rules >= WALKER_RULES ? {...least, ...WALKERS} : least, out = {...dials, any: false};
   for (const k of Object.keys(dials)) {
     if (k === "any") continue;
     out[k] = Math.max(dials[k] * share, floor[k] ?? 0);
@@ -51,5 +51,11 @@ export function playedDials(dials, setting, strong = 0) {
   }
   return out;
 }
+/* PLANESWALKERS AT HARD (ROB-704, guidance 6.3), from `pilotRules` 8: with a planeswalker deck at the table Hard went at walkers less than
+   Normal did, and half of those close to an ultimate got there. Every Hard seat sees one coming, short of what the personas known for it do. */
+export const WALKER_RULES = 8;
+/* And a grudge that shows (scored-pilot.mjs, the attack), from the same rules. */
+export const GRUDGE_RULES = 8;
+const WALKERS = Object.freeze({walkerPressure: 0.6, ultimateWatch: 0.6});
 /** From this much `leaderFocus` as played, a seat polices the table: its counterspells are the leader's, short of what ends the game. */
 export const POLICES = 0.6;
