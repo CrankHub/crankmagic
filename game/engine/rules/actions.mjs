@@ -2158,7 +2158,13 @@ const xCounted = (cost, X) => ({...cost, symbols: cost.symbols.filter((s) => s.k
 /** How many ways to tap for a cast are asked at most: the least flexible first (tapPlans), so the sensible ones. */
 const TAP_CHOICES = 24;
 /** A way to tap, in words: the sources' names, in the order they are tapped ("Forest, Forest, Island"). */
-export const tapWords = (state, plan) => plan.taps.map((t) => state.objects[t.id]?.card ?? "a source").join(", ");
+export const tapWords = (state, plan) => plan.taps.map((t) => `${state.objects[t.id]?.card ?? "a source"}${splitMade(state, t)}`).join(", ");
+/* And one whose mana is split among colors (`manaSplits`), what this way makes of each: " for 3 white and 5 green" -- the ways
+   differ in nothing else. */
+function splitMade(state, {id, color}) {
+  if (state.manaSplits !== true || !color?.includes(":") || !abilitiesOf(state, id).some((a) => a.kind === "mana" && a.anyCombination)) return "";
+  return ` for ${color.split("+").map((part) => part.split(":")).map(([k, n]) => `${n} ${COLOR_CHOICES[COLORS.indexOf(k)]?.toLowerCase() ?? "colorless"}`).join(" and ")}`;
+}
 /** A way to tap and what it pays in life besides (a Phyrexian symbol paid with life, CR 107.4f): "Island, Wastes", "Wastes, Wastes
  * and 2 life", "2 life". The question's option label (castCostChoice). */
 export const planWords = (state, plan) => [tapWords(state, plan), plan.payment?.life > 0 ? `${plan.payment.life} life` : ""].filter(Boolean).join(" and ");

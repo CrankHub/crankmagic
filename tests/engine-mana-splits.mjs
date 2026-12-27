@@ -177,6 +177,13 @@ if (process.argv[2] === "--listed") {
     while (s.awaiting) resolveAwaiting(s, [awaitingChoice(s).options[0].index]);
     eq([s.stack.length, s.objects[ids[AXEBANE.card]].tapped, sum(pool(s))], [1, true, 8 - parseManaCost(cost).symbols.reduce((n, x) => n + (x.amount ?? 1), 0)], `${cost}: cast with it, what is left over floating`);
   }
+  {
+    /* What is left over is any one color, the caster's to say, each way in words. */
+    const {s, cast} = guard(NOW, "{3}{W}{U}");
+    applyAction(s, 0, cast);
+    eq(awaitingChoice(s).options.map((o) => o.label).sort(), ["1 white and 1 blue and 6 black", "1 white and 1 blue and 6 green", "1 white and 1 blue and 6 red", "1 white and 7 blue", "7 white and 1 blue"].map((w) => `Axebane Guardian for ${w}`),
+      "{3}{W}{U}: which color the rest is, asked, each way saying what it makes");
+  }
   eq(guard(NOW, "{W}{W}{W}{W}{W}{W}{W}{W}{U}").cast, undefined, "nine mana is not eight");
   ok(guard(NOW, "{W}{W}{W}{W}{W}{W}{W}{W}{G}", [FOREST]).cast?.autoTap, "but it is with a Forest");
   /* Every cost a split pays, a split the planner is given pays: against every split there is. */

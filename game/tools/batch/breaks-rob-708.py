@@ -40,6 +40,8 @@ BREAKS = [
     ('only one color planned for', M,
      '      if (left === 0) keep(split); else colors.forEach((_, j) => keep(split.map((n, k) => (k === j ? n + left : n))));\n',
      '      if (left === 0) keep(split); else keep(split.map((n, k) => (k === 0 ? n + left : n)));\n'),
+    ('ways to tap that read alike', A,
+     '${splitMade(state, t)}`).join(", ");', '`).join(", ");'),
     ('one way to cover the cost', M,
      'n >= 0 && n >= Math.min(asks[i], left - (room[i + 1] ?? 0)); n -= 1)', 'n >= 0 && n >= Math.min(asks[i], left); n -= 1)'),
     ('a filter split not found by hand', H,
