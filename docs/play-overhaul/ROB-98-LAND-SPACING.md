@@ -38,6 +38,26 @@ No production CSS has changed. Before shipping: Rob's choice, a production brows
 in a breaks file, the affected board/accessibility suites, current main merged, pins, review, CI, then an engine-owned
 staging release. Physical phones, hardware WebGL and legal mana activation on a live table are unproven.
 
+## Ended: October 28; the leftover line removed December 27 (ROB-710)
+
+The 48px foot was in effect for one week. On October 28 Rob asked that the mat have "almost no margin round it"
+(`2a706d0bf`), and a later rule in `crankmagic-stage.css` has set the front mat's foot to 2px since. The 48px line stayed in
+the stylesheet but was no longer applied, and two days earlier (`fa8af9909`, October 26) the suite had begun to allow a hand
+card over a land, on Rob's instruction. So from October 28 the break below changed nothing and no suite caught it.
+
+Measured on December 27 in 3D on a landscape, at 1400 x 900, 1024 x 768 and 1280 x 720, the table at its shortest and at
+the length a landscape opens with, hands of 7 and 24 cards, at rest and with each hand card hovered: the board with the
+line and without it is the same in every rectangle and every hit-test. Putting 48px (or 200px) back in force moves no
+land and no pile either: the board sets the rows of your board in pixels now, so the mat's bottom margin no longer decides
+where the lands sit.
+
+Rob, December 27: "Drop the line and retire its break". The line is gone and `game/tools/batch/breaks-land-spacing.py` is
+retired: an ignore, named so, since there is nothing left for it to guard. The suite's land hit-tests stay as they are.
+What the 48px was for is not held at the length a landscape opens with: there the hand lies over most of the lands row
+(the allowed overlap), and keeping the lands clear again would be new work in the board's row sizes.
+
+The section below is the record of what shipped on October 21, kept as written.
+
 ## Shipped: October 21, on `claude/play-land-spacing`
 
 Claude, holding Codex · Play while Codex is away, built this from Codex's work. That work is Codex's own Oct 18

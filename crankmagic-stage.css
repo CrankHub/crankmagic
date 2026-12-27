@@ -202,9 +202,6 @@
 .cm-stage-region [data-card-group="creatures"]{grid-row:1}.cm-stage-region [data-card-group="others"]{grid-row:2}
 .cm-stage-front .cm-board-group h3,.cm-stage-region .cm-mat-label,.cm-stage-mini .cm-board-group h3{display:none!important}
 .cm-stage-front .cm-board-lands,.cm-stage-mini .cm-board-lands{grid-column:1;grid-row:3;padding:0;overflow:auto;background:none;border:0}
-/* ROB-98 (Rob, Oct 18: "Go with the 48px land spacing"): the front mat keeps 48px clear at its foot, so the hand fan, at
-   rest or with a card hovered, never covers a land's upper half (docs/play-overhaul/ROB-98-LAND-SPACING.md). */
-.cm-stage-front>.cm-mat{padding-bottom:48px}
 .cm-stage-region .cm-board-lands .cm-board-cards{flex-direction:row;flex-wrap:nowrap;gap:8px}
 .cm-stage-region .cm-board-lands .cm-board-cards>*+*{margin-top:0}
 .cm-stage-region .cm-board-group .cm-board-cards{flex-wrap:nowrap;gap:8px}
