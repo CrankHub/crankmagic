@@ -1021,20 +1021,25 @@ export function drawReplacements(state, player) {
  * (Alms Collector) -- the controllers of the `draws-instead` statics whose `affects` names `player`, each once, in turn order
  * from the player after `player`. Two of one controller's end the same; two of different controllers do not, and which
  * applies is the drawing player's to choose (CR 616.1; effects/asking.mjs, orderDraws). Only for two or more: one card is no
- * draw it replaces, so the draws made instead are not replaced again.
+ * draw it replaces. A draw made instead that something then makes two is one it could replace, but each applies once to a draw
+ * and to what it became (CR 614.5): drawsInsteadBy says which, and leaves out those applied already.
  */
 export function drawsInstead(state, player, count) {
+  return [...new Set(drawsInsteadBy(state, player, count).map((by) => by.controller))];
+}
+/** The statics themselves, each `{key, controller}`, in the same order, without those whose `key` is in `applied` (ROB-723). */
+export function drawsInsteadBy(state, player, count, applied = []) {
   if (count < 2) return [];
   const seats = state.players.length, order = (p) => (p - player - 1 + seats) % seats;
-  const found = new Set();
+  const found = [];
   const held = staticAbilities(state);
   for (const holderId of state.zones.battlefield) {
     const holder = state.objects[holderId];
     for (const ability of held(holderId))
       if (ability.kind === "static" && ability.rule === "draws-instead" && compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
-        found.add(holder.controller);
+        found.push({key: `${holderId}:${ability.id}`, controller: holder.controller});
   }
-  return [...found].sort((a, b) => order(a) - order(b));
+  return found.filter((by) => !applied.includes(by.key)).sort((a, b) => order(a.controller) - order(b.controller));
 }
 
 /**

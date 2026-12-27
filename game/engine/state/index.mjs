@@ -154,6 +154,9 @@ export function createState(pod) {
     /* And a basic land type set on a permanent taking its own abilities in layer 4, not 6, and a Saga read as it now is
        (rules/layers.mjs, withLandTypes and chaptersOf; ROB-192). Only a pod that asks carries the key, as above. */
     ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}),
+    /* And a draw one effect makes larger replaced by another that looks for two or more (script/effects/zones.mjs, redrawn;
+       Thought Reflection beside another player's Alms Collector; ROB-723). Only a pod that asks carries the key, as above. */
+    ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
     ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}),
     /* And a flashback cast tapped for, as a cast from the hand is (rules/actions.mjs, `flashbackTaps`; ROB-630). Only a pod that asks carries the key. */

@@ -522,6 +522,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* A permanent made a Forest (Song of the Dryads, in Rob's decks) loses its own abilities as its type changes and keeps what
          other effects give it, and a Saga made one stops (ROB-192): new matches only (rules/layers.mjs, `landTypeLoss`). */
       landTypeLoss: true,
+      /* A draw one effect makes two (Thought Reflection) replaced by another player's Alms Collector, in one of Rob's decks
+         (ROB-723): new matches only (script/effects/zones.mjs, redrawn; `enlargedDraws`). */
+      enlargedDraws: true,
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,

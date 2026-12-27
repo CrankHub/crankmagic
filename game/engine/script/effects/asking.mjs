@@ -29,7 +29,7 @@
 import {cardsIn, moveObject, addObject, valueCostOf, rememberExileLooker, usesThisTurn, recordUse, recordDiscard} from "../../state/index.mjs";
 import {compileSelector, saysAnother, selectMatching} from "../filter.mjs";
 import {event, cardRef, moveOne, playersFor, sacrificeOne, destructionQuestion, destructionChoice, dredgers, dredgeInstead, dredgeWords, draw as drawEffect} from "./zones.mjs";
-import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "./zones.mjs";
+import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw, drawOn, drawnBy} from "./zones.mjs";
 import {proliferate as giveEachAnother, addCounters, putCounter, moveCounters, removeCounter} from "./resources.mjs";
 import {makeCopies, afterwards, joinAttack, attackPlaces, attachTo, createToken, effectUntil, COPY_KEYS, gainControl, attach} from "./permanents.mjs";
 import {payGeneric, canPayGeneric, parseManaCost, manaValue, paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits, unlessPlans, planWords, payPlan} from "../../rules/mana.mjs";
@@ -2424,9 +2424,22 @@ export const dredgeDraw = {
 /* ---- replacedDraw (ROB-602; Underrealm Lich; CR 614.1a, 614.11, 121.6, 616.1): one card drawn as an effect resolves, where a
    `draw-replaced` static names its player -- which way replaces it, when there is a choice, then what that way asks (effects/
    zones.mjs, beginReplacedDraw). With none to replace it now, the card is drawn and nobody is asked. Queued by
-   script/resolution.mjs, one for each card a draw would draw; never written in a card script. ---- */
+   script/resolution.mjs, one for each card a draw would draw; never written in a card script.
+   Or a whole draw that could be made larger and then replaced (`pending`; ROB-723; effects/zones.mjs, drawOn), what it drew
+   remembered for what follows when it says so (`remember`, the players told to draw). ---- */
+const drawnOn = (state, remember, events) => {
+  if (remember) state.resolving.context.remembered = [...(state.resolving.context.remembered ?? []), ...drawnBy(state, remember, events)];
+};
 export const replacedDraw = {
   open(state, params, context) {
+    if (params.pending) {
+      const events = [], next = drawOn(state, params.pending, events, true);
+      if (params.remember) context.remembered = drawnBy(state, params.remember, events);
+      if (!next) return {events};
+      state.resolving.events.push(...events);
+      state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next, ...(params.remember ? {remember: params.remember} : {})};
+      return true;
+    }
     const ways = drawReplacedWays(state, params.player);
     if (!ways.length) return {events: drawEffect(state, {who: [params.player], count: 1}, context)};
     const events = [];
@@ -2441,13 +2454,20 @@ export const replacedDraw = {
   apply(state, awaiting, indices) {
     const events = [];
     const next = answerReplacedDraw(state, awaiting, indices, events);
+    drawnOn(state, awaiting.remember, events);
     if (!next) return events;
+    if (awaiting.remember) next.remember = awaiting.remember;
     state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next};
     return {events, again: true};
   },
-  /* The drawing player has left the game (CR 800.4a): nothing is drawn. */
-  left() {
-    return [];
+  /* The drawing player has left the game (CR 800.4a): nothing is drawn -- by them; the rest of the draw goes on. */
+  left(state, awaiting) {
+    if (!awaiting.pending) return [];
+    const events = [], next = drawOn(state, awaiting.pending, events, true);
+    drawnOn(state, awaiting.remember, events);
+    if (!next) return events;
+    state.awaiting = {kind: "effect-choice", effect: "replacedDraw", ...next, asked: (awaiting.asked ?? 0) + 1, ...(awaiting.remember ? {remember: awaiting.remember} : {})};
+    return {events, again: true};
   },
 };
 
