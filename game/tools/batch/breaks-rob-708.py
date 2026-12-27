@@ -35,8 +35,6 @@ BREAKS = [
      '|| (given.tapSelf === true && source !== null && landManaDamped(state, source))) return null;', ') return null;'),
     ("a triggered mana ability's pick not asked", A,
      'if (!action.mana || extras.length > 1) {', 'if (!action.mana) {'),
-    ('its only pick not made', A,
-     '      if (extras[0]) action = {...structuredClone(action), extra: extras[0]};\n', ''),
     ('a cast that cannot tap for it', A,
      "      units.get(offer.objectId).split ??= {...offer.split, abilityId: offer.abilityId};\n", ''),
     ('only one color planned for', M,

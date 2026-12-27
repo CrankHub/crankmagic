@@ -3470,7 +3470,6 @@ function performOffered(state, player, action, during) {
         state.awaiting = {kind: "choose-cost", player, action: structuredClone(action)};
         return [];
       }
-      if (extras[0]) action = {...structuredClone(action), extra: extras[0]};
     }
     /* A COUNTED TARGET (CR 601.2c, 602.2b; script/bind.mjs): taken with its placeholder, the offer stops to ask which,
        nothing moved or paid before the answer (rules/turn.mjs, "choose-targets"); taken with a list, the list is checked. */

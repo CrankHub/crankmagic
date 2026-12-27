@@ -15,6 +15,8 @@
  *   The room   a person's split over the wire, untapped again, reopened mid-question, backed out and replayed.
  */
 import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {randomUUID} from "node:crypto";
 import {createState, addObject} from "../game/engine/state/index.mjs";
 import {beginGame, advance, awaitingChoice, resolveAwaiting, cancelAwaiting} from "../game/engine/rules/turn.mjs";
@@ -59,6 +61,13 @@ const pool = (s) => Object.fromEntries(Object.entries(s.players[0].manaPool).fil
 const sum = (mana) => Object.values(mana).reduce((n, v) => n + v, 0);
 const SELVALA = card("Selvala, Heart of the Wilds");
 
+/* Run by section 2 in a process of its own: a match without the key and 44 mana, counted. */
+if (process.argv[2] === "--listed") {
+  const {s, ids} = play(BEFORE, [SELVALA, body("Colossus", 44)], {pool: {G: 1}});
+  console.log(taps(s, ids[SELVALA.card]).length);
+  process.exit(0);
+}
+
 /* ---- 1. Selvala beside an 81-power creature ---- */
 {
   const {s, ids} = play(NOW, [SELVALA, body("Colossus", 81)], {pool: {G: 1}});
@@ -75,7 +84,11 @@ const SELVALA = card("Selvala, Heart of the Wilds");
     [0, "amount", 81, 0, ["White", "Blue", "Black", "Red", "Green"].map((c) => [c, 81])], "taken, how much of each color is asked");
   eq([pool(s), s.objects[id].tapped === true], [{G: 1}, false], "before anything is paid (CR 602.2b)");
   for (const [amounts, why] of [[[81, 1, 0, 0, 0], "more than it makes"], [[80, 0, 0, 0, 0], "less"], [[82, -1, 0, 0, 0], "a negative amount"], [[80.5, 0.5, 0, 0, 0], "half a mana"], [[81], "not said for each color"], [undefined, "nothing said"]])
-    refuses(() => resolveAwaiting(structuredClone(s), [], amounts), `refused: ${why}`);
+  {
+    const t = structuredClone(s);
+    refuses(() => resolveAwaiting(t, [], amounts), `refused: ${why}`);
+    ok(t.awaiting, `and still asked: ${why}`);
+  }
   const back = structuredClone(s);
   cancelAwaiting(back);
   eq([pool(back), back.objects[id].tapped === true, back.priorityPlayer, back.awaiting, taps(back, id).length], [{G: 1}, false, 0, null, 1], "backed out, nothing is paid and it is offered again");
@@ -106,7 +119,10 @@ const SELVALA = card("Selvala, Heart of the Wilds");
   eq([thirty.length, thirty.every((a, i) => a.produce === i && a.split === undefined && sum(a.mana) === 30), thirty[0].mana, thirty.at(-1).mana], [46376, true, {W: 30}, {G: 30}], "a match without the key lists thirty mana's 46,376 ways, in the order its tape counts them");
   eq(few(BEFORE, 81).map((a) => a.split?.total), [81], "but not two million, where it could only stop");
   /* 45 mana, 211,876 ways: a list that always overflowed. 44, 194,580: one that did too, spread into one call; it is listed now. */
-  eq([few(BEFORE, 45).length, few(BEFORE, 44).length], [1, 194580], "and what it lists, however long, stops nothing");
+  eq(few(BEFORE, 45).length, 1, "nor any list that only ever stopped it");
+  /* With the stack Node gives a game's process, whatever this suite was given. */
+  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--listed"], {encoding: "utf8", env: {...process.env, NODE_OPTIONS: ""}});
+  eq([child.status, child.stdout.trim()], [0, "194580"], "and what it lists, however long, stops nothing");
 }
 
 /* ---- 3. Colors of its own, twice as much, a land made to make {C}, and a triggered mana ability's pick ---- */
