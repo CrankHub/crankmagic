@@ -168,6 +168,31 @@ globalThis.CrankBoard = Object.seal({
   /* A question that offers the choice: two or more copies still unaimed, and a recipient every one of them could take. */
   const trigBatch = d => !!trigKey(d) && d.remaining > 1 && d.options.some(o => o.allRemaining === true);
   const trigWay = d => trigPath && trigPath.key === trigKey(d) ? trigPath.path : null;
+  /* ONE ACTION, SEVERAL RECIPIENTS (ROB-712; Rob, 2026-12-27: "This approach would apply for each action in a stack where there is
+     more than one recipient and where the recipient can be the same. In instances where you must choose different recipients,
+     then we would skip that initial question and go directly into individual selection"). A spell, ability or trigger that names
+     two or more targets of its own ("target creature gets +1/+1" three times, Seeds of Strength) asks the two ways first when one
+     recipient may take them all -- an offer the engine makes with the same target in every slot -- and goes straight to choosing
+     each where the rules want them different ("another target"). The way chosen rides on the flow itself (`choiceFlow.way`), so
+     it ends with that cast. Recipients are grouped by player either way, and the players folded away are `trigShut`, keyed by
+     `groupKey`: the trigger's question, or this question and the card being cast. */
+  const groupKey = d => trigKey(d) ?? (view && d ? `${view.matchId}|${d.id}|${d.kind === 'priority' ? actionCard ?? '' : ''}` : null);
+  const isShut = (d, id) => !!(trigShut && trigShut.key === groupKey(d) && trigShut.ids.has(String(id)));
+  const groupHead = (id, n, shut) => `<button type="button" class="cm-flow-group-head" data-action="board-flow-group" data-owner="${e(String(id))}" aria-expanded="${!shut}" aria-label="${e(`${controllerName(id)}: ${n} ${n === 1 ? 'recipient' : 'recipients'}; ${shut ? 'show' : 'hide'} them`)}"><span class="cm-flow-caret" aria-hidden="true">${shut ? '▸' : '▾'}</span><span class="cm-flow-group-name">${e(controllerName(id))}</span><b class="cm-flow-group-n">${n}</b></button>`;
+  const slotKey = n => /^target:\d+:\d+$/.test(String(n?.key));
+  const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /* The flow's step, when it asks one of an action's two or more target slots: how many slots, which one this is, whether it is
+     the first, and the recipients one offer puts in every slot (`same`, as JSON). Null for anything else. */
+  function multiSlots(step) {
+    if (!choiceFlow || step.status !== 'choose' || !step.choices.length || !step.choices.every(c => c.kind === 'target' && slotKey(c))) return null;
+    const live = new Set(step.choices.flatMap(c => c.indices)), rows = choiceFlow.rows.filter(r => live.has(r.index));
+    const slots = new Set(rows.flatMap(r => r.path.filter(slotKey).map(n => n.key)));
+    if (slots.size < 2) return null;
+    const same = new Set();
+    for (const r of rows) {const t = r.path.filter(slotKey); if (t.length === slots.size && t.every(n => sameValue(n.value, t[0].value))) same.add(JSON.stringify(t[0].value));}
+    const done = step.trail.filter(slotKey).length;
+    return {count: slots.size, at: done + 1, first: done === 0, same};
+  }
   /* REPLACING ONE SOURCE'S MANA (Rob, 2026-12-21: "I want to be able to click that swamp in the confirm screen, press replace.
      Then on my battlefield, tap the basic mana, then tap the signet"). `lastFlow` is the last cast or activation this board sent
      from priority, and its picks (modes, targets), so a payment question the room asks after it can be backed out of and taken
@@ -257,10 +282,13 @@ globalThis.CrankBoard = Object.seal({
     const allButton=(c,i)=>`<button type="button" class="v-button compact cm-flow-all" data-action="board-flow-all" data-flow-choice="${i}" data-revision="${view.revision}" data-choice="${e(d.id)}" data-match="${e(view.matchId)}" aria-label="${e(`All remaining: send all ${d.remaining} remaining triggers at ${c.label}`)}"${sending?' disabled':''}>All remaining <b>×${d.remaining}</b></button>`;
     /* ROB-711: the way chosen for a trigger's copies (trigPath), and whether its recipients are drawn under each player's name. */
     const batch=trigBatch(d),way=trigWay(d),oneWay=batch && way==='all';
-    const grouping=!!trigKey(d) && (batch || !!way) && step.status==='choose' && step.choices.length>0 && step.choices.every(c=>c.kind==='target');
+    /* ROB-712: an action's own target slots (multiSlots); the two ways only where one recipient may take every slot. */
+    const multi=batch?null:multiSlots(step),mway=multi?choiceFlow.way ?? null:null,asksWays=!!multi && multi.first && multi.same.size>0;
+    const oneSlot=asksWays && mway==='all';
+    const grouping=(!!multi || (!!trigKey(d) && (batch || !!way))) && step.status==='choose' && step.choices.length>0 && step.choices.every(c=>c.kind==='target');
     const renderChoices=(nodes,grouped=false)=>nodes.map(c=>{const i=step.choices.indexOf(c);
       /* Send all to one: a recipient row picks that recipient for every copy (board-flow-one); it needs no All remaining of its own. */
-      if(oneWay)return choiceButton(c,i,{grouped,action:'board-flow-one'});
+      if(oneWay || oneSlot)return choiceButton(c,i,{grouped,action:'board-flow-one'});
       return allFor(c)?`<div class="cm-flow-row">${choiceButton(c,i,{grouped})}${allButton(c,i)}</div>`:choiceButton(c,i,{grouped});}).join('');
     const withLands=(nodes,grouped=false)=>{const r=nodes.filter(c=>!landChoice(c)),l=nodes.filter(landChoice);
       return r.length && l.length ? `${renderChoices(r,grouped)}<details class="cm-flow-lands cm-board-lands-group" data-lands-for="${e(d.id)}"${landsOpen===view.decision.id?' open':''}><summary>Lands ${l.length}</summary>${renderChoices(l,grouped)}</details>` : renderChoices(nodes,grouped);};
@@ -268,15 +296,16 @@ globalThis.CrankBoard = Object.seal({
        there would be a caret to collapse that section, or ... I just click the player name row"). A player's own row and what they
        control sit under their name, yours first; the name's row is one button, caret and all, folding that player's recipients away
        and back, for every copy of this trigger (trigShut). */
-    const ownerOfChoice=c=>{const o=d.options.find(x=>x.index===c.indices[0]);return c.value?.[0]==='player' ? c.value[1] : (o?.controllerId ?? findCard(c.value?.[1])?.controller);};
+    /* A cast's option names the card being cast, not its target: there, whose a recipient is comes from the card itself. */
+    const ownerOfChoice=c=>{const o=d.options.find(x=>x.index===c.indices[0]);return c.value?.[0]==='player' ? c.value[1] : multi ? (findCard(c.value?.[1])?.controller ?? o?.controllerId) : (o?.controllerId ?? findCard(c.value?.[1])?.controller);};
     const groupedChoices=nodes=>{
       /* The player first in their own section, then what they control. */
       const by=new Map();for(const c of [...nodes.filter(c=>c.value?.[0]==='player'),...nodes.filter(c=>c.value?.[0]!=='player')]){const id=ownerOfChoice(c);if(!by.has(id))by.set(id,[]);by.get(id).push(c);}
       const order=[...by.keys()].sort((a,b)=>(isYou(b)-isYou(a)) || (a??99)-(b??99));
-      return `<div class="cm-flow-groups">${order.map(id=>{const list=by.get(id),shut=!!(trigShut?.key===trigKey(d) && trigShut.ids.has(String(id))),who=controllerName(id);
-        return `<section class="cm-flow-group${isYou(id)?' is-mine':''}${shut?' is-shut':''}" data-owner="${e(String(id))}"><button type="button" class="cm-flow-group-head" data-action="board-flow-group" data-owner="${e(String(id))}" aria-expanded="${!shut}" aria-label="${e(`${who}: ${list.length} ${list.length===1?'recipient':'recipients'}; ${shut?'show':'hide'} them`)}"><span class="cm-flow-caret" aria-hidden="true">${shut?'▸':'▾'}</span><span class="cm-flow-group-name">${e(who)}</span><b class="cm-flow-group-n">${list.length}</b></button>${shut?'':`<div class="cm-flow-group-body">${withLands(list,true)}</div>`}</section>`;}).join('')}</div>`;};
-    /* Send all to one: only the recipients every copy still unaimed could take. */
-    const shown=oneWay ? step.choices.filter(allFor) : step.choices;
+      return `<div class="cm-flow-groups">${order.map(id=>{const list=by.get(id),shut=isShut(d,id);
+        return `<section class="cm-flow-group${isYou(id)?' is-mine':''}${shut?' is-shut':''}" data-owner="${e(String(id))}">${groupHead(id,list.length,shut)}${shut?'':`<div class="cm-flow-group-body">${withLands(list,true)}</div>`}</section>`;}).join('')}</div>`;};
+    /* Send all to one: only the recipients every copy still unaimed could take -- or, for one action's slots, every slot. */
+    const shown=oneWay ? step.choices.filter(allFor) : oneSlot ? step.choices.filter(c=>multi.same.has(JSON.stringify(c.value))) : step.choices;
     const choices=grouping ? groupedChoices(shown) : withLands(shown);
     /* The two ways, asked first (Rob: "If I select send all triggers to one recipient, then I'm given the list of valid recipients. If
        I choose individual recipients, then it uses the same approach it currently does"). Symbols first; the names say it whole. */
@@ -288,6 +317,17 @@ globalThis.CrankBoard = Object.seal({
         <button type="button" class="v-button cm-flow-path" data-action="board-flow-path" data-path="each" data-choice="${e(d.id)}" aria-label="${e(`Choose a recipient for each of the ${d.remaining} triggers`)}"${sending?' disabled':''}><span class="cm-flow-path-glyph" aria-hidden="true">☰</span><span>Choose each</span></button>
       </div>
       <div class="cm-decide-actions">${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+    }
+    /* ROB-712: the same two ways for one action's own target slots, where one recipient may take them all. */
+    if(asksWays && !mway){
+      const heading=source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e(d.title);
+      const back=choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):'';
+      return `<section class="cm-board-decision cm-choice-flow cm-flow-paths" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="paths" data-slots="${multi.count}" aria-label="${e(d.title)}"><h2>${heading}</h2>${forRunNote(d)+rewindNote(d)}
+      <div class="cm-board-options cm-flow-path-options" role="group" aria-label="${e(`${multi.count} targets to choose`)}">
+        <button type="button" class="v-button cm-flow-path" data-action="board-flow-path" data-path="all" data-choice="${e(d.id)}" aria-label="${e(`Send all ${multi.count} targets to one recipient`)}"${sending?' disabled':''}><span class="cm-flow-path-glyph" aria-hidden="true">⇉</span><span>Send all to one</span><b>×${multi.count}</b></button>
+        <button type="button" class="v-button cm-flow-path" data-action="board-flow-path" data-path="each" data-choice="${e(d.id)}" aria-label="${e(`Choose a recipient for each of the ${multi.count} targets`)}"${sending?' disabled':''}><span class="cm-flow-path-glyph" aria-hidden="true">☰</span><span>Choose each</span></button>
+      </div>
+      <div class="cm-decide-actions">${back}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
     }
     const review=step.trail.filter(n=>!['source','action','count'].includes(n.kind) && !(n.key==='payment-method' && !n.value.length));
     const reviewRows=[];
@@ -315,10 +355,13 @@ globalThis.CrankBoard = Object.seal({
     /* Send all to one, said above its recipients: how many go to the one picked. */
     const oneNote=oneWay && !ready ? `<p class="cm-flow-path-note" aria-label="${e(`Send all ${d.remaining} triggers to one recipient`)}"><span aria-hidden="true">⇉</span> All to one <b>×${d.remaining}</b></p>` : '';
     /* Back on the list of a way chosen (nothing picked yet) goes back to the two ways. */
+    /* ROB-712: one action's slots. Send all to one says how many slots the one pick fills; Choose each, which slot this is. */
+    const slotNote=oneSlot ? `<p class="cm-flow-path-note cm-flow-slot-note" aria-label="${e(`Send all ${multi.count} targets to one recipient`)}"><span aria-hidden="true">⇉</span> All to one <b>×${multi.count}</b></p>`
+      : multi ? `<p class="cm-flow-path-note cm-flow-slot-note" aria-label="${e(`Recipient ${multi.at} of ${multi.count}`)}"><span aria-hidden="true">☰</span> Recipient <b>${multi.at}</b> of <b>${multi.count}</b></p>` : '';
     const backPaths=batch && way && !choiceFlow.selections.length ? b('Back','board-flow-paths',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`) : '';
-    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}${oneNote}
+    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}${oneNote}${slotNote}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
-      <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):backPaths}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+      <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length || (asksWays && mway)?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):backPaths}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
   /* What a Replace takes again (manaSwap): the cast or activation in front of the player, with its picks -- from priority, the
      flow's own; for the room's payment question (`choose-cost:<card>` or `choose-cost:<card>:<ability>`, which may be backed out
@@ -834,7 +877,7 @@ globalThis.CrankBoard = Object.seal({
     /* On a phone the board you are looking at is the only one on screen: when you are asked, it is yours. */
     if (phone() && view.decision && view.decision.id !== before) focus = view.seat;
     /* The way chosen for a trigger's copies (trigPath, ROB-711) lasts while they are asked; anything else asked forgets it. */
-    {const k=trigKey(view.decision); if (trigPath && trigPath.key !== k) trigPath=null; if (trigShut && trigShut.key !== k) trigShut=null;}
+    {let k=trigKey(view.decision); if (trigPath && trigPath.key !== k) trigPath=null; k=groupKey(view.decision); if (trigShut && trigShut.key !== k) trigShut=null;}
     if ((view.decision && view.decision.id) !== before) {choiceFlow=null;allAt=null;allAsk=false;flowPaused=false;actionCard=null;draftRevision=null;picked = []; amounts = []; sending = false; alsoOpen = false; if(view.decision && view.decision.kind !== "priority") {actionsShut = false;}}
     if (priorBlocks !== blockContext()) {blockEpoch++; blockAttacker=null;picked = []; blockSelected = null; blockResult = null; blockListOpen = false;}
     // The popup owns its source image; required choices never open an automatic side inspection.
@@ -2846,7 +2889,10 @@ globalThis.CrankBoard = Object.seal({
       if(stacks.some(ss=>choiceTargets(ss[0]).reduce((n,g)=>n+g.targets.length,0)>1))return `<div class="cm-target-options" data-wf="W15">${landGroup(stacks)}</div>`;
       const by=new Map();
       for(const stack of stacks.filter(ss=>!ss[0].decline)) {const id=stack[0].controllerId ?? stack[0].targetGroups?.[0]?.targets?.[0]?.controllerId; if(!by.has(id))by.set(id,[]);by.get(id).push(stack);}
-      return `<div class="cm-target-options" data-wf="W15">${[...by].sort(([a],[b])=>(isYou(a))-(isYou(b))).map(([id,ss])=>`<section class="cm-target-controller"><h3>${e(controllerName(id))}</h3>${landGroup(ss)}</section>`).join("")}</div>`;
+      /* ROB-712: each player's name row folds their recipients away and back, as in the pop-up's lists (groupHead). A pick in a
+         folded section stays picked. */
+      return `<div class="cm-target-options" data-wf="W15">${[...by].sort(([a],[b])=>(isYou(a))-(isYou(b))).map(([id,ss])=>{const shut=isShut(d,id);
+        return `<section class="cm-target-controller cm-target-group${shut?' is-shut':''}" data-owner="${e(String(id))}"><h3>${groupHead(id,ss.reduce((n,s)=>n+s.length,0),shut)}</h3>${shut?'':landGroup(ss)}</section>`;}).join("")}</div>`;
     };
     /* EVERY CARD LOOKED AT (ROB-707; Rob, 2026-12-27: Carth the Lion entered and he was not shown the top seven): a dig that
        can take only some of the cards it looks at says all of them (`looked`), and they are drawn above the choices, in the
@@ -4568,7 +4614,15 @@ globalThis.CrankBoard = Object.seal({
   /* ROB-711: the way chosen for a trigger's copies -- Send all to one, or Choose each (today's list) -- kept while they are asked. */
   actions['board-flow-path'] = el => {
     const d=view?.decision;
-    if(sending || !d || el?.dataset?.choice!==d.id || !trigBatch(d) || !['all','each'].includes(el.dataset.path))return;
+    if(sending || !d || el?.dataset?.choice!==d.id || !['all','each'].includes(el.dataset.path))return;
+    /* ROB-712: for one action's own slots, the way rides on this cast's flow. */
+    if(!trigBatch(d)){
+      const m=choiceFlow ? multiSlots(CrankChoiceFlow.step(choiceFlow)) : null;
+      if(!m || !m.first || !m.same.size)return;
+      choiceFlow={...choiceFlow,way:el.dataset.path};
+      draw();document.querySelector('#cm-board-decision .cm-flow-option, #cm-board-decision .cm-flow-group-head')?.focus({preventScroll:true});
+      return;
+    }
     trigPath={key:trigKey(d),path:el.dataset.path};allAt=null;allAsk=false;
     draw();document.querySelector('#cm-board-decision .cm-flow-option, #cm-board-decision .cm-flow-group-head')?.focus({preventScroll:true});
   };
@@ -4581,6 +4635,18 @@ globalThis.CrankBoard = Object.seal({
   /* Send all to one: the recipient picked for every copy, as All remaining picks it, and the review's Confirm sends them all at
      once -- no are-you-sure, the way was chosen up front (Rob: "I want to be able to press 2"). */
   actions['board-flow-one'] = el => {
+    /* ROB-712: one action's slots -- the recipient picked for every slot, layer by layer, and the review shown; Back undoes them
+       together (board-flow-back). */
+    if(choiceFlow && !sending && view?.decision && !trigBatch(view.decision) && choiceFlow.way==='all'){
+      if(Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)return;
+      const step=CrankChoiceFlow.step(choiceFlow),m=multiSlots(step),node=step.choices[Number(el.dataset.flowChoice)];
+      if(!m || !m.first || !node || !m.same.has(JSON.stringify(node.value)))return;
+      const oneAt=choiceFlow.selections.length;let f=choiceFlow;
+      for(;;){const s=CrankChoiceFlow.step(f);if(s.status!=='choose')break;const c=s.choices.find(x=>slotKey(x) && sameValue(x.value,node.value));if(!c)break;f=CrankChoiceFlow.select(f,c.id);}
+      choiceFlow={...f,oneAt,oneEnd:f.selections.length};
+      draw();document.querySelector('[data-action=board-flow-confirm], #cm-board-decision .cm-flow-option')?.focus({preventScroll:true});
+      return;
+    }
     if(!choiceFlow || sending || Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId || trigWay(view.decision)!=='all')return;
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
     if(!node || node.indices.length!==1 || view.decision.options.find(o=>o.index===node.indices[0])?.allRemaining!==true)return;
@@ -4590,13 +4656,18 @@ globalThis.CrankBoard = Object.seal({
   };
   /* A player's name row: their recipients folded away, or back (trigShut), for every copy of this trigger. */
   actions['board-flow-group'] = el => {
-    const key=trigKey(view?.decision),id=el?.dataset?.owner;
+    const key=groupKey(view?.decision),id=el?.dataset?.owner;
     if(!key || id===undefined)return;
     if(!trigShut || trigShut.key!==key)trigShut={key,ids:new Set()};
     if(trigShut.ids.has(id))trigShut.ids.delete(id);else trigShut.ids.add(id);
     draw();document.querySelector(`#cm-board-decision .cm-flow-group-head[data-owner="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
   };
-  actions['board-flow-back'] = () => {if(choiceFlow && !sending){allAt=null;allAsk=false;flowAim=null;choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
+  actions['board-flow-back'] = () => {if(choiceFlow && !sending){allAt=null;allAsk=false;flowAim=null;
+    /* ROB-712: back from a way chosen for one action's slots, to the two ways; back from Send all to one's pick, to its list. */
+    const m=choiceFlow.way ? multiSlots(CrankChoiceFlow.step(choiceFlow)) : null;
+    if(m?.first && m.same.size){const {way,...rest}=choiceFlow;choiceFlow=rest;draw();return;}
+    if(Number.isInteger(choiceFlow.oneAt) && choiceFlow.selections.length===choiceFlow.oneEnd){const {oneAt,oneEnd,...rest}=choiceFlow;choiceFlow={...rest,selections:rest.selections.slice(0,oneAt)};draw();return;}
+    choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
   actions['board-flow-confirm'] = el => {
     if(!choiceFlow || sending || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
