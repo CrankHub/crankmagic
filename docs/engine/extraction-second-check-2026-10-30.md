@@ -9,6 +9,21 @@ extraction and testing process to better catch these going forward as practice."
 (below), and the census asked the engine in the scenario runner's defaults, not the table's configuration, which inflated its cast
 findings from 4 cards to 59. This version says what was measured with the table's flags, and what is not known.
 
+**Status 2026-12-27 (ROB-720).** The sections below record 2026-10-31 and are not current counts. What is true on `main` now, read from the
+code and the suite on that day:
+
+- The census builds its states with eight table flags, not three: `pooledTaps`, `xTaps`, `phyrexianTaps`, `permittedTaps`, `abilityTaps`,
+  `abilityManaTaps`, `hybridTaps`, `flashbackTaps` (`TABLE_FLAGS`). `preparedTaps` is still the one the scenario runner cannot take.
+- **No class is advisory.** `CLASS_POLICY` is empty (ROB-441, 2026-11-20, as the tool's own comment records). The
+  costed-ability gap the sections below call advisory was closed by `abilityTaps` (ROB-317, #1016) and its `{X}` abilities, and the three
+  `{2/X}` casts by `hybridTaps` (ROB-354, #1019). The advisory mechanism remains in the tool; nothing uses it.
+- The baseline holds one finding, on one card: **Burn at the Stake** (`CAST_ONLY_WHEN_FLOATED`), whose additional cost taps creatures. The
+  closing comment on ROB-354 for #1023 (ROB-441) calls it a design limit (a creature tapped for mana cannot also pay its tap-creatures cost);
+  nothing in the repository records that, and I did not verify the cause.
+- `tests/engine-interaction-census.mjs` is 113 checks and passed on `main` that day. It also reads the tokens a card makes and how many modes a
+  player may take (ROB-542, below).
+- Layers C and D (the question's wording, the view, taking each way to its end) have no check in the tool or the suite; ROB-346 is still Backlog.
+
 ## What yesterday's bugs turned out to be
 
 | Issue | The card's extra way | What it was | Why nothing caught it earlier |
@@ -39,7 +54,7 @@ Seven patterns:
    spells are still offered only once the mana is floated (Burn at the Stake; Reigning Victor, Spectral Procession and Temur
    Tawnyback, which carry three `{2/X}` symbols), and 882 defined cards (893 with the compiler's candidates) have a costed ability
    offered only once the mana is floated. The first is a defect class (ROB-326 was one). The second is an engine fact that no player
-   report has confirmed matters, so the census counts it and does not enforce it.
+   report has confirmed matters, so the census counted it and did not enforce it. (Counts of 2026-10-31; both are closed now, see the status.)
 2. **The scenarios prove the way by hand-driving the state in which it survives.** 7,632 of the 8,705 scenarios that cast or
    activate (87.7%) tap lands by hand before the `cast` or `activate` step. They assert the end state, never the offer.
 3. **Every check reads the layer below it.** The compiler's checks read the compiler's own output; a scenario reads the
@@ -63,7 +78,7 @@ question a player asks.
 | Layer | Question | Catches | How it knows |
 | --- | --- | --- | --- |
 | **A, extraction** (text against definition) | does the definition keep every way the text offers? | modes, spree, way keywords (flashback, kicker, evoke...), cycling, "cost: effect" abilities and the *parts* of each cost, loyalty abilities, additional costs, unions of targets | the text alone |
-| **B, funding state** (behavioral, metamorphic) | does a player see this way without floating mana first? | patterns 1 and 2, for every spell and every costed ability | the same state, built with the table's flags, with the lands **untapped** and with them **tapped by hand**: every offer the second has, the first must have. It knows no right answer, so it holds for a card nobody has read. Casts are a **hard** class; activations are **advisory** |
+| **B, funding state** (behavioral, metamorphic) | does a player see this way without floating mana first? | patterns 1 and 2, for every spell and every costed ability | the same state, built with the table's flags, with the lands **untapped** and with them **tapped by hand**: every offer the second has, the first must have. It knows no right answer, so it holds for a card nobody has read. On 2026-10-31 casts were a **hard** class and activations **advisory**; both are hard now (status above) |
 | **B, way parity** | does a cost payable two ways offer both? | Phyrexian `{U/P}`, hybrid, `{2/W}` | each way's exact lands, nothing more |
 
 ```bash
@@ -153,12 +168,12 @@ the first step of any "option X is not offered" report, before reading code.
 6. **A refusal says why.** If the way is correctly unavailable (no creature to copy; too little mana; an elked Food), the
    board says what is wrong and what to do instead.
 
-## What is next (none of it done here)
+## What was next on 2026-10-31 (struck through where done by 2026-12-27)
 
 | Item | Owner | Why it waits |
 | --- | --- | --- |
-| Offer an activation from untapped sources (an `autoTap` for abilities, as casts have), if players meet the gap | Engine, after W5's cost-version ABI (ROB-315) | not confirmed by any report; it edits the payment code W5 holds in a frozen proof; a design call on how Cancel and the funding question work for abilities. Then promote the advisory class |
-| The 4 casts left: three `{2/X}` symbols in one cost, and an additional cost that taps creatures | Engine | measured, cause not read |
+| ~~Offer an activation from untapped sources (an `autoTap` for abilities, as casts have), if players meet the gap~~ | done | `abilityTaps` (ROB-317, #1016), its `{X}` abilities, and the class enforced (ROB-441) |
+| ~~The 4 casts left: three `{2/X}` symbols in one cost, and an additional cost that taps creatures~~ | 3 of 4 done | `hybridTaps` (ROB-354, #1019) took the three `{2/X}` cards; Burn at the Stake (the tap-creatures cost) remains in the baseline |
 | Layer C: the question and the view. For every `anyOf` target, the title and options name each type (Winter); for every "becomes", the view carries an appearance (Oko's Elk) | Engine + Play (Shared contract) | needs the view field of ROB-329 |
 | Layer D: take each way and resolve it, from the offer, for every mode and payment way, with a mutation proof | Engine, wave 0's exercise gate | this is the "exercised" gate wave 0 already requires; the census gives it the list of ways |
 | ~~Retire or regenerate `support.json`~~ | done | #981 generates it from the directory; ROB-347 is moot |
