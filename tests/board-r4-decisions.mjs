@@ -89,7 +89,7 @@ try{
    {index:1,label:'Copter and Your artifact',targetGroups:[{targets:[{kind:'object',id:9002,controllerId:1},{kind:'object',id:9004,controllerId:0}]}]}]};
   const {page,context,sent}=await open('focus',1440,'sapphire-obsidian',v);
   const labels=await page.locator('[data-action=board-flow-choice]').allTextContents();
-  eq(labels.map(t=>t.trim()),['Sol Ring · Maya','Your artifact · You'],'common first target is automatic; only remaining distinct targets appear');
+  eq(labels.map(t=>t.trim()),['Your artifact','Sol Ring'],'common first target is automatic; only remaining distinct targets appear');
   await choose(page,1);ok((await page.locator('.cm-choice-review').textContent()).includes("Smuggler's Copter"),'automatic target remains visible in confirmation');
   await page.locator(confirm).click();eq(sent.filter(s=>s.type==='act').map(s=>s.indices),[[1]],'combination submits only the original legal combination');await context.close();
  }

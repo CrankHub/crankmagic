@@ -27,7 +27,7 @@
  */
 
 import {cardsIn, moveObject, addObject, valueCostOf, rememberExileLooker, usesThisTurn, recordUse, recordDiscard} from "../../state/index.mjs";
-import {compileSelector, selectMatching} from "../filter.mjs";
+import {compileSelector, saysAnother, selectMatching} from "../filter.mjs";
 import {event, cardRef, moveOne, playersFor, sacrificeOne, destructionQuestion, destructionChoice, dredgers, dredgeInstead, dredgeWords, draw as drawEffect} from "./zones.mjs";
 import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "./zones.mjs";
 import {proliferate as giveEachAnother, addCounters, putCounter, moveCounters, removeCounter} from "./resources.mjs";
@@ -493,9 +493,21 @@ export const dig = {
     const offered = budget === undefined ? fitting : fitting.filter((id) => cardManaValue(state, id) <= budget);
     /* "Reveal the top four": each card, revealed before anything is taken (CR 701.20a). */
     const revealed = params.reveal === true ? revealedEvents(state, looker, looked) : [];
-    /* Nothing among them that may be taken: nobody is asked, and the rest go where they go. */
+    /* Nothing among them that may be taken: nothing to choose, and the rest go where they go. */
     if (offered.length === 0) {
       const events = [...revealed];
+      /* "LOOK AT THE TOP SEVEN CARDS OF YOUR LIBRARY. YOU MAY REVEAL A PLANESWALKER CARD FROM AMONG THEM" (Carth the Lion, ROB-707;
+         CR 701.20e): looked at, so its looker sees them -- even with none of the kind to take. Rob, 2026-12-27: Carth entered
+         and he was never shown the seven. A private look whose rest go to the bottom unasked (in a random order, or one card)
+         is shown as an acknowledgment of the cards looked at; the rest go once it is answered. A look with an order to choose
+         already shows them (digRestAsked), and a revealed one shows them to everyone. Its random order still needs the
+         stream from the start, as when the rest went at once. */
+      if (fits !== null && params.reveal !== true && (params.rest ?? "bottom") === "bottom" && (params.random === true || looked.length === 1)) {
+        if (params.random === true && !rng) throw new Error("A random order needs the game's random stream");
+        state.awaiting = {kind: "effect-choice", effect: "dig", player: looker, step: "look", cards: looked, lookingFor: noun(params.selector),
+          rest: "bottom", random: params.random === true, ...(params.remember ? {remember: true} : {})};
+        return true;
+      }
       /* Two or more of them to the bottom in any order: that order is still the looker's to choose (digRestAsked). */
       if (digRestAsked(state, {player: looker, rest: params.rest, random: params.random === true}, looked, [])) { state.resolving?.events.push(...events); return true; }
       digRest(state, looker, looked, {rest: params.rest ?? "bottom", random: params.random === true}, rng, events);
@@ -549,6 +561,10 @@ export const dig = {
 
   choice(state, awaiting) {
     /* The rest's order on the bottom (digRestAsked): all of them, the first chosen highest. */
+    /* Looked at, nothing of the kind among them (ROB-707): the cards, to see, and OK. */
+    if (awaiting.step === "look") return {id: `dig-look:${awaiting.cards.join(",")}`,
+      title: `Top ${awaiting.cards.length} of your library: no ${String(awaiting.lookingFor).replace(/^an? /, "")} card to take`,
+      mode: "ack", min: 0, max: 0, options: cardOptions(state, awaiting.cards)};
     if (awaiting.step === "order") return {id: `dig-order:${awaiting.cards.join(",")}`, title: "Put the rest on the bottom of your library in any order, the first you choose highest",
       mode: "order", min: awaiting.cards.length, max: awaiting.cards.length, options: cardOptions(state, awaiting.cards)};
     if (awaiting.groups) {
@@ -557,13 +573,19 @@ export const dig = {
         mode: "many", min: 0, max: 1, options: cardOptions(state, offered)};
     }
     const offered = awaiting.offered ?? awaiting.cards;
+    /* Every card looked at, in the order looked at (ROB-707): those that cannot be taken shown beside those that can -- the
+       player looked at all of them (CR 701.20e) -- and never an option. Only for a private look: a revealed one is already
+       shown to every seat. */
+    const looked = !awaiting.revealed && offered.length < awaiting.cards.length
+      ? {looked: awaiting.cards.map((id) => ({cardId: id, label: state.objects[id].card, offered: offered.includes(id)}))} : {};
     if (awaiting.budget !== undefined) {
       const left = budgetLeft(state, awaiting);
-      return {id: `dig:${awaiting.cards.join(",")}:${awaiting.picked.join(",")}`,
+      return {...looked, id: `dig:${awaiting.cards.join(",")}:${awaiting.picked.join(",")}`,
         title: `Choose a card to put onto the ${awaiting.to}: total mana value ${awaiting.budget} or less left${awaiting.picked.length ? `, ${awaiting.picked.map((id) => state.objects[id].card).join(", ")} chosen` : ""}`,
         mode: "one", min: 1, max: 1, options: [...cardOptions(state, left), {index: left.length, label: "No more"}]};
     }
     return {
+      ...looked,
       id: `dig:${awaiting.cards.join(",")}`,
       title: awaiting.toByType ? `Choose ${awaiting.min === 0 ? "up to " : ""}${awaiting.take} to reveal`
         : awaiting.to === "exile" ? `Choose ${awaiting.min === 0 ? "up to " : ""}${awaiting.take} to exile${awaiting.faceDown ? " face down" : ""}`
@@ -577,6 +599,13 @@ export const dig = {
   },
 
   apply(state, awaiting, indices, extra = {}, rng = null) {
+    /* Seen (ROB-707): the rest to the bottom, as they would have gone unasked. */
+    if (awaiting.step === "look") {
+      if ((indices ?? []).length !== 0) throw new Error("Nothing among them can be taken: say you have seen them");
+      const events = [];
+      digRest(state, awaiting.player, awaiting.cards, {rest: "bottom", random: awaiting.random === true}, rng, events);
+      return awaiting.remember ? {events, remembered: []} : events;
+    }
     /* The order answered (inOrder: one an answer leaves out keeps its place after them): to the bottom in that order, each
        still in the library -- and what the dig took, remembered now. */
     if (awaiting.step === "order") {
@@ -960,15 +989,20 @@ export const proliferate = {
 /* "Each opponent sacrifices a creature", "target player sacrifices a creature": each player named, in turn, chooses
    which of their OWN permanents that fit the selector go -- nobody can sacrifice what they do not control -- and
    they go to their owners' graveyards, which is a death "dies" sees (CR 700.4). A player with none is not asked. */
+/* THE SOURCE GONE before the question is asked ("you may sacrifice another creature", Ruthless Lawbringer shocked with its trigger
+   waiting): the question keeps which object it was, so "another" is another than that -- every creature the player still
+   controls -- as it is asked and as it is answered (CR 109.5, 113.7a, 608.2h). Only for a selector that says `another`. */
+const goneSource = (context, selector) => ((context.source ?? null) === null && context.lastKnown?.cardId !== undefined && saysAnother(selector)
+  ? {lastKnown: {cardId: context.lastKnown.cardId}} : {});
 /* What a player may sacrifice: their own permanents the selector describes -- "another" read against the effect's source
    ("Korvold ... sacrifice another permanent"). */
-const sacrificeable = (state, player, selector, source = null) => {
+const sacrificeable = (state, player, {selector, source = null, lastKnown = null}) => {
   /* Nothing, for a player an opponent's spell or ability can't make sacrifice (Tamiyo, Collector of Tales; ROB-587): not
      theirs to choose, so they are not asked, and keep what they have (rules/statics.mjs, opponentCantCause). */
   if (opponentCantCause(state, player, "sacrifice")) return [];
   const matches = compileSelector({...(selector ?? {}), what: "permanent", controller: "you"});
   /* Never one that can't be sacrificed (Alexios; rules/statics.mjs): it is not theirs to choose. */
-  return state.zones.battlefield.filter((id) => matches(state, id, {controller: player, source}) && !cantBeSacrificed(state, id));
+  return state.zones.battlefield.filter((id) => matches(state, id, {controller: player, source, ...(lastKnown ? {lastKnown} : {})}) && !cantBeSacrificed(state, id));
 };
 /* "A creature with the greatest power among creatures that player controls" (Crackling Doom), "the greatest mana value"
    (Soul Shatter): of what may be sacrificed, those with the most -- a tie is the player's choice among them. */
@@ -986,7 +1020,7 @@ const greatestOf = (state, greatest, ids) => {
   return ids.filter((id) => value(state, id) === most);
 };
 const offeredToSacrifice = (state, player, awaiting) => {
-  const mine = sacrificeable(state, player, awaiting.selector, awaiting.source ?? null);
+  const mine = sacrificeable(state, player, awaiting);
   if (!awaiting.greatest || !mine.length) return mine;
   const value = greatestBy[awaiting.greatest], most = Math.max(...mine.map((id) => value(state, id)));
   return mine.filter((id) => value(state, id) === most);
@@ -1029,7 +1063,7 @@ function nextKeepType(state, awaiting) {
 }
 function sacrificeUnkept(state, awaiting) {
   const events = [];
-  const going = awaiting.everyone.flatMap((player) => sacrificeable(state, player, awaiting.selector, awaiting.source).filter((id) => !(awaiting.kept[player] ?? []).includes(id)));
+  const going = awaiting.everyone.flatMap((player) => sacrificeable(state, player, awaiting).filter((id) => !(awaiting.kept[player] ?? []).includes(id)));
   for (const id of going) sacrificeOne(state, id, events);
   return events;
 }
@@ -1048,7 +1082,7 @@ export const sacrifice = {
   open(state, params, context) {
     /* CR 101.4: the active player chooses first, then each other player in turn order. */
     const seats = state.players.length, apnap = (p) => (p - state.activePlayer + seats) % seats;
-    const asked = {selector: params.selector ?? {}, source: context.source ?? null, ...(params.keep !== undefined ? {keep: params.keep} : {}), ...(params.greatest ? {greatest: params.greatest} : {}),
+    const asked = {selector: params.selector ?? {}, source: context.source ?? null, ...goneSource(context, params.selector), ...(params.keep !== undefined ? {keep: params.keep} : {}), ...(params.greatest ? {greatest: params.greatest} : {}),
       ...(params.keepExactly === true ? {keepExactly: true} : {}), ...(params.keptCounter !== undefined ? {keptCounter: params.keptCounter} : {}),
       ...(params.rememberKept === true ? {rememberKept: true} : {}),
       /* EXPLOIT (CR 702.110; cards/index.mjs): what its controller sacrifices as the ability resolves, this creature -- the
@@ -1408,11 +1442,12 @@ function payOptions(state, awaiting) {
   /* "YOU MAY TAP ANOTHER UNTAPPED MERFOLK YOU CONTROL. WHEN YOU DO, ..." (Meanders Guide; CR 118.12a, 603.12): each untapped
      permanent of the payer's the selector describes its own option -- `another` not the ability's source -- and not paying.
      Which one is the payer's choice. */
+  const asker = {controller: player, source: awaiting.source, ...(awaiting.lastKnown ? {lastKnown: awaiting.lastKnown} : {})};
   if (awaiting.tapIds) return awaiting.tapIds.filter((id) => state.objects[id]?.zone === "battlefield" && !state.objects[id].tapped && controllerOf(state, id) === player)
     .map((id) => ({label: `Tap ${state.objects[id].card}${also}`, pay: true, tap: id, cardId: id}));
   if (awaiting.tap) {
     const fits = compileSelector({...awaiting.tap, what: "permanent", controller: "you"});
-    return state.zones.battlefield.filter((id) => !state.objects[id].tapped && fits(state, id, {controller: player, source: awaiting.source}))
+    return state.zones.battlefield.filter((id) => !state.objects[id].tapped && fits(state, id, asker))
       .map((id) => ({label: `Tap ${state.objects[id].card}${also}`, pay: true, tap: id, cardId: id}));
   }
   /* "UNLESS YOU RETURN ANOTHER CREATURE YOU CONTROL TO ITS OWNER'S HAND" (Faerie Impostor; CR 118.12a, a cost other than
@@ -1420,7 +1455,7 @@ function payOptions(state, awaiting) {
      and none, and not paying is all there is. Which one is the payer's choice (AGENTS.md: the players decide). */
   if (awaiting.returnToHand) {
     const fits = compileSelector({...awaiting.returnToHand, what: "permanent", controller: "you"});
-    return state.zones.battlefield.filter((id) => fits(state, id, {controller: player, source: awaiting.source}))
+    return state.zones.battlefield.filter((id) => fits(state, id, asker))
       .map((id) => ({label: `Return ${state.objects[id].card} to its owner's hand${also}`, pay: true, bounce: id, cardId: id}));
   }
   return [{label: `Pay ${paid || `{${amount}}`}`, pay: true}];
@@ -1474,7 +1509,7 @@ export const unlessPays = {
       ...(params.tap === "that card" ? {tapIds: context.about?.card !== undefined && context.about.card !== null ? [context.about.card] : []} : {}),
       ...(params.timesAny === true ? {timesAny: true} : {}),
       ...(params.exileFromGraveyard ? {exileFromGraveyard: structuredClone(params.exileFromGraveyard), ...(params.exileSelf === true ? {exileSelf: true} : {})} : {}),
-      effects: structuredClone(params.effects ?? []), source: context.source ?? null,
+      effects: structuredClone(params.effects ?? []), source: context.source ?? null, ...goneSource(context, [params.tap, params.returnToHand]),
       /* "You may pay {1}. If you do, ...": the effects when it is paid, not when it is not. */
       ...(params.ifPaid ? {ifPaid: true} : {}),
       /* "Counter target spell unless its controller pays {2}. If they do, you create a Lander token" (Divert Disaster; CR
@@ -2509,7 +2544,7 @@ export const chooseCard = {
       /* And the X its spell was cast with: "a creature card with mana value X or less" (Finale of Devastation; script/filter.mjs). */
       /* And what its cost sacrificed, as it last existed (CR 608.2h): "a creature card with mana value X or less, where X is 2 plus
          the sacrificed creature's mana value" (Eldritch Evolution; card load 1128 W2-S10; script/amount.mjs). */
-      .some((m) => m(state, id, {controller: player, source: context.source, ...(context.about ? {about: context.about} : {}),
+      .some((m) => m(state, id, {controller: player, source: context.source, ...goneSource(context, alternatives), ...(context.about ? {about: context.about} : {}),
         ...(context.sacrificed ? {sacrificed: context.sacrificed} : {}), ...(context.x !== undefined ? {x: context.x} : {})}));
     const fitting = greatestOf(state, params.greatest, pool.filter(fits));
     /* "Any number of creature cards with total mana value 6 or less" (Protean Hulk; ROB-594, CR 701.23, 202.3): `totalManaValueAtMost` (as dig's, Ao), a
