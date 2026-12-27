@@ -511,6 +511,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* And tapped for with the floating mana that may be spent on it, not what a cast of its source could spend (ROB-706: Sage of
          Fables, offered on Wizard-spell mana, stopped a game): new matches only (rules/actions.mjs, `abilityManaTaps`). */
       abilityManaTaps: true,
+      /* Mana "in any combination of colors" is one tap whose colors are asked for, once there are more than a few ways to split it
+         (ROB-708: Selvala beside an 81-power creature listed two million taps and stopped a game): new matches only
+         (rules/actions.mjs, `manaSplits`). */
+      manaSplits: true,
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,

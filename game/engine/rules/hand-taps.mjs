@@ -10,8 +10,8 @@
  * This finds those taps for a seat's hand and command zone, cheapest first, and tries them on a copy of the game: what comes back is a
  * cast the rules offer once they are made. It reads the game and changes nothing. Same game, same answer.
  */
-import {parseManaCost, manaValue, sourceTapPlans, paymentOptions, poolSize, MANA_KEYS} from "./mana.mjs";
-import {manaOffers, manaAlternatives, castCost, legalActions, applyAction} from "./actions.mjs";
+import {parseManaCost, manaValue, sourceTapPlans, splitsFor, automaticPayment, canPay, paymentOptions, poolSize, MANA_KEYS} from "./mana.mjs";
+import {manaOffers, manaAlternatives, splitOf, castCost, legalActions, applyAction} from "./actions.mjs";
 import {abilitiesOf, deriving} from "./layers.mjs";
 import {poolFor, wouldPay} from "./restricted-mana.mjs";
 import {commanderTax} from "./commander.mjs";
@@ -33,20 +33,22 @@ const pain = (ability) => {
 
 /* This player's sources for this spell: `units` for the planner (rules/mana.mjs, sourceTapPlans), each output the mana it makes, and
    what it costs beside it; `filters`, the ones that take mana first. */
-function sourcesFor(state, player, id, offers) {
+function sourcesFor(state, player, id, offers, cost) {
   const units = new Map(), filters = [];
   const ways = [];
   for (const o of offers) {
     if (o.costChoice || o.extra) continue;
     const ability = abilitiesOf(state, o.objectId).find((a) => a.id === o.abilityId);
-    if (ability && !ability.cost) ways.push({ability, o, mana: o.mana});
+    if (ability && !ability.cost) for (const mana of o.split ? splitsFor(o.split, cost) : [o.mana]) ways.push({ability, o, mana});
   }
   /* A filter is offered only once the pool can pay for it, so it is read off the battlefield. */
   for (const objectId of state.zones.battlefield) {
     const object = state.objects[objectId];
     if (object.controller !== player || object.tapped || (object.types ?? []).includes("Creature")) continue;
-    for (const ability of abilitiesOf(state, objectId)) if (ability.kind === "mana" && ability.cost && ability.zone !== "hand")
-      for (const mana of manaAlternatives(state, player, ability, objectId)) ways.push({ability, o: {objectId, abilityId: ability.id}, mana});
+    for (const ability of abilitiesOf(state, objectId)) if (ability.kind === "mana" && ability.cost && ability.zone !== "hand") {
+      const split = splitOf(state, player, ability, objectId);
+      for (const mana of split ? splitsFor(split, cost) : manaAlternatives(state, player, ability, objectId)) ways.push({ability, o: {objectId, abilityId: ability.id}, mana});
+    }
   }
   for (const {ability, o, mana} of ways) {
     if (!(ability.tapSelf || ability.sacrificeSelf) || ability.sacrifice || ability.tapCreature || ability.discardCost || ability.exileFromGraveyard || ability.exileSelf || ability.counterCost
@@ -101,7 +103,37 @@ function plan(units, filters, pool, cost, life, budget, depth = 0) {
 /* Mana counted in a plan's own sum, never in a player's pool (rules/restricted-mana.mjs, addPoolMana, is the only way into that). */
 function plus(sum, mana) {for (const k of MANA_KEYS) sum[k] = (sum[k] ?? 0) + (mana[k] ?? 0);}
 const sameMana = (a, b) => MANA_KEYS.every((k) => (a?.[k] ?? 0) === (b?.[k] ?? 0));
-const offerOf = (offers, step) => offers.find((o) => o.objectId === step.objectId && o.abilityId === step.abilityId && !o.costChoice && !o.extra && sameMana(o.mana, step.mana));
+const offerOf = (offers, step) => offers.find((o) => o.objectId === step.objectId && o.abilityId === step.abilityId && !o.costChoice && !o.extra && (o.split !== undefined || sameMana(o.mana, step.mana)));
+
+/* The spells in a seat's command zone and hand, but these, each with its cost now: its commander first, then the largest. */
+const spellsHeld = (state, player, have = new Set()) => ["command", "hand"].flatMap((from) => cardsIn(state, from, player).map((id) => ({id, from})))
+  .filter(({id}) => !have.has(id) && state.objects[id].manaCost && !(state.objects[id].types ?? []).includes("Land"))
+  .map(({id, from}) => {
+    const {cost, x} = castCost(state, player, id, from === "command" ? commanderTax(state, player, id) : 0);
+    return {id, from, cost: {...cost, generic: cost.generic + x}, size: manaValue(cost)};
+  })
+  .sort((a, b) => Number(b.from === "command") - Number(a.from === "command") || b.size - a.size || a.id - b.id);
+
+/**
+ * How an AI seat asked how much of each color its mana is (rules/actions.mjs, splitOf) splits it: `{indices, amounts}`, so that with
+ * what stays in its pool it pays for its commander, or else the largest spell it holds that some split pays for. Null when that is not
+ * what is asked, or no split pays for anything: any split does then.
+ */
+export function splitAnswer(state) {
+  const {kind, player, action} = state.awaiting ?? {};
+  if (kind !== "choose-cost" || !action?.split || action.mana) return null;
+  const ability = abilitiesOf(state, action.objectId).find((a) => a.id === action.abilityId);
+  const paid = ability?.cost ? automaticPayment(state.players[player].manaPool, parseManaCost(ability.cost), {life: 0})?.mana ?? {} : {};
+  for (const {id, cost} of deriving(state, () => spellsHeld(state, player))) {
+    if (ability?.spendOnly && !wouldPay(state, player, ability.spendOnly, action.objectId, {spell: id})) continue;
+    const pool = poolFor(state, player, {spell: id});
+    for (const mana of splitsFor(action.split, cost)) {
+      const have = Object.fromEntries(MANA_KEYS.map((k) => [k, (pool[k] ?? 0) - (paid[k] ?? 0) + (mana[k] ?? 0)]));
+      if (canPay(have, cost, {life: 0})) return {indices: [], amounts: action.split.colors.map((c) => (mana[c] ?? 0) / action.split.times)};
+    }
+  }
+  return null;
+}
 
 /**
  * The casts `player` could pay for by tapping by hand, that are not on offer among `offered` (their legal actions now). Each is the
@@ -113,15 +145,9 @@ export function handTaps(state, player, offered) {
   const offers = offered.filter((a) => a.kind === "activate-mana");
   if (!offers.length) return [];
   const have = new Set(offered.filter((a) => a.kind === "cast").map((a) => a.objectId));
-  const tried = deriving(state, () => ["command", "hand"].flatMap((from) => cardsIn(state, from, player).map((id) => ({id, from})))
-    .filter(({id}) => !have.has(id) && state.objects[id].manaCost && !(state.objects[id].types ?? []).includes("Land"))
-    .map(({id, from}) => {
-      const {cost, x} = castCost(state, player, id, from === "command" ? commanderTax(state, player, id) : 0);
-      return {id, from, cost: {...cost, generic: cost.generic + x}, size: manaValue(cost)};
-    })
-    .sort((a, b) => Number(b.from === "command") - Number(a.from === "command") || b.size - a.size || a.id - b.id).slice(0, MOST_SPELLS)
+  const tried = deriving(state, () => spellsHeld(state, player, have).slice(0, MOST_SPELLS)
     .map((s) => {
-      const {units, filters} = sourcesFor(state, player, s.id, offers);
+      const {units, filters} = sourcesFor(state, player, s.id, offers, s.cost);
       return {...s, steps: plan(units, filters, poolFor(state, player, {spell: s.id}), s.cost, state.players[player].life - LIFE_KEPT, {left: MOST_STEPS})};
     }));
   const out = [];
@@ -134,7 +160,7 @@ export function handTaps(state, player, offered) {
       for (const step of steps) {
         const now = manaOffers(copy, player), tap = offerOf(now, step);
         if (!tap || copy.awaiting) throw new Error("that tap is not there");
-        applyAction(copy, player, tap, {offered: now});
+        applyAction(copy, player, tap.split ? {...tap, mana: step.mana} : tap, {offered: now});
       }
       if (copy.awaiting || copy.priorityPlayer !== player) continue;
       for (const a of legalActions(copy, player)) if (a.kind === "cast" && a.objectId === id) out.push({...a, first, taps: steps.map((s) => s.objectId), price: priceOf(steps)});
