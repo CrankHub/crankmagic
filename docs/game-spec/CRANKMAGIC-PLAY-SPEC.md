@@ -51,8 +51,9 @@ to a principle or a behavior in Part 2 (Appendix A).
 > Part 2 sections 2.1 (glossary), 2.2 (stages and screen regions) and 2.3 (core principles). **Not yet written:**
 > 2.4 (behavior at each stage), 2.5 (cross-stage models), Part 3 (visual), Part 4 (technical and the requirement
 > catalog), the appendices and `PROMPT-LEDGER.md`. Links to those sections are placeholders until then. The research
-> behind them (Rob's prompts from Linear, the repository and git history, and a map of the code) was gathered but
-> not committed. Rob's cloud-session transcripts were not extracted (both agents for that work stopped early).
+> behind them (Rob's prompts from Linear, the repository and git history, and a map of the code) was never
+> committed and is gone; a session that finishes this document redoes it. Rob's cloud-session transcripts were never
+> read. Every status here describes main 20e30f27 (2026-10-22); check it against the current `main` before relying on it.
 
 
 ## How to use this document
