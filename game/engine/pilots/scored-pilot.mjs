@@ -46,7 +46,7 @@ import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
 import {WATCHES_STRONG, dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
-import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, GRUDGE_RULES, PLAYED, POLICES, playedDials} from "./ladder.mjs";
+import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, GRUDGE_RULES, PLAYED, POLICES, playedDials, EASY_RULES, EASIER} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
 import {dealt, staysHome, pumped} from "./combat-read.mjs";
@@ -322,7 +322,9 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
   /* From `pilotRules` 6 it plays a share of its persona's dials instead, over a low floor (ladder.mjs, playedDials). */
   if (ladder && rules >= PERSONA_RULES) Object.assign(D, playedDials(dialsOf(pressured ? disposition : null), setting, WATCHES_STRONG, rules));
   /* Who hunts the card looks less at whose it is: what an answer is worth more at the top seat shrinks by its `engineFocus`. */
-  const L = !ladder ? null : rules >= PERSONA_RULES && LADDER[setting].topAim ? {...LADDER[setting], topAim: LADDER[setting].topAim * (1 - D.engineFocus)} : LADDER[setting];
+  /* From `pilotRules` 9 Easy makes its mistakes more often (ladder.mjs, EASIER). */
+  const L = !ladder ? null : setting === "easy" && rules >= EASY_RULES ? {...LADDER.easy, ...EASIER}
+    : rules >= PERSONA_RULES && LADDER[setting].topAim ? {...LADDER[setting], topAim: LADDER[setting].topAim * (1 - D.engineFocus)} : LADDER[setting];
   const P = {...WEIGHTS.pressure, ...(W.pressure ?? {})};
   /* An open seat outweighs the floor every Hard seat leans at the leader with, for the one persona who looks for it. */
   if (rules >= PERSONA_RULES) P.open = Math.max(P.open, OPEN_SEAT);
