@@ -61,6 +61,19 @@ try {
   const field=page.locator(`[data-zone-scroll="${v.seat}:battlefield"]`).first();
   ok(await field.evaluate(el=>{const c=el.querySelector('[data-card]'),a=el.getBoundingClientRect(),b=c.getBoundingClientRect();return b.top>=a.top && b.bottom<=a.bottom+1;}),`${mode}: first card is fully visible at rest`);
   ok(await field.evaluate(el=>{const a=el.getBoundingClientRect();return [...el.querySelectorAll('[data-card-section] > [data-card]')].some(c=>{const b=c.getBoundingClientRect();return b.top<a.bottom-6 && b.bottom>a.bottom;});}),`${mode}: next row peeks into view (of whichever group is next: Table's small board fits all the creatures in two rows, so the cue is the first row of the next group)`);
+  /* ...and at whatever height the battlefield comes to (ROB-700): its height is what the window and the divider leave it, so a row cut at its foot was chance.
+     Now a battlefield with rows below always shows one cut there. */
+  {
+   let scrolling=0;
+   for(const h of [720,760,800,840,880,940,980,1020,1080]){
+    await page.setViewportSize({width:1440,height:h});await page.waitForTimeout(250);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const cue=await field.evaluate(el=>{const a=el.getBoundingClientRect();return {more:el.scrollHeight>el.clientHeight+1,cut:[...el.querySelectorAll('[data-card-section] > [data-card]')].some(c=>{const b=c.getBoundingClientRect();return b.top<a.bottom-6 && b.bottom>a.bottom;})};});
+    if(cue.more)scrolling+=1;
+    ok(!cue.more || cue.cut,`${mode}, 1440x${h}: a battlefield with rows below shows a row cut at its foot`);
+   }
+   ok(scrolling>=7,`${mode}: (the battlefield had rows below at ${scrolling} of the 9 heights)`);
+   await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(250);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  }
   await field.focus();await page.keyboard.press('End');
   ok(await field.evaluate(el=>{const c=el.querySelector('[data-card-section$=others]').lastElementChild,a=el.getBoundingClientRect(),b=c.getBoundingClientRect();return b.bottom<=a.bottom+1&&b.top>=a.top;}),`${mode}: final other permanent is fully reachable`);
   const fieldPosition=await field.evaluate(el=>el.scrollTop);v.revision+=1;await show(v);
