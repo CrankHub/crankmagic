@@ -515,6 +515,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          (ROB-708: Selvala beside an 81-power creature listed two million taps and stopped a game): new matches only
          (rules/actions.mjs, `manaSplits`). */
       manaSplits: true,
+      /* A cast or an ability taps its sources in an order that pays, and a way with none is not offered (ROB-722: Loot, the Nexus
+         made less once two Forests' mana had changed Omnath's power, and stopped a game): new matches only
+         (rules/actions.mjs, `countedTaps`). */
+      countedTaps: true,
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,

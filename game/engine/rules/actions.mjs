@@ -1861,12 +1861,13 @@ function manaPickable(state, player, id, ability, mana, watchers) {
   return [...kept.values()].map((k) => k.way);
 }
 
-/** Its mana abilities' activations, each an offer (CR 605.3a): any time the player has priority, whatever the step. */
-export function manaOffers(state, player) {
+/** Its mana abilities' activations, each an offer (CR 605.3a): any time the player has priority, whatever the step. `only`: those
+ *  of one permanent alone (tappedView). */
+export function manaOffers(state, player, only = null) {
   const actions = [];
   /* The triggered mana abilities that may ask a tap for a pick, read once for every offer (manaPickable). */
   const watchers = manaWatchers(state);
-  for (const id of state.zones.battlefield) {
+  for (const id of only === null ? state.zones.battlefield : [only]) {
     const object = state.objects[id];
     if (object.controller !== player) continue;
     /* A mana ability is an activated ability (CR 605.1a): "its activated abilities can't be activated" (Koma) stops it too,
@@ -1920,7 +1921,7 @@ export function manaOffers(state, player) {
   }
   /* "Exile this card from your hand: Add {R}" (Simian Spirit Guide; CR 605.1a, 113.6b): a mana ability of a card in its owner's
      hand, offered whenever they have priority, as a permanent's is. */
-  for (const id of cardsIn(state, "hand", player)) {
+  for (const id of only === null ? cardsIn(state, "hand", player) : []) {
     const object = state.objects[id];
     for (const ability of object.abilities ?? []) {
       if (ability.kind !== "mana" || ability.zone !== "hand" || !manaAbilityPayment(state, player, ability)) continue;
@@ -2202,8 +2203,84 @@ function plainFunding(state, player, use, cost, limit, units, life = 0) {
   }
   return plans;
 }
+/* A SOURCE WHOSE MANA CHANGES AS THE OTHERS ARE TAPPED (`countedTaps`; ROB-722, a seeded game, 2026-12-27). The planners
+   read every source once, before any is tapped. But "one mana for each different power among creatures you control" (Loot, the
+   Nexus) was read as five, and two Forests tapped before it left two mana floating, which "+1/+1 for each unspent mana you have"
+   (Omnath, Locus of the Void) turned into a power another creature had: it made four, and the way offered could not be paid. Mana
+   abilities are activated one at a time, in the order their player likes (CR 601.2g, 605.3a), so a way to pay is one that pays
+   when its sources are tapped in the order it says. The sources that may change are tapped first: one alone then makes just what
+   was read, and of more than one the order that pays is looked for, each read as the ones before it leave the game. A way with no
+   such order is no way, and is not offered. This changes which ways there are, and an answer on a match's tape is an index among
+   them, so only a match whose pod asks carries the key: every game launched before offers, and replays, what it did. */
+const countedTaps = (state) => state.countedTaps === true && pooledTaps(state);
+const fixedMana = (mana) => Object.values(mana).every((n) => typeof n === "number");
+/* Whether what this source is tapped for, or whether it can be, is read from the game: counted, a color among other permanents',
+   or "activate only if". */
+function changes(state, unit, output) {
+  const ability = abilitiesOf(state, unit.id).find((a) => a.id === tapVia(unit, output).abilityId);
+  return !ability || Boolean(ability.condition || ability.reflect || ability.among || ability.instead) || typeof (ability.count ?? 1) !== "number"
+    || ![ability.produces ?? {}].flat().every(fixedMana);
+}
+/* The game as it is once that source is tapped for that: a view read, never written (countersFirstView), its mana and what its
+   triggered mana abilities add in the pool. Null when it cannot be tapped for it then -- as the offers it is checked against say. */
+function tappedView(state, player, unit, output) {
+  return derivingAfresh(state, () => deriving(state, () => {
+    const tap = {kind: "activate-mana", objectId: unit.id, ...tapVia(unit, output)};
+    const offer = manaOffers(state, player, unit.id).find((o) => sameAction(o, tap) && !o.costChoice && !o.extra);
+    if (!offer || (tap.split && !splitFits(offer.split, tap.mana))) return null;
+    const made = tap.split ? tap.mana : offer.mana;
+    const view = {...state, objects: {...state.objects, [unit.id]: {...state.objects[unit.id], tapped: true}}, players: state.players.map((p) => structuredClone(p))};
+    addPoolMana(view, player, made);
+    for (const extra of manaTriggered(view, {data: {fields: {tapped: true, player: {playerId: player}, produced: made, source: {cardId: unit.id}}}})) addPoolMana(view, extra.player, extra.mana);
+    return view;
+  }));
+}
+/* How many taps are tried at most for one way's order: past it the way is left out, and its player may tap by hand. */
+const ORDER_TRIES = 64;
+/* This way with its taps in an order that pays, or null. */
+function inPayingOrder(state, player, use, units, plan) {
+  const unit = new Map(units.map((u) => [u.id, u]));
+  const moving = plan.taps.filter((t) => changes(state, unit.get(t.id), t.color));
+  if (!moving.length || plan.taps.length === 1) return plan;
+  const fixed = plan.taps.filter((t) => !moving.includes(t));
+  if (moving.length === 1) return {...plan, taps: [...moving, ...fixed]};
+  let tries = 0;
+  const find = (view, left, order) => {
+    if (!left.length) {
+      const pool = poolFor(view, player, use);
+      for (const t of fixed) for (const [k, n] of Object.entries(unit.get(t.id).outputs[t.color])) pool[k] = (pool[k] ?? 0) + n;
+      return MANA_KEYS.every((k) => (pool[k] ?? 0) >= (plan.payment.mana[k] ?? 0)) ? order : null;
+    }
+    for (const t of left) {
+      if ((tries += 1) > ORDER_TRIES) return null;
+      const next = tappedView(view, player, unit.get(t.id), t.color);
+      const found = next && find(next, left.filter((o) => o !== t), [...order, t]);
+      if (found) return found;
+    }
+    return null;
+  };
+  const order = find(state, moving, []);
+  return order && {...plan, taps: [...order, ...fixed]};
+}
+/* The ways to tap for a cost that pay it (plansRead), up to `limit`: when one read is no way, more are looked for in its place --
+   and when none of those is, the ways that tap at most one source that changes, which makes what was read, tapped first. */
 function manaPlans(state, player, use, cost, limit, sources) {
   const units = sources.map((u) => withSplits(u, cost));
+  const read = (most, among = units) => plansRead(state, player, use, cost, most, among);
+  if (!countedTaps(state)) return read(limit);
+  return deriving(state, () => {
+    const pays = (plans) => plans.map((plan) => inPayingOrder(state, player, use, units, plan)).filter(Boolean);
+    const found = read(limit), kept = pays(found);
+    if (kept.length === found.length) return kept;
+    const more = limit >= TAP_CHOICES ? kept : pays(read(TAP_CHOICES)).slice(0, limit);
+    if (more.length) return more;
+    const moving = units.filter((u) => u.colors.some((color) => changes(state, u, color))), steady = units.filter((u) => !moving.includes(u));
+    const ways = new Map();
+    for (const one of [[], ...moving.map((u) => [u])]) for (const plan of ways.size < limit ? pays(read(limit, [...steady, ...one])) : []) ways.set(plan.key, plan);
+    return [...ways.values()].slice(0, limit);
+  });
+}
+function plansRead(state, player, use, cost, limit, units) {
   const pool = poolFor(state, player, use);
   const empty = poolSize(pool) === 0;
   if (!pooledTaps(state) || (empty && units.every((u) => u.colors.every((c) => MANA_KEYS.includes(c)))))

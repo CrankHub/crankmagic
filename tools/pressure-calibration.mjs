@@ -92,7 +92,7 @@ export async function calibrationGame({decks, personas, level, testLevel = level
       }};
   };
   const started = Date.now();
-  const pod = {pilotPicks: true, pilotProvocation: true, pilotPressure: true, pilotLadder: true, pilotRules: PILOT_RULES, passEmpty: true, drawBeat: true, blocksNone: true, abilityTaps: true, abilityManaTaps: true, manaSplits: true, pooledTaps: true, hybridTaps: true, xTaps: true, phyrexianTaps: true, permittedTaps: true, flashbackTaps: true,
+  const pod = {pilotPicks: true, pilotProvocation: true, pilotPressure: true, pilotLadder: true, pilotRules: PILOT_RULES, passEmpty: true, drawBeat: true, blocksNone: true, abilityTaps: true, abilityManaTaps: true, manaSplits: true, countedTaps: true, pooledTaps: true, hybridTaps: true, xTaps: true, phyrexianTaps: true, permittedTaps: true, flashbackTaps: true,
     seats: decks.map((d, i) => ({seatId: `s${i}`, name: i === TEST ? "Test" : personas[i - 1], pilot: "house", level: i === TEST ? testLevel : level, ...(i === TEST || personas[i - 1] === "none" ? {} : {persona: personas[i - 1]}), commander: d.commander, cards: d.cards}))};
   const room = await startRoom({storage: memoryStorage(), matchId: `press-${seed}`, seed: `press-${seed}`, cards, pod, pilot});
   const view = room.view("s0"), episodes = [...seen.episodes.values()];
