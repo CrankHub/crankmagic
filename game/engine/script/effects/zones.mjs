@@ -20,7 +20,7 @@
 import {holdArrival, enteredWith} from "../../rules/entering.mjs";
 import {prepare} from "./attributes.mjs";
 import {afterwards, delayedTrigger, enchantable, enchantOnArrival, controlSourceLeft, endWhileSourceRemains} from "./permanents.mjs";
-import {typesOf} from "../../rules/layers.mjs";
+import {typesOf, staticAbilities} from "../../rules/layers.mjs";
 import {objectsAfterMove, moveObject, cardsIn, PUBLIC_ZONES, removeObject, eventCard, rememberExileLooker, recordDraw, recordDrawStepDraw, recordDeath} from "../../state/index.mjs";
 import {lastKnown} from "../../rules/layers.mjs";
 import {keywordsOf, controllerOf, abilitiesOf} from "../../rules/layers.mjs";
@@ -29,7 +29,7 @@ import {applyReplacements, enteringModifications, placeReplacedCounters, regener
 import {cantBeCountered, entersUntapped, enteringCountersPlaced, drawsInstead, cantBeSacrificed, drawForbidden, emptyDrawWins, drawsMore, triggerRemovalBlocked} from "../../rules/statics.mjs";
 /* Tamiyo, Collector of Tales (ROB-587): an opponent's spell or ability can't make a player sacrifice. */
 import {opponentCantCause} from "../../rules/statics.mjs";
-import {drawReplacements} from "../../rules/statics.mjs";
+import {drawReplacements, drawsInsteadBy, playerRuleChanged} from "../../rules/statics.mjs";
 import {winGame} from "./resources.mjs";
 import {runFollowUps} from "./index.mjs";
 import {amountOf} from "../amount.mjs";
@@ -721,6 +721,13 @@ export function moveZoneAll(state, params, context, rng = null) {
 export function draw(state, params, context) {
   const events = [];
   const count = params.count ?? 1;
+  /* A draw one effect makes larger and another could then replace (redrawn, below), where nobody can be asked. */
+  const redraw = redrawn(state, params, context);
+  if (redraw) {
+    drawOn(state, redraw, events, false);
+    if (params.remember) context.remembered = drawnBy(state, redraw.map((d) => d.player), events);
+    return events;
+  }
   for (const player of playersFor(state, params.who, context.controller)) {
     /* "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector; rules/
        statics.mjs, drawsInstead): whose, when two players' would, as the drawing player chose (CR 616.1; effects/asking.mjs,
@@ -769,6 +776,95 @@ function drawOne(state, player, events, replaced = []) {
     const inStep = recordDrawStepDraw(state, player);
     if (inStep !== null) fields.drawStepNumber = inStep;
   }
+}
+
+/* ---- A DRAW MADE LARGER, AND THEN REPLACED (ROB-723; CR 616.1f, 616.2, 614.5, 121.2a, 616.1g) ----
+
+   Maya, with Thought Reflection, would draw a card; Rob has Alms Collector. The Reflection makes the draw "draw two cards", and
+   the Collector, which no draw of one concerns, can now replace that (616.2): Rob and Maya each draw a card. Neither applies
+   again to what came of it (614.5), so Maya's card stays one. The other way round, a Divination of hers is replaced by the
+   Collector first, a draw of two or more being replaced before any of its cards is drawn (121.2a, 616.1g), and the Reflection
+   then makes her one card two, which the same Collector lets be (the Collector's ruling, 2017-08-25).
+
+   So a draw is kept as what is still to be drawn, in order -- each `{player, count, applied}`, `applied` the effects it has been
+   through -- and carried out one step at a time (drawOn). What the rules leave to the drawing player is asked as it comes up
+   (616.1): whose Collector, when two players' could ("whose"); and what replaces one card's draw, when a dredge or an Underrealm
+   Lich could as well as a Reflection ("which"). Only where a draw could be made larger and then replaced (redrawn), and only in a
+   match launched with it (`enlargedDraws`, state/index.mjs): every other draw is made as `draw` and `singleDraws` say. */
+/** The draws a draw effect makes, ready for drawOn, or null when none of them could be made larger and then replaced. */
+export function redrawn(state, params, context) {
+  if (state.enlargedDraws !== true) return null;
+  const count = params.count ?? 1, players = playersFor(state, params.who, context.controller);
+  /* One draw of one card is the one drawn now, which a Teferi's Ageless Insight may leave alone; anyone else reached -- the
+     Collector's player, who then draws a card -- may draw later in the step than that. */
+  const one = players.length === 1 && count === 1;
+  const both = (player) => drawsInsteadBy(state, player, 2).length > 0 && (one ? drawsMore(state, player).length > 0 : playerRuleChanged(state, "draws-more", player));
+  const reached = new Set(count < 1 ? [] : players);
+  if (count > 1) for (const player of players) for (const by of drawsInsteadBy(state, player, count)) reached.add(by.controller);
+  if (![...reached].some(both)) return null;
+  return players.map((player) => ({player, count, applied: [], ...(params.drawOrders?.[player] !== undefined ? {whose: params.drawOrders[player]} : {})}));
+}
+/** Of the cards drawn in `events`, those `players` drew, each the object it is in its drawer's hand: what a draw remembers. */
+export const drawnBy = (state, players, events) => events.map((e) => e.data?.fields)
+  .filter((f) => f?.drawn === true && players.includes(f.to?.player?.playerId) && state.objects[f.drewAs]).map((f) => f.drewAs);
+/**
+ * Carry out `pending`, in order, into `events`, until it is done (null) or its next step is a player's to choose: the question,
+ * with what is `pending` after it, for answerReplacedDraw. `ask` false where nobody can be asked: the first Collector in turn
+ * order after the drawing player, and no dredge, as `draw` has it.
+ */
+export function drawOn(state, pending, events, ask) {
+  const left = [...pending];
+  while (left.length) {
+    const {player, count, applied, whose} = left.shift();
+    if (!state.players[player] || state.players[player].lost || count < 1) continue;
+    if (count > 1) {
+      const could = drawsInsteadBy(state, player, count, applied), options = [...new Set(could.map((by) => by.controller))];
+      if (ask && options.length > 1 && !options.includes(whose))
+        return {player, step: "whose", count, options, applied, pending: left};
+      const by = could.find((c) => c.controller === whose) ?? could[0];
+      const seats = state.players.length, rank = (p) => (p - state.activePlayer + seats) % seats;
+      left.unshift(...(by ? [by.controller, player].sort((a, b) => rank(a) - rank(b)).map((who) => ({player: who, count: 1, applied: [...applied, by.key]}))
+        : Array.from({length: count}, () => ({player, count: 1, applied: [...applied]}))));
+      continue;
+    }
+    /* One card. A draw the player can't make has nothing to replace (CR 614.17c); from an empty library that wins the game, the
+       win is what is made of it. */
+    if (drawForbidden(state, player)) continue;
+    const wins = cardsIn(state, "library", player).length === 0 && emptyDrawWins(state, player);
+    const more = wins ? undefined : drawsMore(state, player).find((m) => !applied.includes(m.key));
+    const replaced = ask && !wins ? drawReplacedWays(state, player) : [];
+    const ways = replaced.length || !ask || wins ? replaced : dredgers(state, player).map((d) => ({kind: "dredge", id: d.id, amount: d.amount}));
+    if (ways.length) {
+      const question = more ? {player, step: "which", ways, more: {...more}} : beginReplacedDraw(state, player, ways, events);
+      if (question) return {...question, applied, pending: left};
+      continue;
+    }
+    if (more) left.unshift({player, count: more.count, applied: [...applied, more.key]});
+    else drawOne(state, player, events, applied);
+  }
+  return null;
+}
+/* An answer to one of drawOn's questions, and the draws carried on from it: the next question, or null when all are done. */
+function answerDrawOn(state, awaiting, indices, events) {
+  const {pending, applied, ...question} = awaiting, {player} = awaiting, [index] = indices ?? [];
+  let next = null, then = pending;
+  if (awaiting.step === "whose") {
+    if (indices?.length !== 1 || awaiting.options[index] === undefined) throw new Error("Invalid selection");
+    then = [{player, count: awaiting.count, applied, whose: awaiting.options[index]}, ...pending];
+  } else if (awaiting.step === "which" && indices?.length === 1 && index === 0 && (awaiting.more || awaiting.ways.every((w) => w.kind === "dredge" || w.optional))) {
+    if (awaiting.more) then = [{player, count: awaiting.more.count, applied: [...applied, awaiting.more.key]}, ...pending];
+    else drawOne(state, player, events, applied);
+  } else next = answerReplacedDraw(state, question, indices, events);
+  next = next ? {...next, applied, pending} : drawOn(state, then, events, true);
+  return next && {...next, asked: (awaiting.asked ?? 0) + 1};
+}
+/** "Rob's Alms Collector: Rob and Maya each draw a card" -- one player's replacement of `player`'s draw, for the question whose
+    applies; one whose controller has since left the game, with it, is said to be gone (CR 800.4a). */
+export function insteadWords(state, you, player) {
+  const name = (p) => state.players[p].name, held = staticAbilities(state);
+  const card = state.objects[state.zones.battlefield.find((id) => state.objects[id].controller === you
+    && held(id).some((a) => a.kind === "static" && a.rule === "draws-instead"))]?.card;
+  return card ? `${name(you)}'s ${card}: ${name(you)} and ${name(player)} each draw a card` : "An effect no longer there";
 }
 
 /* ---- DREDGE N (CR 702.52a; Life from the Loam; wave 4c, k2) ----
@@ -875,13 +971,21 @@ function replacedDrawInstead(state, player, way, events) {
   if (!cards.length) return null;
   return {player, step: "instead", way, cards};
 }
+const moreWords = (state, {key, count}) => `${state.objects[state.zones.battlefield.find((id) => key.startsWith(`${id}:`))]?.card ?? "An effect"}: draw ${NUMBER_WORDS[count] ?? count} cards instead`;
 /** The question itself. */
 export function replacedDrawQuestion(state, awaiting) {
+  /* One of several a draw may ask (drawOn), each its own question. */
+  const nth = awaiting.asked ? `:${awaiting.asked}` : "";
+  if (awaiting.step === "whose")
+    return {id: `replaced-draw:${awaiting.player}:${state.turn}:whose${nth}`, title: `${state.players[awaiting.player].name} would draw ${awaiting.count} cards: whose replacement applies?`,
+      mode: "one", min: 1, max: 1, options: awaiting.options.map((you, index) => ({index, player: you, label: insteadWords(state, you, awaiting.player)}))};
   if (awaiting.step === "which") {
     const plain = awaiting.ways.every((w) => w.kind === "dredge" || w.optional);
-    return {id: `replaced-draw:${awaiting.player}:${state.turn}:which`, title: "You would draw a card: which replaces the draw?", mode: "one", min: 1, max: 1,
+    const question = {id: `replaced-draw:${awaiting.player}:${state.turn}:which${nth}`, title: "You would draw a card: which replaces the draw?", mode: "one", min: 1, max: 1,
       options: [...(plain ? [{index: 0, label: "Draw a card"}] : []),
         ...awaiting.ways.map((way, i) => ({index: i + 1, ...(way.kind === "dredge" ? {cardId: way.id} : {}), label: replacedDrawWords(state, way)}))]};
+    /* The draw made larger is one of what could replace it (drawOn): there is no drawing it plainly. */
+    return awaiting.more ? {...question, options: [{index: 0, label: moreWords(state, awaiting.more)}, ...question.options.filter((o) => o.index > 0)]} : question;
   }
   const put = Math.min(awaiting.way.instead?.put ?? 1, awaiting.cards.length);
   return {id: `replaced-draw:${awaiting.player}:${state.turn}:instead:${awaiting.cards.join(",")}`,
@@ -891,6 +995,7 @@ export function replacedDrawQuestion(state, awaiting) {
 }
 /** An answer: the next question (the way chosen, now asking), or null once the draw is done -- drawn, dredged, or replaced. */
 export function answerReplacedDraw(state, awaiting, indices, events) {
+  if (awaiting.pending) return answerDrawOn(state, awaiting, indices, events);
   const picked = [...new Set(indices ?? [])];
   if (awaiting.step === "which") {
     const plain = awaiting.ways.every((w) => w.kind === "dredge" || w.optional);
