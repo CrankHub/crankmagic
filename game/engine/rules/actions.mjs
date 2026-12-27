@@ -55,7 +55,7 @@
 import {cardsIn, moveObject, usesThisTurn, recordUse, showFace, showAdventure, showHalf, shownFaceDown, shownFaceUp, turnFaceUp, eventCard, commanderKeyOf, recordDiscard, activationsForbidden, valueCostOf} from "../state/index.mjs";
 import {mayLookAt} from "../projection.mjs";
 import {pushSpell, pushAbility, becameTarget, crimeCommitted, dilemmaFaced} from "./stack.mjs";
-import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOptions, paymentKey, paymentWords, PAY_CHOICES, manaValue, poolSize, tapPlans, sourceTapPlans, quickTapPlan, phyrexianVariants, monohybridVariants, convokeCanPay, convokePayments, lessGeneric} from "./mana.mjs";
+import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOptions, paymentKey, paymentWords, PAY_CHOICES, manaValue, poolSize, tapPlans, sourceTapPlans, quickTapPlan, phyrexianVariants, monohybridVariants, convokeCanPay, convokePayments, lessGeneric, splitsFor} from "./mana.mjs";
 import {commanderTax, recordCommanderCast, commanderIdentity} from "./commander.mjs";
 import {COLORS, MANA_KEYS, manaAbilityNow} from "./mana.mjs";
 import {sickForAbilities, hasFlash, splitSecondOnStack} from "../keywords/timing.mjs";
@@ -432,6 +432,7 @@ export function castCostChoice(state, awaiting) {
 }
 function costChoice(state, awaiting) {
   const {action, player} = awaiting;
+  if (action.kind === "activate-mana") return splitChoice(state, player, action);
   /* A total divided among its targets (CR 601.2d; dividedOf): how much to each, at least 1 each -- asked before any cost. */
   /* An activated ability's as well (Ajani, Mentor of Heroes; ROB-588, CR 602.2b), and players among them (Magma Opus; ROB-598):
      the one question (rules/division.mjs). */
@@ -594,6 +595,15 @@ export function resolveCastCost(state, awaiting, indices, amounts = null) {
     state.priorityPlayer = awaiting.player;
     return applyAction(state, awaiting.player, action);
   }
+  /* Mana split among colors (splitChoice): all of it, in whole amounts. */
+  if (choice.cost === "split") {
+    const {times} = awaiting.action.split;
+    const mana = Object.fromEntries(choice.options.map((o, i) => [o.color, (amounts?.[i] ?? 0) * times]).filter(([, n]) => n !== 0));
+    if (amounts?.length !== choice.options.length || !splitFits(awaiting.action.split, mana)) throw new Error(`Say how much of each color: whole amounts, ${choice.total} in all`);
+    state.awaiting = null;
+    state.priorityPlayer = awaiting.player;
+    return applyAction(state, awaiting.player, {...structuredClone(awaiting.action), mana});
+  }
   const picked = [...new Set(indices ?? [])].sort((a, b) => a - b);
   /* Convoke's and "tap any number"'s, any number from its least to its most; the others, exactly as many as they take. */
   const counted = ["convoke", "tapAny", "waterbend", "delve"].includes(choice.cost) || choice.cost === "sacrificeAny" ? picked.length >= choice.min && picked.length <= choice.max : picked.length === choice.min;
@@ -606,7 +616,7 @@ export function resolveCastCost(state, awaiting, indices, amounts = null) {
   const way = choice.cost === "mana" ? (awaiting.action.kind === "turn-face-up" ? faceUpTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)
     : awaiting.action.kind === "activate" ? abilityTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)
     : asCast(state, awaiting.action, () => castTapPlans(state, awaiting.player, awaiting.action, TAP_CHOICES)))[picked[0]] : null;
-  const action = {...structuredClone(awaiting.action), ...(choice.cost === "pool" ? {payWith: choice.options[picked[0]].key, ...(choice.options[picked[0]].riders ? {payRiders: choice.options[picked[0]].riders} : {})} : way ? {tapPlan: way.key} : choice.cost === "tap" ? {flashbackTap: ids}
+  const action = {...structuredClone(awaiting.action), ...(choice.cost === "extra" ? {extra: choice.options[picked[0]].extra} : choice.cost === "pool" ? {payWith: choice.options[picked[0]].key, ...(choice.options[picked[0]].riders ? {payRiders: choice.options[picked[0]].riders} : {})} : way ? {tapPlan: way.key} : choice.cost === "tap" ? {flashbackTap: ids}
     : choice.cost === "flashbackSacrifice" ? {flashbackSacrifice: ids} : choice.cost === "delve" ? {delveExile: ids} : choice.cost === "convoke" ? {convokeTap: ids} : choice.cost === "waterbend" ? {waterbendTap: ids} : choice.cost === "tapAny" ? {tapChosen: ids} : choice.cost === "sacrificeAny" ? {sacrificeChosen: ids} : choice.cost === "behold" ? {beheld: ids} : choice.cost === "exileOthers" ? {othersExiled: ids} : choice.cost === "sacrifice" ? {sacrificeSet: ids} : choice.cost === "escalate" ? {escalateTapped: ids}
     : choice.cost === "counters" ? {counterSet: picked.map((i) => ({id: choice.options[i].cardId, counter: choice.options[i].counter}))} : {escapeExile: ids})};
   state.awaiting = null;
@@ -1453,9 +1463,16 @@ function printedAlternatives(state, player, given, source) {
   if (ability.anyColor === "identity") return commanderIdentity(state, player).map((color) => ({[color]: count}));
   /* "Two mana in any combination of colors" (Great Hall of the Citadel): each way to make it, an offer each. */
   /* "In any combination of {U} and/or {R}" (Vivi Ornitier): of those colors only. */
-  if (ability.anyCombination) return combinations(count, 0, Array.isArray(ability.anyCombination) ? COLORS.filter((c) => ability.anyCombination.includes(c)) : COLORS)
-    /* "Two mana of different colors" (Interplanar Beacon): each way with no color twice. */
-    .filter((m) => ability.distinct !== true || Object.values(m).every((n) => n <= 1));
+  if (ability.anyCombination) {
+    const colors = combinationColors(ability);
+    /* Too many ways to list (splitOf): all of it one color, for each color -- the most of each there could be, which is what a
+       reader of the list wants (the board's Mana Pool). The tap itself is one offer, its colors asked for. */
+    if (tooManySplits(state, ability, count)) return colors.map((color) => ({[color]: count}));
+    if (ability.distinct === true && count > colors.length) return [];
+    return combinations(count, 0, colors)
+      /* "Two mana of different colors" (Interplanar Beacon): each way with no color twice. */
+      .filter((m) => ability.distinct !== true || Object.values(m).every((n) => n <= 1));
+  }
   /* "Any color that a land an opponent controls could produce" (Exotic Orchard), "any type ... a land you control"
      (Reflecting Pool, `anyType`, colorless too): what those lands' own mana abilities could add, now -- never another
      such ability's (CR 106.7), so two Reflecting Pools do not feed each other. Their mana abilities as they are after layer
@@ -1497,6 +1514,49 @@ const total = (mana) => Object.values(mana ?? {}).reduce((n, v) => n + v, 0);
 /* Every way to make `n` mana of the five colors, each once: {W: 2}, {W: 1, U: 1}, ... -- 15 ways for two. */
 const combinations = (n, from = 0, colors = COLORS) => (n <= 0 ? [{}]
   : colors.slice(from).flatMap((color, i) => combinations(n - 1, from + i, colors).map((rest) => ({[color]: (rest[color] ?? 0) + 1, ...Object.fromEntries(Object.entries(rest).filter(([k]) => k !== color))}))));
+
+/* MANA SPLIT AMONG COLORS, ASKED RATHER THAN LISTED (`manaSplits`; ROB-708, a seeded game, 2026-12-27). "Add X mana in any
+   combination of colors" was an offer for every way to split X: 15 for two mana, 46,376 for thirty, and 2,024,785 for Selvala,
+   Heart of the Wilds beside an 81-power creature, which stopped the game. Past SPLITS_LISTED ways it is one offer, and how much
+   of each color is asked once it is taken, before anything is paid (CR 605.3a, 602.2b; "choose-cost", "split"), so its player
+   may still make every split. An answer on a match's tape is an index among the offers, so only a match whose pod asks carries
+   the key: every game launched before lists, and replays, what it did -- but for more ways than its list could ever hold
+   (SPLITS_BEFORE), where that game stopped and no answer can be on its tape. */
+export const SPLITS_LISTED = 15;
+const SPLITS_BEFORE = 200000;
+const combinationColors = (ability) => (Array.isArray(ability.anyCombination) ? COLORS.filter((c) => ability.anyCombination.includes(c)) : COLORS);
+/* How many ways `n` mana splits among that many colors: (n + colors - 1) choose (colors - 1). */
+const splitCount = (n, colors) => { let ways = 1; for (let i = 1; i < colors; i += 1) ways = ways * (n + i) / i; return ways; };
+const tooManySplits = (state, ability, count) => ability.distinct !== true && count > 0
+  && splitCount(count, combinationColors(ability).length) > (state.manaSplits === true ? SPLITS_LISTED : SPLITS_BEFORE);
+/** The mana this ability asks its player to split, now: `{total, colors, times}` -- `times`, how many times as much of each it makes
+    (Mana Reflection) -- or null when its ways are listed. */
+export function splitOf(state, player, given, source) {
+  if (!given) return null;
+  const now = countersFirstView(state, player, given, source);
+  const ability = chosenFor(manaAbilityNow(now, source, given), now.objects[source]);
+  if (!ability.anyCombination) return null;
+  const total = amountOf(now, ability.count ?? 1, {controller: player, source});
+  if (!tooManySplits(state, ability, total) || (given.tapSelf === true && source !== null && landManaDamped(state, source))) return null;
+  return {total, colors: [...combinationColors(ability)], times: given.tapSelf === true ? manaTimes(state, player) : 1};
+}
+/* Whether this mana is one way to make that split: all of it, of its colors only. */
+const splitFits = (split, mana) => Boolean(split && mana) && Object.entries(mana).every(([k, n]) => split.colors.includes(k) && Number.isInteger(n) && n >= 0 && n % split.times === 0)
+  && total(mana) === split.total * split.times;
+/** What a split makes, in words: "81 mana in any combination of colors", "20 mana in any combination of blue and red". */
+export const splitWords = (split) => `${split.total * split.times} mana in any combination of ${split.colors.length === COLORS.length ? "colors"
+  : split.colors.map((c) => COLOR_CHOICES[COLORS.indexOf(c)].toLowerCase()).join(" and ")}`;
+/* The picks its triggered mana abilities ask, the split made (manaPickable). */
+const splitExtras = (state, player, action) => manaPickable(state, player, action.objectId, abilitiesOf(state, action.objectId).find((a) => a.id === action.abilityId), action.mana, manaWatchers(state));
+/* The question: how much of each color, then what the triggered mana abilities watching it add, when that is a choice. */
+function splitChoice(state, player, action) {
+  const name = state.objects[action.objectId]?.card ?? "That permanent", id = `choose-cost:${action.objectId}:${action.abilityId}`;
+  if (action.mana) return {id: `${id}:extra`, title: `${name}: what the triggered mana abilities add`, mode: "one", min: 1, max: 1, cost: "extra",
+    options: splitExtras(state, player, action).map((extra, index) => ({index, label: `one more ${extra.map((k) => `{${k}}`).join(" and ")}`, extra}))};
+  const {total: amount, colors, times} = action.split;
+  return {id: `${id}:split`, title: `${name}: how much of each color, ${amount} in all${times > 1 ? `. It makes ${times} times as much of each` : ""}`,
+    mode: "amount", min: 0, max: 0, total: amount, minEach: 0, cost: "split", options: colors.map((color, index) => ({index, label: COLOR_CHOICES[COLORS.indexOf(color)], color, max: amount}))};
+}
 
 /* The values X may take for a cost with {X} (CR 107.3): nothing up to what the pool holds past the rest of the cost,
    each X symbol taking X (CR 107.3a). A cost without X: the one null. `extra` is generic already owed (the tax). */
@@ -1842,7 +1902,10 @@ export function manaOffers(state, player) {
         : ability.discardCost ? manaDiscards(state, player, id, ability.discardCost).map((x) => ({discard: x}))
         /* "Exile a card from your graveyard" (Rubble Rouser): one offer per card it may exile, as an activated ability's. */
         : ability.exileFromGraveyard ? graveyardChoices(state, player, id, ability.exileFromGraveyard).map((x) => ({exile: x})) : [null];
-      for (const costChoice of fodder) alternatives.forEach((mana, produce) => {
+      const split = splitOf(state, player, ability, id);
+      const costOffer = (costChoice) => (costChoice ? {costChoice, costNames: costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card) : [state.objects[costChoice.sacrifice ?? costChoice.tap ?? costChoice.exile ?? costChoice.discard].card]} : {});
+      for (const costChoice of fodder) if (split) actions.push({kind: "activate-mana", objectId: id, abilityId: ability.id, label: object.card, split, ...costOffer(costChoice)});
+      else alternatives.forEach((mana, produce) => {
         /* "Add one mana of any type that land produced" with more than one type made (Heartbeat of Spring): each pick the tapping
            player may make, an offer of its own (manaPickable). */
         for (const extra of manaPickable(state, player, id, ability, mana, watchers)) actions.push({
@@ -1850,7 +1913,7 @@ export function manaOffers(state, player) {
           /* A fixed ability is one offer and looks as it always has; a choice says which it is. */
           ...(alternatives.length > 1 || Array.isArray(ability.produces) || ability.anyColor || ability.reflect || ability.among ? {produce} : {}),
           ...(extra ? {extra} : {}),
-          ...(costChoice ? {costChoice, costNames: costChoice.tapAll ? costChoice.tapAll.map((c) => state.objects[c].card) : [state.objects[costChoice.sacrifice ?? costChoice.tap ?? costChoice.exile ?? costChoice.discard].card]} : {}),
+          ...costOffer(costChoice),
         });
       });
     }
@@ -1862,7 +1925,9 @@ export function manaOffers(state, player) {
     for (const ability of object.abilities ?? []) {
       if (ability.kind !== "mana" || ability.zone !== "hand" || !manaAbilityPayment(state, player, ability)) continue;
       const alternatives = manaAlternatives(state, player, ability, id);
-      alternatives.forEach((mana, produce) => actions.push({kind: "activate-mana", objectId: id, abilityId: ability.id, label: object.card, mana,
+      const split = splitOf(state, player, ability, id);
+      if (split) actions.push({kind: "activate-mana", objectId: id, abilityId: ability.id, label: object.card, split});
+      else alternatives.forEach((mana, produce) => actions.push({kind: "activate-mana", objectId: id, abilityId: ability.id, label: object.card, mana,
         ...(alternatives.length > 1 || Array.isArray(ability.produces) || ability.anyColor ? {produce} : {})}));
     }
   }
@@ -1939,6 +2004,14 @@ function unitsAmong(state, offered, bundles) {
       || ability.whenSpent
       /* Nor mana that can't be spent to cast spells from the hand (Heartwood Crafter): tapped by its player, it is in the pool. */
       || ability.cantSpend) continue;
+    /* Mana split among colors (`split`): which split pays depends on the cost, so the planners are given the ones that could
+       (withSplits). Not where a triggered mana ability may ask its tapper for a pick. */
+    if (offer.split) {
+      if (!bundles || manaPickable(state, state.objects[offer.objectId].controller, offer.objectId, ability, Object.fromEntries(offer.split.colors.map((c) => [c, 1])), manaWatchers(state))[0] !== null) continue;
+      if (!units.has(offer.objectId)) units.set(offer.objectId, {id: offer.objectId, colors: [], via: {}, outputs: {}});
+      units.get(offer.objectId).split ??= {...offer.split, abilityId: offer.abilityId};
+      continue;
+    }
     const made = Object.entries(offer.mana ?? {}).filter(([, n]) => n > 0);
     if (!made.length || (!bundles && (made.length !== 1 || made[0][1] !== 1))) continue;
     const color = made.length === 1 && made[0][1] === 1 ? made[0][0] : made.map(([k, n]) => `${k}:${n}`).join("+");
@@ -1951,6 +2024,16 @@ function unitsAmong(state, offered, bundles) {
   }
   return [...units.values()];
 }
+/* A source of split mana as the planners take one: with an output for each split that could pay this cost. */
+function withSplits(unit, cost) {
+  if (!unit.split) return unit;
+  const outputs = {...unit.outputs};
+  for (const mana of splitsFor(unit.split, cost)) outputs[Object.entries(mana).map(([k, n]) => `${k}:${n}`).join("+")] ??= mana;
+  return {...unit, colors: Object.keys(outputs), outputs};
+}
+/* The tap a plan names, as an activation: the offer it is of, or that split of its split mana. */
+const tapVia = (unit, output) => unit.via[output] ?? {abilityId: unit.split.abilityId, split: {total: unit.split.total, colors: unit.split.colors, times: unit.split.times},
+  mana: Object.fromEntries(output.split("+").map((part) => part.split(":")).map(([k, n]) => [k, Number(n)]))};
 
 /* A cast that may tap for itself: from the hand or the command zone, its mana cost (and a commander's tax) paid, with
    nothing in the pool -- so the mana tapped is exactly the cost, and paying it is no further choice. */
@@ -2113,7 +2196,8 @@ function plainFunding(state, player, use, cost, limit, units, life = 0) {
   }
   return plans;
 }
-function manaPlans(state, player, use, cost, limit, units) {
+function manaPlans(state, player, use, cost, limit, sources) {
+  const units = sources.map((u) => withSplits(u, cost));
   const pool = poolFor(state, player, use);
   const empty = poolSize(pool) === 0;
   if (!pooledTaps(state) || (empty && units.every((u) => u.colors.every((c) => MANA_KEYS.includes(c)))))
@@ -2621,7 +2705,8 @@ function offers(state, player) {
 
   /* CR 605.3a: any time you have priority, whatever the step. */
   const mana = manaOffers(state, player);
-  actions.push(...mana);
+  /* One by one: a match launched before `manaSplits` may list more than a call takes as arguments. */
+  for (const offer of mana) actions.push(offer);
   actions.push(...faceUpOffers(state, player));
   /* SPLIT SECOND (CR 702.61a-b): a spell with it on the stack, and nothing else is cast or activated -- passing, the mana
      abilities and the special actions above are all there is. */
@@ -3125,6 +3210,8 @@ const sameAction = (a, b) => a.kind === b.kind
   && (a.objectId ?? null) === (b.objectId ?? null)
   && (a.abilityId ?? null) === (b.abilityId ?? null)
   && (a.produce ?? null) === (b.produce ?? null)
+  /* A tap whose colors are asked for (`split`): which it makes is picked after the offer is taken, so it is not part of it. */
+  && (a.split === undefined) === (b.split === undefined)
   && (a.x ?? null) === (b.x ?? null)
   /* A cast with flashback is another action than the same card cast another way: it is exiled after (CR 702.34a). */
   && (a.flashback === true) === (b.flashback === true)
@@ -3375,6 +3462,16 @@ function perform(state, player, action, during = null, given = null) {
 /* An action already found among the offers (perform), done. */
 function performOffered(state, player, action, during) {
   if (!during) {
+    /* MANA SPLIT AMONG COLORS (splitOf): how much of each, asked before anything is paid; then a pick its triggered mana abilities
+       leave its player (manaPickable), when there is one to make. */
+    if (action.kind === "activate-mana" && action.split) {
+      const extras = action.mana && action.extra === undefined ? splitExtras(state, player, action) : [];
+      if (!action.mana || extras.length > 1) {
+        state.awaiting = {kind: "choose-cost", player, action: structuredClone(action)};
+        return [];
+      }
+      if (extras[0]) action = {...structuredClone(action), extra: extras[0]};
+    }
     /* A COUNTED TARGET (CR 601.2c, 602.2b; script/bind.mjs): taken with its placeholder, the offer stops to ask which,
        nothing moved or paid before the answer (rules/turn.mjs, "choose-targets"); taken with a list, the list is checked. */
     if ((action.targets ?? []).some(isChoosing)) {
@@ -3547,7 +3644,8 @@ function performOffered(state, player, action, during) {
     const object = state.objects[action.objectId];
     const ability = abilitiesOf(state, action.objectId).find((candidate) => candidate.id === action.abilityId);
     /* Recomputed rather than trusted, like a cast's payment: which alternative, and what it costs, now. */
-    let produced = manaAlternatives(state, player, ability, action.objectId)[action.produce ?? 0];
+    let produced = !action.split ? manaAlternatives(state, player, ability, action.objectId)[action.produce ?? 0]
+      : splitFits(splitOf(state, player, ability, action.objectId), action.mana) ? {...action.mana} : undefined;
     const payment = manaAbilityPayment(state, player, ability);
     if (!produced || !payment || !withinLimit(state, action.objectId, ability) || !countersPayable(state, action.objectId, ability.counterCost) || !millPayable(state, player, ability))
       throw new Error(`${object.card} cannot add that mana now`);
@@ -3603,7 +3701,7 @@ function performOffered(state, player, action, during) {
     if (ability.countersFirst) {
       addCounters(state, action.objectId, ability.countersFirst.counter, ability.countersFirst.count ?? 1, events, player);
       const {countersFirst: _first, ...after} = ability;
-      produced = manaAlternatives(state, player, after, action.objectId)[action.produce ?? 0] ?? produced;
+      if (!action.split) produced = manaAlternatives(state, player, after, action.objectId)[action.produce ?? 0] ?? produced;
     }
     /* "Spend this mana only to cast a creature spell of the chosen type": beside the pool (rules/restricted-mana.mjs). */
     if (ability.spendOnly) addRestricted(state, player, produced, ability.spendOnly, action.objectId);
@@ -3687,7 +3785,7 @@ function performOffered(state, player, action, during) {
       const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
       if (!tapped) throw new Error(`${object.card} cannot be tapped for that way now`);
       const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
-      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...units.get(tap.id).via[tap.color]}));
+      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...tapVia(units.get(tap.id), tap.color)}));
       tappedFor = tapped.payment;
     }
     if (action.via !== undefined && !permission) throw new Error(`${object.card} cannot be cast that way now`);
@@ -3996,7 +4094,7 @@ function performOffered(state, player, action, during) {
       const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
       if (!tapped) throw new Error(`${object.card}'s ability cannot be tapped for that way now`);
       const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
-      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...units.get(tap.id).via[tap.color]}));
+      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...tapVia(units.get(tap.id), tap.color)}));
       /* What the sources were tapped for pays, as a cast's does: mana already floating can leave the pool more than one way
          to pay, and the way tapped for is the one taken (a game of Rob's live decks, seed 4: Nylea, Keen-Eyed's {2}{G}). */
       tappedWay = paymentKey(tapped.payment);
@@ -4238,7 +4336,7 @@ function performOffered(state, player, action, during) {
       const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
       if (!tapped) throw new Error(`${state.objects[action.objectId].faceDownCard.card} cannot be tapped for that way now`);
       const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
-      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...units.get(tap.id).via[tap.color]}));
+      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...tapVia(units.get(tap.id), tap.color)}));
     }
     /* Recomputed, as a cast's payment is: what pays it, now. */
     const payment = faceUpCost(state, player, action.objectId, action.disguise === true);

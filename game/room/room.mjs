@@ -96,9 +96,9 @@
  */
 import {createState, addObject, shownName, shownFaceUp} from "../engine/state/index.mjs";
 import {beginGame, advance, awaitingChoice, resolveAwaiting, cancelWay, cancelAwaiting} from "../engine/rules/turn.mjs";
-import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, manaSources} from "../engine/rules/actions.mjs";
+import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, manaSources, splitWords} from "../engine/rules/actions.mjs";
 import {paymentWords} from "../engine/rules/mana.mjs";
-import {handTaps} from "../engine/rules/hand-taps.mjs";
+import {handTaps, splitAnswer} from "../engine/rules/hand-taps.mjs";
 import {nameFor} from "../engine/pilots/naming.mjs";
 import {deathFacts} from "../engine/pilots/deaths.mjs";
 import {emptyDeeds, rememberDeeds, goingSoon} from "../engine/pilots/deeds.mjs";
@@ -429,6 +429,7 @@ export function offerDetails(state, seat, actions) {
       parts.push(way ? `escape for ${way.mana}, exiling ${inWords(way.exile)} other card${way.exile === 1 ? "" : "s"}` : "escape");
     }
     if (a.kind === "activate-mana" && a.produce !== undefined) parts.push(manaText(a.mana));
+    if (a.kind === "activate-mana" && a.split) parts.push(splitWords(a.split));
     /* The type each triggered mana ability adds one more of, when the land made more than one (Heartbeat of Spring; CR 605.1b). */
     if (a.kind === "activate-mana" && a.extra?.length) parts.push(`one more ${a.extra.map((k) => `{${k}}`).join(" and ")}`);
     return parts.join(" · ");
@@ -639,6 +640,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   let endAsks = false;
   /* The run of a person's taps for mana that may still be taken back (`untapMana`; rules/untap-mana.mjs), or null. */
   let untapMana = false, taken = null;
+  /* A person's tap that stopped to ask how much of each color it makes (rules/actions.mjs, splitOf): the tap, the game before it and
+     the run of taps so far, so that once answered it may be taken back as any other, and backed out the run still may. */
+  let tapAsked = null;
   let undoLastPlay = false, playBack = null, playBackSaved = false;
   let resultRecords = false;
   /* Each person's way of playing (`prefer`), by seat id: `stepByStep`, asked at every step of their own turn. */
@@ -779,6 +783,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   };
   /* And what it answers: the creature type or the color a permanent of its own names, from its own list (pilots/naming.mjs; `pilotRules` 3). */
   const answeredBy = (pilot, seat, seen, choice) => {
+    /* How much of each color its mana is (rules/hand-taps.mjs, splitAnswer): what pays for a spell it holds. */
+    const split = splitAnswer(state);
+    if (split) return split;
     const named = pilotRules >= 3 ? nameFor(seen, seat, choice, seats[seat].cards ?? [], facts) : null;
     return named === null ? pilot.answer(seen, choice) : {indices: [named]};
   };
@@ -1000,7 +1007,10 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
            other answer ends that window. */
         answerSaved = answerBackOn && seats[seat].pilot === "human"
           ? beforeAnswer(state, seat, rng.checkpoint(), awaitingChoice(state)?.title ?? null, answerSaved) : null;
-        step.acted = true; stepSaved = null; write(resolveAwaiting(state, answer.indices, answer.amounts, rng, answer));
+        step.acted = true; stepSaved = null;
+        const events = resolveAwaiting(state, answer.indices, answer.amounts, rng, answer);
+        write(events);
+        if (tapAsked && !state.awaiting) {taken = tapTaken(state, seat, tapAsked, tapAsked.mark, events, tapAsked.run); tapAsked = null;}
         if (playBack?.pending) {
           const previous = playBack;
           playBack = finishPlay(state, playBack, rng.checkpoint());
@@ -1034,7 +1044,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     if (!point || point.sequence !== record.sequence) throw new RoomError(500, "This table's saved game does not match its record, so it was not resumed.");
     passEmpty = record.passEmpty === true; step = record.step || {key: null, quiet: false, acted: false}; prefs = record.prefs || {}; turnsOf = record.turnsOf || null;
     resolveAll = record.resolveAll === true; standing = record.standing || {}; endAsks = record.endAsks === true;
-    untapMana = record.untapMana === true; taken = record.taken ?? null;
+    untapMana = record.untapMana === true; taken = record.taken ?? null; tapAsked = record.tapAsked ?? null;
     undoLastPlay = record.undoLastPlay === true; resultRecords = record.resultRecords === true;
     playBack = undoLastPlay && record.playBack === true ? JSON.parse(await storage.get(PLAY_KEY) || "null") : null;
     playBackSaved = playBack !== null;
@@ -1214,6 +1224,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       write(events);
       if (playBack) playBack = finishPlay(state, playBack, rng.checkpoint());
       taken = was ? tapTaken(state, seat, action, was.mark, events, was.run) : null;
+      tapAsked = was && by === "person" && action.split && state.awaiting ? {objectId: action.objectId, ...was} : null;
       if (before) {
         const there = new Set(before.zones.battlefield), id = state.zones.battlefield.find((x) => !there.has(x) && state.objects[x]?.controller === seat);
         /* Not one that asked anything or put anything on the stack as it entered (a landfall trigger): that has happened since. */
@@ -1253,7 +1264,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     }
     if (pressed.at !== pressedSaved) {await storage.put(PRESSURE_KEY, JSON.stringify(pressed)); pressedSaved = pressed.at;}
     if (behaved.at !== behavedSaved) {await storage.put(BEHAVIOR_KEY, JSON.stringify(behaved)); behavedSaved = behaved.at;}
-    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotRules >= 4 ? {pilotDeeds} : {}), ...(pilotRules ? {pilotRules} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
+    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotRules >= 4 ? {pilotDeeds} : {}), ...(pilotRules ? {pilotRules} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(tapAsked ? {tapAsked} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
   const api = {
@@ -1353,7 +1364,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const keepMana = beats.keepStepMana === true ? {keepStepMana: seats.flatMap((s, seat) => (s.pilot !== "house" ? [seat] : []))} : {};
       /* And whether a cast tapped for tops up floating mana and taps a source for all it makes (`pooledTaps`, rules/actions.mjs):
          a match launched before it lacks the key, and so offers what it offered then. */
-      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {})};
+      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {})};
       pilotPicks = beats.pilotPicks === true;
       pilotProvocation = beats.pilotProvocation === true;
       pilotPressure = beats.pilotPressure === true;
@@ -1650,7 +1661,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         step.acted = true;
         const who = seats[seat].name;
         /* Backed out, the cast or activation never happened, so nothing passes for them: they hold priority (`backOutHolds`). */
-        if (done.way === "back-out") {playBack = null; if (backOutHolds) castBy = null;}
+        if (done.way === "back-out") {if (tapAsked) taken = tapAsked.run; tapAsked = null; playBack = null; if (backOutHolds) castBy = null;}
         else if (done.ends === "trigger") note(`${who} canceled the ${done.name ?? "triggered ability"} trigger · it left the stack`);
         else if (done.ends === "resolution") note(`${who} canceled the rest of ${done.name ?? "their spell or ability"}`);
         else note(`${who} canceled ${kind === "declare-attackers" ? "attacking · no attackers" : "blocking · no blockers"}`);

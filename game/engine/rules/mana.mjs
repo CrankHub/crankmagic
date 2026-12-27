@@ -415,6 +415,27 @@ export function tapPlans(units, cost, limit = 2) {
   });
 }
 
+/** THE SPLITS OF MANA "IN ANY COMBINATION OF COLORS" THAT COULD PAY A COST (rules/actions.mjs, splitOf: `{total, colors, times}`),
+ * each the mana it makes: as much as it can of what the cost's colored and hybrid symbols ask, and what is left over all of one
+ * color, for each color. A split that pays has one of these that pays too -- it makes at least as much of each color asked for, and
+ * as much in all -- so a planner given these misses no cost, from a handful of ways rather than millions. */
+export function splitsFor({total, colors, times}, cost) {
+  const asks = colors.map((c) => Math.ceil(cost.symbols.filter((s) => s.color === c || (s.either ?? []).includes(c)).length / times));
+  const room = asks.map((_, i) => asks.slice(i).reduce((n, v) => n + v, 0));
+  const found = new Map();
+  const keep = (split) => { const mana = Object.fromEntries(colors.map((c, i) => [c, split[i] * times]).filter(([, n]) => n > 0)); found.set(JSON.stringify(mana), mana); };
+  const visit = (i, left, split) => {
+    if (i === colors.length) {
+      if (left === 0) keep(split); else colors.forEach((_, j) => keep(split.map((n, k) => (k === j ? n + left : n))));
+      return;
+    }
+    /* No less than leaves the colors after it room for the rest, so every ask that can be met is. */
+    for (let n = Math.min(asks[i], left); n >= 0 && n >= Math.min(asks[i], left - (room[i + 1] ?? 0)); n -= 1) visit(i + 1, left - n, [...split, n]);
+  };
+  visit(0, total, []);
+  return [...found.values()];
+}
+
 /** THE WAYS TO TAP FOR A COST ON TOP OF FLOATING MANA (`pooledTaps`, rules/actions.mjs): each source tapped once for one of
  * its outputs, whole -- a two-mana rock makes both -- and the surplus left in the pool. The fewest sources first, then the
  * least flexible (a basic before a dual, a dual before a five-color land). Sources alike (the same outputs) are one kind:
