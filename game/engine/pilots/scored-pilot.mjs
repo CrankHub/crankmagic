@@ -46,7 +46,7 @@ import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
 import {WATCHES_STRONG, dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine} from "./windows.mjs";
-import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, POLICES, playedDials} from "./ladder.mjs";
+import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, GRUDGE_RULES, PLAYED, POLICES, playedDials} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
 import {dealt, staysHome, pumped} from "./combat-read.mjs";
@@ -86,7 +86,7 @@ export const WEIGHTS = {
      loyalty, for each point it is worth; `watch`: more for one whose ultimate is close; `watchAim`: for an answer aimed at one;
      `engineAim`: for an answer aimed at an engine; `leader`, `open`: for a whole life of the seat clearly ahead, or left open;
      `leaderAim`: for an answer aimed at the leader's things; `wipe`: for a wipe cast when behind, beside the mana it spends. */
-  pressure: {walker: 0.8, watch: 16, watchAim: 24, engineAim: 20, leader: 36, leaderAim: 6, open: 15, wipe: 12},
+  pressure: {walker: 0.8, watch: 16, watchAim: 24, engineAim: 20, leader: 36, leaderAim: 6, open: 15, wipe: 12, grudge: 90},
   /* What a level that splits its attacks (ladder.mjs `split`) adds for a whole life of the seat it fancies this turn. */
   whim: 14,
   /* An activated ability, by what the card says it does, against what it costs; used when it clears `activate`. */
@@ -902,6 +902,13 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
     const damageEffect = (amount, life) => Math.min(amount, life) / (grudge > 0 ? referenceLife : Math.max(1, life));
     const pressure = (id) => foes.length < 2 ? 0
       : Math.min(1, Math.max(0, view.pilotCombat?.taken?.[id] ?? 0) / 10) - Math.min(1, Math.max(0, view.pilotCombat?.dealt?.[id] ?? 0) / 10);
+    /* ONE WHO HOLDS A GRUDGE HITS BACK (ROB-704, guidance 6.2), from `pilotRules` 8: at the weight above it never showed beside a level's
+       own chance, so being hit changed nothing Sable did at Normal. A share of it by level, as of every dial -- and none while another
+       seat is clearly ahead: who has to be stopped comes before who hit it. */
+    if (L && rules >= GRUDGE_RULES && grudge > 0) {
+      const first = leaderOf(threats);
+      for (const f of foes) if (first === null || first === f.playerId) lean.set(f.playerId, lean.get(f.playerId) + P.grudge * grudge * PLAYED[setting].share * Math.max(0, pressure(f.playerId)));
+    }
     /* Hard gives each creature its own defender (below); the creatures it holds home for the swing back are not in the attack. */
     const assign = setting === "hard" && !without.has("assign"), keepHome = new Set();
     /* A GROUP-HUG PERSONA (roster.mjs `groupHug`): damage to a seat that is not the table's top threat is worth that much less to it,
