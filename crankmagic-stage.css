@@ -1291,6 +1291,9 @@ body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
 #matrix-v2 .cm-board:not([data-phone]) .cm-drawer-tab::before{inset:-1px;background:var(--color-line-strong)}
 #matrix-v2 .cm-board:not([data-phone]) .cm-drawer-tab::after{inset:0;background:var(--color-raised)}
 #matrix-v2 .cm-board:not([data-phone]) .cm-stage-right::before,#matrix-v2 .cm-board:not([data-phone]) .cm-stage-right::after{clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - var(--tab-cut)))}
+/* The Stack tab's rim stops at the board's edge. Flush against it (the drawer shut, no inspector docked) the rim's outer pixel was past the edge: a pixel the
+   board could be scrolled sideways by, taking every mat with it (a click that scrolls its target into view did; ROB-700). Beside an open drawer it is drawn as before. */
+#matrix-v2 .cm-board[data-shell=shared]:not([data-phone])>.cm-stage-right::before{right:max(-1px,calc(0px - var(--play-inspector,0px) - var(--stage-side-offset,0px)))}
 #matrix-v2 .cm-board:not([data-phone]) .cm-drawer-tab:is(:hover,:focus-visible)::after{background:var(--color-line)}
 #matrix-v2 .cm-board:not([data-phone]) .cm-drawer-tab.has-decision::after{background:color-mix(in srgb,var(--color-aether) 24%,var(--color-raised))}
 #matrix-v2 .cm-board .cm-tab-count{display:grid;place-items:center;flex:none;min-width:24px;height:24px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--color-aether);color:var(--color-bg);font:700 calc(var(--text-hud-caption)*var(--hud-scale,1))/1 var(--font-body);font-style:normal;writing-mode:horizontal-tb}

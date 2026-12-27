@@ -41,9 +41,14 @@ try {
     const front=()=>page.evaluate(()=>{const e=document.querySelector('.cm-stage-front');if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];});
     const before=await surface.boundingBox(),slotsBefore=await slots(),frontBefore=await front();assert.ok(before.width>0&&before.height>0,'board has visible area');
     assert.equal(slotsBefore.length,view==='full'?3:4,'a flat view draws its four boards; 3D its three other seats as tiles over the canvas');
+    /* Nothing of the board lies past its right edge, so nothing can scroll it sideways (ROB-700: the Stack tab's rim was a pixel past it, and a board
+       scrolled by that pixel has every mat a pixel to the left until a drawer opens). Asked of the board itself: it is told to scroll and does not. */
+    const sideways=()=>page.evaluate(()=>{const h=document.querySelector('#cm-board');h.scrollLeft=9;const moved=h.scrollLeft;h.scrollLeft=0;return [moved,h.scrollWidth-h.clientWidth];});
+    assert.deepEqual(await sideways(),[0,0],`${view} at ${width}, both drawers shut: the board has nothing to scroll sideways`);
     for(const [control,drawer] of [['.cm-stage-left','.cm-stage-rail'],['.cm-stage-right','.cm-stage-side']]) {
       await page.locator(control).click();
       assert.ok(await page.locator(drawer).isVisible(),'drawer opens');
+      assert.deepEqual(await sideways(),[0,0],`${view} at ${width}, ${drawer==='.cm-stage-rail'?'Actions':'the Stack drawer'} open: the board has nothing to scroll sideways`);
       /* Actions used to reserve space beside the board (the stage and the boards moved over for it). Drawers are the top layer now: the stage, the hand and
          every board stay exactly where they were, the drawer lies over them (a pointer at its edge finds it), and a flat view's boards sit clear of it. */
       assert.deepEqual(await surface.boundingBox(),before,drawer==='.cm-stage-rail'?'Actions lies over the stage and does not move it':'optional right drawer keeps board geometry');
