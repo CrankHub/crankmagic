@@ -108,7 +108,7 @@
     const P=land&&land.still||null,k=P?w/P.across:0;
     const hazeAt=m=>{const H=eye[1],D=distance*m;if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
     return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,focal,screenY,pan:at,
-      camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,stand,quad,rear,front,
+      camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,stand,lay:surface,quad,rear,front,
       land:{streamY,streamWidth:LAND.streamWidth,
         ...(P?{still:surface({x:P.x*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(LAND_HAZE[1]),hazeAt(LAND_HAZE[0])]}:null)}};
   }
