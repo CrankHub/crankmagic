@@ -515,6 +515,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          (ROB-708: Selvala beside an 81-power creature listed two million taps and stopped a game): new matches only
          (rules/actions.mjs, `manaSplits`). */
       manaSplits: true,
+      /* A permanent made a Forest (Song of the Dryads, in Rob's decks) loses its own abilities as its type changes and keeps what
+         other effects give it, and a Saga made one stops (ROB-192): new matches only (rules/layers.mjs, `landTypeLoss`). */
+      landTypeLoss: true,
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,
