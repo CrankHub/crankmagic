@@ -149,6 +149,9 @@ const PERMANENT_TYPES = Object.freeze(["Artifact", "Battle", "Creature", "Enchan
    battlefield since its ability was put on the stack, that object as it last was (CR 113.7a): "if there are cards exiled
    with this enchantment" still finds what its other ability exiled. */
 export const linkSource = (context) => context?.source ?? context?.lastKnown?.cardId ?? null;
+/* Whether a selector, or a trigger's script, says `another` anywhere in it: what has to know the source it is another than,
+   and so what that source last was once it is gone (CR 109.5, 113.7a). */
+export const saysAnother = (said) => JSON.stringify(said ?? null).includes('"another":true');
 /** The cards in exile a source's linked ability put there (CR 607.2a), each still the object it exiled (CR 400.7). */
 export const exiledWithSource = (state, source) => (source === null || source === undefined ? []
   : (state.links?.[source] ?? []).filter((id) => state.objects[id]?.zone === "exile"));
