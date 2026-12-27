@@ -113,4 +113,44 @@ const resolve = (s, effects, controller) => beginResolution(s, effects, {control
   eq(hands(t), [1, 1, 0], "and with an answer, that one");
 }
 
-console.log(`engine-draws-replaced: ${checks} checks passed -- an opponent's two or more draws replaced, one each; whose of two players' asked of the drawing player before anything is drawn; departures; nobody to ask; an empty library; the pilot.`);
+/* ---- beside dredge (CR 121.2a, 616.1g; ROB-192) ----
+   The Collector replaces the draw of two or more, before any one of its cards is drawn; dredge replaces one card's draw. So
+   nobody is asked which comes first: the two become one each, and then each player may dredge the one that is theirs. */
+{
+  const dredge = (n, name) => `Dredge ${n}: mill ${n === 1 ? "a card" : `${["", "", "two", "three"][n]} cards`} and return ${name} to your hand`;
+  const say = (s) => s.awaiting && [s.awaiting.player, awaitingChoice(s).options.map((o) => o.label)];
+  const pickLabel = (s, label) => resolveAwaiting(s, [awaitingChoice(s).options.find((o) => o.label === label).index]);
+  for (const [name, n] of [["Life from the Loam", 3], ["Darkblast", 3], ["Dakmor Salvage", 2], ["Shenanigans", 1]]) {
+    const s = table([at(0, "battlefield", AC), at(1, "graveyard", name)]), library = cardsIn(s, "library", 1).length;
+    resolve(s, [{effect: "draw", who: [1], count: 3}], 1);
+    eq([say(s)?.[0], say(s)?.[1].length, say(s)?.[1][0], hands(s)], [1, 2, "Draw a card", [1, 0]], `${name}: Maya would draw three: Rob, first in turn order, has drawn his, and she is asked for the one draw she has left`);
+    pickLabel(s, say(s)[1][1]);
+    eq([hands(s), cardsIn(s, "hand", 1).map((id) => s.objects[id].card), library - cardsIn(s, "library", 1).length, s.awaiting], [[1, 1], [name], n, null],
+      "dredged: only its own cards milled, the Collector's player drew, and nothing more is asked");
+  }
+  {
+    /* Declined: each draws one. */
+    const s = table([at(0, "battlefield", AC), at(1, "graveyard", "Life from the Loam")]);
+    resolve(s, [{effect: "draw", who: [1], count: 2}], 1);
+    pickLabel(s, "Draw a card");
+    eq([hands(s), cardsIn(s, "graveyard", 1).length, s.awaiting], [[1, 1], 1, null], "Maya draws instead: one each");
+  }
+  {
+    /* The Collector's own player may dredge the card it gives them; both, each their own, the active player first. */
+    const s = table([at(0, "battlefield", AC), at(0, "graveyard", "Life from the Loam"), at(1, "graveyard", "Life from the Loam")]);
+    resolve(s, [{effect: "draw", who: [1], count: 2}], 1);
+    const L = dredge(3, "Life from the Loam"), asked = [];
+    while (s.awaiting) { asked.push(say(s)); pickLabel(s, L); }
+    eq(asked, [[0, ["Draw a card", L]], [1, ["Draw a card", L]]], "Rob is asked about his, Maya about hers");
+    eq([0, 1].map((p) => cardsIn(s, "hand", p).map((id) => s.objects[id].card)), [["Life from the Loam"], ["Life from the Loam"]], "and each dredges");
+  }
+  {
+    /* One card is no draw the Collector replaces: dredge alone. */
+    const s = table([at(0, "battlefield", AC), at(1, "graveyard", "Life from the Loam")]);
+    resolve(s, [{effect: "draw", who: [1], count: 1}], 1);
+    pickLabel(s, dredge(3, "Life from the Loam"));
+    eq([hands(s), s.awaiting], [[0, 1], null], "a draw of one dredged: Rob draws nothing");
+  }
+}
+
+console.log(`engine-draws-replaced: ${checks} checks passed -- an opponent's two or more draws replaced, one each; whose of two players' asked of the drawing player before anything is drawn; departures; nobody to ask; an empty library; the pilot; beside dredge, the Collector first and then each one's own draw.`);
