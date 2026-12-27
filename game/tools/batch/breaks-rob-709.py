@@ -34,7 +34,7 @@ BREAKS = [
     ('a reflexive trigger not told what its source last was', 'game/engine/script/effects/permanents.mjs',
      '...(source === null && context.lastKnown && saysAnother(script) ? {lastKnown: structuredClone(context.lastKnown)} : {}),', ''),
     ('its targets chosen without the source it is another than', TRIGGER,
-     'source === null && entry.anotherThan !== undefined ? {became: entry.anotherThan} : ', ''),
+     'source, ...became, ...was, ', 'source, ...became, '),
     ("a dying creature's own trigger another than the permanent, not the card it became", TRIGGER,
      'if (trigger.lastKnown && entry.cardId === null && trigger.cause?.cardId !== trigger.source?.cardId) entry',
      'if (trigger.lastKnown && entry.cardId === null) entry'),

@@ -1403,8 +1403,10 @@ function targeting(state, stackId) {
      colors of mana spent to cast this creature" (Sundering Archaic; script/amount.mjs, colorsSpent), its source gone. */
   /* A permanent's own "when this dies" with its source gone (CR 603.10a): the card it became, which "another target ... card
      from your graveyard" is never (Myr Retriever; script/filter.mjs). */
-  const became = source === null && entry.anotherThan !== undefined ? {became: entry.anotherThan} : source === null && entry.lastKnown && entry.about?.card !== undefined ? {became: entry.about.card} : {};
-  return {entry, context: {controller: entry.playerId, source, ...became, ...(entry.about ? {about: entry.about} : {}), ...(Number.isInteger(entry.x) ? {x: entry.x} : {}),
+  const became = source === null && entry.lastKnown && entry.about?.card !== undefined ? {became: entry.about.card} : {};
+  /* Or, any other trigger's source gone before it reached the stack: the permanent it was (putOnStack; ROB-709). */
+  const was = source === null && entry.anotherThan !== undefined ? {became: entry.anotherThan} : {};
+  return {entry, context: {controller: entry.playerId, source, ...became, ...was, ...(entry.about ? {about: entry.about} : {}), ...(Number.isInteger(entry.x) ? {x: entry.x} : {}),
     ...(entry.spent ? {spent: entry.spent} : {}), chosenTargets: entry.targets ?? []}};
 }
 
