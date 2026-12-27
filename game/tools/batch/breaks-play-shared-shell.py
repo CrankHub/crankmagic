@@ -24,4 +24,8 @@ BREAKS = [
     # Space still fans it, and the suite does that again, over an open History.
     ('Escape closes the background before the hand', 'crankmagic-board.js',
      '    if (event.key === "Escape" && showing) {', '    if (false) {'),
+    # ROB-700: the rim of the Stack tab a pixel past the board's right edge again, so the board can be scrolled sideways by it.
+    ('the Stack tab\'s rim past the board\'s edge, a pixel the board scrolls sideways by', 'crankmagic-stage.css',
+     '>.cm-stage-right::before{right:max(-1px,calc(0px - var(--play-inspector,0px) - var(--stage-side-offset,0px)))}',
+     '>.cm-stage-right::before{right:-1px}'),
 ]
