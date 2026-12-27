@@ -2707,17 +2707,24 @@ globalThis.CrankBoard = Object.seal({
      hit confirm"). Proliferate's choices (game/engine/script/effects/asking.mjs: one per permanent with a counter, `cardId`, and
      per player with one, `playerId`) are drawn in a section for each player -- yours first -- and yours has All mine beside your
      name: it picks every permanent of yours on offer, and pressed again with all of them picked, takes them back out. Your own
-     player row is left for you to pick: it can hold poison, which proliferating would only add to. */
+     player row is left for you to pick: it can hold poison, which proliferating would only add to. Each opponent's section has its
+     own, All theirs (Rob, 2026-12-26, "yes" to a button per opponent): it picks every permanent of that player's on offer, and
+     pressed again with all of them picked, takes them back out; that player's own row is left to pick by hand, as yours is. */
   const proliferating = (d) => /^proliferate:/.test(String(d?.id || "")) && d.mode === "many";
   const ownerOf = (o) => (o.playerId !== undefined ? o.playerId : findCard(o.cardId)?.controller);
   const mineToPick = (d) => d.options.filter((o) => o.cardId !== undefined && isYou(ownerOf(o))).map((o) => o.index);
+  const theirsToPick = (d, id) => d.options.filter((o) => o.cardId !== undefined && !isYou(id) && String(ownerOf(o)) === String(id)).map((o) => o.index);
   function proliferateGroups(d, stacks, rows) {
     const by = new Map();
     for (const s of stacks) {const id = ownerOf(s[0]); if (!by.has(id)) by.set(id, []); by.get(id).push(s);}
     const order = [...by.keys()].sort((a, b) => (isYou(b) - isYou(a)) || (a ?? 99) - (b ?? 99));
     const mine = mineToPick(d), allPicked = mine.length > 0 && mine.every((i) => picked.includes(i));
     const allMine = mine.length ? `<button type="button" class="v-button compact cm-all-mine" data-action="board-all-mine" aria-pressed="${allPicked}" aria-label="All mine: ${allPicked ? "take back" : "select"} all ${mine.length} of your permanents"${sending ? " disabled" : ""}>All mine <b>×${mine.length}</b></button>` : "";
-    return `<div class="cm-target-options cm-proliferate-options">${order.map((id) => `<section class="cm-target-controller${isYou(id) ? " is-mine" : ""}" data-owner="${e(String(id))}"><h3><span>${e(controllerName(id))}</span>${isYou(id) ? allMine : ""}</h3>${rows(by.get(id))}</section>`).join("")}</div>`;
+    const allTheirs = (id) => {
+      const theirs = id === undefined ? [] : theirsToPick(d, id), all = theirs.length > 0 && theirs.every((i) => picked.includes(i));
+      return theirs.length ? `<button type="button" class="v-button compact cm-all-mine cm-all-theirs" data-action="board-all-theirs" data-owner="${e(String(id))}" aria-pressed="${all}" aria-label="All theirs: ${all ? "take back" : "select"} all ${theirs.length} of ${e(controllerName(id))}'s permanents"${sending ? " disabled" : ""}>All theirs <b>×${theirs.length}</b></button>` : "";
+    };
+    return `<div class="cm-target-options cm-proliferate-options">${order.map((id) => `<section class="cm-target-controller${isYou(id) ? " is-mine" : ""}" data-owner="${e(String(id))}"><h3><span>${e(controllerName(id))}</span>${isYou(id) ? allMine : allTheirs(id)}</h3>${rows(by.get(id))}</section>`).join("")}</div>`;
   }
   function decision() {
     const d = view.decision;
@@ -4367,6 +4374,16 @@ globalThis.CrankBoard = Object.seal({
     const mine = mineToPick(d);
     if (!mine.length) return;
     picked = mine.every((i) => picked.includes(i)) ? picked.filter((i) => !mine.includes(i)) : [...new Set([...picked, ...mine])].slice(0, d.max);
+    draftRevision = view.revision;
+    draw();
+  };
+  /* All theirs (proliferateGroups): the same for one opponent's section, named by its data-owner. */
+  actions["board-all-theirs"] = (el) => {
+    const d = view?.decision;
+    if (!d || sending || !proliferating(d)) return;
+    const theirs = theirsToPick(d, el?.dataset?.owner);
+    if (!theirs.length) return;
+    picked = theirs.every((i) => picked.includes(i)) ? picked.filter((i) => !theirs.includes(i)) : [...new Set([...picked, ...theirs])].slice(0, d.max);
     draftRevision = view.revision;
     draw();
   };
