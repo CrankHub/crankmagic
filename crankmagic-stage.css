@@ -202,9 +202,6 @@
 .cm-stage-region [data-card-group="creatures"]{grid-row:1}.cm-stage-region [data-card-group="others"]{grid-row:2}
 .cm-stage-front .cm-board-group h3,.cm-stage-region .cm-mat-label,.cm-stage-mini .cm-board-group h3{display:none!important}
 .cm-stage-front .cm-board-lands,.cm-stage-mini .cm-board-lands{grid-column:1;grid-row:3;padding:0;overflow:auto;background:none;border:0}
-/* ROB-98 (Rob, Oct 18: "Go with the 48px land spacing"): the front mat keeps 48px clear at its foot, so the hand fan, at
-   rest or with a card hovered, never covers a land's upper half (docs/play-overhaul/ROB-98-LAND-SPACING.md). */
-.cm-stage-front>.cm-mat{padding-bottom:48px}
 .cm-stage-region .cm-board-lands .cm-board-cards{flex-direction:row;flex-wrap:nowrap;gap:8px}
 .cm-stage-region .cm-board-lands .cm-board-cards>*+*{margin-top:0}
 .cm-stage-region .cm-board-group .cm-board-cards{flex-wrap:nowrap;gap:8px}
@@ -1975,6 +1972,12 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-caret{width:16px;flex:none;text-align:center}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-n{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.8}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-body{display:grid;gap:8px;min-width:0;padding-left:12px}
+/* ROB-712: the same name row, caret and count over a counted pick's sections (W15). */
+#matrix-v2 .cm-board .cm-target-group>h3{display:block}
+#matrix-v2 .cm-board .cm-target-group .cm-flow-group-head{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;background:transparent;border:0;border-bottom:1px solid var(--color-line-strong);color:inherit;font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+#matrix-v2 .cm-board .cm-target-group .cm-flow-group-head:hover,#matrix-v2 .cm-board .cm-target-group .cm-flow-group-head:focus-visible{background:var(--color-panel-raised,var(--color-panel))}
+#matrix-v2 .cm-board .cm-target-group .cm-flow-caret{width:16px;flex:none;text-align:center}
+#matrix-v2 .cm-board .cm-target-group .cm-flow-group-n{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.8}
 /* ALL MINE (ROB-702): beside your name, above your own permanents in proliferate. */
 #matrix-v2 .cm-board .cm-proliferate-options .cm-target-controller>h3{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #matrix-v2 .cm-board .cm-all-mine{min-height:32px;padding:4px 10px;font-weight:700}
