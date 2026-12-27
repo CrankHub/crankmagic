@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 806 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 808 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1196,6 +1196,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-targets` — `tests/engine-targets.mjs`
 - `engine-trigger-targets` — `tests/engine-trigger-targets.mjs`
 - `engine-all-remaining-targets` — `tests/engine-all-remaining-targets.mjs` (All remaining: one answer aims every alike trigger still unaimed, partway too; refused where nothing is left to share; ROB-702)
+- `engine-one-recipient` — `tests/engine-one-recipient.mjs` (Send all to one: ten copies of one trigger aimed with one answer, each resolving on its own and checking its own target; ROB-711)
 - `game-record` — `tests/game-record.mjs`
 - `gate-baseline` — `tests/gate-baseline.mjs`
 - `generators` — `tests/generators.mjs`
@@ -1313,6 +1314,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-commander-hand` — `tests/board-commander-hand.mjs`
 - `board-attack-all` — `tests/board-attack-all.mjs` ("All at <player>" and None on Declare attackers: picks only, a swarm sent at one player in one press)
 - `board-all-remaining` — `tests/board-all-remaining.mjs` (All remaining on a trigger's target rows with its are-you-sure, and All mine in proliferate, against the real engine, Focus and 3D; ROB-702)
+- `board-trigger-paths` — `tests/board-trigger-paths.mjs` (Send all to one or Choose each asked first for a trigger's copies; recipients under each player's name, folded by the row or its caret; against the real engine, Focus and 3D; ROB-711)
 - `board-callouts-place` — `tests/board-callouts-place.mjs` (callouts never over a question asked of you: below it, above it or out of sight, back in place once it is answered, and seen on the phone)
 - `board-ending-rematch` — `tests/board-ending-rematch.mjs`
 - `board-r3-zone-navigation` — `tests/board-r3-zone-navigation.mjs` (100 cards per seat; independent zone wheel, keyboard and blank-space drag; preserved scroll positions; no game actions; a battlefield with rows below shows one cut at its foot at nine window heights, ROB-700)

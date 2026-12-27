@@ -1956,6 +1956,19 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-all{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-height:32px;padding:4px 10px;white-space:nowrap;font-weight:700}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-all b,#matrix-v2 .cm-board .cm-choice-flow .cm-flow-all-note b,#matrix-v2 .cm-board .cm-all-mine b{margin-left:4px;font-variant-numeric:tabular-nums}
 #matrix-v2 .cm-board .cm-flow-all-ask h2{font-size:17px;line-height:1.35;margin:0 0 14px}
+/* ONE RECIPIENT OR EACH (ROB-711): the two ways, asked first; then the recipients under each player's name, a caret on the row. */
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-path{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:52px;padding:12px 16px;text-align:left;font-weight:700}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-path b{margin-left:auto;font-variant-numeric:tabular-nums}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-path-glyph{font-size:20px;line-height:1;width:24px;text-align:center;flex:none}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-path-note{margin:-4px 0 10px;text-align:center;font-weight:700}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-path-note b{margin-left:4px;font-variant-numeric:tabular-nums}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-groups{display:grid;gap:10px;min-width:0}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-group{display:grid;gap:6px;min-width:0}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-head{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;background:transparent;border:0;border-bottom:1px solid var(--color-line-strong);color:inherit;font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-head:hover,#matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-head:focus-visible{background:var(--color-panel-raised,var(--color-panel))}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-caret{width:16px;flex:none;text-align:center}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-n{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.8}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-group-body{display:grid;gap:8px;min-width:0;padding-left:12px}
 /* ALL MINE (ROB-702): beside your name, above your own permanents in proliferate. */
 #matrix-v2 .cm-board .cm-proliferate-options .cm-target-controller>h3{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #matrix-v2 .cm-board .cm-all-mine{min-height:32px;padding:4px 10px;font-weight:700}

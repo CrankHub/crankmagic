@@ -101,12 +101,16 @@ try{
  for(const [mode,width,height] of [['focus',1440,900],['full',1440,900],['focus',1280,720]]){
   const tag=`${mode} ${width}x${height}`,state=nivTable();
   const {page,context,errors,sent}=await open(state,mode,width,height);
+  /* ROB-711 asks the way first (Rob, 2026-12-27, yes to this change): Choose each is today's list. */
+  await page.locator('#cm-decision-slot [data-action=board-flow-path][data-path=each]').click();
   await page.locator('#cm-decision-slot .cm-flow-row').first().waitFor();
   const rows=page.locator('#cm-decision-slot .cm-flow-row');
   eq(await rows.count(),4,`${tag}: four target rows, each with the button (the players and Niv-Mizzet)`);
   eq(await page.locator('#cm-decision-slot .cm-flow-all').allInnerTexts().then(t=>t.map(x=>x.replace(/\s+/g,' ').trim())),Array(4).fill('All remaining ×6'),`${tag}: each says All remaining ×6`);
   /* Right-justified inside its own row box, every one reachable: the button is what is at its own center. */
   for(let i=0;i<4;i++){
+   /* The pop-up's own list scrolls; the name rows ROB-711 adds can put a row below its fold (Rob, 2026-12-27, yes to this change). */
+   await rows.nth(i).scrollIntoViewIfNeeded();
    const r=await rows.nth(i).locator('.cm-flow-option').boundingBox(),a=await rows.nth(i).locator('.cm-flow-all').boundingBox();
    ok(a.x+a.width<=r.x+r.width+0.5 && r.x+r.width-(a.x+a.width)<=16 && a.y>=r.y-0.5 && a.y+a.height<=r.y+r.height+0.5,`${tag}: row ${i}'s button sits at the right end of its row box (${JSON.stringify({r,a})})`);
    const hit=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest('button')?.className||'',[a.x+a.width/2,a.y+a.height/2]);
