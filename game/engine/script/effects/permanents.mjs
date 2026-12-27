@@ -18,7 +18,7 @@
  */
 
 import {addObject, transformObject, rememberExileLooker, COPY_KEYS, recordUse, usesThisTurn} from "../../state/index.mjs";
-import {selectMatching, compileSelector} from "../filter.mjs";
+import {selectMatching, compileSelector, saysAnother} from "../filter.mjs";
 import {bindEffect, rememberNow, countThisWay} from "../bind.mjs";
 import {amountOf} from "../amount.mjs";
 import {event, cardRef, moveOne, playersFor} from "./zones.mjs";
@@ -1376,6 +1376,9 @@ export function immediateTrigger(state, params, context) {
   (state.pendingTriggers ??= []).push({abilityId: "reflexive", text: params.text ?? "When you do", controller: context.controller,
     source: {cardId: source, name: source !== null ? state.objects[source]?.card ?? null : null}, cause: null, optional: false,
     ...(about ? {about: structuredClone(about)} : {}),
+    /* And what its source last was, gone before this ability resolved: "Bolg deals damage ... to ANOTHER target creature" (Bolg
+       of the North; CR 109.5, 113.7a), for its targets and its effects (rules/trigger.mjs, putOnStack). */
+    ...(source === null && context.lastKnown && saysAnother(script) ? {lastKnown: structuredClone(context.lastKnown)} : {}),
     /* And the X of the resolution that made it (Halo Forager's "you may pay {X}. When you do, ... with mana value X"):
        what its targets and effects read as X (rules/trigger.mjs). */
     ...(Number.isInteger(context.x) ? {x: context.x} : {}),

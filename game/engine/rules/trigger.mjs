@@ -54,7 +54,7 @@ import {conditionHolds, hasMostLife} from "../script/condition.mjs";
 import {pushAbility, becameTarget, crimeCommitted, dilemmaFaced} from "./stack.mjs";
 import {objectsAfterMove, cardsIn, usesThisTurn, recordUse, xOnStack, eventCard} from "../state/index.mjs";
 import {playerStatics} from "./statics.mjs";
-import {matchesSelector, matchesLastKnown} from "../script/filter.mjs";
+import {matchesSelector, matchesLastKnown, saysAnother} from "../script/filter.mjs";
 import {abilitiesOf, abilitiesReader, characteristicsOf, controllerOf, deriving} from "./layers.mjs";
 import {chosenFor, CHOSEN_COLOR_LETTER} from "../script/chosen.mjs";
 import {COLORS} from "./mana.mjs";
@@ -1284,6 +1284,11 @@ function collectFrom(state, events) {
   /* What was made during this action has now been read past (CR 603.7a), and waits for the next. */
   for (const d of state.delayedTriggers ?? []) if (d.fresh) delete d.fresh;
   for (const {at, times} of again) for (let n = 0; n < times; n += 1) state.pendingTriggers.push(structuredClone(state.pendingTriggers[at]));
+  /* A SOURCE GONE BEFORE ITS TRIGGER IS PUT ON THE STACK (CR 603.3, 113.7a): a creature that enters and dies at once to a -2/-2
+     (Ruthless Lawbringer under Elesh Norn) leaves no object for the stack to keep, so a trigger that says "another" keeps it as
+     it last existed, here, from the action it left in (CR 109.5; script/filter.mjs). */
+  for (const gone of departed) for (const waiting of state.pendingTriggers)
+    if (waiting.source?.cardId === gone.cardId && !waiting.lastKnown && saysAnother(waiting.script)) waiting.lastKnown = structuredClone(gone);
   return state.pendingTriggers.length;
 }
 
@@ -1398,7 +1403,7 @@ function targeting(state, stackId) {
      colors of mana spent to cast this creature" (Sundering Archaic; script/amount.mjs, colorsSpent), its source gone. */
   /* A permanent's own "when this dies" with its source gone (CR 603.10a): the card it became, which "another target ... card
      from your graveyard" is never (Myr Retriever; script/filter.mjs). */
-  const became = source === null && entry.lastKnown && entry.about?.card !== undefined ? {became: entry.about.card} : {};
+  const became = source === null && entry.anotherThan !== undefined ? {became: entry.anotherThan} : source === null && entry.lastKnown && entry.about?.card !== undefined ? {became: entry.about.card} : {};
   return {entry, context: {controller: entry.playerId, source, ...became, ...(entry.about ? {about: entry.about} : {}), ...(Number.isInteger(entry.x) ? {x: entry.x} : {}),
     ...(entry.spent ? {spent: entry.spent} : {}), chosenTargets: entry.targets ?? []}};
 }
@@ -1688,7 +1693,7 @@ function putOnStack(state, triggers) {
       about: trigger.about ?? null,
       /* A permanent's own "when this dies" reads it as it last existed (CR 603.10a): "its power", "for each +1/+1 counter on
          this creature". Only its own departure: another creature's last state is what "that creature" means, not "this". */
-      lastKnown: trigger.cause && trigger.cause.cardId === trigger.source?.cardId && !state.objects[trigger.source.cardId] ? trigger.cause : null,
+      lastKnown: trigger.cause && trigger.cause.cardId === trigger.source?.cardId && !state.objects[trigger.source.cardId] ? trigger.cause : trigger.lastKnown ?? null,
       spent: trigger.spent ?? null,
       paidFor: trigger.paidFor ?? null,
       offspring: trigger.offspring === true,
@@ -1710,6 +1715,9 @@ function putOnStack(state, triggers) {
       entry.divided = {target: trigger.script.divided.target, total};
       entry.script.targets = divisionSpecs(entry.script.targets, entry.divided, total);
     }
+    /* Not its own departure's trigger: which object its source was, for "another target creature" as its targets are chosen
+       (targeting, above) -- there `became` is the card it became, here the permanent it was. */
+    if (trigger.lastKnown && entry.cardId === null && trigger.cause?.cardId !== trigger.source?.cardId) entry.anotherThan = trigger.lastKnown.cardId;
     if (trigger.modesChosen) entry.modesChosenWas = [...trigger.modesChosen];
     /* Its source gone before it reached the stack, an ability that names "this card" keeps which object that was, for the card
        it became (Angelic Destiny: the Aura put into the graveyard after its creature died, CR 400.7, 704.5m; script/bind.mjs). */
