@@ -62,6 +62,8 @@ export function beginResolution(state, effects, context = {}, rng = null) {
       ...(context.sourceTransforms !== undefined ? {sourceTransforms: context.sourceTransforms} : {}),
       /* The ability resolving, for what it puts onto the battlefield (Kodama of the East Tree; ROB-612; effects/zones.mjs). */
       ...(context.ability ? {ability: context.ability} : {}),
+      /* What its source was called, for damage it deals once gone (ROB-703; rules/stack.mjs, effects/resources.mjs). */
+      ...(context.sourceCalled ? {sourceCalled: context.sourceCalled} : {}),
       /* Its source, gone before it reached the stack, for "this card" (Angelic Destiny; rules/stack.mjs, script/bind.mjs). */
       ...(context.sourceWas !== undefined ? {sourceWas: context.sourceWas} : {}),
       /* What the cost sacrificed, as it last existed ("the sacrificed creature's power"; script/amount.mjs). */

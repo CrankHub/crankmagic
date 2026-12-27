@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
-import {openBrowser,firstRoom} from './uat/browser-runner.mjs';
+import {openBrowser} from './uat/browser-runner.mjs';
 const {browser,close}=await openBrowser({name:'board-babylon',flag:'GEOMETRY_REQUIRED'});
 const server=spawn(process.execPath,['tools/play-tabletop-preview.mjs'],{env:{...process.env,PREVIEW_PORT:'0',PREVIEW_FRAME:'0'},stdio:['ignore','pipe','pipe']});
 let checks=0;
@@ -12,15 +12,15 @@ try{
   const base=await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{const m=String(d).match(/localhost:(\d+)/);if(m)resolve(`http://127.0.0.1:${m[1]}`);});server.stderr.on('data',d=>reject(Error(String(d))));server.on('error',reject);});
   const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];
   await page.addInitScript(()=>localStorage.setItem('cm-stage-rotation','75'));
-  /* ROB-682: with no background kept 3D opens on the landscape, which has no table. This suite is about the table, so it keeps a room first, as a person who chose one has. */
-  await page.addInitScript(room=>{if(!sessionStorage.getItem('cm-room-kept')){sessionStorage.setItem('cm-room-kept','1');localStorage.setItem('cm-stage-background',room); localStorage.setItem('cm-stage-background-switched', '1');}},firstRoom());
+  /* 3D draws the default landscape (the rooms and their tables went, ROB-705), drawn by the engine as a graphics card would draw it. */
+  await page.addInitScript(()=>localStorage.setItem('cm-stage-land-draw','engine'));
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`${base}/index.html#table?id=tablepreview01`);
   await page.locator('[data-engine=babylon]').waitFor();
   const align=async(label)=>{
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
     const d=await page.evaluate(()=>CrankStage.diagnostics());
-    ok(['top','side','leg'].every(part=>d.parts.includes(part)),`${label}: real table meshes, including sides and base`);
+    ok(!!d.land&&d.quad.length===8,`${label}: the landscape is drawn`);
     ok(Math.max(...d.quad.map((n,i)=>Math.abs(n-d.domQuad[i])))<.03,`${label}: Babylon surface and DOM hit areas agree to .03px: ${JSON.stringify(d)}`);
     return d;
   };
@@ -42,7 +42,7 @@ try{
   const beforeDrag=await page.evaluate(()=>CrankStage.diagnostics());
   await page.mouse.move(ground.x,ground.y);await page.mouse.down();await page.mouse.move(ground.x+80,ground.y,{steps:5});await page.mouse.up();
   const afterHorizontal=await page.evaluate(()=>CrankStage.diagnostics());
-  ok(afterHorizontal.quad.every((v,i)=>Math.abs(v-beforeDrag.quad[i])<.03),'horizontal ground dragging does not rotate the table');
+  ok(afterHorizontal.quad.every((v,i)=>Math.abs(v-beforeDrag.quad[i])<.03),'horizontal ground dragging does not rotate the view');
   await page.mouse.move(ground.x,ground.y);await page.mouse.down();await page.mouse.move(ground.x,ground.y+20,{steps:5});await page.mouse.up();
   ok(Number(await page.evaluate(()=>localStorage.getItem('cm-board-tilt-v5')))===44,'vertical ground dragging adjusts and saves tilt (52 to 44 from the floor)');
   await align('ground drag');
@@ -53,27 +53,12 @@ try{
   for(const tilt of [0,20,40,60]){await slide('Table tilt',tilt);await align(`tilt ${tilt}`);}
   await slide('Table tilt',0);
   const flat=await page.evaluate(()=>CrankStage.diagnostics());
-  ok(Math.abs(flat.quad[1]-flat.quad[3])<.03&&Math.abs(flat.quad[5]-flat.quad[7])<.03,'a stored rotation from an older session cannot cant the table');
+  ok(Math.abs(flat.quad[1]-flat.quad[3])<.03&&Math.abs(flat.quad[5]-flat.quad[7])<.03,'a stored rotation from an older session cannot cant the view');
   await slide('Table tilt',40);
-  const initial=await align('reset');
-  /* The Table design lives in the Table menu, with Background, not in Camera (r4 D1, 113c4283, 2026-10-26): open the menu when it is shut. */
-  const pickDesign=async design=>{const select=page.getByLabel('Table design',{exact:true});
-    if(!await select.count())await page.locator('[data-action=board-table-menu]').click();
-    await select.selectOption(design);};
-  ok(await page.locator('.cm-stage-camera [data-action=board-camera][aria-expanded=true]').count()===1&&await page.locator('.cm-stage-camera').getByLabel('Table design',{exact:true}).count()===0,'Camera carries no Table design');
-  for(let n=0;n<4;n++)for(const design of ['obsidian-glass','medieval-banded']){
-    await pickDesign(design);
-    const d=await align(design);
-    ok(d.materials<=initial.materials+3&&d.textures<=initial.textures+2,'changing designs disposes obsolete materials and textures');
-  }
+  await align('reset');
   const shots=process.env.UAT_SHOTS;
   if(shots){mkdirSync(shots,{recursive:true});
-    await page.getByRole('button',{name:'Camera',exact:false}).click();
-    await page.screenshot({path:path.join(shots,'babylon-oak-1280.png')});
-    await page.getByRole('button',{name:'Camera',exact:false}).click();
-    await pickDesign('obsidian-glass');
-    await page.getByRole('button',{name:'Camera',exact:false}).click();
-    await page.screenshot({path:path.join(shots,'babylon-obsidian-1280.png')});
+    await page.screenshot({path:path.join(shots,'babylon-meadow-1280.png')});
   }
   // The camera moved by hand keeps the one projection (tests/board-3d-camera.mjs): the wheel's zoom toward the pointer, a
   // held right button's head look, and back.
@@ -86,14 +71,18 @@ try{
   await align('head look, held');
   await page.mouse.up({button:'right'});await page.waitForFunction(()=>CrankStage.diagnostics().look===null,null,{polling:'raf',timeout:5000});
   await align('head look, let go');
-  // Your side of the table lengthened (tests/board-hand-table.mjs): the table built at rest stretched while it is dragged,
-  // then built at its new length, the DOM plane on it both ways; and back.
+  // Your side lengthened (tests/board-hand-table.mjs): the land is not built again while it is dragged, and is built at the
+  // plane's new length once it rests, the DOM plane on it both ways; and back.
   const lengthen=(reach,live)=>page.evaluate(([reach,live])=>{CrankStage.layout(document.querySelector('.cm-stage-region').getBoundingClientRect(),{reach,live});},[reach,live]);
+  const builtBefore=await page.evaluate(()=>CrankStage.diagnostics().land.builds);
   await lengthen(.2,true);
   const dragged=await align('your side lengthened, mid-drag');
   await lengthen(.2,false);
   const lengthened=await align('your side lengthened');
-  ok(dragged.length.scale>1&&lengthened.length.scale===1&&lengthened.length.reach>0&&lengthened.length.reach===dragged.length.reach,`stretched while dragged, built at its length after (${JSON.stringify([dragged.length,lengthened.length])})`);
+  await page.waitForFunction(()=>{const d=CrankStage.diagnostics();return d.land?.current&&d.length.built===d.length.plane;},null,{timeout:20000});
+  const rested=await align('your side lengthened, at rest');
+  ok(dragged.land.builds===builtBefore,`the land is not built again mid-drag (${builtBefore} builds, then ${dragged.land.builds})`);
+  ok(lengthened.length.reach>0&&lengthened.length.reach===dragged.length.reach&&rested.length.built===rested.length.plane,`longer while dragged, the land built at its length after (${JSON.stringify([dragged.length,rested.length])})`);
   await lengthen(0,false);
   ok((await align('your side back')).length.reach===0,'and back to the length it always had');
   ok(await page.evaluate(()=>document.querySelector('.cm-stage-canvas').getAttribute('tabindex'))==='-1','the camera by hand leaves no canvas tab stop');

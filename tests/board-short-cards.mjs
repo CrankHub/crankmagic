@@ -60,7 +60,6 @@ async function board({view, width, height, keep = {}, game = sample}) {
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
-  await page.route(/\/assets\/environments\/[^/?]+\.webm(\?.*)?$/, (r) => r.abort());
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {ws.send(JSON.stringify({type: "view", view: game}));});
   await page.goto(`${base}/index.html#table?id=${TABLE}`);
   await page.locator("#cm-board .cm-mat [data-card-section] .cm-bcard").first().waitFor({timeout: 60000});

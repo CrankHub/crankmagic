@@ -459,7 +459,7 @@ cast and resolved between two views (an opponent passed for, `passStack`) arrive
 | `resolve` | `card`, `stackId` |
 | `countered` | `player`, `stackId` |
 | `tap` | `card`, `tapped` |
-| `damage` | `source`, `target` (`{player}` or `{card}`), `amount` |
+| `damage` | `source` (a card already gone when it dealt the damage keeps its name; null when none is known), `target` (`{player}` or `{card}`), `amount` |
 | `life` | `player`, `from`, `to` |
 | `token` | `player`, `card` (one event per token) |
 | `move` | `card`, `from`, `to`, `owner` (zones: hand, library, battlefield, graveyard, exile, stack, command, or null) |

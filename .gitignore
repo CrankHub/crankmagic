@@ -49,6 +49,7 @@ tests/ai-advise-eval/results/
 # Python bytecode from the batch helpers (game/tools/batch/*.py import cardlib)
 __pycache__/
 
-# Rob's backdrop clips (Drive: "Backdrop videos"): tools/stage-backdrops.mjs reads them here; only its output ships.
-design/art-source/backdrops/*
-!design/art-source/backdrops/README.md
+# Rob's old backdrop clips (Drive: "Backdrop videos"), which may still sit here on a machine that made the rooms: the
+# rooms and their tool went with ROB-705, and the clips stay out of this public repository.
+design/art-source/backdrops/
+

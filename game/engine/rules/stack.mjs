@@ -360,6 +360,8 @@ export function resolveTop(state, effect = null, rng = null) {
     /* The division announced as it was cast (CR 601.2d; rules/actions.mjs): what each target is dealt (effects/resources.mjs). */
     ...(entry.division ? {division: entry.division} : {}),
     ...(entry.sourceTransforms !== undefined ? {sourceTransforms: entry.sourceTransforms} : {}),
+    /* What its source was called, for the table's history to say what dealt damage once it is gone (ROB-703; effects/resources.mjs). */
+    ...sourceCalledOf(entry),
     /* Its source, gone before the trigger was put on the stack, for "this card" (Angelic Destiny; rules/trigger.mjs). */
     ...(entry.sourceWas !== undefined ? {sourceWas: entry.sourceWas} : {}),
     /* What its cost sacrificed, as each last existed: "the sacrificed creature's toughness" (rules/actions.mjs). */
@@ -464,6 +466,14 @@ function paradigmResolves(state, entry) {
     effects: [{effect: "play", copyOf, free: true}]};
   (state.delayedTriggers ??= []).push(delayed);
   return {delayed};
+}
+
+/* The entry's source by name, as the stack showed it to everyone -- or, gone before its trigger reached the stack, as it last was.
+   Nothing for one that had no name: face down (CR 708.2a), it is never named. */
+function sourceCalledOf(entry) {
+  if (entry.name) return {sourceCalled: {cardId: entry.cardId ?? null, name: entry.name}};
+  if (entry.lastKnown?.name) return {sourceCalled: {cardId: entry.lastKnown.cardId ?? null, name: entry.lastKnown.name}};
+  return {};
 }
 
 /* The entry leaves the stack: a permanent spell to the battlefield, an instant or sorcery (or a spell that did not

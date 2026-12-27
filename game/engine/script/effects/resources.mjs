@@ -229,6 +229,16 @@ function damageHits(state, params, context) {
   return {source, amount, hits};
 }
 
+/* A SOURCE THAT IS GONE, BY NAME (ROB-703; CR 113.7a, 608.2h): Oni-Cult Anvil sacrificed to its own ability still deals the
+   damage, with no object left to read. The damage event's `source` stays null -- no trigger reads what is not there -- and
+   `departedSource` says what it was called, for the table (room/history.mjs, room/events.mjs). Nothing when no name is known. */
+function departedSource(params, context) {
+  const id = Array.isArray(params.from) ? params.from[0] ?? null : context.source ?? null;
+  const known = [context.sourceCalled, context.lastKnown, context.about?.lastKnown].filter((was) => was?.name);
+  const was = id !== null ? known.find((one) => one.cardId === id) : Array.isArray(params.from) ? undefined : context.sourceCalled;
+  return was ? {departedSource: {cardId: was.cardId ?? null, name: was.name}} : {};
+}
+
 export function dealDamage(state, params, context) {
   const events = [];
   /* "If a Dinosaur is dealt damage this way" (Marauding Raptor, batch 70): the permanents it was dealt to, after prevention,
@@ -237,6 +247,7 @@ export function dealDamage(state, params, context) {
   if (params.remember) context.remembered = dealt;
   const {source, amount, hits} = damageHits(state, params, context);
   if (amount <= 0) return events;
+  const departed = source === null ? departedSource(params, context) : {};
   /* "If the creature you control has trample, excess damage is dealt to that creature's controller instead" (Ram Through;
      wave 4d L3, CR 120.4a, 702.19b): `trampleExcess` -- from a source with trample as this resolves, a creature is dealt
      lethal damage (its damage marked counted, 1 from deathtouch) and the rest is dealt to its controller, at once. */
@@ -283,7 +294,7 @@ export function dealDamage(state, params, context) {
       events.push(event("GameEventPlayerDamaged", state, {
         source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},
         target: {playerId: toPlayer, name: state.players[toPlayer].name},
-        amount: proposal.amount, combat: false, infect,
+        amount: proposal.amount, combat: false, infect, ...departed,
       }));
     } else if (state.objects[toCard]) {
       healOther(state, proposal);
@@ -299,7 +310,7 @@ export function dealDamage(state, params, context) {
       events.push(event("GameEventCardDamaged", state, {
         card: cardRef(state, toCard),
         source: source === null ? null : {...cardRef(state, source), controller: controllerOf(state, source)},
-        amount: proposal.amount, combat: false,
+        amount: proposal.amount, combat: false, ...departed,
       }));
       /* CR 702.2b: deathtouch is any damage from the source, not only combat damage. */
       markDeathtouch(state, source, toCard);
@@ -350,7 +361,7 @@ function damageAllCall(state, params, context) {
   const {anyOf, ...shared} = params.selector ?? {what: "permanent", types: ["Creature"]};
   const matched = Array.isArray(anyOf) ? [...new Set(anyOf.flatMap((one) => selectMatching(state, {...shared, ...one}, context)))] : selectMatching(state, shared, context);
   const ids = matched.filter((id) => !(params.exceptSource === true && id === from));
-  return [{amount: params.amount, targets: ids, ...(params.who !== undefined ? {who: params.who} : {}), ...(params.damageOrders ? {damageOrders: params.damageOrders} : {})}, {...context, source: from}];
+  return [{amount: params.amount, targets: ids, ...(Array.isArray(params.from) ? {from: params.from} : {}), ...(params.who !== undefined ? {who: params.who} : {}), ...(params.damageOrders ? {damageOrders: params.damageOrders} : {})}, {...context, source: from}];
 }
 export function damageAll(state, params, context) {
   const [deal, from] = damageAllCall(state, params, context);
