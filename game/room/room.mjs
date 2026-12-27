@@ -807,14 +807,19 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
 
   /* Run the game until a person has to decide, or it is over. AI seats are answered on the way. */
   /* A PILOT'S ANSWER THE RULES REFUSE IS THE PILOT'S MISTAKE, NEVER THE GAME'S END (the plan review's C2; probe R's seed
-     11 stopped a table this way). The rules check an answer before they change anything, so a refused one leaves the game
-     as it was: the refusal is said in the history, and the least legal answer is given instead -- nothing chosen where
-     nothing need be, the first options up to the minimum, damage lethal-first. Were that refused too, the game really
-     could not go on, and that is thrown as before. */
+     11 stopped a table this way). The rules check most answers before they change anything, so a refused one leaves the game
+     as it was. An answer that takes a cast or an activation is the exception: its question is closed and its sources tapped
+     before the cost is paid, so the game is copied first and put back if it is refused (ROB-706) -- as a person's refused
+     answer is undone from storage (`restore`), which the play of an AI seat, saved only at the end, cannot be. The refusal is
+     said in the history, and the least legal answer is given instead -- nothing chosen where nothing need be, the first
+     options up to the minimum, damage lethal-first. Were that refused too, the game really could not go on, and that is
+     thrown as before. */
   function answerForPilot(seat, choice, a) {
+    const before = ["choose-cost", "choose-targets"].includes(state.awaiting.kind) ? structuredClone(state) : null;
     try {
       return resolveAwaiting(state, a.indices, a.amounts, rng, a);
     } catch (error) {
+      if (before) state = before;
       note(`${seats[seat].name}'s answer to "${choice.title}" was refused: ${error.message}. The least answer was given instead.`);
       refusals.total += 1;
       if (refusals.first.length < REFUSALS_SAID) refusals.first.push({turn: state.turn, seatId: seats[seat].seatId, question: choice.title, reason: error.message});
@@ -1348,7 +1353,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const keepMana = beats.keepStepMana === true ? {keepStepMana: seats.flatMap((s, seat) => (s.pilot !== "house" ? [seat] : []))} : {};
       /* And whether a cast tapped for tops up floating mana and taps a source for all it makes (`pooledTaps`, rules/actions.mjs):
          a match launched before it lacks the key, and so offers what it offered then. */
-      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {})};
+      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {})};
       pilotPicks = beats.pilotPicks === true;
       pilotProvocation = beats.pilotProvocation === true;
       pilotPressure = beats.pilotPressure === true;

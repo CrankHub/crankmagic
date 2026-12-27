@@ -142,6 +142,9 @@ export function createState(pod) {
     /* And an activated ability tapped for too, as a cast is (rules/actions.mjs, `abilityTaps`; ROB-317, Ash Barrens's Basic landcycling).
        Only a pod that asks carries the key, as above. */
     ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}),
+    /* And its floating mana counted as what may be spent on an ability, not on a cast of its source (rules/actions.mjs, `abilityManaTaps`;
+       ROB-706). Only a pod that asks carries the key, as above. */
+    ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
     ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}),
     /* And a flashback cast tapped for, as a cast from the hand is (rules/actions.mjs, `flashbackTaps`; ROB-630). Only a pod that asks carries the key. */
