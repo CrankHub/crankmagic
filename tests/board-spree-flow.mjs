@@ -61,6 +61,7 @@ try{
   /* Choose 2: both modes, then each mode's target, one layer at a time, no mana shown while targeting. */
   const seen=[];
   for(let n=0;n<8&&!(await page.locator('[data-action=board-flow-confirm]').count());n+=1){
+   const each=page.locator('.cm-required-popup [data-action=board-flow-path][data-path=each]');if(await each.count())await each.click();
    shown=await layer(page);seen.push(shown);
    ok(shown.length>0&&!shown.some(t=>/\{W\}|Plains/.test(t)),`${width}: step ${n+1} is one layer, no mana in it (${shown.join(' | ')})`);
    await page.locator('.cm-required-popup [data-action=board-flow-choice]').first().click();

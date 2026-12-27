@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 808 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 809 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1315,6 +1315,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-attack-all` — `tests/board-attack-all.mjs` ("All at <player>" and None on Declare attackers: picks only, a swarm sent at one player in one press)
 - `board-all-remaining` — `tests/board-all-remaining.mjs` (All remaining on a trigger's target rows with its are-you-sure, and All mine in proliferate, against the real engine, Focus and 3D; ROB-702)
 - `board-trigger-paths` — `tests/board-trigger-paths.mjs` (Send all to one or Choose each asked first for a trigger's copies; recipients under each player's name, folded by the row or its caret; against the real engine, Focus and 3D; ROB-711)
+- `board-multi-recipient` — `tests/board-multi-recipient.mjs` (one spell's several targets: Send all to one or Choose each asked first only where one recipient may take every slot, straight to each where they must differ; recipients under each player's name with the caret row, the counted pick's too; against the real engine, Focus and 3D; ROB-712)
 - `board-callouts-place` — `tests/board-callouts-place.mjs` (callouts never over a question asked of you: below it, above it or out of sight, back in place once it is answered, and seen on the phone)
 - `board-ending-rematch` — `tests/board-ending-rematch.mjs`
 - `board-r3-zone-navigation` — `tests/board-r3-zone-navigation.mjs` (100 cards per seat; independent zone wheel, keyboard and blank-space drag; preserved scroll positions; no game actions; a battlefield with rows below shows one cut at its foot at nine window heights, ROB-700)
