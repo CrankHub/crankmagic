@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 813 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 815 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1310,6 +1310,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-yield` — `tests/board-yield.mjs`
 - `board-control` — `tests/board-control.mjs`
 - `board-combat-display` — `tests/board-combat-display.mjs`
+- `board-one-blocker` — `tests/board-one-blocker.mjs` (Safewright Cavalry on the real board joined to a real room: a second blocker is refused in words and cannot be sent, and one blocks it)
 - `board-direct-blocking` — `tests/board-direct-blocking.mjs`
 - `board-block-none-all` — `tests/board-block-none-all.mjs` (ROB-333, kept by ROB-544: one button reads ⊘ No blocks with nothing assigned and ⛨ Send N otherwise; no attacker is settled one by one, an attacker left alone is not blocked; one press sends [] or exactly the assigned pairs; keyboard, phone layout)
 - `board-commander-hand` — `tests/board-commander-hand.mjs`
@@ -1442,6 +1443,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-permitted-taps` — `tests/engine-permitted-taps.mjs` (a card cast through a permission, from exile, a graveyard or the top of a library, is tapped for as from the hand in a table's new matches: Rob's Purphoros exiled by Valakut Exploration and the card after it, an instant in response to Valakut's end step, Conspicuous Snoop and Muldrotha; the cost still counts; Bolas's Citadel still costs life; a match launched before offers what it did (ROB-226))
 - `engine-sacrifice-noun` — `tests/engine-sacrifice-noun.mjs` (a sacrifice question says what may be sacrificed: Winter, Tormented Loner asks for "a creature or planeswalker", its options unchanged; a question with one kind reads as it did (ROB-323))
 - `engine-counted-taps` — `tests/engine-counted-taps.mjs` (a way to tap that is offered pays, in a table's new matches: Loot, the Nexus is tapped before the Forests whose mana would change Omnath's power and leave it one short, for a cast, an ability and a permanent turned face up; two such sources are tapped in the order that pays, and a way with none is not offered; a match launched before offers what it did (ROB-722))
+- `engine-land-type-loss` — `tests/engine-land-type-loss.mjs` (a permanent made a basic land type, by Song of the Dryads, loses its own abilities as its type changes, in a table's new matches: it keeps what other effects give it, its own land-type changes stop, and it taps for {G} once; a Saga without chapters gets no lore counters and is not sacrificed; a match launched before plays and replays as it did)
 - `engine-mana-splits` — `tests/engine-mana-splits.mjs` (mana in any combination of colors, past fifteen ways, is one offer that asks how much of each color, in a table's new matches: Selvala, Heart of the Wilds beside an 81-power creature lists quickly and the game goes on; a person makes any split, before anything is paid, or backs out, and may untap it; Vivi Ornitier's two colors, Mana Reflection, Damping Sphere and Heartbeat of Spring's pick; casts tap Axebane Guardian for the split they need; an AI seat splits for the spell it holds; a match launched before lists what it did)
 - `engine-ability-mana` — `tests/engine-ability-mana.mjs` (an ability tapped for counts the floating mana it may spend, in a table's new matches: Sage of Fables never offered on mana only for Wizard creature spells, and offered with the lands that pay it; Hydraulic Helper's, equip and creature-ability mana counted; a permanent turned face up counts none kept for spells; a match launched before offers what it did; an AI seat's refused cost answer leaves the game as it was, and the least one is taken (ROB-706))
 - `engine-ability-taps` — `tests/engine-ability-taps.mjs` (an activated ability is tapped for as a cast is, in a table's new matches: Rob's Ash Barrens cycled from the hand with a Wastes untapped -- exactly {1}, discarded once, an ability not a land play, a basic land only, fail-to-find -- which land asked when two could pay, a {T} cost's source never its own mana; a match launched before offers what it did (ROB-317))

@@ -151,6 +151,9 @@ export function createState(pod) {
     /* And its sources tapped in an order that pays, one whose mana changes as the others are tapped read as it then is
        (rules/actions.mjs, `countedTaps`; ROB-722). Only a pod that asks carries the key, as above. */
     ...(pod?.countedTaps === true ? {countedTaps: true} : {}),
+    /* And a basic land type set on a permanent taking its own abilities in layer 4, not 6, and a Saga read as it now is
+       (rules/layers.mjs, withLandTypes and chaptersOf; ROB-192). Only a pod that asks carries the key, as above. */
+    ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
     ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}),
     /* And a flashback cast tapped for, as a cast from the hand is (rules/actions.mjs, `flashbackTaps`; ROB-630). Only a pod that asks carries the key. */

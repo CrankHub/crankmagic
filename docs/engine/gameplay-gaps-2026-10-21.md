@@ -85,13 +85,13 @@ reads the 9-30 Master; moving it to the 10-21 library is ROB-186 (Rob's call).
 | Torbran, Fiery Emancipation and other damage doublers | Where nobody can be asked, the order that deals the least is applied | #533, #579, #582 |
 | Metallic Mimic, Mirrormade, Sculpting Steel | Type chosen after it enters; a copy of a copy not asked again; Mimic misses the copied type | #543, #546 |
 | Station cards (Wurmwall Sweeper) | N+ abilities checked again as they resolve, where by the rules they would still resolve | #545 |
-| Song of the Dryads; Sagas under ability loss | Layer-4 timing of the lost abilities (CR 305.7), printed chapters, an ability lost as it enters (614.12) | #717 |
+| Song of the Dryads; Sagas under ability loss | **Fixed** (ROB-192, 2026-12-27; new matches). A permanent made a basic land type loses its own abilities as its type changes, in layer 4 (CR 305.7), not in layer 6: it keeps what another effect gives it (Chromatic Lantern's mana ability, hexproof, a counter's indestructible), and its own land-type changes stop (Dryad of the Ilysian Grove, Urborg, Yavimaya). A Saga that has lost its chapters gets no lore counters and is not sacrificed (CR 715.3c, 715.4), Ultima's Urza's Saga among them. An ability lost as it enters (614.12) cannot come from the Song: an Aura is on nothing that has not entered yet. | #717; `tests/engine-land-type-loss.mjs` |
 | Incubator tokens | Their copies are single-faced | #721 |
 | Social Snub | A copy reads last known information instead of copying the spell | #721 |
 | Winter; Narset | Winter's prompt says "a permanent"; a draw-two cost is not refused under Narset | #722 |
 | Monarch cards | The board does not show the monarch | #721 |
 | Two limited "you may play" permissions on one card | Merged, and one picked for the player | #722 |
-| Alms Collector with dredge | Which replacement applies first is not asked (CR 616.1) | handoff 10-12 |
+| Alms Collector with dredge | **Already right; this line was wrong** (ROB-192, 2026-12-27). There is no order to ask: the Collector replaces the draw of two or more before any one of its cards is drawn (CR 121.2a, 616.1g), and dredge replaces one card's draw. So the draw becomes one card each, and each player may dredge their own. | handoff 10-12; `tests/engine-draws-replaced.mjs`, `tests/engine-wave4c-k2.mjs` |
 | "Each player draws" effects | Drawn in seat order, not from the active player | handoff 10-12 |
 | Delve with {X}; dice | Delve not offered for an X spell; no die modifiers, no "whenever you roll" trigger | handoff 10-12 |
 | Cards cast face down from exile (Gandalf) | CR 708.4 and unlookable face-down cards (406.4) are not built | #707 |
@@ -105,7 +105,8 @@ reads the 9-30 Master; moving it to the 10-21 library is ROB-186 (Rob's call).
 | Tokens and copies of prepare cards | Never prepared | `attributes.mjs`:23 |
 | Convoke with Phyrexian or {2/W} symbols | Left to the mana pool | #619 |
 | Planeswalkers in combat | Trample over a planeswalker (CR 702.19c) not built | #597 |
-| Vinebred Brawler, Safewright Cavalry | Must-be-blocked and one-blocker rules proved by suites, never yet at a real table | #830 |
+| Safewright Cavalry | **Already right, now shown at a real table** (ROB-192, 2026-12-27). It has no must-be-blocked rule; it can't be blocked by more than one creature. On the real board, joined to a real room, a second blocker is refused in words and cannot be sent, and one blocks it. | #830; `tests/board-one-blocker.mjs` |
+| Vinebred Brawler | Its must-be-blocked rule proved by a suite, never yet at a real table | #830 |
 | Sphinx of the Second Sun | A judgment call on CR 103.8a | #724 |
 | Land drops | A person may play a land in any step of their own turn: a house rule Rob chose, not a gap | `5e9167fa` |
 | Bifur, Melodic Rider | **An ignore.** Storied is awarded at the state-based check (`designations.mjs`), so when Bifur himself completes his story as he enters, his "enters" ability triggers once; his own static would double it at a table. With the story already won, it doubles (proved). | Master Table load, 2026-11-04 |
