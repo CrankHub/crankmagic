@@ -508,6 +508,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* An activated ability tapped for too, as a cast is (ROB-317, Rob's playtest 2026-10-29: Ash Barrens's Basic landcycling
          was not offered with a land untapped and nothing floating): new matches only (rules/actions.mjs, `abilityTaps`). */
       abilityTaps: true,
+      /* And tapped for with the floating mana that may be spent on it, not what a cast of its source could spend (ROB-706: Sage of
+         Fables, offered on Wizard-spell mana, stopped a game): new matches only (rules/actions.mjs, `abilityManaTaps`). */
+      abilityManaTaps: true,
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,
