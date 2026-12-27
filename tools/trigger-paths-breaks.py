@@ -21,7 +21,7 @@ BREAKS = [
     ('the player is not first in their section', BOARD, "for(const c of [...nodes.filter(c=>c.value?.[0]==='player'),...nodes.filter(c=>c.value?.[0]!=='player')])", 'for(const c of nodes)'),
     ('the name row does not fold', BOARD, 'if(trigShut.ids.has(id))trigShut.ids.delete(id);else trigShut.ids.add(id);', ''),
     ('folding forgets itself on the next copy', BOARD, 'if (trigShut && trigShut.key !== k) trigShut=null;', 'trigShut=null;'),
-    ('the caret never turns', BOARD, "<span class=\"cm-flow-caret\" aria-hidden=\"true\">${shut?'▸':'▾'}</span>", "<span class=\"cm-flow-caret\" aria-hidden=\"true\">▾</span>"),
+    ('the caret never turns', BOARD, "<span class=\"cm-flow-caret\" aria-hidden=\"true\">${shut ? '▸' : '▾'}</span>", "<span class=\"cm-flow-caret\" aria-hidden=\"true\">▾</span>"),
     ('cards keep their owner in their name', BOARD, '<span>${label(grouped?shortLabel(c):c)}</span>', '<span>${label(c)}</span>'),
     ('Back does not return to the two ways', BOARD, 'trigPath=null;allAt=null;allAsk=false;\n    draw();', 'allAt=null;allAsk=false;\n    draw();'),
     ('the name row is covered', CSS, '.cm-flow-group{display:grid;gap:6px;min-width:0}', '.cm-flow-group{display:grid;gap:6px;min-width:0;position:relative}.cm-flow-group::after{content:"";position:absolute;inset:0}'),
