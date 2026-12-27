@@ -8,8 +8,8 @@ SUITES = ['tests/engine-hybrid-taps.mjs', 'tests/engine-interaction-census.mjs',
 A = 'game/engine/rules/actions.mjs'
 BREAKS = [
     ('a {2/W} cost planned as before: not at all', A,
-     '  if (!hybridTaps(state) || !cost.symbols.some((s) => s.kind === "monohybrid")) return plainFunding(state, player, id, cost, limit, units, life);',
-     '  return plainFunding(state, player, id, cost, limit, units, life);'),
+     '  if (!hybridTaps(state) || !cost.symbols.some((s) => s.kind === "monohybrid")) return plainFunding(state, player, use, cost, limit, units, life);',
+     '  return plainFunding(state, player, use, cost, limit, units, life);'),
     ('a match launched before tapped for it too', A,
      'const hybridTaps = (state) => state.hybridTaps === true && pooledTaps(state);',
      'const hybridTaps = (state) => pooledTaps(state);'),

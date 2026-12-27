@@ -1985,6 +1985,14 @@ function permittedTap(state, player, from, id, via) {
    for an {X} or a waterbend cost (those are paid as before). Only a match whose pod asks carries the key, so every game
    launched before offers, and replays, what it did. */
 const abilityTaps = (state) => state.abilityTaps === true && pooledTaps(state);
+/* WHICH FLOATING MANA AN ABILITY TAPPED FOR COUNTS (`abilityManaTaps`; ROB-706, one of 720 seeded games, 2026-12-26): what may
+   be spent on it, as its payment reads the pool (CR 106.6, 602.2b). The planners read the pool as a cast of the ability's source
+   would: Sage of Fables, a Wizard, counted red mana only for Wizard creature spells toward its {2}, was offered, and could not be
+   paid for once its source was tapped; and Hydraulic Helper's mana, which only can't cast a nonartifact spell, was left out of a
+   nonartifact permanent's ability. Turning a permanent face up is neither a spell nor an ability (CR 116.2b), and is paid from the
+   pool alone, so no mana kept for spells or abilities counts for it. This changes which offers there are, and an answer on a match's tape is an index among them, so only
+   a match whose pod asks carries the key: every game launched before offers, and replays, what it did. */
+const abilityManaTaps = (state) => state.abilityManaTaps === true && abilityTaps(state);
 /* The ways to tap for an ability's mana (`action.autoTap`): its printed mana with an increase and a reduction applied, as
    costPayment reckons it; the sources its own cost uses kept out. */
 function abilityFunding(state, player, id, ability, X, aim, limit, costChoice = null) {
@@ -2005,7 +2013,7 @@ function abilityFunding(state, player, id, ability, X, aim, limit, costChoice = 
   bill.generic -= Math.min(bill.generic, Math.max(0, abilityLess(state, player, id, ability, aim)));
   const busy = new Set([id, costChoice?.tap, ...(costChoice?.tapAll ?? []), ...(costChoice?.crew ?? [])].filter((v) => v !== undefined));
   const units = tapUnits(state, player, undefined, pooledTaps(state)).filter((u) => !busy.has(u.id));
-  return fundingPlans(state, player, id, bill, limit, units, payableLife(state, player));
+  return fundingPlans(state, player, id, bill, limit, units, payableLife(state, player), abilityManaTaps(state) ? abilityUse(id, ability) : undefined);
 }
 /** The ways to tap for this activation (`action.autoTap`), up to `limit`. */
 function abilityTapPlans(state, player, action, limit = 2) {
@@ -2081,31 +2089,32 @@ export const planWords = (state, plan) => [tapWords(state, plan), plan.payment?.
    caster's to say when there is more than one (castCostChoice). Only a match whose pod asks carries the key, so every game
    launched before offers, and replays, what it did. */
 const hybridTaps = (state) => state.hybridTaps === true && pooledTaps(state);
-function fundingPlans(state, player, id, cost, limit, units = tapUnits(state, player, undefined, pooledTaps(state)), life = 0) {
-  if (!hybridTaps(state) || !cost.symbols.some((s) => s.kind === "monohybrid")) return plainFunding(state, player, id, cost, limit, units, life);
+/* `use`: what the mana is spent on, as rules/restricted-mana.mjs reads the pool -- a cast of the card, unless it is said. */
+function fundingPlans(state, player, id, cost, limit, units = tapUnits(state, player, undefined, pooledTaps(state)), life = 0, use = {spell: id}) {
+  if (!hybridTaps(state) || !cost.symbols.some((s) => s.kind === "monohybrid")) return plainFunding(state, player, use, cost, limit, units, life);
   const plans = [];
   for (const variant of monohybridVariants(cost)) {
     if (plans.length >= limit) break;
-    for (const plan of plainFunding(state, player, id, variant.cost, limit - plans.length, units, life))
+    for (const plan of plainFunding(state, player, use, variant.cost, limit - plans.length, units, life))
       plans.push(variant.generic.length ? {...plan, key: `${plan.key}|two:${variant.generic.join("")}`} : plan);
   }
   return plans;
 }
-function plainFunding(state, player, id, cost, limit, units, life = 0) {
-  if (!phyrexianTaps(state) || !cost.symbols.some((s) => s.kind === "phyrexian")) return manaPlans(state, player, id, cost, limit, units);
+function plainFunding(state, player, use, cost, limit, units, life = 0) {
+  if (!phyrexianTaps(state) || !cost.symbols.some((s) => s.kind === "phyrexian")) return manaPlans(state, player, use, cost, limit, units);
   /* PHYREXIAN MANA (CR 107.4f; ROB-326): each way to pay the symbols -- {U} or 2 life -- is its own cost to tap for, and each way
      found its own plan, the mana way first. Which is the caster's to say (castCostChoice); a way that costs life says so in its
      payment, and a life the caster does not have is no way (CR 119.4). */
   const plans = [];
   for (const variant of phyrexianVariants(cost, life)) {
     if (plans.length >= limit) break;
-    for (const plan of manaPlans(state, player, id, variant.cost, limit - plans.length, units))
+    for (const plan of manaPlans(state, player, use, variant.cost, limit - plans.length, units))
       plans.push(variant.life ? {...plan, payment: {...plan.payment, life: variant.life}, key: `${plan.key}|life:${variant.paid.join("")}`} : plan);
   }
   return plans;
 }
-function manaPlans(state, player, id, cost, limit, units) {
-  const pool = poolFor(state, player, {spell: id});
+function manaPlans(state, player, use, cost, limit, units) {
+  const pool = poolFor(state, player, use);
   const empty = poolSize(pool) === 0;
   if (!pooledTaps(state) || (empty && units.every((u) => u.colors.every((c) => MANA_KEYS.includes(c)))))
     return !empty ? [] : tapPlans(units, cost, limit).map((plan) => ({...plan, payment: {mana: Object.fromEntries(MANA_KEYS.map((k) => [k, plan.taps.filter((t) => t.color === k).length])), life: 0}}));
@@ -2533,7 +2542,7 @@ function faceUpTapPlans(state, player, action, limit = 2) {
   if (!abilityTaps(state)) return [];
   const cost = faceUpMana(state, action.objectId, action.disguise === true);
   if (!cost) return [];
-  return fundingPlans(state, player, action.objectId, xCounted(parseManaCost(cost), 0), limit, undefined, payableLife(state, player));
+  return fundingPlans(state, player, action.objectId, xCounted(parseManaCost(cost), 0), limit, undefined, payableLife(state, player), abilityManaTaps(state) ? {} : undefined);
 }
 function faceUpOffers(state, player) {
   const offers = [];
