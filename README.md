@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 805 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 806 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1179,6 +1179,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `ai-wipes-and-hands` — `tests/ai-wipes-and-hands.mjs` (an AI seat keeps a wipe whose deaths would pay the player it is aimed at, and goes for what pays first; no opening hand is kept that can cast none of its spells)
 - `ai-walkers` — `tests/ai-walkers.mjs` (an AI seat holds removal for a planeswalker about to use its ultimate, and every Hard seat watches for one)
 - `persona-nature` — `tests/persona-nature.mjs` (Sable hits back, Benny keeps off, Marcus and June attack as they are known for, and all four still block a kill, take one and stop a wipe)
+- `ai-easy` — `tests/ai-easy.mjs` (an Easy seat misses a second spell, a good block and a kill more often than it did, and never a block that saves it)
 - `engine-commander-rules` — `tests/engine-commander-rules.mjs` (an AI seat casts its commander when it can pay for it, and gives it up last to any cost, sacrifice or keep-one choice)
 - `engine-ladder` — `tests/engine-ladder.mjs` (what Easy, Normal and Hard do differently, counted: the kill taken, the leader attacked, one spell a turn; how the counts are kept and judged against Rob's bands; a whole game a level with no spell wasted)
 - `room-behavior-record` — `tests/room-behavior-record.mjs` (the game record's block for each AI seat: hand and unspent mana at each turn's end, cards held, counterspell chances and uses, blockers able and declared; the same after the room is reopened; never in a shared table's seat record)
