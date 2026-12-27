@@ -788,7 +788,7 @@
       ]
     },
     {
-      "name": "-2 among a Bear and three lands: nothing there may be taken, and nothing is asked",
+      "name": "-2 among a Bear and three lands: Rob sees the four, nothing there may be taken, and he says OK",
       "library": [
         "Bear",
         "Forest",
@@ -810,6 +810,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         }
       ],
       "expect": [

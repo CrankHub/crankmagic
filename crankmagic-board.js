@@ -2848,6 +2848,12 @@ globalThis.CrankBoard = Object.seal({
       for(const stack of stacks.filter(ss=>!ss[0].decline)) {const id=stack[0].controllerId ?? stack[0].targetGroups?.[0]?.targets?.[0]?.controllerId; if(!by.has(id))by.set(id,[]);by.get(id).push(stack);}
       return `<div class="cm-target-options" data-wf="W15">${[...by].sort(([a],[b])=>(isYou(a))-(isYou(b))).map(([id,ss])=>`<section class="cm-target-controller"><h3>${e(controllerName(id))}</h3>${landGroup(ss)}</section>`).join("")}</div>`;
     };
+    /* EVERY CARD LOOKED AT (ROB-707; Rob, 2026-12-27: Carth the Lion entered and he was not shown the top seven): a dig that
+       can take only some of the cards it looks at says all of them (`looked`), and they are drawn above the choices, in the
+       order looked at -- those that cannot be taken dimmed -- each one to read (Card zoom on a click). The choices stay
+       the buttons under them. */
+    const lookedRow = (q) => Array.isArray(q.looked) && q.looked.length
+      ? `<div class="cm-board-shown cm-board-looked" role="group" aria-label="The cards you look at">${q.looked.map((l) => `<span class="cm-board-looked-card${l.offered ? " is-offered" : ""}" title="${e(l.label)}${l.offered ? "" : " (cannot be taken)"}">${card(shownCard(l.cardId), {where: "peek", action: "board-zoom-open"})}</span>`).join("")}</div>` : "";
     let body = "", foot = "";
     if (d.kind === "priority") {
       /* Pass is the strip's; this is what else you can do, one button per kind of thing, the same land four
@@ -2889,6 +2895,7 @@ globalThis.CrankBoard = Object.seal({
     }
     else if (d.mode === "many") {
       body = proliferating(d) ? proliferateGroups(d, sameStacks(d), landGroup) : grouped(sameStacks(d));
+      body = lookedRow(d) + body;
       const ok = picked.length >= d.min && picked.length <= d.max;
       foot = `<span class="cm-muted">${picked.length} chosen · ${d.min === d.max ? d.min : `${d.min} to ${d.max}`}</span>${b("Confirm", "board-confirm", {}, true, {disabled: !ok || sending})}`;
     } else if (d.mode === "order") {
@@ -3101,6 +3108,9 @@ globalThis.CrankBoard = Object.seal({
   const shownCard = (cardId) => {
     const o = view?.decision?.mode === "ack" ? view.decision.options.find((x) => x.cardId === cardId && x.label) : null;
     if (o) return {cardId: o.cardId, name: o.label, types: [], power: null, counters: {}};
+    /* And a card a question shows from a look (ROB-707; `looked`, a dig's every card looked at): its name as it says it. */
+    const l = Array.isArray(view?.decision?.looked) ? view.decision.looked.find((x) => x.cardId === cardId && x.label) : null;
+    if (l) return {cardId: l.cardId, name: l.label, types: [], power: null, counters: {}};
     /* And a card a question offers from out of sight (offeredCards): its name as the question says it. */
     const c = offeredCards().find((x) => x.cardId === cardId && x.name);
     return c ? {cardId: c.cardId, name: c.name, types: [], power: null, counters: {}} : null;

@@ -469,6 +469,9 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 .cm-board-partners>.cm-bcard+.cm-bcard{position:absolute;z-index:2;left:22%;top:30%;box-shadow:0 2px 8px rgb(0 0 0 / .55)}
 /* WHAT YOU WERE SHOWN (ROB-169): the cards an acknowledgment is about, large enough to read. */
 .cm-board-shown{display:flex;flex-wrap:wrap;gap:8px;--bc:96px}
+/* ROB-707: a dig's cards looked at that cannot be taken, dimmed beside those that can. */
+.cm-board-looked{margin-bottom:8px;--bc:64px}
+.cm-board-looked-card:not(.is-offered){opacity:.45}
 
 /* ROB'S FULLSCREEN NOTES (Oct 21). */
 /* A card you can use now: its outline brighter, with a glow (Rob: "make the green outlines around cards more prominent"); a
