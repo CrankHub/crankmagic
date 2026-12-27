@@ -15,7 +15,7 @@ BREAKS = [
     ('a planeswalker to take: only it is shown', ASKING, 'const looked = !awaiting.revealed && offered.length < awaiting.cards.length', 'const looked = false'),
     ('every card looked at is said to be takeable', ASKING, 'offered: offered.includes(id)}))} : {};', 'offered: true}))} : {};'),
     ('the looked cards are out of order', ASKING, '{looked: awaiting.cards.map((id) =>', '{looked: [...awaiting.cards].reverse().map((id) =>'),
-    ('the board never draws the looked cards', BOARD, 'body = lookedRow(d) + (proliferating(d)', 'body = (proliferating(d)'),
+    ('the board never draws the looked cards', BOARD, '      body = lookedRow(d) + body;', ''),
     ('the cards that cannot be taken are not dimmed', CSS, '.cm-board-looked-card:not(.is-offered){opacity:.45}', '.cm-board-looked-card:not(.is-offered){opacity:1}'),
     ('the looked cards wrap onto a second line', CSS, '.cm-board-looked{margin-bottom:8px;--bc:64px}', '.cm-board-looked{margin-bottom:8px;--bc:120px}'),
     ('a looked card has no zoom', BOARD, '{where: "peek", action: "board-zoom-open"})}</span>`).join("")}</div>` : "";',

@@ -2844,7 +2844,8 @@ globalThis.CrankBoard = Object.seal({
       foot = b("OK", "board-confirm", {}, true, {disabled: sending});
     }
     else if (d.mode === "many") {
-      body = lookedRow(d) + (proliferating(d) ? proliferateGroups(d, sameStacks(d), landGroup) : grouped(sameStacks(d)));
+      body = proliferating(d) ? proliferateGroups(d, sameStacks(d), landGroup) : grouped(sameStacks(d));
+      body = lookedRow(d) + body;
       const ok = picked.length >= d.min && picked.length <= d.max;
       foot = `<span class="cm-muted">${picked.length} chosen · ${d.min === d.max ? d.min : `${d.min} to ${d.max}`}</span>${b("Confirm", "board-confirm", {}, true, {disabled: !ok || sending})}`;
     } else if (d.mode === "order") {
