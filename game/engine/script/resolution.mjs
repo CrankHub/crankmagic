@@ -25,7 +25,7 @@ import {ASKING, commandersGoingHome} from "./effects/asking.mjs";
 import {damageQuestion, addCounters, counterQuestion} from "./effects/resources.mjs";
 import {controllerOf} from "../rules/layers.mjs";
 import {destructionQuestion, drawQuestion, dredgers, singleDraws} from "./effects/zones.mjs";
-import {drawReplacedWays} from "./effects/zones.mjs";
+import {drawReplacedWays, redrawn} from "./effects/zones.mjs";
 import {tokenQuestion} from "./effects/permanents.mjs";
 import {bindEffect} from "./bind.mjs";
 import {countEffect, amountOf} from "./amount.mjs";
@@ -335,6 +335,11 @@ export function runResolution(state, rng = null) {
        drawn (effects/asking.mjs, orderDraws). */
     else if ((asked = drawQuestion(state, effect, resolving.context, effect?.drawOrders ?? {})))
       resolving.queue[0] = {effect: "orderDraws", draw: effect, answers: effect.drawOrders ?? {}, question: asked};
+    /* A DRAW MADE LARGER, AND THEN REPLACED (ROB-723; Thought Reflection beside another player's Alms Collector; CR 616.2):
+       its draws carried out a step at a time, each choice its drawing player's (effects/zones.mjs, drawOn; effects/asking.mjs,
+       replacedDraw). */
+    else if (effect?.effect === "draw" && (asked = redrawn(state, effect, resolving.context)))
+      resolving.queue[0] = {effect: "replacedDraw", pending: asked, ...(effect.remember ? {remember: asked.map((d) => d.player)} : {})};
     /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): a draw a `draw-replaced` static names a drawing
        player of -- rewritten, as dredge's is below, into its single draws, each replaced or not as it is made, a dredge among
        the ways (effects/asking.mjs, replacedDraw). */
