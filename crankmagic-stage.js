@@ -114,7 +114,10 @@
       }
     }
     const sx=rs*clamp(zoom,60,200)/100, sy=sx*cos, focal=sx*distance;
-    const reachPx=Math.min(reachMost,clamp(reach,0,1)*Math.max(span,reachMost));
+    /* What a reach of 1 adds: the plane's resting length, or the most it may add where that is more (a play area over 100). It is the unit the host
+       turns lengths into reach by (`reachUnit`: the drag's and the Table length slider's), so the table grows by as much as the pointer crosses. */
+    const reachUnit=Math.max(base,reachMost);
+    const reachPx=Math.min(reachMost,clamp(reach,0,1)*reachUnit);
     const planeHeight=base+reachPx;
     const at={x:clamp(pan?.x,-cx,cx),y:clamp(pan?.y,-cy,base-cy+reachPx)}, L=look||{};
     const eye=[at.x+(L.x||0),distance*Math.cos(angle)+(L.y||0),-at.y-distance*Math.sin(angle)+(L.z||0)];
@@ -194,7 +197,7 @@
     /* Where the resting camera draws the middle of the stream, down the middle of the view: a zoom or a pan never moves it. */
     const streamZ=cy-streamY, streamScreen=screenY-rs*distance*streamZ*cos/(distance+streamZ*sin);
     const hazeAt=D=>{const H=eye[1];if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
-    return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,sx,sy,ox,oy,angle,yaw,distance,dolly:distance/d0,focal,screenY,pan:at,
+    return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,reachUnit,sx,sy,ox,oy,angle,yaw,distance,dolly:distance/d0,focal,screenY,pan:at,
       camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,stand,lay:surface,quad,rear,front,
       land:{streamY,streamWidth:LAND.streamWidth,streamScreen,area:play,fog,
         ...(P?{still:surface({x:inset+P.x*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(fog[1]),hazeAt(fog[0])]}:null)}};

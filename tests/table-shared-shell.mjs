@@ -38,7 +38,7 @@ try {
     if(await page.locator('.cm-stage-rail').isVisible()) await page.locator('.cm-stage-left').click();
     const surface=page.locator('.cm-stage-region');
     const slots=()=>page.evaluate(()=>[...document.querySelectorAll('.cm-stage-slot,.cm-stage-rear')].map(e=>{const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];}));
-    const front=()=>page.evaluate(()=>{const e=document.querySelector('.cm-stage-front');if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];});
+    const front=()=>page.evaluate(()=>{const e=document.querySelector('.cm-stage-front');if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height),b.bottom];});
     const before=await surface.boundingBox(),slotsBefore=await slots(),frontBefore=await front();assert.ok(before.width>0&&before.height>0,'board has visible area');
     assert.equal(slotsBefore.length,view==='full'?3:4,'a flat view draws its four boards; 3D its three other seats as tiles over the canvas');
     /* Nothing of the board lies past its right edge, so nothing can scroll it sideways (ROB-700: the Stack tab's rim was a pixel past it, and a board
@@ -64,7 +64,10 @@ try {
         assert.ok(slotsOpen.every(b=>b[2]>60&&b[3]>60&&(left?b[0]>=Math.round(edge.x+edge.width)-1:b[0]+b[2]<=Math.round(edge.x)+1)),`3D, a drawer open: every other board is whole beside it, none under it (${JSON.stringify(slotsOpen)} beside ${JSON.stringify([Math.round(edge.x),Math.round(edge.x+edge.width)])})`);
         assert.ok(slotsOpen.every((b,i)=>i===0||b[0]>=slotsOpen[i-1][0]+slotsOpen[i-1][2]-1),'3D, a drawer open: the three keep their order, none over another');
         const mine=await front();
-        assert.deepEqual([mine[0],mine[2],mine[1]+mine[3]],[frontBefore[0],frontBefore[2],frontBefore[1]+frontBefore[3]],'3D, a drawer open: your own board keeps its sides and its near edge');
+        /* The near edge is read as it is drawn, not as the rounded top plus the rounded height: where the far edge moves by part of a pixel those two
+           round apart and their sum is a pixel off while the edge has not moved (GitHub's fonts: 696 against 695). */
+        assert.deepEqual([mine[0],mine[2]],[frontBefore[0],frontBefore[2]],'3D, a drawer open: your own board keeps its sides');
+        assert.ok(Math.abs(mine[4]-frontBefore[4])<.05,`3D, a drawer open: your own board keeps its near edge (${mine[4]} against ${frontBefore[4]})`);
         assert.ok(mine[1]>=frontBefore[1]&&mine[1]-frontBefore[1]<=24,`3D, a drawer open: its far edge gives the other boards 24px at most (${mine[1]-frontBefore[1]})`);
       } else assert.deepEqual(slotsOpen,slotsBefore,'a drawer moves no board');
       /* (a point near the drawer's top: the recorded preview's own control bar floats over the foot of the right drawer) */

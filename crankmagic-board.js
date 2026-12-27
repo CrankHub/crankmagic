@@ -668,6 +668,8 @@ globalThis.CrankBoard = Object.seal({
      remembers a length set on a device that keeps nothing. */
   const landDrawn = () => stageEnabled() && !!globalThis.CrankStage?.backgroundOf?.(backdropId())?.land;
   const reachDefault = () => (landDrawn() ? 1 : 0);
+  /* The length a reach of 1 adds, as the stage laid it out (CrankStage.geometry's `reachUnit`): what a length is divided by to make a reach. */
+  const reachUnit = (g) => g.reachUnit || g.base;
   let reachSet = false;
   const reachKept = () => reachSet || stored(REACH_KEY) !== null;
   let blockSelected = null, blockAttacker = null, blockPending = null, blockResult = null, blockListOpen = false, blockEpoch = 0;
@@ -1972,7 +1974,7 @@ globalThis.CrankBoard = Object.seal({
   }
   function stageSliders() {
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
-    const most = g ? 100 + Math.floor(g.reachMost / g.base * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / g.base * 100) : 100 + Math.round(camera.reach * 100);
+    const most = g ? 100 + Math.floor(g.reachMost / reachUnit(g) * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / reachUnit(g) * 100) : 100 + Math.round(camera.reach * 100);
     return `<label title="Hand cards">✋ <input type="range" min="${lo}" max="${hi}" step="1" value="${hand}" data-board-scale="hand" aria-label="Hand cards" aria-valuetext="${hand}%"><output>${hand}%</output></label>
         ${stageEnabled() ? `<label title="${lengthName()}">↕ <input type="range" min="100" max="${most}" step="1" value="${long}" data-stage-length aria-label="${lengthName()}" aria-valuetext="${long}%"><output>${long}%</output></label>` : ""}${landDrawn() && !matMax ? `<label title="How much of the screen the boards take from the land around them">Playable area <input type="range" min="${areaRange()[0]}" max="${areaRange()[2]}" step="1" value="${Math.round(camera.area)}" data-stage-area aria-label="Playable area" aria-valuetext="${Math.round(camera.area)}%"><output>${Math.round(camera.area)}%</output></label>` : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [lo, hi, v] = matSizeOf(axis);
           return `<label title="Mat ${axis}, as a share of the room this window gives it">${axis === "width" ? "Width" : "Height"} <input type="range" min="${lo}" max="${hi}" step="1" value="${v}" data-mat-size="${axis}" aria-label="Mat ${axis}" aria-valuetext="${v}%"><output>${v}%</output></label>`;}).join("") : ""}`;
@@ -2252,7 +2254,7 @@ globalThis.CrankBoard = Object.seal({
     /* On a landscape the action pop-up lies over the stream, where the resting camera draws it (ROB-700). */
     if (stageGeom?.land) region.style.setProperty("--land-stream-y", `${stageGeom.land.streamScreen.toFixed(1)}px`); else region.style.removeProperty("--land-stream-y");
     const length = host.querySelector("[data-stage-length]");
-    if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / stageGeom.base * 100), v = 100 + Math.round(stageGeom.reach / stageGeom.base * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
+    if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / reachUnit(stageGeom) * 100), v = 100 + Math.round(stageGeom.reach / reachUnit(stageGeom) * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
   }
   /* Focus's eight handles on the mat's corners and along its sides, set from the geometry as the 3D corners are; and Camera's two sliders of its size. */
@@ -5875,13 +5877,13 @@ globalThis.CrankBoard = Object.seal({
     const from = CrankStage.pick(event.clientX, event.clientY), g = stageGeom;
     if (!from || !g) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    const host = document.getElementById("cm-board"), start = {x: event.clientX, y: event.clientY, reach: g.reach / g.base};
+    const host = document.getElementById("cm-board"), start = {x: event.clientX, y: event.clientY, reach: g.reach / reachUnit(g)};
     const s = stretch = {id: event.pointerId, moved: false};
     const move = (next) => {
       if (next.pointerId !== s.id) return;
       if (!s.moved) {if (Math.hypot(next.clientX - start.x, next.clientY - start.y) < 4) return; s.moved = true; setStretch("on"); peek(null);}
-      const at = CrankStage.pick(next.clientX, next.clientY), most = stageGeom.reachMost / stageGeom.base;
-      camera.reach = Math.max(0, Math.min(most, at ? start.reach + (at.y - from.y) / g.base : next.clientY > start.y ? most : camera.reach));
+      const at = CrankStage.pick(next.clientX, next.clientY), most = stageGeom.reachMost / reachUnit(stageGeom);
+      camera.reach = Math.max(0, Math.min(most, at ? start.reach + (at.y - from.y) / reachUnit(g) : next.clientY > start.y ? most : camera.reach));
       fitStage(host);
     };
     const end = (next) => {

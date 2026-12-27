@@ -299,6 +299,19 @@ try {
       const r = await places(page);
       eq([r.area, await kept(page)], [100, null], `${at}: Camera's Reset puts the play area back to today's and forgets the kept one`);
       near(r.nearLeft, p.nearLeft, .6, `${at}: your board where it was`);
+      /* The Table length slider stays where it is put, and the table is longer by that share of its resting length. The plane is longer at its far end
+         on a landscape now (ROB-700), and what a point of the slider adds is the stage's own unit (`reachUnit`): read by another length, the slider
+         sprang back a little from where it was put and a Ctrl drag grew the table by less than the pointer crossed. */
+      await camera(page);
+      const length = () => page.locator("#cm-board [data-stage-length]"), most = Number(await length().getAttribute("max")), v = 100 + Math.round((most - 100) / 2);
+      ok(most > 100, `${at}: the table can be drawn longer than it rests (${most}%)`);
+      await length().evaluate((el, v) => {el.value = String(v); el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));}, v);
+      await settle();
+      const long = await page.evaluate(() => CrankStage.diagnostics().length);
+      eq(await length().inputValue(), String(v), `${at}: the Table length slider stays at the ${v}% it was put at`);
+      near(long.reach, (v - 100) / 100 * long.base, .5, `${at}: and the table is longer by that share of its resting length`);
+      await page.locator("#cm-board [data-action=board-camera-reset]").click(); await settle();
+      near((await places(page)).nearLeft, p.nearLeft, .6, `${at}: Camera's Reset puts the length back, your board where it was`);
     }
 
     /* ---- 6. Maximize in 3D ---- */
