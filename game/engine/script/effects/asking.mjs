@@ -500,8 +500,10 @@ export const dig = {
          CR 701.20e): looked at, so its looker sees them -- even with none of the kind to take. Rob, 2026-12-27: Carth entered
          and he was never shown the seven. A private look whose rest go to the bottom unasked (in a random order, or one card)
          is shown as an acknowledgment of the cards looked at; the rest go once it is answered. A look with an order to choose
-         already shows them (digRestAsked), and a revealed one shows them to everyone. */
+         already shows them (digRestAsked), and a revealed one shows them to everyone. Its random order still needs the
+         stream from the start, as when the rest went at once. */
       if (fits !== null && params.reveal !== true && (params.rest ?? "bottom") === "bottom" && (params.random === true || looked.length === 1)) {
+        if (params.random === true && !rng) throw new Error("A random order needs the game's random stream");
         state.awaiting = {kind: "effect-choice", effect: "dig", player: looker, step: "look", cards: looked, lookingFor: noun(params.selector),
           rest: "bottom", random: params.random === true, ...(params.remember ? {remember: true} : {})};
         return true;

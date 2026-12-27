@@ -59,8 +59,11 @@ const pick = (s, label, rng) => answerResolution(s, [resolutionChoice(s, s.await
 {
   const rng = createRng("dig-total-big");
   const s = library([C("Giant", "{3}{G}{G}")]);
-  const outcome = beginResolution(s, [DIG], {controller: 0}, rng);
-  eq([outcome.status, s.awaiting], ["done", null], "nothing that fits: nobody is asked");
+  beginResolution(s, [DIG], {controller: 0}, rng);
+  const shown = resolutionChoice(s, s.awaiting);
+  eq([shown.mode, shown.options.length], ["ack", 6], "nothing that fits: Rob is shown the six and only says OK (ROB-707)");
+  const outcome = answerResolution(s, [], {}, rng);
+  eq([outcome.status, s.awaiting, cardsIn(s, "library", 0).length], ["done", null, 6], "then the six go to the bottom");
 }
 
 /* ---- "each permanent you control that's a creature or Vehicle": a creature Vehicle once, and only his ---- */

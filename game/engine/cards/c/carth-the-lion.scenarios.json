@@ -129,6 +129,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         }
       ],
       "expect": [
@@ -230,6 +233,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         },
         {
           "resolve": true
@@ -334,6 +340,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         },
         {
           "resolve": true

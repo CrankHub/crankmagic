@@ -174,8 +174,8 @@ const MR7 = ["Plains", "Plains", "Swamp", "Swamp", "Wastes", "Wastes", "Wastes"]
   ok(compiled([{kind: "triggered", text: "x", trigger: {on: "enters", who: "self"}, effects: [{effect: "draw", count: 1}], condition: "x"}]).problems.length > 0, "a condition that is no object: refused");
   ok(compiled([{kind: "spell", text: "x", targets: [], effects: [null]}], {types: ["Sorcery"]}).problems.length > 0, "an effect that is no object: refused");
   /* Counted only where asked: Narset's -2 resolves, and nothing is kept. */
-  const t = play([at(0, "battlefield", NARSET)], [{activate: NARSET}, {resolve: true}], {}, FIX);
-  eq([t.stack.length, t.resolutions], [0, undefined], "an ability that asks nothing of it: its resolutions not counted");
+  const t = play([at(0, "battlefield", NARSET)], [{activate: NARSET}, {resolve: true}, {answer: []}], {}, FIX);
+  eq([t.stack.length, t.resolutions], [0, undefined], "an ability that does not count its resolutions (its looked cards seen with an OK, ROB-707): not counted");
 }
 {
   /* Two triggers waiting, and Nissa returned to Rob's hand between them: the second is still this ability, its count kept by

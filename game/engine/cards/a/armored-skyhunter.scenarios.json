@@ -361,7 +361,7 @@
       ]
     },
     {
-      "name": "No Aura or Equipment among them: nobody is asked",
+      "name": "No Aura or Equipment among them: Rob sees both, nothing can be taken, and he says OK",
       "library": [
         "Bear",
         "Ogre"
@@ -383,6 +383,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         },
         {
           "expect": [

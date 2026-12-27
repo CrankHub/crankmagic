@@ -74,6 +74,8 @@ try {
       `${mode}: the one choice is Elspeth`);
     const box = await row.boundingBox(), pane = await page.locator("#cm-board-decision").boundingBox();
     ok(box && pane && box.x >= pane.x - 1 && box.x + box.width <= pane.x + pane.width + 1, `${mode}: the seven fit inside the question's pane`);
+    const tops = await row.locator(".cm-board-looked-card").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    ok(new Set(tops).size === 1, `${mode}: on one line, in the order looked at (${tops.join(", ")})`);
     if (shots) await page.screenshot({path: path.join(shots, `dig-looked-choose-${mode}.png`)});
     await row.locator('[data-action="board-zoom-open"]').first().click();
     ok((await page.locator("#cm-card-inspector").innerText()).includes(TOP[0]), `${mode}: a card that cannot be taken still opens to read`);

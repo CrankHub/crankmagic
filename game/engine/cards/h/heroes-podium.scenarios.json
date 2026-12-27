@@ -541,7 +541,7 @@
       ]
     },
     {
-      "name": "{X}, {T} with X of 3 and no legendary creature among them (a Bear, a legendary artifact, a land): nothing is asked or taken; the fourth card is out of reach",
+      "name": "{X}, {T} with X of 3 and no legendary creature among them (a Bear, a legendary artifact, a land): Rob sees the three, nothing can be taken, and he says OK; the fourth card is out of reach",
       "library": [
         "Smoke Bear",
         "Smoke Legend Relic",
@@ -577,6 +577,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         },
         {
           "tap": "Wastes"
@@ -755,6 +758,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         },
         {
           "tap": "Wastes"

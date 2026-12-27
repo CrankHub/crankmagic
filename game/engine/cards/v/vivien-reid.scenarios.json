@@ -364,6 +364,9 @@
           "resolve": true
         },
         {
+          "answer": []
+        },
+        {
           "to": {
             "turn": 3,
             "phase": "MAIN1"
@@ -377,6 +380,9 @@
           "resolve": true
         },
         {
+          "answer": []
+        },
+        {
           "to": {
             "turn": 5,
             "phase": "MAIN1"
@@ -388,6 +394,9 @@
         },
         {
           "resolve": true
+        },
+        {
+          "answer": []
         },
         {
           "to": {
