@@ -10,12 +10,13 @@ M = 'game/engine/rules/mana.mjs'
 H = 'game/engine/rules/hand-taps.mjs'
 R = 'game/room/room.mjs'
 BREAKS = [
+    # Bounded, both: two million offers would hold the suite for minutes before it failed.
     ('every split listed again', A,
-     '(state.manaSplits === true ? SPLITS_LISTED : SPLITS_BEFORE)', '(state.manaSplits === true ? Infinity : SPLITS_BEFORE)'),
+     '(state.manaSplits === true ? SPLITS_LISTED : SPLITS_BEFORE)', '(state.manaSplits === true ? 1000 : SPLITS_BEFORE)'),
     ('a match launched before asked too', A,
      '(state.manaSplits === true ? SPLITS_LISTED : SPLITS_BEFORE)', 'SPLITS_LISTED'),
     ('a match launched before still stops', A,
-     'const SPLITS_BEFORE = 200000;', 'const SPLITS_BEFORE = Infinity;'),
+     'const SPLITS_BEFORE = 200000;', 'const SPLITS_BEFORE = 215000;'),
     ('a long list spread into one call', A,
      '  for (const offer of mana) actions.push(offer);\n', '  actions.push(...mana);\n'),
     ('two mana asked for', A,
