@@ -183,6 +183,7 @@ const both = (...hers) => [at(0, "battlefield", AC), at(1, "battlefield", TR, ..
   eq(hands(told([at(0, "battlefield", AC, AC), at(1, "battlefield", TR, TR)], 1, 1)), [2, 1], "two and two: each once");
   eq(hands(told([at(0, "battlefield", AC, TR), at(1, "battlefield", TR)], 1, 1)), [2, 1], "Rob's own Reflection doubles the card the Collector gives him");
   eq(hands(told([at(0, "battlefield", AC, TR), at(1, "battlefield", AC, TR)], 1, 1)), [1, 2], "both with both: every effect once, and it ends");
+  eq(hands(told([at(0, "battlefield", AC, TR), at(1, "battlefield", AC)], 1, 2)), [1, 2], "Maya's two go one to Rob: his Reflection doubles it, and Maya's own Collector replaces that");
   for (const name of [INSIGHT, "Alhammarret's Archive", "Bard, King of Dale"])
     eq(hands(told([at(0, "battlefield", AC), at(1, "battlefield", name)], 1, 1)), [1, 1], `${name}: the same, out of her draw step`);
 }
@@ -304,6 +305,9 @@ const both = (...hers) => [at(0, "battlefield", AC), at(1, "battlefield", TR, ..
   eq(hands(step(both(), {more: {}})), [0, 2], "before: two for Maya");
   eq(hands(step([at(0, "battlefield", AC), at(1, "battlefield", INSIGHT)])), [0, 1], "Teferi's Ageless Insight leaves the step's first card alone, and so does the Collector");
   eq(hands(step([at(1, "battlefield", AC, TR)])), [0, 2], "Maya with both: her two");
+  /* A dredge beside a first card the Insight leaves alone is the draw step's ordinary question. */
+  const loam = step([at(0, "battlefield", AC), at(1, "battlefield", INSIGHT), at(1, "graveyard", LOAM)]);
+  eq([loam.awaiting.kind, asked(loam)], ["dredge-draw", [1, "Draw a card", DREDGE]], "with a dredge, asked as it was before");
   const d = step([...both(), at(1, "graveyard", LOAM)]);
   eq([d.awaiting.kind, asked(d), cancelWay(d).way], ["replaced-draw", [1, REFLECT, DREDGE], null], "with a dredge: asked once, and it can't be canceled");
   take(d, REFLECT);
