@@ -60,7 +60,7 @@ import {collectTriggers, openTriggers, askTriggerTargets, triggerChoice, resolve
 /* A trigger's division (ROB-598). */
 import {triggerDividing, resolveTriggerDivision} from "./trigger.mjs";
 import {chooseTargetsChoice, resolveChooseTargets, castCostChoice, resolveCastCost} from "./actions.mjs";
-import {deriving} from "./layers.mjs";
+import {deriving, chaptersOf} from "./layers.mjs";
 
 /* The steps of a turn, CR 500.1, in order.
  *
@@ -824,8 +824,8 @@ function arrive(state, events) {
     for (const seat of priorityOrder(state)) if (seat !== state.activePlayer) playerStatics(state, "draws-in-others-draw-step", seat).forEach(() => draw(state, seat, events));
   }
   /* CR 714.3b: as the precombat main phase begins, the active player puts a lore counter on each Saga they control -- what
-     brings its next chapter. */
-  if (state.phase === "MAIN1") for (const id of state.zones.battlefield.filter((x) => state.objects[x].controller === state.activePlayer && (state.objects[x].subtypes ?? []).includes("Saga")))
+     brings its next chapter. One that has no chapter now gets none (chaptersOf). */
+  if (state.phase === "MAIN1") for (const id of state.zones.battlefield.filter((x) => state.objects[x].controller === state.activePlayer && (state.objects[x].subtypes ?? []).includes("Saga") && (state.landTypeLoss !== true || chaptersOf(state, x).length > 0)))
     events.push(...runEffect(state, {effect: "putCounter", targets: [id], counter: "lore", count: 1}, {controller: state.activePlayer, source: id}));
   /* The combat steps' turn-based actions (CR 508.1, 509.1, 510.1) each stop the game and ask.
      `open` returns false when there is nothing to decide, and the step just proceeds. */
