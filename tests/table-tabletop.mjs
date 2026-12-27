@@ -146,19 +146,23 @@ try {
     globalThis.__tabletopExpectedGeometry=()=>{
       const host=document.querySelector('.cm-stage-region'),r=host.getBoundingClientRect();
       const tilt=(90-Number(document.querySelector('[data-stage-camera="tilt"]').value))*CrankStage.floorTilt(localStorage.getItem('cm-stage-background')||CrankStage.appearances.backgrounds[0].id)/90,zoom=Number(document.querySelector('[data-stage-camera="zoom"]').value);
-      const options={tilt,zoom,seats:3,pan:{x:0,y:0},reach:Number(localStorage.getItem('cm-stage-reach-v1'))||0};
+      /* What the board gives the stage on a landscape besides the camera (ROB-700). What lies over the stage's top corners, where it is now: the turn box
+         and the Actions tab at the left, the Stack tab at the right (the row of the other players' boards begins and ends clear of them, so an open
+         drawer moves them aside). And the play area that is kept. */
+      const board=document.querySelector('#cm-board'),cap=host.querySelector(':scope > .cm-stage-caption')?.getBoundingClientRect();
+      const tab=side=>{const t=board.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect();return t?.width?{x:Math.round((side==='left'?t.right-r.left:r.right-t.left)+10),y:Math.round(t.bottom-r.top+6)}:null;};
+      const tabL=tab('left'),capClear=cap?.width?{x:Math.round(cap.right-r.left+10),y:Math.round(cap.bottom-r.top+6)}:null;
+      const clear=capClear||tabL?{x:Math.max(capClear?.x||0,tabL?.x||0),y:Math.max(capClear?.y||0,tabL?.y||0)}:null;
+      const options={tilt,zoom,seats:3,pan:{x:0,y:0},reach:Number(localStorage.getItem('cm-stage-reach-v1'))||0,area:Number(localStorage.getItem('cm-board-area-v1'))||100,land:{clear,clearRight:tab('right')}};
       const base=CrankStage.geometry(r.width,r.height,options);
       const regions=[document.querySelector('.cm-stage-front'),...document.querySelectorAll('.cm-stage-rear')];
-      // Rear caption repair measures the initial rear layout, then expands it once. Measure
-      // content in that base layout, not the expanded row (whose larger cards would feed back).
-      const contentMinima=regions.slice(1).map((rear,i)=>{
-        const probe=rear.cloneNode(true),initial=base.rear[i],k=Number(rear.dataset.sharp||1);
-        Object.assign(probe.style,{left:'-10000px',top:'0px',width:`${initial.width*k}px`,height:`${initial.height*k}px`,transform:'none',visibility:'hidden',pointerEvents:'none'});
-        probe.style.setProperty('--rear-card',`${Math.max(18,(initial.height-28)/4.8)}px`);host.append(probe);
-        try{const grid=probe.querySelector('.cm-mat-grid'),label=probe.querySelector('.cm-stage-seat-label'),css=getComputedStyle(grid),gap=parseFloat(getComputedStyle(probe).rowGap)||0,raster=Math.max(0,...[...grid.querySelectorAll('.cm-bcard')].map(c=>c.offsetHeight));return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;}finally{probe.remove();}
-      });
-      const geometry=CrankStage.geometry(r.width,r.height,{...options,rearMin:Math.max(0,...contentMinima)});
-      return {geometry,options:{...options,rearMin:Math.max(0,...contentMinima)},contentMinima};
+      // Every row of another player's board stands over its name plate (ROB-700): a board is no lower than the tallest
+      // plate with the rows at the smallest card a board may draw, and it is made taller only where it would be lower.
+      const plate=Math.max(0,...regions.slice(1).map(rear=>{const label=rear.querySelector('.cm-stage-seat-label');return label?label.offsetHeight+(parseFloat(getComputedStyle(rear).rowGap)||0):0;}));
+      const contentMinima=regions.slice(1).map(rear=>plate+CrankStage.REAR_ROWS[0]+CrankStage.REAR_ROWS[1]*Math.max(18,parseFloat(rear.querySelector('.cm-mat')?.style.getPropertyValue('--caption-card-min'))||0));
+      const rearMin=base.rear.some(rear=>rear.height<Math.max(0,...contentMinima))?Math.max(0,...contentMinima):0;
+      const geometry=CrankStage.geometry(r.width,r.height,{...options,rearMin});
+      return {geometry,options:{...options,rearMin},contentMinima};
     };
   });
   const MODULE_IDS=['history','coach','counter','resources','mana','stack','inspect','table','recommended','chat'];
@@ -479,12 +483,26 @@ try {
   await page.getByRole('slider',{name:'Table tilt',exact:true}).fill('40');
   await page.getByRole('slider',{name:'Table zoom',exact:true}).fill('100');
   if(await page.locator('.cm-stage-rail.is-open').count()) await page.locator('.cm-stage-left').click();
-  const handEdges=await page.evaluate(()=>{
+  const handAt=()=>page.evaluate(()=>{
     const cards=[...document.querySelectorAll('.cm-stage-hand .cm-bcard')].map(e=>e.getBoundingClientRect());
     return {bottoms:cards.map(r=>r.bottom),top:Math.min(...cards.map(r=>r.top)),board:document.querySelector('.cm-stage-front').getBoundingClientRect().bottom,h:innerHeight};
   });
+  const handEdges=await handAt();
   assert.ok(handEdges.bottoms.every(y=>y>=handEdges.h-32 && y<=handEdges.h),`the full hand remains near the screen edge without cropping card bottoms: ${JSON.stringify(handEdges)}`);
-  assert.ok(handEdges.top<handEdges.board,'the hand overlaps the table front at the default camera');
+  /* On a landscape your board stands higher in a window this low (ROB-700: the pop-up's room at the top is gone), so at the table's shortest, the
+     length this suite keeps, its near edge may end just over the hand: no more than 6px of land lies between them. At the length a landscape opens
+     with (the Table length slider's most) the hand overlaps your board, as it did. The slider goes back to the shortest for what follows. */
+  assert.ok(handEdges.top-handEdges.board<=6,`at the table's shortest, no more than 6px of land lies between the hand and your board: ${JSON.stringify(handEdges)}`);
+  const tableLength=page.locator('#cm-board [data-stage-length]'),putLength=v=>tableLength.evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));},v);
+  const lengthEnds=[await tableLength.getAttribute('min'),await tableLength.getAttribute('max')].map(Number);
+  assert.ok(lengthEnds[1]>lengthEnds[0],`the table can be drawn longer than its shortest (${lengthEnds})`);
+  let longEdges;
+  await putLength(lengthEnds[1]);
+  for(let i=0;i<30;i++){longEdges=await handAt();if(longEdges.top<longEdges.board) break;await page.waitForTimeout(100);}
+  assert.ok(longEdges.top<longEdges.board,`the hand overlaps the table front at the default camera, the table at the length a landscape opens with: ${JSON.stringify(longEdges)}`);
+  await putLength(lengthEnds[0]);
+  for(let i=0;i<30;i++){longEdges=await handAt();if(Math.abs(longEdges.board-handEdges.board)<.5) break;await page.waitForTimeout(100);}
+  assert.ok(Math.abs(longEdges.board-handEdges.board)<.5,`the Table length slider puts the table back at its shortest: ${JSON.stringify(longEdges)}`);
   await openDrawerSettings();
   const titles=await page.locator('#cm-drawer-settings tbody th').allTextContents();
   assert.deepEqual(titles,MODULE_TITLES);
