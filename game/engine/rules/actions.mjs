@@ -1919,9 +1919,10 @@ export function manaOffers(state, player, only = null) {
       });
     }
   }
+  if (only !== null) return actions;
   /* "Exile this card from your hand: Add {R}" (Simian Spirit Guide; CR 605.1a, 113.6b): a mana ability of a card in its owner's
      hand, offered whenever they have priority, as a permanent's is. */
-  for (const id of only === null ? cardsIn(state, "hand", player) : []) {
+  for (const id of cardsIn(state, "hand", player)) {
     const object = state.objects[id];
     for (const ability of object.abilities ?? []) {
       if (ability.kind !== "mana" || ability.zone !== "hand" || !manaAbilityPayment(state, player, ability)) continue;
