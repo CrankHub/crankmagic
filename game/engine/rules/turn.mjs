@@ -41,7 +41,7 @@ import {attackers, blockers, combatDamage, endCombat} from "./combat.mjs";
 import {combatNeedsFirstStrike} from "../keywords/combat.mjs";
 import {checkStateBasedActions, gameOver, finishCommanderReplacement, legendChoice, finishLegendRule, finishDestructionChoice} from "./sba.mjs";
 import {destructionChoice, dredgers, dredgeInstead, dredgeWords} from "../script/effects/zones.mjs";
-import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw} from "../script/effects/zones.mjs";
+import {drawReplacedWays, beginReplacedDraw, replacedDrawQuestion, answerReplacedDraw, redrawn, drawOn} from "../script/effects/zones.mjs";
 import {commanderChoice} from "./commander.mjs";
 import {damageOrderChoice, graveyardBound, placeReplacedCounters} from "./replacement.mjs";
 import {mulliganChoice, resolveMulligan} from "./mulligan.mjs";
@@ -223,6 +223,14 @@ export function draw(state, player, events, replaced = []) {
   /* A draw the player can't make (Narset, Parter of Veils: one drawn already this turn; rules/statics.mjs) is not made --
      nor is it a draw from an empty library (CR 101.2, 121.2b). */
   if (drawForbidden(state, player)) return null;
+  /* A DRAW MADE LARGER, AND THEN REPLACED (ROB-723; Thought Reflection beside another player's Alms Collector; CR 616.2): as an
+     effect's is (script/effects/zones.mjs, drawOn), held where a player has a choice to make. */
+  const redraw = redrawn(state, {who: [player]}, {controller: player});
+  if (redraw) {
+    const next = drawOn(state, redraw, events, !state.awaiting);
+    if (next) state.awaiting = {kind: "replaced-draw", ...next};
+    return null;
+  }
   /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 121.6): the draw held for its player's answer, as the
      beat holds it (`replaced-draw`; script/effects/zones.mjs, beginReplacedDraw) -- one at a time: a second draw while a
      question is open is drawn. */
@@ -479,6 +487,11 @@ export function goOnWithout(state, withdrawn) {
   if (withdrawn?.kind === "order-damage") events.push(...combatDamage.deal(state, {step: withdrawn.step}));
   /* Their trigger, being aimed, has gone (rules/sba.mjs, removePlayerFromBoard): the next still waiting for targets. */
   if (withdrawn?.kind === "trigger-targets" || withdrawn?.kind === "choose-targets") askTriggerTargets(state);
+  /* A draw step's draw another player's effect had come to give them a card of (ROB-723): the others' cards are drawn. */
+  if (withdrawn?.kind === "replaced-draw" && withdrawn.pending) {
+    const next = drawOn(state, withdrawn.pending, events, true);
+    if (next) state.awaiting = {kind: "replaced-draw", ...next, asked: (withdrawn.asked ?? 0) + 1};
+  }
   grantStepPriority(state, events);
   return events;
 }
@@ -814,6 +827,9 @@ function arrive(state, events) {
        beat holds it (script/effects/zones.mjs, dredgers). */
     /* A DRAW REPLACED BY A CHOICE (ROB-602; Underrealm Lich; CR 614.11, 616.1): asked as the draw is made (draw, above), a
        dredge among its ways -- so not the dredge's question of "draw, or dredge", which a draw that must be replaced isn't. */
+    /* So is a dredge beside a draw another player's Alms Collector could come to replace (ROB-723): asked once, with what else could. */
+    if (dredgers(state, state.activePlayer).length && redrawn(state, {who: [state.activePlayer]}, {controller: state.activePlayer})) draw(state, state.activePlayer, events);
+    else
     if (drawReplacedWays(state, state.activePlayer).length) draw(state, state.activePlayer, events);
     else
     if (dredgers(state, state.activePlayer).length) state.awaiting = {kind: "dredge-draw", player: state.activePlayer};
