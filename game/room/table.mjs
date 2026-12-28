@@ -534,6 +534,13 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* A flashback cast tapped for too, as a cast from the hand is (ROB-630: Faithless Looting and Sevinne's Reclamation, in Rob's
          D6 and D8, were offered only with their mana already floating): new matches only (rules/actions.mjs, `flashbackTaps`). */
       flashbackTaps: true,
+      /* A cast or an ability tapped for with every source its player could use, those that ask a price too, the price named or asked
+         before it is paid (ROB-730, the playtest of 2026-12-28: a pain land, a Talisman, a Treasure, Selvala, Interplanar Beacon), and an
+         enchanted land for all it makes (Wild Growth): new matches only (rules/actions.mjs, `pricedTaps`). */
+      pricedTaps: true,
+      /* And a reduction that reads a spell's mana value reads it with X counted in (ROB-730: The Scarlet Witch beside Comet Storm): new matches
+         only (rules/actions.mjs, `xReduced`). */
+      xReduced: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,

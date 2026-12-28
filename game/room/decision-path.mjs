@@ -3,7 +3,7 @@
    The consumer filters complete alternatives, so restrictions across modes, targets and costs survive. */
 import {targetName} from '../engine/script/bind.mjs';
 import {paymentWords} from '../engine/rules/mana.mjs';
-import {castTapPlans} from '../engine/rules/actions.mjs';
+import {castTapPlans, priceWords} from '../engine/rules/actions.mjs';
 
 export function decisionPath(state, choice, option, action, script) {
   const path=[];
@@ -78,6 +78,12 @@ export function decisionPath(state, choice, option, action, script) {
     add(`mana-color:${i}`,tap.color,paymentWords({mana,life:0}),'mana');
     path.at(-1).mana=mana;
   });
+  // What those sources ask besides (rules/priced-taps.mjs): life paid, damage to their player, one sacrificed. Said before it is taken.
+  const price=option.price || (!option.taps && onlyPlans.length===1 ? onlyPlans[0].price : null);
+  if(price) {
+    const asks=[...priceWords({price}),...price.used.map(id=>`Sacrifice ${name(id)}`)];
+    if(asks.length)add('mana-price',price,asks.map(words=>words.endsWith(' life') ? `Pay ${words}` : words[0].toUpperCase()+words.slice(1)).join(', '),'cost');
+  }
   if(option.payment){
     const produced={};for(const n of path)for(const [color,count] of Object.entries(n.mana || {}))produced[color]=(produced[color] || 0)+count;
     const pool=Object.fromEntries(Object.entries(option.payment.mana || {}).map(([color,count])=>[color,Math.max(0,count-(produced[color] || 0))]).filter(([,count])=>count));
