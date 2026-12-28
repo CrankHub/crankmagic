@@ -5,7 +5,8 @@
  * tests/settings-window.mjs can walk the registry and fail on a second one. The design, approved, is
  * docs/design/2026-12-27-unified-settings/.
  *
- * A TAB is {id, icon, label, order, show?, groups()}; a group is {title, rows, note?}; a ROW is one of
+ * A TAB is {id, icon, label, order, show?, ready?, refused?, locked?, groups()}; ready() is waited for when an address asks for the tab, and
+ * refused() is told when it is not this person's; a a group is {title, rows, note?, lead?}; a ROW is one of
  *   switch | slider | seg | cards | select | field   a setting: get() reads what is kept, preview(v) shows a choice before it
  *                                             is kept, check(v) refuses or cleans it, and one of write(values, v, prefs)
  *                                             (the account's preferences, saved together) or keep(v) (this device) keeps it
@@ -25,8 +26,9 @@
  * This listens from the moment the file loads, not when the features start: a window's listeners run in the order they were
  * added, whatever their phase, and the app's own router (crankmagic-app.js, which loads later) must not see this address. */
 const {asked,opens}=(()=>{
-const ADDRESS=/^#settings(?:\?(.*))?$/;let open=null;
-const asked=()=>{const m=ADDRESS.exec(location.hash);return m?{tab:new URLSearchParams(m[1]||'').get('tab')}:null;};
+const ADDRESS=/^#(settings|admin)(?:\?(.*))?$/;let open=null;
+/* #admin and #admin?section=people, the retired Admin page's own, are Settings › Admin and its panes. */
+const asked=()=>{const m=ADDRESS.exec(location.hash);if(!m)return null;const q=new URLSearchParams(m[2]||''),at=q.get('section');return m[1]==='admin'?{tab:'admin',pane:at?'admin-'+at:null}:{tab:q.get('tab')};};
 addEventListener('hashchange',event=>{const want=asked();if(!want||!open)return;event.stopImmediatePropagation();
   const before=new URL(event.oldURL).hash;history.replaceState(history.state,'',ADDRESS.test(before)||!before?'#decks':before);
   open(want);});
@@ -70,7 +72,7 @@ function rowHTML(r){
   if(r.kind==='cards')return `<div class="cm-set-cards" role="group" aria-label="${e(r.title)}" data-row="${r.id}">${r.draw(v)}</div>`;
   return `<div class="cm-set-row is-${r.kind}${r.danger?' is-danger':''}" data-row="${r.id}">${rowText(r)}<div class="cm-set-ctl">${CONTROL[r.kind](r,v)}</div></div>`;
 }
-const group=g=>`<section class="cm-set-group"${g.title?` aria-label="${e(g.title)}"`:''}>${g.title?`<h3>${e(g.title)}</h3>`:''}<div class="cm-set-card"${g.id?` id="${g.id}"`:''}>${g.rows.filter(Boolean).map(rowHTML).join('')}</div>${g.note?`<p class="cm-set-note">${e(g.note)}</p>`:''}</section>`;
+const group=g=>`<section class="cm-set-group"${g.title?` aria-label="${e(g.title)}"`:''}>${g.lead?`<p class="cm-set-lead"><span aria-hidden="true">🔒</span>${e(g.lead)}</p>`:''}${g.title?`<h3>${e(g.title)}</h3>`:''}<div class="cm-set-card"${g.id?` id="${g.id}"`:''}>${g.rows.filter(Boolean).map(rowHTML).join('')}</div>${g.note?`<p class="cm-set-note">${e(g.note)}</p>`:''}</section>`;
 /* For a module that fills a card of its own when an answer comes (crankmagic-account.js, crankmagic-sharing.js). */
 C.settingsRow=rowHTML;
 
@@ -121,6 +123,21 @@ const redraw=()=>{if(win.nested)drawNested();else if(!win.pane)drawTab();};
 function drawNested(){win.rows=null;const box=win.nested.box;C.keepFocus(box,()=>{box.innerHTML=win.nested.row.pane.groups().filter(Boolean).map(group).join('');});}
 function drill(id){const row=rowsOf(shown().find(t=>t.id===win.tab)).find(r=>r.id===id&&r.pane);if(!row)return;
   C.modal(row.pane.title||row.title,'<div class="cm-set-nested"></div>');win.nested={row,box:win.pane.querySelector('.cm-set-nested')};drawNested();}
+/* Which sections there are can change while the window is open: who you are is answered after the page is drawn. */
+const tabsHTML=at=>C.tabbed({id:'settings',label:'Settings sections',active:at,tabs:shown().map(t=>({id:t.id,icon:t.icon,label:t.label,html:''}))});
+function drawLocks(){for(const t of shown().filter(x=>x.locked)){const el=win.dialog.querySelector(`.cm-tabbed-nav>[data-tab="${t.id}"]`);
+  if(el&&!el.querySelector('.cm-menu-lock')){el.classList.add('is-locked');el.insertAdjacentHTML('beforeend','<span class="cm-menu-lock" title="Only you see this" aria-hidden="true">🔒</span>');}}}
+C.settingsTabsChanged=()=>{
+  if(!win)return;const nav=win.dialog.querySelector('.cm-tabbed-nav'),panels=win.dialog.querySelector('.cm-tabbed-panels'),want=shown().map(t=>t.id);
+  if(want.join()===[...nav.children].map(t=>t.dataset.tab).join()||!want.includes(win.tab))return;
+  const next=document.createElement('div');next.innerHTML=tabsHTML(win.tab);
+  C.keepFocus(nav,()=>nav.replaceChildren(...next.querySelector('.cm-tabbed-nav').children));
+  for(const p of [...panels.children])if(!want.includes(p.dataset.tabPanel))p.remove();
+  for(const p of [...next.querySelector('.cm-tabbed-panels').children])if(!panels.querySelector(`[data-tab-panel="${p.dataset.tabPanel}"]`))panels.append(p);
+  win.rows=null;drawLocks();drawFoot();
+};
+/* A row's own pane, whoever draws it: what pressing the row does. */
+const enter=id=>{const row=[...(panel()?.querySelectorAll('.cm-set-nav')||[])].find(x=>x.id==='cm-set-'+id);if(row){row.focus({preventScroll:true});row.click();}};
 function showTab(id,{phoneAt='pane'}={}){
   const moved=win.tab!==id;
   /* What was drilled into in the section being left goes with it: left hidden, its fields and ids would still be there. */
@@ -136,17 +153,17 @@ function showTab(id,{phoneAt='pane'}={}){
 /** Open Settings: on a tab if one is named, and inside one of its rows' panes if one is. Already open, it goes there. */
 C.openSettings=({tab=null,pane=null}={})=>{
   const tabs=shown(),want=tabs.some(t=>t.id===tab)?tab:null;
-  if(win){showTab(want||win.tab,{phoneAt:want?'pane':'list'});if(want&&pane)drill(pane);return win.dialog;}
+  if(win){showTab(want||win.tab,{phoneAt:want?'pane':'list'});if(want&&pane)enter(pane);return win.dialog;}
   /* The account menu that asked for this window is closed by now, so the focus goes back to the chip that opened it. */
   const menu=document.getElementById('cm-user-menu'),chip=menu?.contains(document.activeElement)?C.accountMenuChip?.():null;
   const last=C.tabbedActive('settings'),at=want||(tabs.some(t=>t.id===last)?last:tabs[0].id);
-  const dialog=C.modal('Settings',C.tabbed({id:'settings',label:'Settings sections',active:at,tabs:tabs.map(t=>({id:t.id,icon:t.icon,label:t.label,html:''}))})+'<div class="cm-set-foot"></div>');
+  const dialog=C.modal('Settings',tabsHTML(at)+'<div class="cm-set-foot"></div>');
   dialog.classList.add('cm-tabbed-dialog','cm-set-dialog');
   const corner=dialog.querySelector('.cm-dialog-close');corner.dataset.action='settings-cancel';corner.setAttribute('aria-label','Close Settings');
   /* A message raised while the window is open is said on top of it, where it can be read and its Undo pressed. */
   const toast=document.getElementById('cm-notice'),home=toast?.parentElement||null;if(toast)dialog.append(toast);
   win={dialog,tab:at,drafts:new Map(),rows:null,pane:null,nested:null,from:null,home,chip};
-  showTab(at,{phoneAt:want?'pane':'list'});if(want&&pane)drill(pane);
+  drawLocks();showTab(at,{phoneAt:want?'pane':'list'});if(want&&pane)enter(pane);
   return dialog;
 };
 C.settingsOpen=()=>!!win;
@@ -210,7 +227,9 @@ actions['settings-list']=()=>{if(!win)return;phone('list');win.dialog.querySelec
 /* Gone to another page (Back, a link in a pane): the window goes too, as Cancel, so it never covers a page it was not opened over. */
 addEventListener('hashchange',()=>{if(win)actions['settings-cancel']();});
 /* A cold load on one of Settings' addresses: the page under it is Decks, and the window opens once that is drawn. */
-opens(C.openSettings);
-{const want=asked();if(want){history.replaceState(history.state,'','#decks');document.addEventListener('cm-rendered',()=>C.openSettings(want),{once:true});}}
+const openAsked=async want=>{const t=TABS.find(x=>x.id===want.tab);if(t?.ready){const at=location.hash;await t.ready();if(location.hash!==at)return;   /* gone to another page while it was asked */
+  if(!shown().includes(t)){C.openSettings();t.refused?.();return;}}C.openSettings(want);};
+opens(openAsked);
+{const want=asked();if(want){history.replaceState(history.state,'','#decks');document.addEventListener('cm-rendered',()=>openAsked(want),{once:true});}}
 });
 })();
