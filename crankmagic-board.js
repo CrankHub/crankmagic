@@ -110,9 +110,6 @@ globalThis.CrankBoard = Object.seal({
   /* An icon button: the glyph shown, the words for a reader. */
   const ib = (glyph, action, label, data = {}, {cls = "compact", disabled = false, pressed = null, expanded = null} = {}) =>
     `<button type="button" class="v-button ${cls}" data-action="${e(action)}" ${Object.entries(data).map(([k, v]) => `data-${k}="${e(v)}"`).join(" ")} aria-label="${e(label)}" title="${e(label)}"${pressed === null ? "" : ` aria-pressed="${pressed}"`}${expanded === null ? "" : ` aria-expanded="${expanded}"`}${disabled ? " disabled" : ""}>${glyph}</button>`;
-  /* A button with a drawn glyph before its words (the app's button escapes its label, so it cannot carry one). */
-  const gb = (glyph, label, action, data = {}, {cls = "compact", expanded = null} = {}) =>
-    `<button type="button" class="v-button ${cls} cm-board-glyphed" data-action="${e(action)}" ${Object.entries(data).map(([k, v]) => `data-${k}="${e(v)}"`).join(" ")}${expanded === null ? "" : ` aria-expanded="${expanded}"`}>${glyph}<span>${e(label)}</span></button>`;
   /* A button that opens a menu says whether it is open (WCAG 4.1.2). */
   const opens = (html, open) => html.replace("<button ", `<button aria-expanded="${!!open}" `);
   /* THE TWO GLYPHS, each drawn once and used in every place (Rob, 2026-09-30). The history is a clock, everywhere it
@@ -1580,10 +1577,6 @@ globalThis.CrankBoard = Object.seal({
     return `<ol class="cm-board-ribbon" aria-label="Steps">${STEPS.map(([label], i) => `<li class="${!active ? "" : i < at ? "is-done" : i === at ? "is-now" : ""}">${e(label)}</li>`).join("")}</ol>`;
   }
   /* The two bars' sliders: one scope each, continuous, the value beside it (AGENTS.md: sizes are sliders). */
-  function scaleSlider(scope, label) {
-    const [lo, hi] = C.cardScaleRange(), v = scaleOf(scope);
-    return `<label class="cm-board-scale"><span>${e(label)}</span><input type="range" min="${lo}" max="${hi}" step="1" value="${v}" data-board-scale="${scope}" aria-label="${e(label)}" aria-valuetext="${v}%"><output>${v}%</output></label>`;
-  }
   const grip = (kind, label, now, [lo, hi], orient = "horizontal", extra = "") => `<span class="cm-board-grip${orient === "vertical" ? " is-upright" : ""}" role="separator" aria-orientation="${orient}" tabindex="0" data-drag="${kind}"${extra} aria-label="${e(label)}" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${now}" title="${e(label)}"></span>`;
   /* A card-shaped zone: the top card (or the back of the library, its count on it), the name and the count below. */
   function pile(label, zone, top, {back = false, draw: drawing = false} = {}) {

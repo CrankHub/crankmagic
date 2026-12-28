@@ -166,8 +166,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 847,
-      "sha": "3a7a09b9be4b36f7"
+      "version": 848,
+      "sha": "5153f1fdc8f8ed3d"
     },
     "crankmagic-assets.js": {
       "version": 49,
@@ -178,8 +178,8 @@
       "sha": "ba2ca59f6500af95"
     },
     "crankmagic-board.js": {
-      "version": 231,
-      "sha": "75014190b4f0d260"
+      "version": 232,
+      "sha": "150edad6d2bb0630"
     },
     "crankmagic-brand.js": {
       "version": 6,
@@ -394,24 +394,24 @@
       "sha": "892bc0a435593905"
     },
     "crankmagic-stage.css": {
-      "version": 227,
-      "sha": "00b7a060b719dbf4"
+      "version": 228,
+      "sha": "bd170a346379b2d2"
     },
     "crankmagic-stage.js": {
-      "version": 65,
-      "sha": "ea8647b45212321b"
+      "version": 66,
+      "sha": "b3c7de7c7da380e1"
     },
     "crankmagic-strategies.js": {
       "version": 4,
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 830,
-      "sha": "d277e9d4e375c08c"
+      "version": 831,
+      "sha": "064c9db16cd710cc"
     },
     "crankmagic-table.js": {
-      "version": 64,
-      "sha": "7c971f61f6a2d7cc"
+      "version": 65,
+      "sha": "0c0bd5bcb663aa9f"
     },
     "crankmagic-tabletop.js": {
       "version": 33,
@@ -430,8 +430,8 @@
       "sha": "ca657a27caa9093d"
     },
     "crankmagic.css": {
-      "version": 329,
-      "sha": "fc7e74666ffb9148"
+      "version": 330,
+      "sha": "e5d34321cc0a8f83"
     },
     "custom-model.js": {
       "version": 3,

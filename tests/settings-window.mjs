@@ -151,7 +151,7 @@ try {
   /* 6. */
   const phone = await open({width: 390, height: 844}, {isMobile: true, hasTouch: true}), p = phone.page;
   await p.goto(`${base}/index.html#decks`);
-  await p.locator("#cm-main h1, #cm-main h2").first().waitFor({timeout: 60000});
+  await p.locator("#cm-main :is(h1,h2):not(.cm-starting *)").first().waitFor({timeout: 60000});
   await p.locator("#cm-user-functions").click();
   await p.locator("#cm-user-menu [data-action=open-settings]").click();
   const see = () => p.evaluate(() => ({list: !!document.querySelector("#cm-dialog .cm-tabbed-nav").getClientRects().length, pane: !!document.querySelector("#cm-dialog .cm-tabbed-panels").getClientRects().length, wide: document.querySelector("#cm-dialog").scrollWidth <= innerWidth && document.documentElement.scrollWidth <= innerWidth}));
