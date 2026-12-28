@@ -112,6 +112,8 @@ function treyPilot(given) {
       const to = options.findIndex((o) => o.cardId === options[i].cardId && seatOf(o.label) === at);
       return to < 0 ? i : to;
     });
+    /* A player may charge to be attacked (CR 508.1h): the choice says each option's `mana` and what can be paid. */
+    if (choice.budget && indices.reduce((n, i) => n + (options[i]?.mana ?? 0), 0) > choice.budget.most) return given;
     return {...given, indices};
   }
 

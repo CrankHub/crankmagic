@@ -10,7 +10,7 @@ import {appendFileSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {spawn} from "node:child_process";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {arg, readRecords, shortId} from "./lib.mjs";
+import {arg, mod, readRecords, shortId} from "./lib.mjs";
 import {measure} from "./metrics.mjs";
 
 const out = arg("out"), pilotName = arg("pilot", "trey");
@@ -59,12 +59,16 @@ if (!arg("only")) {
 }
 
 const {playGame} = await import("./play.mjs");
+const {PILOT_RULES} = await mod("game/room/room.mjs");
 const makePilot = pilotName === "trey" ? (await import("./trey-pilot.mjs")).treyMaker : undefined;
 const k = Number(arg("k", 0)), record = readRecords().find((r) => shortId(r.record.matchId) === arg("only")).record;
 const commanders = record.pod.seats[0].commander;
-const played = await playGame({seats: record.pod.seats.map((s) => ({name: s.name, commander: s.commander, cards: s.cards, level: s.level ?? "hard", persona: s.persona})),
+const seats = record.pod.seats.map((s) => ({name: s.name, commander: s.commander, cards: s.cards, level: s.level ?? "hard", persona: s.persona}));
+const played = await playGame({seats,
   seed: k ? `${record.seed}:${k}` : record.seed, matchId: `${record.matchId.slice(0, 24)}k${k}`, ...(makePilot ? {makePilot} : {})});
 const m = measure(played.journal, {commanders});
-if (played.error || k === 0) writeFileSync(path.join(out, `${arg("only")}-k${k}.json`), JSON.stringify(played.record ?? {error: played.error}));
+/* A game that failed or refused an answer is kept whole, with the first of each game's setups. */
+if (played.error || played.refusals?.total || k === 0) writeFileSync(path.join(out, `${arg("only")}-k${k}.json`), JSON.stringify(played.record ?? {error: played.error}));
 console.log(JSON.stringify({id: arg("only"), k, winner: played.winner, turns: m.turns, commanderTurn: m.commanderTurn, spentShare: m.spentShare, spellsPerTurn: m.spellsPerTurn, idleTurns: m.idleTurns,
-  refusals: played.refusals?.total ?? 0, stopped: played.stopped, ms: played.ms, ...(played.error ? {error: played.error} : {})}));
+  refusals: played.refusals?.total ?? 0, ...(played.refusals?.total ? {refused: played.refusals.first} : {}),
+  rules: PILOT_RULES, levels: seats.map((s, i) => (i === 0 && makePilot ? "trey" : s.level + (s.persona ? "/" + s.persona : ""))), stopped: played.stopped, ms: played.ms, ...(played.error ? {error: played.error} : {})}));
