@@ -60,35 +60,6 @@
   actions['shared-add-card']=()=>{const x=opened;if(!x||x.kind!=='deck')return;C.cardPicker('Add a card to the shared deck',card=>C.form('Add '+card.name,C.field('Quantity','quantity','1','type="number" min="1" max="9999" required'),async v=>{await api('PATCH','/shares/'+x.id,{head:x.head,command:{type:'target',cardName:card.name,quantity:Number(v.quantity)}});await C.render();C.notice('Shared deck updated.');},'Save'));};
   actions['shared-edit-name']=()=>{const x=opened;if(!x)return;C.form('Edit shared deck',C.field('Deck name','name',x.content.name,'required maxlength="160"')+`<label class="cm-full">Notes<textarea name="notes" maxlength="5000">${e(x.content.notes)}</textarea></label>`,async v=>{await api('PATCH','/shares/'+x.id,{head:x.head,command:{type:'editDeck',...v}});await C.render();C.notice('Shared deck updated.');},'Save');};
   actions['shared-quantity']=el=>{const x=opened,row=(x.content.slots||x.content.lots).find(r=>r.id===el.dataset.record);if(!row)return;C.form('Change shared quantity',C.field('Quantity','quantity',row.quantity,`type="number" min="${x.kind==='deck'?0:1}" max="9999" required`)+`<p class="cm-full">This updates the owner’s ${x.kind}. ${row.assigned?'This record is assigned to a deck; review its quantity before saving.':''}</p>${row.assigned?'<label class="cm-full"><input type="checkbox" name="confirmed" required> I reviewed the assigned card.</label>':''}`,async v=>{await api('PATCH','/shares/'+x.id,{head:x.head,command:x.kind==='deck'?{type:'target',cardId:row.cardId,quantity:Number(v.quantity)}:{type:'quantity',lotId:row.id,quantity:Number(v.quantity),confirmed:v.confirmed==='on'}});await C.render();C.notice('Shared quantity updated.');},'Save');};
-  /* ADMIN (Rob, 2026-10-26: "an admin option in the settings menu that only I can see ... a pop-up, much like the
-     settings pop-up"). The Menu's Admin entry is drawn for the administrator alone (`isAdmin`, from the Worker's
-     INVITE_ADMIN_ID) and every Admin request is refused for anyone else by the Worker, whatever a page shows. The window is
-     the app's tabbed one (crankmagic-app.js `tabbed`): General, what this copy is set up to do and the settings that had
-     no place before; Share, an invitation. More sections join it over time. */
-  const yes=(v,label=v?'Ready':'Not configured')=>`<dd data-ok="${v?'yes':'no'}">${v?'✓':'✕'} ${e(label)}</dd>`;
-  const LOOK_KEY='cm-look-strength';
-  const lookNow=()=>{try{const v=localStorage.getItem(LOOK_KEY);return v===null?50:Math.round(Number(v)*100);}catch{return 50;}};
-  async function drawGeneral(box){
-    let status,version=null;
-    try{[status,version]=await Promise.all([api('GET','/admin'),fetch('/version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)]);}
-    catch(err){box.innerHTML=`<p role="alert">${e(err.message)}</p>`;return;}
-    if(!box.isConnected)return;
-    box.innerHTML=`<h3>This copy</h3><dl class="cm-admin-status">
-      <dt>Administrator</dt><dd>${e(me.email)}</dd>
-      <dt>Address</dt><dd>${e(location.host)}</dd>
-      ${version?`<dt>Build</dt><dd>${e(String(version.commit||version.source||'').slice(0,8))}${version.profile?' · '+e(version.profile):''}</dd>`:''}
-      <dt>Invitation email</dt>${yes(status.emailReady)}
-      <dt>Cloudflare Access</dt>${yes(status.accessReady,status.accessReady?`Ready · ${status.accessTargets} sign-in${status.accessTargets===1?'':'s'}`:'Not configured')}
-      <dt>Invitation link</dt><dd>${e(status.linkOrigin)}</dd>
-      <dt>AI features</dt>${yes(status.aiEveryone,status.aiEveryone?'Everyone signed in':'Not open to everyone')}
-      <dt>Invitations</dt><dd>${status.invitations.total.toLocaleString('en-US')} sent · ${status.invitations.admitted.toLocaleString('en-US')} admitted</dd>
-    </dl>
-    <h3>This device</h3>
-    <div class="cm-board-size"><label class="cm-settings-slider">3D camera glance <input type="range" min="0" max="100" step="1" value="${lookNow()}" data-admin-look aria-label="3D camera glance strength" aria-valuetext="${lookNow()}%"><output>${lookNow()}%</output></label><p class="cm-muted">How far a held card turns the 3D camera toward it · 0% – 100% · 50% is the default</p></div>`;
-    const look=box.querySelector('[data-admin-look]');
-    look.addEventListener('input',()=>{look.nextElementSibling.textContent=look.value+'%';look.setAttribute('aria-valuetext',look.value+'%');});
-    look.addEventListener('change',()=>{try{localStorage.setItem(LOOK_KEY,String(Number(look.value)/100));}catch{}C.notice(`3D camera glance kept at ${look.value}% on this device.`);});
-  }
   /* THE GROUP CHOICE (ROB-320; Rob, 2026-10-30): Game Theory Insider (AI-enabled) or General. Only the owner is offered Insider, and
      the Worker refuses it for anyone else whatever this page draws. */
   const shareForm=()=>`<form class="cm-admin-form" data-admin-share novalidate>
@@ -122,25 +93,6 @@
       finally{send.disabled=false;}
     });
   }
-  function openAdmin(section){
-    // Viewing operational data and admitting people remain separate server-verified permissions.
-    const invite=me?.canInvite===true,admin=me?.isAdmin===true,read=C.adminAllowed?.()===true;
-    if(!invite&&!read)throw Error('Sign in to invite someone.');
-    /* ROB-320: anyone signed in may invite (five people, General), so a person who is not an administrator gets the invitation
-       form alone, in a window of its own. Admin and its operational pages stay the administrator's. */
-    if(!admin&&!read){
-      const d=C.modal('Invite someone',shareForm());wireShare(d.querySelector('[data-admin-share]'));return d;
-    }
-    const general=admin?'<div data-admin-general><p class="cm-muted" role="status">Loading…</p></div>':'<p class="cm-muted">Operational information is read-only. Invitation permissions are managed separately.</p>';
-    const tabs=[{id:'general',icon:'⚙',label:'General',html:general+(C.adminSectionLinks?.()||'')}];
-    if(invite)tabs.push({id:'share',icon:'✉',label:'Share',html:shareForm()});
-    const d=C.modal('Admin',`<div class="cm-admin">${C.tabbed({id:'admin',label:'Admin sections',active:section,tabs})}</div>`);
-    d.classList.add('cm-tabbed-dialog','cm-admin-dialog');
-    const status=d.querySelector('[data-admin-general]'),form=d.querySelector('[data-admin-share]');
-    if(status)drawGeneral(status);if(form)wireShare(form);
-    return d;
-  }
-  C.openAdminWindow=openAdmin;
   /* Invite someone is a pane of Settings › Account, the same form for everyone who may invite; only the owner's has the group. */
   actions['invite-crankmagic']=()=>{if(me?.canInvite!==true)throw Error('Sign in to invite someone.');C.openSettings({tab:'account'});wireShare(C.modal('Invite someone',shareForm()).querySelector('[data-admin-share]'));};
   /** Whose profile this is, or null: Settings › Account draws it, and the account menu takes its name. */

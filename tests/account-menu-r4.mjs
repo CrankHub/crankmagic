@@ -14,7 +14,7 @@ try{
     await page.route('**/index.html*',r=>r.fulfill({contentType:'text/html',body:html}));
     const writes=[];
     await page.route('**/api/**',r=>{const req=r.request(),p=new URL(req.url()).pathname;if(req.method()!=='GET')writes.push(p);
-      if(p==='/api/me')return r.fulfill({status:test.signed?200:401,json:test.signed?{email:'reader@example.test',admin:test.admin}:{error:'Signed out'}});
+      if(p==='/api/me')return r.fulfill({status:test.signed?200:401,json:test.signed?{email:'reader@example.test',admin:test.admin,group:test.admin?'owner':'general'}:{error:'Signed out'}});
       if(p==='/api/library')return r.fulfill({json:{head:req.method()==='GET'?null:{id:'fixture-head',savedAt:new Date().toISOString(),revision:JSON.parse(req.postData()||'{}').revision}}});
       if(p==='/api/social/me')return r.fulfill({status:test.signed?200:401,json:test.signed?{name:'Reader',email:'reader@example.test',canInvite:test.admin}:{error:'Signed out'}});
       return r.fulfill({status:503,json:{error:'External/account changes are blocked in this isolated menu test.'}});
@@ -33,7 +33,7 @@ try{
     eq(await menu.locator('[data-action=account-sign-in]').count(),test.signed?0:1,'sign-in follows account state');
     eq(await menu.locator('[data-action=account-sync]').count(),0,'manual sync is in Settings, Account, not the menu');
     eq(await menu.locator('[data-action=account-sign-out]').count(),test.signed?1:0,'Sign out follows account state');
-    eq(await menu.locator('[data-admin-link]').count(),test.admin?1:0,'Admin follows the verified administrator flag');
+    eq(await menu.locator('[data-admin-link]').count(),test.admin?1:0,'Admin follows the verified owner');
     eq(await menu.locator('[data-action=invite-crankmagic]').count(),0,'Invite is in Settings, Account, without a duplicate menu action; its separate gate is covered by admin-window');
     if(test.admin)ok(await menu.locator('[data-admin-link]').evaluate(n=>n.closest('.cm-menu-group').getAttribute('aria-label')==='Go to'),'Admin is in Go to, before the standalone Sign out');
     eq(await trigger.getAttribute('aria-expanded'),'true','the actual invoker exposes expanded state');

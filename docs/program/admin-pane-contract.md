@@ -1,5 +1,7 @@
 # Admin pane (owner only): the contract (ROB-338, patch ROB-334)
 
+> **Since ROB-724 (2026-12-28)** these panes are drill-ins of Settings › Admin, the owner's tab of the one Settings window. The Admin page and the Admin window are retired; `#admin` and `#admin?section=` open the tab and its panes. The routes and who may call them are unchanged.
+
 Written before either half was built, 2026-10-31. Rob's words (ROB-338, 2026-10-30): the third group "is only for me ...
 the administrative controls. That is the model settings. I would like to be able to change the model based on the models
 available to us from the API in the admin pane ... and also it's the ability to run AI-only games and observe."
