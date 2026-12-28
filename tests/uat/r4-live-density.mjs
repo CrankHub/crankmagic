@@ -59,7 +59,7 @@ async function localSite(){const {build,worktreeSource}=await import('../../tool
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));return {base:`http://crankmagic.localhost:${server.address().port}`,close:()=>new Promise(resolve=>server.close(resolve))};
 }
 async function restore(page,base,copy){await page.goto(`${base}/index.html#decks`);await page.getByRole('heading',{name:'Decks',level:1,exact:true}).waitFor({timeout:60000});
-  await page.evaluate(()=>{location.hash='#settings';});await page.getByRole('heading',{name:'Settings',level:1}).waitFor();await page.getByRole('button',{name:'Restore from a backup file',exact:true}).click();
+  await page.evaluate(()=>{location.hash='#settings?tab=library-data';});await page.locator('.cm-set-dialog [data-action=restore]').click();
   await page.getByLabel('CrankMagic JSON backup').setInputFiles(copy);await page.getByRole('button',{name:'Validate backup',exact:true}).click();
   await page.getByLabel('Type RESTORE to replace the library').fill('RESTORE');await page.getByRole('button',{name:'Restore reviewed backup',exact:true}).click();
   await page.getByRole('dialog').waitFor({state:'hidden'});
@@ -106,7 +106,7 @@ export async function run(){const source=process.env.UAT_BACKUP||path.join(ROOT,
         return route.continue({headers});
       });
       await context.routeWebSocket('**/*',socket=>socket.close());
-      await context.addInitScript(()=>{(globalThis.CrankFeatures||=[]).push(C=>{globalThis.__r4Density={summary:()=>({decks:C.state.decks.filter(d=>!d.archived).length,groups:C.state.groups.length,lots:C.state.lots.length,cards:Object.keys(C.state.cards).length,deckCards:C.state.decks.filter(d=>!d.archived).map(d=>d.slots.reduce((n,x)=>n+x.quantity,0)).sort((a,b)=>a-b)}),representative:()=>[...C.state.decks].filter(d=>!d.archived).sort((a,b)=>b.slots.length-a.slots.length)[0]?.id,theme:t=>C.actions['set-theme']({dataset:{themeChoice:t}}),build:id=>C.actions['define-deck']({dataset:{deck:id}})};});});
+      await context.addInitScript(()=>{(globalThis.CrankFeatures||=[]).push(C=>{globalThis.__r4Density={summary:()=>({decks:C.state.decks.filter(d=>!d.archived).length,groups:C.state.groups.length,lots:C.state.lots.length,cards:Object.keys(C.state.cards).length,deckCards:C.state.decks.filter(d=>!d.archived).map(d=>d.slots.reduce((n,x)=>n+x.quantity,0)).sort((a,b)=>a-b)}),representative:()=>[...C.state.decks].filter(d=>!d.archived).sort((a,b)=>b.slots.length-a.slots.length)[0]?.id,theme:async t=>{await C.commit({type:'preferences',values:C.themeFor(t.replace(/-light$/,''),t.endsWith('-light')?'light':'dark')});},build:id=>C.actions['define-deck']({dataset:{deck:id}})};});});
       page=await context.newPage();page.on('pageerror',()=>result.pageErrors++);await stubNetwork(page);
       step='native-restore';await restore(page,base,copy);await page.waitForFunction(()=>globalThis.__r4Density?.summary().decks>0);
       assert.deepEqual(await page.evaluate(()=>__r4Density.summary()),expected,'Native restore retains saved density');checks++;

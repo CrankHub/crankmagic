@@ -1,27 +1,25 @@
-/* r3's SETTINGS AND THE MENU IT SLIMMED (R3.3a; wireframe 70-settings, INTAKE §4.7).
+/* WHAT SETTINGS HOLDS, AND THE MENU IT SLIMMED (R3.3a; ROB-724, one window for every setting).
  *
  * In a real page with the committed library restored:
  *
- *   1. The Menu holds what §4.7 lists (the theme, Settings, backup and restore, help, the tour,
- *      feedback, sharing) and none of what moved: Excel, the emailed export, history and Undo,
- *      Confirmations, Clear all data, the card data ages. Reset comparison picks is gone.
- *   2. Menu → Settings opens #settings, with the design's sections, Play and AI Coach (AI-6): Account, Appearance, Play, Prices,
- *      Budget (Rob, 2026-10-18), AI Coach, Data, About. Every entry that left the Menu is there, and Publish your To Trade list is in the
- *      Library's More menu.
- *   3. The theme can be chosen here too, and both places show the same choice.
- *   4. Reduce motion is saved: it stills transitions and the rail's animation, survives a reload, and
- *      turns off again. So is Play's Stop at every step of my turn (Rob, 2026-10-11), with the preferences the board
- *      tells the room (tests/table-board.mjs).
+ *   1. The Menu holds who you are, Settings, Help & glossary and Send feedback, and no setting.
+ *   2. Settings has the approved tabs in order (docs/design/2026-12-27-unified-settings/), with everything that left the
+ *      Menu and the old page; AI Coach (AI-6) opens on its defaults and Save keeps its choices with the preferences.
+ *   3. The theme is chosen here, shown at once, kept by Save.
+ *   4. Reduce motion stills transitions and the rail's animation, survives a reload, and turns off again. So does Play's
+ *      Stop at every step of my turn (Rob, 2026-10-11), with the preferences the board tells the room (tests/table-board.mjs).
  *   5. Budgets (Rob, 2026-10-18): a deck with no budget of its own has none; the account's budget is set here,
  *      set against what the decks plan, and said again under the Decks page's tiles; empty is none.
- *   6. About names the card data's ages, and on a phone the cards stack in one column.
+ *   6. About names the card data's ages, and on a phone the window fits the screen.
+ *
+ * The window itself -- one home per setting, the save rule, the pane, the addresses -- is tests/settings-window.mjs.
  *
  * Needs Playwright and Chromium; GEOMETRY_REQUIRED=1 (CI) turns a missing browser into a failure.
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, loadLiveState, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings, closeSettings, ROOT} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
@@ -29,7 +27,8 @@ const eq = (a, b, msg) => { checks++; assert.deepEqual(a, b, msg); };
 
 const {browser, base, stub, close} = await openBrowser({name: "settings-r3", flag: "GEOMETRY_REQUIRED"});
 const openMenu = async (page) => { await page.getByRole("button", {name: "Menu", exact: true}).click(); await page.locator("#cm-user-menu:popover-open").waitFor(); };
-const toSettings = async (page) => { await page.evaluate(() => {location.hash = "#settings";}); await page.locator(".cm-settings").waitFor({timeout: 30000}); };
+const saveSettings = async (page) => { await page.locator("[data-action=settings-save]").click(); await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000}); };
+const dialogGone = (page) => page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
 const entries = (page) => page.$$eval("#cm-user-menu button, #cm-user-menu a", (els) => els.map((el) => el.textContent.replace(/^[^\p{L}]+/u, "").trim()));
 
 try {
@@ -40,87 +39,89 @@ try {
 
   /* 1. The Menu, slimmed. */
   await openMenu(page);
-  /* Rob, 2026-09-29: Switch theme under Help, a glossary switch in Help, no Share CrankMagic by email (tests/menu-help.mjs).
-     Rob, 2026-10-03: Reset All beside the backups (tests/reset-all.mjs). */
-  /* Rob, 2026-10-28: the menu holds Your Profile, the skin, and two Help entries; the rest is in Settings. */
-  eq(await entries(page), ["Your Profile", "Sapphire & Obsidian", "Bronze & Basalt", "Chalk & Coal", "Dark", "Light", "System",
-    "Help & glossary", "Term definitions on hover: Off"], "the Menu holds Your Profile, the skin and the two Help entries");
+  /* ROB-724: who you are, Settings, Help & glossary, Send feedback; no setting of its own (tests/account-menu-r4.mjs). */
+  eq(await entries(page), ["Settings", "Help & glossary", "Send feedback"], "the Menu holds Settings, Help & glossary and Send feedback");
   for (const moved of ["Share CrankMagic by email", "Export as Excel", "Email the export…", "See every change…", "Undo last change", "Confirmations…", "Clear all data", "Reset comparison picks", "Publish your To Trade list"])
     ok(!(await entries(page)).includes(moved), `${moved} has left the Menu`);
   ok(!(await page.$("#cm-user-menu #cm-data-dates")), "and so have the card data ages");
   await page.keyboard.press("Escape");
 
-  /* 2. Settings, with everything that left the Menu. */
-  await toSettings(page);
-  ok(page.url().endsWith("#settings"), `Menu → Settings opens #settings (${page.url()})`);
-  eq(await page.$$eval(".cm-settings-card h2", (hs) => hs.map((h) => h.textContent)), ["Account", "Profile", "Appearance", "Play", "Prices", "Budget", "AI Coach", "Data", "About"], "Settings has the design's five sections, Play and AI Coach (AI-6)");
-  /* AI COACH SETTINGS (AI-6): six controls, their defaults, saved with the preferences; the meter from the door. */
+  /* 2. Settings, with everything that left the Menu and the old page. */
+  await openMenu(page);
+  await page.locator("#cm-user-menu [data-action=open-settings]").click();
+  const win = page.locator("#cm-dialog.cm-set-dialog[open]");
+  await win.waitFor();
+  eq(await win.locator("[role=tab]").evaluateAll((ts) => ts.map((t) => t.dataset.tab)), ["account", "appearance", "gameplay", "ai-coach", "library-data", "about"], "Settings has the approved tabs, in order (Video and Audio come with the Play lane's rows, Admin with the owner's)");
+  /* AI COACH SETTINGS (AI-6): five controls, their defaults, saved with the preferences; the meter from the door. */
   await page.route(`${base}/api/ai-meter`, (r) => r.fulfill({json: {open: true, spentCents: 0.4, capCents: 25}}));
-  const aiPanel = async () => {await page.locator(".cm-settings-card", {has: page.locator("h2", {hasText: "AI Coach"})}).getByRole("button", {name: "AI Coach settings…"}).click(); await page.locator("#cm-ai-settings").waitFor({timeout: 10000});};
-  const aiValues = () => page.evaluate(() => {const f = document.getElementById("cm-ai-settings").elements; return {suggestUnowned: f.suggestUnowned.checked, preferOwned: f.preferOwned.checked, inBracket: f.inBracket.checked, length: f.adviceLength.value, coachSees: f.coachSees.value};});
-  await aiPanel();
-  eq(await aiValues(), {suggestUnowned: false, preferOwned: true, inBracket: true, length: "short", coachSees: "hand"}, "AI Coach settings opens on its defaults: no cards not owned, own first, inside the bracket, short, the Coach sees the hand");
+  const aiValues = () => page.evaluate(() => {const on = (id) => document.getElementById(`cm-set-ai-${id}`).getAttribute("aria-checked") === "true", pick = (id) => document.querySelector(`#cm-dialog [data-set=ai-${id}][aria-pressed=true]`).dataset.value; return {suggestUnowned: on("unowned"), preferOwned: on("owned"), inBracket: on("bracket"), length: pick("length"), coachSees: pick("sees")};});
+  await openSettings(page, "ai-coach");
+  eq(await aiValues(), {suggestUnowned: false, preferOwned: true, inBracket: true, length: "short", coachSees: "hand"}, "AI Coach opens on its defaults: no cards not owned, own first, inside the bracket, short, the Coach sees the hand");
   await page.waitForFunction(() => /0\.4¢ of your 25¢/.test(document.getElementById("cm-ai-meter")?.textContent || ""), null, {timeout: 10000});
-  eq(await page.locator("#cm-ai-settings a[href='privacy.html#ai-features']").count(), 1, "with the person's spending against their cap, and the privacy page's AI section");
-  await page.locator("#cm-ai-settings [name=suggestUnowned]").check();
-  await page.locator("#cm-ai-settings [name=adviceLength]").selectOption("detailed");
-  await page.locator("#cm-ai-settings [name=coachSees]").selectOption("board");
-  await page.locator("[data-action=ai-settings-save]").click();
-  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
+  eq(await win.locator("a[href='privacy.html#ai-features']").count(), 1, "with the person's spending against their cap, and the privacy page's AI section");
+  await page.locator("#cm-set-ai-unowned").click();
+  await page.locator("#cm-set-ai-length-detailed").click();
+  await page.locator("#cm-set-ai-sees-board").click();
+  await saveSettings(page);
   eq(await page.evaluate(async () => {const r = await CrankRepository.open(); try {return (await r.getState()).preferences.aiCoach;} finally {r.close();}}),
     {suggestUnowned: true, preferOwned: true, inBracket: true, length: "detailed", coachSees: "board"}, "Save keeps them with the library's preferences, which sync with the account");
-  await aiPanel();
-  eq(await aiValues(), {suggestUnowned: true, preferOwned: true, inBracket: true, length: "detailed", coachSees: "board"}, "and the panel opens on them again");
-  await page.locator("#cm-dialog [data-action=close]").first().click();
-  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
-  for (const [section, labels] of [["Data", ["Save a backup file", "Restore from a backup file", "Export as Excel", "Email the export…", "See every change…", "Undo last change", "Clear all data"]], ["Appearance", ["Confirmations…"]]]) {
-    const inside = await page.locator(".cm-settings-card", {has: page.locator("h2", {hasText: section})}).locator("button").allTextContents();
-    for (const label of labels) ok(inside.includes(label), `Settings › ${section} has ${label}`);
+  await openSettings(page, "ai-coach");
+  eq(await aiValues(), {suggestUnowned: true, preferOwned: true, inBracket: true, length: "detailed", coachSees: "board"}, "and the tab opens on them again");
+  for (const [tab, actions] of [["library-data", ["backup", "restore", "export-excel", "share-export", "history", "undo", "app-refresh", "apply-writeups", "reset-all", "clear"]], ["about", ["menu-help", "send-feedback"]]]) {
+    await openSettings(page, tab);
+    const inside = await win.locator(`[data-tab-panel="${tab}"] [data-action]`).evaluateAll((bs) => bs.map((b) => b.dataset.action));
+    for (const action of actions) ok(inside.includes(action), `Settings › ${tab} has ${action}`);
   }
-  ok(/Signing in is not offered on this copy/.test(await page.locator("#cm-settings-account").innerText()), "without accounts, Account says so rather than offering a sign-in that cannot work");
-  eq(await page.locator(".cm-settings").getByRole("button", {name: "Delete account…"}).count(), 0, "and there is no Delete account to offer");
+  await openSettings(page, "account");
+  ok(/Signing in is not offered on this copy/.test(await win.locator("[data-tab-panel=account]").innerText()), "without accounts, Account says so rather than offering a sign-in that cannot work");
+  eq(await win.getByRole("button", {name: "Delete account…"}).count(), 0, "and there is no Delete account to offer");
+  await closeSettings(page);
   await page.goto(`${base}/index.html#cards`);
   await page.locator("[data-action=band-more]").click();
   ok(await page.getByRole("button", {name: "Publish your To Trade list"}).isVisible(), "Publish your To Trade list is in the Library's More menu");
   await page.keyboard.press("Escape");
 
-  await toSettings(page);
-  await page.getByRole('button', {name:'Clear all data', exact:true}).click();
+  await openSettings(page, "library-data");
+  await win.locator("[data-action=clear]").click();
   ok(await page.locator('#cm-dialog form.cm-destructive').count() === 1, 'Clear all data has the same danger-fill confirmation as deletion');
   ok(await page.getByLabel('Type CLEAR to confirm').count() === 1, 'clearing still requires typed confirmation');
-  await page.locator('#cm-dialog [data-action=close]').first().click();
-  await page.getByRole('button', {name:'Confirmations…', exact:true}).click();
-  eq(await page.locator('.cm-confirmation-rules dt').count(), 4, 'the confirmation classes explain the available way back without fake switches');
-  await page.locator('#cm-dialog [data-action=close]').first().click();
-  /* 3. The theme, from Settings. */
-  await toSettings(page);
-  /* A1: four swatch cards, each drawn in its own theme's colors and face. */
+  await openSettings(page, "gameplay");
+  await win.locator("#cm-set-confirmations").click();
+  eq(await win.locator(".cm-set-pane [role=switch]").count(), 2, "the two steps that may be told not to ask are switches");
+  eq(await win.locator(".cm-set-pane .cm-set-value").allTextContents(), ["Always", "Always", "Always"], "and the ones always asked say so, without fake switches");
+
   /* PLAY › OVERLAY (2026-10-12): the callouts' loudness is a slider, 60% until moved, saved with the Play preferences. */
-  const overlay = page.locator(".cm-settings [data-settings-overlay]");
-  eq([await overlay.getAttribute("type"), await overlay.inputValue(), (await page.locator(".cm-settings-slider:has([data-settings-overlay]) output").innerText()).trim()], ["range", "60", "60%"], "Play has the Overlay slider, at 60% until moved");
+  await openSettings(page, "gameplay");
+  const overlay = win.locator("[data-settings-overlay]");
+  eq([await overlay.getAttribute("type"), await overlay.inputValue(), (await win.locator(".cm-settings-slider:has([data-settings-overlay]) output").innerText()).trim()], ["range", "60", "60%"], "Gameplay has the callouts slider, at 60% until moved");
   await overlay.fill("0");
-  await page.waitForFunction(() => document.querySelector(".cm-settings [data-settings-overlay]").getAttribute("aria-valuetext") === "off");
+  await page.waitForFunction(() => document.querySelector(".cm-set-dialog [data-settings-overlay]").getAttribute("aria-valuetext") === "off");
   await page.waitForTimeout(400);
-  await page.locator(".cm-sidebar a[data-nav=decks]").click();
-  await toSettings(page);
-  eq(await page.locator(".cm-settings [data-settings-overlay]").inputValue(), "0", "moved to the left it is off, and saved: Settings opened again shows it off");
-  await page.locator(".cm-settings [data-settings-overlay]").fill("60");
+  await closeSettings(page);
+  await openSettings(page, "gameplay");
+  eq(await overlay.inputValue(), "0", "moved to the left it is off, and saved: Settings opened again shows it off");
+  await overlay.fill("60");
   await page.waitForTimeout(400);
-  eq(await page.$$eval(".cm-settings .cm-theme-card", (bs) => bs.map((b) => b.getAttribute("aria-label"))), ["Sapphire & Obsidian", "Sapphire & Obsidian, light", "Bronze & Basalt", "Bronze & Basalt, light", "Chalk & Coal", "Chalk & Coal, light"], "Settings shows all six skin/register combinations as swatch cards");
-  const swatchBg = await page.$$eval(".cm-settings .cm-theme-swatch", (ss) => ss.map((x) => getComputedStyle(x).backgroundColor));
-  eq(new Set(swatchBg).size, 6, `each swatch is drawn in its own theme's ground (${swatchBg.join(", ")})`);
-  eq(await page.$eval(".cm-settings .cm-theme-card[data-theme-choice='sapphire-obsidian'] strong", (el) => [getComputedStyle(el).fontFamily.includes("Lato"), getComputedStyle(el).textTransform]), [true, "none"], "skin names use the shared Lato component type");
-  await page.locator(".cm-settings").getByRole("button", {name: "Sapphire & Obsidian, light", exact: true}).click();
+
+  /* 3. The theme (A1): a swatch card per skin, drawn in its own colors, wearing the mode chosen beside it. */
+  await openSettings(page, "appearance");
+  const cards = () => page.$$eval("#cm-dialog .cm-theme-card", (bs) => bs.map((b) => b.getAttribute("aria-label")));
+  const grounds = () => page.$$eval("#cm-dialog .cm-theme-swatch", (ss) => ss.map((x) => getComputedStyle(x).backgroundColor));
+  eq(await cards(), ["Sapphire & Obsidian", "Bronze & Basalt", "Chalk & Coal"], "Settings shows the three skins as swatch cards");
+  const dark = await grounds();
+  await page.locator("#cm-set-mode-light").click();
   await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.theme === "light");
-  eq(await page.$$eval("[data-theme-choice][aria-pressed=true]", (bs) => bs.map((b) => b.dataset.themeChoice)), ["sapphire-obsidian-light"], "Settings marks the chosen skin/register combination");
-  eq(await page.locator('[data-theme-mode="light"]').getAttribute("aria-pressed"), "true", "the menu register agrees with Settings");
-  await page.locator(".cm-settings").getByRole("button", {name: "Sapphire & Obsidian", exact: true}).click();
+  const light = await grounds();
+  eq(new Set([...dark, ...light]).size, 6, `each swatch is drawn in its own ground, in both modes (${[...dark, ...light].join(", ")})`);
+  eq(await page.$eval("#cm-set-skin-sapphire-obsidian strong", (el) => [getComputedStyle(el).fontFamily.includes("Lato"), getComputedStyle(el).textTransform]), [true, "none"], "skin names use the shared Lato component type");
+  eq(await page.$$eval("#cm-dialog :is([data-set=skin],[data-set=mode])[aria-pressed=true]", (bs) => bs.map((b) => b.dataset.value)), ["sapphire-obsidian", "light"], "Settings marks the chosen skin and mode");
+  await page.locator("#cm-set-mode-dark").click();
   await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.theme === "dark");
 
   /* 4. Reduce motion. */
-  eq(await page.getByRole("switch", {name: "Reduce motion: Off", exact: true}).count(), 1, "the motion switch says its state in words");
+  eq(await page.getByRole("switch", {name: "Reduce motion", exact: true, checked: false}).count(), 1, "the motion switch is a named switch, and off");
   const motion = () => page.evaluate(() => ({attr: document.documentElement.dataset.motion || null, reduced: globalThis.CrankMotion.reduced(),
-    pressed: document.querySelector('[data-action="set-motion"]').getAttribute("aria-checked"), aether: document.querySelector(".v-aether")?.dataset.motion,
+    pressed: document.querySelector('#cm-set-motion').getAttribute("aria-checked"), aether: document.querySelector(".v-aether")?.dataset.motion,
     transition: document.querySelector("[data-motion-probe]") ? getComputedStyle(document.querySelector("[data-motion-probe]")).transitionDuration : "no probe after a reload"}));
   /* The probe is an element that really transitions before the switch; one that never did would read
      0s either way and prove nothing. */
@@ -132,23 +133,28 @@ try {
   const still = await motion();
   ok(still.reduced && still.pressed === "true" && still.aether === "still" && still.transition.split(",").every((d) => parseFloat(d) === 0),
     `Reduce motion stills the transitions and the rail's animation: ${JSON.stringify(still)}`);
+  await saveSettings(page);
   await page.reload();
-  await page.locator(".cm-settings").waitFor({timeout: 60000});
+  await page.locator("#cm-main h1").first().waitFor({timeout: 60000});
+  await openSettings(page, "appearance");
   await page.waitForFunction(() => document.documentElement.dataset.motion === "reduce", null, {timeout: 15000});
   ok((await motion()).pressed === "true", "it is saved: after a reload the page is still and the switch still pressed");
   await page.getByRole("switch", {name: /Reduce motion/}).click();
   await page.waitForFunction(() => !document.documentElement.dataset.motion);
   ok((await motion()).aether === "running", "and turning it off sets the rail moving again");
+  await saveSettings(page);
+  await openSettings(page, "gameplay");
   /* Play's Stop at every step of my turn: off by default, saved with the preferences, kept through a reload. */
   const steps = () => page.evaluate(async () => ({pressed: document.querySelector('[data-action="set-step-by-step"]').getAttribute("aria-checked"),
     saved: await (async () => {const r = await CrankRepository.open(); try {return ((await r.getState()).preferences.play || {}).stepByStep ?? null;} finally {r.close();}})()}));
   eq(await steps(), {pressed: "false", saved: null}, "Stop at every step of my turn is off by default");
-  ok(/never ends by itself/.test(await page.locator(".cm-settings-card", {hasText: "Stop at every step"}).innerText()), "and Play says your turn never ends by itself, either way");
+  ok(/never ends by itself/.test(await win.locator("[data-tab-panel=gameplay]").innerText()), "and Play says your turn never ends by itself, either way");
   await page.getByRole("switch", {name: /Stop at every step of my turn/}).click();
   await page.waitForFunction(() => document.querySelector('[data-action="set-step-by-step"]')?.getAttribute("aria-checked") === "true");
   eq(await steps(), {pressed: "true", saved: true}, "pressed, it is saved with the preferences (play.stepByStep), which the board tells the room");
   await page.reload();
-  await page.locator(".cm-settings").waitFor({timeout: 60000});
+  await page.locator("#cm-main h1").first().waitFor({timeout: 60000});
+  await openSettings(page, "gameplay");
   eq(await steps(), {pressed: "true", saved: true}, "and kept through a reload");
   await page.getByRole("switch", {name: /Stop at every step of my turn/}).click();
   await page.waitForFunction(() => document.querySelector('[data-action="set-step-by-step"]')?.getAttribute("aria-checked") === "false");
@@ -161,40 +167,42 @@ try {
   eq(await budgetOnDeck(), "No budget", "a deck with no budget of its own has none: it takes neither the account's nor the pod's");
   const model = () => page.evaluate(async () => { const r = await CrankRepository.open(); try { const a = CrankCollection.budgets(await r.getState()); return {budget: a.budget, planned: a.planned, left: a.left, decks: a.decks.length}; } finally { r.close(); } });
   const money = (n) => "$" + n.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  await page.goto(`${base}/index.html#settings`);
-  await page.locator(".cm-settings").waitFor();
+  await openSettings(page, "library-data");
   const atFirst = await model();
   ok(atFirst.budget === null && atFirst.planned > 0, `no account budget yet, and the decks plan ${money(atFirst.planned)}`);
-  const card5 = () => page.locator(".cm-settings-card", {has: page.locator("h2", {hasText: "Budget"})}).innerText();
-  ok((await card5()).includes(`Your decks plan ${money(atFirst.planned)} together`), "the Budget card says what the decks plan");
-  eq(await page.locator(".cm-settings-budgets tbody tr").count(), atFirst.decks, "and lists every live deck, with its budget, cost and what it counts at");
-  await page.getByLabel("Account budget ($)").fill("1000");
-  await page.getByLabel("Account budget ($)").press("Enter");
-  await page.waitForFunction(() => /Account budget \$1,000/.test(document.getElementById("cm-notice").textContent));
+  const perDeck = win.locator("#cm-set-budgets");
+  ok((await perDeck.innerText()).includes(`${money(atFirst.planned)} planned`), "Per deck says what the decks plan");
+  await perDeck.click();
+  ok((await win.locator(".cm-set-pane").innerText()).includes(`Your decks plan ${money(atFirst.planned)} together`), "and so does its pane");
+  eq(await win.locator(".cm-set-table tbody tr").count(), atFirst.decks, "which lists every live deck, with its budget, cost and what it counts at");
+  await page.keyboard.press("Escape");
+  const field = page.getByLabel("Account budget", {exact: true});
+  await field.fill("1,000");
+  await field.press("Enter");
+  await dialogGone(page);
   const after = await model();
   eq([after.budget, after.left], [1000, Math.round((1000 - atFirst.planned) * 100) / 100], "Enter saves the account budget, and the model sets it against the decks");
-  ok((await card5()).includes(`${money(Math.abs(after.left))} ${after.left < 0 ? "over" : "left"}`), "and Settings says what is left of it");
+  await openSettings(page, "library-data");
+  eq(await field.inputValue(), "$1,000", "the field says it in US dollars");
+  ok((await perDeck.innerText()).includes(`${money(Math.abs(after.left))} ${after.left < 0 ? "over" : "left"}`), "and Settings says what is left of it");
   eq(await budgetOnDeck(), "No budget", "the deck still has no budget: the account's is never inherited");
   await page.goto(`${base}/index.html#decks`);
   await page.locator(".cm-deck-grid").waitFor({timeout: 30000});
   const line = await page.locator(".cm-decks-budget").innerText();
   ok(line.includes(`of your $${(1000).toFixed(2)} account budget`) && line.includes(`$${atFirst.planned.toFixed(2)}`), `the Decks page says the same under its tiles: ${line}`);
-  await page.goto(`${base}/index.html#settings`);
-  await page.locator(".cm-settings").waitFor();
-  await page.getByLabel("Account budget ($)").fill("-5");
-  ok(!(await page.getByLabel("Account budget ($)").evaluate((i) => i.validity.valid)), "the browser itself flags a budget below one dollar");
-  await page.getByRole("button", {name: "Save budget"}).click();
-  await page.waitForFunction(() => document.getElementById("cm-notice").classList.contains("error"));
-  ok(/above zero/.test(await page.locator("#cm-notice").innerText()), "and the button refuses it too, with a reason");
-  await page.getByLabel("Account budget ($)").fill("");
-  await page.getByRole("button", {name: "Save budget"}).click();
-  await page.waitForFunction(() => /No account budget now/.test(document.getElementById("cm-notice").textContent));
+  await openSettings(page, "library-data");
+  await field.fill("-5");
+  await win.locator("[data-action=settings-save]").click();
+  ok(/above zero/.test(await win.locator(".cm-set-error").innerText()) && await field.evaluate((el) => el === document.activeElement), "a budget below zero is refused in the window, with a reason, and the field has the focus");
+  eq((await model()).budget, 1000, "and nothing was saved");
+  await field.fill("");
+  await saveSettings(page);
   eq((await model()).budget, null, "an empty box is no account budget");
 
   /* 6. About, and a phone. */
-  await page.goto(`${base}/index.html#settings`);
-  await page.locator(".cm-settings #cm-data-dates p").first().waitFor();
-  const about = await page.locator(".cm-settings-card", {has: page.locator("h2", {hasText: "About"})}).innerText();
+  await openSettings(page, "about");
+  await win.locator("#cm-data-dates p").first().waitFor();
+  const about = await win.locator("[data-tab-panel=about]").innerText();
   ok(/Card catalog/.test(about) && /Prices/.test(about) && /Library revision \d+/.test(about), `About names the card data's ages and the library's revision: ${about.replace(/\s+/g, " ").slice(0, 160)}`);
   await context.close();
 
@@ -207,20 +215,20 @@ try {
   await p.route(`${base}/index.html*`, (route) => route.fulfill({contentType: "text/html; charset=utf-8", body: html}));
   await p.route(`${base}/api/me`, (route) => route.fulfill({json: {email: "reader@example.test"}}));
   await p.route(`${base}/api/library`, (route) => route.fulfill({json: {head: null}}));
-  await p.goto(`${base}/index.html#settings`);
-  await p.waitForFunction(() => /Signed in as reader@example\.test/.test(document.getElementById("cm-settings-account")?.textContent || ""), null, {timeout: 30000});
-  eq(await p.locator("#cm-settings-account").getByRole("button").allTextContents(), ["Sync now", "Sign out"], "signed in, Settings › Account says who, with Sync now and Sign out");
+  await p.goto(`${base}/index.html#settings?tab=account`);
+  const who = p.locator("#cm-dialog .cm-set-group[aria-label='Signed in']");
+  await who.getByText("reader@example.test", {exact: true}).waitFor({timeout: 30000});
+  await who.getByRole("button", {name: "Sync now", exact: true}).waitFor();
+  eq(await who.getByRole("button").allTextContents(), ["Sync now", "Sign out"], "signed in, Settings › Account says who, with Sync now and Sign out");
 
   /* R3.3b: Delete account, in the danger zone, only when signed in. */
   let sent = null, signedOut = false;
   await p.route(`${base}/api/account`, (route) => { sent = {method: route.request().method(), body: route.request().postDataJSON(), header: route.request().headers()["x-crankmagic"]}; return route.fulfill({json: {deleted: {email: "reader@example.test", versions: 3}}}); });
   await p.route(`${base}/cdn-cgi/access/logout`, (route) => { signedOut = true; return route.fulfill({contentType: "text/html", body: "<p>signed out</p>"}); });
   /* Opened after the account is already known (the everyday path), not only while it is being checked. */
-  await p.evaluate(() => { location.hash = "#decks"; });
-  await p.locator(".cm-settings").waitFor({state: "detached"});
-  await p.evaluate(() => { location.hash = "#settings"; });
-  await p.locator(".cm-settings").waitFor();
-  const dangerZone = p.locator(".cm-settings-danger");
+  await closeSettings(p);
+  await openSettings(p, "account");
+  const dangerZone = p.locator("#cm-dialog .cm-set-group[aria-label='Danger zone']");
   ok(await dangerZone.getByRole("button", {name: "Delete account…"}).isVisible(), "signed in, the danger zone offers Delete account… when Settings is opened later too");
   await dangerZone.getByRole("button", {name: "Delete account…"}).click();
   const confirm = p.getByLabel("Type your address to confirm");
@@ -251,8 +259,8 @@ try {
   const summary = (await g.locator(".cm-band").innerText()) + " " + (await g.locator(".cm-row-menu").innerText());
   ok(/1,158/.test(summary) && /All 1,718/.test(summary.replace(/\s+/g, " ")) && !/1\.158|1\.718/.test(summary), `the Library still says 1,158 records and 1,718 copies, the US way: ${summary.replace(/\s+/g, " ").slice(0, 80)}`);
   await g.keyboard.press("Escape");
-  await g.goto(`${base}/index.html#settings`);
-  await g.locator(".cm-settings").getByRole("button", {name: "See every change…"}).click();
+  await openSettings(g, "library-data");
+  await g.locator("#cm-dialog [data-action=history]").click();
   await g.locator("#cm-history-rows article").first().waitFor();
   const stamp = (await g.locator("#cm-history-rows article .cm-muted").first().innerText()).split(" · ")[0];
   ok(/^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s?[AP]M$/.test(stamp), `History dates a change the US way, not as ISO or German: "${stamp}"`);
@@ -261,13 +269,13 @@ try {
   const phone = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, serviceWorkers: "block"});
   const small = await phone.newPage();
   if (stub) await stub(small);
-  await small.goto(`${base}/index.html#settings`);
-  await small.locator(".cm-settings-card").first().waitFor({timeout: 60000});
-  const boxes = await small.$$eval(".cm-settings-card", (cs) => cs.map((c) => c.getBoundingClientRect()).map((r) => ({x: Math.round(r.x), w: Math.round(r.width), right: Math.round(r.right)})));
-  ok(boxes.every((b) => b.x === boxes[0].x && b.right <= 390), `on a phone the sections stack in one column inside the screen: ${JSON.stringify(boxes)}`);
+  await small.goto(`${base}/index.html#settings?tab=library-data`);
+  await small.locator("#cm-dialog .cm-set-card").first().waitFor({timeout: 60000});
+  const boxes = await small.$$eval("#cm-dialog .cm-set-card", (cs) => cs.map((c) => c.getBoundingClientRect()).filter((r) => r.width).map((r) => ({x: Math.round(r.x), right: Math.round(r.right)})));
+  ok(boxes.length === 5 && boxes.every((b) => b.x === boxes[0].x && b.right <= 390), `on a phone the groups stack in one column inside the screen: ${JSON.stringify(boxes)}`);
   ok(await small.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "with no sideways scroll");
   await phone.close();
 } finally {
   await close();
 }
-console.log(`settings-r3: ${checks} checks passed — the Menu slimmed to INTAKE §4.7, Settings holds the rest in five sections, Play and AI Coach, Reduce motion (which stills the page) and Stop at every step are saved, and the account's budget is set against the decks' while no deck inherits it.`);
+console.log(`settings-r3: ${checks} checks passed — the Menu holds no setting, Settings holds them all, Reduce motion (which stills the page) and Stop at every step are saved, and the account's budget is set against the decks' while no deck inherits it.`);

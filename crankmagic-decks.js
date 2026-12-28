@@ -217,7 +217,7 @@ const count=n=>n<=10?words[n]:String(n);
 const playWords=n=>n===live.length?(live.length===1?', ready to play':', all playable'):n===0?(live.length===1?', not playable yet':', none playable yet'):`, ${count(n)} playable`;
 const summary=live.length&&stage!=='shared'?`<p class="cm-decks-summary">${e(count(live.length).replace(/^./,c=>c.toUpperCase()))} deck${live.length===1?'':'s'}<span id="cm-decks-playable">${C.play?.open()&&playSeen.count!==null&&playSeen.of===live.length?playWords(playSeen.count):''}</span>.${subs?` <b>${subs} substitute${subs===1?'':'s'}</b> still standing in.`:''}</p>`:'';
 const acct=M.budgets(C.state),cash=v=>e(C.money(Math.round(v*100)/100));
-const budgetLine=acct.decks.length&&stage!=='shared'?`<p class="cm-muted cm-decks-budget" title="Each deck counts at its budget, or at its cost when that is more. Nothing is refused for money.">${acct.budget===null?`Your decks plan <strong>${cash(acct.planned)}</strong> together. <a href="#settings">Set an account budget</a>`:`Your decks plan <strong>${cash(acct.planned)}</strong> of your <strong>${cash(acct.budget)}</strong> account budget · <strong class="${acct.over?'cm-over':''}">${cash(Math.abs(acct.left))} ${acct.over?'over':'left'}</strong> · <a href="#settings">Budget</a>`}</p>`:'';
+const budgetLine=acct.decks.length&&stage!=='shared'?`<p class="cm-muted cm-decks-budget" title="Each deck counts at its budget, or at its cost when that is more. Nothing is refused for money.">${acct.budget===null?`Your decks plan <strong>${cash(acct.planned)}</strong> together. <a href="#settings?tab=library-data">Set an account budget</a>`:`Your decks plan <strong>${cash(acct.planned)}</strong> of your <strong>${cash(acct.budget)}</strong> account budget · <strong class="${acct.over?'cm-over':''}">${cash(Math.abs(acct.left))} ${acct.over?'over':'left'}</strong> · <a href="#settings?tab=library-data">Budget</a>`}</p>`:'';
 const footLinks=anyDecks?`<div class="cm-deck-footlinks">${howLink}${lobbyHidden||C.showLobbyDecks?`<label class="cm-checkbox cm-show-lobby" title="Decks the Play lobby built for a seat. They stay out of Decks and the library until you save one."><input id="cm-show-lobby" type="checkbox" ${C.showLobbyDecks?'checked':''}>Show lobby decks${lobbyHidden&&!C.showLobbyDecks?` (${lobbyHidden})`:''}</label>`:''}</div>`:'';
 const changed=new Map();if(sort==='recent')for(const row of await C.repo.history()){const id=row.operation&&row.operation.deckId;if(id&&!changed.has(id))changed.set(id,row.at||'');}
 const leftToDo=d=>{const r=M.readiness(C.state,d);return (r.toBuy||0)+(r.ordered||0)+(r.standIns||0);};
@@ -290,7 +290,7 @@ async function overview(d){const cards=d.slots.filter(r=>r.purpose==='main').map
    when the network is down) before it could show its own progress card. */
 const wantGuide=!C.route().params.get('tab')||C.route().params.get('tab')==='overview';let offline=null;
 const leaders=wantGuide?await Promise.all(d.commanders.map(id=>C.catalog.details(C.card(id),{onFail:error=>{offline=error;}}))):d.commanders.map(id=>C.card(id)).filter(Boolean);
-  if(offline)C.notice('Could not reach Scryfall, so this page is showing the card facts already saved. Card data age is in User Functions.',true);let guide=null;if(wantGuide){try{const data=CrankAssets.expect(await C.catalog.load(CrankAssets.guides),'guides');guide=data.decks.find(g=>g.commander===leaders[0]?.name);}catch{}}if(C.route().view!=='decks'||C.route().params.get('deck')!==d.id)return;const swot=structural(d,cards);
+  if(offline)C.notice('Could not reach Scryfall, so this page is showing the card facts already saved. Card data age is in Settings, About.',true);let guide=null;if(wantGuide){try{const data=CrankAssets.expect(await C.catalog.load(CrankAssets.guides),'guides');guide=data.decks.find(g=>g.commander===leaders[0]?.name);}catch{}}if(C.route().view!=='decks'||C.route().params.get('deck')!==d.id)return;const swot=structural(d,cards);
 const ready=M.readiness(C.state,d),heroArt=art(d);
 /* WHAT THE LIST COSTS AGAINST THE DECK'S BUDGET. The Lab drafts against the budget as a target
    rather than a wall, so a list can arrive here over it. It is a badge in the hero, with both
@@ -986,7 +986,7 @@ async function refreshLegality(d){
   if(!cards.length)return true;
   const result=await C.catalog.recheck(cards);
   if(!result.reachable){
-    C.notice('Could not reach Scryfall, so this deck was checked against the card catalog as it was last refreshed. Card data age is in User Functions.',true);
+    C.notice('Could not reach Scryfall, so this deck was checked against the card catalog as it was last refreshed. Card data age is in Settings, About.',true);
     return false;
   }
   const fresh=new Map(result.checked.map(c=>[c.name.toLowerCase(),c]));
@@ -1127,7 +1127,7 @@ actions['delete-deck']=el=>{const d=M.deck(C.state,el.dataset.deck);
 /* Straight through when the reader has said so, with a toast that names what happened and
    where the confirmation went, so a silent archive is never a mystery. */
 actions.archive=el=>C.skipping('archive')
-  ?commit({type:'archive',deckId:el.dataset.deck,confirmed:true}).then(()=>C.notice('Archived. You turned this confirmation off; User Functions → Confirmations turns it back on.'))
+  ?commit({type:'archive',deckId:el.dataset.deck,confirmed:true}).then(()=>C.notice('Archived. You turned this confirmation off; Settings › Gameplay › Confirmations turns it back on.'))
   :C.review('Archive this deck',note('Keep the plan and history. Owned copies go to compatible outstanding needs in deck priority order, then the Bench. Orders and actual box locations remain recorded.',true),{type:'archive',deckId:el.dataset.deck},{remember:'archive'});actions['restore-deck']=el=>commit({type:'restoreDeck',deckId:el.dataset.deck});
 /* LOG A GAME, WITH THE FACTS THE RECORD CARD READS BACK: the date, the finish in a pod of
    how many, the bracket it was played at, the card that won it and the card that sat dead in

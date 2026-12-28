@@ -132,13 +132,33 @@ export function legendaryNames() {
   return legends;
 }
 
-/* Load the committed live library the way a reader does: Menu → Restore from a
-   backup file → the file → validate → RESTORE. The page is then the six real decks. */
+/** Open the Settings window (ROB-724) by its address, on a tab, over whatever page is there. */
+export async function openSettings(page, tab = "account") {
+  await page.evaluate((t) => {location.hash = `#settings?tab=${t}`;}, tab);
+  await page.locator(`#cm-dialog.cm-set-dialog[open] [data-tab-panel="${tab}"] .cm-set-group`).first().waitFor({timeout: 60000});
+}
+/** Close it by its corner: whatever was not saved goes back. */
+export async function closeSettings(page) {
+  await page.locator("#cm-dialog.cm-set-dialog .cm-dialog-close").click();
+  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
+}
+
+/** Choose a theme the way a reader does (ROB-724): Settings › Appearance, a skin and Dark or Light, Save. */
+export async function chooseTheme(page, choice) {
+  const light = choice.endsWith("-light"), skin = choice.replace(/-light$/, "");
+  await openSettings(page, "appearance");
+  await page.locator(`#cm-set-skin-${skin}`).click();
+  await page.locator(`#cm-set-mode-${light ? "light" : "dark"}`).click();
+  const save = page.locator("#cm-dialog [data-action=settings-save]");
+  if (await save.count()) await save.click(); else await closeSettings(page);
+  await page.waitForFunction(([s, f]) => {const app = document.getElementById("matrix-v2"); return !document.querySelector("#cm-dialog[open]") && app.dataset.palette === s && app.dataset.theme === f;}, [skin, light ? "light" : "dark"], {timeout: 10000});
+}
+
+/* Load the committed live library the way a reader does: Settings › Library & data → Restore…
+   → the file → validate → RESTORE. The page is then the six real decks. */
 export async function loadLiveState(page, base) {
-  /* The restore is in Settings, Your library's data (the account menu no longer holds it: Rob, 2026-10-28). */
-  await page.goto(`${base}/index.html#settings`);
-  await page.getByRole("heading", {name: "Settings", level: 1}).waitFor({timeout: 60000});
-  await page.getByRole("button", {name: "Restore from a backup file", exact: true}).click();
+  await page.goto(`${base}/index.html#settings?tab=library-data`);
+  await page.locator("#cm-dialog.cm-set-dialog [data-action=restore]").click({timeout: 60000});
   await page.getByLabel("CrankMagic JSON backup").setInputFiles(path.join(ROOT, "data", "live-state.json"));
   await page.getByRole("button", {name: "Validate backup", exact: true}).click();
   await page.getByLabel("Type RESTORE to replace the library").fill("RESTORE");

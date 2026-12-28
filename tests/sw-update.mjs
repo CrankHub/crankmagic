@@ -20,7 +20,7 @@ const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
 /* This Playwright build treats an async waitForFunction predicate as a truthy Promise.
    Poll an awaited browser value instead, proving the update is installed before navigation. */
-async function waitingWorker(page){const until=Date.now()+60000;while(Date.now()<until){const ready=await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.waiting?.state==='installed'&&!r.installing;});if(ready)return;await page.waitForTimeout(50);}throw Error('No installed waiting worker within 60 seconds.');}
+async function waitingWorker(page,pin){const until=Date.now()+60000;while(Date.now()<until){const ready=await page.evaluate(async pin=>{const r=await navigator.serviceWorker.getRegistration();return r?.waiting?.state==='installed'&&!r.installing&&r.waiting.scriptURL.endsWith('?v='+pin);},pin);if(ready)return;await page.waitForTimeout(50);}throw Error('No installed waiting worker within 60 seconds.');}
 
 const {browser, base, stub, close} = await openBrowser({name: "sw-update", flag: "GEOMETRY_REQUIRED"});
 try {
@@ -36,9 +36,9 @@ try {
   await page.evaluate(() => { globalThis.__before = true; });
   await page.evaluate(async () => { await navigator.serviceWorker.register("crankmagic-sw.js?v=next-release", {scope: "./"}); });
   const toast = page.locator("#cm-notice", {hasText: "A new version of CrankMagic is ready."});
-  await waitingWorker(page);
+  await waitingWorker(page,'next-release');
   ok(!await toast.isVisible(),'a newly installed version waits without interrupting the current screen');
-  await page.evaluate(()=>{location.hash='#settings';});
+  await page.evaluate(()=>{location.hash='#cards';});
   await toast.waitFor({timeout: 60000});
   ok(await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); return Boolean(reg.waiting) && globalThis.__before === true; }), "the new version installs and waits, and the page is not reloaded under you");
   await page.waitForTimeout(8000);
@@ -48,13 +48,18 @@ try {
   await Promise.all([page.waitForEvent("load", {timeout: 60000}), toast.locator("button", {hasText: "Reload"}).click()]);
   ok(await page.evaluate(() => globalThis.__before === undefined), "Reload lets the new worker take over, and the page reloads");
   ok(await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); return !reg.waiting && Boolean(reg.active); }), "and nothing is left waiting");
-  await page.locator('.cm-settings').waitFor({timeout:30000});
+  await page.locator('#cm-main h1').first().waitFor({timeout:30000});
+  /* The page that comes back registers its own pin, which is a new version again, and listens for one only then. The next
+     release is put in after that: before it, a navigation can pass while nothing is listening, and no offer is made. */
+  const own=await page.evaluate(async()=>/crankmagic-sw\.js\?v=([^'"]+)/.exec(await (await fetch('crankmagic-app.js')).text())?.[1]||null);
+  ok(own,'the page names its own worker');
+  await waitingWorker(page,own);
   await page.evaluate(async()=>{globalThis.__beforeDismiss=true;await navigator.serviceWorker.register('crankmagic-sw.js?v=another-release',{scope:'./'});});
-  await waitingWorker(page);
+  await waitingWorker(page,'another-release');
   await page.evaluate(()=>{location.hash='#decks';});await toast.waitFor();
   await toast.getByRole('button',{name:'Dismiss update notice'}).click();
   ok(!await toast.isVisible()&&await page.evaluate(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.waiting)&&globalThis.__beforeDismiss===true),'Dismiss closes the notice while the current version and open page remain');
-  await page.evaluate(()=>{location.hash='#settings';});await page.waitForTimeout(200);
+  await page.evaluate(()=>{location.hash='#cards';});await page.waitForTimeout(200);
   ok(!await toast.isVisible(),'a dismissed update stays quiet for this session');
   await context.close();
 } finally {

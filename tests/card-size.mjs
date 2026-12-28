@@ -18,12 +18,14 @@
  * Needs Playwright and Chromium; GEOMETRY_REQUIRED=1 (CI) turns a missing browser into a failure.
  */
 import assert from "node:assert/strict";
-import {openBrowser, loadLiveState} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings, closeSettings} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (c, msg) => { checks++; assert.ok(c, msg); };
 const eq = (a, b, msg) => { checks++; assert.deepEqual(a, b, msg); };
 
+/* The default card size's slider, in Settings › Appearance (ROB-724): shown at once, kept by Save. */
+const SIZE = "#cm-set-card-size";
 const {browser, base, stub, close} = await openBrowser({name: "card-size", flag: "GEOMETRY_REQUIRED"});
 /* Drag a range to a value: `input` while it moves, `change` when it is let go. */
 const drag = (page, selector, value, {release = true} = {}) => page.$eval(selector, (el, [v, release]) => {
@@ -66,14 +68,16 @@ try {
     await loadLiveState(page, base);
 
     /* 1. Settings: one slider, this device's range. */
-    await page.goto(`${base}/index.html#settings`);
-    await page.locator("#cm-settings-h-appearance").waitFor({timeout: 30000});
-    eq(await page.$$eval("[data-card-scale]", (els) => els.map((el) => [el.type, Number(el.min), Number(el.max), Number(el.value)])), [["range", 60, hi, 100]], `${tag}: Settings draws the card size as one slider, 60% to ${hi}%, at 100% to start`);
+    await openSettings(page, "appearance");
+    eq(await page.$$eval(SIZE, (els) => els.map((el) => [el.type, Number(el.min), Number(el.max), Number(el.value)])), [["range", 60, hi, 100]], `${tag}: Settings draws the card size as one slider, 60% to ${hi}%, at 100% to start`);
     await noSteps(page, `${tag} Settings`);
     const store = () => page.evaluate(() => [localStorage.getItem("cm-card-scale"), getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim()]);
-    await drag(page, "[data-card-scale]", "min");
-    eq(await store(), ["60", "0.6"], `${tag}: letting go at the smallest saves 60% on this device and scales the page`);
-    eq((await page.locator("[data-card-scale] ~ output").innerText()).trim(), "60%", "and the slider says the value");
+    await drag(page, SIZE, "min", {release: false});
+    eq(await store(), [null, "0.6"], `${tag}: dragged to the smallest, the page is scaled at once and nothing is kept yet`);
+    eq((await page.locator(`${SIZE} ~ output`).innerText()).trim(), "60%", "and the slider says the value");
+    await page.locator("[data-action=settings-save]").click();
+    await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
+    eq(await store(), ["60", "0.6"], `${tag}: Save keeps 60% on this device`);
 
     /* 2 and 5. The Table view shows the same scale; at the smallest every caption is legible. */
     await openPile(page);
@@ -104,9 +108,13 @@ try {
 
     /* 5. The Table's own size over the default: Settings still reads 60% and draws at it; the Table keeps its own; Use
        default gives the default back and forgets the Table's own. */
-    await page.goto(`${base}/index.html#settings`);
-    await page.locator("[data-card-scale]").waitFor({timeout: 30000});
-    eq(await page.evaluate(() => [document.querySelector("[data-card-scale]").value, getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim()]), ["60", "0.6"], `${tag}: Settings still shows the default, 60%, and draws at it`);
+    await openSettings(page, "appearance");
+    await drag(page, SIZE, "max", {release: false});
+    eq(await page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim(), document.querySelector(".cm-tt-grid .cm-tt-card")?.offsetWidth ?? null]), [String(hi / 100), Math.round(125 * hi / 100)], `${tag}: Settings over the Table moves the default, not the Table's own size`);
+    await closeSettings(page);
+    await page.goto(`${base}/index.html#decks`);
+    await openSettings(page, "appearance");
+    eq(await page.evaluate((size) => [document.querySelector(size).value, getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim()], SIZE), ["60", "0.6"], `${tag}: Settings still shows the default, 60%, and draws at it`);
     await openPile(page);
     eq(await page.evaluate(() => [document.querySelector(".cm-tt-drawer-head [data-card-scale]").value, document.querySelector(".cm-tt-grid .cm-tt-card").offsetWidth]), [String(hi), Math.round(125 * hi / 100)], `${tag}: back on the Table, its own ${hi}% holds over the default`);
     await page.locator(".cm-tt-drawer-head [data-card-scale-reset]").click();
@@ -130,10 +138,10 @@ try {
 
     /* 3. The two close looks at a card, at the largest: the inspector's picture, and on a desktop the hover preview. They
        have no slider of their own, so they follow the default: set it to the largest in Settings. */
-    await page.goto(`${base}/index.html#settings`);
-    await page.locator("[data-card-scale]").waitFor({timeout: 30000});
-    await drag(page, "[data-card-scale]", "max");
-    await page.waitForTimeout(300);
+    await openSettings(page, "appearance");
+    await drag(page, SIZE, "max", {release: false});
+    await page.locator("[data-action=settings-save]").click();
+    await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
     await page.goto(`${base}/index.html#decks?deck=${encodeURIComponent("deck:live:D4")}&tab=hundred`);
     await page.locator(".cm-deck-cards li .cm-card-name").first().click();
     await page.locator("#cm-dialog .cm-inspector-art>img").waitFor({timeout: 30000});
@@ -157,13 +165,15 @@ try {
     if (stub) await stub(page);
     await loadLiveState(page, base);
     await page.evaluate(() => localStorage.setItem("cm-card-scale", "160"));
-    await page.goto(`${base}/index.html#settings`);
-    await page.locator("[data-card-scale]").waitFor({timeout: 30000});
-    eq(await page.evaluate(() => [document.querySelector("[data-card-scale]").value, getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim()]), ["130", "1.3"], "a desktop's 160% reads as 130% on a phone, the most that fits it, in the slider and in the cards");
+    await page.reload();
+    await page.locator("#cm-main h1").first().waitFor({timeout: 60000});
+    await openSettings(page, "appearance");
+    eq(await page.evaluate((size) => [document.querySelector(size).value, getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim()], SIZE), ["130", "1.3"], "a desktop's 160% reads as 130% on a phone, the most that fits it, in the slider and in the cards");
     await page.evaluate(() => { localStorage.removeItem("cm-card-scale"); localStorage.setItem("cm-tabletop-size", "L"); });
     await page.reload();
-    await page.locator("[data-card-scale]").waitFor({timeout: 30000});
-    eq(await page.$eval("[data-card-scale]", (el) => el.value), "130", "the Table view's old L carries over to the nearest point on this phone's scale");
+    await page.locator("#cm-main h1").first().waitFor({timeout: 60000});
+    await openSettings(page, "appearance");
+    eq(await page.$eval(SIZE, (el) => el.value), "130", "the Table view's old L carries over to the nearest point on this phone's scale");
     await context.close();
   }
 } finally {

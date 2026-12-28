@@ -147,35 +147,22 @@
     } finally {running = false; draw();}
   };
 
-  /* The shared r4 menu keeps identity in You, sync in This device and Sign out alone at the foot.
-     Account redraws update those slots without replacing settings, verified Invite/Admin or data controls. */
+  /* The account menu's head says who you are, with the way in for a person signed out; Sign out is alone at its foot. The
+     rest of the account -- Sync now, the profile, deleting it -- is Settings › Account (ROB-724), which reads C.accountState. */
   function draw() {
-    const menu = C.$("#cm-user-menu");
-    if (!menu) return;
-    /* The menu holds You, Skin, Help and Sign out (Rob, 2026-10-28); Sync now lives in Settings, Account. */
-    const box = C.$("#cm-account"), deviceBox = C.$("#cm-account-device");
-    if (!box) return;
-    box.innerHTML = who.email
-      ? `<p class="cm-account-who">Signed in as ${e(who.email)}</p>${status ? `<p class="cm-account-status">${e(status)}</p>` : ""}`
-      : `<p class="cm-account-who">Signed out · saved on this device</p><button type="button" data-action="account-sign-in">Sign In (Save to Cloud)</button>`;
-    if (deviceBox) deviceBox.innerHTML = who.email ? `<button type="button" data-action="account-sync"${running?' disabled':''}>${running?'Syncing…':'Sync now'}</button>` : '';
-    const out = C.$("#cm-account-out");
-    if(out){out.hidden=!who.email;out.innerHTML=who.email?`<button type="button" class="cm-danger" data-action="account-sign-out">Sign out</button>`:'';}
     chip();
-    settings();
-    danger();
-  }
-  /* Settings › Account (r3, 70-settings) says the same in full, with Sign out beside it. */
-  function settings() {
-    const box = C.$("#cm-settings-account");
+    C.redrawSettings?.("account");
+    const box = C.$("#cm-account"), out = C.$("#cm-account-out");
     if (!box) return;
-    if (!who.checked) {box.innerHTML = `<p class="cm-muted">Checking whether you are signed in…</p>`; return;}
+    const me = C.profileState?.(), sync = running ? "syncing…" : trouble || (syncedAt ? `synced ${S.ago(syncedAt)}` : "not synced yet");
     box.innerHTML = who.email
-      ? `<p class="cm-account-who">Signed in as ${e(who.email)}</p>${status ? `<p class="cm-account-status cm-muted">${e(status)}</p>` : ""}`
-        + `<div class="cm-settings-row">${button("Sync now", "account-sync")}${button("Sign out", "account-sign-out")}</div>`
-      : `<p>Signed out. Sign in and the library saves itself to the cloud and follows you to any device you sign in on.</p><div class="cm-settings-row">${button("Sign in", "account-sign-in", {}, true)}</div>`;
+      ? `<span class="cm-set-avatar" aria-hidden="true">${e(String((me && me.name) || who.email).charAt(0).toUpperCase())}</span><div><p class="cm-account-who"><span class="cm-sr-only">Signed in as </span>${e((me && me.name) || who.email)}</p><p class="cm-account-status">${me && me.name ? `${e(who.email)} · ` : ""}${e(sync)}</p></div>`
+      : `<div><p class="cm-account-who">Signed out · saved on this device</p><button type="button" data-action="account-sign-in">Sign In (Save to Cloud)</button></div>`;
+    if (out) {out.hidden = !who.email; out.innerHTML = who.email ? `<button type="button" class="cm-danger" data-action="account-sign-out"><span class="cm-btn-icon" aria-hidden="true">⎋</span>Sign out</button>` : "";}
   }
-  C.drawAccount = () => {settings(); danger();};
+  /** What Settings › Account shows: whether anyone is signed in, and how the cloud copy stands. */
+  C.accountState = () => ({checked: who.checked, email: who.email, status: status || "Not synced yet", running});
+  C.drawAccount = draw;
   /** Whether someone is signed in (false until the Worker has said). The landing page reads it for its header. */
   C.signedIn = () => !!who.email;
   /** Who is signed in, or null: the landing page's chip shows it, as the rail's does. */
@@ -185,10 +172,6 @@
      Worker checks it again, and everything the cloud holds for them goes in one step. This device's library
      is theirs and stays; the sign-in is Access's, removed by Rob on request, which the dialog says. Syncing
      stops before the request, and the page signs out after it, so nothing uploads the library straight back. */
-  function danger() {
-    const box = C.$("#cm-settings-delete");
-    if (box) box.innerHTML = who.email ? button("Delete account…", "account-delete", {}, false, {cls: "cm-danger"}) : "";
-  }
   actions["account-delete"] = () => {
     const email = who.email;
     if (!email) throw Error("Sign in first: there is no cloud account on this device to delete.");

@@ -23,7 +23,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, loadLiveState, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings, closeSettings, chooseTheme, ROOT} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
@@ -33,7 +33,7 @@ const {browser, base, stub, close} = await openBrowser({name: "shell-r3", flag: 
 const menuButton = (page) => page.getByRole("button", {name: "Menu", exact: true});
 const openMenu = async (page) => { await menuButton(page).click(); await page.locator("#cm-user-menu:popover-open").waitFor(); };
 const theme = (page) => page.evaluate(() => document.getElementById("matrix-v2").dataset.theme);
-const pressed = (page) => page.$$eval("[data-theme-skin]", (bs) => bs.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.themeSkin));
+const pressed = (page) => page.$$eval("#cm-dialog [data-set=skin]", (bs) => bs.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.value));
 const toast = (page) => page.evaluate(() => {
   const el = document.getElementById("cm-notice");
   return {shown: !el.hidden, text: el.querySelector(".cm-toast-text")?.textContent || "", action: el.querySelector(".cm-toast-action")?.textContent || null, error: el.classList.contains("error")};
@@ -55,53 +55,58 @@ try {
   await page.addInitScript(() => (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cmCommit = (c) => C.commit(c);}));
   await loadLiveState(page, base);
 
-  /* 1, without an account: the chip reads Menu and says what the Menu holds. */
+  /* 1, without an account: the chip reads Menu and says where the library is saved. */
   eq(await page.$eval("#cm-user-functions", (b) => [b.querySelector(".cm-chip-name").textContent, b.querySelector(".cm-chip-status").textContent]),
-    ["Menu", "Settings & backup"], "with no account, the chip reads Menu and what the Menu holds");
+    ["Menu", "On this device"], "with no account, the chip reads Menu and where the library is saved");
   const fitsOut = await page.$eval("#cm-user-functions .cm-chip-status", (el) => [el.scrollWidth, el.clientWidth]);
   ok(fitsOut[0] <= fitsOut[1], `and that line fits the rail without being cut off (${fitsOut.join(" in ")}px)`);
 
   /* 2. Three skins; a register is independent of the skin. */
   const palette = (page) => page.evaluate(() => [document.getElementById("matrix-v2").dataset.palette, document.getElementById("matrix-v2").dataset.theme, document.documentElement.dataset.palette]);
   const bg = (page) => page.evaluate(() => getComputedStyle(document.getElementById("matrix-v2")).backgroundColor);
-  await openMenu(page);
-  eq(await page.$$eval("[data-theme-skin]", (bs) => bs.map((b) => b.textContent)), ["Sapphire & Obsidian", "Bronze & Basalt", "Chalk & Coal"], "the Menu offers the three r4 skins");
+  await openSettings(page, "appearance");
+  eq(await page.$$eval("#cm-dialog [data-set=skin]", (bs) => bs.map((b) => b.getAttribute("aria-label"))), ["Sapphire & Obsidian", "Bronze & Basalt", "Chalk & Coal"], "Settings offers the three r4 skins");
   eq([await pressed(page), await palette(page)], [["sapphire-obsidian"], ["sapphire-obsidian", "dark", "sapphire-obsidian"]], "Sapphire & Obsidian is the default on the app and root");
   const darkBg = await bg(page);
-  await page.locator('[data-theme-mode="light"]').click();
+  await page.locator("#cm-set-mode-light").click();
   await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.theme === "light");
   eq([await pressed(page), await palette(page)], [["sapphire-obsidian"], ["sapphire-obsidian", "light", "sapphire-obsidian"]], "Light keeps the selected skin");
   ok(await bg(page) !== darkBg, "and the page is recolored without a reload");
 
   /* 3. Appearance preferences are ordinary receipts, per the r4 bounded Undo exclusion.
-     The native controls still restore the prior appearance, without a false persistent Undo. */
+     The same controls still restore the prior appearance, without a false persistent Undo. */
+  await page.locator("[data-action=settings-save]").click();
+  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
   const saved = await toast(page);
-  ok(saved.shown && /Light appearance/.test(saved.text) && saved.action === null && !saved.error, `appearance save is an ordinary success without Undo: ${JSON.stringify(saved)}`);
+  ok(saved.shown && saved.text === "Settings saved." && saved.action === null && !saved.error, `appearance save is an ordinary success without Undo: ${JSON.stringify(saved)}`);
   await page.evaluate(() => { window.__notices = []; new MutationObserver(() => { const t = document.querySelector("#cm-notice .cm-toast-text")?.textContent; if (t) window.__notices.push(t); }).observe(document.getElementById("cm-notice"), {childList: true, subtree: true, characterData: true}); });
-  await openMenu(page);
-  await page.locator('[data-theme-mode="dark"]').click();
-  await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.theme === "dark");
+  await chooseTheme(page, "sapphire-obsidian");
   await page.waitForTimeout(600);
   const during = await page.evaluate(() => window.__notices);
   ok(!during.some((t) => /another tab/.test(t)), `a local appearance change stays local: ${JSON.stringify(during)}`);
   const undone = await toast(page);
-  ok(/Dark appearance/.test(undone.text) && undone.action === null, "the native Dark control restores the earlier appearance without a persistent Undo");
+  ok(undone.text === "Settings saved." && undone.action === null, "Dark, in Settings, restores the earlier appearance without a persistent Undo");
 
-  await openMenu(page);
-  await page.getByRole("button", {name: "Chalk & Coal", exact: true}).click();
-  await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.palette === "chalk-coal");
+  await chooseTheme(page, "chalk-coal");
   await page.reload();
   await page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 60000});
+  await openSettings(page, "appearance");
   eq([await pressed(page), await palette(page)], [["chalk-coal"], ["chalk-coal", "dark", "chalk-coal"]], "the skin is saved across reload");
+  await closeSettings(page);
   for (const [old, want] of [["dark", ["sapphire-obsidian", "dark"]], ["light", ["sapphire-obsidian", "light"]], ["system", ["sapphire-obsidian", "dark"]], ["moss-iron", ["sapphire-obsidian", "dark"]], ["brass-slate", ["bronze-basalt", "dark"]], ["felt-cream", ["sapphire-obsidian", "light"]], ["steel-cobalt", ["sapphire-obsidian", "dark"]]]) {
     await page.evaluate(async (v) => { await globalThis.__cmCommit({type: "preferences", values: {theme: v, themeMode: null}}); }, old);
     await page.waitForFunction((w) => document.getElementById("matrix-v2").dataset.palette === w[0] && document.getElementById("matrix-v2").dataset.theme === w[1], want, {timeout: 5000});
     checks += 1;
   }
-  await page.evaluate(() => document.querySelector('[data-theme-mode="system"]').click());
+  await openSettings(page, "appearance");
+  await page.locator("#cm-set-mode-system").click();
+  await page.locator("[data-action=settings-save]").click();
+  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
   await page.emulateMedia({colorScheme: "light"});
   await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.theme === "light");
-  eq(await page.locator('[data-theme-mode="system"]').getAttribute("aria-pressed"), "true", "System stays selected when the device changes to light");
+  await openSettings(page, "appearance");
+  eq(await page.locator("#cm-set-mode-system").getAttribute("aria-pressed"), "true", "System stays selected when the device changes to light");
+  await closeSettings(page);
   await page.emulateMedia({colorScheme: "dark"});
   await page.waitForFunction(() => document.getElementById("matrix-v2").dataset.theme === "dark");
   ok(true, "System follows a device change back to dark without navigation");
@@ -220,8 +225,8 @@ try {
       const fits = await p.$eval("#cm-user-functions .cm-chip-status", (el) => [el.scrollWidth, el.clientWidth]);
       ok(fits[0] <= fits[1], `and the sync line fits the rail without being cut off (${fits.join(" in ")}px)`);
       await openMenu(p);
-      ok(/Signed in as reader@example\.test/.test(await p.locator("#cm-account").innerText()), "the Menu's Account section says who is signed in");
-      eq(await p.$eval("#cm-user-menu", (m) => { const last = [...m.querySelectorAll("button,a")].pop(); return [last.textContent, last.classList.contains("cm-danger")]; }),
+      ok(/Signed in as reader@example\.test/.test((await p.locator("#cm-account").innerText()).replace(/\s+/g, " ")), "the Menu's Account section says who is signed in");
+      eq(await p.$eval("#cm-user-menu", (m) => { const last = [...m.querySelectorAll("button,a")].pop(); return [last.textContent.replace(/^[^\p{L}]+/u, ""), last.classList.contains("cm-danger")]; }),
         ["Sign out", true], "Sign out is the Menu's last entry, in red");
     } else {
       await p.waitForFunction(() => document.querySelector("#cm-user-functions").classList.contains("is-trouble"), null, {timeout: 15000});

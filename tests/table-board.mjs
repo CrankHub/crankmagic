@@ -1621,6 +1621,9 @@ try {
   await chooseView(maya.page,"full"); await fullTools(maya.page);
   await fullCoach(maya.page);
   await maya.page.locator("#cm-board-coach:not([hidden])").waitFor();
+  /* The Coach is drawn at the foot of its drawer and the app then scrolls it into view (focusRequestedCoach), a frame or more later: wait for that to
+     have happened, then look once. A Coach that never arrives, or that something covers, still fails the check below. */
+  await maya.page.waitForFunction(() => {const r = document.getElementById("cm-board-coach").getBoundingClientRect(); return r.top >= 0 && r.top + 60 < innerHeight;}, null, {timeout: 5000}).catch(() => {});
   const onTop = await maya.page.evaluate(() => {const r = document.getElementById("cm-board-coach").getBoundingClientRect(); const el = document.elementFromPoint(r.left + 20, r.top + 60); return !!el && !!el.closest("#cm-board-coach");});
   ok(onTop, "in Full screen, the Coach's glyph in the rail opens it, above the game");
   await maya.page.keyboard.press("Escape");

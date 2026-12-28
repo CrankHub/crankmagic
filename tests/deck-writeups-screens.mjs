@@ -13,7 +13,7 @@
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {openBrowser, loadLiveState} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
@@ -33,8 +33,8 @@ try {
 
   /* 1. The preview, then Apply, then Undo, then Apply again. */
   const openApply = async () => {
-    await page.goto(`${base}/index.html#settings`);
-    await page.getByRole("button", {name: "Apply deck write-ups…", exact: true}).click();
+    await openSettings(page, "library-data");
+    await page.locator("#cm-dialog [data-action=apply-writeups]").click();
     await page.locator("#cm-writeups-preview").waitFor({timeout: 30000});
   };
   await openApply();

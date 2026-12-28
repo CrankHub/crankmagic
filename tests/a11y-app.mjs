@@ -10,7 +10,7 @@
  * canvas so color-mix resolves to the pixel it paints), at 4.5:1. The page's own primary buttons are read too.
  */
 import assert from "node:assert/strict";
-import {openBrowser, loadLiveState} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings, closeSettings, chooseTheme} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const failures = [];
@@ -36,11 +36,8 @@ try {
   const page = await context.newPage();
   if (stub) await stub(page);
   await loadLiveState(page, base);
-  await page.goto(`${base}/index.html#settings`);
-  await page.locator("[data-action=set-theme]").first().waitFor({timeout: 30000});
   for (const theme of THEMES) {
-    await page.evaluate((t) => document.querySelector(`[data-action=set-theme][data-theme-choice="${t}"]`).click(), theme);
-    await page.waitForFunction((t) => document.querySelector(`[data-action=set-theme][data-theme-choice="${t}"]`)?.getAttribute("aria-pressed") === "true", theme, {timeout: 10000});
+    await chooseTheme(page, theme);
     const read = await page.evaluate(({probes}) => {
       const one = document.createElement("canvas"); one.width = one.height = 1;
       const cx = one.getContext("2d", {willReadFrequently: true});
@@ -65,10 +62,12 @@ try {
       ok(ratio >= 4.5 && !/rgba\([^)]*,\s*0\)|transparent/.test(r.alpha), `${theme}: ${r.label} reads ${ratio.toFixed(2)}:1 (ink ${r.ink}, ground ${r.ground}), short of 4.5:1`);
     }
     ok(read.length === PROBES.length + 1, `${theme}: every rule that sets words on the accent was read, and the skip link (${read.length} of ${PROBES.length + 1})`);
+    /* The Settings window's own: a field, a button, a switch and a segmented choice, as drawn (ROB-724). */
+    await openSettings(page, "library-data");
     const edges = await page.evaluate(() => {
       const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d',{willReadFrequently:true});
       const rgb=value=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};
-      return ['.cm-settings-cap input[name=budget]','[data-action=backup]','[data-action=confirm-skips]'].map(selector=>{
+      return ['input#cm-set-budget','.cm-set-dialog [data-action=backup]','.cm-set-dialog [data-action=undo]'].map(selector=>{
         const el=document.querySelector(selector),st=getComputedStyle(el);let parent=el.parentElement;
         while(parent&&getComputedStyle(parent).backgroundColor==='rgba(0, 0, 0, 0)')parent=parent.parentElement;
         return {selector,edge:rgb(st.borderTopColor),fill:rgb(st.backgroundColor),panel:rgb(getComputedStyle(parent).backgroundColor),width:parseFloat(st.borderTopWidth),height:el.getBoundingClientRect().height};
@@ -78,6 +77,7 @@ try {
       ok(field.width>=1&&contrast(field.edge,field.fill)>=3&&contrast(field.edge,field.panel)>=3,`${theme}: rendered ${field.selector} border distinguishes both its fill and surrounding panel at3:1`);
       ok(field.height>=(field.selector.includes('input')?42:40),`${theme}: rendered ${field.selector} meets its field/control height`);
     }
+    await closeSettings(page);
     /* The page's own: the Decks page's primary buttons, as drawn. */
     await page.evaluate(() => {location.hash = "#decks";});
     await page.locator("#matrix-v2 .v-button.primary").first().waitFor({timeout: 20000});
@@ -92,8 +92,6 @@ try {
       const ratio = contrast(d.ink, d.ground);
       ok(ratio >= 4.5, `${theme}: the Decks page's "${d.text}" reads ${ratio.toFixed(2)}:1, short of 4.5:1`);
     }
-    await page.evaluate(() => {location.hash = "#settings";});
-    await page.locator("[data-action=set-theme]").first().waitFor({timeout: 20000});
   }
   await context.close();
 } finally {

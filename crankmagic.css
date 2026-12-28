@@ -3049,25 +3049,13 @@ button.cm-building { pointer-events: none; }
 #cm-dialog .cm-gloss-row{display:contents}
 #cm-dialog .cm-gloss-term{justify-self:start;padding:2px 9px;border-radius:var(--radius-pill);font-size:12.5px;font-weight:700;background:color-mix(in oklab,var(--tone,var(--v-muted)) 18%,transparent);color:var(--v-ink)}
 @media(max-width:560px){#cm-dialog .cm-glossary{grid-template-columns:1fr;gap:4px}#cm-dialog .cm-gloss-row>span:last-child{margin-bottom:8px}}
-/* SETTINGS (r3, 70-settings): five cards in two columns, one on a phone. Appearance's choices are
-   pressable chips whose pressed state is aria-pressed; the danger zone sits apart, at the foot of Data. */
-#matrix-v2 .cm-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+/* The shared cards' box, and the Play settings' rows until they move into Settings' own (ROB-724, phase 3). */
 #matrix-v2 .cm-settings-card{border:1px solid var(--v-line);border-radius:var(--v-radius-card);background:var(--v-panel);padding:18px 20px;min-width:0}
 #matrix-v2 .cm-settings-card h2{margin:0 0 12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--v-muted)}
 #matrix-v2 .cm-settings-card p{margin:0 0 10px}
 #matrix-v2 .cm-settings-label{margin:14px 0 8px!important;font-size:12px;font-weight:700;color:var(--v-muted)}
 #matrix-v2 .cm-settings-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-#matrix-v2 .cm-settings-stack{display:grid;gap:8px;margin-bottom:10px}
-#matrix-v2 .cm-settings-stack .v-button{width:100%;justify-content:center}
-#matrix-v2 .cm-chip-toggle[aria-pressed=true]{background:var(--v-ink);color:var(--v-bg);border-color:var(--v-ink)}
-#matrix-v2 .cm-settings-cap{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:10px}
-#matrix-v2 .cm-settings-cap label{display:grid;gap:6px;font-size:13px;font-weight:600}
-#matrix-v2 .cm-settings-cap input{width:9em}
-#matrix-v2 .cm-settings-danger{margin-top:16px;padding-top:12px;border-top:1px solid color-mix(in oklab,var(--st-remove) 45%,var(--v-line))}
-#matrix-v2 .cm-settings-danger .v-button{width:100%;justify-content:center}
-#matrix-v2 .cm-settings-links{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
-#matrix-v2 .cm-settings .cm-data-dates p{display:flex;justify-content:space-between;gap:12px;margin:0 0 4px;font-size:13px}
-@media(max-width:760px){#matrix-v2 .cm-settings{grid-template-columns:1fr}}
+#matrix-v2 .cm-chip-toggle:is([aria-pressed=true],[aria-checked=true]){background:var(--v-ink);color:var(--v-bg);border-color:var(--v-ink)}
 /* REDUCE MOTION, the reader's own switch (Settings › Appearance). crankmagic-app.js writes it on <html>;
    the scripts that animate ask CrankMotion. This stills every transition and animation at once. */
 html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=reduce] *::after{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}
@@ -4216,9 +4204,8 @@ button.cm-vitals{cursor:pointer}
 .cm-profile-summary{display:flex;gap:12px;align-items:center;margin-bottom:14px;overflow-wrap:anywhere}
 .cm-profile-summary img,.cm-profile-placeholder{width:60px;height:60px;border-radius:50%;object-fit:cover;flex:none}
 .cm-profile-placeholder{display:grid;place-items:center;background:var(--v-raised);font-size:24px}
-#matrix-v2 .cm-settings{display:block;columns:2;column-gap:16px}
 #matrix-v2 .cm-settings-card{break-inside:avoid;display:block;margin-bottom:16px;padding:16px}
-@media(max-width:760px){#matrix-v2 .cm-settings{columns:1}.cm-share-grant{grid-template-columns:minmax(0,1fr) 110px 28px}}
+@media(max-width:760px){.cm-share-grant{grid-template-columns:minmax(0,1fr) 110px 28px}}
 
 .cm-share-grant [data-remove-person]{border:0;border-radius:6px;background:transparent;color:inherit;font-size:20px;min-height:36px;cursor:pointer}
 @media(max-width:480px){.cm-share-grant{grid-template-columns:minmax(0,1fr) 135px 28px}.cm-share-grant select{font-size:12px}}
@@ -4248,12 +4235,7 @@ button.cm-vitals{cursor:pointer}
 .cm-status-note{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* BUDGETS (Rob, 2026-10-18; docs/budgets.md): Settings' Budget card and the line under the Decks tiles. Over reads in
    the remove color, as the Shop's pool does; nothing else changes, because a budget only informs. */
-#matrix-v2 .cm-settings-budget-sum{margin:0 0 8px}
-#matrix-v2 .cm-settings-budgets{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin:0 0 10px;table-layout:fixed}
-#matrix-v2 .cm-settings-budgets th,#matrix-v2 .cm-settings-budgets td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--v-line,rgba(127,127,127,.2));white-space:nowrap}
-#matrix-v2 .cm-settings-budgets th:first-child{text-align:left;width:42%;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-#matrix-v2 .cm-settings-budgets thead th{font-weight:600;color:var(--v-muted,inherit)}
-#matrix-v2 .cm-settings-budgets tr.cm-over td:nth-child(3),#matrix-v2 .cm-settings-budget-sum .cm-over,#matrix-v2 .cm-decks-budget .cm-over{color:var(--st-remove)}
+#matrix-v2 .cm-decks-budget .cm-over{color:var(--st-remove)}
 #matrix-v2 .cm-decks-budget{margin:14px 0 0}
 /* THE NEW DECK FLOW'S FRAME (the Decks requirements' DLG-1 to DLG-3, 2026-10-23): about 720px at most on a desktop, a nav
    on the left and the canvas on the right, one primary button bottom right; on a phone, full screen with the nav as a row
@@ -4373,7 +4355,6 @@ button.cm-vitals{cursor:pointer}
 #matrix-v2 [data-share-link]{width:100%;min-width:0}
 
 #matrix-v2 [role=switch][aria-checked=true]{background:var(--color-ink);color:var(--color-bg);border-color:var(--color-ink)}
-#matrix-v2 .cm-settings-budget-decks>summary{cursor:pointer;min-height:40px;padding:10px 0;font-size:var(--text-body-size);font-weight:700}
 
 #matrix-v2 .cm-table-new-deck{height:64px;min-height:64px;overflow:auto;margin-bottom:8px}
 #matrix-v2 .cm-table-field-error{display:block;min-height:20px;font-size:var(--text-small);color:var(--color-required)}
@@ -4383,9 +4364,6 @@ button.cm-vitals{cursor:pointer}
 #matrix-v2 .cm-table-new [aria-invalid=true]{border-color:var(--color-required)}
 #matrix-v2 .cm-table-field-error:not(:empty):before{content:'⚠ ';font-family:var(--font-body)}
 #matrix-v2 .cm-cloud-table>.cm-countdown-cancel{position:absolute;left:50%;top:calc(50% + 60px);transform:translateX(-50%);z-index:42;min-height:var(--control-height)}
-#matrix-v2 .cm-confirmation-rules{display:grid;gap:8px;margin:16px 0}
-#matrix-v2 .cm-confirmation-rules dt{font-weight:700}
-#matrix-v2 .cm-confirmation-rules dd{margin:0 0 8px;color:var(--color-muted)}
 
 #matrix-v2 .cm-share-options [role=tab][aria-selected=true]{border-color:var(--color-ink);color:var(--color-ink);background:transparent}
 
@@ -4417,9 +4395,6 @@ button.cm-vitals{cursor:pointer}
 #cm-user-menu .cm-menu-group button,#cm-user-menu .cm-menu-group a{min-height:40px;padding:8px 10px;font:400 13px/1.4 var(--font-body);border:0;border-radius:8px;color:var(--color-ink);background:transparent;box-shadow:none;text-transform:none;white-space:normal;overflow-wrap:anywhere}
 #cm-user-menu .cm-menu-group button:hover,#cm-user-menu .cm-menu-group a:hover{background:var(--color-panel)}
 #cm-user-menu .cm-menu-group button:focus-visible,#cm-user-menu .cm-menu-group a:focus-visible{outline:2px solid var(--color-aether);outline-offset:-2px}
-#cm-user-menu .cm-theme-choices button[aria-pressed=true],#cm-user-menu .cm-theme-modes button[aria-pressed=true]{background:var(--color-ink);color:var(--color-bg);font-weight:700}
-#cm-user-menu .cm-theme-modes{display:flex;padding:4px 8px;gap:4px}
-#cm-user-menu .cm-theme-modes button{min-width:0;padding:6px;min-height:32px;text-align:center}
 #cm-user-menu .cm-menu-group-danger .cm-menu-label{color:var(--color-required)}
 /* Override the historical global danger ink mix for this r4 surface only. */
 #cm-user-menu .cm-menu-group .cm-danger{color:var(--color-required)!important}
@@ -4439,6 +4414,7 @@ button.cm-vitals{cursor:pointer}
 #matrix-v2 #cm-dialog .cm-tabbed-nav [role=tab]:hover{background:var(--v-soft);color:var(--v-ink)}
 #matrix-v2 #cm-dialog .cm-tabbed-nav [role=tab][aria-selected=true]{background:var(--color-ink);color:var(--color-bg);box-shadow:none}
 #matrix-v2 #cm-dialog .cm-tabbed-nav [role=tab]:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+#cm-dialog .cm-tabbed-icon svg{display:block;margin:auto}
 #cm-dialog .cm-tabbed-icon{width:20px;text-align:center;font-size:16px;line-height:1}
 #cm-dialog .cm-tabbed-panels{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
 #cm-dialog .cm-tabbed-panel{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -4542,3 +4518,118 @@ button.cm-vitals{cursor:pointer}
 }
 /* With cards ticked the band stays at the top of the window: sixty rows are taller than a screen, and the action row is what a tick is for. */
 .cm-band.has-ticks{position:sticky;top:var(--band-top,0);z-index:8;background:var(--color-bg);padding-bottom:6px;box-shadow:0 1px 0 var(--v-line)}
+
+/* THE SETTINGS WINDOW (ROB-724; crankmagic-settings-window.js; docs/design/2026-12-27-unified-settings/). The app's tabbed
+   window, with rows: a name and one line of help at the left, the control at the right, hairlines between, in one quiet
+   card per group. The same window in the workshop and at the table. */
+#matrix-v2 dialog#cm-dialog.cm-set-dialog[open]{width:min(960px,calc(100vw - 24px));height:min(680px,calc(100dvh - 32px))}
+#cm-dialog.cm-set-dialog .cm-tabbed{flex:1 1 auto}
+#cm-dialog.cm-set-dialog .cm-tabbed-panel{gap:18px;padding:2px 6px 12px 2px}
+#cm-dialog .cm-set-dot{flex:none;margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--v-accent)}
+#matrix-v2 #cm-dialog .cm-tabbed-nav [aria-selected=true] .cm-set-dot{background:var(--color-bg)}
+.cm-set-group{display:flex;flex-direction:column;gap:8px;min-width:0}
+#matrix-v2 .cm-set-group>h3{margin:0;font:700 12px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--v-muted)}
+.cm-set-card{border:1px solid var(--v-line);border-radius:12px;background:var(--v-panel);overflow:hidden}
+#matrix-v2 .cm-set-row{display:flex;align-items:center;gap:16px;width:100%;min-height:52px;padding:10px 14px;border:0;border-top:1px solid var(--v-line);border-radius:0;box-sizing:border-box;background:none;color:var(--v-ink);text-align:left;font:inherit}
+#matrix-v2 .cm-set-card>.cm-set-row:first-child{border-top:0}
+#matrix-v2 .cm-set-nav{cursor:pointer}
+#matrix-v2 .cm-set-nav:hover{background:var(--v-raised)}
+#matrix-v2 .cm-set-nav:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+.cm-set-text{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+#matrix-v2 .cm-set-name{display:inline;font:600 15px/1.25 var(--font-body);color:var(--v-ink)}
+#matrix-v2 label.cm-set-name{cursor:pointer}
+.cm-set-text>small{font:400 12.5px/1.35 var(--font-body);color:var(--v-muted)}
+.cm-set-text:has(>.cm-set-scope){display:block}
+.cm-set-text:has(>.cm-set-scope)>small{display:block;margin-top:2px}
+.cm-set-scope{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid var(--v-line);border-radius:999px;font:600 11px/1.5 var(--font-body);color:var(--v-muted);vertical-align:1px;white-space:nowrap}
+.cm-set-ctl{flex:none;display:flex;align-items:center;gap:10px;max-width:100%}
+.cm-set-value{color:var(--v-muted);font:400 13px/1.2 var(--font-body);font-variant-numeric:tabular-nums}
+.cm-set-go{color:var(--v-muted);font-size:18px;line-height:1}
+#matrix-v2 .cm-set-row.is-danger .cm-set-name,#matrix-v2 #cm-dialog .cm-set-ctl .cm-danger{color:var(--color-required)}
+#matrix-v2 #cm-dialog .cm-set-ctl .cm-danger{border-color:currentColor}
+#matrix-v2 #cm-dialog .cm-set-ctl .v-button{min-height:40px;padding:5px 12px;font-size:13.5px}
+/* the switch: a state you can read without the words On and Off */
+#matrix-v2 .cm-set-switch{position:relative;flex:none;width:44px;height:26px;padding:0;border:1px solid var(--color-field-line);border-radius:999px;background:var(--v-panel);cursor:pointer}
+.cm-set-switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--v-muted);transition:left .12s}
+#matrix-v2 .cm-set-switch[aria-checked=true]{background:var(--v-accent);border-color:var(--v-accent)}
+.cm-set-switch[aria-checked=true] i{left:20px;background:var(--color-on-accent)}
+.cm-set-switch::after{content:"";position:absolute;inset:-9px -4px}
+.cm-set-slider{display:flex;align-items:center;gap:10px;width:min(340px,100%)}
+#matrix-v2 .cm-set-slider input[type=range]{flex:1 1 auto;min-width:0;min-height:0;height:24px;margin:0;padding:0;border:0;background:none;accent-color:var(--v-accent)}
+.cm-set-slider output{min-width:5ch;text-align:right;font:700 13px/1 var(--font-body);font-variant-numeric:tabular-nums;color:var(--v-ink)}
+.cm-set-row.is-slider{flex-wrap:wrap}
+.cm-set-row.is-slider .cm-set-text{flex:1 1 240px}
+.cm-set-row.is-slider .cm-set-ctl{flex:1 1 280px;justify-content:flex-end}
+.cm-set-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--v-line);border-radius:10px;background:var(--v-panel)}
+#matrix-v2 .cm-set-seg button{min-height:30px;padding:4px 12px;border:0;border-radius:7px;background:none;color:var(--v-muted);font:600 13px/1.2 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-set-seg button[aria-pressed=true]{background:var(--color-ink);color:var(--color-bg)}
+#matrix-v2 :is(.cm-set-switch,.cm-set-seg button,.cm-set-crumb button):focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+#matrix-v2 #cm-dialog :is(.cm-set-select,.cm-set-field){width:auto;min-height:42px;padding:4px 10px;font-size:14px}
+#matrix-v2 #cm-dialog .cm-set-field{width:120px}
+#matrix-v2 .cm-set-cards{display:flex;flex-wrap:wrap;gap:12px;padding:12px 14px}
+.cm-set-person{flex-direction:row;align-items:center;gap:12px}
+.cm-set-person img,.cm-set-avatar{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
+.cm-set-avatar{display:grid;place-items:center;background:var(--v-raised);color:var(--v-ink);font:700 16px/1 var(--font-body)}
+.cm-set-links{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 14px;border-top:1px solid var(--v-line);font-size:13.5px}
+.cm-set-links:first-child{border-top:0}
+.cm-set-dates{padding:8px 14px}
+#matrix-v2 .cm-set-dates .cm-data-row{margin:0;padding:4px 0;font-size:13.5px}
+.cm-set-note{margin:0;font:400 12.5px/1.4 var(--font-body);color:var(--v-muted)}
+.cm-set-note.cm-over{color:var(--st-remove)}
+.cm-set-legacy{padding:12px 14px}
+.cm-set-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.cm-set-table :is(th,td){padding:9px 14px;border-top:1px solid var(--v-line);text-align:right;color:var(--v-ink)}
+.cm-set-table :is(th,td):first-child{text-align:left}
+.cm-set-table tbody th{font-weight:600;overflow-wrap:anywhere}
+.cm-set-table thead th{border-top:0;font:700 12px/1.2 var(--font-body);color:var(--v-muted)}
+.cm-set-table tr.cm-over td:nth-child(3){color:var(--st-remove)}
+/* a pane that drilled in: the way back, and where you are */
+.cm-set-pane,.cm-set-nested{display:flex;flex-direction:column;gap:18px;min-width:0}
+.cm-set-pane>.cm-form,.cm-set-pane>form{max-width:none}
+.cm-set-crumb{display:flex;align-items:center;gap:10px;font:600 15px/1.2 var(--font-body);color:var(--v-muted)}
+#matrix-v2 .cm-set-crumb button{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px 4px 8px;border:1px solid var(--v-line);border-radius:8px;background:var(--v-panel);color:var(--v-ink);font:inherit;white-space:nowrap;cursor:pointer}
+#matrix-v2 .cm-set-crumb :is(h3,b){margin:0;min-width:0;overflow-wrap:anywhere;font:600 15px/1.2 var(--font-body);color:var(--v-ink)}
+#cm-dialog .cm-set-crumb-phone{display:none}
+/* the foot: Close until something changes, then what is not saved, Cancel and Save. A form drilled into brings its own. */
+.cm-set-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;flex:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--v-line)}
+.cm-set-changed{font:600 13px/1.2 var(--font-body);color:var(--v-muted)}
+.cm-set-error{flex:1 1 220px;margin:0;font-size:13px;color:var(--color-required)}
+#cm-dialog:has(.cm-set-pane .cm-form-footer) .cm-set-foot{display:none}
+/* a message said while the window is open stands clear of the foot's buttons */
+#cm-dialog.cm-set-dialog>.cm-toast{bottom:calc(max(16px,(100dvh - 680px)/2) + 84px)!important}
+@media(max-width:560px){#cm-dialog.cm-set-dialog>.cm-toast{bottom:88px!important}}
+/* the rail's own row, above who you are; on a phone the account menu carries it */
+#matrix-v2 .cm-rail-settings{display:flex;width:100%;justify-content:flex-start;gap:10px;min-height:42px;margin:0 0 8px;padding:0 12px;border:1px solid var(--v-line);border-radius:var(--v-radius);background:none;color:var(--v-ink);font-weight:600}
+#matrix-v2 .cm-rail-settings:hover{background:var(--v-raised)}
+@media(max-width:760px){#matrix-v2 .cm-rail-settings{display:none}}
+/* the account menu's head, and the lock on what only the owner sees */
+#cm-user-menu .cm-account{display:flex;align-items:center;gap:10px;padding:4px 10px 8px}
+#cm-user-menu .cm-account>div{min-width:0;flex:1 1 auto}
+#cm-user-menu .cm-account p{margin:0;padding:0}
+#cm-user-menu .cm-account .cm-account-who{font-weight:700;font-size:14px;color:var(--color-ink)}
+#cm-user-menu .cm-set-avatar{background:var(--color-ink);color:var(--color-bg);width:36px;height:36px}
+#cm-user-menu .cm-account .cm-account-status{margin-top:2px;font-size:12px}
+#cm-user-menu .cm-menu-group :is(button,a){display:flex;align-items:center;width:100%;box-sizing:border-box;font-weight:600;text-decoration:none}
+.cm-menu-lock{margin-left:auto;font-size:11px}
+/* a phone: the sections are the first screen, a section is the second, what it drills into is the third */
+@media(max-width:560px){
+  #matrix-v2 dialog#cm-dialog.cm-set-dialog[open]{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:16px}
+  #cm-dialog.cm-set-dialog .cm-tabbed{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #cm-dialog.cm-set-dialog[data-phone=list] .cm-tabbed-panels{display:none}
+  #cm-dialog.cm-set-dialog[data-phone=pane] .cm-tabbed-nav{display:none}
+  #cm-dialog.cm-set-dialog .cm-tabbed-nav{flex-direction:column;align-self:start;gap:0;max-height:100%;padding:0;overflow:hidden auto;border:1px solid var(--v-line);border-radius:12px;background:var(--v-panel)}
+  #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]{width:100%;min-height:54px;padding:10px 14px;border-top:1px solid var(--v-line);border-radius:0;color:var(--v-ink)}
+  #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]:first-child{border-top:0}
+  #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab][aria-selected=true]{background:none;color:var(--v-ink)}
+  #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [aria-selected=true] .cm-set-dot{background:var(--v-accent)}
+  #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]::after{content:'›';margin-left:auto;color:var(--v-muted);font-size:18px}
+  #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]:has(.cm-set-dot)::after{margin-left:8px}
+  #cm-dialog .cm-set-crumb-phone{display:flex}
+  #matrix-v2 .cm-set-row{flex-wrap:wrap}
+  .cm-set-row:is(.is-slider,.is-buttons,.is-field) .cm-set-ctl,.cm-set-row .cm-set-ctl:has(.cm-set-seg){flex:1 1 100%;justify-content:flex-start}
+  .cm-set-row:is(.is-slider,.is-buttons,.is-field) .cm-set-text,.cm-set-row:has(.cm-set-seg) .cm-set-text{flex:1 1 100%}
+  .cm-set-slider{width:100%}
+  #matrix-v2 .cm-set-nav{flex-wrap:nowrap}
+  #matrix-v2 #cm-dialog .cm-set-ctl .v-button,#matrix-v2 .cm-set-crumb button{min-height:44px}
+  #matrix-v2 .cm-set-seg button{min-height:40px}
+}

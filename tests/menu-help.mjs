@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {openBrowser, loadLiveState} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings} from "./uat/browser-runner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -45,9 +45,9 @@ if (browser) try {
   const openMenu = async () => {await page.getByRole("button", {name: "Menu", exact: true}).click(); await page.locator("#cm-user-menu:popover-open").waitFor();};
   await openMenu();
   const items = await page.$$eval("#cm-user-menu button, #cm-user-menu a", (els) => els.map((el) => el.textContent.replace(/^[^\p{L}]+/u, "").trim()));
-  eq(await page.locator('#cm-user-menu > .cm-menu-group').evaluateAll(groups=>groups.filter(g=>!g.hidden).map(g=>g.getAttribute('aria-label'))), ['You','Skin','Help','Sign out'], 'the shared account menu has its groups in order (Rob, 2026-10-28: no This device, Your data or Careful)');
-  ok(/Signed in as rob@example.com/.test(await page.locator('#cm-account').innerText()), 'You identifies the signed-in account');
-  eq(items, ["Your Profile", "Sapphire & Obsidian", "Bronze & Basalt", "Chalk & Coal", "Dark", "Light", "System", "Help & glossary", "Term definitions on hover: Off", "Sign out"], 'the menu holds Your Profile, the skin, the two Help entries and a standalone final Sign out');
+  eq(await page.locator('#cm-user-menu > .cm-menu-group').evaluateAll(groups=>groups.filter(g=>!g.hidden).map(g=>g.getAttribute('aria-label'))), ['You','Go to','Sign out'], 'the shared account menu has its groups in order (ROB-724: who you are, where to go, Sign out)');
+  ok(/Signed in as rob@example.com/.test((await page.locator('#cm-account').innerText()).replace(/\s+/g,' ')), 'You identifies the signed-in account');
+  eq(items, ["Settings", "Help & glossary", "Send feedback", "Sign out"], 'the menu holds Settings, Help & glossary, Send feedback and a standalone final Sign out');
   ok(!items.includes("Share CrankMagic by email") && !(await page.locator("#cm-share-mail").count()), "Share CrankMagic by email is gone");
   await shot(page, "menu-1400");
 
@@ -59,12 +59,12 @@ if (browser) try {
   await inspect();
   eq(await page.locator("#cm-dialog .v-term").count(), 0, "off, rules text carries no underlined terms");
   await page.keyboard.press("Escape");
-  await openMenu();
-  await page.locator("#cm-menu-terms").click();
-  await page.waitForFunction(() => globalThis.__cm.state.preferences?.terms === true);
-  await openMenu().catch(() => {});
-  eq([await page.getAttribute("#cm-menu-terms", "aria-pressed"), (await page.locator("#cm-menu-terms .cm-menu-state").textContent())], ["true", "On"], "Help's switch turns the glossary on, and says so");
-  await page.keyboard.press("Escape");
+  const terms = page.getByRole("switch", {name: "Term definitions on hover", exact: true});
+  await openSettings(page, "appearance");
+  await terms.click();
+  eq([await terms.getAttribute("aria-checked"), await page.evaluate(() => globalThis.__cm.state.preferences?.terms === true)], ["true", false], "Settings' switch says On, and nothing is kept before Save");
+  await page.locator("[data-action=settings-save]").click();
+  await page.waitForFunction(() => globalThis.__cm.state.preferences?.terms === true && !document.querySelector("#cm-dialog[open]"));
   await inspect();
   const term = page.locator("#cm-dialog .v-term").first();
   await term.waitFor({timeout: 10000});
@@ -79,11 +79,11 @@ if (browser) try {
   await page.keyboard.press("Escape");
   await page.reload();
   await page.waitForFunction(() => /Signed in as/.test(document.getElementById("cm-account")?.textContent || ""), null, {timeout: 60000});
-  await openMenu();
-  eq(await page.locator("#cm-menu-terms .cm-menu-state").textContent(), "On", "the choice is kept after a reload");
-  await page.locator("#cm-menu-terms").click();
-  await page.waitForFunction(() => globalThis.__cm.state.preferences?.terms === false);
-  await page.keyboard.press("Escape");
+  await openSettings(page, "appearance");
+  eq(await terms.getAttribute("aria-checked"), "true", "the choice is kept after a reload");
+  await terms.click();
+  await page.locator("[data-action=settings-save]").click();
+  await page.waitForFunction(() => globalThis.__cm.state.preferences?.terms === false && !document.querySelector("#cm-dialog[open]"));
   await inspect();
   eq(await page.locator("#cm-dialog .v-term").count(), 0, "and Off takes the underlines away again");
   await page.keyboard.press("Escape");
@@ -91,9 +91,8 @@ if (browser) try {
   /* REFRESH. */
   await page.evaluate(async () => {await (await caches.open("crankmagic-public:/:shell:test")).put("probe.txt", new Response("old"));});
   const decksBefore = await page.evaluate(() => globalThis.__cm.state.decks.length);
-  await page.evaluate(() => {location.hash = "#settings";});
-  await page.locator(".cm-settings [data-action=app-refresh]").waitFor();
-  const [nav] = await Promise.all([page.waitForEvent("framenavigated", {timeout: 15000}), page.locator(".cm-settings [data-action=app-refresh]").click()]);
+  await openSettings(page, "library-data");
+  const [nav] = await Promise.all([page.waitForEvent("framenavigated", {timeout: 15000}), page.locator(".cm-set-dialog [data-action=app-refresh]").click()]);
   ok(nav === page.mainFrame(), "Refresh reloads the page");
   await page.waitForFunction(() => /Signed in as/.test(document.getElementById("cm-account")?.textContent || ""), null, {timeout: 60000});
   eq(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("crankmagic-public:"))), [], "after emptying this browser's copies of the app's files");

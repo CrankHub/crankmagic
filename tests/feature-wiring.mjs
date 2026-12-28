@@ -119,10 +119,13 @@ const features = readdirSync(ROOT).filter((f) => /^crankmagic-.*\.js$/.test(f) &
   ok(/describeData\(\);applyTheme\(\);/.test(app), "render applies it");
   for (const old of ["moss-iron", "brass-slate", "felt-cream", "steel-cobalt"]) ok(app.includes(`'${old}':`), `r4 reads the saved ${old} choice through the legacy map`);
   ok(/prefers-color-scheme: dark/.test(app) && /themeQuery.addEventListener\('change'/.test(app), "System appearance follows device changes");
-  ok(/actions\['set-theme'\]/.test(app) && /actions\['set-theme-skin'\]/.test(app) && /actions\['set-theme-mode'\]/.test(app), "themes, skins and registers are bound actions");
+  /* The theme is chosen in Settings › Appearance alone (ROB-724, decision D3): one home per setting. */
+  const settings = read("crankmagic-settings.js");
+  ok(!/actions\['set-theme/.test(app) && /key:'account:theme\.skin'/.test(settings) && /key:'account:theme\.mode'/.test(settings), "skins and registers are two rows of Settings, and nothing else sets them");
+  for (const skin of ["sapphire-obsidian", "bronze-basalt", "chalk-coal"]) ok(new RegExp(`\\['${skin}',`).test(app), `Settings offers ${skin}`);
+  for (const mode of ["dark", "light", "system"]) ok(settings.includes(`['${mode}',`), `Settings offers ${mode}`);
   for (const f of ["index.html", "crankmagic.html"]) {
-    for (const skin of ["sapphire-obsidian", "bronze-basalt", "chalk-coal"]) ok(read(f).includes(`data-theme-skin="${skin}"`), `${f}: the menu offers ${skin}`);
-    for (const mode of ["dark", "light", "system"]) ok(read(f).includes(`data-theme-mode="${mode}"`), `${f}: the menu offers ${mode}`);
+    ok(!/data-theme-(skin|mode)=/.test(read(f)), `${f}: the menu carries no second set of theme controls`);
     ok(/<div id="matrix-v2"[^>]*data-palette="sapphire-obsidian"/.test(read(f)), `${f}: the first paint is Sapphire & Obsidian`);
   }
   ok(!/--v-[a-z]+:light-dark\(/.test(read("crankmagic-design.css")), "legacy names read the shared tokens");

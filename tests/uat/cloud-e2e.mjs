@@ -112,11 +112,11 @@ try {
   const a = await device("A");
   await open(a);
   await a.getByRole("button", {name: "Menu", exact: true}).click();
-  ok(/Signed in as rob@e2e\.test/.test(await a.locator("#cm-account").innerText()), "the Menu says who is signed in");
+  ok(/Signed in as rob@e2e\.test/.test((await a.locator("#cm-account").innerText()).replace(/\s+/g, " ")), "the Menu says who is signed in");
   await shot(a, "menu-signed-in");
   await a.keyboard.press("Escape");
-  await a.evaluate(() => {location.hash = "#settings";}); await a.getByRole("heading", {name: "Settings", level: 1}).waitFor();
-  await a.getByRole("button", {name: "Restore from a backup file", exact: true}).click();
+  await a.evaluate(() => {location.hash = "#settings?tab=library-data";});
+  await a.locator(".cm-set-dialog [data-action=restore]").click();
   await a.getByLabel("CrankMagic JSON backup").setInputFiles(path.join(ROOT, "data", "live-state.json"));
   await a.getByRole("button", {name: "Validate backup", exact: true}).click();
   await a.getByLabel("Type RESTORE to replace the library").fill("RESTORE");
@@ -193,8 +193,8 @@ try {
         not the head and not an old version, and A's own library stays on A. */
   const lastHead = (await cloud(b, "/api/library")).head.id, aDecksBefore = await decks(a);
   await a.route("**/cdn-cgi/access/logout", (route) => route.fulfill({contentType: "text/html", body: "<p>signed out</p>"}));
-  await a.evaluate(() => { location.hash = "#settings"; });
-  await a.locator(".cm-settings-danger").getByRole("button", {name: "Delete account…"}).click();
+  await a.evaluate(() => { location.hash = "#settings?tab=account"; });
+  await a.locator(".cm-set-dialog .cm-set-group[aria-label='Danger zone']").getByRole("button", {name: "Delete account…"}).click();
   await a.getByLabel("Type your address to confirm").fill("rob@e2e.test");
   await a.locator("#cm-dialog [type=submit]").click();
   await a.waitForURL(/cdn-cgi\/access\/logout/, {timeout: 20000});

@@ -49,9 +49,9 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`${base}/index.html#decks`);
     await page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 60000});
-    // Load Live, the way the reader does it: User Functions -> Restore -> the committed file.
-    await page.getByRole("button", {name: "User Functions", exact: true}).click();
-    await page.getByRole("button", {name: "Restore from a backup file", exact: true}).click();
+    // The committed library, the way the reader loads one: Settings › Library & data -> Restore… -> the file.
+    await page.evaluate(() => {location.hash = "#settings?tab=library-data";});
+    await page.locator(".cm-set-dialog [data-action=restore]").click();
     await page.getByLabel("CrankMagic JSON backup").setInputFiles(path.join(ROOT, "data", "live-state.json"));
     await page.getByRole("button", {name: "Validate backup", exact: true}).click();
     await page.getByLabel("Type RESTORE to replace the library").fill("RESTORE");
