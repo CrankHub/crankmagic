@@ -140,7 +140,8 @@ async function input(body, kind) {
 
 function screen(full = false) {
   const view = room.view(seatId);
-  const text = renderView(view, {since: full ? Infinity : seen, yourTurn: view.yourTurn ?? null, memo, full});
+  /* A view carries only the newest lines of the log; the room keeps them all, public and the same for every seat. */
+  const text = renderView(full ? view : {...view, history: room.history}, {since: full ? Infinity : seen, yourTurn: view.yourTurn ?? null, memo, full});
   seen = Math.max(seen, ...(view.history ?? []).map((l) => l.seq));
   return failed ? `THE GAME STOPPED: ${failed}\n${text}` : text;
 }
