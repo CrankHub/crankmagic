@@ -51,6 +51,16 @@ const FIX = {
   Raise: spell("Raise", "Return target creature card from your graveyard to your hand.", [{effect: "moveZone", targets: {target: 0}, to: "hand"}],
     [{what: "card", zone: "graveyard", controller: "you", types: ["Creature"]}]),
   Cleanse: spell("Cleanse", "Exile all cards from all graveyards.", [{effect: "moveZoneAll", selector: {what: "card", zone: "graveyard"}, to: "exile"}]),
+  /* Back to the battlefield: one card, every creature card at once, and one card and then a second exiled after it. */
+  Revive: spell("Revive", "Return target card from your graveyard to the battlefield.", [{effect: "moveZone", targets: {target: 0}, to: "battlefield"}],
+    [{what: "card", zone: "graveyard", controller: "you"}]),
+  Rally: spell("Rally", "Return all creature cards from your graveyard to the battlefield.", [{effect: "moveZoneAll", selector: {what: "card", zone: "graveyard", types: ["Creature"], controller: "you"}, to: "battlefield"}]),
+  /* Two cards chosen as it resolves: the other way several come back at once. */
+  Gather: spell("Gather", "Return up to two creature cards from your graveyard to the battlefield.",
+    [{effect: "chooseCard", zone: "graveyard", selector: {types: ["Creature"]}, count: 2, upTo: true, to: "battlefield"}]),
+  "Revive Then Purge": spell("Revive Then Purge", "Return target creature card from your graveyard to the battlefield. Then exile all cards from your graveyard.",
+    [{effect: "moveZone", targets: {target: 0}, to: "battlefield"}, {effect: "moveZoneAll", selector: {what: "card", zone: "graveyard", controller: "you"}, to: "exile"}],
+    [{what: "card", zone: "graveyard", controller: "you", types: ["Creature"]}]),
   /* A card cast from a graveyard leaves it (CR 702.34a). */
   Echo: compiled("Echo", {types: ["Sorcery"], manaCost: "{B}", colors: ["B"]}, [{kind: "spell", text: "You gain 2 life.", targets: [], effects: [{effect: "gainLife", amount: 2}]},
     {kind: "keyword", keyword: "flashback", text: "Flashback {B}", cost: [{atom: "mana", cost: "{B}"}]}]),
@@ -99,6 +109,50 @@ const life = (s) => s.players.map((p) => p.life);
   eq(life(s)[0], 43, "Echo cast from Rob's graveyard with flashback: it left the graveyard (1), and resolved (2)");
 }
 
+/* ---- a permanent does not see its own card leave the graveyard (ROB-731) ---- */
+/* CR 603.10a: an ability that triggers when a card leaves a graveyard looks back in time -- "using the existence of those
+   abilities ... immediately prior to the event". Immediately before it returned, Spirit of Resilience was a card in a
+   graveyard, where its ability does not function (CR 113.6). Playtest round 2, R6: it and Kirol each triggered on their own
+   return. */
+const SPIRIT = "Spirit of Resilience", KIROL = "Kirol, History Buff // Pack a Punch", CHASER = "Quintorius, History Chaser";
+/* On the stack, or waiting on their controller to order them (CR 603.3b). */
+const triggersFrom = (s) => [...s.stack.map((e) => e.name), ...(s.pendingTriggers ?? []).map((t) => t.source.name)].sort();
+/* Kirol is named by its front face once it is a permanent. */
+const faceOf = (card) => card.split(" // ")[0];
+const inPlay = (s, card) => s.zones.battlefield.map((id) => s.objects[id]).filter((o) => faceOf(o.card) === faceOf(card));
+const revive = (card, others = [], lands = []) => play([at(0, "battlefield", "Swamp", ...lands), at(0, "hand", "Revive"), at(0, "graveyard", card, ...others)],
+  [{tap: "Swamp"}, {cast: "Revive", targets: [{card: faceOf(card)}]}, {resolve: true}]);
+for (const card of [SPIRIT, KIROL, CHASER]) {
+  const s = revive(card);
+  eq([inPlay(s, card).length, triggersFrom(s)], [1, []], `${card} returned from the graveyard: its own "leave your graveyard" ability does not trigger`);
+}
+{
+  /* One already there when another card leaves still does: each of the three. */
+  for (const card of [SPIRIT, KIROL, CHASER]) {
+    const s = revive("Bear", [], [card]);
+    eq(triggersFrom(s), [faceOf(card)], `${card} on the battlefield as the Bear card leaves: it triggers`);
+  }
+  eq(triggersFrom(revive(SPIRIT, [], [CHASER, "Digger"])), ["Digger", CHASER], "what was there before sees the Spirit's card leave; the Spirit does not");
+}
+{
+  /* Returned together, none of them was there before the others left (603.10a): no trigger of theirs, and one "one or more"
+     trigger for what was. */
+  const s = play([at(0, "battlefield", "Swamp", "Digger"), at(0, "hand", "Rally"), at(0, "graveyard", SPIRIT, KIROL, "Bear")], [{tap: "Swamp"}, {cast: "Rally"}, {resolve: true}]);
+  eq([inPlay(s, SPIRIT).length, inPlay(s, KIROL).length, inPlay(s, "Bear").length, triggersFrom(s)], [1, 1, 1, ["Digger"]],
+    "Spirit, Kirol and a Bear returned at once: neither sees any of the three leave; the Digger triggers once");
+}
+{
+  const s = play([at(0, "battlefield", "Swamp", "Digger"), at(0, "hand", "Gather"), at(0, "graveyard", SPIRIT, KIROL)],
+    [{tap: "Swamp"}, {cast: "Gather"}, {resolve: true}, {choose: [SPIRIT, "Kirol, History Buff"]}]);
+  eq([inPlay(s, SPIRIT).length, inPlay(s, KIROL).length, triggersFrom(s)], [1, 1, ["Digger"]], "chosen together as it resolves: the same");
+}
+{
+  /* Returned first, and the rest of the graveyard exiled after it: a second event, and it is there to see that one. */
+  const s = play([at(0, "battlefield", "Swamp"), at(0, "hand", "Revive Then Purge"), at(0, "graveyard", SPIRIT, "Forest")],
+    [{tap: "Swamp"}, {cast: "Revive Then Purge", targets: [{card: SPIRIT}]}, {resolve: true}]);
+  eq(triggersFrom(s), [SPIRIT], "the Forest leaves after the Spirit has returned: that triggers, once");
+}
+
 /* ---- the compiler ---- */
 const trigger = (t) => script("Odd Watcher", {types: ["Enchantment"], manaCost: "{1}", colors: []}, [{kind: "triggered", text: "Odd: you gain 1 life.", trigger: t, effects: [{effect: "gainLife", amount: 1}]}]).problems.length;
 eq([trigger({on: "put into graveyard"}), trigger({on: "put into graveyard", owner: "any", filter: {types: ["Land"]}}), trigger({on: "left graveyard", owner: "opponent"})], [0, 0, 0],
@@ -110,4 +164,4 @@ ok(["put into graveyard", "left graveyard"].every((kind) => TRIGGER_KINDS.includ
 
 for (const name of ["Moonshadow", "Garrison Excavator", "Quintorius, History Chaser", "Quintorius, Field Historian"]) ok(index.resolve(name)?.playable === true, `${name} is defined and playable`);
 
-console.log(`engine-graveyard-triggers: ${checks} checks passed -- into a graveyard from anywhere, a card and not a token, its owner's; out of one, cast from it included; "one or more" once an action; the compiler.`);
+console.log(`engine-graveyard-triggers: ${checks} checks passed -- into a graveyard from anywhere, a card and not a token, its owner's; out of one, cast from it included; "one or more" once an action; a permanent never hears its own card leave; the compiler.`);

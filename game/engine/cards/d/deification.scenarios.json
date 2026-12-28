@@ -1,0 +1,946 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Deification",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Ogre": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ogre"
+      ],
+      "manaCost": "{2}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Test Zap": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{C}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Zap deals 1 damage to target creature or planeswalker.",
+        "targets": [
+          {
+            "anyOf": [
+              {
+                "what": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              {
+                "what": "permanent",
+                "types": [
+                  "Planeswalker"
+                ]
+              }
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "dealDamage",
+            "amount": 1,
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    },
+    "Small Jace": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Jace"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "abilities": [
+        {
+          "id": "m",
+          "kind": "activated",
+          "text": "−3: Draw a card.",
+          "loyalty": -3,
+          "timing": "sorcery",
+          "cost": [
+            {
+              "atom": "removeCounters",
+              "self": true,
+              "counter": "loyalty",
+              "count": 3
+            }
+          ],
+          "effects": [
+            {
+              "effect": "draw",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    "Big Chandra": {
+      "types": [
+        "Planeswalker"
+      ],
+      "subtypes": [
+        "Chandra"
+      ],
+      "manaCost": "{3}",
+      "colors": [],
+      "loyalty": 3,
+      "abilities": [
+        {
+          "id": "m",
+          "kind": "activated",
+          "text": "−3: Draw a card.",
+          "loyalty": -3,
+          "timing": "sorcery",
+          "cost": [
+            {
+              "atom": "removeCounters",
+              "self": true,
+              "counter": "loyalty",
+              "count": 3
+            }
+          ],
+          "effects": [
+            {
+              "effect": "draw",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    "Quake One": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{C}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Deals 1 damage to each planeswalker.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "damageAll",
+            "amount": 1,
+            "selector": {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Quake Three": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{C}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Deals 3 damage to each planeswalker.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "damageAll",
+            "amount": 3,
+            "selector": {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Quake Nine": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{C}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Deals 9 damage to each planeswalker.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "damageAll",
+            "amount": 9,
+            "selector": {
+              "what": "permanent",
+              "types": [
+                "Planeswalker"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Sweep": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{C}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Deals 5 damage to each creature and each planeswalker.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "damageAll",
+            "amount": 5,
+            "selector": {
+              "what": "permanent",
+              "anyOf": [
+                {
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                {
+                  "types": [
+                    "Planeswalker"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from two untapped lands with an empty pool; the planeswalker type chosen as it enters is remembered: Rob's Jace has hexproof, his Chandra and Maya's Jace do not",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Big Chandra"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Small Jace"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Deification"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Small Jace",
+            "has": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Big Chandra",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 1,
+          "keywords": {
+            "card": "Small Jace",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Maya's Zap is offered at Rob's Chandra and not at his Jace",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Big Chandra"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Test Zap"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "tap": "Wastes",
+          "seat": 1
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "cast",
+            "card": "Test Zap",
+            "seat": 1
+          },
+          "count": 1,
+          "targets": [
+            [
+              "Big Chandra"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "With the Bear in play, 9 damage to each planeswalker leaves Rob's Jace on 1 loyalty; his Chandra and Maya's Jace die",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Big Chandra",
+            "Bear",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification",
+            "Quake Nine"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Small Jace"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Quake Nine"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Small Jace",
+            "counter": "loyalty",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Big Chandra",
+            "Quake Nine"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "graveyard",
+          "cards": [
+            "Small Jace"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Without a creature it dies",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification",
+            "Quake Nine"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Quake Nine"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Small Jace",
+            "Quake Nine"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A creature dying to the same damage was still there as it was dealt: Jace stays on 1 (CR 704.3)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Bear",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification",
+            "Sweep"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Sweep"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Small Jace",
+            "counter": "loyalty",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Bear",
+            "Sweep"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Damage for exactly its loyalty leaves 1, and damage to a planeswalker on 1 leaves it on 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Bear",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification",
+            "Quake Three",
+            "Quake One"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Quake Three"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "counters": {
+                "card": "Small Jace",
+                "counter": "loyalty",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Quake One"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Small Jace",
+            "counter": "loyalty",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Damage that would leave a counter is not changed: 1 of 3",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Bear",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification",
+            "Quake One"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Quake One"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Small Jace",
+            "counter": "loyalty",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "Combat damage too: Maya's Bear and Ogre attack Jace together for 5, and he stays on 1",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "attack": [
+            "Bear",
+            "Ogre"
+          ],
+          "at": "Small Jace (Rob)"
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Small Jace",
+            "counter": "loyalty",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "life": 40
+        }
+      ]
+    },
+    {
+      "name": "Loyalty paid as a cost is not damage: Jace's −3 from 3 loyalty, and he is gone, creature or no",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Small Jace",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Deification"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Plains"
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Deification"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "choose": [
+            "Jace"
+          ]
+        },
+        {
+          "activate": "Small Jace"
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "zone": "graveyard",
+              "cards": [
+                "Small Jace"
+              ]
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

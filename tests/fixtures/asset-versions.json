@@ -166,20 +166,20 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 853,
-      "sha": "c39c4df96db5f332"
+      "version": 854,
+      "sha": "d1b8183e902a300b"
     },
     "crankmagic-assets.js": {
-      "version": 49,
-      "sha": "17fba01746988c94"
+      "version": 50,
+      "sha": "a800da6d385925a2"
     },
     "crankmagic-audio.js": {
       "version": 2,
       "sha": "ba2ca59f6500af95"
     },
     "crankmagic-board.js": {
-      "version": 233,
-      "sha": "dd763a78f9cd6784"
+      "version": 234,
+      "sha": "6825e291d22a7f48"
     },
     "crankmagic-brand.js": {
       "version": 6,
@@ -194,8 +194,8 @@
       "sha": "0ac7c83da5e5c06d"
     },
     "crankmagic-chain-engine.js": {
-      "version": 4,
-      "sha": "9990d93611a4e9bf"
+      "version": 5,
+      "sha": "cbd8c8d2e7214025"
     },
     "crankmagic-chain-steps.js": {
       "version": 2,
@@ -395,7 +395,7 @@
     },
     "crankmagic-stage.css": {
       "version": 231,
-      "sha": "ceac6da287e0973e"
+      "sha": "b99839bb9567d20f"
     },
     "crankmagic-stage.js": {
       "version": 67,
@@ -406,8 +406,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 836,
-      "sha": "1be0636de10d4bc0"
+      "version": 837,
+      "sha": "22d20e8dbf5857ed"
     },
     "crankmagic-table.js": {
       "version": 66,
@@ -438,8 +438,8 @@
       "sha": "4c2b2793f05a10be"
     },
     "data/card-art.json": {
-      "version": 3,
-      "sha": "beda2fba88e79b9e"
+      "version": 4,
+      "sha": "aa172673a4997d8a"
     },
     "data/card-facts.json": {
       "version": 15,

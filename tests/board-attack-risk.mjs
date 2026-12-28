@@ -56,7 +56,7 @@ try{
   for(const id of [FAERIE,BIRD])await page.locator(`.cm-attack-tray [data-action=board-attack-send][data-card="${id}"]`).click();
   eq([await header(1),await header(2),await header(3)],["clear","trade","dies"],"with two sent to Friend, the headers change: ⇄ at AI 2 and ☠ at AI 3 (Proft's), ✓ at Friend (the two sent there)");
   const proft3=page.locator(`[data-action=board-attack-target][data-target="3:"] .cm-risk.is-die`);
-  eq(await proft3.getAttribute("title"),"Could die: Kor Skyfisher 2/3 (as the battlefield stands; a trick or first strike can change it)","☠ says which blocker could kill it and the limit of the hint, on hover");
+  eq(await proft3.getAttribute("title"),"Could die: Kor Skyfisher 2/3 (as the battlefield stands; a trick, a trigger or a second blocker can change it)","☠ says which blocker could kill it and the limit of the hint, on hover");
   ok((await page.locator(`[data-action=board-attack-target][data-target="3:"]`).textContent()).includes("Could die: Kor Skyfisher 2/3;"),"and a screen reader hears it");
   ok((await page.locator(`.cm-attack-sent [data-action=board-attack-back][data-card="${FAERIE}"]`).getAttribute("aria-label"))==="Bring back Faerie Formation (Safe: nothing untapped can block it)","a sent creature says what a press does, and its mark in words");
   ok(await page.locator(".cm-attack-sent .cm-risk.is-safe").count()===2,"each sent creature carries its own mark (✓ at Friend)");

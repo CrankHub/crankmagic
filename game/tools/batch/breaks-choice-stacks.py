@@ -11,7 +11,7 @@ B = 'crankmagic-board.js'
 BREAKS = [
     # Identity: a card on the table compared by name alone, so a tapped Goblin stacks with an untapped one.
     ('state not compared', B,
-     'seen = c ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== "cardId")) : "unseen";',
+     'seen = c ? stateKey(c) : "unseen";',
      'seen = c ? c.name : "unseen";'),
     # No stacks at all in a many question.
     ('many not stacked', B,

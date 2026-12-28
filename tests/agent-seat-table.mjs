@@ -127,7 +127,10 @@ const pilotCalls = () => DB.raw.prepare("SELECT email, feature, model, outcome, 
 /* ---- 2. In play, through the model, on the tape ---- */
 {
   sent = []; answerWith = (body) => ({indices: [JSON.parse(body.messages[0].content).housePilotWouldChoose[0] ?? 0], why: "The heuristic is right."});
-  const game = await playAt(OPEN, "llmtablea1");
+  /* Which game: one where the seat is still to answer when the alarm hands back, so the check below has waits to count. The
+     first table's game stopped having one at pilot rules 10 (ROB-732: 19 calls, all answered inside their own alarm), as
+     some of the games below never did; this one has 14, and the model is asked as often either way. */
+  const game = await playAt(OPEN, "llmtablea5");
   eq([game.made.json.table.seats[1].level, game.room.status], ["llm", "finished"], `an AI on Claude, seated and played to the end (${game.room.view("s0").state.turn} turns)`);
   ok(sent.length > 0, `its close calls went to the model: ${sent.length} of them`);
   ok(game.waits > 0 && game.alarmed === game.waits, `each time the room waited on the seat, the object's alarm was set for then (${game.alarmed} of ${game.waits})`);

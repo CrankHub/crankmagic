@@ -3,7 +3,7 @@
  *
  * 1. AN ORDER OF MANY TRIGGERS STAYS ANSWERABLE. Twelve triggers with long names: nothing is printed under the choices (the
  *    order written out again is what pushed Confirm and Cancel out of the pop-up), each chosen row carries its number, a second
- *    press takes a row back out, and Reset, Confirm and Cancel are under the pointer (hit-tested by hand, since a Playwright
+ *    press takes a row back out, and Keep this order (ROB-734), Reset, Confirm and Cancel are under the pointer (hit-tested by hand, since a Playwright
  *    click scrolls a clipped control into reach) at a desktop, a short window and a phone.
  * 2. AN ATTACHED CARD RIDES BEHIND ITS PERMANENT, up and to the right, in Focus and 3D: it leaves its own row (an Aura
  *    of another player's too), its name line shows above the host, and the pointer on that part brings it whole to the front.
@@ -41,22 +41,22 @@ try{
   const {page,context,sent,errors}=await open('focus',orderView(),size),box=page.locator('#cm-board-decision');
   await box.getByRole('heading',{name:'Choose the order your triggers go on the stack'}).waitFor({timeout:30000});
   const rows=box.locator('[data-action=board-option]'),foot=box.locator('.cm-board-decision-foot');
-  const controls=async()=>Object.fromEntries(await Promise.all(['board-reset','board-confirm','board-flow-cancel'].map(async a=>[a,await box.locator(`[data-action=${a}]`).evaluate(reach)])));
+  const controls=async()=>Object.fromEntries(await Promise.all(['board-keep-order','board-reset','board-confirm','board-flow-cancel'].map(async a=>[a,await box.locator(`[data-action=${a}]`).evaluate(reach)])));
   const numbers=async()=>rows.evaluateAll(els=>els.map(el=>el.dataset.order||''));
   eq(await rows.count(),12,`${name}: twelve triggers, a row each`);
-  eq(await controls(),{'board-reset':true,'board-confirm':true,'board-flow-cancel':true},`${name}: Reset, Confirm and Cancel are under the pointer with twelve long triggers listed`);
-  eq((await foot.innerText()).replace(/\s+/g,' ').trim(),'Reset Confirm Cancel',`${name}: nothing is printed under the choices, only the three controls`);
+  eq(await controls(),{'board-keep-order':true,'board-reset':true,'board-confirm':true,'board-flow-cancel':true},`${name}: Reset, Confirm and Cancel are under the pointer with twelve long triggers listed`);
+  eq((await foot.innerText()).replace(/\s+/g,' ').trim(),'Keep this order Reset Confirm Cancel',`${name}: nothing is printed under the choices, only the controls`);
   ok(await rows.evaluateAll(els=>{const tops=els.map(el=>Math.round(el.getBoundingClientRect().top));return tops.every((t,i)=>i===0||t>tops[i-1]);}),`${name}: one trigger a row`);
   await rows.nth(2).click();await rows.nth(0).click();
   eq((await numbers()).slice(0,3),['2','','1'],`${name}: the rows chosen carry their numbers, in the order pressed`);
   eq(await rows.nth(2).evaluate(el=>getComputedStyle(el,'::before').content),'"1"',`${name}: the number is drawn on the row`);
-  eq((await foot.innerText()).replace(/\s+/g,' ').trim(),'Reset Confirm Cancel',`${name}: and still nothing is printed under them`);
+  eq((await foot.innerText()).replace(/\s+/g,' ').trim(),'Keep this order Reset Confirm Cancel',`${name}: and still nothing is printed under them`);
   await rows.nth(2).click();
   eq((await numbers()).slice(0,3),['1','',''],`${name}: a second press takes a row back out, and the row after it moves up`);
   await box.locator('[data-action=board-reset]').click();
   for(let i=11;i>=0;i-=1){await rows.nth(i).scrollIntoViewIfNeeded();await rows.nth(i).click();}
   eq(await numbers(),Array.from({length:12},(_,i)=>String(12-i)),`${name}: all twelve numbered, last row first`);
-  eq(await controls(),{'board-reset':true,'board-confirm':true,'board-flow-cancel':true},`${name}: with all twelve chosen the three controls are still under the pointer`);
+  eq(await controls(),{'board-keep-order':true,'board-reset':true,'board-confirm':true,'board-flow-cancel':true},`${name}: with all twelve chosen the three controls are still under the pointer`);
   /* the phone layout is not held to the no-scroll rule yet (AGENTS.md, "The game fits the window") */
   if(name!=='phone')ok(await page.evaluate(()=>{const b=document.querySelector('#cm-board');return b.scrollHeight<=b.clientHeight+1;}),`${name}: the game does not scroll`);
   if(SHOTS)await page.screenshot({path:path.join(SHOTS,`order-triggers-${name}.png`)});

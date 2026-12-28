@@ -38,9 +38,13 @@ const listOf = (v) => (v === undefined || v === null ? [] : [].concat(v));
 const PROTECTS = ["Indestructible", "Hexproof", "Shroud"];
 const PROTECT_RULES = {"protection": "hexproof", "player-hexproof": "hexproof", "hexproof-from": "hexproof"};
 
-/* One list of effects and its target specs, read into flat facts. An amount is a number, "X", or null where the card counts it. */
-function readEffects(effects, specs = []) {
-  const r = {};
+/* One list of effects and its target specs, read into flat facts. An amount is a number, "X", or null where the card counts it.
+   `close` reads more of the card (ROB-732), for matches from `pilotRules` 10: `damageOf` the target whose power is the damage; `over` the
+   target whose power a wipe spares; `revives` what it returns from the graveyard all at once; `gives` the target player whose creatures it
+   grows; `drawn` that it counts the cards drawn this turn; `shares` that it and an opponent both draw; `regrows` that its target is a card
+   in a graveyard, for this seat; and a spell that copies only itself is what the rest of it does. */
+function readEffects(effects, specs = [], close = false) {
+  const r = close ? {close} : {};
   const spec = (e) => specs[e.targets?.target ?? e.who?.target ?? 0] ?? null;
   const kindsOf = (s) => (s ? [s, ...(s.anyOf ?? [])] : []);
   const yours = (s) => kindsOf(s).some((k) => k.controller === "you");
@@ -51,6 +55,17 @@ function readEffects(effects, specs = []) {
     for (const e of list ?? []) {
       if (!e?.effect) continue;
       const s = spec(e), aimed = e.targets?.target !== undefined, sel = e.selector ?? {};
+      if (close) {
+        if (e.effect === "copySpell" && e.spells === "self") continue;
+        if (e.effect === "exileUntil" && aimed && permanent(s) && !yours(s)) {r.takes = "exile"; r.until = true; continue;}
+        if (e.effect === "dealDamage" && e.amount?.powerOf?.target !== undefined) r.damageOf = e.amount.powerOf.target;
+        if (e.effect === "destroyAll" && sel.power?.moreThan?.powerOf?.target !== undefined) r.over = sel.power.moreThan.powerOf.target;
+        if (e.effect === "moveZoneAll" && e.to === "battlefield" && sel.zone === "graveyard") r.revives = sel;
+        if (e.effect === "moveZone" && e.to === "battlefield" && aimed && s?.zone === "graveyard") r.regrows = true;
+        if ((e.effect === "putCounterAll" ? /^\+/.test(e.counter ?? "") : e.effect === "pumpAll" && e.power > 0) && sel.controller?.target !== undefined) r.gives = sel.controller.target;
+        if (e.count?.cardsDrawnThisTurn !== undefined) r.drawn = true;
+        if (e.effect === "draw" && e.who?.target !== undefined && r.draw !== undefined && r.drawsFor === "you") r.shares = true;
+      }
       switch (e.effect) {
         case "counterSpell": r.counter = true; if (e.selector) r.counterAll = true; break;
         case "changeTargets": case "copySpell": r.redirect = e.effect; break;
@@ -104,20 +119,41 @@ function classOf(r) {
   return r.counter ? "counter" : r.reaction ? "reaction" : r.redirect ? "redirect" : r.wipe ? "wipe" : removes ? "removal"
     : r.protects ? "protection" : r.mana ? "ritual" : r.pump && r.draw === undefined ? "trick" : "value";
 }
-const read = (effects, specs) => {const r = readEffects(effects, specs); return {...r, cls: classOf(r)};};
+const read = (effects, specs, close) => {const r = readEffects(effects, specs, close); return {...r, cls: classOf(r)};};
+
+/* What a permanent does that a pilot weighs beside its body: `enters`, what its own trigger as it enters does, with `anyones` when that must
+   take a creature of its own if there is no other; `strikes`, damage by the power of each creature that enters; `lord`, what it adds to
+   the power of the others of its controller's, and of which subtypes. */
+function permanentNow(definition) {
+  const out = {};
+  for (const a of definition.abilities ?? []) {
+    if (a.kind === "triggered" && a.trigger?.on === "GameEventCardChangeZone" && a.trigger.to === "Battlefield") {
+      if (a.trigger.who === "self" && !out.enters) {
+        const r = read(a.effects, a.targets, true);
+        if (r.cls === "removal") out.enters = {...r, ...((a.targets ?? []).some((t) => t.controller === undefined && !(t.min === 0) && !t.upTo) && !a.optional ? {anyones: true} : {})};
+      } else if (a.trigger.who === "any" && (a.effects ?? []).some((e) => e.effect === "dealDamage" && e.amount?.powerOf === "that card" && e.targets?.target !== undefined)) out.strikes = true;
+    }
+    if (a.kind === "static" && a.affects?.controller === "you" && (a.affects.types ?? []).includes("Creature") && a.apply?.power > 0 && !out.lord) out.lord = {power: a.apply.power, subtypes: a.affects.subtypes ?? null};
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 /**
  * What a card's spell does, or null for a card with none: `{instant, cls, ...}` as read above, `modes` the same for each mode of a modal
- * spell, and `uncounterable` for any card that says so.
+ * spell, and `uncounterable` for any card that says so. `now` is the closer reading (`close`, above), which a pilot takes in a match from
+ * `pilotRules` 10 (scored-pilot.mjs, `known`); the rest is what every match before it was played by.
  */
 export function useOf(definition) {
   if (!definition) return null;
   const uncounterable = (definition.abilities ?? []).some((a) => a.kind === "static" && a.rule === "cant-be-countered" && a.affects?.self === true);
   const spell = definition.spell;
-  if (!spell) return uncounterable ? {uncounterable} : null;
+  if (!spell) {
+    const more = permanentNow(definition);
+    return uncounterable || more ? {...(uncounterable ? {uncounterable} : {}), ...(more ? {now: more} : {})} : null;
+  }
   const modal = (spell.effects ?? []).length === 1 && spell.effects[0].effect === "modal" && !spell.effects[0].chooser ? spell.effects[0] : spell.modal ?? null;
-  const whole = read(spell.effects, spell.targets);
-  return {instant: (definition.types ?? []).includes("Instant"), ...whole, ...(modal ? {modes: modal.modes.map((m) => read(m.effects, m.targets))} : {}), ...(uncounterable ? {uncounterable} : {})};
+  const reading = (close) => ({instant: (definition.types ?? []).includes("Instant"), ...read(spell.effects, spell.targets, close), ...(modal ? {modes: modal.modes.map((m) => read(m.effects, m.targets, close))} : {}), ...(uncounterable ? {uncounterable} : {})});
+  return {...reading(false), now: reading(true)};
 }
 
 /** What one offer does: its chosen modes read together, the one with the narrowest window first; null for no spell. */
@@ -136,6 +172,8 @@ export function meantForThem(action, facts) {
   const r = readOffer(action, facts);
   if (!r) return action?.hostile === true;
   if (r.cls === "counter" || r.cls === "removal") return true;
+  if (r.shares) return true;
+  if (r.regrows || r.gives !== undefined) return false;
   if (r.cls === "protection" || (r.draw !== undefined && r.drawsFor === "target")) return false;
   return action.hostile === true;
 }
@@ -262,21 +300,53 @@ export function takesIt(r, card, x = null) {
   if (r.shrink && isCreature(card) && r.shrink >= left) return true;
   if (r.destroy && !sturdy) return true;
   if (r.damage !== undefined && r.body) {
-    const n = r.damage === "X" ? x : r.damage;
+    const n = r.damage === "X" || r.damageOf !== undefined ? x : r.damage;
     if (isCreature(card)) return !sturdy && (n === null || n >= left);
     if ((card.types ?? []).includes("Planeswalker")) return n === null || n >= (card.counters?.loyalty ?? 0);
   }
   return false;
 }
 
+/** The X a removal spell is read with: the offer's, or the power of the creature whose power is its damage. */
+export const reachOf = (view, action, r) => {
+  if (r?.damageOf === undefined) return action.x ?? null;
+  const t = [action.targets?.[r.damageOf]].flat()[0], c = t?.kind === "object" ? look(view).where.get(t.id) : null;
+  return c ? Math.max(0, c.power ?? 0) : null;
+};
+/** The creatures a wipe that spares what is no stronger than its target takes. */
+export function takenOver(view, action, r) {
+  const t = [action.targets?.[r.over]].flat()[0], c = t?.kind === "object" ? look(view).where.get(t.id) : null;
+  return c ? board(view).filter((x) => isCreature(x) && (x.power ?? 0) > (c.power ?? 0) && !has(x, "Indestructible")) : [];
+}
+/* What the closer reading (`close`) sees a spell do nothing for: why, or null. */
+function idle(view, seat, action, facts, r) {
+  if (action.x === 0) return "for nothing";
+  if (r.drawn && view.turnPlayerId !== seat) return "no card drawn this turn";
+  if (r.revives) {
+    const max = r.revives.manaValue?.max, most = max === "X" ? action.x ?? 0 : max ?? Infinity;
+    const back = (p) => (p.zones?.Graveyard?.cards ?? []).filter((c) => (!r.revives.types || r.revives.types.some((t) => (c.types ?? []).includes(t))) && (facts(c.name)?.manaValue ?? 0) <= most);
+    if (!(view.players ?? []).filter((p) => p.playerId === seat || !(r.revives.owner === "you" || r.revives.controller === "you")).some((p) => back(p).length)) return "nothing to bring back";
+  }
+  if (r.gives !== undefined) {
+    const t = [action.targets?.[r.gives]].flat()[0];
+    if (t?.kind === "player" && t.id !== seat) return "it would grow an opponent's creatures";
+    if (targetsOf(action).some((x) => x.kind === "object" && (look(view).where.get(x.id)?.controller ?? seat) !== seat)) return "it would help an opponent's creature";
+    if (!board(view).some((c) => c.controller === seat && isCreature(c))) return "no creature of its own";
+  }
+  if (r.over !== undefined && !takenOver(view, action, r).some((c) => c.controller !== seat)) return "nothing to wipe";
+  return null;
+}
+
 /** Whether a spell would change anything in the state it is cast in: `{ok, why}`. Pure; every level asks it, and the measure does too. */
 export function doesSomething(view, seat, action, facts, tools = {}) {
   const r = readOffer(action, facts), said = (ok, why) => ({ok: Boolean(ok), why});
   if (!r) return said(true, "");
+  const nothing = r.close ? idle(view, seat, action, facts, r) : null;
+  if (nothing) return said(false, nothing);
   const where = look(view).where, aimed = targetsOf(action);
   if (r.cls === "removal") {
-    const things = aimed.filter((t) => t.kind === "object").map((t) => where.get(t.id)).filter(Boolean);
-    if (things.length && !things.some((c) => takesIt(r, c, action.x ?? null))) return said(false, `${action.label} would not take ${things[0].name}`);
+    const things = aimed.filter((t) => t.kind === "object").map((t) => where.get(t.id)).filter((c) => c && (r.damageOf === undefined || c.controller !== seat));
+    if (things.length && !things.some((c) => takesIt(r, c, reachOf(view, action, r)))) return said(false, `${action.label} would not take ${things[0].name}`);
     if (r.damage === "X" && action.x === 0) return said(false, "for nothing");
     return said(true, "");
   }

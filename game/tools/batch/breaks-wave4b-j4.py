@@ -94,7 +94,7 @@ BREAKS = [
     ('cost: targeting read', STATICS, TARGETING, ''),
     ('cost: a counted target\'s choices', STATICS, '(targets ?? []).flat()', '(targets ?? [])'),
     ('cost: a life increase is no mana', STATICS, '    if (ability.life !== undefined) continue;\n', ''),
-    ('cost: mana increase reads targets', ACTIONS, '  cost.generic += costIncrease(state, player, id, targets);', '  cost.generic += costIncrease(state, player, id);'),
+    ('cost: mana increase reads targets', ACTIONS, '  cost.generic += costIncrease(state, player, id, targets, xReduced(state)', '  cost.generic += costIncrease(state, player, id, undefined, xReduced(state)'),
     ('cost: each aim costed', ACTIONS, '  || costsReadTargets(state) ? targetChoices', '  ? targetChoices'),
     ('cost: the aim\'s life off what is left', ACTIONS, ' - (paidLife ?? 0) - aimLife;', ' - (paidLife ?? 0);'),
     ('cost: an aim it cannot afford', ACTIONS, '.filter(affordable));', ');'),

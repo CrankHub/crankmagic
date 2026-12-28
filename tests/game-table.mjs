@@ -320,6 +320,7 @@ for (const off of [false, true]) {
   eq(record.pod.pilotProvocation, true, "and its Salty seats weigh actual public damage as provocation (`pilotProvocation`, room.mjs; ROB-211): its pod says so, and the record keeps it");
   eq(record.pod.drawBeat, true, "and its draw step's draw waits for its player's Draw card (`drawBeat`, ROB-102 and ROB-24): its pod says so, and the record keeps it");
   eq(record.pod.blocksNone, true, "and a person with no creature that could block is not asked to declare blockers (`blocksNone`, room.mjs): its pod says so, and the record keeps it");
+  eq(record.pod.oneAnswer, true, "and a question with one answer is not asked (`oneAnswer`, one-answer.mjs; ROB-734)");
   eq([record.pod.landAnyStep, record.pod.takeBackLand, record.pod.askAimed], [true, true, true], "and a person plays a land in any step of their own turn, may take one back, and is asked about what is aimed at them (`landAnyStep`, `takeBackLand`, `askAimed`, room.mjs): its pod says so, and the record keeps it");
 }
 

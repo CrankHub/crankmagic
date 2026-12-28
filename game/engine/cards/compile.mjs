@@ -90,6 +90,10 @@ const normalize = (s) => String(s ?? "").replace(/[‘’]/g, "'").replace(/[“
    Phyrexian mana symbol ("({U/P} can be paid with either {U} or 2 life.)", Phyrexian Metamorph), which is the cost's
    reminder and claims nothing; anywhere else, reminder text in parentheses explains a keyword and claims nothing. */
 const PHYREXIAN_REMINDER = /^\(\{[WUBRGC]\/P\} can be paid with either \{[WUBRGC]\} or 2 life\.\)$/;
+/* A hybrid mana symbol's reminder, "({G/W} can be paid with either {G} or {W}.)" (CR 107.4e; Privileged Position's own first
+   line, ROB-727), is the cost's reminder in the same way: the engine pays a hybrid symbol with either color from the mana
+   cost, so the line claims nothing. */
+const HYBRID_REMINDER = /^\(\{[WUBRG]\/[WUBRG]\} can be paid with either \{[WUBRG]\} or \{[WUBRG]\}\.\)$/;
 /* A Class's first line, "(Gain the next level as a sorcery to add its ability.)", explains its level bars (CR 716.2a),
    which claim it themselves, each its own line ("{G}: Level 2"): the line claims nothing. */
 const CLASS_REMINDER = /^\(Gain the next level as a sorcery to add its abilit(y|ies)\.\)$/;
@@ -106,7 +110,7 @@ const LEGENDARY_SPELL_REMINDER = /^\(You may cast a legendary (sorcery|instant) 
 const withoutReminders = (line) => {
   const t = line.trim();
   if (LEGENDARY_SPELL_REMINDER.test(t)) return "";
-  if (PHYREXIAN_REMINDER.test(t) || CLASS_REMINDER.test(t) || MELD_REMINDER.test(t) || SIEGE_REMINDER.test(t)) return "";
+  if (PHYREXIAN_REMINDER.test(t) || HYBRID_REMINDER.test(t) || CLASS_REMINDER.test(t) || MELD_REMINDER.test(t) || SIEGE_REMINDER.test(t)) return "";
   if (/^\(.*\)$/.test(t)) return t.slice(1, -1);
   return t.replace(/\s*\([^)]*\)/g, "").trim();
 };

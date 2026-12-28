@@ -10,6 +10,7 @@ const zone = (p, name) => p?.zones?.[name]?.cards ?? [];
 /**
  * The index to answer, or null when this is no such question or nothing of its own speaks for an option.
  *   a creature type   the one most of its creatures are, its commander's before any other
+ *   a planeswalker type   the one most of its planeswalkers are (Deification)
  *   a color           the one its cards ask for most, its commander's first, a color its own permanents already make counted for less
  */
 export function nameFor(view, seat, choice, deck, facts) {
@@ -22,7 +23,7 @@ export function nameFor(view, seat, choice, deck, facts) {
   const score = (label) => names.reduce((n, name) => {
     const c = facts(name), weight = led.includes(name) ? 100 : 1;
     if (colors) return n + ((c?.colors ?? []).includes(COLORS[label]) ? weight * (made.has(COLORS[label]) ? 1 : 4) : 0);
-    return n + ((c?.types ?? []).includes("Creature") && (c.subtypes ?? []).includes(label) ? weight : 0);
+    return n + (["Creature", "Planeswalker"].some((type) => (c?.types ?? []).includes(type)) && (c.subtypes ?? []).includes(label) ? weight : 0);
   }, 0);
   let best = null, most = 0;
   options.forEach((o, i) => {const v = score(o.label); if (v > most) {most = v; best = o.index ?? i;}});
