@@ -1521,7 +1521,7 @@ globalThis.CrankBoard = Object.seal({
      table draw the same rows in the same window. What a row cannot know by itself -- the mat on your seat, the land behind
      the boards, what the room is told, the sound now playing -- it asks here. The four-tab Play settings window is gone. */
   const redraw = () => {if (view && attached) draw();};
-  const seatOf = () => (view && attached && view.spectator !== true ? table?.seats?.[view.seat] || null : null);
+  const seatOf = () => (view && attached && view.spectator !== true && Number.isInteger(view.seat) ? table?.seats?.[view.seat] || null : null);
   C.playTable = {
     live: () => !!(view && attached),
     redraw,
