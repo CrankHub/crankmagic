@@ -44,7 +44,7 @@ async function open(mode, width, height, fresh = false) {
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
   await page.routeWebSocket(/\/api\/tables\/r5fixture01\/connect$/, (ws) => {ws.send(JSON.stringify({type: "view", view: sample}));});
   await page.goto(`${base}/index.html#table?id=r5fixture01`);
-  await page.locator("#cm-board .cm-stage-top").first().waitFor({timeout: 60000});
+  await page.locator("#cm-board .cm-stage-top, #cm-board .cm-phone-rail").first().waitFor({timeout: 60000});
   await page.waitForTimeout(1200);
   await page.evaluate(() => {for (const sel of ['[data-action="board-stage-rail"][aria-expanded="false"]', '[data-action="board-stage-side"][aria-expanded="false"]']) document.querySelector(sel)?.click();});
   await page.waitForTimeout(1200);
