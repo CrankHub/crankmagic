@@ -607,7 +607,7 @@ had left the game". `ending` can:
 ## History
 
 `view.history` is the newest 40 lines, oldest first, each `{turn, seq, text, mark?, actor?, source?, targets?, modes?, cards?}`: the
-sentence, and the same as data. Older lines are asked for over the socket (`{type: "history", before}`); the whole shape, with the
+sentence, and the same as data (and `revealed`, the count, on a run of reveals merged into one line: ROB-736). Older lines are asked for over the socket (`{type: "history", before}`); the whole shape, with the
 stack's `aimed`, is in `docs/ui-lane/history-and-targets-contract.md` (ROB-327, ROB-332). The `mark` is one of:
 - `turn`: a new turn began;
 - `quiet`: steps that passed with nothing to do, merged into one line;
