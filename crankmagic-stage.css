@@ -2292,3 +2292,14 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* A menu you opened is over the decision waiting on you (its slot is at 60), until you shut it: Table ▾ holds End game and
    Leave, and Camera ▾ every slider, and the decision's panel lay over both (ROB-724). */
 #matrix-v2 .cm-board .cm-stage-top:has(#cm-table-menu,.cm-stage-camera>div){z-index:61}
+/* A phone has no .cm-stage-top: its Table ▾ and Camera ▾ stand on the board by themselves, and are lifted the same way. */
+#matrix-v2 .cm-board[data-phone]>:is(.cm-table-menu:has(#cm-table-menu),.cm-stage-camera:has(>div)){z-index:61}
+/* THE PHONE'S HEADER IS ONE ROW, NOTHING OVER ANYTHING: Table ▾ and Camera ▾ take only what their words need, clear of the
+   account button, which holds Settings. A phone too narrow for all seven leaves out ✉ (it is in Settings › About too), and
+   the narrowest draws its three board buttons smaller. */
+#matrix-v2 .cm-board[data-phone]>.cm-stage-camera{width:84px;min-width:84px}
+#matrix-v2 .cm-board[data-phone]>.cm-stage-camera>button{padding:7px 2px;white-space:nowrap}
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu{right:92px}
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu>button{padding:8px 6px;white-space:nowrap}
+@media(max-width:374px){#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-feedback-glyph{display:none}}
+@media(max-width:350px){#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-phone-icon{width:38px}}

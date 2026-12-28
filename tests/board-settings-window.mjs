@@ -21,7 +21,8 @@ import path from "node:path";
 import {openBrowser, boardSettings, saveSettings, closeSettings, placeModules, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-settings-window", flag: "GEOMETRY_REQUIRED"});
-const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
+const views = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views, sample = views[13];
+const opening = {...views[0], matchId: sample.matchId};
 const html = readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", '<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
 const TABLE = "settings01";
 const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: [], blockers: [], youAreHost: true, rules: {},
@@ -31,8 +32,8 @@ let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 
-async function board(mode, {width = 1440, height = 900} = {}) {
-  const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
+async function board(mode, {width = 1440, height = 900, phone = false, view: shown = sample} = {}) {
+  const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block", ...(phone ? {isMobile: true, hasTouch: true, deviceScaleFactor: 2} : {})});
   await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
   const page = await context.newPage();
   if (stub) await stub(page);
@@ -48,7 +49,7 @@ async function board(mode, {width = 1440, height = 900} = {}) {
     if (r.request().method() === "POST" && /\/mat$/.test(r.request().url())) kept = {...table, seats: table.seats.map((x) => x.you ? {...x, mat: r.request().postDataJSON().mat} : x)};
     return r.fulfill({json: {table: kept, now: Date.now()}});
   });
-  await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => ws.send(JSON.stringify({type: "view", view: sample})));
+  await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => ws.send(JSON.stringify({type: "view", view: shown})));
   await page.goto(`${base}/index.html#table?id=${TABLE}`);
   await page.locator("#cm-board [data-action=board-profile]").first().waitFor({timeout: 20000});
   await page.waitForTimeout(300);
@@ -146,6 +147,49 @@ try {
     const S = await layout(page);
     ok(S.dialog.r <= S.vw && S.dialog.b <= S.vh && S.foot.every((f) => f.b <= S.vh && f.r <= S.vw), `${at}: made smaller while open, the window and its foot still fit (${S.vw}x${S.vh})`);
     eq(errors, [], `${at}: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
+  /* every phone width: nothing in the header lies over anything else, so a tap anywhere on a button is that button's. A real
+     phone's Table ▾ covered part of the account button, which holds Settings (found on staging, Dec 28, 2026). */
+  {
+    const {page, context, errors} = await board("focus", {width: 390, height: 844, phone: true});
+    for (const width of [320, 344, 360, 375, 390, 393, 412, 430]) {
+      await page.setViewportSize({width, height: 844});
+      await page.waitForTimeout(250);
+      const head = await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll("#cm-board .cm-phone-rail button, #cm-board [data-action=board-table-menu], #cm-board [data-action=board-camera]")].filter((el) => el.getClientRects().length);
+        return buttons.map((el) => {
+          const r = el.getBoundingClientRect(); let mine = 0;
+          for (let i = 0; i < 40; i += 1) if (el.contains(document.elementFromPoint(r.left + r.width * (i + 0.5) / 40, r.top + r.height / 2))) mine += 1;
+          return {is: el.dataset.action, l: Math.round(r.left), r: Math.round(r.right), taps: mine / 40};
+        });
+      });
+      for (const need of ["board-show-hand", "board-history", "board-coach", "board-profile", "board-table-menu", "board-camera"])
+        ok(head.some((b) => b.is === need), `${width} wide: the phone's header has ${need}`);
+      const short = head.filter((b) => b.taps < 1 || b.l < 0 || b.r > width);
+      eq(short, [], `${width} wide: every header button takes a tap across its whole width (${JSON.stringify(head)})`);
+    }
+    eq(errors, [], `phone header: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
+  /* Table ▾ opened over a decision that is waiting: every one of its buttons is on top, before and after End game asks again. */
+  {
+    const {page, context, errors} = await board("focus", {width: 390, height: 844, phone: true, view: opening});
+    await page.locator("#cm-board .cm-required-popup:not([hidden])").waitFor();
+    const under = () => page.evaluate(() => [...document.querySelectorAll("#cm-table-menu button")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return ![0.1, 0.5, 0.9].every((f) => el.contains(document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2)));
+    }).map((el) => el.textContent.trim()));
+    await page.locator("#cm-board [data-action=board-table-menu]").tap();
+    await page.locator("#cm-table-menu").waitFor();
+    const meets = await page.evaluate(() => document.querySelector("#cm-table-menu").getBoundingClientRect().bottom > document.querySelector("#cm-board .cm-required-popup").getBoundingClientRect().top);
+    ok(meets, "phone: the open Table menu and the waiting decision do share part of the screen, so this check means something");
+    eq(await under(), [], "phone: no Table menu button is under the decision waiting on you");
+    await page.locator("#cm-table-menu [data-action=board-end]").tap();
+    await page.locator("#cm-table-menu [data-action=board-end][data-confirm='1']").waitFor();
+    eq(await under(), [], "phone: nor once End game has asked a second time");
+    await page.locator("#cm-table-menu [data-action=board-end-cancel]").tap();
+    eq(errors, [], `phone Table menu: no page error (${errors.join(" | ")})`);
     await context.close();
   }
   /* a phone: the header has no room for ⚙, so Settings is in the account menu, and its sections are the first screen */
