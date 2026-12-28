@@ -13,7 +13,8 @@ for (const c of JSON.parse(readFileSync(path.join(REPO, "data/engine/oracle.json
 
 /** The card's printed text, or a line saying there is none on file. */
 export function cardText(name) {
-  const c = byName.get(name);
+  /* A half of a two-faced card, by its own name (an Adventure, a room, a back face). */
+  const c = byName.get(name) ?? [...byName.values()].find((x) => x.faces?.some((f) => f.name === name));
   if (!c) return `${name}: no card text on file`;
   const face = (f) => `${f.name ?? c.name} ${f.mana ?? ""} | ${f.type ?? ""}${f.power !== undefined && f.power !== null ? ` | ${f.power}/${f.toughness}` : ""}${f.loyalty ? ` | loyalty ${f.loyalty}` : ""}\n${f.text ?? ""}`;
   return (c.faces?.length ? c.faces : [c]).map(face).join("\n//\n");
