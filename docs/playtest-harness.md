@@ -99,7 +99,7 @@ it, so the board drawn again with every view does not say it twice:
 - **The draw happens by itself** (Rob, 2026-10-09): nobody is asked to draw. Only a game launched before that waits for
   `data-action=board-draw`, *Draw a card*, in place of the pass button; your Library pile is that button too then.
 - **A cast passes for you:** a spell you cast or an ability you activate resolves unless someone responds, with nothing
-  more to press. To be asked first, check `[data-board-hold]`, *Hold priority after I cast*, in Tools.
+  more to press. To be asked first, turn on *Hold priority after I cast*, in Settings › Gameplay, and press *Save*.
 - **`data-action=board-resolve-all`, *Resolve all N*.** It shows beside the pass when a run of the same trigger is on top of the stack: the same ability of the same source, one player's, with the same targets. One click lets the whole run resolve, and you are asked again as soon as anything else is on top. The stack shows the run as one line, ×N. If each trigger of the run asks the same question ("you may …"), you answer the first one. That question's panel carries `.cm-board-for-run`, *Resolve all: your answer goes for this same question each time the run asks it*, and the room gives your answer to the rest.
 - **The Coach panel (`data-action=board-coach`):**
   - `data-action=board-coach-ask` asks a suggested question; the composer asks your own.
@@ -109,7 +109,7 @@ it, so the board drawn again with every view does not say it twice:
 - **`data-action=board-skip`, *Skip to end*.** It passes for you through the rest of the turn and stops on anything on the stack or any other question.
 - **`data-action=board-also`, *You can also ▾*.** What else you can do; each thing is a `data-action=board-option` button with `data-index`.
 - **`data-action=board-view` with `data-view`:** `focus` (Focus) and `full` (3D). There is no Table view (ROB-673); a device that kept `table` opens Focus.
-- **`data-action=board-history`, `board-tools`, `board-panel`, `board-menu`.**
+- **`data-action=board-table-menu`** (Table ▾), **`board-camera`** (Camera ▾) and **`board-settings`** (⚙). A phone has no ⚙: Settings is in the menu `data-action=board-profile` opens.
 
 A step where you have nothing to do passes by itself, and the history says so (*Upkeep, Draw step: nothing to do*),
 so an agent does not have to click through empty steps.
@@ -136,7 +136,7 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 
 - The count sits beside `data-action=board-show-hand`.
 - The counts by type are `.cm-board-hand-types li[data-type]` (*Land 2/5*: castable now over in hand).
-- Space fans the hand; 1–9 holds a card up; Enter selects its first action for review; Escape puts it back. ☰ › *Keys and help* lists every key the board has.
+- Space fans the hand; 1–9 holds a card up; Enter selects its first action for review; Escape puts it back. Table ▾ › *Help* lists every key the board has.
 
 **The playmat** (`section.cm-mat[data-seat][data-fit]`):
 
@@ -163,12 +163,15 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 - `data-action=board-rotate` walks the big board round the table. Another seat's hand is drawn as card backs, never faces.
 - The side column's divider: `[data-drag=side]`. The Panel's divider: `[data-drag=panel]`.
 
-**Tools** (`#cm-board-tools`):
+**Table ▾** (`#cm-table-menu`), what you do at this table:
 
-- the card size (`[data-card-scale]`), which also sets Board cards and Hand cards;
-- Sound: `[data-board-sound=sfx|bgm]` and `data-action=board-mute`;
-- `data-action=board-end`: End game, which asks a second tap;
+- `data-action=board-history`, `board-vitals`, `board-coach` (*Recommended actions*) and the table's rules;
+- `data-action=board-end`: End game for everyone, which asks a second tap;
 - `data-action=board-concede`.
+
+**Settings** (⚙, `data-action=board-settings`) is the app's own Settings window, opened over the game (ROB-724). Gameplay, Video and
+Audio hold how the game plays, looks and sounds. A change is seen or heard at once and kept by *Save*; *Cancel*, ✕ and Escape
+put it back. Card sizes are in Camera ▾.
 
 **Sound** starts at the first click on the board and not before. An agent that listens will hear a bed and effects;
 one that does not can ignore it.
