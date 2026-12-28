@@ -789,7 +789,8 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-drawer{transition:none}
 #matrix-v2 .cm-board .cm-table-menu{right:calc(var(--stage-side-offset,0px) + 126px)}
 #matrix-v2 .cm-board[data-phone] .cm-table-menu{right:84px}
 /* "Battlefield" is a longer word than "Table" was: on a phone both buttons are drawn tighter, so the account button beside them stays clear (ROB-725). */
-#matrix-v2 .cm-board[data-phone] :is(.cm-stage-camera,.cm-table-menu)>button{font-size:13px;padding-inline:6px}
+#matrix-v2 .cm-board[data-phone] :is(.cm-stage-camera,.cm-table-menu)>button{min-width:0;padding-inline:4px}
+#matrix-v2 .cm-board[data-phone] .cm-stage-camera{width:auto;min-width:0}
 
 #matrix-v2 .cm-board .cm-stage-top .cm-board-ribbon li{font-size:calc(var(--text-hud-caption)*var(--hud-scale,1))}
 

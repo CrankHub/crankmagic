@@ -1537,7 +1537,7 @@ try {
     : coachBox.clear&&coachBox.visible&&await matWidth()<=matBefore),
     `the Focus Coach uses its actual module-overlay or standalone-reserved layout (${Math.round(coachBox.width)}px): ${JSON.stringify({before:beforeFocusCoach,scrollBefore:focusScrollBefore,after:coachBox})}`);
   await verifyCoachUsable(rob.page);
-  ok(/Sees your board, hand and the table · turn \d+/.test(await text(rob.page, "#cm-coach-context")), "it says what it sees, and the turn");
+  ok(/Sees your board, hand and the battlefield · turn \d+/.test(await text(rob.page, "#cm-coach-context")), "it says what it sees, and the turn");
   await openCoachQuestions(rob.page);
   await rob.page.click("[data-action=board-coach-ask][data-q=\"What's my best play?\"]");
   ok(await rob.page.locator(".cm-coach-msg.is-typing").count() === 1, "a suggested prompt is asked, and the Coach shows it is typing");
@@ -1811,7 +1811,7 @@ try {
   /* SEND FEEDBACK NAMES THE GAME (G-E; the feedback loop, CrankFeedback@1): a person's report says which game, where in it
      and which release, so it can be replayed from the record -- and never a card of anyone's hand. */
   const heldGame = await rob.page.evaluate(() => globalThis.__cm.board.held());
-  eq([heldGame.matchId, heldGame.over, typeof heldGame.turn, typeof heldGame.step, heldGame.seat, typeof heldGame.lastLine, ["Focus", "3D"].includes(heldGame.view)], [matchId, true, "number", "string", "Rob", "string", true],
+  eq([heldGame.matchId, heldGame.over, typeof heldGame.turn, typeof heldGame.step, heldGame.seat, typeof heldGame.lastLine, ["Playmat", "Realm"].includes(heldGame.view)], [matchId, true, "number", "string", "Rob", "string", true],
     `the board says what it holds for a report: the match, that it is over, the turn and step, the seat's name, the last history line and the view (${heldGame.step}; "${heldGame.lastLine}"; ${heldGame.view})`);
   const report = await rob.page.evaluate(() => globalThis.__cm.feedback.draft({text: "x"}));
   eq([report.game.matchId, report.game.tableId, report.page.view, report.build.commit], [matchId, heldGame.tableId, heldGame.view, "unreleased"], "the report carries the game and the view the board holds, and this page is no release");
