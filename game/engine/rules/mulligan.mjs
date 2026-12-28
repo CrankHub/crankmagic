@@ -67,6 +67,16 @@ const decidingOrder = (state) => {
   return order;
 };
 
+/* HOW MANY CARDS KEEPING THIS HAND PUTS ON THE BOTTOM (CR 103.5): one for each mulligan taken, but in a multiplayer game the
+   first is free -- "the first mulligan a player takes doesn't count toward the number of cards that player will put on the
+   bottom of their library" (CR 103.5c). And never more cards than the hand holds: asking for eight out of seven is a question
+   with no legal answer, which stops a game rather than losing one; the thousand-seed fuzz found it. Said by the question and
+   asked for on keeping, from here both, so the two can't differ. */
+function bottomedOnKeeping(state, player) {
+  const free = state.players.length > 2 ? 1 : 0;
+  return Math.min(Math.max(0, (state.mulligan.taken[player] ?? 0) - free), cardsIn(state, "hand", player).length);
+}
+
 /* The next question, or null when the mulligans are over. Decisions first, for every seat in the
    round; only then does anybody bottom, which keeps a round's decisions independent of each other. */
 function nextQuestion(state) {
@@ -89,20 +99,7 @@ function closeRound(state, rng, events) {
   for (const player of decidingOrder(state)) {
     if (m.answered[player] === undefined) continue;
     if (m.answered[player] === "keep") {
-      /* CR 103.5c: IN A MULTIPLAYER GAME THE FIRST MULLIGAN IS FREE. "The first mulligan a player
-         takes doesn't count toward the number of cards that player will put on the bottom of their
-         library." Every game this engine plays is a four-player Commander game, so this is not an
-         edge case — it is the common path, and charging for the first mulligan would quietly cost
-         a card in most opening hands anybody ever took. Found by reading the actual Comprehensive
-         Rules rather than working from memory.
-       *
-         And never more cards than the player has: seven mulligans keeps a hand of nothing and an
-         eighth still keeps a hand of nothing. Asking for eight out of seven is a question with no
-         legal answer, which stops a game rather than losing one; the thousand-seed fuzz found it. */
-      const hand = cardsIn(state, "hand", player).length;
-      const taken = m.taken[player] ?? 0;
-      const free = state.players.length > 2 ? 1 : 0;
-      m.toBottom[player] = Math.min(Math.max(0, taken - free), hand);
+      m.toBottom[player] = bottomedOnKeeping(state, player);
       continue;
     }
     again.push(player);
@@ -189,9 +186,10 @@ export function mulliganChoice(state, awaiting) {
   }
   if (awaiting.kind === "mulligan-decision") {
     const taken = state.mulligan.taken[awaiting.player] ?? 0;
+    const bottomed = bottomedOnKeeping(state, awaiting.player);
     return {
       id: `mulligan:${awaiting.player}:${taken}`,
-      title: taken === 0 ? "Keep this hand?" : `Keep this hand? You would put ${taken} on the bottom.`,
+      title: bottomed === 0 ? "Keep this hand?" : `Keep this hand? You would put ${bottomed} on the bottom.`,
       mode: "boolean",
       min: 1,
       max: 1,

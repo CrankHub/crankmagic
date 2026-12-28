@@ -1186,7 +1186,7 @@ function collectFrom(state, events) {
       state.delayedTriggers = state.delayedTriggers.filter((d) => !due.includes(d) || d.forever === true);
       for (const d of due) state.pendingTriggers.push({
         abilityId: "delayed", text: d.text ?? (moment === "upkeep" ? "At the beginning of the next upkeep" : "At the beginning of the next end step"), controller: d.controller,
-        source: {cardId: d.source, name: d.source !== null ? state.objects[d.source]?.card ?? null : null}, cause: null, optional: false,
+        source: {cardId: d.source, name: (d.source !== null ? state.objects[d.source]?.card : undefined) ?? d.called ?? null}, cause: null, optional: false,
         ...(d.sourceTransforms !== undefined ? {sourceTransforms: d.sourceTransforms} : {}),
         script: {targets: [], effects: d.effects},
       });
@@ -1216,7 +1216,7 @@ function collectFrom(state, events) {
         if (d.on.batch === true && joined(d, about)) continue;
         state.pendingTriggers.push({
           abilityId: "delayed", text: d.text ?? "A delayed trigger", controller: d.controller,
-          source: {cardId: d.source, name: d.source !== null ? state.objects[d.source]?.card ?? null : null}, cause: null, optional: false,
+          source: {cardId: d.source, name: (d.source !== null ? state.objects[d.source]?.card : undefined) ?? d.called ?? null}, cause: null, optional: false,
           ...(d.sourceTransforms !== undefined ? {sourceTransforms: d.sourceTransforms} : {}),
           ...(about.card !== undefined || about.player !== undefined ? {about} : {}),
           script: {targets: [], effects: d.effects},
@@ -1704,8 +1704,9 @@ function putOnStack(state, triggers) {
       x: trigger.x ?? null,
       /* A delayed trigger's source, as it was when the trigger was made (CR 701.27f). */
       sourceTransforms: trigger.sourceTransforms,
-      /* One of the game's own, which has no source (CR 725.2): named for its designation. */
-      ...(trigger.inherent ? {name: trigger.source.name} : {}),
+      /* What its source is called: a source gone before its trigger was put on the stack, as it last was (CR 113.7a, 603.10a) --
+         a token's among them -- and one of the game's own, which has none, its designation (CR 725.2). */
+      name: trigger.source?.name ?? null,
     });
     /* Its targets are asked for once every trigger of the round is on the stack (askTriggerTargets) -- and a modal one's
        modes with them (CR 603.3c). */
