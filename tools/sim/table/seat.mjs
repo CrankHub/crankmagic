@@ -35,6 +35,9 @@ const {PERSONAS} = await mod("game/engine/pilots/roster.mjs");
 const decksFile = arg("decks"), out = arg("out"), slot = arg("slot"), seed = Number(arg("seed", 2)), port = Number(arg("port", 8701)), player = arg("player", "unnamed");
 if (!decksFile || !out || !slot) {console.error("--decks, --out and --slot are needed"); process.exit(2);}
 const decks = JSON.parse(readFileSync(decksFile, "utf8")), guides = arg("guides") ? JSON.parse(readFileSync(arg("guides"), "utf8")) : {};
+/* With --quit the service ends itself once the game is over and the player has left its report, so a queue of games can
+   follow on one port; ten minutes after the last move it ends without one. */
+const quit = process.argv.includes("--quit");
 const dir = path.join(out, `${slot}-${seed}`);
 mkdirSync(dir, {recursive: true});
 const file = (name) => path.join(dir, name);
@@ -98,6 +101,7 @@ async function finish() {
     turns: state.turn, life: state.players.map((p) => p.life), lost: state.players.map((p) => Boolean(p.lost)), result: view.result ?? null,
     ...counts, refusals: room.refusals, ms: Date.now() - started, commanderCastable: castable, missingAt: missingAt.slice(0, 8), boards, pod, history: room.history, journal}));
   console.log(`game over after ${state.turn} turns, ${counts.decisions} decisions`);
+  if (quit) setTimeout(() => process.exit(0), 600000);
 }
 
 /* One input of the player's, applied. `entry` is what decisions.jsonl keeps. */
@@ -180,7 +184,12 @@ createServer((req, res) => {
       if (req.method === "GET" && url.pathname === "/look") text = screen(true);
       else if (req.method === "GET" && url.pathname === "/brief") text = brief();
       else if (req.method === "GET" && url.pathname === "/card") text = url.searchParams.getAll("name").map(cardText).join("\n\n");
-      else if (req.method === "POST" && url.pathname === "/note") {log("notes.jsonl", {turn: room.view(seatId).state.turn, ...(await read(req))}); text = "noted";}
+      else if (req.method === "POST" && url.pathname === "/note") {
+        const note = await read(req);
+        log("notes.jsonl", {turn: room.view(seatId).state.turn, ...note});
+        text = "noted";
+        if (quit && written && note.report !== undefined) setTimeout(() => process.exit(0), 2000);
+      }
       else if (req.method === "POST" && ["/answer", "/cancel", "/yield"].includes(url.pathname)) text = await input(await read(req), url.pathname.slice(1));
       else {res.statusCode = 404; text = "Use /brief /look /answer /cancel /yield /card /note";}
     } catch (e) {res.statusCode = 400; text = String(e?.message ?? e);}
