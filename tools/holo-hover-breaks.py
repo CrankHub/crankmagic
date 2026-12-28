@@ -8,7 +8,8 @@ BREAKS = [
     ('it is asked over a card too', BOARD, '&& !showing && !own &&', '&& !showing &&'),
     ('a held button shows it', BOARD, 'holoHover(event.target, event.buttons !== 0);', 'holoHover(event.target, false);'),
     ('the fight ends and the card stays', BOARD, '    holoStill();\n', ''),
+    ('a redraw in the fight takes it away', BOARD, ' || holoOver !== null || pictureAt(under, null)', ' || pictureAt(under, null)'),
     ('every move draws it again', BOARD, '    if (id === holoOver) return;\n', ''),
-    ('off the standee it stays', BOARD, 'if (!asks || pressed) peek(null);', 'if (pressed) peek(null);'),
+    ('off the standee it stays', BOARD, 'if (!asks || pressed || still) peek(null);', 'if (pressed || still) peek(null);'),
     ('the standees take the pointer', CSS, '.cm-holo,.cm-holo-glow,.cm-holo-puff{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;', '.cm-holo,.cm-holo-glow,.cm-holo-puff{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:auto;'),
 ]

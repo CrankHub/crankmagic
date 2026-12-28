@@ -8,7 +8,7 @@
      1. The pointer over an attacker's standee, on bare table, shows that attacker's card large, as hovering the card does.
      2. It holds still: moved about over the standee the pop-up is neither taken away nor drawn again.
      3. It is in nobody's way: no standee and no pop-up is ever what a press at a point would hit, and a card under a standee keeps its own hover.
-     4. Off the standee it goes; when the fight ends under a still pointer it goes; with a button held it does not come.
+     4. The board drawn again in the same fight keeps it. Off the standee it goes; when the fight ends under a still pointer it goes; with a button held it does not come.
      5. A face-down attacker shows nothing. With Holograms off there is nothing to hover.
      6. Asking what is under the pointer takes well under a frame.
 
@@ -128,7 +128,7 @@ const away = async (page) => {await page.mouse.move(800, 24); await page.waitFor
   /* 4. a held button */
   await away(page);
   let p = await over(page, RUNNER);
-  await page.mouse.move(p.x - 3, p.y); await page.mouse.down(); await page.mouse.move(p.x, p.y, {steps: 3}); await page.waitForTimeout(600);
+  await page.mouse.down(); await page.mouse.move(p.x, p.y, {steps: 6}); await page.waitForTimeout(600);   /* pressed off it, and brought onto it */
   eq(await shown(page), null, "with a button held, as in a drag, nothing comes");
   await page.mouse.up(); await away(page);
   /* 6. what it costs */
@@ -138,6 +138,9 @@ const away = async (page) => {await page.mouse.move(800, 24); await page.waitFor
   /* 4. the fight ends under a still pointer */
   await page.mouse.move(p.x, p.y); await page.waitForTimeout(600);
   ok(await shown(page), "(shown again)");
+  await page.evaluate(() => {globalThis.__gone = 0; globalThis.__shown = document.getElementById("cm-board-peek"); globalThis.__watch = setInterval(() => {if (!document.getElementById("cm-board-peek")) __gone += 1;}, 10);});
+  await send("declared"); await page.waitForTimeout(500);
+  eq(await page.evaluate(() => {clearInterval(__watch); return [__gone, document.getElementById("cm-board-peek") === __shown];}), [0, true], "the board drawn again in the same fight, under a still pointer, keeps the pop-up up");
   await send("after"); await page.waitForTimeout(200);
   eq(await shown(page), null, "the fight over, the pop-up goes though the pointer never moved");
   /* 5. face down */

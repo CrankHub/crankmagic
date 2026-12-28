@@ -3569,6 +3569,7 @@ globalThis.CrankBoard = Object.seal({
     div.style.left = `${Math.round(x)}px`; div.style.top = `${Math.round(y)}px`;
   }
   function stillUnder(id) {
+    if (holoOver === id) return true;   /* over a hologram, which is asked again as soon as it is drawn (holoStill) */
     const under = pointerAt && document.elementFromPoint(pointerAt.x, pointerAt.y);
     const el = under && under.closest && under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]");
     return !!el && Number(el.dataset.card ?? el.dataset.peekCard) === id && !el.closest(".cm-board-peek");
@@ -4197,7 +4198,7 @@ globalThis.CrankBoard = Object.seal({
     render();
     if (keptPeek && !document.getElementById("cm-board-peek")) {
       const under = pointerAt && document.elementFromPoint(pointerAt.x, pointerAt.y), host = document.getElementById("cm-board");
-      if (host && under && (under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]") || pictureAt(under, null))) host.append(keptPeek);
+      if (host && under && (under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]") || holoOver !== null || pictureAt(under, null))) host.append(keptPeek);
     }
     placePeek();
     if (focusData && Object.keys(focusData).length) {
@@ -6482,18 +6483,18 @@ globalThis.CrankBoard = Object.seal({
      them instead (CrankHolo.at), and only over bare table: a card, a button or a menu under the pointer keeps its own hover. */
   const HOLO_UNDER = ".cm-bcard, button, a, input, select, summary, [data-peek-card], [data-peek-name], .cm-stage-actions, .cm-stage-caption, .cm-stage-hand";
   let holoOver = null;
-  function holoHover(target, pressed = false) {
+  function holoHover(target, pressed = false, still = false) {
     if (holoOver === null && (pressed || !globalThis.CrankHolo)) return;
     const own = target?.closest?.(HOLO_UNDER), free = !pressed && !showing && !own && target?.closest?.("#cm-board .cm-stage-region");
     const on = free ? CrankHolo.at(pointerAt.x, pointerAt.y) : null, id = on && findCard(on.id)?.name ? on.id : null;
     if (id === holoOver) return;
     holoOver = id;
     const asks = target?.closest?.(".cm-bcard, [data-peek-card], [data-peek-name]") || pictureAt(target);
-    if (!asks || pressed) peek(null);   /* else what is under the pointer has already asked for its own */
+    if (!asks || pressed || still) peek(null);   /* else what is under the pointer has already asked for its own */
     if (id !== null) peek(on.el);
   }
   /* The fight moved or ended under a still pointer: nothing says it was left. */
-  function holoStill() {if (holoOver !== null && pointerAt) holoHover(document.elementFromPoint(pointerAt.x, pointerAt.y));}
+  function holoStill() {if (holoOver !== null && pointerAt) holoHover(document.elementFromPoint(pointerAt.x, pointerAt.y), false, true);}
   document.addEventListener("pointermove", (event) => {if (event.pointerType === "mouse") holoHover(event.target, event.buttons !== 0);}, {passive: true});
   document.addEventListener("pointerdown", () => {if (peekId !== null) peek(null);}, {capture: true});
   /* A press on the monarch's crown (ROB-289) says what the monarch does, as a callout, where a touch has no hover; the seat
