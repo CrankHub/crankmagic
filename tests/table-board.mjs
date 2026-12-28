@@ -66,7 +66,7 @@ import assert from "node:assert/strict";
 import {readFileSync, mkdirSync, writeFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {openBrowser, loadLiveState, legendaryNames} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, legendaryNames, boardSettings, saveSettings, closeSettings, placeModules} from "./uat/browser-runner.mjs";
 import {basicCards, RoomError} from "../game/room/room.mjs";
 import {GameTable} from "../cloud/game-room.mjs";
 
@@ -527,13 +527,12 @@ try {
   await shot(rob.page, "table-vitals-1400");
   await rob.page.keyboard.press("Escape");
   /* A board has no header or vitals pill over it any more (Rob, 2026-10-28: a name in plain text above the mat), so another seat's pill is gone; Table vitals' other door is
-     Settings, General's Table vitals button, which leaves Settings and opens the same sheet. */
+     Table ▾'s Table vitals, which opens the same sheet (ROB-724; Settings held it before). */
   /* With Actions shut the pending choice floats over the stage; open, it is in the drawer and the stage is free. */
   await rail(rob.page, true);
-  await utility(rob.page, "board-tools");
-  await rob.page.locator("#cm-dialog [data-action=board-vitals]").click();
+  await utility(rob.page, "board-vitals");
   await rob.page.locator(".cm-table-vitals").waitFor();
-  ok(await rob.page.locator(".cm-table-vitals [role=row]").count() >= 3, "Settings' Table vitals button opens Table vitals too, every seat's in it");
+  ok(await rob.page.locator(".cm-table-vitals [role=row]").count() >= 3, "Table ▾'s Table vitals opens it too, every seat's in it");
   await rob.page.keyboard.press("Escape");
 
   /* THE BARS TOWARD 21 (CR 903.10a; the plan review's C1, 2026-10-03). The tally is kept under the commander's key, the
@@ -673,20 +672,15 @@ try {
   const sHand = await sizes();
   ok(Math.abs(sHand.hand / s100.hand - 1.3) < 0.02 && Math.abs(sHand.board - sBoard.board) < 0.0005 && sHand.scopes[1] === "1.3" && sHand.outs[1] === "130%",
     `Hand cards, in Camera, sizes the hand's cards alone (${s100.hand.toFixed(0)} → ${sHand.hand.toFixed(0)}px; the boards' cards keep their size on their boards)`);
-  await utility(rob.page,"board-tools","video");
-  await rob.page.locator("#cm-board-tools [data-card-scale]").fill("120");
-  const sTools = await sizes(), toolsOut = await rob.page.locator("#cm-board-tools [data-card-scale]").evaluate((el) => el.parentElement.querySelector("output").textContent);
-  /* Opening Play settings closes Camera (Hand cards and Cards live in it), so the two sliders' values are read from the cards and, below, from Camera reopened. */
+  /* THE TABLE'S CARD SIZE (the app's, ⌘/Ctrl + and −): it had a slider in the old Play settings window, a second home for what
+     Camera sets, and lost it there (ROB-724, D6). Moving it still sets Board cards and Hand cards to its value. */
+  await tableCardSize(rob.page, 120);
+  const sTools = await sizes();
   const toolsScaleFits=sTools.board>s100.board&&sTools.board<=naturalUpper.board;
-  ok(sTools.badgeFits&&sTools.scopes.join() === "1.16,1.2" && toolsOut === "120%" && toolsScaleFits && Math.abs(sTools.hand / s100.hand - 1.2) < 0.02,
-    `Tools is the table's card size, and moving it sets Board cards and Hand cards to its value (${toolsOut}; cards ${sTools.scopes.join(", ")})`);
-  await rob.page.click("#cm-dialog [data-action=board-settings-save]");
-  await cameraIs(true);
-  eq((await sizes()).outs, ["120%", "120%"], "and Camera shows Cards and Hand cards at Tools' value");
-  await cameraIs(false);
-  await utility(rob.page,"board-tools","video");
-  await rob.page.locator("#cm-board-tools [data-card-scale]").fill("100");
-  await rob.page.click("#cm-dialog [data-action=board-settings-save]");
+  ok(sTools.badgeFits&&sTools.scopes.join() === "1.16,1.2" && toolsScaleFits && Math.abs(sTools.hand / s100.hand - 1.2) < 0.02,
+    `the table's card size sets Board cards and Hand cards to its value (cards ${sTools.scopes.join(", ")})`);
+  eq(sTools.outs, ["120%", "120%"], "and Camera shows Cards and Hand cards at that value");
+  await tableCardSize(rob.page, 100);
   await cameraIs(true);
   eq((await sizes()).outs, ["100%", "100%"], "and back to 100%, all three agree");
   await boardSlider.fill("100");
@@ -794,15 +788,19 @@ try {
   ok(Math.abs(peekCap.peek-Math.min(448,(peekCap.win-80)))<2&&Math.abs(peekCap.w-Math.min(320,(peekCap.win-80)*5/7))<2, `the hover card is read at its normal 320px width cap, and within the window (${peekCap.peek}px tall in ${peekCap.win}px; ${peekCap.w}px wide; her mat is ${peekCap.mat}px)`);
   await maya.page.mouse.move(2, 2);
   await maya.page.locator("#cm-board-peek").waitFor({state: "detached", timeout: 5000});
-  /* THE CALLOUTS (the Replit brief's overlay): Tools › Try the callouts shows the grammar on demand, at most three at
-     once, in a layer beside the board that a view's repaint leaves alone. */
-  await utility(maya.page,"board-tools","general");
+  /* THE CALLOUTS (the Replit brief's overlay): Try, beside Callouts over the table in Settings, plays one over the table with the
+     window out of the way (ROB-724), in a layer beside the board that a view's repaint leaves alone. */
+  await boardSettings(maya.page);
   await maya.page.click("[data-action=board-callout-demo]");
+  ok(await maya.page.locator("#cm-dialog.is-peeking").count() === 1, "Settings steps aside while the callout plays");
   await maya.page.locator(".cm-callout").first().waitFor({timeout: 3000});
-  await maya.page.waitForTimeout(1500);
+  await maya.page.waitForTimeout(500);
   const called = await maya.page.evaluate(() => ({n: document.querySelectorAll("#cm-board-callouts .cm-callout").length, words: [...document.querySelectorAll("#cm-board-callouts .cm-callout-word")].map((w) => w.textContent.trim()), outside: !document.getElementById("cm-board").contains(document.getElementById("cm-board-callouts")), hidden: document.getElementById("cm-board-callouts").getAttribute("aria-hidden")}));
   ok(called.n >= 1 && called.n <= 3 && called.words.some((w) => /YOUR TURN|INCOMING|HIT/.test(w)) && called.outside && called.hidden === "true", `the callouts show, three at most (${called.n}: ${called.words.join(", ")}), beside the board and not read aloud`);
   await maya.page.waitForFunction(() => !document.querySelector("#cm-board-callouts .cm-callout"), null, {timeout: 20000});
+  await maya.page.locator("#cm-dialog[open]:not(.is-peeking)").waitFor({timeout: 5000});
+  ok(true, "and comes back when it has");
+  await closeSettings(maya.page);
   await chooseView(maya.page,"full"); await fullTools(maya.page);
   await maya.page.locator(".cm-stage-rail").waitFor();
   const pillClear = await maya.page.evaluate(() => {const controls = document.querySelector(".cm-stage-actions") || document.querySelector(".cm-stage-top"), pill = controls.getBoundingClientRect(), cards = [...document.querySelectorAll(".cm-full-mine .cm-bcard[data-card]")].map((c) => c.getBoundingClientRect()), stream = parseFloat(document.querySelector(".cm-stage-region").style.getPropertyValue("--land-stream-y")), top = document.querySelector(".cm-stage-region").getBoundingClientRect().top;
@@ -874,16 +872,13 @@ try {
   await shot(rob.page, "coach-full-1400");
   await rob.page.click("#cm-board-coach [aria-label='Close the Coach']");
   /* B1, item 23: the rail squares its own buttons, not the ones in the menus it opens. */
-  await utility(rob.page,"board-tools");
-  await rob.page.locator("#cm-board-tools").waitFor();
-  await settingsSection(rob.page, "general");
-  const toolsMenu = await rob.page.evaluate(() => {
-    const bs = [...document.querySelectorAll("#cm-board-tools .cm-tabbed-panel:not([hidden]) .v-button")].map((el) => ({r: el.getBoundingClientRect(), clipped: el.scrollWidth > el.clientWidth + 1}));
-    const overlap = bs.some((a, i) => bs.some((b, j) => j > i && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1));
-    return {n: bs.length, overlap, clipped: bs.filter((x) => x.clipped).length, narrow: bs.filter((x) => x.r.width <= 40).length};
+  await boardSettings(rob.page);
+  const rowsAt = await rob.page.evaluate(() => {
+    const bs = [...document.querySelectorAll("#cm-dialog .cm-tabbed-panel:not([hidden]) .cm-set-row")].map((el) => ({r: el.getBoundingClientRect(), clipped: el.scrollWidth > el.clientWidth + 1}));
+    return {n: bs.length, overlap: bs.some((a, i) => bs.some((b, j) => j > i && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)), clipped: bs.filter((x) => x.clipped).length, narrow: bs.filter((x) => x.r.width <= 240).length};
   });
-  ok(toolsMenu.n >= 4 && !toolsMenu.overlap && !toolsMenu.clipped && !toolsMenu.narrow, `in Full screen the Tools menu's ${toolsMenu.n} buttons are whole: none overlaps another, none is squared or clipped`);
-  eq(await rob.page.locator("#cm-board-tools [data-action=ai-settings]").count(), 1, "and among them AI Coach settings…, the same panel as Settings' (AI-6)");
+  ok(rowsAt.n >= 7 && !rowsAt.overlap && !rowsAt.clipped && !rowsAt.narrow, `in Full screen Settings' ${rowsAt.n} Gameplay rows are whole: none overlaps another, none is squeezed or clipped`);
+  eq(await rob.page.locator("#cm-dialog [role=tab][data-tab=ai-coach]").count(), 1, "and AI Coach is a section of the same window (AI-6)");
   await shot(rob.page, "tools-full-1400");
   await rob.page.keyboard.press("Escape");
   await chooseView(rob.page,"focus");
@@ -967,14 +962,12 @@ try {
   ok(["DRAW", "MAIN1", "MAIN2", "END_OF_TURN"].every((p) => askedIn.has(p)) && [...askedIn].every((p) => ["DRAW", "MAIN1", "MAIN2", "END_OF_TURN"].includes(p)),
     `Next step walks the steps into turn 2, on both boards, and the room asked someone only where there was something to do, for Draw card, and at the end of their own turn (${[...askedIn].join(", ")}); the rest passed by themselves`);
   /* X8c, HOLD PRIORITY / YIELD: at the turn's end the switch puts itself away, and on the next player's turn the same
-     switch is Yield this turn; Tools says what it does, and that until then you hold priority. */
+     switch is Yield this turn; it says what it does itself, and that until then you hold priority. */
   ok((await text(active.page, "[data-action=board-skip]")).trim() === "Yield this turn", "at the turn's end Skip to end puts itself away, and on the next player's turn it is Yield this turn");
   ok((await text(other.page, "[data-action=board-skip]")).trim() === "Skip to end", "while on that player's own board it is still Skip to end");
-  await utility(active.page,"board-tools","gameplay");
-  const yieldHelp = await text(active.page, "#cm-board-tools .cm-board-yield-help");
+  const yieldHelp = await active.page.locator(".cm-stage-actions [data-yield-control]").getAttribute("title");
   ok(new RegExp(`Yield this turn passes all your priority for the rest of ${active === rob ? "Maya" : "Rob"}'s turn`).test(yieldHelp) && /required decisions/.test(yieldHelp) && /after the room acknowledges/.test(yieldHelp),
-    `Tools explains room Yield, required decisions, and acknowledged cancellation ("${yieldHelp.trim().slice(0, 90)}…")`);
-  await active.page.click("#cm-dialog .cm-dialog-close");
+    `the control explains room Yield, required decisions, and acknowledged cancellation ("${yieldHelp.trim().slice(0, 90)}…")`);
   /* ROB-28: cross the real GameTable socket seam, not only the controlled
      acknowledgment fixture. The other person still owns this main-phase choice. */
   const yieldingEmail = active === rob ? ROB : MAYA, peerEmail = other === rob ? ROB : MAYA;
@@ -988,33 +981,36 @@ try {
     "Start and Stop reach the real room as explicit policy frames");
   eq(await rob.page.locator(".cm-stage-top .cm-board-ribbon li.is-now").count() + await maya.page.locator(".cm-stage-top .cm-board-ribbon li.is-now").count(), 2, "the step ribbon in each strip lights exactly one step, on every turn");
 
-  /* CARD SIZE: the app's slider, in Tools; ⌘/Ctrl − steps it. */
+  /* CARD SIZE: ⌘/Ctrl − steps the table's; Camera has the sliders. */
   const handWidth = (page) => page.evaluate(() => document.querySelector(".cm-stage-fan .cm-bcard").getBoundingClientRect().width);
   const w100 = await handWidth(rob.page);
-  await utility(rob.page,"board-tools","video");
-  ok(/60% – 160%/.test(await text(rob.page, "#cm-board-tools .cm-board-size")), "Tools carries the card-size slider, 60% to 160%");
-  /* B8: Tools › Sound, the pack's three settings: the effects and the music as sliders, and a mute, remembered. */
-  await settingsSection(rob.page, "audio");
-  eq(await rob.page.locator("#cm-board-tools [data-board-sound]").evaluateAll((els) => els.map((el) => [el.dataset.boardSound, el.min, el.max, el.value])), [["sfx", "0", "100", "50"], ["bgm", "0", "100", "18"]], "Tools › Sound: Effects at 50% and Music at 18%, each a slider from 0 to 100%");
-  await rob.page.locator("#cm-board-tools [data-board-sound=sfx]").fill("30");
-  await rob.page.click("#cm-board-tools [data-action=board-mute]");
-  const soundKept = await rob.page.evaluate(() => [localStorage.getItem("crankmagic-audio-sfx"), localStorage.getItem("crankmagic-audio-muted")]);
-  ok(soundKept[0] === "0.3" && soundKept[1] === "true" && /turn on/.test(await text(rob.page, "#cm-board-tools [data-action=board-mute]")), `moving Effects and pressing Mute are remembered on the device (${soundKept.join(", ")})`);
-  await rob.page.click("#cm-board-tools [data-action=board-mute]");
-  await rob.page.locator("#cm-board-tools [data-board-sound=sfx]").fill("50");
-  await settingsSection(rob.page, "video");
-  await rob.page.locator("#cm-board-tools [data-card-scale]").fill("140");
-  const w140 = await handWidth(rob.page);
-  ok(Math.abs(w140 / w100 - 1.4) < 0.02, `the slider sizes the hand's cards as it moves (${w100.toFixed(0)}px → ${w140.toFixed(0)}px at 140%)`);
+  await tableCardSize(rob.page, 140);
   await rob.page.evaluate(() => document.activeElement && document.activeElement.blur());
+  const w140 = await handWidth(rob.page);
+  ok(Math.abs(w140 / w100 - 1.4) < 0.02, `the table's card size sizes the hand's cards (${w100.toFixed(0)}px → ${w140.toFixed(0)}px at 140%)`);
   await rob.page.keyboard.press("Control+Minus");
   const w130 = await handWidth(rob.page);
   ok(Math.abs(w130 / w100 - 1.3) < 0.02, `and Ctrl − steps it down by ten (${w130.toFixed(0)}px at 130%)`);
-  await rob.page.locator("#cm-board-tools [data-card-scale]").fill("100");
-  /* The accessibility pass: Escape closes Tools, as it closes every menu on the board. */
+  await tableCardSize(rob.page, 100);
+  /* B8: Settings › Audio, the pack's three settings: the effects and the music as sliders, and a mute, remembered once saved. */
+  await boardSettings(rob.page, "audio");
+  eq(await rob.page.locator("#cm-set-sfx, #cm-set-bgm").evaluateAll((els) => els.map((el) => [el.id, el.min, el.max, el.value])), [["cm-set-sfx", "0", "100", "50"], ["cm-set-bgm", "0", "100", "18"]], "Settings › Audio: Effects at 50% and Music at 18%, each a slider from 0 to 100%");
+  const soundKept = () => rob.page.evaluate(() => [localStorage.getItem("crankmagic-audio-sfx"), localStorage.getItem("crankmagic-audio-muted")]);
+  const soundWas = await soundKept();
+  await rob.page.locator("#cm-set-sfx").fill("30");
+  await rob.page.click("#cm-set-mute");
+  eq(await soundKept(), soundWas, "a level tried is heard, not kept");
+  await saveSettings(rob.page);
+  eq(await soundKept(), ["0.3", "true"], "saved, Effects and Mute all are remembered on the device");
+  await boardSettings(rob.page, "audio");
+  await rob.page.click("#cm-set-mute");
+  await rob.page.locator("#cm-set-sfx").fill("50");
+  await saveSettings(rob.page);
+  /* The accessibility pass: Escape closes Settings, as it closes every menu on the board. */
+  await boardSettings(rob.page);
   await rob.page.keyboard.press("Escape");
-  await rob.page.locator("#cm-board-tools").waitFor({state: "detached", timeout: 5000});
-  ok(true, "Escape closes Tools");
+  await rob.page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 5000});
+  ok(true, "Escape closes Settings");
 
   /* CARD ZOOM: held under the pointer, a card shows large; a right click opens it with what it can do. */
   const robCard = rob.page.locator(".cm-stage-fan .cm-bcard").first(), robCardName = (await robCard.getAttribute("aria-label")).split(/[,:]/)[0];
@@ -1172,10 +1168,7 @@ try {
   ok(await heard(ROB, "sfx/sfx_cast_creature.mp3") && await heard(MAYA, "sfx/sfx_cast_creature.mp3"), "the creature cast is heard at both boards, as a creature summoned");
   /* THE PANEL, a tapped land in it -- here, once its mana is spent on the creature: a land just tapped, its mana unspent,
      untaps on a click (room.mjs, untapMana), and this one is only shown. */
-  await utility(second.page,'board-tools','general');
-  await second.page.locator('[data-action=board-modules-settings]').click();
-  await second.page.getByRole('radio',{name:'Resources: Right',exact:true}).check();
-  await second.page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  await placeModules(second.page,{resources:'right'});
   /* (arranging the drawers' modules may change how much room the boards keep clear of them; opening a drawer must not) */
   await second.page.waitForTimeout(300);
   if(await second.page.locator('.cm-stage-side.is-open').count()) await second.page.locator('.cm-stage-right').click();
@@ -1256,13 +1249,11 @@ try {
   }
   await holdCast.waitFor({timeout: 20000});
   const heldName = (await holdCast.getAttribute("aria-label")).split(/[,:]/)[0];
-  await utility(maya.page,"board-tools","gameplay");
-  await maya.page.check("#cm-board-tools [data-board-hold]");
-  /* The choice says itself, with no paragraph explaining it (Rob, Oct 21: "We don't want to directly state everything as
-     written out instruction to end users"). */
-  await maya.page.locator("#cm-board-tools [data-board-hold]:checked").waitFor({timeout: 5000});
-  await maya.page.click("#cm-dialog [data-action=board-settings-save]");
-  eq(await maya.page.evaluate(() => localStorage.getItem("cm-board-hold")), "on", "Tools' Hold priority after I cast is kept on the device once saved");
+  await boardSettings(maya.page);
+  await maya.page.click("#cm-set-hold");
+  await maya.page.locator("#cm-set-hold[aria-checked=true]").waitFor({timeout: 5000});
+  await saveSettings(maya.page);
+  eq(await maya.page.evaluate(() => localStorage.getItem("cm-board-hold")), "on", "Hold priority after I cast is kept on the device once saved");
   const sentBefore = sent[MAYA].length;
   await useCardOffer(maya.page, maya.page.locator(".cm-stage-fan .cm-bcard.is-bright[aria-label*='Cast']").first(), "cast");
   await waitText(maya.page, ".cm-stage-actions [data-action=board-pass]", new RegExp(`Resolve ${heldName}`));
@@ -1503,23 +1494,23 @@ try {
 
   /* B1, items 21 and 24: the history opens from a clock wherever it is offered, never ☰ (the menu's) or ⌕; the Coach is
      its own glyph, the same wherever it is named, and ✦ is nowhere. */
-  /* History keeps its glyph on the board; Play settings supplies Recommended actions. */
+  /* History keeps its glyph on the board; Table ▾ supplies Recommended actions. */
   const histGlyphs = await rob.page.evaluate(() => [...document.querySelectorAll("#cm-board [data-action=board-history]")].map((el) => [(el.querySelector("svg.cm-icon") || {}).outerHTML || "", el.textContent]));
-  await utility(rob.page,"board-tools");
+  if (!await rob.page.locator('#cm-table-menu').count()) await rob.page.locator('[data-action=board-table-menu]').click();
   const glyphs = await rob.page.evaluate((histGlyphs) => {
     const svg = (el) => (el.querySelector("svg.cm-icon") || {}).outerHTML || "";
-    const hist = histGlyphs.map(([g]) => g), coachEls = [...document.querySelectorAll("#cm-board [data-action=board-coach], #cm-board-tools [data-action=board-coach]")].filter(el=>el.querySelector("svg.cm-icon"));
+    const hist = histGlyphs.map(([g]) => g), coachEls = [...document.querySelectorAll("#cm-board [data-action=board-coach]")].filter(el=>el.querySelector("svg.cm-icon"));
     return {hist: hist.length, histSame: hist.every((g) => g && g === hist[0]), histText: histGlyphs.map(([, t]) => t).join(""),
-      coach: coachEls.length, coachSame: coachEls.every((el) => svg(el) && svg(el) === svg(coachEls[0])), differ: hist[0] !== svg(coachEls[0]), star: document.getElementById("cm-board").innerHTML.includes("✦") || document.getElementById("cm-dialog").innerHTML.includes("✦")};
+      coach: coachEls.length, coachSame: coachEls.every((el) => svg(el) && svg(el) === svg(coachEls[0])), differ: hist[0] !== svg(coachEls[0]), star: document.getElementById("cm-board").innerHTML.includes("✦")};
   }, histGlyphs);
   /* The History box has no clock now (Rob, 2026-12-23: "remove the 'History' header and icon"); History opens from the Table menu,
      and any clock still offered for it is the same one, never ☰ or ⌕. */
   ok(await rob.page.locator(".cm-board-band [data-action=board-history]").count() === 0 && glyphs.histSame && !/[☰⌕]/.test(glyphs.histText), `no clock in the History box, and History's clock, wherever offered (${glyphs.hist} places), is one glyph, not ☰ or ⌕`);
+  await rob.page.locator('[data-action=board-table-menu]').click();
   ok(glyphs.coach >= 2 && glyphs.coachSame && glyphs.differ && !glyphs.star, `the icon-bearing Coach controls share their own glyph (${glyphs.coach} places), and ✦ is nowhere on the board: ${JSON.stringify(glyphs)}`);
-  await rob.page.click("#cm-dialog .cm-dialog-close");
   await chooseView(rob.page,"full"); await fullTools(rob.page);
   await rob.page.locator(".cm-stage-rail").waitFor();
-  ok(await rob.page.locator('.cm-stage-rail [data-action="board-rotate"], .cm-stage-rail [data-action="board-view"], .cm-stage-rail [data-action="board-tools"]').count()===0,
+  ok(await rob.page.locator('.cm-stage-rail [data-action="board-rotate"], .cm-stage-rail [data-action="board-view"], .cm-stage-rail [data-action="board-settings"]').count()===0,
     "Full screen removes the legacy seat, settings and separate view buttons from the drawer");
   await chooseView(rob.page,"focus");
   await rob.page.locator(".cm-board-mat").waitFor();
@@ -1612,12 +1603,11 @@ try {
   await rob.page.locator("#cm-board-coach[hidden]").waitFor({state: "attached"});
   ok(true, "Escape closes the Coach");
   eq(await matWidth(), matBefore, "closing Coach restores the mat's available width");
-  await utility(rob.page,"board-tools","general");
-  await rob.page.click("#cm-board-tools [data-action=board-coach]");
+  await utility(rob.page,"board-coach");
   await rob.page.locator("#cm-board-coach:not([hidden])").waitFor();
   await rob.page.click("#cm-board-coach [aria-label='Close the Coach']");
   await rob.page.locator("#cm-board-coach[hidden]").waitFor({state: "attached"});
-  ok(true, "Tools › Recommended actions opens it too, and ✕ closes it");
+  ok(true, "Table ▾ › Recommended actions opens it too, and ✕ closes it");
   await chooseView(maya.page,"full"); await fullTools(maya.page);
   await fullCoach(maya.page);
   await maya.page.locator("#cm-board-coach:not([hidden])").waitFor();
@@ -1769,16 +1759,18 @@ try {
   await rob.page.click("#cm-board-nav a[href='#decks']");
   await rob.page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 30000});
   await rob.page.locator("#cm-game-on").waitFor({timeout: 10000});
-  /* NEVER BEHIND THE GAME: callouts still waiting when the game ends -- Try the callouts' eight, here -- are cleared with
-     the ones on screen, so nothing from before covers the game-over panel; the game's end is the last word. */
-  await utility(maya.page,"board-tools","general");
+  /* NEVER BEHIND THE GAME: a callout still on the table when the game ends is cleared with it, so nothing from before covers
+     the game-over panel; the game's end is the last word. */
+  await boardSettings(maya.page);
   await maya.page.click("[data-action=board-callout-demo]");
   await maya.page.locator(".cm-callout").first().waitFor({timeout: 3000});
-  await utility(maya.page,"board-tools","gameplay");
-  await maya.page.click("#cm-board-tools [data-action=board-end]");
-  eq((await text(maya.page, "#cm-board-tools [data-action=board-end][data-confirm='1']")).trim(), "End for everyone · keep the record", "End game in Tools asks a second tap first, naming what it does");
+  await maya.page.locator("#cm-dialog[open]:not(.is-peeking)").waitFor({timeout: 5000});
+  await closeSettings(maya.page);
+  await utility(maya.page,"board-end");
+  eq((await text(maya.page, "#cm-table-menu [data-action=board-end][data-confirm='1']")).trim(), "End game for everyone", "End game in Table ▾ asks a second tap first, in place");
+  ok(/The record is kept/.test(await text(maya.page, "#cm-table-menu")), "saying the record is kept");
   await shot(maya.page, "board-end-1280");
-  await maya.page.click("#cm-board-tools [data-action=board-end][data-confirm='1']");
+  await maya.page.click("#cm-table-menu [data-action=board-end][data-confirm='1']");
   await rob.page.waitForFunction(() => /Game over/.test(document.getElementById("cm-game-on")?.textContent || ""), null, {timeout: 15000});
   ok(!routes[ROB].at(-1).server.closed, "the game ended with Rob on Decks: his rail says Game over, and his socket stays open (a table takes no new one once its game is over)");
   await rob.page.click("#cm-game-on");
@@ -1908,14 +1900,12 @@ async function chooseView(page, view) {
   if (!await page.locator('.cm-stage-camera [data-action=board-view]').count()) await page.locator('[data-action=board-camera]').click();
   await page.locator('.cm-stage-camera [data-action=board-view][data-view="'+view+'"]').click();
 }
-async function utility(page, action, section = "general") {
+/* A door in Table ▾, in the header or on the board. Settings is boardSettings (tests/uat/browser-runner.mjs). */
+async function utility(page, action) {
   await dismissAccount(page);
-  if (action === 'board-tools') {
-    if (!await page.locator('#cm-board-tools').isVisible()) {
-      if (!await page.locator('#cm-table-menu [data-action=board-tools]').count()) await page.locator('[data-action=board-table-menu]').click();
-      await page.locator('#cm-table-menu [data-action=board-tools]').click();
-    }
-    await settingsSection(page, section);
+  if (['board-vitals', 'board-coach', 'board-end', 'board-concede'].includes(action)) {
+    if (!await page.locator('#cm-table-menu').count()) await page.locator('[data-action=board-table-menu]').click();
+    await page.locator(`#cm-table-menu [data-action=${action}]`).click();
   } else if (action === 'board-help') {
     if (!await page.locator('#cm-table-menu').count()) await page.locator('[data-action=board-table-menu]').click();
     await page.locator('#cm-table-menu [data-action=page-help][data-help=table]').click();
@@ -1938,19 +1928,14 @@ async function utility(page, action, section = "general") {
     });
   }
 }
-async function settingsSection(page, section) {
-  await page.locator(`#cm-dialog [role=tab][data-tab=${section}]`).click();
-}
+/* The table's card size set whole, as the slider and ⌘/Ctrl + and − set it. */
+function tableCardSize(page, n) {return page.evaluate((scale) => {__cm.setCardScale(scale); document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {scale, live: false}}));}, n);}
 async function placeModule(page, label, side) {
-  await utility(page, 'board-tools');
-  await page.locator('[data-action=board-modules-settings]').click();
-  await page.getByRole('radio', {name: label+': '+side, exact: true}).check();
-  await page.getByRole('button', {name: 'Save drawer modules', exact: true}).click();
+  await boardSettings(page, 'gameplay', 'modules');
+  await page.getByRole('group', {name: label, exact: true}).getByRole('button', {name: side, exact: true}).click();
+  if (await page.locator('#cm-dialog [data-action=settings-save]').count()) await saveSettings(page); else await closeSettings(page);
 }
-async function fullCoach(page) {
-  await utility(page, 'board-tools');
-  await page.locator('#cm-board-tools [data-action="board-coach"]').click();
-}
+function fullCoach(page) {return utility(page, 'board-coach');}
 async function bindSelection(page) {
   const binding = page.locator('#cm-board-decision [data-action=board-direct]:visible:not([disabled]), #cm-board-decision [data-action=board-confirm]:visible:not([disabled]), #cm-board-decision [data-action=board-flow-confirm]:visible:not([disabled])');
   await binding.first().waitFor();

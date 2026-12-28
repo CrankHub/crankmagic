@@ -4,11 +4,13 @@
 
      1. Camera ▾ closes on a press anywhere outside it -- the board, the table, the header -- and stays open for a
         press inside it.
-     2. Settings (Table ▾ › Play settings) is a window: the app's dialog, ✕ at its top right, Cancel and Save at its bottom
-        right, sized to the browser at every size and again when the window changes size. Save keeps what is set;
-        Cancel, ✕ and Escape put back what was set when it opened.
-     3. (Oct 26) Its sections run down the left -- General, Video, Audio, Gameplay -- and the chosen one uses the
-        window's whole width and fits it without scrolling on a desktop; below 640 px the tabs run across the top.
+     2. Settings (⚙ in the header, ROB-724; Table ▾ › Play settings before it) is the app's own window: ✕ at its top right, its
+        buttons at its bottom right, sized to the browser at every size and again when the window changes size. Save keeps
+        what is set; Cancel, ✕ and Escape put back what was set when it opened, the sound, the mat and the land included.
+     3. Its sections run down the left -- Gameplay, Video and Audio among them -- and the chosen one uses the window's whole
+        width and fits it without scrolling on a desktop; on a phone they are the window's first screen.
+     4. Callouts' Try plays one over the table with the window out of the way, and the next press only brings the window back.
+     5. Restore Play defaults, at the table, takes the choice not yet saved with it.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-settings-window.mjs
@@ -16,7 +18,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, saveSettings, closeSettings, placeModules, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-settings-window", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -47,19 +49,13 @@ async function board(mode, {width = 1440, height = 900} = {}) {
   return {page, context, errors};
 }
 const cameraOpen = (page) => page.locator("#cm-board .cm-stage-camera>div").count();
-const settingsOpen = (page) => page.evaluate(() => !!document.querySelector("#cm-dialog.cm-play-settings-dialog[open] #cm-board-tools"));
-async function openSettings(page) {
-  await page.locator("#cm-board [data-action=board-table-menu]").first().click();
-  await page.locator("#cm-board [data-action=board-tools]").first().click();
-  await page.locator("#cm-dialog[open] #cm-board-tools").waitFor({timeout: 5000});
-}
-const tab = async (page, id) => {await page.locator(`#cm-dialog [role=tab][data-tab=${id}]`).click(); await page.waitForTimeout(50);};
-const SECTIONS = ["general", "video", "audio", "gameplay"];
+const settingsOpen = (page) => page.evaluate(() => !!document.querySelector("#cm-dialog.cm-set-dialog[open]"));
+const SECTIONS = ["gameplay", "video", "audio"];
 /* Where the window and its parts are, against the browser's own size. */
 const layout = (page) => page.evaluate(() => {
   const r = (el) => {const b = el.getBoundingClientRect(); return {l: b.left, t: b.top, r: b.right, b: b.bottom};};
-  const d = document.getElementById("cm-dialog"), body = d.querySelector("#cm-board-tools");
-  const buttons = [...d.querySelectorAll(".cm-play-settings-foot .v-button")];
+  const d = document.getElementById("cm-dialog"), body = d.querySelector(".cm-tabbed-panels");
+  const buttons = [...d.querySelectorAll(".cm-set-foot .v-button")];
   return {vw: innerWidth, vh: innerHeight, dialog: r(d), close: r(d.querySelector(".cm-dialog-close")), foot: buttons.map((el) => ({text: el.textContent.trim(), ...r(el)})),
     body: r(body), pageScroll: document.documentElement.scrollWidth > innerWidth + 1,
     tabs: [...d.querySelectorAll(".cm-tabbed-nav [role=tab]")].map((el) => ({tab: el.dataset.tab, selected: el.getAttribute("aria-selected"), ...r(el)})),
@@ -96,44 +92,48 @@ try {
     await context.close();
   }
 
-  /* ---- 2. Settings is a window, sized to the browser ---- */
-  for (const [width, height] of [[1440, 900], [1024, 560], [390, 700]]) {
+  /* ---- 2 and 3. Settings is the app's window, sized to the browser ---- */
+  for (const [width, height] of [[1440, 900], [1024, 560]]) {
     const at = `${width}x${height}`;
     const {page, context, errors} = await board("focus", {width, height});
-    await openSettings(page);
-    ok(await settingsOpen(page), `${at}: Settings opens as a window`);
-    eq(await page.locator("#cm-board .cm-stage-camera>div").count(), 0, `${at}: Camera closes behind the settings window`);
+    await page.locator("#cm-board [data-action=board-camera]").click();
+    await page.locator("#cm-board [data-action=board-settings]").click();
+    ok(await settingsOpen(page), `${at}: ⚙ opens Settings`);
+    eq(await page.locator("#cm-dialog [role=tab][aria-selected=true]").getAttribute("data-tab"), "gameplay", `${at}: on Gameplay`);
+    eq(await cameraOpen(page), 0, `${at}: Camera closes behind the settings window`);
     const L = await layout(page);
     ok(L.dialog.l >= 0 && L.dialog.t >= 0 && L.dialog.r <= L.vw && L.dialog.b <= L.vh, `${at}: the window fits the browser (${JSON.stringify(L.dialog)})`);
     ok(!L.pageScroll, `${at}: no sideways scroll`);
     ok(L.close.r >= L.dialog.r - 40 && L.close.t <= L.dialog.t + 40, `${at}: ✕ at its top right (${JSON.stringify(L.close)})`);
-    eq(L.foot.map((f) => f.text), ["Cancel", "Save"], `${at}: Cancel and Save in its foot, Save last`);
-    ok(L.foot.every((f) => f.b <= L.dialog.b && f.b >= L.dialog.b - 60 && f.b <= L.vh) && L.foot[1].r >= L.dialog.r - 40, `${at}: at its bottom right, in view (${JSON.stringify(L.foot)})`);
-    /* the sections, down the left (across the top on a phone), one shown at a time and using the whole width */
-    eq(L.tabs.map((t) => t.tab), SECTIONS, `${at}: General, Video, Audio and Gameplay, in that order`);
-    if (width > 640) ok(L.tabs.every((t, i) => !i || (t.t > L.tabs[i - 1].t && Math.abs(t.l - L.tabs[0].l) < 2)) && L.tabs[0].l < L.panel.l, `${at}: stacked down the left, beside the section (${JSON.stringify(L.tabs.map((t) => [t.l, t.t]))})`);
-    else ok(L.tabs.every((t, i) => !i || Math.abs(t.t - L.tabs[0].t) < 2) && L.tabs[0].b <= L.panel.t, `${at}: across the top on a narrow screen`);
+    eq(L.foot.map((f) => f.text), ["Close"], `${at}: with nothing changed its foot has Close alone`);
+    await page.locator("#cm-set-hold").click();
+    const C = await layout(page);
+    eq(C.foot.map((f) => f.text), ["Cancel", "Save"], `${at}: a choice made, Cancel and Save, Save last`);
+    ok(C.foot.every((f) => f.b <= C.dialog.b && f.b >= C.dialog.b - 60 && f.b <= C.vh) && C.foot[1].r >= C.dialog.r - 40, `${at}: at its bottom right, in view (${JSON.stringify(C.foot)})`);
+    await page.locator("#cm-set-hold").click();
+    ok(SECTIONS.every((id) => L.tabs.some((t) => t.tab === id)) && L.tabs.every((t, i) => !i || (t.t > L.tabs[i - 1].t && Math.abs(t.l - L.tabs[0].l) < 2)) && L.tabs[0].l < L.panel.l, `${at}: the sections stacked down the left, beside the one shown (${JSON.stringify(L.tabs.map((t) => [t.tab, t.l, t.t]))})`);
     for (const id of SECTIONS) {
-      await tab(page, id);
+      await boardSettings(page, id);
       const P = (await layout(page)).panel;
       eq([P.tab, P.shown], [id, 1], `${at}: ${id} shows its own section and only that`);
       ok(P.r >= L.dialog.r - 40, `${at}: ${id} reaches the window's right side, not leaving it empty (${P.r} of ${L.dialog.r})`);
-      if (width > 640) ok(!P.scrolls, `${at}: ${id} fits the window without scrolling`);
+      if (height > 700) ok(!P.scrolls, `${at}: ${id} fits the window without scrolling`);
     }
     /* the last control is reachable */
-    await tab(page, "gameplay");
-    await page.locator("#cm-dialog [data-action=board-concede]").scrollIntoViewIfNeeded();
+    await boardSettings(page, "gameplay");
+    await page.locator("#cm-set-confirmations").scrollIntoViewIfNeeded();
     const last = await page.evaluate(() => {
-      const el = document.querySelector("#cm-dialog [data-action=board-concede]"), b = el.getBoundingClientRect();
-      return {inView: b.top >= 0 && b.bottom <= innerHeight, hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest("[data-action]") === el};
+      const el = document.querySelector("#cm-set-confirmations"), b = el.getBoundingClientRect();
+      return {inView: b.top >= 0 && b.bottom <= innerHeight, hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest("#cm-set-confirmations") === el};
     });
-    ok(last.inView && last.hit, `${at}: the last control (Concede) is in view and can be pressed (${JSON.stringify(last)})`);
+    ok(last.inView && last.hit, `${at}: the last row (Confirmations) is in view and can be pressed (${JSON.stringify(last)})`);
     /* the keyboard moves between the sections */
+    const shownNow = () => page.evaluate(() => [document.activeElement?.dataset.tab, document.querySelector("#cm-dialog .cm-tabbed-panel:not([hidden])")?.dataset.tabPanel]);
     await page.locator("#cm-dialog [role=tab][data-tab=gameplay]").focus();
-    await page.keyboard.press("Home");
-    eq(await page.evaluate(() => [document.activeElement?.dataset.tab, document.querySelector("#cm-dialog .cm-tabbed-panel:not([hidden])")?.dataset.tabPanel]), ["general", "general"], `${at}: Home goes to General and shows it`);
     await page.keyboard.press("ArrowDown");
-    eq(await page.evaluate(() => document.querySelector("#cm-dialog .cm-tabbed-panel:not([hidden])")?.dataset.tabPanel), "video", `${at}: the down arrow goes to Video`);
+    eq(await shownNow(), ["video", "video"], `${at}: the down arrow goes to Video and shows it`);
+    await page.keyboard.press("Home");
+    eq(await shownNow(), [L.tabs[0].tab, L.tabs[0].tab], `${at}: Home goes to the first section`);
     /* reactive: the browser grows smaller with the window open */
     await page.setViewportSize({width: Math.max(360, Math.round(width * 0.7)), height: Math.max(480, Math.round(height * 0.7))});
     await page.waitForTimeout(150);
@@ -142,74 +142,122 @@ try {
     eq(errors, [], `${at}: no page error (${errors.join(" | ")})`);
     await context.close();
   }
+  /* a phone: the header has no room for ⚙, so Settings is in the account menu, and its sections are the first screen */
+  {
+    const {page, context, errors} = await board("focus", {width: 390, height: 700});
+    eq(await page.locator("#cm-board [data-action=board-settings]").count(), 0, "390x700: no ⚙ in the phone's header");
+    const top = await page.evaluate(() => {const r = (s) => {const b = document.querySelector(`#cm-board ${s}`).getBoundingClientRect(); return [b.left, b.right];}; return {avatar: r("[data-action=board-profile]"), table: r("[data-action=board-table-menu]")};});
+    ok(top.avatar[1] <= top.table[0] + 1, `390x700: and the account button is clear of Table (${JSON.stringify(top)})`);
+    await page.locator("#cm-board [data-action=board-profile]").first().click();
+    await page.locator("#cm-user-menu [data-action=open-settings]").click();
+    ok(await settingsOpen(page), "390x700: Settings opens from the account menu, over the game");
+    for (const id of SECTIONS) {
+      await page.locator(`#cm-dialog [role=tab][data-tab=${id}]`).click();
+      const L = await layout(page);
+      eq([L.panel.tab, L.panel.shown], [id, 1], `390x700: ${id} is a screen of its own`);
+      ok(L.dialog.r <= L.vw && L.dialog.b <= L.vh && !L.pageScroll && L.foot.every((f) => f.b <= L.vh && f.r <= L.vw), `390x700: ${id} fits, its foot in view`);
+      await page.locator("#cm-dialog [data-action=settings-list]").click();
+    }
+    await closeSettings(page);
+    ok(await page.locator("#cm-board").count() === 1, "390x700: closed, the game is there");
+    eq(errors, [], `390x700: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
 
-  /* ---- 3. Save keeps; Cancel, ✕ and Escape put back ---- */
+  /* ---- Save keeps; Cancel, ✕ and Escape put back ---- */
   {
     const {page, context, errors} = await board("focus");
-    const hold = () => page.evaluate(() => localStorage.getItem("cm-board-hold"));
-    for (const [how, leave] of [["Cancel", (p) => p.locator("#cm-dialog .cm-play-settings-foot [data-action=close]").click()],
+    const kept = () => page.evaluate(() => ["cm-board-hold", "cm-mat", "cm-stage-background", "crankmagic-audio-sfx"].map((k) => localStorage.getItem(k)));
+    const mat = () => page.evaluate(() => document.querySelector("#cm-board .cm-mat.is-you").dataset.mat);
+    const posted = []; page.on("request", (r) => {if (r.method() === "POST" && /\/mat$/.test(r.url())) posted.push(r.postDataJSON());});
+    const before = await kept();
+    for (const [how, leave] of [["Cancel", (p) => p.locator("#cm-dialog .cm-set-foot").getByRole("button", {name: "Cancel", exact: true}).click()],
       ["✕", (p) => p.locator("#cm-dialog .cm-dialog-close").click()], ["Escape", (p) => p.keyboard.press("Escape")]]) {
-      await openSettings(page);
-      await tab(page, "gameplay");
-      await page.locator("#cm-dialog [data-board-hold]").check();
-      eq(await hold(), "on", `${how}: the choice previews as it is made`);
+      await boardSettings(page);
+      await page.locator("#cm-set-hold").click();
+      await page.locator("#cm-set-mat").selectOption("sea");
+      eq(await mat(), "sea", `${how}: the mat chosen is seen on the board at once`);
+      await boardSettings(page, "video"); await page.locator("#cm-set-background").selectOption("island-land");
+      await boardSettings(page, "audio"); await page.locator("#cm-set-sfx").fill("30");
+      eq(await kept(), before, `${how}: and nothing is kept while it is being tried`);
       await leave(page);
       await page.waitForTimeout(150);
       ok(!(await settingsOpen(page)), `${how} closes the window`);
-      ok((await hold()) !== "on", `${how} puts back Hold priority after I cast (${await hold()})`);
+      eq([await kept(), await mat(), posted.length], [before, "felt", 0], `${how} puts the mat back, keeps nothing and tells the table nothing`);
+      await boardSettings(page, "audio");
+      eq(await page.locator("#cm-set-sfx").inputValue(), "50", `${how}: the Effects volume is as it was`);
+      await boardSettings(page);
+      eq(await page.locator("#cm-set-hold").getAttribute("aria-checked"), "false", `${how}: and so is Hold priority after I cast`);
+      await closeSettings(page);
     }
-    await openSettings(page);
-    eq(await page.locator("#cm-dialog [role=tab][aria-selected=true]").getAttribute("data-tab"), "gameplay", "opened again, it opens on the section it was left on");
-    ok(!(await page.locator("#cm-dialog [data-board-hold]").isChecked()), "and shows what was put back");
-    const sfx = await page.locator("#cm-dialog [data-board-sound=sfx]").count();
-    await tab(page, "audio");
-    if (sfx) {
-      const was = await page.locator("#cm-dialog [data-board-sound=sfx]").inputValue();
-      await page.locator("#cm-dialog [data-board-sound=sfx]").fill("30");
-      await page.locator("#cm-dialog .cm-play-settings-foot [data-action=close]").click();
-      await openSettings(page);
-      eq(await page.locator("#cm-dialog [data-board-sound=sfx]").inputValue(), was, "Cancel puts back the Effects volume");
-    }
-    await tab(page, "gameplay");
-    await page.locator("#cm-dialog [data-board-hold]").check();
-    await page.locator("#cm-dialog [data-action=board-settings-save]").click();
-    await page.waitForTimeout(150);
-    ok(!(await settingsOpen(page)), "Save closes the window");
-    eq(await hold(), "on", "Save keeps Hold priority after I cast");
-    await openSettings(page);
-    ok(await page.locator("#cm-dialog [data-board-hold]").isChecked(), "opened again, it shows what was saved");
-    /* End game's second tap is drawn in the window, in the section it was pressed in */
-    await tab(page, "gameplay");
-    await page.locator("#cm-dialog [data-action=board-end]").click();
-    eq((await page.locator("#cm-dialog [data-action=board-end][data-confirm='1']").textContent()).trim(), "End for everyone · keep the record", "End game asks its second tap inside the window");
-    await page.locator("#cm-dialog [data-action=board-end-cancel]").click();
-    eq(await page.locator("#cm-dialog [data-action=board-end][data-confirm='1']").count(), 0, "and Keep playing takes it back");
-    eq(await page.locator("#cm-dialog [role=tab][aria-selected=true]").getAttribute("data-tab"), "gameplay", "drawn again, the window stays on Gameplay");
-    await page.locator("#cm-dialog .cm-dialog-close").click();
-    await page.waitForTimeout(150);
-    eq(await page.evaluate(() => document.activeElement?.dataset?.action), "board-table-menu", "closed, the focus goes back to Table");
-    if(page.viewportSize().width===1440) {
-      await openSettings(page);await tab(page,'general');await page.locator('#cm-board-tools [data-action=board-modules-settings]').click();await page.locator('#cm-drawer-settings').waitFor();
-      const actions=page.locator('#cm-drawer-settings tr').filter({has:page.locator('th', {hasText:/^Actions$/})});
-      eq(await actions.locator('input').count(),0,'fixed Actions location is honest text rather than unexplained disabled choices');ok((await actions.textContent()).includes('Always in the left drawer'),'fixed Actions row explains why the decision stays available');
-      ok(!/Drag its handle/.test(await page.locator('#cm-drawer-settings').textContent()),'drawer settings promise only the real arrow controls');
-      await page.locator('input[name=module-history][value=none]').check();await page.locator('[data-action=board-modules-save]').click();await page.locator('#cm-drawer-settings').waitFor({state:'hidden'});
-      eq(await page.locator('.cm-stage-module[data-module=history]').count(),0,'real None selection removes optional History module');eq(await page.locator('.cm-stage-module[data-module=actions]').count(),1,'saving preserves the fixed Actions module');
-      const stackToggle=page.locator('[data-action=board-stage-side][aria-controls=cm-stack-drawer]');if(await stackToggle.getAttribute('aria-expanded')!=='true')await stackToggle.click();
-      /* Chat joined Stack and Coach as a default module of the right drawer (2026-10-28), so Coach is no longer second: the arrow's guarantee is that it moves
-         Coach exactly one place up and leaves the others in their order. */
-      const order=()=>page.evaluate(()=>[...document.querySelectorAll('.cm-stage-modules[data-module-side=right]>.cm-stage-module')].map(m=>m.dataset.module));
-      const was=await order(),at=was.indexOf('coach');
-      ok(at>0,`Coach is below another module to begin with (${was})`);
-      await page.locator('[data-action=board-module-move][data-module=coach][data-by="-1"]').click();
-      await page.waitForFunction((i)=>document.querySelector('.cm-stage-modules[data-module-side=right]>.cm-stage-module:nth-child('+(i)+')')?.dataset.module==='coach',at);
-      const now=await order(),expected=[...was];expected.splice(at,1);expected.splice(at-1,0,'coach');
-      eq(now,expected,'real drawer arrow moves the saved module one place up and keeps the rest in order');
-    }
+    await boardSettings(page);
+    await page.locator("#cm-set-hold").click();
+    await page.locator("#cm-set-mat").selectOption("sea");
+    await boardSettings(page, "video"); await page.locator("#cm-set-background").selectOption("island-land");
+    await boardSettings(page, "audio"); await page.locator("#cm-set-sfx").fill("30");
+    await saveSettings(page);
+    await page.waitForFunction(() => localStorage.getItem("cm-mat") === "sea", null, {timeout: 5000});
+    eq(await kept(), ["on", "sea", "island-land", "0.3"], "Save keeps all four, from three sections at once");
+    eq([await mat(), posted], ["sea", [{mat: "sea"}]], "the mat stays on the board, and the table is told once, so everyone sees it");
+    eq(await page.evaluate(() => document.activeElement?.dataset?.action), "board-settings", "closed, the focus goes back to ⚙");
+    await boardSettings(page);
+    eq([await page.locator("#cm-set-hold").getAttribute("aria-checked"), await page.locator("#cm-set-mat").inputValue()], ["true", "sea"], "opened again, it shows what was saved");
+
+    /* ---- 4. Try ---- */
+    await page.locator("#cm-set-callouts").fill("0");
+    await page.locator("[data-action=board-callout-demo]").click();
+    eq([await page.locator("#cm-dialog.is-peeking").count(), await page.locator(".cm-callout").count()], [0, 0], "with the callouts off there is nothing to try: the window stays and says so");
+    ok(/Callouts are off/.test(await page.locator("#cm-notice").innerText()), "in words");
+    await page.locator("#cm-set-callouts").fill("100");
+    await page.locator("[data-action=board-callout-demo]").click();
+    await page.locator(".cm-callout").waitFor({timeout: 3000});
+    eq([await page.locator("#cm-dialog.is-peeking").count(), await page.locator(".cm-callout").evaluate((el) => el.style.getPropertyValue("--level"))], [1, "1"], "Try plays one callout as loud as the slider stands, before it is saved, with the window out of the way");
+    const saveAt = await page.locator("#cm-dialog [data-action=settings-save]").boundingBox();
+    await page.mouse.click(saveAt.x + 5, saveAt.y + 5);
+    await page.waitForTimeout(400);   /* a Save would have closed the window by now */
+    ok(await settingsOpen(page) && await page.locator("#cm-dialog.is-peeking").count() === 0 && await page.locator("#cm-dialog [data-action=settings-save]").count() === 1, "a press while it plays brings the window back and does nothing else: it lands on no button you cannot see");
+    await closeSettings(page);
+
+    /* ---- 5. Restore Play defaults, from the table ---- */
+    await boardSettings(page);
+    await page.locator("#cm-set-skip-empty").click();
+    await page.locator("[data-action=restore-play-defaults]").click();
+    await page.getByRole("button", {name: "Restore defaults", exact: true}).click();
+    await page.waitForFunction(() => document.querySelector("#cm-set-hold")?.getAttribute("aria-checked") === "false", null, {timeout: 10000});
+    eq([await page.locator("#cm-set-skip-empty").getAttribute("aria-checked"), await page.locator("#cm-dialog .cm-set-foot .v-button").allTextContents()], ["true", ["Close"]], "Restore Play defaults takes the choice not yet saved with it");
+    eq((await kept()).slice(0, 1).concat((await kept()).slice(2)), [null, null, null], "and the device keeps none of them");
+    await closeSettings(page);
+
+    /* ---- the drawers' modules ---- */
+    await boardSettings(page, "gameplay", "modules");
+    const actionsRow = page.locator("#cm-dialog .cm-set-row[data-row=module-actions]");
+    eq(await actionsRow.locator("button, input").count(), 0, "fixed Actions location is honest text rather than unexplained disabled choices");
+    ok((await actionsRow.textContent()).includes("Always in the left drawer"), "fixed Actions row explains why the decision stays available");
+    ok(!/Drag its handle/.test(await page.locator("#cm-dialog .cm-set-nested").textContent()), "drawer settings promise only the real arrow controls");
+    await closeSettings(page);
+    await placeModules(page, {history: "none"});
+    eq(await page.locator(".cm-stage-module[data-module=history]").count(), 0, "Hidden removes the optional History module");
+    eq(await page.locator(".cm-stage-module[data-module=actions]").count(), 1, "saving preserves the fixed Actions module");
+    await placeModules(page, {resources: "left", chat: "left"});
+    eq(await page.evaluate(() => ["resources", "chat"].map((id) => document.querySelector(`.cm-stage-module[data-module=${id}]`)?.closest("[data-module-side]")?.dataset.moduleSide)), ["left", "left"], "two modules moved in one Save both move");
+    const stackToggle = page.locator("[data-action=board-stage-side][aria-controls=cm-stack-drawer]");
+    if (await stackToggle.getAttribute("aria-expanded") !== "true") await stackToggle.click();
+    /* Chat joined Stack and Coach as a default module of the right drawer (2026-10-28), so Coach is no longer second: the arrow's guarantee is that it moves
+       Coach exactly one place up and leaves the others in their order. */
+    const order = () => page.evaluate(() => [...document.querySelectorAll(".cm-stage-modules[data-module-side=right]>.cm-stage-module")].map((m) => m.dataset.module));
+    const was = await order(), at = was.indexOf("coach");
+    ok(at > 0, `Coach is below another module to begin with (${was})`);
+    await page.locator('[data-action=board-module-move][data-module=coach][data-by="-1"]').click();
+    await page.waitForFunction((i) => document.querySelector(`.cm-stage-modules[data-module-side=right]>.cm-stage-module:nth-child(${i})`)?.dataset.module === "coach", at);
+    const now = await order(), expected = [...was]; expected.splice(at, 1); expected.splice(at - 1, 0, "coach");
+    eq(now, expected, "real drawer arrow moves the saved module one place up and keeps the rest in order");
+    await page.locator("[data-action=board-modules-choose]").first().click();
+    ok(await page.locator("#cm-dialog .cm-set-row[data-row=module-history]").count() === 1, "Choose modules…, in a drawer being arranged, opens Settings on this pane");
+    await closeSettings(page);
     eq(errors, [], `no page error (${errors.join(" | ")})`);
     await context.close();
   }
 } finally {
   await close();
 }
-console.log(`board-settings-window: ${checks} checks passed -- Camera closes on a press outside it in Focus and 3D; Settings is a window sized to the browser at three sizes and when made smaller, ✕ at its top right, Cancel and Save at its bottom right, its sections down the left (General, Video, Audio, Gameplay), each fitting without scrolling and using the full width; Save keeps, Cancel, ✕ and Escape put back.`);
+console.log(`board-settings-window: ${checks} checks passed -- Camera closes on a press outside it in Focus and 3D; ⚙ opens the one Settings window over the game at three sizes; what is tried is seen, Save keeps it, Cancel, ✕ and Escape put it back.`);

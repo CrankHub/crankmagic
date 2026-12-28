@@ -101,7 +101,7 @@ if(process.env.TABLETOP_PURE_ONLY==='1')process.exit(0);
 // The browser proof runs against the same cloud board, on isolated recorded room views.
 import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
-import {openBrowser} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, saveSettings, closeSettings} from "./uat/browser-runner.mjs";
 const {browser, close} = await openBrowser({name:"table-tabletop", flag:"GEOMETRY_REQUIRED"});
 /* 3D draws the default landscape (the rooms and their tables went, ROB-705) as its still, as a browser drawing in software
    does by default, on every page this suite opens: every check here holds the page against the geometry or against the
@@ -166,18 +166,17 @@ try {
     };
   });
   const MODULE_IDS=['history','coach','counter','resources','mana','stack','inspect','table','recommended','chat'];
-  const MODULE_TITLES=['History','AI Coach','Counter-Intel','Resources','Mana Pool','On the Stack','Card Preview','Table Vitals','Recommended Actions','Chat','Actions'];
-  const openDrawerSettings=async(p=page)=>{
-    if(!await p.locator('#cm-board #cm-table-menu').count())await p.locator('#cm-board [data-action=board-table-menu]').first().click();
-    await p.locator('#cm-board [data-action=board-tools]').click();
-    await p.getByRole('tab',{name:'General',exact:true}).click();
-    await p.getByRole('button',{name:'Set Side Drawer Modules',exact:true}).click();
-    await p.locator('#cm-drawer-settings').waitFor();
-  };
+  const MODULE_TITLES=['Actions','History','AI Coach','Counter-Intel','Resources','Mana Pool','On the Stack','Card Preview','Table Vitals','Recommended Actions','Chat'];
+  /* Side drawer modules, in Settings › Gameplay: a row for each module, Left, Right or Hidden (ROB-724). */
+  const openDrawerSettings=(p=page)=>boardSettings(p,'gameplay','modules');
+  const putModule=(title,side)=>page.getByRole('group',{name:title,exact:true}).getByRole('button',{name:side,exact:true}).click();
+  const putModules=async sideOf=>{for(const id of MODULE_IDS)await page.locator(`#cm-set-module-${id}-${sideOf(id)}`).click();};
+  /* A layout chosen again as it was leaves nothing to save, and the window closes by its corner. */
+  const saveModules=async()=>{if(await page.locator('#cm-dialog [data-action=settings-save]').count())await saveSettings(page);else await closeSettings(page);};
   const setModules=async({left=[],right=[]})=>{
     await openDrawerSettings();
-    for(const id of MODULE_IDS)await page.locator(`input[name="module-${id}"][value="${left.includes(id)?'left':right.includes(id)?'right':'none'}"]`).check();
-    await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+    await putModules(id=>left.includes(id)?'left':right.includes(id)?'right':'none');
+    await saveModules();
     await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   };
   page.on("pageerror",e=>errors.push(e.message));
@@ -355,22 +354,22 @@ try {
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   await page.locator('.cm-stage-right[data-action=board-stage-side]').click();
   await openDrawerSettings();
-  for(const id of MODULE_IDS) await page.locator(`input[name="module-${id}"][value="${['table','inspect','stack','history','counter'].includes(id)?'right':'none'}"]`).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  await putModules(id=>['table','inspect','stack','history','counter'].includes(id)?'right':'none');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   assert.equal(await page.locator('.cm-module-add, [data-action=board-module-add], [data-action=board-module-reset]').count(),0,'drawer configuration uses Settings without taking module space');
-  assert.equal(await page.locator('.cm-stage-rail [data-action="board-tools"]').count(),0,'Settings is no longer in the left drawer');
+  assert.equal(await page.locator('.cm-stage-rail [data-action="board-settings"]').count(),0,'Settings is no longer in the left drawer');
   /* Skip to end stands over the table in Full screen (Rob's fullscreen notes, Oct 21), the profile at the strip's right. */
   const profile=await page.locator('#cm-board [data-action=board-profile]').first().boundingBox(), skip=await page.locator('.cm-stage-actions [data-action="board-skip"]').boundingBox();
   assert.ok(profile.x>skip.x && profile.y<58 && skip.y>=58,'profile control sits at the right of the top strip, Skip to end over the table below it');
   await openDrawerSettings();
-  await page.getByRole('radio',{name:'History: Left',exact:true}).check();
-  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+  await putModule('History','Left');
+  await page.locator('#cm-dialog .cm-set-foot').getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await page.locator('.cm-stage-rail [data-module="history"]').count(),0,'Cancel does not change drawer placement');
   await openDrawerSettings();
-  await page.getByRole('radio',{name:'History: Left',exact:true}).check();
-  await page.getByRole('radio',{name:'Counter-Intel: None',exact:true}).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  await putModule('History','Left');
+  await putModule('Counter-Intel','Hidden');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   if(!await page.locator('.cm-stage-rail.is-open').count()) await page.locator('[data-action=board-stage-rail]').first().click();
   assert.equal(await page.locator('.cm-stage-rail .cm-stage-module[data-module="history"]').count(),1,'radio moves History into the left drawer');
@@ -385,8 +384,8 @@ try {
   }
   await page.locator('.cm-stage-right[data-action=board-stage-side]').click();
   await openDrawerSettings();
-  for(const id of MODULE_IDS) await page.locator(`input[name="module-${id}"][value="${['table','inspect','stack','history','counter'].includes(id)?'right':'none'}"]`).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  await putModules(id=>['table','inspect','stack','history','counter'].includes(id)?'right':'none');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   await page.waitForFunction(()=>document.querySelectorAll('.cm-stage-rail .cm-stage-module').length===1);
   await page.evaluate(()=>{globalThis.__canvas=document.querySelector('.cm-stage-canvas');});
@@ -504,10 +503,10 @@ try {
   for(let i=0;i<30;i++){longEdges=await handAt();if(Math.abs(longEdges.board-handEdges.board)<.5) break;await page.waitForTimeout(100);}
   assert.ok(Math.abs(longEdges.board-handEdges.board)<.5,`the Table length slider puts the table back at its shortest: ${JSON.stringify(longEdges)}`);
   await openDrawerSettings();
-  const titles=await page.locator('#cm-drawer-settings tbody th').allTextContents();
+  const titles=await page.locator('#cm-dialog .cm-set-nested .cm-set-name').allTextContents();
   assert.deepEqual(titles,MODULE_TITLES);
-  for(const title of ['AI Coach','Chat']) await page.getByRole('radio',{name:`${title}: Left`,exact:true}).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  for(const title of ['AI Coach','Chat']) await putModule(title,'Left');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   assert.equal(await page.locator('.cm-stage-rail.is-open').count(),1,'saving optional modules leaves Actions open for the current decision');
   assert.equal(await page.locator('.cm-stage-rail #cm-board-decision').count(),1,'Actions contains the actual decision');
@@ -521,8 +520,8 @@ try {
   await page.locator('.cm-stage-rail #cm-board-coach .cm-coach-input').fill('Keep this draft while moving modules');
   await page.evaluate(()=>{globalThis.__coachDraftInput=document.querySelector('#cm-board-coach .cm-coach-input');});
   await openDrawerSettings();
-  await page.getByRole('radio',{name:'AI Coach: Right',exact:true}).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  await putModule('AI Coach','Right');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&document.querySelector('.cm-stage-side .cm-module-coach-host #cm-board-coach'));
   assert.equal(await page.locator('#cm-board-coach .cm-coach-input').inputValue(),'Keep this draft while moving modules','moving the Coach through Settings preserves its draft');
   assert.equal(await page.evaluate(()=>document.querySelector('#cm-board-coach .cm-coach-input')===globalThis.__coachDraftInput),true,'the same native Coach input survives its move between drawers');
@@ -530,8 +529,8 @@ try {
   assert.equal(await page.locator('.cm-stage-module[data-module="chat"] .cm-chat-input').count(),1,'Chat has its message line');
   await page.getByRole('button',{name:'Close the Coach',exact:true}).click();
   await openDrawerSettings();
-  for(const title of ['AI Coach','Chat']) await page.getByRole('radio',{name:`${title}: None`,exact:true}).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  for(const title of ['AI Coach','Chat']) await putModule(title,'Hidden');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   assert.equal(await page.locator('.cm-stage-rail .cm-stage-module[data-module="actions"]').count(),1,'one actual Actions module stays available when optional modules are hidden');
   console.log('table-tabletop: owner layouts, native module moves, private backs and six camera endpoints/reload/card planes passed');
@@ -589,8 +588,8 @@ try {
      settled: the same Table button in place for a second and a half. */
   await page.waitForFunction(()=>new Promise(r=>{const at=()=>document.querySelector('#cm-board [data-action=board-table-menu]'),b=at();setTimeout(()=>r(!!b&&b.isConnected&&b===at()),1500);}),null,{timeout:180000});
   await openDrawerSettings();
-  for(const id of MODULE_IDS) await page.locator(`input[name="module-${id}"][value="${id==='stack'?'left':id==='inspect'?'right':'none'}"]`).check();
-  await page.getByRole('button',{name:'Save drawer modules',exact:true}).click();
+  await putModules(id=>id==='stack'?'left':id==='inspect'?'right':'none');
+  await saveModules();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   for(const [selector,action] of [['.cm-stage-rail','board-stage-rail'],['.cm-stage-side','board-stage-side']]) if(!await page.locator(`${selector}.is-open`).count()) await page.locator(`.cm-stage-handle[data-action=${action}]`).click();
   const showModulePreview=async()=>{const at=await page.evaluate(()=>{for(const c of document.querySelectorAll('.cm-stage-hand .cm-bcard')){const r=c.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(document.elementFromPoint(x,y)?.closest('.cm-bcard')===c)return [x,y];}return null;});await page.mouse.move(at[0],at[1]);   /* a card of the hand no drawer lies over */

@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, openSettings,ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser,openSettings,boardSettings,saveSettings,closeSettings,ROOT} from "./uat/browser-runner.mjs";
 const {browser,base,stub,close}=await openBrowser({name:"board-graphics",flag:"GEOMETRY_REQUIRED"});
 const sample=JSON.parse(readFileSync(path.join(ROOT,"docs/reference/replit-sample-views.json"),"utf8")).views[13];
 const html=readFileSync(path.join(ROOT,"index.html"),"utf8").replace("</head>",'<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -50,31 +50,29 @@ try{
   eq(await ratio(1.5),1.5,`and the canvas is drawn at it: ${g.canvas.join("×")} for a ${g.css.join("×")} stage`);
   ok(g.dither,"dithered, so smooth light does not band");
 
-  /* 2. The table's Settings window. */
-  /* Settings' sections run down its left (Rob, 2026-10-26): Graphics resolution is under Video. */
-  const video=()=>page.locator("#cm-dialog [role=tab][data-tab=video]").click();
-  await page.locator("[data-action=board-table-menu]").click();await page.locator("#cm-table-menu [data-action=board-tools]").click();await video();
-  const slider=page.locator("#cm-board-tools [data-stage-resolution]");
+  /* 2. Settings, opened at the table: Graphics resolution is under Video. */
+  await boardSettings(page,"video");
+  const slider=page.locator("#cm-set-resolution");
   await slider.waitFor();
   eq([await slider.getAttribute("min"),await slider.getAttribute("max"),await slider.inputValue()],["50","200","150"],"Settings has Graphics resolution, 50% to 200%, at 150%");
   await slider.evaluate(el=>{el.value="200";el.dispatchEvent(new Event("input",{bubbles:true}));});
   eq(await ratio(2),2,"dragged to 200%, the table is drawn at twice the screen's pixels at once");
   eq(await page.evaluate(()=>localStorage.getItem("cm-stage-resolution")),"150","a preview is not kept");
-  await page.locator(".cm-play-settings-foot [data-action=close]").click();
+  await closeSettings(page);
   eq(await ratio(1.5),1.5,"Cancel puts it back");
-  await page.locator("[data-action=board-table-menu]").click();await page.locator("#cm-table-menu [data-action=board-tools]").click();await video();
+  await boardSettings(page,"video");
   await slider.evaluate(el=>{el.value="50";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});
   eq(await ratio(.5),.5,"at its least, 50%: half the screen's pixels");
   await slider.evaluate(el=>{el.value="100";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});
-  eq((await page.locator("#cm-board-tools [data-stage-resolution] + output").innerText()).trim(),"100%","its reading follows it");
-  await page.locator("[data-action=board-settings-save]").click();
+  eq((await page.locator("#cm-set-resolution + output").innerText()).trim(),"100%","its reading follows it");
+  await saveSettings(page);
   eq([await ratio(1),await page.evaluate(()=>localStorage.getItem("cm-stage-resolution"))],[1,"100"],"Save keeps 100%, on this device");
   await open();
   eq(await ratio(1),1,"and a reload draws at it");
   await page.goto(`${base}/index.html#decks`);
-  await openSettings(page,"gameplay");
-  const there=page.locator(".cm-set-dialog [data-stage-resolution]");await there.waitFor({timeout:20000});
-  eq(await there.inputValue(),"100","Settings › Play has the same slider, at the kept value");
+  await openSettings(page,"video");
+  const there=page.locator("#cm-set-resolution");await there.waitFor({timeout:20000});
+  eq(await there.inputValue(),"100","Settings opened from the app has the same slider, at the kept value");
   await page.evaluate(()=>localStorage.setItem("cm-stage-resolution","150"));
 
   /* Kept at 200%, a fresh page draws at twice the screen's pixels. */
