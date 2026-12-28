@@ -2098,7 +2098,8 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-required-popup.is-paused .cm-board-cancel-why{margin:0 0 8px}
 @media(max-width:500px){#matrix-v2 .cm-board .cm-required-popup.is-paused{left:16px!important;right:16px!important;width:auto!important}}
 /* Replacing a source's mana (crankmagic-board.js, swapBar): one line where the pass stands at the top of the table -- the source
-   being replaced, the pool as it fills, Cast <card>, an X. On a phone it docks at the foot of the screen. */
+   being replaced, the pool as it fills, Cast <card>, an X. On a phone it is the last thing in the column, above the drawers' tabs: the cast has a line of its own, the battlefield is
+   as much shorter, and an open drawer ends where it begins (--swap-h, measured: fitSwapBar). */
 #matrix-v2 .cm-board .cm-mana-swap{gap:var(--space-3)}
 #matrix-v2 .cm-board .cm-mana-swap-what{display:inline-flex;align-items:center;gap:6px;padding-right:var(--space-3);border-right:1px solid var(--color-line);color:var(--color-muted);font-size:var(--text-small);font-weight:700}
 #matrix-v2 .cm-board .cm-mana-swap-what .cm-swap-icon{width:16px;height:16px;color:var(--color-aether)}
@@ -2107,8 +2108,12 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-mana-swap-x{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--radius-pill);background:none;color:var(--color-muted);font-size:15px;line-height:1;cursor:pointer}
 #matrix-v2 .cm-board .cm-mana-swap-x:hover{background:var(--color-hover);color:var(--color-ink)}
 #matrix-v2 .cm-board .cm-mana-swap-x:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
-#matrix-v2 .cm-board .cm-mana-swap.is-phone{position:fixed;left:8px;right:8px;top:auto;bottom:8px;z-index:60;justify-content:space-between;transform:none}
-#matrix-v2 .cm-board .cm-mana-swap.is-phone .v-button{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone{position:relative;inset:auto;z-index:32;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:6px 8px;padding:6px 8px 8px;transform:none;translate:none;white-space:normal}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone .cm-mana-swap-what{min-width:0;border-right:0;overflow-wrap:anywhere}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone .cm-mana-swap-pool{flex-wrap:wrap}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone .cm-mana-swap-x{grid-row:1;grid-column:3;width:44px;height:44px}
+#matrix-v2 .cm-board .cm-mana-swap.is-phone .v-button{grid-row:2;grid-column:1/-1;min-width:0;min-height:44px;padding:8px 12px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+#matrix-v2 .cm-board[data-phone]:has(.cm-mana-swap.is-phone) .cm-drawer{bottom:calc(var(--swap-h,46px) + 4px);max-height:calc(75dvh + 46px - var(--swap-h,46px))}
 /* The confirm screen's source row ends in Replace: one press, on the row's own line. */
 #matrix-v2 .cm-board .cm-choice-review li.cm-flow-swappable{padding-right:6px}
 #matrix-v2 .cm-board .cm-flow-swap{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:32px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--color-muted);font:inherit;font-size:var(--text-small);font-weight:700;cursor:pointer}
