@@ -419,6 +419,13 @@
     s.host.dataset.renderer='fallback';s.canvas?.remove();
     s.opts.onError?.(`${message} Your cards and decisions are still available.`);
   }
+  /* YOUR SIDE IN THE WINDOW (ROB-766): how far inside the stage your board's four corners would be drawn under these options, in px: its least margin
+     at the left, the right and the foot (under 0 is off the stage). Nothing is laid out or drawn. `keep` is the margin the resting camera leaves. */
+  const SIDE_KEEP=Object.freeze([LAND.side,LAND.side,REACH_PAD]);
+  function sideMargins(box,opts={}) {
+    const g=geo({box,opts},{seats:Math.max(0,(opts.mats||[]).length-1)}), q=g.front.quad, xs=[q[0],q[2],q[4],q[6]], ys=[q[1],q[3],q[5],q[7]];
+    return [Math.min(...xs),g.width-Math.max(...xs),g.height-Math.max(...ys)];
+  }
   function mount(host, opts={}) {
     /* A stage that was a canvas and is now flat (or the other way) is a new stage. */
     if (current && !!current.opts.flat !== !!opts.flat) unmount();
@@ -840,7 +847,7 @@
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,sideMargins,SIDE_KEEP,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,previewLandMotion,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});

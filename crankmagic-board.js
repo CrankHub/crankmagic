@@ -2531,7 +2531,7 @@ globalThis.CrankBoard = Object.seal({
       opts.capB = caption ? Math.ceil(caption.getBoundingClientRect().bottom - at.top + 6) : 0;
     }
     host.toggleAttribute("data-max", matMax);
-    if (!flat) Object.assign(opts, fightOpts(opts));   /* the camera into the fight (ROB-369) */
+    if (!flat) {fitFight(region.getBoundingClientRect(), opts); Object.assign(opts, fightOpts(opts));}   /* the camera into the fight (ROB-369) */
     CrankStage.mount(region, opts);
     /* On a landscape the other players' cards are sized to stand over their name plate (ROB-700; REAR_ROWS, crankmagic-stage.js): what the plate and the gap over it take. */
     const onLand = !flat && region.hasAttribute("data-land");
@@ -4516,14 +4516,32 @@ globalThis.CrankBoard = Object.seal({
      combat is on the table, the camera eases a little lower (FIGHT.tilt degrees), a little closer (FIGHT.zoom) and part of the
      way (FIGHT.pan) toward the middle of the fight, from wherever the player left it; at the end of combat it eases back. It
      never fights the player: a wheel, a drag, a held look or a Camera slider during the fight keeps the view where it is then
-     (foldFight: the offset becomes the player's own camera) and nothing eases back. Reduce motion: the camera does not move. */
+     (foldFight: the offset becomes the player's own camera) and nothing eases back. Reduce motion: the camera does not move.
+     YOUR SIDE STAYS IN THE WINDOW (ROB-766): 10% closer and part of the way across took your piles off the right edge and your
+     board's foot under the window's. So the camera goes only as far as leaves your whole board on the stage (fitFight): closer
+     and across by the share `near` of it, lower by the share `low`, each the most that fits. Where the player's own view
+     already leaves part of your board off the stage, that is the view they chose, and the camera moves as it always did. */
   const FIGHT = {tilt: 8, zoom: .1, pan: .3, ms: 700};
-  const fight = {k: 0, to: 0, from: 0, t0: 0, raf: 0, pan: {x: 0, y: 0}, folded: false};
+  const fight = {k: 0, to: 0, from: 0, t0: 0, raf: 0, pan: {x: 0, y: 0}, folded: false, near: 1, low: 1};
   const fightOpts = (o) => {
     if (!(fight.k > 0)) return o;
-    const k = fight.k, p = camera.pan || {x: 0, y: 0};
-    return {...o, tilt: o.tilt + FIGHT.tilt * k, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
+    const k = fight.k * fight.near, p = camera.pan || {x: 0, y: 0};
+    return {...o, tilt: o.tilt + FIGHT.tilt * fight.k * fight.low, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
   };
+  function fitFight(box, o) {
+    fight.near = fight.low = 1;
+    if (!(fight.k > 0)) return;
+    const S = globalThis.CrankStage, rest = S.sideMargins(box, o);
+    if (Math.min(...rest) < 0) return;
+    const keep = S.SIDE_KEEP.map((n, i) => Math.min(n, rest[i]) - .01), fits = () => S.sideMargins(box, fightOpts(o)).every((n, i) => n >= keep[i]);
+    const most = (key) => {
+      if (fits()) return;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 10; i++) {fight[key] = (lo + hi) / 2; if (fits()) lo = fight[key]; else hi = fight[key];}
+      fight[key] = lo;
+    };
+    most("near"); most("low");
+  }
   function fightCamera(host) {
     const on = stageEnabled() && !reduced() && !!(view?.state?.combat?.attacks || []).length && view.status !== "finished";
     if (!on) fight.folded = false;
@@ -4536,7 +4554,11 @@ globalThis.CrankBoard = Object.seal({
     const step = (now) => {
       const t = Math.min(1, (now - fight.t0) / FIGHT.ms), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       fight.k = fight.from + (fight.to - fight.from) * e;
-      const h = document.getElementById("cm-board"); if (h && stageEnabled()) fitStage(h);
+      const h = document.getElementById("cm-board"); if (h && stageEnabled()) {
+        /* The move makes your board longer or shorter, and its rows are sized from its length: sized only when the board was drawn, they kept the fight's and hung
+           your piles under the window once the camera was back (ROB-766). Fitted as it goes, and everything on the stage once it has stopped. */
+        if (t < 1) {fitStage(h); fitBoardZones(h); fitCardRows(h); markScrollingZones(h);} else fit();
+      }
       fight.raf = t < 1 ? requestAnimationFrame(step) : 0;
     };
     fight.raf = requestAnimationFrame(step);
