@@ -6,8 +6,8 @@
 SUITES = ['tests/admin-ui-browser.mjs']
 BREAKS = [
     ('Admin asks again on every load', 'crankmagic-admin.js',
-     "checking=(!force&&C.meRead?C.meRead:read('/api/me')).then(",
-     "checking=read('/api/me').then("),
+     "asking||=(person?.error||!C.meRead?read('/api/me'):C.meRead).then(",
+     "asking||=read('/api/me').then("),
     ('the account keeps its read to itself', 'crankmagic-account.js',
      'const me = await (C.meRead = api("GET", "/api/me"));',
      'const me = await api("GET", "/api/me");'),
