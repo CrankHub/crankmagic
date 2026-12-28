@@ -1,0 +1,591 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Thermo-Alchemist",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Balm": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{R}",
+      "spell": {
+        "id": "s",
+        "text": "You gain 1 life.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "gainLife",
+            "amount": 1
+          }
+        ]
+      }
+    },
+    "Rite": {
+      "types": [
+        "Sorcery"
+      ],
+      "manaCost": "{R}",
+      "spell": {
+        "id": "s",
+        "text": "You gain 1 life.",
+        "targets": [],
+        "effects": [
+          {
+            "effect": "gainLife",
+            "amount": 1
+          }
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast from two untapped Mountains, nothing floating: a 0/3 with defender",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Thermo-Alchemist"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Thermo-Alchemist"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Thermo-Alchemist"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Thermo-Alchemist",
+            "power": 0,
+            "toughness": 3
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Thermo-Alchemist",
+            "has": [
+              "Defender"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tapped in a four-player game: each of the three opponents loses 1, Rob does not",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "seats": 4,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Thermo-Alchemist"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 40
+        },
+        {
+          "seat": 1,
+          "life": 39
+        },
+        {
+          "seat": 2,
+          "life": 39
+        },
+        {
+          "seat": 3,
+          "life": 39
+        },
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist"
+        },
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist"
+        }
+      ]
+    },
+    {
+      "name": "The turn it arrives it cannot tap for damage (summoning sick, CR 302.6)",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist"
+          ],
+          "sick": true
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Thermo-Alchemist",
+            "seat": 0
+          },
+          "count": 0
+        },
+        {
+          "seat": 1,
+          "life": 40
+        }
+      ]
+    },
+    {
+      "name": "An instant untaps it: it taps again in the same turn",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Balm"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Thermo-Alchemist"
+              },
+              "count": 0
+            },
+            {
+              "seat": 0,
+              "tapped": "Thermo-Alchemist"
+            }
+          ]
+        },
+        {
+          "cast": "Balm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Thermo-Alchemist",
+              "is": false
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 38
+        },
+        {
+          "seat": 0,
+          "life": 41
+        },
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist"
+        }
+      ]
+    },
+    {
+      "name": "A sorcery untaps it too",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Rite"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Rite"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "A creature spell does not untap it",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist",
+            "Forest",
+            "Forest"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Bear"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist"
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "Maya's instant is not one you cast: it stays tapped",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Balm"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "pass": 1
+        },
+        {
+          "cast": "Balm",
+          "seat": 1
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist"
+        },
+        {
+          "stack": 0
+        }
+      ]
+    },
+    {
+      "name": "A copied spell is not cast (CR 707.10): Reverberate's copy does not untap it",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist",
+            "Mountain",
+            "Mountain",
+            "Mountain"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Balm",
+            "Reverberate"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "cast": "Balm"
+        },
+        {
+          "resolve": true
+        },
+        {
+          "cast": "Reverberate",
+          "targets": [
+            {
+              "card": "Balm"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Thermo-Alchemist",
+          "seat": 0
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Thermo-Alchemist"
+            },
+            {
+              "stack": 2
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "stack": 2
+        },
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist"
+        }
+      ]
+    },
+    {
+      "name": "Defender: it is not offered as an attacker",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Thermo-Alchemist",
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "attack": [],
+          "offered": [
+            "Bear → Maya"
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Thermo-Alchemist",
+          "is": false
+        }
+      ]
+    }
+  ]
+}
