@@ -54,8 +54,8 @@ BREAKS = [
      '      const held = false;\n'),
     # Yield turn
     ('a yield never passed for', R,
-     '      if (holds(seats[seat].seatId)) {apply(seat, {kind: "pass"}, "yield"); continue;}\n',
-     ''),
+     '      const yields = holds(seats[seat].seatId);\n',
+     '      const yields = false;\n'),
     ('a yield that outlives its turn', R,
      'return Boolean(y) && state.turn === y.turn && !state.players[y.active].lost;',
      'return Boolean(y) && !state.players[y.active].lost;'),
