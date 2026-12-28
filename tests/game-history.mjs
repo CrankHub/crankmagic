@@ -69,6 +69,16 @@ const draws = [];
 for (let i = 0; i < 7; i += 1) addToHistory(draws, zone("Library", "Hand", card(`Secret ${i}`)), NAMES);
 addToHistory(draws, zone("Library", "Hand", card("Secret M", 1)), NAMES);
 eq(draws.map((l) => l.text), ["Rob drew 7 cards", "Maya drew a card"], "draws in a row are one line that counts, and never name the card");
+/* A mulligan (the December 28 playtest, R9): "Trey drew 21 cards" was three opening hands of seven, read as one draw. */
+const shuffled = (who, turn = 0) => ({kind: "GameEventShuffle", data: {turn, fields: {player: {playerId: who}}}});
+const before = (event) => ({...event, data: {...event.data, turn: 0}});
+const hands = [], dealt = (who) => {addToHistory(hands, shuffled(who), NAMES); for (let i = 0; i < 7; i += 1) addToHistory(hands, before(zone("Library", "Hand", card(`Secret ${i}`, who))), NAMES);};
+dealt(0); dealt(1); dealt(1); dealt(1);
+eq(hands.map((l) => l.text), ["Rob drew 7 cards", "Maya drew 7 cards", "Maya took a mulligan", "Maya drew 7 cards", "Maya took a mulligan", "Maya drew 7 cards"],
+  "each mulligan is said, and each new hand is its own seven cards; the first deal's shuffle is not a mulligan");
+eq(hands.map((l) => l.seq), [0, 1, 2, 3, 4, 5], "every line numbered");
+addToHistory(hands, shuffled(1, 3), NAMES);
+eq(hands.length, 6, "and a library shuffled in the game (a search) is no mulligan");
 const long = [];
 for (let i = 0; i < HISTORY_LIMIT + 50; i += 1) addToHistory(long, ev("GameEventLandPlayed", {land: card(`Land ${i}`), player: {playerId: 0}}), NAMES);
 eq([long.length, long[0].text], [HISTORY_LIMIT, "Rob played Land 50"], `the history keeps its newest ${HISTORY_LIMIT} lines`);

@@ -385,6 +385,10 @@ export function tapPlans(units, cost, limit = 2) {
       if (!found.has(key)) found.set(key, used);
       return;
     }
+    /* Fewer units from here on than it still takes: no way down this branch, so it is not walked (nothing found is lost). */
+    let rest = 0;
+    for (let j = from; j < order.length; j += 1) rest += left.get(order[j]);
+    if (rest < n) return;
     for (let j = from; j < order.length; j += 1) {
       const k = order[j];
       if (left.get(k) <= 0) continue;

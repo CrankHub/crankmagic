@@ -190,6 +190,9 @@ export function moveOne(state, id, to, events, {owner = null, controller = null,
     ...(from === "graveyard" ? {wasCard: {types: [...(object.types ?? [])], subtypes: [...(object.subtypes ?? [])], supertypes: [...(object.supertypes ?? [])]}} : {}),
     /* The permanent that arrived is a new object (CR 400.7); "when this enters" looks for it by this. */
     ...(destination === "battlefield" ? {enteredAs: moved} : {}),
+    /* And what this same move had put there already, entering at the same time (`notOnto`): a trigger that looks back reads
+       them as not there before it either (CR 603.10a; rules/trigger.mjs, notThereBefore). */
+    ...(destination === "battlefield" && notOnto?.length ? {enteredWith: [...notOnto]} : {}),
     /* "When this land enters untapped" (rules/trigger.mjs) asks how it entered, not how it is later. */
     ...(destination === "battlefield" && state.objects[moved]?.tapped ? {enteredTapped: true} : {}),
     /* And what it became wherever it went, when that zone is public (CR 400.7e): "that card" in a dies trigger. */

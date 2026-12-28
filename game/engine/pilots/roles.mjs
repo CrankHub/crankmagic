@@ -19,6 +19,10 @@ export const commanderClassOf = (name) => COMMANDER_CLASS[fold(name)] ?? 0;
 /** A planeswalker's shape, as anyone reads it off the card, or null for any other card: the loyalty it enters with, its largest plus,
     its ultimate's cost and class (0 none, 1 strong, 2 game-ending; tools/build-pilot-roles.mjs). */
 export const walkerOf = (name) => {const w = WALKERS[fold(name)]; return w ? {start: w[0], plus: w[1], ultimate: w[2], cls: w[3]} : null;};
+/* A double-faced card is known by both its names, and stands on the table under the one that is up. */
+const WHOLE = new Map([...Object.keys(CARD_FLAGS), ...Object.keys(COMMANDER_CLASS)].filter((k) => k.includes(" // ")).map((k) => [k.split(" // ")[0], k]));
+/** The whole name of the double-faced card whose front has this one, or null. */
+export const wholeNameOf = (name) => WHOLE.get(fold(name)) ?? null;
 /** What a permanent does for its controller's planeswalkers: "D" doubles loyalty counters, "P" proliferates, "" neither. */
 export const loyaltyHelpOf = (name) => LOYALTY_HELP[fold(name)] ?? "";
 /** The least X at which a wipe with {X} in its cost wipes, or null for any other card. */

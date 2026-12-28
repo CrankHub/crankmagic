@@ -82,7 +82,7 @@ BREAKS = [
     ('725.2: damage to the monarch alone', TRIGGER, 'who: "any", to: "you", combat: true}', 'who: "any", to: "player", combat: true}'),
     ('725.2: its controller becomes the monarch', TRIGGER, '{effect: "becomeMonarch", who: "that card\'s controller"}', '{effect: "becomeMonarch"}'),
     ('725.2: its controller as it dealt the damage', TRIGGER, '...(Number.isInteger(dealer) ? {controller: dealer} : {})', '...{}'),
-    ('725.2: named on the stack', TRIGGER, '      ...(trigger.inherent ? {name: trigger.source.name} : {}),\n', ''),
+    ('725.2: named on the stack', TRIGGER, '      name: trigger.source?.name ?? null,\n', ''),
     ('725.2: marked as the game\'s', TRIGGER, '      cause: null, optional: false, inherent: true, about:', '      cause: null, optional: false, about:'),
     ('725.2: a sourceless ability\'s name', STACK, 'name: source ? source.card : name,', 'name: source ? source.card : null,'),
     # The view and the history.

@@ -21,7 +21,7 @@
 import {runEffect} from "../script/effects/index.mjs";
 import {cardsIn, eventCard, moveObject} from "../state/index.mjs";
 import {matchesSelector} from "../script/filter.mjs";
-import {creatureTypesInGame, discardOne} from "../script/effects/asking.mjs";
+import {creatureTypesInGame, planeswalkerTypesFor, discardOne} from "../script/effects/asking.mjs";
 import {sacrificeOne} from "../script/effects/zones.mjs";
 import {copyOnto} from "../script/effects/permanents.mjs";
 import {ownEntering, graveyardBound, placeReplacedCounters} from "./replacement.mjs";
@@ -128,7 +128,8 @@ export function askEntering(state) {
     if (q.reveal && revealable(state, object.controller, q.reveal, q.behold === true, q.objectId).length === 0) { queue.shift(); continue; }
     /* "Choose a creature type": of the creature types among the game's cards (effects/asking.mjs); "choose artifact,
        creature, ...": the options named. None to choose among, and nothing is asked. */
-    const choices = q.choose === "creature type" ? creatureTypesInGame(state) : Array.isArray(q.choose) ? q.choose : null;
+    /* "Choose a planeswalker type" (Deification; CR 205.3j): any of them, its controller's own first. */
+    const choices = q.choose === "creature type" ? creatureTypesInGame(state) : q.choose === "planeswalker type" ? planeswalkerTypesFor(state, object.controller) : Array.isArray(q.choose) ? q.choose : null;
     if (q.choose !== undefined && !(choices ?? []).length) { queue.shift(); continue; }
     /* "You may discard a land card instead": none in the hand, no choice -- it goes to the graveyard. */
     const lands = q.discardInstead ? discardableInstead(state, object.controller, q.discardInstead) : null;
