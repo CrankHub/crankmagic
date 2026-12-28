@@ -53,7 +53,7 @@
       <h3>The top bar and the corner</h3>
       <p>The top bar shows you, your life, and the steps of the turn; the step now under way is lit. The box at the top left names the turn and each player's life. A blue dot beside a life says who holds priority, and the arrow beside <em>Turn</em> folds the box away.</p>
       <h3>${W.Field} ▾, Settings ⚙ and you</h3>
-      <p><strong>${W.Field} ▾</strong> is what you do in this game: maximize your board, read the history and the rules, concede, leave, or end the game. <strong>Settings ⚙</strong> holds every choice that lasts, the same ones the app has: gameplay, video (the ${W.field} you play on is there) and audio. Your initials, at the right, open your account and the app's other pages; the game keeps going, and <strong>Game on</strong> brings you back. On a phone, Settings is in that menu.</p>
+      <p><strong>${W.Field} ▾</strong> is what you do in this game: maximize your board, read the history and the rules, concede, leave, or end the game. <strong>Settings ⚙</strong> holds every choice that lasts, the same ones the app has: gameplay, video (the ${W.field} you play on is there) and audio. Your initials, at the right, open your account and the app's other pages; the game keeps going, and <strong>Game on</strong> brings you back. On a phone, Settings is in that menu, and the first button is written <strong>${W.short} ▾</strong>.</p>
       <h3>Sound</h3>
       <p>Sound starts at your first click on the board. Settings ⚙ › Audio sets it.</p></div>`},
     {id: "panels", label: "Panels", body: `<div class="cm-help">

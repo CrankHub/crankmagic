@@ -95,7 +95,7 @@ function head(kicker,title,description,controls=''){return `<header class="cm-pa
 /* THE WORDS PLAY IS READ BY (ROB-725; Rob, 2026-12-27: "Table is no longer the right word", and names for the two views). The surface is
    the battlefield, the session is the game, the views are Realm (3D) and Playmat (flat). Said here once, so a word can change in one
    place. Code, addresses and what a device keeps still say table, full and focus. */
-const PLAY_WORDS={field:'battlefield',Field:'Battlefield',realm:'Realm',playmat:'Playmat'};
+const PLAY_WORDS={field:'battlefield',Field:'Battlefield',short:'Field',realm:'Realm',playmat:'Playmat'};
 const HELP={};
 /* THE NAV OPENS THE PAGE YOU ARE ON. Each top-level entry can name its sub-pages -- Library
    its tabs, Decks its decks -- through SUBNAV, a function per view returning

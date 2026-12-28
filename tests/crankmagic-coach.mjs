@@ -67,7 +67,7 @@ eq(bound.map(l=>l.type),['keydown'],"and the tab bar's arrow keys are bound once
   const tabs=[...new Set([...words.matchAll(/Settings ⚙ › ([A-Z][a-z]+)/g)].map(m=>m[1]))],menus=[...new Set([...words.matchAll(/([A-Z][a-z]+) ▾/g)].map(m=>m[1]))];
   eq(tabs.sort(),['Audio','Gameplay'],'Help sends you to Settings by the tab a choice is in');
   eq(tabs.filter(t=>!new RegExp(`(label|title):\\s*['"]${t}['"]`).test(play)),[],'and each is a tab of the settings the app and the table share');
-  eq([menus.sort(),menus.filter(m=>!board.replaceAll('${W.Field}',W.Field).includes(`${m} ▾`))],[['Battlefield','Camera'],[]],'the menus it names are the ones in the table\'s header');
+  eq([menus.sort(),menus.filter(m=>!board.replaceAll('${W.Field}',W.Field).replaceAll('${W.short}',W.short).includes(`${m} ▾`))],[['Battlefield','Camera','Field'],[]],'the menus it names are the ones in the table\'s header');
   eq(['Tools ›','in Tools','(History, Tools','☰','Set Side Drawer Modules','Three ways','Admin ›','Table ▾','Focus','3D table','the table'].filter(old=>words.includes(old)),[],'and no menu that is gone is named');}
 /* The arrow keys move along the tab bar, and only there. */
 {const tabs=[0,1,2].map(i=>({i,focused:0,focus(){this.focused++;}})),picked=[];helpScope.actions['help-tab']=el=>picked.push(el.i);

@@ -65,6 +65,7 @@ try {
   for (const [fonts, css] of [["this machine's fonts", ""], ["wider symbols", WIDE]]) for (const width of [390, 375, 360]) {
     const {page, context, errors} = await phone(width, sample, css), head = await taps(page, HEADER), said = `${width} wide, ${fonts}`;
     eq(head.map((x) => x.what), ["board-show-hand", "board-history", "board-coach", "send-feedback", "board-profile", "board-table-menu", "board-camera"], `${said}: the header's seven buttons`);
+    eq(await page.locator("#cm-board [data-action=board-table-menu]").evaluate((el) => [el.textContent.trim(), el.getAttribute("aria-label")]), ["Field ▾", "Battlefield"], `${said}: Battlefield is written short, and named whole (ROB-725)`);
     ok(await page.locator("#cm-board .cm-phone-badge").isVisible(), `${said}: with the count on your hand`);
     eq(head.filter((x) => x.missed.length || !x.inside).map((x) => [x.what, x.missed]), [], `${said}: each takes a tap all over, and is on the screen`);
     eq(head.filter((x) => x.cut).map((x) => x.what), [], `${said}: no word is cut off`);

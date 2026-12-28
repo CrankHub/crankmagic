@@ -1930,7 +1930,7 @@ globalThis.CrankBoard = Object.seal({
     const end = watching ? "" : confirmEnd
       ? `<div class="cm-menu-ask" role="group" aria-labelledby="cm-end-ask"><p id="cm-end-ask">End the game for everyone? The record is kept.</p>${b("Keep playing", "board-end-cancel")}${b("End game", "board-end", {confirm: "1"}, true)}</div>`
       : dropRow("■", "End game for everyone", "board-end", {}, {danger: true, disabled: over});
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">${W.Field} ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" class="cm-drop" role="group" aria-label="${W.Field}">
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu"${phone() ? ` aria-label="${W.Field}"` : ""}>${phone() ? `${W.short} ▾` : `${W.Field} ▾`}</button>${tableMenuOpen ? `<div id="cm-table-menu" class="cm-drop" role="group" aria-label="${W.Field}">
       ${menuPart("View", `${hud() ? maxItem() : ""}${dropRow("⏱", "History", "board-history")}`)}
       ${menuPart("This game", `${dropRow("§", "Game rules", "board-table-rules")}${dropRow("♥", "Vitals", "board-vitals")}${dropRow(COACH, "Recommended actions", "board-coach")}${dropRow("?", "Keys and help", "page-help", {help: "table"})}`)}
       ${menuPart("Leave", `${dropRow("⚑", "Concede", "board-concede", {}, {danger: true, disabled: over || watching || !!departed(view.seat)})}${dropRow("⇦", "Leave game", "board-leave-page")}${end}`)}</div>` : ""}</div>`;
