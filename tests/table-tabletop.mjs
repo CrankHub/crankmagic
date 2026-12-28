@@ -410,11 +410,12 @@ try {
     await page.mouse.move(box.x-20,box.y+box.height/2,{steps:12});await page.mouse.up();
     assert.equal(await slider.inputValue(),await slider.getAttribute('min'),`${name} reaches minimum with pointer dragging`);
   }
-  /* A background other than the default: the second landscape. */
-  await page.locator('[data-action=board-table-menu]').click();
+  /* A background other than the default: the second landscape, in Settings › Video (ROB-724). */
+  await boardSettings(page,'video');
   const background=page.getByRole('combobox',{name:'Background',exact:true}),other=await background.locator('option').nth(1).getAttribute('value');
   await background.selectOption(other);
-  assert.equal(await page.getByRole('combobox',{name:'Table design',exact:true}).count(),0,'the Table menu offers no Table design: the designs went with the rooms');
+  assert.equal(await page.getByRole('combobox',{name:'Table design',exact:true}).count(),0,'Settings › Video, where the Background is, offers no Table design: the designs went with the rooms');
+  await saveSettings(page);
   await page.getByRole('button',{name: 'Camera ▾'}).click();
   for(const width of [1400,1280,1024]) {
     await page.setViewportSize({width,height:768});
@@ -559,9 +560,9 @@ try {
   assert.equal(await page.locator('canvas.cm-stage-canvas').count(),1,"returning to desktop mounts one surface");
   await page.setViewportSize({width:1400,height:900});
   for(const [selector,action] of [['.cm-stage-rail','board-stage-rail'],['.cm-stage-side','board-stage-side']]) if(await page.locator(`${selector}.is-open`).count()) await page.locator(`.cm-stage-handle[data-action=${action}]`).click();
-  if(!await page.getByRole('combobox',{name:'Background',exact:true}).count()) await page.locator('[data-action=board-table-menu]').click();
+  await boardSettings(page,'video');
   await page.getByRole('combobox',{name:'Background',exact:true}).selectOption({index:0});
-  await page.locator('[data-action=board-table-menu]').click();
+  await saveSettings(page);
   const row=page.locator('.cm-stage-front [data-card-section$=":others"]');
   const order=()=>row.locator('[data-arrange-card]').evaluateAll(els=>els.map(el=>el.dataset.card));
   const originalOrder=await order();assert.ok(originalOrder.length>=2);
