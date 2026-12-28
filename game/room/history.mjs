@@ -15,7 +15,7 @@
  * to whom, and can hover each card named in it: `actor` the playerId, `source` the card that acted `{name, ref}`, `targets` what it was
  * aimed at or dealt to (Aims, game/engine/aims.mjs: as they were when the line was written), `modes` a modal spell's chosen modes and
  * their targets, `cards` every public card named in `text`, in order of appearance. `seq` numbers the lines from 0, for good.
- * Draws by the same player in a row are one line whose count grows.
+ * Draws by the same player in a row are one line whose count grows; a mulligan between them is a line of its own.
  */
 
 const HIDDEN = new Set(["Library", "Hand"]);
@@ -195,6 +195,11 @@ export function pushLine(history, line) {
  * says otherwise).
  */
 export function addToHistory(history, event, names = [], {keep = HISTORY_LIMIT} = {}) {
+  /* A MULLIGAN (CR 103.5): before the first turn a library is shuffled again only for one, its player's opening hand drawn
+     already. Said, so the seven cards drawn next are a line of their own and not more of the last hand's (ROB-729). */
+  const {turn, fields} = event?.data ?? {}, who = fields?.player?.playerId;
+  if (event?.kind === "GameEventShuffle" && turn === 0 && history.some((l) => l.draw && l.who === who))
+    pushLine(history, {turn, text: `${names[who] ?? `Seat ${Number(who) + 1}`} took a mulligan`, ...(Number.isInteger(who) ? {actor: who} : {})});
   for (const l of historyLines(event, names)) {
     const last = history[history.length - 1];
     if (l.draw && last && last.draw && last.who === l.who && last.turn === l.turn) {last.n += 1; last.text = drawText(names, last); continue;}

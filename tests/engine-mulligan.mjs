@@ -85,6 +85,28 @@ function play(state, rng, keep) {
   }
 }
 
+/* ---- what the question says is what keeping then asks for (the December 28 playtest, R9) ---- */
+for (const [players, says] of [[4, [0, 0, 1, 2]], [2, [0, 1, 2, 3]]]) for (let taken = 0; taken < says.length; taken += 1) {
+  const s = createState({matchId: "m", seed: "says", players: Array.from({length: players}, (_, n) => ({name: `P${n}`}))});
+  for (let seat = 0; seat < players; seat += 1) for (let i = 0; i < 40; i += 1) addObject(s, {card: `C${i}`, types: ["Land"], owner: seat, controller: seat}, "library", seat);
+  const rng = createRng("says");
+  beginMulligans(s, rng);
+  let left = taken, title = null, asked = 0;
+  for (let n = 0; n < 60 && !mulligansDone(s); n += 1) {
+    const {kind, player, count} = s.awaiting;
+    if (kind === "mulligan-decision") {
+      if (player === 0) title = awaitingChoice(s).title;
+      resolveAwaiting(s, [player === 0 && left > 0 ? 1 : 0], null, rng);
+      if (player === 0) left -= 1;
+    } else {
+      if (player === 0) asked = count;
+      resolveAwaiting(s, Array.from({length: count}, (_, i) => i), null, rng);
+    }
+  }
+  eq([title, asked], [says[taken] ? `Keep this hand? You would put ${says[taken]} on the bottom.` : "Keep this hand?", says[taken]],
+    `${players} players, ${taken} mulligan(s): the question states the number keeping asks for (CR 103.5, 103.5c)`);
+}
+
 /* ---- a mulligan draws SEVEN again, and costs one card on keeping ---- */
 {
   const s = dealt();
