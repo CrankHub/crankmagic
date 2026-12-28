@@ -756,7 +756,7 @@ try {
       ok(!covered.length, `at ${w}, ${v} in Max: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
       await page.locator('#cm-board [data-action="board-table-menu"]').click();
       const restore = page.locator('#cm-table-menu [data-action="board-max"]');
-      ok((await restore.textContent()).trim() === "Restore", `at ${w}, ${v} in Max: the Table menu's first item says Restore`);
+      ok((await restore.innerText()).trim().endsWith("Restore my board"), `at ${w}, ${v} in Max: the Table menu's first item says Restore my board`);
       await restore.click();
       await page.locator("#cm-board:not([data-max])").waitFor();
     }
