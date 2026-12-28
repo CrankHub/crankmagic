@@ -8,7 +8,7 @@
  *   4. Nothing opens over it: a form is drawn in the pane, its Cancel comes back with the unsaved choices still there.
  *   5. A message is said on top of the window, not behind it.
  *   6. On a phone the sections are the first screen, a section the second, a pane the third, each with a way back.
- *   7. The rail has Settings above who you are.
+ *   7. The sidebar has no Settings button: the username menu opens Settings, and the focus goes back to it.
  *
  * Needs Playwright and Chromium; GEOMETRY_REQUIRED=1 (CI) turns a missing browser into a failure.
  */
@@ -139,12 +139,12 @@ try {
   eq(await page.evaluate(() => document.getElementById("cm-notice").closest("dialog")), null, "and goes back to the page with it");
 
   /* 7. */
-  const rail = page.locator(".cm-rail-foot [data-action=open-settings]");
-  ok(await rail.isVisible() && await page.evaluate(() => document.querySelector(".cm-rail-settings").getBoundingClientRect().bottom <= document.querySelector("#cm-user-functions").getBoundingClientRect().top), "the rail has Settings, above who you are");
-  await rail.click();
+  eq(await page.locator(".cm-rail-foot [data-action=open-settings]").count(), 0, "the sidebar has no Settings button of its own: the username menu has Settings (Rob, 2026-12-28)");
+  await page.locator("#cm-user-functions").click();
+  await page.locator("#cm-user-menu [data-action=open-settings]").click();
   await page.locator("#cm-dialog.cm-set-dialog[open]").waitFor();
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.activeElement?.matches(".cm-rail-settings"));
+  await page.waitForFunction(() => document.activeElement?.id === "cm-user-functions");
   eq(errors, [], "no page errors");
   await context.close();
 

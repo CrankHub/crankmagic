@@ -148,5 +148,32 @@ try{
   eq(errors,[],'phone: no browser errors');
   await context.close();
  }
+ /* The History menu wraps a long line (Rob, 2026-12-28: "Wrap them first", of a line cut off at the menu's edge): all of it, and its
+    turn, inside the menu with nothing to scroll sideways, at a desktop's sizes and a phone's; a short line stays one line. */
+ {
+  const LONG='Alms Collector: Bartholomew the Unhurried and Maximiliana of the Far Shore each draw a card instead';
+  HISTORY.push({seq:15,turn:117,text:LONG},{seq:16,turn:117,text:'W'.repeat(90)});
+  for(const [mode,width,height] of [['focus',1280,720],['full',1440,900],['focus',390,844]]){
+   const label=`the menu, ${mode} ${width}`,{page,context,errors}=await open(width,height,mode);
+   if(!await page.locator('[data-action=board-history]').count())await page.evaluate(()=>document.querySelector('[data-action=board-table-menu]').click());
+   await page.evaluate(()=>document.querySelector('[data-action=board-history]').click());
+   const list=page.locator('#cm-board-history .cm-history-list');await list.waitFor();
+   const seen=await list.evaluate((ol,long)=>{
+    const edge=ol.getBoundingClientRect(),inside=r=>r.left>=edge.left-0.5 && r.right<=edge.right+0.5;
+    const rows=[...ol.querySelectorAll('li:not(.cm-history-more):not(.is-turn)')].map(li=>{
+     const words=document.createRange();words.selectNodeContents(li.firstElementChild);const lines=[...words.getClientRects()];
+     return {text:li.firstElementChild.textContent,inside:lines.every(inside),turn:li.querySelector('.cm-history-turn') ? inside(li.querySelector('.cm-history-turn').getBoundingClientRect()) : false,h:li.getBoundingClientRect().height,cut:getComputedStyle(li.firstElementChild).textOverflow};
+    });
+    return {sideways:ol.scrollWidth-ol.clientWidth,rows,long:rows.find(r=>r.text===long),short:rows.find(r=>r.text==='Line 14 of the game')};
+   },LONG);
+   ok(seen.sideways<=0,`${label}: nothing to scroll sideways (${seen.sideways}px)`);
+   ok(seen.rows.length>=16 && seen.rows.every(r=>r.inside && r.turn && r.cut==='clip'),`${label}: every line and its turn inside the menu (${JSON.stringify(seen.rows.filter(r=>!r.inside||!r.turn||r.cut!=='clip'))})`);
+   ok(seen.long.h>=seen.short.h*1.5,`${label}: a long line wraps (${seen.long.h}px beside ${seen.short.h}px)`);
+   await shot(page,`history-menu-${mode}-${width}`);
+   eq(errors,[],`${label}: no browser errors`);
+   await context.close();
+  }
+  HISTORY.length-=2;
+ }
 }finally{await close();}
 console.log(`board-history-box: ${checks} checks passed`);
