@@ -153,7 +153,9 @@ try {
       const tab=side=>{const t=board.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect();return t?.width?{x:Math.round((side==='left'?t.right-r.left:r.right-t.left)+10),y:Math.round(t.bottom-r.top+6)}:null;};
       const tabL=tab('left'),capClear=cap?.width?{x:Math.round(cap.right-r.left+10),y:Math.round(cap.bottom-r.top+6)}:null;
       const clear=capClear||tabL?{x:Math.max(capClear?.x||0,tabL?.x||0),y:Math.max(capClear?.y||0,tabL?.y||0)}:null;
-      const options={tilt,zoom,seats:3,pan:{x:0,y:0},reach:Number(localStorage.getItem('cm-stage-reach-v1'))||0,area:Number(localStorage.getItem('cm-board-area-v1'))||100,land:{clear,clearRight:tab('right')}};
+      /* And where the action pop-up ends: its middle 15% down the window (ROB-752), 40 px to its foot at its tallest, two lines, and 6 clear of it. */
+      const landTop=Math.round(Math.max(innerHeight*.15-r.top,50))+46;
+      const options={tilt,zoom,seats:3,pan:{x:0,y:0},reach:Number(localStorage.getItem('cm-stage-reach-v1'))||0,area:Number(localStorage.getItem('cm-board-area-v1'))||100,landTop,land:{clear,clearRight:tab('right')}};
       const base=CrankStage.geometry(r.width,r.height,options);
       const regions=[document.querySelector('.cm-stage-front'),...document.querySelectorAll('.cm-stage-rear')];
       // Every row of another player's board stands over its name plate (ROB-700): a board is no lower than the tallest

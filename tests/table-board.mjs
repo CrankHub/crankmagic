@@ -809,10 +809,10 @@ try {
   await maya.page.waitForFunction(() => !document.querySelector("#cm-board-callouts .cm-callout"), null, {timeout: 20000});
   await chooseView(maya.page,"full"); await fullTools(maya.page);
   await maya.page.locator(".cm-stage-rail").waitFor();
-  const pillClear = await maya.page.evaluate(() => {const controls = document.querySelector(".cm-stage-actions") || document.querySelector(".cm-stage-top"), pill = controls.getBoundingClientRect(), cards = [...document.querySelectorAll(".cm-full-mine .cm-bcard[data-card]")].map((c) => c.getBoundingClientRect()), stream = parseFloat(document.querySelector(".cm-stage-region").style.getPropertyValue("--land-stream-y")), top = document.querySelector(".cm-stage-region").getBoundingClientRect().top;
-    /* Over the stream, between the boards (ROB-700): it stood at the top of the stage, above the first board. No card of either board is under it by more than a pixel. */
-    return pill.height > 0 && cards.length > 0 && Math.abs(pill.top + pill.height / 2 - top - stream) < 1 && !cards.some((r) => r.width && r.left < pill.right && pill.left < r.right && r.top < pill.bottom - 1 && pill.top < r.bottom - 1);});
-  ok(pillClear, "the rendered turn controls lie over the stream, between the boards, covering no card of hers nor of the other seat's");
+  const pillClear = await maya.page.evaluate(() => {const controls = document.querySelector(".cm-stage-actions") || document.querySelector(".cm-stage-top"), pill = controls.getBoundingClientRect(), cards = [...document.querySelectorAll(".cm-full-mine .cm-bcard[data-card]")].map((c) => c.getBoundingClientRect()), top = document.querySelector(".cm-stage-region").getBoundingClientRect().top;
+    /* Under the ribbon, its middle 15% down the window (ROB-752; Rob, 2026-12-28); it lay over the stream from ROB-700 until then. No card is under it by more than a pixel. */
+    return pill.height > 0 && cards.length > 0 && Math.abs(pill.top + pill.height / 2 - Math.max(innerHeight * .15, top + 50)) < 1.5 && !cards.some((r) => r.width && r.left < pill.right && pill.left < r.right && r.top < pill.bottom - 1 && pill.top < r.bottom - 1);});
+  ok(pillClear, "the rendered turn controls stand under the ribbon, 15% down the window, covering no card of hers nor of the other seat's");
   await maya.page.getByRole("button",{name: "Camera ▾"}).click();
   await maya.page.getByRole("button",{name:"Next seat",exact:true}).click();
   await maya.page.getByRole("button",{name: "Camera ▾"}).click();
