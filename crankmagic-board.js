@@ -254,7 +254,9 @@ globalThis.CrankBoard = Object.seal({
        rest. A card pressed itself is always that very card. */
     if(group!==null){const firsts=new Map();for(const o of options){const c=handCard(o.cardId),k=c?.name?stateKey(c):`${o.cardId}`;if(!firsts.has(k))firsts.set(k,o.cardId);}
       const keep=new Set(firsts.values());options=options.filter(o=>keep.has(o.cardId));}
-    if(manaSwap && cardId!==manaSwap.cardId)endSwap();
+    /* Another card begun ends a swap, but tapping one for mana is what the swap is waiting for: from the Actions drawer too, the
+       only list of lands a phone may show (board-flow-confirm ends it if what is confirmed was no mana after all). */
+    if(manaSwap && cardId!==manaSwap.cardId && !options.some(o=>o.act==='activate-mana'))endSwap();
     flowFrom=C.focusKey(from || document.activeElement);actionCard=cardId;draftRevision=view.revision;picked=[];flowPaused=false;alsoOpen=false;
     choiceFlow=CrankChoiceFlow.create(pathOptions(options),flowContext());
     flowAim=aim;aimFlow();
@@ -612,7 +614,7 @@ globalThis.CrankBoard = Object.seal({
   /* While the player taps the mana they want instead (Replace, above): one line where the pass stands at the top of the table
      (actionBar), since passing now would empty the pool -- the source being replaced, the pool as it fills, Cast <card>, and an X.
      Symbols first (AGENTS.md); the words stay whole in the names. A floating selection bar, in the manner of Dropbox Dash's and
-     Higgsfield's (the Mobbin references are cited on ROB-672). On a phone it docks at the foot of the screen instead. */
+     Higgsfield's (the Mobbin references are cited on ROB-672). On a phone it stands above the drawers' tabs instead. */
   function swapBar(where='stage') {
     const s=manaSwap;
     if(!s || !view || s.match!==view.matchId || view.spectator || view.status==='finished' || decisionPopup())return '';
@@ -4441,6 +4443,7 @@ globalThis.CrankBoard = Object.seal({
       markScrollingZones(host);   /* again: the zones and rows just fitted can now overflow (with no headers on the mat, nothing did before they were fitted) */
       fitZoneNavigation(host);
       fitCombatStrip(host);
+      fitSwapBar(host);
       dock();
       /* THE QUESTION HELD TO THE WINDOW in Focus (ROB-26's blocking, Oct 20): it floats into a board that
          scrolls, so a long draft or an open "All block options" pushed No blocks and Confirm below the window. It is as
@@ -4902,7 +4905,8 @@ globalThis.CrankBoard = Object.seal({
     if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))?.direct){send(Object.assign({},answer,{allRemaining:true}));return;}
     if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))){allAsk=true;draw();document.querySelector('[data-action=board-flow-all-confirm]')?.focus({preventScroll:true});return;}
     if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId,trail:CrankChoiceFlow.step(choiceFlow).trail}:null;}
-    endSwap();
+    /* Mana tapped for the spell being replaced, or a question that tap asked, leaves the swap as it is: Cast is still to come. */
+    if(view.decision.kind==='priority' && view.decision.options.find(o=>o.index===answer.indices[0])?.act!=='activate-mana')endSwap();
     send(answer);
   };
   /* Replace: the cast is not paid this way. Not yet sent, the pop-up just closes; the room's payment question for it is backed out of
@@ -5409,6 +5413,11 @@ globalThis.CrankBoard = Object.seal({
       if(lift()>most)card.setAttribute('data-snug','');
       marks.style.bottom=`${Math.min(lift(),most)}px`;
     }
+  }
+  /* A phone's swap bar is as tall as its spell's name needs, and this is the room from its top to the board's foot: an open drawer ends above it (crankmagic-stage.css). */
+  function fitSwapBar(host) {
+    const bar=host.querySelector('.cm-mana-swap.is-phone');
+    if(bar)host.style.setProperty('--swap-h',`${Math.ceil(host.getBoundingClientRect().bottom-bar.getBoundingClientRect().top)}px`);else host.style.removeProperty('--swap-h');
   }
   function fitCombatStrip(host=document) {
     const strip=host.querySelector('.cm-r4-combat:not(.is-draft)'),row=strip?.querySelector('.cm-combat-groups');if(!row)return;
@@ -6216,6 +6225,8 @@ globalThis.CrankBoard = Object.seal({
     const d = view?.decision;
     if (!d || sending || !d.options.some((x) => x.index === o.index)) return;
     if(d.kind==='priority' && !selfOnly(o) && !['pass','resolve-all','undo-mana','undo-play','undo-land'].includes(o.act))return beginChoice(o.cardId,o.act);
+    /* Sent as it stands, with no pop-up: a swap ends here as it does at a Confirm, and mana tapped or untapped leaves it. */
+    if (d.kind === 'priority' && !['activate-mana','undo-mana'].includes(o.act)) endSwap();
     picked = [o.index]; draftRevision = view.revision; actionCard = null; targetReviewing = false;
     return actions["board-confirm"]();
   }
