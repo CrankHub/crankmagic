@@ -2678,6 +2678,8 @@ globalThis.CrankBoard = Object.seal({
   /* The room's `detail` says which way an offer is -- what it is aimed at, what pays its cost, which mana -- where one
      card can be used more than one way (game/room/room.mjs offerDetails). */
   const sayFor = (o) => (o.detail ? `${verbFor(o)} ${o.detail}` : verbFor(o));
+  /* A sentence's one end mark: words that already end with one ("pay 2 life?", a label ending "shuffle.") get no second (ROB-736, B15). */
+  const sentence = (text) => (/[.?!\u2026]$/.test(String(text)) ? String(text) : `${text}.`);
   /* As HTML, an offer that helps an opponent or is aimed against your own marked where it says so (Rob, 2026-10-12: "some
      indicator ... distinguishing it from spells that are negative"; game/room/room.mjs, `leaning`). */
   const sayHtml = (o) => (o.lean ? e(sayFor(o)).replace(e(o.lean), `<span class="cm-lean${o.lean.startsWith("helps") ? " is-helps" : " is-against"}">⚠ ${e(o.lean)}</span>`) : e(sayFor(o)));
@@ -3944,18 +3946,18 @@ globalThis.CrankBoard = Object.seal({
     const d = view.decision;
     if (d && sending) return {key: saidKey, text: ""};   /* an answer on its way: nothing new to say until the table's */
     if (d) {
-      if(flowPaused)return {key:`flow:${d.id}:paused`,text:`${d.title}. Resume.`};
+      if(flowPaused)return {key:`flow:${d.id}:paused`,text:`${sentence(d.title)} Resume.`};
       if(choiceFlow){
         const current=CrankChoiceFlow.step(choiceFlow),labels=current.choices.slice(0,6).map(n=>n.label);
         /* At Confirm the listener hears what is being confirmed (the trail), not the bare word: the screen shows it, so it is said. */
         const chosen=current.trail.map(n=>n.label).filter(Boolean).slice(-8);
         const text=current.status==='confirm'?`${chosen.length?`${chosen.join(', ')}. `:''}Confirm`:labels.join(', ')+(current.choices.length>labels.length?`, and ${current.choices.length-labels.length} more`:'');
-        return {key:`flow:${d.id}:${flowPaused}:${JSON.stringify(choiceFlow.selections)}`,text:`${d.title}. ${text}.`};
+        return {key:`flow:${d.id}:${flowPaused}:${JSON.stringify(choiceFlow.selections)}`,text:`${sentence(d.title)} ${sentence(text)}`};
       }
       if (d.kind === "draw") return {key: `ask:${d.id}`, text: `${stepNow()}. Draw card.`};
       if (d.kind === "priority") {const w = waitingText(); return {key: `ask:${d.id}`, text: `${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
       const opts = d.options || [], shown = opts.slice(0, 6).map((o) => o.label);
-      return {key: `ask:${d.id}`, text: `${d.title}${shown.length ? ` Choices: ${shown.join(", ")}${opts.length > shown.length ? `, and ${opts.length - shown.length} more` : ""}.` : ""}`};
+      return {key: `ask:${d.id}`, text: `${d.title}${shown.length ? ` Choices: ${sentence(`${shown.join(", ")}${opts.length > shown.length ? `, and ${opts.length - shown.length} more` : ""}`)}` : ""}`};
     }
     const w = waitingText();
     return {key: `wait:${w}`, text: w};

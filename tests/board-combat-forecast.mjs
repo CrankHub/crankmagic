@@ -96,6 +96,12 @@ try {
   eq(await page.locator("#cm-dialog[open] .cm-board-zoom").count(), 1, "a press on a card during a question opens it to be read");
   await page.mouse.click(1500, 450); await page.waitForTimeout(200);
   eq([await page.locator("#cm-dialog[open]").count(), await page.locator(".cm-required-popup").count()], [0, 1], "a press beside it puts it away, and the question is still open");
+  /* B15: the status region says a question that ends with its own mark without a second one. */
+  const q = viewOf(table([BEAR], [BEAR]));
+  q.decision = {id: "shock:5", kind: "may", title: "Sacred Foundry: pay 2 life?", mode: "one", min: 1, max: 1, options: [{index: 0, label: "Pay 2 life"}, {index: 1, label: "Search, then shuffle."}]};
+  sock.send(JSON.stringify({type: "view", view: q})); await page.waitForTimeout(500);
+  const said = (await page.locator("[aria-live], [role=status]").allInnerTexts()).join(" ");
+  eq([said.includes("pay 2 life?"), /[?.]\./.test(said)], [true, false], "one end mark each: " + said.slice(0, 200));
   eq(errors, [], "no page errors");
   console.log(`board-combat-forecast: ${checks} checks passed -- the playtest's combat cases say what the rules give, or say nothing; keywords a creature has now on its tile; the block panel warns, with trample`);
 } finally {await context.close(); await close();}
