@@ -4495,6 +4495,7 @@ globalThis.CrankBoard = Object.seal({
   function holo(host) {
     const region = host.querySelector(".cm-stage-region"), p = holoPrefs();
     globalThis.CrankHolo?.update(view, region, {on: !!region && stageEnabled() && p.on, effects: p.effects, reduced: reduced()});
+    holoStill();
     fightCamera(host);
   }
   /* THE CAMERA INTO THE FIGHT (ROB-369; Rob, 2026-11-01: "a tiltable three-dimensional experience"): in the 3D view, while a
@@ -6476,6 +6477,24 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("pointerdown", () => controlPeek(null), {capture: true});
   document.addEventListener("dblclick", (event) => {if (showing === "held" && event.target.closest && event.target.closest(".cm-hand-held")) actions["board-hand-back"]();});
   document.addEventListener("pointermove", (event) => {pointerAt = {x: event.clientX, y: event.clientY};}, {passive: true, capture: true});
+  /* A HOLOGRAM SHOWS ITS CARD (ROB-752; Rob, 2026-12-28: "when I hover my cursor over one of the [holos] that are coming to attack, for example, I'd
+     like to see the card pop up"). The standees take no pointer, so every press still goes to what is under them; the pointer's place is asked of
+     them instead (CrankHolo.at), and only over bare table: a card, a button or a menu under the pointer keeps its own hover. */
+  const HOLO_UNDER = ".cm-bcard, button, a, input, select, summary, [data-peek-card], [data-peek-name], .cm-stage-actions, .cm-stage-caption, .cm-stage-hand";
+  let holoOver = null;
+  function holoHover(target, pressed = false) {
+    if (holoOver === null && (pressed || !globalThis.CrankHolo)) return;
+    const own = target?.closest?.(HOLO_UNDER), free = !pressed && !showing && !own && target?.closest?.("#cm-board .cm-stage-region");
+    const on = free ? CrankHolo.at(pointerAt.x, pointerAt.y) : null, id = on && findCard(on.id)?.name ? on.id : null;
+    if (id === holoOver) return;
+    holoOver = id;
+    const asks = target?.closest?.(".cm-bcard, [data-peek-card], [data-peek-name]") || pictureAt(target);
+    if (!asks || pressed) peek(null);   /* else what is under the pointer has already asked for its own */
+    if (id !== null) peek(on.el);
+  }
+  /* The fight moved or ended under a still pointer: nothing says it was left. */
+  function holoStill() {if (holoOver !== null && pointerAt) holoHover(document.elementFromPoint(pointerAt.x, pointerAt.y));}
+  document.addEventListener("pointermove", (event) => {if (event.pointerType === "mouse") holoHover(event.target, event.buttons !== 0);}, {passive: true});
   document.addEventListener("pointerdown", () => {if (peekId !== null) peek(null);}, {capture: true});
   /* A press on the monarch's crown (ROB-289) says what the monarch does, as a callout, where a touch has no hover; the seat
      button it sits in is not pressed with it. */
