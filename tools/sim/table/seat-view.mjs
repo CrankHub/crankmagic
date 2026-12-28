@@ -64,7 +64,8 @@ function players(view) {
       ...(p.health?.poison ? [`poison ${p.health.poison}`] : []),
       ...(p.health?.commanderDamageMax ? [`commander damage taken ${p.health.commanderDamageMax}`] : [])];
     out.push(`## ${head.join(" | ")}`);
-    const field = z.Battlefield.cards;
+    /* By who controls it now, not by whose card it is. */
+    const field = state.players.flatMap((q) => q.zones.Battlefield.cards.filter((c) => (c.controller ?? q.playerId) === p.playerId));
     const lands = field.filter((c) => c.types?.includes("Land") && !c.types.includes("Creature")), rest = field.filter((c) => !lands.includes(c));
     if (lands.length) out.push(`  lands: ${grouped(lands, all).join(", ")}`);
     if (rest.length) out.push(`  other: ${grouped(rest, all).join(", ")}`);
