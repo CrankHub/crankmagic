@@ -105,6 +105,7 @@
  * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
  * 10: what the playtests of December 28, 2026 showed (ROB-732; pilots/ladder.mjs, PLAYTEST_RULES): the Veteran reads Hard's ladder, so it
  *     counters; a commander is cast when it can be; mana is not held for nothing; cards are not wasted and removal is aimed.
+ * 11: an instant removal is not shot at a blocker while it could take something better (ROB-741; pilots/ladder.mjs, KEPT_RULES).
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -594,7 +595,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 10;
+export const PILOT_RULES = 11;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
