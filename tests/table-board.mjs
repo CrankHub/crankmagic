@@ -801,6 +801,12 @@ try {
   await maya.page.locator("#cm-dialog[open]:not(.is-peeking)").waitFor({timeout: 5000});
   ok(true, "and comes back when it has");
   await closeSettings(maya.page);
+  /* a crowd of them: eight at once, as a burst of plays makes */
+  await crowd(maya.page);
+  await maya.page.waitForTimeout(1500);
+  const many = await maya.page.locator("#cm-board-callouts .cm-callout").count();
+  ok(many >= 2 && many <= 3, `eight waiting, they are read in turn, three on the table at most (${many})`);
+  await maya.page.waitForFunction(() => !document.querySelector("#cm-board-callouts .cm-callout"), null, {timeout: 20000});
   await chooseView(maya.page,"full"); await fullTools(maya.page);
   await maya.page.locator(".cm-stage-rail").waitFor();
   const pillClear = await maya.page.evaluate(() => {const controls = document.querySelector(".cm-stage-actions") || document.querySelector(".cm-stage-top"), pill = controls.getBoundingClientRect(), cards = [...document.querySelectorAll(".cm-full-mine .cm-bcard[data-card]")].map((c) => c.getBoundingClientRect()), stream = parseFloat(document.querySelector(".cm-stage-region").style.getPropertyValue("--land-stream-y")), top = document.querySelector(".cm-stage-region").getBoundingClientRect().top;
@@ -1759,17 +1765,14 @@ try {
   await rob.page.click("#cm-board-nav a[href='#decks']");
   await rob.page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 30000});
   await rob.page.locator("#cm-game-on").waitFor({timeout: 10000});
-  /* NEVER BEHIND THE GAME: a callout still on the table when the game ends is cleared with it, so nothing from before covers
-     the game-over panel; the game's end is the last word. */
-  await boardSettings(maya.page);
-  await maya.page.click("[data-action=board-callout-demo]");
-  await maya.page.locator(".cm-callout").first().waitFor({timeout: 3000});
-  await maya.page.locator("#cm-dialog[open]:not(.is-peeking)").waitFor({timeout: 5000});
-  await closeSettings(maya.page);
+  /* NEVER BEHIND THE GAME: callouts still waiting when the game ends -- eight, here -- are cleared with the ones on screen, so
+     nothing from before covers the game-over panel; the game's end is the last word. */
   await utility(maya.page,"board-end");
   eq((await text(maya.page, "#cm-table-menu [data-action=board-end][data-confirm='1']")).trim(), "End game for everyone", "End game in Table ▾ asks a second tap first, in place");
   ok(/The record is kept/.test(await text(maya.page, "#cm-table-menu")), "saying the record is kept");
   await shot(maya.page, "board-end-1280");
+  await crowd(maya.page);
+  await maya.page.locator(".cm-callout").first().waitFor({timeout: 3000});
   await maya.page.click("#cm-table-menu [data-action=board-end][data-confirm='1']");
   await rob.page.waitForFunction(() => /Game over/.test(document.getElementById("cm-game-on")?.textContent || ""), null, {timeout: 15000});
   ok(!routes[ROB].at(-1).server.closed, "the game ended with Rob on Decks: his rail says Game over, and his socket stays open (a table takes no new one once its game is over)");
@@ -1935,6 +1938,8 @@ async function placeModule(page, label, side) {
   await page.getByRole('group', {name: label, exact: true}).getByRole('button', {name: side, exact: true}).click();
   if (await page.locator('#cm-dialog [data-action=settings-save]').count()) await saveSettings(page); else await closeSettings(page);
 }
+/* Eight callouts waiting at once. */
+function crowd(page) {return page.evaluate(() => {for (let i = 0; i < 8; i++) __cm.actions["board-callout-demo"]();});}
 function fullCoach(page) {return utility(page, 'board-coach');}
 async function bindSelection(page) {
   const binding = page.locator('#cm-board-decision [data-action=board-direct]:visible:not([disabled]), #cm-board-decision [data-action=board-confirm]:visible:not([disabled]), #cm-board-decision [data-action=board-flow-confirm]:visible:not([disabled])');

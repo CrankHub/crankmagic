@@ -3547,16 +3547,13 @@ globalThis.CrankBoard = Object.seal({
     return out.slice(0, 6);
   }
   globalThis.CrankBoard.calloutsFor = calloutsFor;
-  const SAMPLE_CALLOUTS = [{tone: "value", glyph: "trophy", word: "YOUR TURN", line: "Turn 9"}, {tone: "harm", glyph: "swords", word: "INCOMING", number: "×3", line: "3 attacking you"},
-    {tone: "harm", glyph: "burst", word: "HIT", number: "-7", line: "You · 33"}, {tone: "answer", glyph: "slash", word: "COUNTERED", line: "Rhystic Study, by Counterspell"},
-    {tone: "growth", glyph: "pips", word: "", number: "+2", line: "Ezuri, Renegade Leader"}, {tone: "value", glyph: "bloom", word: "TOKENS", number: "×4", line: "Krenko, Mob Boss"},
-    {tone: "fade", glyph: "fade", word: "EXILED", line: "Sun Titan"}, {tone: "harm", glyph: "seal", word: "KO", line: "Maya · 0 life", big: true}];
+  /* what Settings' Try plays */
+  const SAMPLE_CALLOUT = {tone: "value", glyph: "trophy", word: "YOUR TURN", line: "Turn 9"};
   /* NEVER BEHIND THE GAME (Rob's one-person, three-AI table, Oct 21). The AI seats' turns come in bursts, each view up to
      six callouts, read one every ~0.6 s -- so over a game the queue fell turns behind: the solo run's last screen showed
      "YOUR TURN · Turn 33" on turn 38, over the game-over panel and its buttons. So when a view's callouts come, those
      still waiting from a view more than CALLOUT_STALE_MS before are passed over (a KO, a FATAL and the game's end never
-     are), and the game's end clears the queue and the layer: its word is the last. One batch alone -- Try the callouts
-     -- is read whole. */
+     are), and the game's end clears the queue and the layer: its word is the last. One batch alone is read whole. */
   const CALLOUT_STALE_MS = 2000;
   function queueCallouts(queue, list, now) {
     const stamped = list.map((c) => ({...c, at: now}));
@@ -3638,7 +3635,7 @@ globalThis.CrankBoard = Object.seal({
   /* Settings' Try: one callout over the table, as loud as the slider stands, with the window out of the way while it plays. */
   actions["board-callout-demo"] = () => {
     if (!overlay()) {C.notice("Callouts are off. Move the slider right to see one.", false, {undo: false}); return;}
-    C.settingsPeek?.(1300 + overlay() * 10 + 200); callouts(SAMPLE_CALLOUTS.slice(0, 1));
+    C.settingsPeek?.(1300 + overlay() * 10 + 200); callouts([SAMPLE_CALLOUT]);
   };
 
   /* WHAT THE OTHER PLAYERS PLAY, HELD UP TO SEE (Rob, 2026-10-21: "AI player's plays should pause and show each card it
