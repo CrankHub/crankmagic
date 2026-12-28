@@ -87,6 +87,15 @@ try {
   eq((await line.innerText()).includes("Goblin King"), false, "a run of reveals is one short line with its count");
   await line.locator("[data-action=board-history-cards]").click(); await page.waitForTimeout(200);
   eq(await line.locator(".cm-card-ref").allInnerTexts(), ["Goblin Chieftain", "Goblin King", "Siege-Gang Commander"], "and a press shows each card, each one press from reading it");
+  /* B13: a card opened to be read over a question is put away by a press beside it, and the question is as it was. */
+  const d = viewOf(table([BEAR], [BEAR]));
+  d.decision = {id: "cleanup-discard:5", kind: "discard-to-hand-size", title: "Discard 1 card", mode: "many", min: 1, max: 1,
+    options: d.state.players[0].zones.Battlefield.cards.map((c, i) => ({index: i, cardId: c.cardId, label: c.name}))};
+  sock.send(JSON.stringify({type: "view", view: d})); await page.waitForTimeout(400);
+  await page.locator(`#cm-board .cm-stage-region button.cm-bcard[data-card="${d.decision.options[0].cardId}"]`).first().click();
+  eq(await page.locator("#cm-dialog[open] .cm-board-zoom").count(), 1, "a press on a card during a question opens it to be read");
+  await page.mouse.click(1500, 450); await page.waitForTimeout(200);
+  eq([await page.locator("#cm-dialog[open]").count(), await page.locator(".cm-required-popup").count()], [0, 1], "a press beside it puts it away, and the question is still open");
   eq(errors, [], "no page errors");
   console.log(`board-combat-forecast: ${checks} checks passed -- the playtest's combat cases say what the rules give, or say nothing; keywords a creature has now on its tile; the block panel warns, with trample`);
 } finally {await context.close(); await close();}

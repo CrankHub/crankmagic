@@ -4824,6 +4824,14 @@ globalThis.CrankBoard = Object.seal({
     C.modal(combatName(c), `<p>Object #${c.cardId}${c.power !== null && c.power !== undefined ? ` · ${e(c.power)}/${e(c.toughness)}` : ""}</p>
       <div class="cm-board-zoom">${card(shown, {where: "zoom", action: "close"})}</div><div class="cm-form-footer">${b("Close", "close", {}, true)}</div>`);
   };
+  /* A card opened to be read is put away by a press beside it, so it never holds an open question out of reach (ROB-736, B13).
+     Only the card view: every other dialog keeps what was typed into it. */
+  document.addEventListener("click", (event) => {
+    const d = event.target;
+    if (d?.id !== "cm-dialog" || !d.open || !d.querySelector(".cm-board-zoom")) return;
+    const r = d.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) d.close();
+  });
   /* The first click is read-only, so a native second click never waits on a timer. */
   let firstCardClick = null,cardDoubleHandled=false;
   document.addEventListener("pointerdown",()=>{cardDoubleHandled=false;},true);
