@@ -569,6 +569,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          just played put back in the hand while nothing has happened since (`takeBackLand`), and a spell or ability aimed at
          a person asked of them before it resolves (`askAimed`). New matches only, so one launched before plays as it did. */
       landAnyStep: true, takeBackLand: true, askAimed: true,
+      /* And the December 28 playtest's (Linear ROB-733; room.mjs): a person is asked when they are attacked (`stopForYou`); a
+         yield lasts until their own turn, and stops for an attack on them, something of theirs targeted, or a spell they could
+         answer (`yieldRound`); and their own main phase waits for their pass (`mainStays`). New matches only. */
+      stopForYou: true, yieldRound: true, mainStays: true,
       /* And Rob's 2026-12-16 notes (room.mjs): a person may go back a step in their own turn while nothing has happened since
          they moved on (`stepBack`), and Cancel on their own cast or activation stopped for its payment leaves them holding
          priority in the same step (`backOutHolds`). New matches only, so one launched before plays and replays as it did. */

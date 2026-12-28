@@ -487,6 +487,16 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 /* the callouts below the actions, never over them */
 .cm-board[data-stage="on"]~.cm-board-callouts{top:calc(16% + 64px)}
 @media(max-width:1100px){#matrix-v2 .cm-stage-actions .v-button{min-height:38px;padding:0 14px;font-size:15px}.cm-stage-actions{gap:8px;padding:6px 8px}}
+/* Why you are asked, over the buttons (ROB-733): the source, ⤳ or ⚔, and what it is aimed at. The yield's own line gives way to it,
+   and it takes no more height than that line did, so the boards under it stay where they are (ROB-697). */
+.cm-stage-actions.has-why{flex-direction:column;gap:2px;padding-block:3px 4px;max-width:min(94vw,760px)}
+.cm-stage-acts{display:flex;align-items:center;justify-content:center;gap:10px}
+.cm-stage-why{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;white-space:normal}
+#matrix-v2 .cm-board .cm-stage-why :is(.cm-aim,.cm-aims){font-size:calc(14px*var(--hud-scale,1))}
+.cm-stage-actions.has-why .cm-board-yield-control small{display:none}
+#matrix-v2 .cm-board .cm-stage-why{margin:0}
+#matrix-v2 .cm-phone-center>.cm-stage-why{flex:none;padding:5px 8px;border-radius:8px;background:#06161a}
+#matrix-v2 .cm-phone-pill{flex-wrap:wrap}
 /* WHAT THE OTHER PLAYERS PLAY: each card held up at the table's left, under the life list, its player's name over it, for
    ten seconds. */
 .cm-board-plays{position:fixed;left:var(--plays-left,56px);top:var(--plays-top,176px);z-index:57;display:flex;flex-direction:column;gap:10px;pointer-events:none}

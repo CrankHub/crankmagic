@@ -26,9 +26,10 @@
  *   Both          the quick action tab under a card of yours (Tap, Cast, Play, Undo), the card pop-up at 320px, and the right button held on a board
  *                 to peek: over it, then in, and back when let go
  *   Skip to end   passes priority for you through the rest of this turn, and stops the moment anything is on the
- *                 stack or the room asks you something else. On another player's turn, Yield this turn sends the room's
- *                 turn-scoped policy (ROB-28): spells do not cancel it, required choices remain yours, and the view
- *                 acknowledges Start and Stop. Tools explains its scope.
+ *                 stack or the room asks you something else. On another player's turn, Yield until my turn sends the room's
+ *                 policy (ROB-28, ROB-733): it lasts until your own turn, stops for an attack on you, something of yours
+ *                 targeted or a spell you could answer, required choices remain yours, and the view acknowledges Start
+ *                 and Stop. The control explains its scope. (A match launched before: Yield this turn, that one turn, everything.)
  *   vitals        a pill per seat (life, poison, a bar per commander toward 21); any pill opens Table vitals
  *   Show hand     ✋ or Space: the hand fanned over a dimmed board to contemplate; a card chosen (a click, or its
  *                 number) is held up with what it can do; Enter does it, Escape puts it back
@@ -1147,14 +1148,20 @@ globalThis.CrankBoard = Object.seal({
     if (skipping === null) return "Skip to end";
     return short ? "Stop skipping" : "Skipping · stop";
   };
-  const yieldHelp = () => `Yield this turn passes all your priority for the rest of ${nameOf(view.state.turnPlayerId)}'s turn, including new spells and abilities. You still choose targets, blockers, payments and other required decisions. Stop yielding affects future passes after the room acknowledges it; it cannot undo a pass.`;
+  /* A match launched from Dec 28 (ROB-733) says how long its yield lasts: until your own turn (`yieldUntil`), stopping for an
+     attack on you, something of yours targeted, or a spell you could answer. One launched before it keeps its words. */
+  const yieldsRound = () => view.yieldUntil === "your-turn";
+  const yieldWord = () => yieldsRound() ? "Yield until my turn" : "Yield this turn";
+  const YIELD_STOPS = "Stops if attacked or targeted";
+  const yieldHelp = () => yieldsRound() ? "Yield until my turn passes your priority through every other player's turn, until yours. It stops for you when you are attacked, when you or something of yours is targeted, and for a spell you could answer. You still make every required choice. Stop yielding cannot undo a pass."
+    : `Yield this turn passes all your priority for the rest of ${nameOf(view.state.turnPlayerId)}'s turn, including new spells and abilities. You still choose targets, blockers, payments and other required decisions. Stop yielding affects future passes after the room acknowledges it; it cannot undo a pass.`;
   function skipControl(short = false, size = "compact") {
     if (isYou(view.state.turnPlayerId)) return b(skipWords(short), "board-skip", {}, false,
       {cls: `${size}${skipping === null ? "" : " is-on"}`, disabled: view.status === "finished"});
     if (view.status === "finished" || (!view.mayYield && !view.yielding)) return "";
     const active = view.yielding === true, waiting = yieldPending !== null;
-    const label = waiting ? (yieldPending.on ? "Requesting yield…" : "Stopping yield…") : active ? "Stop yielding" : "Yield this turn";
-    const detail = status !== "open" || !yieldReady ? "Reconnecting; state unconfirmed" : active
+    const label = waiting ? (yieldPending.on ? "Requesting yield…" : "Stopping yield…") : active ? "Stop yielding" : yieldWord();
+    const detail = status !== "open" || !yieldReady ? "Reconnecting; state unconfirmed" : yieldsRound() ? YIELD_STOPS : active
       ? `${nameOf(view.state.turnPlayerId)} · turn ${view.state.turn}; still choose`
       : "Pass all priority; still choose";
     return `<span class="cm-board-yield-control" data-yield-control title="${e(yieldHelp())}">
@@ -2116,6 +2123,28 @@ globalThis.CrankBoard = Object.seal({
      Yield this turn -- stand at the top of the table, where the callouts are, rather than in the strip. They rise in as a
      question comes to you (`barSeen`: once a question, not at every redraw); while it is not yours, the pass is off. */
   let barSeen = null;
+  /* WHY YOU ARE ASKED, IN WORDS (Linear ROB-733; Rob: always say what is targeted): another player's spell or ability and what
+     it is aimed at (*Deputy of Detention* ⤳ *Mind Stone*), or who attacks you (*Llanowar Elves* ⚔ *You*). Each name a press from
+     its card. `list`: the pairs; `text`: the same for a listener. */
+  function whyAsked() {
+    const d = view.decision;
+    if (!d || d.kind !== "priority" || view.status === "finished" || view.spectator === true) return null;
+    const stack = view.state.stack, top = stack[stack.length - 1];
+    if (top) {
+      if (isYou(top.playerId) || !top.aimed?.length) return null;
+      const name = top.name || "A face-down spell";
+      return {html: `${aimChip({kind: "object", id: top.cardId, name, zone: "stack"}, true)}${aimsHtml(top.aimed, true)}`,
+        text: `${name} targets ${top.aimed.map((a) => (a.gone ? "something that has left" : a.kind === "player" && isYou(a.id) ? "you" : a.kind === "player" ? nameOf(a.id) : a.name || "a face-down card")).join(", ")}`};
+    }
+    if (view.state.phase !== "COMBAT_DECLARE_ATTACKERS") return null;
+    const mine = combatAttacks().filter((a) => a.defender === view.seat && combatCard(a.attacker));
+    if (!mine.length) return null;
+    const shownAs = (id) => (combatCard(id).faceDown ? null : combatCard(id).name);
+    const on = (a) => {const id = a.planeswalker ?? a.battle, card = id === undefined ? null : combatCard(id); return card ? {kind: "object", id, name: shownAs(id), zone: "battlefield"} : {kind: "player", id: view.seat};};
+    const shown = mine.slice(0, 3), more = mine.length - shown.length;
+    return {html: shown.map((a) => `<span class="cm-aims">${aimChip({kind: "object", id: a.attacker, name: shownAs(a.attacker), zone: "battlefield"}, true)}<i aria-hidden="true">⚔</i><span class="cm-sr-only"> attacking </span>${aimChip(on(a), true)}</span>`).join("") + (more ? `<span class="cm-aims">+${more}<span class="cm-sr-only"> more attacking</span></span>` : ""),
+      text: `${shown.map((a) => `${combatName(combatCard(a.attacker))} attacks ${on(a).kind === "player" ? "you" : combatName(combatCard(on(a).id))}`).join(", ")}${more ? `, and ${more} more` : ""}`};
+  }
   function actionBar() {
     if(decisionPopup())return "";
     if (view.spectator === true) return "";
@@ -2124,7 +2153,8 @@ globalThis.CrankBoard = Object.seal({
     const live = !!view.decision && view.status !== "finished", key = live ? `${view.matchId}:${view.decision.id}` : null;
     const fresh = key !== null && key !== barSeen;
     barSeen = key;
-    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
+    const why = whyAsked(), buttons = `${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}`;
+    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}${why ? " has-why" : ""}" role="group" aria-label="Your actions">${why ? `<p class="cm-stage-why">${why.html}</p><div class="cm-stage-acts">${buttons}</div>` : buttons}</div>`;
   }
   /* Focus has no caption over the table: the turn and the priority stay in its ribbon. Only 3D moves them (Rob, 2026-10-27). */
   function boardHeader() {
@@ -2417,7 +2447,7 @@ globalThis.CrankBoard = Object.seal({
       if (flatTop.key !== topKey) {
         const probe = document.createElement("div"), both = document.createElement("span"), word = document.createElement("button"), line = document.createElement("small");
         probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden"; both.className = "cm-board-yield-control";
-        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = "Yield this turn"; line.textContent = "Pass all priority; still choose";
+        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = yieldWord(); line.textContent = yieldsRound() ? YIELD_STOPS : "Pass all priority; still choose";
         both.append(word, line); probe.append(both); region.append(probe);
         const down = probe.offsetTop, tall = probe.offsetHeight;
         probe.remove();
@@ -3502,6 +3532,7 @@ globalThis.CrankBoard = Object.seal({
       <span class="cm-board-tools">${icon(CLOCK, "board-history", "History")}${historyOpen ? historyMenu() : ""}</span>
       ${icon(COACH, "board-coach", "CrankMagic Coach")}
       <span class="cm-board-tools">${stageProfile(me)}</span></nav>`;
+    const why = whyAsked();
     const pill = mine
       ? `<div class="cm-phone-pill"><b>T${s.turn}</b><span class="cm-board-step">${e(step)}</span>${next ? `<span class="cm-board-next">Next: ${e(next)}</span>` : ""}
           ${stepBackButton()}${passButton()}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`
@@ -3511,7 +3542,7 @@ globalThis.CrankBoard = Object.seal({
       ${seats.map((x) => `<button type="button" class="cm-phone-seat${x.playerId === p.playerId ? " is-focus" : ""}" data-action="board-focus" data-seat="${x.playerId}" aria-pressed="${x.playerId === p.playerId}" style="--seat:${seatColor(x.playerId)}">
         ${seatHeader(x,{interactive:false})}</button>`).join("")}
       <div class="cm-phone-rotate">${b("‹", "board-rotate", {by: "-1"}, false, {cls: "compact"})}${b("›", "board-rotate", {by: "1"}, false, {cls: "compact"})}</div></aside>`;
-    return `${rail}${cameraMenu()}${strip}<div class="cm-phone-center">${pill}${blocking()?"":combatStrip()}<div class="cm-phone-battlefield" tabindex="0" aria-label="Battlefield, scroll to explore">${mat(p, {size: "phone", head: "none"})}</div><div class="cm-phone-ask">${ask()}</div></div>${boardDrawers()}`;
+    return `${rail}${cameraMenu()}${strip}<div class="cm-phone-center">${pill}${why ? `<p class="cm-stage-why">${why.html}</p>` : ""}${blocking()?"":combatStrip()}<div class="cm-phone-battlefield" tabindex="0" aria-label="Battlefield, scroll to explore">${mat(p, {size: "phone", head: "none"})}</div><div class="cm-phone-ask">${ask()}</div></div>${boardDrawers()}`;
   }
   /* THE COACH (the handoff's play-coach). It lives beside the board, not inside it, so the views that arrive
      while someone types redraw the board and leave the composer, and whatever is in it, alone. */
@@ -4079,7 +4110,7 @@ globalThis.CrankBoard = Object.seal({
       }
       {const p=payNow(d);if(p)return {key:`pay:${d.id}:${p.indices.join(',')}`,text:`${d.title}. ${p.paying?'Paying':'Cost'} ${p.cost}. ${p.items.map(x=>`${x.name}${x.mana?` ${x.mana}`:''}`).join(', ')}. ${payPrice(d,p).map(w=>`${w}. `).join('')}${p.left?`{${p.left}} left to pay`:'Confirm'}.`};}
       if (d.kind === "draw") return {key: `ask:${d.id}`, text: `${stepNow()}. Draw card.`};
-      if (d.kind === "priority") {const w = waitingText(); return {key: `ask:${d.id}`, text: `${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
+      if (d.kind === "priority") {const w = waitingText(), why = whyAsked(); return {key: `ask:${d.id}`, text: `${why ? `${why.text}. ` : ""}${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
       const opts = d.options || [], shown = opts.slice(0, 6).map((o) => o.label);
       return {key: `ask:${d.id}`, text: `${askOf(d)}${shown.length ? ` Choices: ${sentence(`${shown.join(", ")}${opts.length > shown.length ? `, and ${opts.length - shown.length} more` : ""}`)}` : ""}`};
     }

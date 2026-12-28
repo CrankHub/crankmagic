@@ -307,6 +307,11 @@ Requests row 12, Linear ROB-167.
   - the person has turned on **step by step**, for every step of their own turn.
   - an **untap** option (below) is on offer.
   - they cast or activated with `hold: true`: priority comes back to them, and they are asked.
+  - another player's spell or ability on top of the stack is **aimed at them** or something of theirs (`askAimed`), or an
+    attack is declared **on them** and no Declare blockers question is about to say so (a game launched from 2026-12-28; the
+    room's `stopForYou`, Linear ROB-733). Yielding or not, response or not. The board says the source, ⤳ or ⚔, and the target.
+  - it is their **own Main 1**, or a Main 2 they have done something in, the stack empty (`mainStays`, the same games): the
+    turn waits for their pass. A Main 2 with nothing to do in it still passes.
 - **Yield turn** (a game launched from 2026-10-18; the room's `yieldTurn`, Linear ROB-13):
   - **Starting it:** in an opponent's turn, a seat's own view carries `mayYield: true`. Sending `{type: "yield", on:
     true}` passes every priority of theirs for the rest of that turn, whatever they hold. Sent while they are being asked
@@ -317,6 +322,11 @@ Requests row 12, Linear ROB-167.
   - **Ending it:** it ends with that turn. An extra turn is a new one, so the yield doesn't carry into it. It also ends
     if the turn's player leaves the game, and never carries into the seat's own turn or a rematch. Stop yielding is
     `{type: "yield", on: false}`, acknowledged by the next view.
+  - **Until their own turn** (a game launched from 2026-12-28; the room's `yieldRound`, Linear ROB-733): the view says
+    `yieldUntil: "your-turn"` beside `mayYield` or `yielding`. The yield then holds through every opponent's turn until the
+    seat's own begins, extra turns and a player leaving included. It asks them, and holds on after, for an attack on them,
+    for what is aimed at them or theirs, and for another player's spell they could answer; never for an empty step. The
+    board's button reads "Yield until my turn". Without `yieldUntil`, the yield is the one above.
   - **Refused (409, with its words):** in the seat's own turn, before the game begins, for an AI seat, or in a game
     launched before Yield turn.
 - **Resolve all:** when two or more identical triggers are on top, the priority decision may include one option that
@@ -485,7 +495,7 @@ cast and resolved between two views (an opponent passed for, `passStack`) arrive
   - `departures`;
   - `seats: [{seatId, name, pilot, level?}]`;
   - `waitingOn`, `decision`, `state`, `history`;
-  - sometimes `continuing`, `stepByStep`, `yourTurn`, `yielding` and `mayYield` (the last two the seat's own only);
+  - sometimes `continuing`, `stepByStep`, `yourTurn`, `yielding`, `mayYield` and `yieldUntil` (the last three the seat's own only);
   - `eventsSchema` (`"events.v1"`), `events`, and sometimes `eventsReset` (below);
   - `manaSources` (Rob, Oct 26, the Mana Pool module): the seat's own permanents with a mana ability that taps them,
     each `{cardId, name, tapped, ready, ways: [{mana: {W: 1, ...}, pay?}]}` (`rules/actions.mjs`, `manaSources`). A way is
@@ -641,9 +651,10 @@ These are acceptance requirements, not design direction.
   is remembered on that device.
 - **Language:** American English and US number and date formats. Card names keep their printed spelling.
 - **Never decide for the player.** A convenience that passes priority for them must be one they turned on. Their own
-  Skip to end stops when anything is on the stack or another question is asked. Explicit room-backed Yield turn
-  continues through spells and abilities for the rest of the opponent's turn (the Yield turn contract above).
-  Required questions always remain theirs to answer; yielding resumes afterward within that same turn.
+  Skip to end stops when anything is on the stack or another question is asked. Explicit room-backed Yield
+  continues through every opponent's turn until their own, stopping for an attack on them, something of theirs targeted or a
+  spell they could answer (the Yield turn contract above). Required questions always remain theirs to answer; yielding
+  resumes afterward.
 - **When something can't be done,** say what is wrong and what to do, naming the thing. Never a warning that can be
   clicked past.
 
