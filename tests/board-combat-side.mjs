@@ -11,7 +11,8 @@
      2. The camera still moves into the fight: it is lower than at rest, and it is back at rest when combat ends.
      3. Where there is room (a Playable area of 70%), the camera still comes closer, and your side is still inside the window.
      4. A wheel in the fight keeps the view where it is then: nothing jumps back.
-     5. A player who had zoomed in until part of their side was off the window gets the camera's whole move, as before.
+     5. At a Playable area of 200%, and in Playmat, your library and graveyard and the rest of your side are inside the window in combat.
+     6. A player who had zoomed in until part of their side was off the window gets the camera's whole move, as before.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-combat-side.mjs
@@ -55,24 +56,28 @@ async function board({width, height, keep = {}}) {
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {socket = ws; ws.send(JSON.stringify({type: "view", view: at("MAIN1", null)}));});
   await page.goto(`${base}/index.html#table?id=${TABLE}`);
-  await page.locator("#cm-board .cm-stage-front .cm-bcard").first().waitFor({timeout: 60000});
+  await page.locator("#cm-board :is(.cm-stage-front, .cm-stage-big) .cm-bcard").first().waitFor({timeout: 60000});
   await page.evaluate(() => document.fonts.ready);
   /* What of your side is outside the window, and the camera. */
   await page.evaluate(() => {
     globalThis.__side = () => {
-      const front = document.querySelector("#cm-board .cm-stage-front"), off = [], n = {piles: 0, rows: 0, cards: 0};
+      const front = document.querySelector("#cm-board :is(.cm-stage-front, .cm-stage-big)"), off = [], zones = [], n = {piles: 0, rows: 0, cards: 0};
       const see = (kind, el) => {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) return;
         if (kind in n) n[kind] += 1;
+        if (el.dataset.zone) zones.push(el.dataset.zone);
         if (r.left < -.5 || r.top < -.5 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) off.push(`${kind} ${el.dataset.zone || el.dataset.card || el.className}: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
       };
+      const flat = front.classList.contains("cm-stage-big");
       see("board", front);
       for (const el of front.querySelectorAll(".cm-board-pile")) see("piles", el);
-      for (const el of front.querySelectorAll(".cm-board-cards")) see("rows", el);
-      for (const el of front.querySelectorAll(".cm-bcard")) see("cards", el);
-      const g = CrankStage.geometryNow();
-      return {off, n, tilt: g.angle * 180 / Math.PI, scale: g.sx, pan: [g.pan.x, g.pan.y], strip: !!document.querySelector("#cm-board .cm-combat"), top: document.querySelector("#cm-board .cm-stage-region").getBoundingClientRect().top};
+      /* A row a player scrolls (Playmat's) holds cards below its own foot: those are its to show, not off your side. */
+      const shown = (el) => {const s = el.closest(".is-scrolling-zone, .is-scrolling-rows, .is-scrolling"); if (!s || s === el) return true; const a = s.getBoundingClientRect(), r = el.getBoundingClientRect(); return r.top < a.bottom && r.bottom > a.top && r.left < a.right && r.right > a.left;};
+      if (!flat) for (const el of front.querySelectorAll(".cm-board-cards")) see("rows", el);
+      for (const el of front.querySelectorAll(".cm-bcard")) if (!flat || shown(el)) see("cards", el);
+      const g = CrankStage.geometryNow() || {angle: 0, sx: 1, pan: {x: 0, y: 0}};
+      return {off, zones, n, tilt: g.angle * 180 / Math.PI, scale: g.sx, pan: [g.pan.x, g.pan.y], strip: !!document.querySelector("#cm-board .cm-combat"), top: document.querySelector("#cm-board .cm-stage-region").getBoundingClientRect().top};
     };
   });
   /* The camera has stopped: the same for ten frames running. */
@@ -104,6 +109,7 @@ async function board({width, height, keep = {}}) {
   const after = () => watch(async () => {send(at("MAIN2", null)); await strip("detached");});
   return {context, page, errors, side, fight, after, still};
 }
+const PLAYMAT = {"cm-board-view": "focus", "cm-board-view-switched": "1"};
 const close2 = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
 
 async function size(width, height) {
@@ -133,6 +139,16 @@ async function room() {
   ok(now.scale > rest.scale * 1.005, `playable area 70: with room beside your side the camera comes closer (${rest.scale.toFixed(3)} to ${now.scale.toFixed(3)})`);
   eq(now.off, [], "playable area 70: and your whole side is inside the window");
   eq(b.errors, [], "playable area 70: no page errors");
+  await b.context.close();
+}
+/* Where the camera has no move to make, or hardly any: the end of it is what is looked at. */
+async function also(name, width, height, keep) {
+  const at = `${name}, ${width}x${height}`, b = await board({width, height, keep});
+  await b.fight();
+  const now = await b.side();
+  ok(now.strip && now.zones.includes("library") && now.zones.includes("graveyard") && now.n.cards >= 6, `${at}: the strip is up, and your library, graveyard and cards are there to look at (${JSON.stringify([now.zones, now.n])})`);
+  eq(now.off, [], `${at}: in combat your library, your graveyard and the rest of your side are inside the window`);
+  eq(b.errors, [], `${at}: no page errors`);
   await b.context.close();
 }
 /* The wheel over bare table: the picture under the pointer is not a card, a row or a control. */
@@ -170,8 +186,9 @@ async function chosen() {
   await b.context.close();
 }
 try {
-  const jobs = [() => size(1920, 1080), () => size(1440, 900), () => size(1280, 720), room, wheel, chosen], failed = [];
-  await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every size reports */
+  const jobs = [() => size(1920, 1080), () => size(1440, 900), () => size(1280, 720), room, wheel, chosen,
+    ...[[1440, 900], [1280, 720]].flatMap(([w, h]) => [() => also("Realm at 200%", w, h, {"cm-board-area-v1": "200"}), () => also("Playmat", w, h, PLAYMAT), () => also("Playmat at 200%", w, h, {...PLAYMAT, "cm-board-area-v1": "200"})])], failed = [];
+  await Promise.all([0, 1, 2].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* three boards at a time; every size reports */
   for (const e of failed) console.error(e.message);
   if (failed.length) process.exitCode = 1;
 } finally {await close();}
