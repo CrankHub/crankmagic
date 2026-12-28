@@ -63,7 +63,7 @@ eq([(helpHtml.match(/role="tab" /g)||[]).length,(helpHtml.match(/role="tabpanel"
 eq(bound.map(l=>l.type),['keydown'],"and the tab bar's arrow keys are bound once, on the document");
 /* THE HELP NAMES THE MENUS THERE ARE (ROB-724). Every tab it sends you to in Settings is one the shared definition has, every
    menu it writes with an arrow is drawn by the board, and none of the names that are gone is in it. */
-{const words=helpHtml.replace(/<[^>]+>/g,''),board=readFileSync(new URL('../crankmagic-board.js',import.meta.url),'utf8'),play=readFileSync(new URL('../crankmagic-settings-play.js',import.meta.url),'utf8');
+{const words=[...helpHtml.matchAll(/(?:^|>)([^<]*)/g)].map(m=>m[1]).join(''),board=readFileSync(new URL('../crankmagic-board.js',import.meta.url),'utf8'),play=readFileSync(new URL('../crankmagic-settings-play.js',import.meta.url),'utf8');
   const tabs=[...new Set([...words.matchAll(/Settings ⚙ › ([A-Z][a-z]+)/g)].map(m=>m[1]))],menus=[...new Set([...words.matchAll(/([A-Z][a-z]+) ▾/g)].map(m=>m[1]))];
   eq(tabs.sort(),['Audio','Gameplay'],'Help sends you to Settings by the tab a choice is in');
   eq(tabs.filter(t=>!new RegExp(`(label|title):\\s*['"]${t}['"]`).test(play)),[],'and each is a tab of the settings the app and the table share');
