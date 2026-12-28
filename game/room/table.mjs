@@ -534,6 +534,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* A flashback cast tapped for too, as a cast from the hand is (ROB-630: Faithless Looting and Sevinne's Reclamation, in Rob's
          D6 and D8, were offered only with their mana already floating): new matches only (rules/actions.mjs, `flashbackTaps`). */
       flashbackTaps: true,
+      /* And an escape cast, a card's own or one given (ROB-731, playtest December 28, 2026: with Underworld Breach out, no
+         graveyard card was lit): new matches only (rules/actions.mjs, `escapeTaps`). */
+      escapeTaps: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,
