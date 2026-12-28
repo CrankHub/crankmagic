@@ -2296,5 +2296,11 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board[data-phone]>.cm-table-menu{right:calc(7px + var(--phone-camera));width:var(--phone-table)}
 #matrix-v2 .cm-board[data-phone]>:is(.cm-stage-camera,.cm-table-menu)>button{box-sizing:border-box;width:100%;min-height:44px;padding-inline:0;white-space:nowrap}
 #matrix-v2 .cm-board[data-phone]>.cm-table-menu>button{min-height:46px}
+/* Narrower than 360 there is no room for all seven: Send feedback leaves the header (Rob, 2026-12-28) and stays in Settings, About. The hand,
+   History and Coach give up the last few px, from 326 down. */
+@media (max-width:359.98px){
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-feedback-glyph{display:none}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-phone-icon{width:clamp(38px,calc((100vw - 194px)/3),44px);min-width:0}
+}
 /* An open menu is over the question the game is waiting on, as it is on a desktop. */
 #matrix-v2 .cm-board[data-phone]>:is(.cm-table-menu:has(>#cm-table-menu),.cm-stage-camera:has(>div)){z-index:61}
