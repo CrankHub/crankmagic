@@ -35,6 +35,7 @@ import {makeCopies, afterwards, joinAttack, attackPlaces, attachTo, createToken,
 import {payGeneric, canPayGeneric, parseManaCost, manaValue, paymentUnits, paymentIsAChoice, paymentChoice, payWithUnits, unlessPlans, planWords, payPlan} from "../../rules/mana.mjs";
 import {typesOf, characteristicsOf, everyCreatureTypeOf, controllerOf, deriving, lastKnown, staticAbilities} from "../../rules/layers.mjs";
 import {isLandType} from "../../keywords/types.mjs";
+import {PLANESWALKER_TYPES} from "../../keywords/planeswalker-types.mjs";
 import {pushCopy, pushAbilityCopy, becameTarget, specsOf} from "../../rules/stack.mjs";
 import {loseLife, gainLife, DAMAGING, damageQuestion, addMana} from "./resources.mjs";
 import {damageOrderChoice, graveyardBound, placeReplacedCounters} from "../../rules/replacement.mjs";
@@ -1688,6 +1689,15 @@ function unlessPaid(state, awaiting, option, events) {
    every one that could matter; what is chosen, the effects after it name as "$chosen" (resolution.mjs, script/bind.mjs). ---- */
 export const creatureTypesInGame = (state) => [...new Set(Object.values(state.objects)
   .filter((o) => (o.types ?? []).some((t) => t === "Creature" || t === "Kindred")).flatMap((o) => o.subtypes ?? []))].sort();
+/* THE PLANESWALKER TYPES A PLAYER MAY CHOOSE (Deification; CR 205.3j): every one there is, those of the planeswalkers this
+   player owns or controls first -- the question is theirs alone, and they know their own deck. Any type may be named, so
+   none is left out: a list of only the types in the game would tell them what is in an opponent's library. */
+export function planeswalkerTypesFor(state, player) {
+  const theirs = new Set(Object.values(state.objects)
+    .filter((o) => (o.owner === player || (o.zone === "battlefield" && o.controller === player)) && (o.types ?? []).includes("Planeswalker"))
+    .flatMap((o) => o.subtypes ?? []).filter((type) => PLANESWALKER_TYPES.includes(type)));
+  return [...[...theirs].sort(), ...PLANESWALKER_TYPES.filter((type) => !theirs.has(type))];
+}
 export const chooseType = {
   open(state, params, context) {
     const types = creatureTypesInGame(state);
