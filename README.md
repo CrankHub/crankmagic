@@ -1444,6 +1444,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-attack-restrictions` — `tests/engine-attack-restrictions.mjs`
 - `engine-derive-once` — `tests/engine-derive-once.mjs`
 - `engine-funding-derived-once` — `tests/engine-funding-derived-once.mjs` (what to tap for a cast, an ability or an "unless you pay", what a selector matches and what may be kept, each worked out once on a crowded board: Chromatic Lantern and lands against Sting and fifty Goblins, the derivations counted, not timed; the same ways and the same game after as with the memo off (ROB-688))
+- `engine-funding-speed` — `tests/engine-funding-speed.mjs` (what a decision costs on a crowded board, counted, not timed: sources whose mana changes under a crowd, twenty-one sources with two {X} spells, a pool a few short of a large cost, what triggers as each land is tapped; the same offers and ways to pay as with nothing kept, and the planners' answers to three thousand made-up costs held to the engine's before (ROB-742))
 - `engine-modal-triggers` — `tests/engine-modal-triggers.mjs`
 - `engine-exile-until` — `tests/engine-exile-until.mjs`
 - `engine-mdfc` — `tests/engine-mdfc.mjs`

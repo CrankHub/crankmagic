@@ -34,7 +34,7 @@ import {memoryStorage, createMatchStore} from "../game/engine/storage.mjs";
 import {housePilot, manaColors} from "../game/engine/pilots/house-pilot.mjs";
 import {scoredPilot} from "../game/engine/pilots/scored-pilot.mjs";
 import {agentPilot} from "../game/engine/pilots/agent-pilot.mjs";
-import {startRoom, openRoom, seatPilot, factsFrom, basicCards} from "../game/room/room.mjs";
+import {startRoom, openRoom, seatPilot, factsFrom, basicCards, PILOT_RULES} from "../game/room/room.mjs";
 import {playGame, verdict, decksFromBackup, landsByTurn} from "../tools/fuzz-live.mjs";
 import {tableCards} from "../cloud/game-room.mjs";
 
@@ -269,6 +269,10 @@ const rng = createRng("pilot-picks");
   for (const level of [null, "normal", "easy", "llm"]) {
     const answers = [false, true].map((picks) => named(choice, seatPilot({seat: 0, cards: facts, level, seed: "s", picks}).answer(projectFor(s, 0), choice).indices));
     eq(answers, [[], ["Island"]], `seatPilot at ${level ?? "L0"}: none without the key, the Island with it`);
+    /* And as a new match's view asks it: from `pilotRules` 10 the LLM seat answers through a second pilot, made for the rules the view says
+       (agent-pilot.mjs), which has to be told of the key too (ROB-741). */
+    const now = [false, true].map((picks) => named(choice, seatPilot({seat: 0, cards: facts, level, seed: "s", picks, ladder: true, rules: PILOT_RULES}).answer({...projectFor(s, 0), pilotRules: PILOT_RULES}, choice).indices));
+    eq(now, [[], ["Island"]], `and in a new match, at ${level ?? "L0"}: none without the key, the Island with it`);
   }
 }
 {
