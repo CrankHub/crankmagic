@@ -4348,10 +4348,6 @@ button.cm-vitals{cursor:pointer}
 #matrix-v2 .cm-measure-context>a{margin-left:auto}
 @media(max-width:600px){#matrix-v2 .cm-decks-stages{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:4px}#matrix-v2 .cm-decks-stages a{flex:none}#matrix-v2 .cm-flow-foot{flex-wrap:wrap}#matrix-v2 .cm-flow-foot>span.cm-error{flex-basis:100%}}
 
-#matrix-v2 .cm-admin-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-#matrix-v2 .cm-admin-nav [aria-current=page]{background:var(--color-ink);color:var(--color-bg)}
-#matrix-v2 .cm-admin-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px}
-#matrix-v2 .cm-admin-cards>a{min-height:80px;display:flex;align-items:center;padding:16px;border:1px solid var(--color-line);border-radius:var(--radius-card);background:var(--color-raised)}
 #matrix-v2 [data-share-link]{width:100%;min-width:0}
 
 #matrix-v2 [role=switch][aria-checked=true]{background:var(--color-ink);color:var(--color-bg);border-color:var(--color-ink)}
@@ -4431,7 +4427,7 @@ button.cm-vitals{cursor:pointer}
   #matrix-v2 #cm-dialog .cm-tabbed-nav [role=tab][aria-selected=true]{box-shadow:none}
 }
 @media(max-width:560px){#matrix-v2 dialog#cm-dialog.cm-tabbed-dialog[open]{padding:16px;height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}}
-/* Admin › Share and Admin › General. */
+/* The invitation form and its steps (Settings › Account › Invite someone). */
 #cm-dialog .cm-admin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;max-width:none}
 #cm-dialog .cm-admin-form label{display:flex;flex-direction:column;gap:6px;font-weight:600}
 #cm-dialog .cm-admin-form input{width:100%}
@@ -4442,17 +4438,9 @@ button.cm-vitals{cursor:pointer}
 #cm-dialog .cm-admin-steps [data-state=busy]::before{content:"…";color:var(--v-accent)}
 #cm-dialog .cm-admin-steps [data-state=done]::before{content:"✓";color:var(--v-money)}
 #cm-dialog .cm-admin-steps [data-state=fail]::before{content:"✕";color:var(--vital-danger)}
-#cm-dialog .cm-admin-status{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:8px 18px;margin:0}
-#cm-dialog .cm-admin-status dt{color:var(--v-muted)}
-#cm-dialog .cm-admin-status dd{margin:0;font-weight:600}
 @media(max-width:640px){#cm-dialog .cm-admin-form{grid-template-columns:minmax(0,1fr)}}
-#cm-dialog .cm-admin{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-#cm-dialog .cm-admin>.cm-tabbed{flex:1 1 auto}
-#cm-dialog .cm-admin-status dd[data-ok=no]{color:var(--vital-danger)}
 #cm-dialog .cm-admin-form .cm-form-footer{margin-top:4px}
-#cm-dialog .cm-admin-status+h3{margin-top:10px}
 
-#cm-dialog .cm-admin-section-links{display:flex;flex-wrap:wrap;gap:8px}
 
 /* THE HELP DRAWER WITH TABS (Rob, 2026-10-28): twice as wide, the tab bar across its top, the text scrolling beneath it, and the foot clear of the text. */
 #matrix-v2 dialog#cm-dialog.cm-slideover.cm-help-tabbed[open]{width:min(920px,100vw)}
@@ -4611,6 +4599,21 @@ button.cm-vitals{cursor:pointer}
 #cm-user-menu .cm-account .cm-account-status{margin-top:2px;font-size:12px}
 #cm-user-menu .cm-menu-group :is(button,a){display:flex;align-items:center;width:100%;box-sizing:border-box;font-weight:600;text-decoration:none}
 .cm-menu-lock{margin-left:auto;font-size:11px}
+/* Admin: the owner's tab, under a rule of its own */
+#matrix-v2 #cm-dialog .cm-tabbed-nav [role=tab].is-locked{position:relative;margin-top:13px}
+#matrix-v2 #cm-dialog .cm-tabbed-nav [role=tab].is-locked::before{content:"";position:absolute;inset:-9px 0 auto;border-top:1px solid var(--v-line)}
+#cm-dialog .is-locked .cm-set-dot+.cm-menu-lock,#cm-dialog .is-locked .cm-menu-lock+.cm-set-dot{margin-left:8px}
+.cm-set-lead{display:flex;gap:8px;margin:0 0 12px;padding:8px 12px;border:1px dashed var(--v-line);border-radius:10px;font:400 13px/1.4 var(--font-body);color:var(--v-ink)}
+.cm-admin-pane{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cm-admin-pane>.v-button{align-self:flex-start}
+#matrix-v2 .cm-admin-pane>h3{margin:8px 0 0;font:700 12px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--v-muted)}
+.cm-admin-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.cm-set-wide{overflow-x:auto}
+.cm-admin-pane .cm-set-table :is(th,td){text-align:left;overflow-wrap:normal}
+.cm-admin-pane .cm-set-table tbody th{min-width:9ch}
+.cm-admin-pane>section{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+#matrix-v2 .cm-admin-pane>section>*{margin:0;max-width:100%}
+.cm-admin-pane>section>.cm-set-card{align-self:stretch}
 /* a phone: the sections are the first screen, a section is the second, what it drills into is the third */
 @media(max-width:560px){
   #matrix-v2 dialog#cm-dialog.cm-set-dialog[open]{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:16px}
@@ -4623,7 +4626,9 @@ button.cm-vitals{cursor:pointer}
   #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab][aria-selected=true]{background:none;color:var(--v-ink)}
   #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [aria-selected=true] .cm-set-dot{background:var(--v-accent)}
   #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]::after{content:'›';margin-left:auto;color:var(--v-muted);font-size:18px}
-  #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]:has(.cm-set-dot)::after{margin-left:8px}
+  #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab]:is(:has(.cm-set-dot),.is-locked)::after{margin-left:8px}
+  #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab].is-locked{margin-top:0}
+  #matrix-v2 #cm-dialog.cm-set-dialog .cm-tabbed-nav [role=tab].is-locked::before{display:none}
   #cm-dialog .cm-set-crumb-phone{display:flex}
   #matrix-v2 .cm-set-row{flex-wrap:wrap}
   .cm-set-row:is(.is-slider,.is-buttons,.is-field) .cm-set-ctl,.cm-set-row .cm-set-ctl:has(.cm-set-seg){flex:1 1 100%;justify-content:flex-start}
