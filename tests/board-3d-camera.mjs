@@ -233,7 +233,7 @@ try {
   const frames = async () => page.evaluate(() => {const f = __frames; globalThis.__frames = []; return {f, down: globalThis.__down, up: globalThis.__up};});
   /* A place on the table (plane fractions), on the screen as the camera rests. */
   const place = (fx, fy) => page.evaluate(([fx, fy]) => {
-    const r = document.querySelector(".cm-stage-region").getBoundingClientRect(), g = CrankStage.geometry(r.width, r.height, {tilt: 40, zoom: 100, seats: 3});
+    const r = document.querySelector(".cm-stage-region").getBoundingClientRect(), g = CrankStage.geometryNow();   /* the camera as it is: the picture sits lower since the others' boards begin under the action pop-up */
     const [x, y] = g.project(g.width * fx, g.planeHeight * fy);return {x: r.left + x, y: r.top + y};
   }, [fx, fy]);
   const same = (a, b) => a.position.every((n, i) => Math.abs(n - b.position[i]) < 1e-9) && a.rotation.every((n, i) => Math.abs(n - b.rotation[i]) < 1e-9);

@@ -472,8 +472,9 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 .cm-stage-actions .cm-board-yield-control small{color:#d7e8dd}
 .cm-stage-actions.is-rising{animation:cm-actions-rise .34s cubic-bezier(.2,.8,.2,1)}
 @keyframes cm-actions-rise{from{opacity:0;transform:translate(-50%,-14px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
-/* the callouts below the actions, never over them */
-.cm-board[data-stage="on"]~.cm-board-callouts{top:calc(16% + 64px)}
+/* The callouts in the middle of the window, the actions under the ribbon: never one over the other (Rob, 2026-12-28: "all of the pop-up text, such as KO
+   and damage dealt and all that, should be in the middle of the screen. So that way they won't overlap"). The phone's keep their place. */
+.cm-board:not([data-phone])~.cm-board-callouts{top:50%;translate:0 -50%}
 @media(max-width:1100px){#matrix-v2 .cm-stage-actions .v-button{min-height:38px;padding:0 14px;font-size:15px}.cm-stage-actions{gap:8px;padding:6px 8px}}
 /* Why you are asked, over the buttons (ROB-733): the source, ⤳ or ⚔, and what it is aimed at. The yield's own line gives way to it,
    and it takes no more height than that line did, so the boards under it stay where they are (ROB-697). */
@@ -2210,12 +2211,10 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::before,
 #matrix-v2 .cm-board .cm-stage-region[data-land] :is(.cm-stage-front,.cm-stage-mini) .cm-zone-divider>.cm-board-grip:not(:hover,:focus-visible)::after{background:none}
 .cm-dragging #matrix-v2 .cm-board .cm-stage-region[data-land] .cm-zone-divider>.cm-board-grip::before{background:var(--v-accent)}
-/* The action pop-up lies over the stream, between the boards (ROB-700; Rob, 2026-12-26: "Move the button over the
-   river"), so the other players' boards rise to the top of the stage. The stream runs through its middle whatever its
-   height: one line is 60px, and one with a second line (80px) grew toward your side and lay over the tops of your first
-   row of cards, where their names are. --land-stream-y is the board's, from the stage's geometry; translate, not
-   transform, which centers the pop-up across the stage and is what its rise animates. */
-.cm-stage-region[data-land] .cm-stage-actions{top:var(--land-stream-y,42px);translate:0 -50%}
+/* The action pop-up is under the ribbon, about 15% down the window (Rob, 2026-12-28), and the other players' boards begin
+   under it. --land-bar-y is its middle, from crankmagic-board.js (BAR_AT): with a second line it grows both ways about
+   it. translate, not transform, which centers the pop-up across the stage and is what its rise animates. */
+.cm-stage-region[data-land] .cm-stage-actions{top:var(--land-bar-y,42px);translate:0 -50%}
 /* THE LAND AS A STILL (ROB-682): where the browser draws without a graphics card the landscape is a picture of the same
    land from straight overhead, laid on the boards' plane by one matrix (crankmagic-stage.js, picture and place) and kept
    at its own pixels. The page behind it is the picture's flat green, not the haze: the land goes on past the picture's
