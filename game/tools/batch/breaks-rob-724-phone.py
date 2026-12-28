@@ -16,4 +16,6 @@ BREAKS = [
      '.cm-phone-rail .cm-feedback-glyph{display:none}', '.cm-phone-rail .cm-feedback-glyph{}'),
     ('the hand, History and Coach keep 44px at 320, and push the account under Table', S,
      'width:clamp(38px,calc((100vw - 194px)/3),44px)', 'width:44px'),
+    ('Table\'s menu runs off the left of a small phone', S,
+     'right:min(0px,calc(100vw - 277px - var(--phone-camera)))', 'right:0'),
 ]
