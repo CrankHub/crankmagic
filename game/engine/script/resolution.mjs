@@ -24,7 +24,7 @@ import {mergedOrderToAsk} from "../state/index.mjs";
 import {ASKING, commandersGoingHome} from "./effects/asking.mjs";
 import {damageQuestion, addCounters, counterQuestion} from "./effects/resources.mjs";
 import {controllerOf} from "../rules/layers.mjs";
-import {destructionQuestion, drawQuestion, dredgers, singleDraws} from "./effects/zones.mjs";
+import {destructionQuestion, drawQuestion, dredgers, insteadSaid, singleDraws} from "./effects/zones.mjs";
 import {drawReplacedWays, redrawn} from "./effects/zones.mjs";
 import {tokenQuestion} from "./effects/permanents.mjs";
 import {bindEffect} from "./bind.mjs";
@@ -355,6 +355,9 @@ export function runResolution(state, rng = null) {
     /* CR 616.1: a destruction two or more effects would replace, ending differently (umbra armor; effects/zones.mjs) -- the
        permanent's controller chooses which, before anything is destroyed (effects/asking.mjs, orderDestruction). */
     else if (destructionQuestion(state, effect, resolving.context)) resolving.queue[0] = {effect: "orderDestruction", destroy: effect};
+    /* A draw just rewritten into its single draws, a Collector's among them: said once, before any is drawn (zones.mjs, insteadSaid). */
+    if (effect?.effect === "draw" && (resolving.queue[0]?.effect === "dredgeDraw" || (resolving.queue[0]?.effect === "replacedDraw" && !resolving.queue[0].pending)))
+      resolving.events.push(...insteadSaid(state, effect, resolving.context));
     const head = resolving.queue[0];
     const asking = ASKING[head?.effect];
 

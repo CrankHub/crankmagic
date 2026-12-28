@@ -737,6 +737,7 @@ export function draw(state, params, context) {
     if (instead.length) {
       const you = instead.includes(params.drawOrders?.[player]) ? params.drawOrders[player] : instead[0];
       const seats = state.players.length, rank = (p) => (p - state.activePlayer + seats) % seats;
+      sayInstead(state, events, you, player, count);
       for (const who of [you, player].sort((a, b) => rank(a) - rank(b))) drawOne(state, who, events);
       continue;
     }
@@ -746,6 +747,23 @@ export function draw(state, params, context) {
      each the object it is in its drawer's hand, for what follows to count -- one who drew none (an empty library, CR 121.4) is
      not among them. */
   if (params.remember) context.remembered = events.map((e) => e.data?.fields).filter((f) => f?.drawn === true && state.objects[f.drewAs]).map((f) => f.drewAs);
+  return events;
+}
+/* A draw replaced by "you and that player each draw a card" is said, before the cards it leaves are drawn, so the history can tell
+   the table why one of them drew fewer and the other drew at all (game/room/history.mjs): the card, whose it is, and who would
+   have drawn. Only in a match launched with it (`insteadSaid`, state/index.mjs): one launched before keeps the events it had. */
+function sayInstead(state, events, you, player, count, applied = []) {
+  if (state.insteadSaid !== true) return;
+  const by = drawsInsteadBy(state, player, count, applied).find((c) => c.controller === you);
+  events.push(event("GameEventDrawReplaced", state, {card: cardRef(state, by.source), player: {playerId: you}, drawer: {playerId: player}}));
+}
+/** The same for a draw effect about to be made as the single draws singleDraws gives (script/resolution.mjs): what is said of it. */
+export function insteadSaid(state, params, context) {
+  const events = [], count = params.count ?? 1;
+  for (const player of playersFor(state, params.who, context.controller)) {
+    const instead = drawsInstead(state, player, count);
+    if (instead.length) sayInstead(state, events, instead.includes(params.drawOrders?.[player]) ? params.drawOrders[player] : instead[0], player, count);
+  }
   return events;
 }
 /* One card off the top of a player's library into their hand, said to be drawn; from an empty library, the mark that loses (CR 704.5b). */
@@ -823,6 +841,7 @@ export function drawOn(state, pending, events, ask) {
         return {player, step: "whose", count, options, applied, pending: left};
       const by = could.find((c) => c.controller === whose) ?? could[0];
       const seats = state.players.length, rank = (p) => (p - state.activePlayer + seats) % seats;
+      if (by) sayInstead(state, events, by.controller, player, count, applied);
       left.unshift(...(by ? [by.controller, player].sort((a, b) => rank(a) - rank(b)).map((who) => ({player: who, count: 1, applied: [...applied, by.key]}))
         : Array.from({length: count}, () => ({player, count: 1, applied: [...applied]}))));
       continue;

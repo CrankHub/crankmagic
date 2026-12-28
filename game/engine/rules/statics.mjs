@@ -1027,7 +1027,7 @@ export function drawReplacements(state, player) {
 export function drawsInstead(state, player, count) {
   return [...new Set(drawsInsteadBy(state, player, count).map((by) => by.controller))];
 }
-/** The statics themselves, each `{key, controller}`, in the same order, without those whose `key` is in `applied` (ROB-723). */
+/** The statics themselves, each `{key, controller, source}`, in the same order, without those whose `key` is in `applied` (ROB-723). */
 export function drawsInsteadBy(state, player, count, applied = []) {
   if (count < 2) return [];
   const seats = state.players.length, order = (p) => (p - player - 1 + seats) % seats;
@@ -1037,7 +1037,7 @@ export function drawsInsteadBy(state, player, count, applied = []) {
     const holder = state.objects[holderId];
     for (const ability of held(holderId))
       if (ability.kind === "static" && ability.rule === "draws-instead" && compileSelector({what: "player", ...ability.affects})(state, player, {controller: holder.controller, source: holderId}))
-        found.push({key: `${holderId}:${ability.id}`, controller: holder.controller});
+        found.push({key: `${holderId}:${ability.id}`, controller: holder.controller, source: holderId});
   }
   return found.filter((by) => !applied.includes(by.key)).sort((a, b) => order(a.controller) - order(b.controller));
 }
