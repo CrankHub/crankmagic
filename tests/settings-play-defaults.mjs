@@ -20,7 +20,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, loadLiveState, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings, ROOT} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => {checks++; assert.ok(cond, msg);};
@@ -81,7 +81,7 @@ const KEPT = {"cm-lobby": JSON.stringify({bracket: 4}), "crankmagic-play-seat": 
 const {browser, base, stub, close} = await openBrowser({name: "settings-play-defaults", flag: "GEOMETRY_REQUIRED"});
 const shots = process.env.SHOT_DIR || "";
 const capture = (ctx) => ctx.addInitScript(() => (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cm = C;}));
-const playCard = (page) => page.locator(".cm-settings-card", {has: page.locator("h2", {hasText: /^Play$/})});
+const playCard = (page) => page.locator("#cm-dialog .cm-set-group[aria-label=Play]");
 
 try {
   /* 1. The button, and the question it asks. */
@@ -109,12 +109,14 @@ try {
     return set;
   }, {play: PLAY, prefixed: PREFIXED, kept: KEPT});
   for (const k of ["cm-stage-background", "cm-stage-table", "cm-mat"]) ok(typeof chosen[k] === "string" && chosen[k], `${k} is set to a real choice away from its default (${chosen[k]})`);
-  await page.goto(`${base}/index.html#settings`);
-  await playCard(page).waitFor({timeout: 30000});
+  await page.reload();
+  await page.locator("#cm-main h1").first().waitFor({timeout: 60000});
+  await openSettings(page, "appearance");
+  eq(await page.locator("#cm-set-motion").getAttribute("aria-checked"), "true", "before: the Reduce motion switch is On");
+  await openSettings(page, "gameplay");
   const card = playCard(page);
   eq(await card.locator("[data-action=set-step-by-step]").getAttribute("aria-checked"), "true", "before: Stop at every step is On");
   eq(await page.evaluate(() => document.documentElement.dataset.motion), "reduce", "before: Reduce motion holds the page still");
-  eq(await page.locator("[data-action=set-motion]").getAttribute("aria-checked"), "true", "before: the Reduce motion switch is On");
   const cardScale = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim());
   eq(await cardScale(), "0.9", "before: the page draws cards at the default card size set, 90%");
   eq(await card.locator("[data-settings-overlay]").inputValue(), "20", "before: the callouts are at 20%");
@@ -128,10 +130,10 @@ try {
   const ask = page.locator("#cm-play-defaults-ask");
   await ask.waitFor({timeout: 10000});
   eq((await ask.innerText()).trim(), "Reset all Play settings to their defaults? Your decks and data stay.", "it asks once, in plain words");
-  eq(await page.locator("#cm-dialog[open] h2, #cm-dialog[open] .cm-dialog-title").first().innerText().catch(() => ""), "Restore default settings", "the question's window is titled with the button's words");
+  eq(await page.locator("#cm-set-pane-title").innerText(), "Restore default settings", "the question's pane is titled with the button's words");
   if (shots) await page.screenshot({path: path.join(shots, "rob-699-confirmation.png")});
-  await page.locator("#cm-dialog[open] [data-action=close]").first().click();
-  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
+  await page.locator(".cm-set-pane").getByRole("button", {name: "Cancel", exact: true}).click();
+  await page.locator(".cm-set-pane").waitFor({state: "detached"});
   eq(await page.evaluate(() => localStorage.getItem("cm-board-view")), "focus", "Cancel changes nothing: the kept view stays");
   eq((await library()).preferences.play.stepByStep, true, "nor the Play preferences");
 
@@ -139,7 +141,7 @@ try {
   await button.click();
   await ask.waitFor({timeout: 10000});
   await page.getByRole("button", {name: "Restore defaults", exact: true}).click();
-  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
+  await page.locator(".cm-set-pane").waitFor({state: "detached"});
   await page.waitForFunction(() => document.querySelector("[data-action=set-step-by-step]")?.getAttribute("aria-checked") === "false", null, {timeout: 10000});
   const stored = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])), [...Object.keys(PLAY), ...Object.keys(PREFIXED), ...Object.keys(KEPT)]);
   for (const k of [...Object.keys(PLAY), ...Object.keys(PREFIXED)]) eq(stored[k], null, `${k} is forgotten, so it reads as the code's default`);
@@ -152,7 +154,9 @@ try {
     ["light", {archive: true}, "board"], "the theme, Confirmations and the AI Coach settings stay");
   eq(after.preferences.reduceMotion, false, "Reduce motion is off again in the account's preferences (Rob, ROB-699)");
   ok(await page.evaluate(() => document.documentElement.dataset.motion !== "reduce"), "and the page moves again at once");
-  eq(await page.locator("[data-action=set-motion]").getAttribute("aria-checked"), "false", "the Reduce motion switch shows Off");
+  await openSettings(page, "appearance");
+  eq(await page.locator("#cm-set-motion").getAttribute("aria-checked"), "false", "the Reduce motion switch shows Off");
+  await openSettings(page, "gameplay");
   eq(await cardScale(), String(await page.evaluate(() => globalThis.__cm.cardScale() / 100)), "the page draws cards at the code's default card size");
   ok((await cardScale()) !== "0.9", "and no longer at the 90% that was set");
   const card2 = playCard(page);

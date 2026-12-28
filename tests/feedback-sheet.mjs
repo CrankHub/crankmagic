@@ -93,10 +93,10 @@ if (browser) try {
   await shot(page, "feedback-sheet-1400");
   await page.keyboard.press("Escape");
   await page.locator("#cm-dialog[open]").waitFor({state: "detached", timeout: 5000}).catch(() => {});
-  /* The Menu no longer has Send Feedback (Rob, 2026-10-28): the glyph on the page's head is the door. */
+  /* The Menu has Send feedback too (ROB-724, the approved slim menu), beside the glyph on the page's head. */
   await page.getByRole("button", {name: "Menu", exact: true}).click();
   await page.locator("#cm-user-menu:popover-open").waitFor();
-  ok(await page.locator("#cm-user-menu [data-action=send-feedback]").count() === 0, "the Menu has no Send Feedback; the page's glyph opens the sheet");
+  ok(await page.locator("#cm-user-menu [data-action=send-feedback]").count() === 1, "the Menu has Send feedback, once");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 

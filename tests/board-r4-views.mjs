@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE. */
-import assert from 'node:assert/strict';import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';import path from 'node:path';import {openBrowser,ROOT} from './uat/browser-runner.mjs';import {tableClearance} from './uat/r4-play-clearance.mjs';
+import assert from 'node:assert/strict';import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';import path from 'node:path';import {openBrowser,chooseTheme,ROOT} from './uat/browser-runner.mjs';import {tableClearance} from './uat/r4-play-clearance.mjs';
 const {browser,base,stub,close}=await openBrowser({name:'board-r4-views',flag:'GEOMETRY_REQUIRED'});
 const sample=JSON.parse(readFileSync(path.join(ROOT,'docs/reference/replit-sample-views.json'),'utf8')).views[13];
 const html=readFileSync(path.join(ROOT,'index.html'),'utf8').replace('</head>','<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -43,7 +43,7 @@ try{
   if(process.env.VIEWS_CASE&&process.env.VIEWS_CASE!==mode&&!(process.env.VIEWS_CASE==='full-overlay'&&mode==='full'))continue;
   const f=await open(mode,mode==='full'?1400:1440),{page,context,errors}=f;
   if(process.env.VIEWS_CASE==='full-overlay'){await combinedToolbar(f);eq(errors,[],'combined-overlay fixture has no page errors');await context.close();continue;}
-  await page.evaluate(choice=>__r4Act('set-theme',{themeChoice:choice}),mode==='focus'?'bronze-basalt-light':'chalk-coal');
+  await chooseTheme(page,mode==='focus'?'bronze-basalt-light':'chalk-coal');
   /* These were read in the Table view until it went (ROB-673); the turn box, the hand and the menus are Focus's too, so they are read here. The turn is given back after, for the checks below. */
   if(mode==='focus') {eq(await tableClearance(page),[],'the menus and the top left box clear actual seat facts');const turn0=f.current.state.turnPlayerId;
    /* There is no center dial any more (Rob, 2026-10-28): whose turn it is is the top left box's .cm-stage-life-turn on that seat's .cm-stage-life row, and the seat's name above its board turns the accent color (.cm-stage-boardname.is-turn) */

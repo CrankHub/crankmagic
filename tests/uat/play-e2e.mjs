@@ -306,9 +306,8 @@ try {
       await stubNetwork(newcomer, []);
       const restore = async (p, base) => {
         await p.goto("about:blank");
-        await p.goto(`${base}/index.html#settings`);
-        await p.locator("#cm-settings-h-data").waitFor({timeout: 30000});
-        await p.getByRole("button", {name: "Restore from a backup file"}).click();
+        await p.goto(`${base}/index.html#settings?tab=library-data`);
+        await p.locator(".cm-set-dialog [data-action=restore]").click({timeout: 30000});
         await p.locator("#cm-dialog input[name=file]").setInputFiles(backupFile);
         await p.locator("#cm-dialog").getByRole("button", {name: "Validate backup"}).click();
         const said = p.locator("#cm-dialog").getByText(/\d+ decks · \d+ owned/).first();
