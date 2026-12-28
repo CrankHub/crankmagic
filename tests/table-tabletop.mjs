@@ -150,7 +150,9 @@ try {
          and the Actions tab at the left, the Stack tab at the right (the row of the other players' boards begins and ends clear of them, so an open
          drawer moves them aside). And the play area that is kept. */
       const board=document.querySelector('#cm-board'),cap=host.querySelector(':scope > .cm-stage-caption')?.getBoundingClientRect();
-      const tab=side=>{const t=board.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect();return t?.width?{x:Math.round((side==='left'?t.right-r.left:r.right-t.left)+10),y:Math.round(t.bottom-r.top+6)}:null;};
+      /* An open drawer counts to its foot, not to its tab's alone (ROB-752): the boards begin lower now, beside it. */
+      const foot=sel=>{const d=host.querySelector(`:scope > ${sel}.is-open`)?.getBoundingClientRect();return d?Math.round(d.bottom-r.top):0;};
+      const tab=side=>{const t=board.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect();return t?.width?{x:Math.round((side==='left'?t.right-r.left:r.right-t.left)+10),y:Math.max(Math.round(t.bottom-r.top+6),foot(side==='left'?'.cm-stage-rail':'.cm-stage-side'))}:null;};
       const tabL=tab('left'),capClear=cap?.width?{x:Math.round(cap.right-r.left+10),y:Math.round(cap.bottom-r.top+6)}:null;
       const clear=capClear||tabL?{x:Math.max(capClear?.x||0,tabL?.x||0),y:Math.max(capClear?.y||0,tabL?.y||0)}:null;
       /* And where the action pop-up ends: its middle 15% down the window (ROB-752), 40 px to its foot at its tallest, two lines, and 6 clear of it. */
