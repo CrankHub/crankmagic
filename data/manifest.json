@@ -1,6 +1,6 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-28T10:03:53.720Z",
+ "generatedAt": "2026-12-28T10:41:02.704Z",
  "generator": "tools/data-manifest.mjs",
  "count": 28,
  "files": [
@@ -66,7 +66,7 @@
    "generator": "tools/build-card-art.mjs",
    "bytes": 540084,
    "sha256": "aa172673a4997d8acf3928064fa6452b0cf2dfc33a937ccdd34b9d02bed8ab3d",
-   "version": 3,
+   "version": 4,
    "served": true,
    "cache": "on demand"
   },
