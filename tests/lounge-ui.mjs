@@ -181,7 +181,7 @@ const record = (calls) => async (route) => {
   await page.locator("[data-ng=toggle-pers][data-row='1']").click();
   /* The three pressure-test personas (ROB-687): listed with the four, each saying its blurb and nothing more. */
   eq(await page.locator("[data-ng=pick-pers][data-row='1'] b").allTextContents(), ["Sable", "Benny", "Marcus", "June", "Vera", "Dane", "Rook"], "seven personalities to choose from");
-  for (const [id, said] of [["vera", "Vera · The hunterGoes after the thing that wins the game for you, before it does."], ["dane", "Dane · The sheriffPolices the table. Whoever is ahead hears about it."], ["rook", "Rook · The opportunistHits whoever left the door open."]]) {
+  for (const [id, said] of [["vera", "Vera · The hunterGoes after the thing that wins the game for you, before it does."], ["dane", "Dane · The sheriffPolices the game. Whoever is ahead hears about it."], ["rook", "Rook · The opportunistHits whoever left the door open."]]) {
     await page.locator(`[data-ng=pick-pers][data-row='1'][data-id=${id}]`).hover();
     eq((await page.locator(".cm-ng-peek").textContent()).trim(), said, `${id}: the name, who they are and the blurb, with no other text`);
     const box = await page.locator(`[data-ng=pick-pers][data-row='1'][data-id=${id}]`).boundingBox(), view = page.viewportSize();
@@ -296,14 +296,14 @@ for (const guest of [false, true]) {
   const titles = (await page.locator(".cm-lobby-seat h3").allTextContents()).map((t) => t.replace(/ai$/, ""));
   eq(titles, guest ? ["Seat 1 · Rob · Host", "Seat 2 · Sable", "Seat 3 · Benny", "Seat 4 · You"] : ["Seat 1 · You · Host", "Seat 2 · Sable", "Seat 3 · Benny", "Seat 4 · Open"], `${who}: each seat is headed by who sits there`);
   eq(await page.locator(".cm-lobby-seat[data-seat='1'] .cm-seat-tags span").allTextContents(), ["AI", "Normal", "The salty one"], `${who}: an AI seat says AI, its difficulty and its personality`);
-  ok(/Plays the table like a grudge/.test(await page.locator(".cm-lobby-seat[data-seat='1'] .cm-seat-summary").textContent()), `${who}: and a line on what that personality is`);
+  ok(/Plays every game like a grudge/.test(await page.locator(".cm-lobby-seat[data-seat='1'] .cm-seat-summary").textContent()), `${who}: and a line on what that personality is`);
   const rules = await page.locator(".cm-table-rules dt").allTextContents();
-  eq(rules, ["Starting life", "Bracket limit", "Seats", "Privacy", "House rules"], `${who}: Table rules lists life, bracket, seats, privacy and House rules (no invitation or dropped-player rows)`);
+  eq(rules, ["Starting life", "Bracket limit", "Seats", "Privacy", "House rules"], `${who}: Game rules lists life, bracket, seats, privacy and House rules (no invitation or dropped-player rows)`);
   ok(/^(Yes|No)$/.test(await page.locator(".cm-table-rules div:last-child dd").textContent()), `${who}: House rules reads Yes or No`);
   ok(!/set by/i.test(await page.locator(".cm-table-head").textContent()), `${who}: the heading no longer says who set the rules`);
   if (!guest) {
     const head = await page.evaluate(() => {const h = document.querySelector(".cm-table-head").getBoundingClientRect(), b = document.querySelector(".cm-table-rules-edit").getBoundingClientRect(); return b.right >= h.right - 2;});
-    ok(head, "Edit sits at the top right of Table rules");
+    ok(head, "Edit sits at the top right of Game rules");
   }
   ok(/^\d+ to Ready Up$/.test((await page.locator(".cm-table-launch").textContent()).trim()) || /ready|Start|Waiting/i.test(await page.locator(".cm-table-launch").textContent()), `${who}: the launch line counts "N to Ready Up", without "Launches when all are ready"`);
   ok(!/Launches when/.test(await page.locator(".cm-table-center").textContent()), `${who}: "Launches when all are ready" is gone`);

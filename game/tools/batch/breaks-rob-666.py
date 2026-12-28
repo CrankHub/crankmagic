@@ -29,7 +29,7 @@ BREAKS = [
      'for (const n of part) kept.set(n, !unknown.has(n));',
      'if (!i) for (const n of part) kept.set(n, !unknown.has(n));'),
     ('a malformed part is a failure', TABLE,
-     'if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");',
+     'if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when it can be checked.");',
      'if (!answer || !Array.isArray(answer.unknown)) continue;'),
     ('the chooser lists the older precons', TABLE,
      '${olderPrecons.map(preconRow).join("")}',

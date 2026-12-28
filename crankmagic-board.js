@@ -102,7 +102,7 @@ globalThis.CrankBoard = Object.seal({
   },
 });
 (globalThis.CrankFeatures ||= []).push(function (C) {
-  const {esc: e, actions} = C;
+  const {esc: e, actions, PLAY_WORDS: W} = C;
   /* The app's button, which can also be off: a choice the room would refuse is not offered. */
   const b = (label, action, data = {}, primary = false, {disabled = false, ...rest} = {}) => {
     const html = C.button(label, action, data, primary, rest);
@@ -142,10 +142,20 @@ globalThis.CrankBoard = Object.seal({
   const LOGO = "assets/crankmagic/crankmagic-logo-wand-v3-256.webp";
   const RETRY_MAX = 10000;
   /* The two views, and the one this person last chose, remembered on this device. THE TABLE VIEW IS GONE (ROB-673; Rob, 2026-12-21: "First, let's get rid of the
-     table view"): a device that kept it opens Focus, the flat view it was nearest to, and keeps Focus from then on. */
-  const VIEWS = [["focus", "◧", "Focus"], ["full", "⛶", "3D"]];
-  const VIEW_KEY = "cm-board-view";
-  let mode = (() => {try {const v = localStorage.getItem(VIEW_KEY); if (v === "table") {localStorage.setItem(VIEW_KEY, "focus"); return "focus";} return VIEWS.some(([k]) => k === v) ? v : "full";} catch {return "full";}})();
+     table view"). REALM IS THE DEFAULT (ROB-725; Rob, 2026-12-27: "we want to default to the 3D view now", and "Both assumptions are
+     right"): once per browser, a kept view that is not 3D goes to 3D, the old table view with it; after that a person's own choice is
+     kept. A phone draws its own layout whichever is kept. The mark is a record, not a setting: Restore Play defaults leaves it. */
+  const VIEWS = [["full", "⛶", W.realm], ["focus", "◧", W.playmat]];
+  const VIEW_KEY = "cm-board-view", VIEW_SWITCHED_KEY = "cm-board-view-switched";
+  let mode = (() => {try {
+    const v = localStorage.getItem(VIEW_KEY), known = VIEWS.some(([k]) => k === v);
+    if (!localStorage.getItem(VIEW_SWITCHED_KEY)) {
+      if (v !== null && v !== "full") localStorage.setItem(VIEW_KEY, "full");
+      localStorage.setItem(VIEW_SWITCHED_KEY, "1");
+      return "full";
+    }
+    return known ? v : "full";
+  } catch {return "full";}})();
   let inspection = null, inspectionFrom = null, actionsShut = false;
   let lifeShut = false;
   try {lifeShut = localStorage.getItem("cm-board-life-shut") === "1";} catch {/* the list stays open for this page only */}
@@ -874,7 +884,7 @@ globalThis.CrankBoard = Object.seal({
     applyHud(document.getElementById('cm-board'));fit();
   });
   let paneEditing = false, paneSaving = false;
-  const PANE_MODULES = [["history", "History"], ["coach", "AI Coach"], ["counter", "Counter-Intel"], ["resources", "Resources"], ["mana", "Mana Pool"], ["stack", "On the Stack"], ["inspect", "Card Preview"], ["table", "Table Vitals"], ["recommended", "Recommended Actions"], ["chat", "Chat"], ["actions", "Actions"]];
+  const PANE_MODULES = [["history", "History"], ["coach", "AI Coach"], ["counter", "Counter-Intel"], ["resources", "Resources"], ["mana", "Mana Pool"], ["stack", "On the Stack"], ["inspect", "Card Preview"], ["table", "Vitals"], ["recommended", "Recommended Actions"], ["chat", "Chat"], ["actions", "Actions"]];
   /* Mana Pool and Resources are on by default (Rob, 2026-10-29; Luke's playtest: he added both just to see what a Pathway made).
      A layout a person saved keeps what they chose; this is the layout of anyone who has not saved one. */
   const DEFAULT_MODULES = ["stack", "mana", "resources", "history", "chat", "coach"];
@@ -1011,7 +1021,7 @@ globalThis.CrankBoard = Object.seal({
     if (!blockPending || (frame.choiceId !== undefined && frame.choiceId !== blockPending.choiceId)) return;
     const pending = blockPending; blockPending = null;
     if (pending.key === blockKey()) blockResult = {key: pending.key, ok: frame.ok === true, open: frame.open === true,
-      reasons: frame.reasons || [frame.error || "The table could not check these blocks. Try again."], byAttacker:Array.isArray(frame.byAttacker)?frame.byAttacker:[]};
+      reasons: frame.reasons || [frame.error || "The game could not check these blocks. Try again."], byAttacker:Array.isArray(frame.byAttacker)?frame.byAttacker:[]};
     checkBlocks(); draw();
   }
   function draftBlock(index) {
@@ -1067,7 +1077,7 @@ globalThis.CrankBoard = Object.seal({
     else if (frame.type === "receipt") {sending = false; draw();}
     /* A way of playing the room did not take (the AI seats were playing on) is sent again once the game moves (prefer). */
     else if (frame.type === "refused" && frame.of === "prefer") {if (frame.view) adopt(frame.view, true);}
-    else if (frame.type === "refused") {sending = false;flowReturn=null;offeredPending=null; if (frame.of === "yield") yieldPending = null; C.notice(frame.error || "The table did not take that.", true); if (frame.view) adopt(frame.view, true); else draw();}
+    else if (frame.type === "refused") {sending = false;flowReturn=null;offeredPending=null; if (frame.of === "yield") yieldPending = null; C.notice(frame.error || "The game did not take that.", true); if (frame.view) adopt(frame.view, true); else draw();}
     else if (frame.type === "away") {const seat = Number(String(frame.seatId).slice(1)); awaySaid.set(seat, {until: frame.until, at: performance.now()}); heard(seat, frame.until); draw();}
   }
   /* Newest wins. The room's revision counts decisions; a game ended between them keeps its revision, so an
@@ -1254,7 +1264,7 @@ globalThis.CrankBoard = Object.seal({
       const opponents=(t.seats || []).filter(s=>!s.you && s.occupied!==false && s.deck).map(s=>`${(s.deck.commander || []).join(" + ") || s.deck.name}${s.kind === "ai" ? " · AI" : ` · ${s.name}`}`).join("; ");
       if (!current()) {filed.delete(gameId);return;}
       await C.commit({type:"game",gameId,deckId:deck.id,outcome,playedAt:new Date().toISOString(),pod:v.seats.length,finish:outcome==="win"?1:null,
-        turns:v.state?.turn || null,seat:v.seat+1,opponents,notes:`Played at a CrankMagic table${ai?" with AI seats":""}${reason?` · ${reason}`:""}.`,
+        turns:v.state?.turn || null,seat:v.seat+1,opponents,notes:`Played in a CrankMagic game${ai?" with AI seats":""}${reason?` · ${reason}`:""}.`,
         table:{schema:"CrankMagicTableResult@1",tableId:t.tableId,matchId:v.matchId,seatId:v.seatId,ai,reason,deckVersion:source.deckVersion}}, {renderView:false});
       if(current())C.notice(`${outcome==="win"?"Your win":outcome==="loss"?"Your loss":outcome==="draw"?"The draw":"This unfinished game"} is filed under ${deck.name}'s record.`);
     } catch (error) {
@@ -1333,7 +1343,7 @@ globalThis.CrankBoard = Object.seal({
        screen is still told when a seat has some. */
     const inner = `<b>${h.life}</b>${bars}`, cls = `cm-vitals${big ? " is-big" : ""}${danger ? " is-danger" : ""}`;
     const label = `${isYou(p.playerId) ? "You" : p.name}: ${h.life} life${h.poison > 0 ? `, ${h.poison} poison` : ""}`;
-    return button ? `<button type="button" class="${cls}" data-action="board-vitals" aria-label="${e(label)}; open Table vitals">${inner}</button>`
+    return button ? `<button type="button" class="${cls}" data-action="board-vitals" aria-label="${e(label)}; open Vitals">${inner}</button>`
       : `<span class="${cls}" aria-label="${e(label)}">${inner}</span>`;
   }
   function seatState(p) {
@@ -1518,9 +1528,9 @@ globalThis.CrankBoard = Object.seal({
   /* The table's word on the current draft (ROB-544): the header says only that, never a count of attackers to settle. */
   function blockCheckState() {
     const result=blockResult?.key===blockKey()?blockResult:null;
-    if(!result)return {state:"pending",word:"… Checking",why:"Waiting for the table to check these blocks"};
-    if(!result.open)return {state:"closed",word:"Not checked",why:"The table could not check these blocks. Press Check again."};
-    if(!result.ok)return {state:"refused",word:"✗ Refused",why:"The table refuses these blocks. Change the attacker marked ✗."};
+    if(!result)return {state:"pending",word:"… Checking",why:"Waiting for the game to check these blocks"};
+    if(!result.open)return {state:"closed",word:"Not checked",why:"The game could not check these blocks. Press Check again."};
+    if(!result.ok)return {state:"refused",word:"✗ Refused",why:"The game refuses these blocks. Change the attacker marked ✗."};
     return {state:"ok",word:"✓ Legal",why:"Stays private until sent"};
   }
   /* WHILE YOU DECLARE BLOCKERS (ROB-544; Rob, 2026-11-24: "the text is being scrunched in the scroll bar ... They can be very
@@ -1568,7 +1578,7 @@ globalThis.CrankBoard = Object.seal({
     const label=n?`⛨ Send ${n}`:'⊘ No blocks';
     const said=`${n?`Send ${n} block${n===1?'':'s'}`:'No blocks'}; ${open} attacker${open===1?'':'s'} not blocked`;
     return b(label,'board-send-blockers',{revision:String(view.revision),choice:view.decision.id,match:view.matchId},true,{disabled:!canSendBlocks()})
-      .replace('<button ',`<button aria-label="${e(said)}" title="${e(canSendBlocks()?said:sending?'Sending':socket?.readyState!==1?'Reconnecting to the table':check.why)}" `);
+      .replace('<button ',`<button aria-label="${e(said)}" title="${e(canSendBlocks()?said:sending?'Sending':socket?.readyState!==1?'Reconnecting to the game':check.why)}" `);
   }
   const offerData = o => ({index:String(o.index),act:o.act || '',card:String(o.cardId),revision:String(view.revision),choice:view.decision?.id || '',match:view.matchId});
   let offeredPending = null;
@@ -2172,9 +2182,9 @@ globalThis.CrankBoard = Object.seal({
     return `<aside class="cm-stage-rail cm-drawer${stageRail ? ' is-open' : ''}" id="cm-actions-drawer" aria-label="Left drawer" ${stageRail ? '' : 'inert'}>${stageModules('left')}${boardsPane()}</aside>
       ${stageRail && !phone() ? `<span class="cm-board-panegrip">${grip('pane', 'Actions and boards width: drag, or use the arrow keys', paneWidth(), PANE, 'vertical')}</span>` : ''}
       <button type="button" class="cm-stage-handle cm-stage-left cm-drawer-tab${pending ? ' has-decision' : ''}" data-action="board-stage-rail"${decisionPopup() ? ' style="visibility:hidden" disabled' : ''} aria-expanded="${stageRail}" aria-controls="cm-actions-drawer" aria-label="${stageRail ? 'Collapse' : 'Expand'} Actions${pending ? ', a decision is waiting' : ''}"><span class="cm-tab-label">Actions</span>${pending ? '<i class="cm-tab-count" aria-hidden="true">1</i>' : ''}</button>
-      <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}" id="cm-stack-drawer" aria-label="The table" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
+      <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}" id="cm-stack-drawer" aria-label="The game" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
       ${stageSide && !phone() ? `<span class="cm-board-panelgrip">${grip('panelw', 'The drawer width: drag, or use the arrow keys', panelWidth(), PANELW, 'vertical')}</span>` : ''}
-      <header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close table panel')}</header>${stageModules('right')}</aside>
+      <header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close game panel')}</header>${stageModules('right')}</aside>
       <button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${stageSide}" aria-controls="cm-stack-drawer" aria-label="${stageSide ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${chatUnread && !stageSide ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${chatUnread && !stageSide ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>${!phone()&&historyOpen?historyMenu():''}`;
   }
   /* A GROUP OF ROWS UNDER A SMALL HEADING, in Table ▾ and Camera ▾ alike: one level deep, nothing opens sideways (ROB-724, D5). */
@@ -2189,10 +2199,10 @@ globalThis.CrankBoard = Object.seal({
     const end = watching ? "" : confirmEnd
       ? `<div class="cm-menu-ask" role="group" aria-labelledby="cm-end-ask"><p id="cm-end-ask">End the game for everyone? The record is kept.</p>${b("Keep playing", "board-end-cancel")}${b("End game", "board-end", {confirm: "1"}, true)}</div>`
       : dropRow("■", "End game for everyone", "board-end", {}, {danger: true, disabled: over});
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" class="cm-drop" role="group" aria-label="Table">
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu"${phone() ? ` aria-label="${W.Field}"` : ""}>${phone() ? `${W.short} ▾` : `${W.Field} ▾`}</button>${tableMenuOpen ? `<div id="cm-table-menu" class="cm-drop" role="group" aria-label="${W.Field}">
       ${menuPart("View", `${hud() ? maxItem() : ""}${dropRow("⏱", "History", "board-history")}`)}
-      ${menuPart("This table", `${dropRow("§", "Table rules", "board-table-rules")}${dropRow("♥", "Table vitals", "board-vitals")}${dropRow(COACH, "Recommended actions", "board-coach")}${dropRow("?", "Keys and help", "page-help", {help: "table"})}`)}
-      ${menuPart("Leave", `${dropRow("⚑", "Concede", "board-concede", {}, {danger: true, disabled: over || watching || !!departed(view.seat)})}${dropRow("⇦", "Leave table", "board-leave-page")}${end}`)}</div>` : ""}</div>`;
+      ${menuPart("This game", `${dropRow("§", "Game rules", "board-table-rules")}${dropRow("♥", "Vitals", "board-vitals")}${dropRow(COACH, "Recommended actions", "board-coach")}${dropRow("?", "Keys and help", "page-help", {help: "table"})}`)}
+      ${menuPart("Leave", `${dropRow("⚑", "Concede", "board-concede", {}, {danger: true, disabled: over || watching || !!departed(view.seat)})}${dropRow("⇦", "Leave game", "board-leave-page")}${end}`)}</div>` : ""}</div>`;
   }
   /* CAMERA ▾: what you set by eye with the table in view, live, on this device, and nowhere else (ROB-724, D6). Each row reads
      glyph, name, slider, value. */
@@ -2203,7 +2213,7 @@ globalThis.CrankBoard = Object.seal({
     const zoom = Math.max(zoomLeast(), camera.zoom), parts = cameraOpen ? stageSliders() : null;
     return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div class="cm-drop" role="group" aria-label="Camera">
       ${menuPart("View", `${phone() ? "" : switcher()}<div class="cm-camera-seats"><span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}</div>`)}
-      ${menuPart("Camera", `${stageEnabled() ? cameraRow("◢", "Tilt", Math.round(camera.tilt), {min: 0, max: TILT_MAX, data: 'data-stage-camera="tilt"', name: "Table tilt", unit: "°"}) : ""}${cameraRow("⌕", "Zoom", Math.round(zoom), {min: zoomLeast(), max: CAMERA_MAX, data: 'data-stage-camera="zoom"', name: "Table zoom"})}`)}
+      ${menuPart("Camera", `${stageEnabled() ? cameraRow("◢", "Tilt", Math.round(camera.tilt), {min: 0, max: TILT_MAX, data: 'data-stage-camera="tilt"', name: `${W.Field} tilt`, unit: "°"}) : ""}${cameraRow("⌕", "Zoom", Math.round(zoom), {min: zoomLeast(), max: CAMERA_MAX, data: 'data-stage-camera="zoom"', name: `${W.Field} zoom`})}`)}
       ${menuPart("Sizes", `${cameraRow("▭", "Board cards", camera.cards, {min: 70, max: CAMERA_MAX, data: 'data-stage-camera="cards"'})}${parts.hand}${hudSlider()}`)}
       ${menuPart("Layout", `${parts.layout}${cameraRow("⋯", "Spacing", spacing(), {min: -70, max: 20, data: "data-board-spacing", name: "Card spacing"})}`)}
       <div class="cm-camera-foot"><span>Live · this device</span><button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset camera</button></div></div>` : ""}</div>`;
@@ -2241,7 +2251,7 @@ globalThis.CrankBoard = Object.seal({
     const area = Math.round(camera.area);
     return {
       hand: cameraRow("✋", "Hand cards", hand, {min: lo, max: hi, data: 'data-board-scale="hand"'}),
-      layout: `${stageEnabled() ? cameraRow("↕", "My side", long, {min: 100, max: most, data: "data-stage-length", title: "The length of your side of the table"}) : ""}${landDrawn() && !matMax ? cameraRow("▣", "Playable area", area, {min: areaRange()[0], max: areaRange()[2], data: "data-stage-area", title: "How much of the screen the boards take from the land around them"}) : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [least, most_, v] = matSizeOf(axis);
+      layout: `${stageEnabled() ? cameraRow("↕", "My side", long, {min: 100, max: most, data: "data-stage-length", title: `The length of your side of the ${W.field}`}) : ""}${landDrawn() && !matMax ? cameraRow("▣", "Playable area", area, {min: areaRange()[0], max: areaRange()[2], data: "data-stage-area", title: "How much of the screen the boards take from the land around them"}) : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [least, most_, v] = matSizeOf(axis);
         return cameraRow(axis === "width" ? "↔" : "↕", `Mat ${axis}`, v, {min: least, max: most_, data: `data-mat-size="${axis}"`, title: `Mat ${axis}, as a share of the room this window gives it`});}).join("") : ""}`,
     };
   }
@@ -2325,7 +2335,7 @@ globalThis.CrankBoard = Object.seal({
     return `<section class="cm-mana-pool" aria-label="Mana Pool">
       <div class="cm-mana-sums"><div data-mana-sum="total"><span>Total mana</span><b>${total}</b></div><div data-mana-sum="available"><span>Available</span><b>${available}</b></div></div>
       <div class="cm-mana-colors" role="group" aria-label="Available by color">${MANA_SIX.map(cell).join("")}</div>
-      ${known ? "" : `<p class="cm-muted">From your basic lands only: this table does not say what your other cards tap for.</p>`}</section>`;
+      ${known ? "" : `<p class="cm-muted">From your basic lands only: this game does not say what your other cards tap for.</p>`}</section>`;
   }
   /* THE TABLE'S CHAT (Rob, 2026-10-28; docs/ui-lane/lounge-contract.md §5): what the table said, newest at the bottom, and a line to
      say something. The server keeps it with the game's log; a reconnect reads the last 50 from the table. A spectator's lines
@@ -2344,8 +2354,8 @@ globalThis.CrankBoard = Object.seal({
   const chatSaid = (m) => `<li class="cm-chat-line${m.seatId !== null && m.seatId === table?.yourSeat ? " is-mine" : ""}"><b>${e(m.name || "A player")}</b> <span>${e(m.text)}</span></li>`;
   function chatBody() {
     const may = !(view?.spectator === true && table?.youAreAdmin !== true), can = may && status === "open" && !chatSending;
-    return `<section class="cm-chat" aria-label="Table chat"><ol class="cm-chat-list" aria-label="Messages">${chatLog.length ? chatLog.map(chatSaid).join("") : `<li class="cm-chat-empty cm-muted">No messages yet.</li>`}</ol>
-      <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="Message to the table" placeholder="${may ? "Message the table" : "Only the players chat"}" value="${e(chatDraft)}"${may ? "" : " disabled"}><button type="submit" class="v-button compact"${can ? "" : " disabled"}>Send</button></form></section>`;
+    return `<section class="cm-chat" aria-label="Game chat"><ol class="cm-chat-list" aria-label="Messages">${chatLog.length ? chatLog.map(chatSaid).join("") : `<li class="cm-chat-empty cm-muted">No messages yet.</li>`}</ol>
+      <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone" placeholder="${may ? "Message everyone" : "Only the players chat"}" value="${e(chatDraft)}"${may ? "" : " disabled"}><button type="submit" class="v-button compact"${can ? "" : " disabled"}>Send</button></form></section>`;
   }
   document.addEventListener("input", (event) => {if (event.target?.matches?.(".cm-chat-input")) chatDraft = event.target.value;});
   document.addEventListener("submit", async (event) => {
@@ -2368,7 +2378,7 @@ globalThis.CrankBoard = Object.seal({
     const ids = paneModules(side).filter(id=>id!=="actions" || !decisionPopup());
     if(side === "left" && !ids.length) return "";
     const bodies = {
-      coach: () => coach.open ? `<div class="cm-module-coach-host"></div>` : `<p class="cm-muted">Ask about your board, hand, or table.</p>${b("Open AI Coach", "board-coach", {}, false, {cls:"compact"})}`,
+      coach: () => coach.open ? `<div class="cm-module-coach-host"></div>` : `<p class="cm-muted">Ask about your board, hand, or the ${W.field}.</p>${b("Open AI Coach", "board-coach", {}, false, {cls:"compact"})}`,
       recommended: () => `<p class="cm-muted">Recommendations use your AI Coach conversation and its privacy settings.</p>${b("Recommend actions", "board-recommend", {}, false, {cls:"compact"})}`,
       chat: () => chatBody(),
       actions: () => !stageRail || actionsShut || /^mulligan:/.test(view.decision?.id || "") ? "" : actionsBody(),
@@ -2451,7 +2461,7 @@ globalThis.CrankBoard = Object.seal({
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
       combat: view.state.phase?.startsWith("COMBAT_") ?? false, instant: view.state.stack.some((s) => /Instant/i.test(typeLineOf(s))),
       onReady() {stageError = ""; const el = document.querySelector(".cm-stage-error"); if (el) el.textContent = "";},
-      onError(message) {stageError = message; const el = document.querySelector(".cm-stage-error"); if (el) el.textContent = `${message} Use Focus view in Camera if graphics are unavailable.`; say(`${message} Use Focus view in Camera if graphics are unavailable.`);}};
+      onError(message) {stageError = message; const el = document.querySelector(".cm-stage-error"); if (el) el.textContent = `${message} Choose ${W.playmat} in Camera ▾ if graphics are unavailable.`; say(`${message} Choose ${W.playmat} in Camera ▾ if graphics are unavailable.`);}};
     if (flat) {
       opts.background = ""; opts.table = "";
       /* The boards start below the action pop-up, and the turn box top left is not drawn over a board's name. */
@@ -2598,7 +2608,7 @@ globalThis.CrankBoard = Object.seal({
       const seat = commanderSeat(key), owner = ps.find((p) => p.playerId === seat);
       rows.push(row(owner ? `From ${owner.name}'s commander, out of sight` : "From a commander out of sight", cells(key, seat)));
     }
-    C.modal("Table vitals", `<div class="cm-table-vitals" role="table" aria-label="Table vitals" style="--cols:${ps.length}">${head}${rows.join("")}</div>
+    C.modal("Vitals", `<div class="cm-table-vitals" role="table" aria-label="Vitals" style="--cols:${ps.length}">${head}${rows.join("")}</div>
       <p class="cm-muted">A player loses at 0 life, at 10 poison, or at 21 combat damage from one commander.</p><div class="cm-form-footer">${b("Close", "close", {}, true)}</div>`);
   }
   /* THE WHOLE GAME'S HISTORY (ROB-332; Rob, 2026-10-30: "Full game history needs to be shown in the history pane, not just the most
@@ -3004,7 +3014,7 @@ globalThis.CrankBoard = Object.seal({
   /* The mark's words for a reader and on hover, with the limit said every time: a hint about the table, not a rule. */
   const OUTLOOK_WORDS = {clear: ["✓", "is-safe", "Safe: nothing untapped can block it"], safe: ["✓", "is-safe", "Safe: no single blocker can kill it"],
     trade: ["⇄", "is-trade", "Could trade with"], dies: ["☠", "is-die", "Could die"]};
-  const OUTLOOK_LIMIT = "as the table stands; a trick, a trigger or a second blocker can change it";
+  const OUTLOOK_LIMIT = `as the ${W.field} stands; a trick, a trigger or a second blocker can change it`;
   const outlookWords = (out) => (out.of !== undefined ? `${attackName(out.of)}: ` : "") + OUTLOOK_WORDS[out.mark][2] + (out.die.length ? `: ${out.die.map((c) => `${combatName(c)}${c.power != null ? ` ${c.power}/${c.toughness}` : ""}`).join(", ")}` : "");
   /* The same words where a button's own name has to carry them (a name given by aria-label hides what is inside it). */
   const outlookSaid = (out) => (out ? `${outlookWords(out)}${out.weak ? "; kills no blocker alone" : ""}` : "");
@@ -3213,7 +3223,7 @@ globalThis.CrankBoard = Object.seal({
   const mandatory = (d) => !!d && d.kind !== "priority" && d.kind !== "draw" && !/^declare-(attackers|blockers):/.test(String(d.id || ""));
   const actionsBody = () => {
     const d = view.decision;
-    if (mandatory(d)) return `<p class="cm-muted cm-board-pending" role="status">◆ Answer the question on the table.</p>`;
+    if (mandatory(d)) return `<p class="cm-muted cm-board-pending" role="status">◆ Answer the question first.</p>`;
     return decision() || `<p class="cm-muted">${e(waitingText() || "Choose a card or continue your turn.")}</p>`;
   };
   function ask() {
@@ -3273,7 +3283,7 @@ globalThis.CrankBoard = Object.seal({
       <ul class="cm-res-list" aria-label="Your hand by type">${typeRows}</ul>
       <h3>Your lands <span class="cm-muted">untapped / all</span></h3>
       <ul class="cm-res-list" aria-label="Your lands by name">${landRows || `<li class="cm-muted"><span>No lands on your board yet.</span></li>`}</ul>
-      <p class="cm-muted">Castable is what the table offers you for the card right now, the same fact that lights it. ${live ? "" : "Nothing is castable while it is not your decision."}</p></section>`;
+      <p class="cm-muted">Castable is what the game offers you for the card right now, the same fact that lights it. ${live ? "" : "Nothing is castable while it is not your decision."}</p></section>`;
   }
   /* The bar under a card to read (item 18): dragged, the card takes more of the column or less, the rest below. */
   const splitBar = (k) => `<div class="cm-board-splitbar">${grip(k, "The card's share of the column: drag, or use the arrow keys", Math.round(splitOf(k) * 100), [SPLIT[0] * 100, SPLIT[1] * 100])}</div>`;
@@ -3355,7 +3365,7 @@ globalThis.CrankBoard = Object.seal({
     if (!inspection || deskInspection()) return "";
     const c = inspectedCard();
     return `<aside id="cm-card-inspector" aria-label="Card inspection"><header><h3>${e(c?.name || "Card unavailable")}</h3>${ib("✕", "board-inspect-close", "Close card inspection")}</header>
-      ${c ? `<p class="cm-inspection-context">${inspection.kind === "event" ? "Recorded event · card reference" : inspection.kind === "named" ? "Named in the table's history" : inspection.kind === "stack" ? "On the stack" : inspection.original ? "Original card, not how it looks now" : "Current visible card"} · inspection only</p>${card(c, {where:"peek", action:"none"})}${c.oracleText ? `<p>${e(c.oracleText)}</p>` : ""}${c.why ? `<p>${e(c.why)}</p>` : ""}` : `<p>This card is no longer visible in your current game view.</p>`}</aside>`;
+      ${c ? `<p class="cm-inspection-context">${inspection.kind === "event" ? "Recorded event · card reference" : inspection.kind === "named" ? "Named in the game's history" : inspection.kind === "stack" ? "On the stack" : inspection.original ? "Original card, not how it looks now" : "Current visible card"} · inspection only</p>${card(c, {where:"peek", action:"none"})}${c.oracleText ? `<p>${e(c.oracleText)}</p>` : ""}${c.why ? `<p>${e(c.why)}</p>` : ""}` : `<p>This card is no longer visible in your current game view.</p>`}</aside>`;
   }
   function eventCards() {
     const events = [...(view.events || [])].reverse().filter(x => x.card?.name && !x.card.faceDown).slice(0, 8);
@@ -3571,7 +3581,7 @@ globalThis.CrankBoard = Object.seal({
   const stepNow = () => {const s = view.state, at = stepAt(s.phase); return s.turn ? `Turn ${s.turn} · ${at < 0 ? "Opening hands" : STEPS[at][0]}` : "Before turn 1";};
   /* What the Coach sees, as the person's AI Coach settings say (AI-6): their hand too, or their board only. */
   const handShared = () => C.state.preferences?.aiCoach?.coachSees !== "board";
-  function coachContext() {return `Sees your board${handShared() ? ", hand" : ""} and the table${handShared() ? "" : " (your hand withheld)"} · turn ${view && view.state.turn ? view.state.turn : 0}`;}
+  function coachContext() {return `Sees your board${handShared() ? ", hand" : ""} and the ${W.field}${handShared() ? "" : " (your hand withheld)"} · turn ${view && view.state.turn ? view.state.turn : 0}`;}
   let coachInput=null,coachGate={key:null,available:false},coachFocusRequest=null;
   const coachKey=()=>`${C.signedInAs?.() || ''}|${tableId || ''}`;
   function probeCoach() {
@@ -3600,7 +3610,7 @@ globalThis.CrankBoard = Object.seal({
     const more=panelEl.querySelector('.cm-coach-more'),questions=panelEl.querySelector('.cm-coach-questions'),thread=panelEl.querySelector('.cm-coach-thread');
     const scroll=thread?.scrollTop || 0,bottom=!thread || thread.scrollHeight-thread.clientHeight-scroll<8;
     const activeKey=active?.closest?.('#cm-board-coach')?C.focusKey(active):null;
-    panelEl.innerHTML=globalThis.CrankCoach?.render({open:coach.open,available:coachGate.available,thread:coach.thread,typing:coach.typing,prompts:COACH_PROMPTS,moreOpen:!!more?.open,questionsOpen:!!questions?.open,tableId,context:coachContext()}) || '';
+    panelEl.innerHTML=globalThis.CrankCoach?.render({field:W.field,open:coach.open,available:coachGate.available,thread:coach.thread,typing:coach.typing,prompts:COACH_PROMPTS,moreOpen:!!more?.open,questionsOpen:!!questions?.open,tableId,context:coachContext()}) || '';
     const replacement=panelEl.querySelector('.cm-coach-input');
     if(replacement && input){replacement.replaceWith(input);if(focused){input.focus({preventScroll:true});input.setSelectionRange(...selection);}}
     else if(replacement)coachInput=replacement;
@@ -3650,11 +3660,11 @@ globalThis.CrankBoard = Object.seal({
       /* PLAY AGAIN (ROB-167): the table's next game with the same seats, decks and rules, or Leave the table; Back to the
          table shows the lobby, where everyone's answers are. */
       const again = rematchAsked === null
-        ? `${b("Play again", "board-rematch", {accept: "yes"}, true, {disabled: rematchSending})}${b("Leave the table", "board-rematch", {accept: "no"}, false, {disabled: rematchSending})}`
+        ? `${b("Play again", "board-rematch", {accept: "yes"}, true, {disabled: rematchSending})}${b("Leave the game", "board-rematch", {accept: "no"}, false, {disabled: rematchSending})}`
         : "";
       return `<div class="cm-board-over" role="dialog" aria-modal="false" aria-labelledby="cm-board-over-title"><div class="v-panel"><h2 id="cm-board-over-title">${e(head)}</h2><p class="cm-muted">${e(line)}</p>
         ${rematchError ? `<p class="cm-note cm-warning" role="alert">${e(rematchError)}</p>` : ""}
-        <div class="cm-actions">${again}${b("Back to the table", "board-leave", {}, !again)}${recordButton()}</div></div></div>`;
+        <div class="cm-actions">${again}${b("Back to the lobby", "board-leave", {}, !again)}${recordButton()}</div></div></div>`;
     }
     const gone = departed(view.seat);
     if (gone) return `<p class="cm-board-banner">${LEFT}</p>`;
@@ -4108,8 +4118,8 @@ globalThis.CrankBoard = Object.seal({
     if (el && el.textContent !== text) el.textContent = text;
   }
   function announcement() {
-    if (!view) return {key: `status:${status}`, text: status === "reconnecting" ? "Reconnecting to the table…" : "Opening the board…"};
-    if (status === "reconnecting") return {key: "status:reconnecting", text: "Reconnecting to the table…"};
+    if (!view) return {key: `status:${status}`, text: status === "reconnecting" ? "Reconnecting to the game…" : "Opening the board…"};
+    if (status === "reconnecting") return {key: "status:reconnecting", text: "Reconnecting to the game…"};
     if (view.status === "finished") {
       const r = view.result || {}, head = r.endedBy !== undefined || r.reason === "ended early" ? "The game was ended early" : r.winner === view.seatId ? "You won" : r.winner ? `${seatName(r.winner)} won` : "The game is over";
       return {key: `over:${view.matchId}`, text: `${head}.${r.reason && r.reason !== "ended early" ? ` ${r.reason[0].toUpperCase()}${r.reason.slice(1)}.` : ""}`};
@@ -4191,7 +4201,7 @@ globalThis.CrankBoard = Object.seal({
     chip.href = `#table?id=${encodeURIComponent(tableId)}`;
     chip.classList.toggle("is-over", over);
     chip.innerHTML = over ? `<b>Game over</b><span>Return</span>` : `<b>Game on</b><span>Turn ${turn}</span><span>Return</span>`;
-    chip.setAttribute("aria-label", over ? "Your game is over: return to the table" : `Your game is on, turn ${turn}: return to it`);
+    chip.setAttribute("aria-label", over ? "Your game is over: return to it" : `Your game is on, turn ${turn}: return to it`);
   }
   /* Drawn anew at every view, the board keeps the focus on the control the keyboard was on (C.keepFocus), holds it in
      Show hand while that is open, and says what has just happened in its status region. */
@@ -4318,7 +4328,7 @@ globalThis.CrankBoard = Object.seal({
     // Keep the live Coach node and its draft across board redraws and module moves.
     const liveCoach=document.getElementById("cm-board-coach");
     if(liveCoach && host.contains(liveCoach)) host.after(liveCoach);
-    if (!view) {host.innerHTML = `<p class="cm-board-loading">${status === "reconnecting" ? "Reconnecting to the table…" : "Opening the board…"}</p>`; return;}
+    if (!view) {host.innerHTML = `<p class="cm-board-loading">${status === "reconnecting" ? "Reconnecting to the game…" : "Opening the board…"}</p>`; return;}
     host.classList.add('cm-study');
     applyHud(host);
     applyHistoryText(host);
@@ -5319,7 +5329,7 @@ globalThis.CrankBoard = Object.seal({
     event.preventDefault(); actions['board-module-toggle'](event.target);
   });
   actions['board-table-menu'] = el => {tableMenuOpen = !tableMenuOpen; cameraOpen = false; confirmEnd = false; opened(el,tableMenuOpen); draw();};
-  actions['board-table-rules'] = () => {tableMenuOpen = false; C.modal('Table rules', `<p>${e(table?.rules?.name || 'Commander')}</p>${b('Close','close')}`); draw();};
+  actions['board-table-rules'] = () => {tableMenuOpen = false; C.modal('Game rules', `<p>${e(table?.rules?.name || 'Commander')}</p>${b('Close','close')}`); draw();};
   actions['board-leave-page'] = () => {C.board.close(); C.go('game');};
   actions["board-profile"] = el => {if(C.accountMenuOpen?.())C.closeAccountMenu?.();else C.openAccountMenu?.(el);};
   /* The drawer's own way to its settings: which modules sit where, in Settings › Gameplay. */
@@ -5504,9 +5514,9 @@ globalThis.CrankBoard = Object.seal({
   /* Why nothing can be done with a card at this moment, whichever card it is; null when it is the player's to act. */
   function dropWait(c) {
     if (view.spectator || view.status === "finished") return "You are not playing this game.";
-    if (sending) return "The table is still taking your last move.";
+    if (sending) return "The game is still taking your last move.";
     if (!view.decision) return c.why || "It is not your turn to act.";
-    if (view.decision.kind !== "priority") return "Answer the question on the table first.";
+    if (view.decision.kind !== "priority") return "Answer the question first.";
     if (decisionPopup()) return "Finish or cancel the choice in front of you first.";
     return null;
   }
@@ -5689,7 +5699,7 @@ globalThis.CrankBoard = Object.seal({
     const at = dropAt(event.clientX, event.clientY), id = d.id, key = String(id), own = handMatUnder(event.clientX, event.clientY)?.own;
     handDragEnd();
     if (at.kind === "refused") {if (own || d.from === "field") C.notice(at.say, true); return;}
-    if ((at.kind === "play" || at.kind === "aim") && view.revision !== d.revision) {C.notice(d.from === "hand" ? "The table moved on while you held the card. It is back in your hand; drop it again." : "The table moved on while you held the card. Drop it again.", true); return;}
+    if ((at.kind === "play" || at.kind === "aim") && view.revision !== d.revision) {C.notice(d.from === "hand" ? "The game moved on while you held the card. It is back in your hand; drop it again." : "The game moved on while you held the card. Drop it again.", true); return;}
     if (at.kind === "play") {const el = draggedEl(d); if (el) actions["board-card"](el, {detail: 1}); return;}   /* the very path pressing it takes */
     if (at.kind === "aim") return beginChoice(id, null, null, draggedEl(d), at.aim);
     if (at.kind === "hand") return reorderHand(id, at.target, at.after);
@@ -6720,7 +6730,7 @@ globalThis.CrankBoard = Object.seal({
     const {record} = await tableApi().api("GET", `${tableApi().tableUrl(tableId)}/record?match=${encodeURIComponent(view.matchId)}`);
     C.download(`CrankMagic-${record.matchId}-${record.kind === "full" ? "full-record" : "your-record"}.json`, JSON.stringify(record, null, 2));
     /* A download changes nothing in the library, so it offers no Undo (the result filed a moment ago is not this). */
-    C.notice(record.kind === "full" ? "The full record is downloaded: its seed and decision tape play the game again." : "Your record is downloaded: your seat's view and the table's history.", false, {undo: false});
+    C.notice(record.kind === "full" ? "The full record is downloaded: its seed and decision tape play the game again." : `Your record is downloaded: your seat's view and the game's history.`, false, {undo: false});
   };
   actions["board-end-cancel"] = () => {confirmEnd = false; draw(); document.querySelector("#cm-table-menu [data-action=board-end]")?.focus();};
   actions["board-concede"] = async (el) => {

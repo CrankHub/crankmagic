@@ -2045,13 +2045,21 @@ function unitsAmong(state, offered, bundles) {
    that land makes two, and was counted, and tapped, as one. A source that asks for a choice of its own (which creature it
    sacrifices or taps, which card it discards), or changes more than that, is its player's to tap by hand. */
 const HAND_ONLY = ["sacrifice", "tapCreature", "discardCost", "exileFromGraveyard", "exileSelf", "counterCost", "countersFirst", "millCost", "exertSelf", "untapSelf"];
+/* AND WHAT A SOURCE DOES TO ITS PLAYER BECAUSE IT WAS TAPPED (`hurtTaps`; ROB-726's staging check, 2026-12-28): City of Brass's 1 damage is
+   a triggered ability of its own ("Whenever this land becomes tapped", CR 603.2), not part of its mana ability as a pain land's is,
+   so it was read as asking nothing: taken before a land that hurts, and its damage never said. It changes which ways are asked,
+   so only a match whose pod asks carries the key: every game launched before offers, and replays, what it did. Read once a source
+   in a question, not once for each way it can be tapped (ROB-742). */
+const hurtTaps = (state) => state.hurtTaps === true && pricedTaps(state);
+const tappedHurt = (state, id) => (!hurtTaps(state) ? 0 : onceAQuestion(state, `tapped-hurt|${id}`, () => abilitiesOf(state, id).filter((a) => a.kind === "triggered" && a.trigger?.on === "GameEventCardTapped" && a.trigger.who === "self"
+  && Object.keys(a.trigger).length === 2 && !a.condition && !a.optional).flatMap((a) => a.effects ?? []).filter((e) => selfHurt(e) && Number.isInteger(e.amount)).reduce((n, e) => n + e.amount, 0)));
 function pricedUnit(state, units, offer) {
   if (offer.costChoice || state.objects[offer.objectId].zone !== "battlefield") return;
   const ability = abilitiesOf(state, offer.objectId).find((a) => a.id === offer.abilityId), player = state.objects[offer.objectId].controller;
   if (!ability || !(ability.tapSelf || ability.sacrificeSelf) || HAND_ONLY.some((key) => ability[key] !== undefined && ability[key] !== false)) return;
   const then = ability.then ?? [], hurts = then.filter((e) => selfHurt(e) && Number.isInteger(e.amount));
   if (!then.every((e) => hurts.includes(e) || (e.effect === "gainLife" && e.who === "you"))) return;
-  const life = ability.payLife ?? 0, damage = hurts.reduce((n, e) => n + e.amount, 0);
+  const life = ability.payLife ?? 0, damage = hurts.reduce((n, e) => n + e.amount, 0) + (ability.tapSelf ? tappedHurt(state, offer.objectId) : 0);
   if (!Number.isInteger(life)) return;
   const tapped = (produced) => ({data: {fields: {tapped: true, player: {playerId: player}, produced, source: {cardId: offer.objectId}}}});
   if (offer.split && ability.tapSelf && manaPickable(state, player, offer.objectId, ability, Object.fromEntries(offer.split.colors.map((c) => [c, 1])), manaWatchers(state))[0] !== null) return;

@@ -6,7 +6,9 @@
  *
  * One Settings window, the same in the workshop and in Play:
  *   Account · Appearance · Gameplay · Video · Audio · AI Coach · Library & data · About · Admin (the owner's only)
- * Beside it in Play: Table (actions, never settings) and Camera (what you adjust while looking at the table).
+ * Beside it in Play: Battlefield (actions, never settings) and Camera (what you adjust while looking at the battlefield).
+ * The play surface is "the battlefield" and the session is "the game" (Rob, 2026-12-27: "Table is no longer the right word"; ROB-725).
+ * The two views are named Realm (the 3D landscape, first and the default) and Playmat (the flat mats; "Focus" until now).
  */
 (() => {
   const C = () => globalThis.__C;
@@ -50,24 +52,24 @@
         row("Stop at every step of my turn", "Off: steps with nothing for you to do pass by themselves. Your turn never ends without you.", sw(false, "Stop at every step of my turn")),
         row("Hold priority after I cast", "Keep priority to respond to your own spell", sw(false, "Hold priority after I cast"), {dev: DEV}),
         row("Skip my priority if no response is possible", "Pass for me when I have nothing I could do", sw(true, "Skip my priority if no response is possible"), {dev: DEV}),
-      ]) + group("At the table", [
-        row("Callouts over the table", "An attack, a hit, a counter, your turn, in a word over the board. Off at the left.", slider("Callouts over the table", 60, 0, 100) + (play ? btn("Try") : ""), {wide: true}),
-        row("Play mat", play ? "Everyone at the table sees it. Saved for this table and your next ones." : "Everyone at the table sees it. Goes on your seat at your next table.", select("Play mat", ["Felt", "Slate", "Parchment", "Walnut"]), {dev: DEV}),
+      ]) + group("On the battlefield", [
+        row("Callouts over the battlefield", "An attack, a hit, a counter, your turn, in a word over the board. Off at the left.", slider("Callouts over the battlefield", 60, 0, 100) + (play ? btn("Try") : ""), {wide: true}),
+        row("Playmat", play ? "Everyone in the game sees it. Saved for this game and your next ones." : "Everyone in the game sees it. Goes on your seat in your next game.", select("Playmat", ["Felt", "Forge", "Cavern", "Sea", "Night"]), {dev: DEV}),
         nav("Side drawer modules", "Which modules sit in the left and right drawers", "6 shown"),
         nav("Confirmations", "Steps that ask before they act", "All on"),
       ])},
     {id: "video", icon: "🖥", label: "Video", html: () =>
-      group("3D table", [
-        row("Graphics resolution", "Share of the screen's pixels the 3D table draws. Higher is sharper and works the graphics card harder.", slider("Graphics resolution", 100, 50, 200), {wide: true, dev: DEV}),
-        row("Background", "The land around the boards", select("Background", ["Meadow", "Lounge", "Sea", "Plain"]), {dev: DEV}),
+      group("Realm view", [
+        row("Graphics resolution", "Share of the screen's pixels the Realm view draws. Higher is sharper and works the graphics card harder.", slider("Graphics resolution", 100, 50, 200), {wide: true, dev: DEV}),
+        row("Battlefield", "The land you play on", select("Battlefield", ["Meadow", "Goblin Badlands", "Island Beach"]), {dev: DEV}),
         row("Landscape motion", "Water, wind and cloud shadows. Off, the land stands still.", sw(true, "Landscape motion"), {dev: DEV}),
       ]) + group("Combat", [
-        row("Holograms in combat", "Attackers and blockers stand up from their cards in the 3D view", sw(true, "Holograms in combat")),
+        row("Holograms in combat", "Attackers and blockers stand up from their cards in the Realm view", sw(true, "Holograms in combat")),
         row("Effects", "The glow under holograms and the smoke where they clash. Off at the left.", slider("Effects", 60, 0, 100), {wide: true}),
-      ]) + `<p class="su-note">Card sizes, HUD text, tilt and zoom are set while you look at the table: ${play ? "Camera, in the header." : "Camera, in a game's header."}</p>`},
+      ]) + `<p class="su-note">Card sizes, HUD text, tilt and zoom are set while you look at the battlefield: ${play ? "Camera, in the header." : "Camera, in a game's header."}</p>`},
     {id: "audio", icon: "🔊", label: "Audio", html: () =>
       group("Sound", [
-        row("Effects", "Cards, combat and the table's signals", slider("Effects volume", 50, 0, 100), {wide: true, dev: DEV}),
+        row("Effects", "Cards, combat and the game's signals", slider("Effects volume", 50, 0, 100), {wide: true, dev: DEV}),
         row("Music", "", slider("Music volume", 18, 0, 100), {wide: true, dev: DEV}),
         row("Mute all", "", sw(false, "Mute all"), {dev: DEV}),
       ])},
@@ -77,7 +79,7 @@
         row("Prefer what I own first", "The bench, then To buy and Watching, before anything else", sw(true, "Prefer what I own first")),
         row("Stay inside the deck's bracket", "Keeps to the game changers your deck's bracket allows", sw(true, "Stay inside the deck's bracket")),
         row("Advice length", "", seg("Advice length", ["Short", "Detailed"], 0)),
-      ]) + group("At the table", [
+      ]) + group("In a game", [
         row("What the Coach may see", "", seg("What the Coach may see", ["My board and hand", "My board only"], 0)),
       ]) + group("Spending", [
         row("Last 24 hours", "AI features are invite-only. Nothing here turns one on.", `<span class="su-val">12¢ of your 100¢</span>`),
@@ -104,7 +106,7 @@
       ]) + group("Card data", [`<div class="su-dates"><span>Card catalog</span><span>18 days old</span><span>Prices</span><span>18 days old</span><span>Popularity</span><span>18 days old</span><span>Relationship graph</span><span>not loaded yet</span></div>`])
       + group("Help", [
         nav("Help & glossary", "How each page works, and what the game's terms mean"),
-        ...(play ? [nav("Keys and help for the table", "Shortcuts, the steps of a turn, what each drawer holds")] : []),
+        ...(play ? [nav("Keys and help for the battlefield", "Shortcuts, the steps of a turn, what each drawer holds")] : []),
         nav("Send feedback", "Tell us what broke or what you want"),
       ]) + group("Legal", [`<div class="su-links"><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Third-party notices</a><a href="#">License</a></div>`])},
     ...(owner ? [{id: "admin", icon: "🛡", label: "Admin", lock: true, html: () =>
@@ -198,18 +200,20 @@
   /* ---------- Play's header ---------- */
   SU.gear = (open = false) => {
     document.querySelector(".su-gear")?.remove();
+    const opener = document.querySelector('#cm-board [data-action="board-table-menu"]'); if (opener) opener.textContent = "Battlefield ▾";
     const profile = document.querySelector("#cm-board .cm-stage-profile, #cm-board [data-action=send-feedback]");
     (profile?.closest(".cm-stage-profile") || profile)?.insertAdjacentHTML("beforebegin", `<button type="button" class="su-gear${open ? " is-open" : ""}" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></button>`);
   };
-  /* TABLE: what you do at this table. No settings, no pages, one level; End game asks in place. */
+  /* BATTLEFIELD (the menu that was Table): what you do in this game. No settings, no pages, one level; End game asks in place. */
   SU.tableMenu = ({host = true, confirm = false} = {}) => {
     const m = document.getElementById("cm-table-menu");
     if (!m) return false;
     m.classList.add("su-tablemenu");
+    const opener = document.querySelector('#cm-board [data-action="board-table-menu"]'); if (opener) opener.textContent = "Battlefield ▾";
     const act = (g, label, extra = "", cls = "") => `<button type="button" class="su-act ${cls}"><span class="g" aria-hidden="true">${g}</span>${e(label)}${extra}</button>`;
     m.innerHTML = `<p class="su-h">View</p>${act("⛶", "Maximize my board")}${act("⏱", "History")}`
-      + `<p class="su-h">This table</p>${act("§", "Table rules")}${act("♥", "Table vitals")}${act("✦", "Recommended actions")}${act("?", "Keys and help")}`
-      + `<p class="su-h">Leave</p>${act("⚑", "Concede", "", "is-danger")}${act("⇦", "Leave table")}`
+      + `<p class="su-h">This game</p>${act("§", "Game rules")}${act("♥", "Vitals")}${act("✦", "Recommended actions")}${act("?", "Keys and help")}`
+      + `<p class="su-h">Leave</p>${act("⚑", "Concede", "", "is-danger")}${act("⇦", "Leave game")}`
       + (host ? (confirm ? `<div class="su-confirm"><p>End the game for everyone? The record is kept.</p><div><button type="button">Keep playing</button><button type="button" class="go">End game</button></div></div>` : act("■", "End game for everyone", "", "is-danger")) : "");
     return true;
   };
@@ -219,7 +223,7 @@
     if (!box) return false;
     box.classList.add("su-camera");
     const cam = (g, label, v, min, max, text) => `<label class="su-cam"><span class="g" aria-hidden="true">${g}</span><span>${e(label)}</span><input type="range" min="${min}" max="${max}" value="${v}" aria-label="${e(label)}"><output>${e(text ?? v + "%")}</output></label>`;
-    box.innerHTML = `<p class="su-h">View</p><div class="su-views" role="group" aria-label="View"><button type="button" aria-pressed="${mode === "focus"}">◧ Focus</button><button type="button" aria-pressed="${mode === "3d"}">⛶ 3D</button></div>`
+    box.innerHTML = `<p class="su-h">View</p><div class="su-views" role="group" aria-label="View"><button type="button" aria-pressed="${mode === "3d"}">⛶ Realm</button><button type="button" aria-pressed="${mode === "focus"}">◧ Playmat</button></div>`
       + `<div class="su-seats"><span>View seats</span><button type="button" aria-label="Previous seat">◀</button><button type="button" aria-label="Next seat">▶</button></div>`
       + `<p class="su-h">Camera</p>${mode === "3d" ? cam("◢", "Tilt", 52, 0, 70, "52°") : ""}${cam("⌕", "Zoom", 100, 60, 240)}`
       + `<p class="su-h">Sizes</p>${cam("▭", "Board cards", 100, 70, 240)}${cam("✋", "Hand cards", 100, 60, 160)}${cam("A", "HUD text", 100, 100, 200)}`

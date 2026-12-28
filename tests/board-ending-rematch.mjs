@@ -141,7 +141,7 @@ try {
       const at = await reach(page, '.cm-board-over [data-action="board-rematch"][data-accept="no"]');
       await page.mouse.click(at.x, at.y);
       await page.waitForFunction(() => !document.querySelector(".cm-board-over"), null, {timeout: 15000});
-      ok(posts.length === 1 && posts[0].accept === false, `${where}: Leave the table answers no (${JSON.stringify(posts)})`);
+      ok(posts.length === 1 && posts[0].accept === false, `${where}: Leave the game answers no (${JSON.stringify(posts)})`);
       await context.close();
     }
   }
@@ -154,7 +154,7 @@ try {
     ok(/Answers close at \d{1,2}:\d{2} (AM|PM)/.test(panel), `lobby: the closing time in US time (${panel})`);
     const at = await reach(page, '#cm-table-game [data-action="table-rematch"][data-accept="yes"]');
     ok(at.ok, "lobby: Play again takes the pointer");
-    ok((await reach(page, '#cm-table-game [data-action="table-rematch"][data-accept="no"]')).ok, "lobby: Leave the table takes the pointer");
+    ok((await reach(page, '#cm-table-game [data-action="table-rematch"][data-accept="no"]')).ok, "lobby: Leave the game takes the pointer");
     await page.mouse.click(at.x, at.y);
     await page.locator("#cm-table-seconds").waitFor({timeout: 15000});
     ok(posts.length === 1 && posts[0].accept === true, `lobby: Play again answers yes and the countdown shows (${JSON.stringify(posts)})`);

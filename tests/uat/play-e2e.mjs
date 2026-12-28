@@ -163,7 +163,7 @@ try {
   await page.locator("#cm-play-home").waitFor({timeout: 60000});
   const text = await page.locator("#cm-main").evaluate((el) => el.textContent);
   ok(!/Coming Soon/.test(text), "the Play tab is not Coming Soon on staging");
-  ok(await page.getByRole("heading", {name: "A place at the table"}).count() === 1 && await page.locator(".cm-ng-dialog").count() === 0, `it is the Commander lounge: ${text.replace(/\s+/g, " ").trim().slice(0, 90)}…`);
+  ok(await page.getByRole("heading", {name: "Your place on the battlefield"}).count() === 1 && await page.locator(".cm-ng-dialog").count() === 0, `it is the Commander lounge: ${text.replace(/\s+/g, " ").trim().slice(0, 90)}…`);
   eq(await page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /crankmagic-(game|lobby|online)\.js|collection-lobby-draft/.test(s))), [], "and the local game host's modules are not in the page");
   await shot(page, "tab-1400");
   await page.getByRole("button", {name: "Start a new game", exact: true}).click();
@@ -196,7 +196,7 @@ try {
     await page.locator(`.cm-lobby-seat[data-seat="${seat}"] .cm-seat-line`, {hasText: "Basic lands test deck"}).waitFor({timeout: 15000});
   }
   const seats = (await api("GET", url)).json.table.seats;
-  eq(seats.map((s) => s.deck && s.deck.name), ["Basic lands test deck", "Basic lands test deck"], "on this playtest table the deck dialog offers the basic lands test deck, and both seats take it");
+  eq(seats.map((s) => s.deck && s.deck.name), ["Basic lands test deck", "Basic lands test deck"], "in this playtest game the deck dialog offers the basic lands test deck, and both seats take it");
   await shot(page, "lobby-1400");
   /* ROB'S ARTWORK MATS (2026-09-29): one is chosen like any other mat. */
   eq((await api("POST", `${url}/mat`, {mat: "star-whale"})).json.table.seats[0].mat, "star-whale", "Rob puts his seat on the Star Whale mat");

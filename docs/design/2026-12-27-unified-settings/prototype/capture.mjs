@@ -110,15 +110,15 @@ async function board(width, height, mode) {
   await step("table menu", async () => {
     await click(page, '#cm-board [data-action="board-table-menu"]'); await gear();
     await page.evaluate(() => globalThis.SU.tableMenu({host: true}));
-    await shot(page, "play-11-table-menu");
+    await shot(page, "play-11-battlefield-menu");
     await page.evaluate(() => globalThis.SU.tableMenu({host: true, confirm: true}));
-    await shot(page, "play-12-table-menu-end-game-asks-in-place");
+    await shot(page, "play-12-battlefield-menu-end-game-asks-in-place");
     await click(page, '#cm-board [data-action="board-table-menu"]');
   });
   await step("camera 3d", async () => {
     await click(page, '#cm-board [data-action="board-camera"]'); await gear();
     await page.evaluate(() => globalThis.SU.cameraMenu({mode: "3d"}));
-    await shot(page, "play-13-camera-3d");
+    await shot(page, "play-13-camera-realm");
     await click(page, '#cm-board [data-action="board-camera"]');
   });
   await step("account menu", async () => {
@@ -143,7 +143,7 @@ async function board(width, height, mode) {
     await click(page, '#cm-board [data-action="board-camera"]');
     await page.evaluate(() => globalThis.SU.gear());
     await page.evaluate(() => globalThis.SU.cameraMenu({mode: "focus"}));
-    await shot(page, "play-14-camera-focus");
+    await shot(page, "play-14-camera-playmat");
   });
   await context.close();
 }

@@ -12,7 +12,7 @@ function setup({failRules=false,unknown=[],failDeck=false,cloud=false,all=['one'
   const form={values,elements:Object.fromEntries(Object.keys(values).map(k=>[k,{focus(){},setAttribute(){}}]))};
   const document={addEventListener(){},querySelectorAll:()=>[],getElementById:id=>id==='cm-table-new'?form:{textContent:''},querySelector:selector=>cloud&&selector.startsWith('meta[')?{content:selector.includes('crankmagic-play')?'cloud':'on'}:null};
   const precon=id=>({id,name:'Public '+id,releaseDate:'2026-0'+(1+all.indexOf(id)%9)+'-01',commander:[{name:'Commander '+id}],cards:cards?cards(id):[['Commander '+id,1],['Basic '+id,99]]});
-  const C={esc:String,button:()=>'',card:id=>({name:id}),actions:{close(){}},views:{},HELP:{},state:{decks:[],games:[],preferences:{}},board:{close(){C.disconnected=true;},wants:()=>true,show(){}},render:async()=>{},signedInAs:()=> 'rob@example.test',go:(view,params)=>navigations.push({view,params}),notice:(text,error,options)=>notices.push({text,error,options})};
+  const C={esc:String,PLAY_WORDS: {field: "battlefield", Field: "Battlefield", realm: "Realm", playmat: "Playmat"}, button:()=>'',card:id=>({name:id}),actions:{close(){}},views:{},HELP:{},state:{decks:[],games:[],preferences:{}},board:{close(){C.disconnected=true;},wants:()=>true,show(){}},render:async()=>{},signedInAs:()=> 'rob@example.test',go:(view,params)=>navigations.push({view,params}),notice:(text,error,options)=>notices.push({text,error,options})};
   C.cards=()=>[];C.colors=()=>'';C.modal=(_title,body)=>{modalBody=body;};
   const context={...(session?{sessionStorage:session}:{}),...(random?{crypto:{getRandomValues:v=>{v[0]=random();return v;}}}:{}),CrankFeatures:[],performance,URLSearchParams,CSS:{escape:String},CrankAssets:{preconsLatest:'/latest',precons:'/precons',expect:v=>v},document,location:{origin:'https://example.test'},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},FormData:class{constructor(f){return Object.entries(f.values)[Symbol.iterator]();}},fetch:async(path,init={})=>{
     const body=init.body?JSON.parse(init.body):null;requests.push({path,body});
@@ -139,7 +139,7 @@ for(const change of['navigation','same-deck rerender','deck version','none']){
   if(change==='same-deck rerender'){old.isConnected=false;line={...old,isConnected:true,innerHTML:'New current line'};}
   if(change==='deck version')x.C.state.decks[0]={...d,version:2};
   release();await pending;
-  if(change==='none')ok(old.innerHTML.includes('Playable at the table')&&demoted>0,'a current same-version deck still receives its valid readiness and action styling');
+  if(change==='none')ok(old.innerHTML.includes('Playable in a game')&&demoted>0,'a current same-version deck still receives its valid readiness and action styling');
   else ok(old.innerHTML==='Original line'&&next.textContent==='Original next'&&demoted===0,`a delayed readiness result after ${change} cannot mutate any deck or current Next/primary state`);
 }
 {
@@ -156,7 +156,7 @@ for(const change of['navigation','same-deck rerender','deck version','none']){
   ok((markup.match(/data-action="table-use-deck"/g)||[]).length===2&&(markup.match(/Current Decks-page name/g)||[]).length===3,'distinct local decks are never merged merely because their current names match');
   ok(!markup.includes('stale-shared-name')&&!markup.includes('Old commander deck name'),'an exact expanded shared snapshot with a stale name is represented by its canonical local row only');
   ok(markup.includes('same-name-different-version')&&markup.includes('quantity-different-version'),'different shared contents and quantities remain selectable despite matching names or commanders');
-  ok(markup.includes('Shared with the table')&&markup.includes('does not import it or change its access'),'genuinely shared-only choices retain their no-import permission boundary');
+  ok(markup.includes('Shared with the game')&&markup.includes('does not import it or change its access'),'genuinely shared-only choices retain their no-import permission boundary');
   ok(markup.includes('data-table-deck-playable checked')&&markup.includes('Only table-legal decks'),'the clearly labeled table-legal filter defaults on for a new device');
   ok(markup.includes('<summary>Public precons</summary>')&&(markup.match(/data-action="table-use-precon"/g)||[]).length===2,'the newer public precon catalog remains separately disclosed and available');
   x.storage.set('cm-table-deck-playable','off');await x.C.actions['table-deck']({dataset:{seat:'0'}});

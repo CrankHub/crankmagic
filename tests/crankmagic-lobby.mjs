@@ -130,7 +130,7 @@ ok(decks.length >= 4, `the live library has decks to seat (${decks.length})`);
 /* ---- the read before you sit ---- */
 {
   const mk = (name, score, you) => ({name, score, you, commanders: [{name: name + " cmd", colorIdentity: ["R"]}], cards: [{name: "Mountain", quantity: 99, basic: true}]});
-  eq(L.pod([mk("A", 80, true), mk("B", 78), mk("C", 82)]).read, "A fair table.", "within the band is a fair table");
+  eq(L.pod([mk("A", 80, true), mk("B", 78), mk("C", 82)]).read, "A fair game.", "within the band is a fair game");
   ok(/deck to beat, by 12/.test(L.pod([mk("A", 92, true), mk("B", 80), mk("C", 80)]).read), "well above the field is the deck to beat, by how much");
   ok(/underdog, by 9/.test(L.pod([mk("A", 71, true), mk("B", 80), mk("C", 80)]).read), "well below is the underdog, by how much");
   /* THE FIELD EXCLUDES YOU. Averaging yourself in pulls the number toward you, and one strong
