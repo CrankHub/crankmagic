@@ -33,3 +33,16 @@ loss. The same command run again plays only the games not yet in `games.jsonl`. 
 deck file, slot and seed on the same commit; which games the limit stops depends on the machine and its load.
 
 The order of work, and the gates between the steps, are in the program's plan and on ROB-738.
+
+## A seated player
+
+`seat.mjs` seats the deck under test as a person in the same room, at the table a batch draws for that slot and seed, so a
+game played by an agent or by hand has a scored pilot's game beside it. The player reads the seat's view as text
+(`seat-view.mjs`: its own hand, the table, the public history, the question) and answers by number over a local HTTP
+port; nothing in the service chooses for it or calls a model.
+
+    node tools/sim/table/seat.mjs --decks <decks.json> --guides <deck-guides.json> --out <dir> --slot D1 --seed 2 --port 8701 --player <label>
+
+`decisions.jsonl` grows as the game is played and is replayed if the service is restarted. `record.json` is written only
+when the game is over, since it holds the hidden cards. A person's rules apply to the seat (the app's own house rules,
+and the questions the app skips for them), which a scored pilot's seat does not get.
