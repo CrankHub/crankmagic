@@ -437,11 +437,15 @@ globalThis.CrankBoard = Object.seal({
     /* The best mark at a target: over the options there whose creature is still free or is sent there already. */
     const best=key=>{
       const at=d.options.filter(o=>attackKey(o)===key && (!sentCards.has(o.cardId) || chosen.some(c=>c.index===o.index))).map(attackOutlook).filter(Boolean);
-      return at.length ? at.reduce((a,o)=>OUTLOOK_RANK[o.mark]<OUTLOOK_RANK[a.mark]?o:a) : null;
+      if(!at.length)return null;
+      const top=at.reduce((a,o)=>OUTLOOK_RANK[o.mark]<OUTLOOK_RANK[a.mark]?o:a);
+      /* The row carries the best of them (Rob, 2026-11-24), and says whose it is: "nothing can block it" on a player's row,
+         said of one flyer, read as said of the player (B10). */
+      return at.every(o=>o.mark===top.mark) ? top : {...top,of:top.cardId};
     };
     const thumb=(id,cls='')=>{const c=findCard(id);return `<button type="button" class="cm-attack-inspect${cls}" data-action="board-combat-inspect" data-card="${id}" data-peek-card="${id}" aria-label="Inspect ${e(attackName(id))}">${c?.name && !c.faceDown?`<img class="cm-flow-thumb" src="${e(pictureOf(c.name,c))}" alt="" loading="lazy" data-fallback-name="${e(c.name)}">`:'<i class="cm-combat-back" aria-hidden="true"></i>'}</button>`;};
     const who=id=>{const c=findCard(id);return `${e(combatName(c))}${twinMark(id)?` <small class="cm-attack-twin">${e(twinMark(id))}</small>`:''}`;};
-    const pt=id=>{const c=findCard(id);return c?.power!=null?`<b class="cm-attack-pt">${e(c.power)}/${e(c.toughness)}</b>`:'';};
+    const pt=id=>{const c=findCard(id);return c?.power!=null?`<b class="cm-attack-pt">${e(c.power)}/${e(c.toughness)}${assignsMark(c)}</b>${kwChips(c)}`:'';};
     const sentRows=key=>chosen.filter(o=>attackKey(o)===key).map(o=>`<li class="cm-attack-sent">${thumb(o.cardId)}<button type="button" class="cm-attack-back" data-action="board-attack-back" data-card="${o.cardId}" aria-label="Bring back ${e(attackName(o.cardId))} (${e(outlookSaid(attackOutlook(o)) || "sent")})"${sending?' disabled':''}><span class="cm-attack-who">${who(o.cardId)}</span>${pt(o.cardId)}${outlookMark(attackOutlook(o))}<span class="cm-attack-x" aria-hidden="true">✕</span></button></li>`).join('');
     const targetButton=(key,label,cls)=>{const n=chosen.filter(o=>attackKey(o)===key).length;return `<button type="button" class="cm-attack-target ${cls}" data-action="board-attack-target" data-target="${e(key)}" aria-pressed="${ui.target===key}"${sending?' disabled':''}>${outlookMark(best(key),{weak:false})}<span class="cm-attack-name">${label}</span><span class="cm-attack-count"${n?'':' hidden'}>⚔ ${n}<span class="cm-sr-only"> sent</span></span></button>`;};
     const groups=players.map(p=>{
@@ -455,7 +459,7 @@ globalThis.CrankBoard = Object.seal({
     const targetName=ui.target?attackTargetName(ui.target):'';
     const tiles=free.map(id=>{
       const o=ui.target?attackOptionFor(d,id,ui.target):null,c=findCard(id);
-      return `<li class="cm-attack-tile${o?'':' is-unable'}">${thumb(id)}<button type="button" class="cm-attack-send" data-action="board-attack-send" data-card="${id}" aria-label="${o?`Send ${e(attackName(id))} at ${e(targetName)}${attackOutlook(o)?` (${e(outlookSaid(attackOutlook(o)))})`:""}`:`${e(attackName(id))} can't attack ${e(targetName)}`}"${o?'':' aria-disabled="true"'}${sending?' disabled':''}><span class="cm-attack-who">${who(id)}</span>${pt(id)}${o?outlookMark(attackOutlook(o)):'<span class="cm-risk is-none" aria-hidden="true">—</span>'}</button></li>`;
+      return `<li class="cm-attack-tile${o?'':' is-unable'}">${thumb(id)}<button type="button" class="cm-attack-send" data-action="board-attack-send" data-card="${id}" aria-label="${o?`Send ${e(attackName(id))}${kwNow(c).length?`, ${e(kwNow(c).join(", "))},`:''} at ${e(targetName)}${attackOutlook(o)?` (${e(outlookSaid(attackOutlook(o)))})`:""}`:`${e(attackName(id))} can't attack ${e(targetName)}`}"${o?'':' aria-disabled="true"'}${sending?' disabled':''}><span class="cm-attack-who">${who(id)}</span>${pt(id)}${o?outlookMark(attackOutlook(o)):'<span class="cm-risk is-none" aria-hidden="true">—</span>'}</button></li>`;
     }).join('');
     const problem=attackProblem(d);
     return `<section class="cm-board-decision cm-choice-flow is-attacking" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(d.title)}"><h2>${e(d.title)}</h2>${forRunNote(d)}
@@ -1269,7 +1273,7 @@ globalThis.CrankBoard = Object.seal({
     const c=combatCard(id);if(!c)return `<span class="cm-combat-missing">${role==='Attacked permanent'?'Attacked permanent left the battlefield':'Left the battlefield'}</span>`;
     return `<span class="cm-combat-thumb" data-combat-light="${id}" data-peek-card="${id}" ${draft?`data-draft-blocker="${id}"`:`data-combat-role="${role}"`}>
       ${c.name && !c.faceDown ? `<img src="${e(pictureOf(c.name, c))}" alt="${e(combatName(c))}" loading="lazy">` : `<i class="cm-combat-back" aria-label="Face-down creature"></i>`}
-      ${twinMark(id)?`<small class="cm-twin-mark">${e(twinMark(id))}</small>`:""}${c.power!=null?`<b class="cm-combat-pt">${e(c.power)}/${e(c.toughness)}</b>`:""}</span>`;
+      ${twinMark(id)?`<small class="cm-twin-mark">${e(twinMark(id))}</small>`:""}${c.power!=null?`<b class="cm-combat-pt">${e(c.power)}/${e(c.toughness)}${assignsMark(c)}</b>`:""}</span>`;
   }
   function inspectCombatThumb(id,role,{draft=false,label=false}={}) {
     const c=combatCard(id);if(!c)return combatThumb(id,role,{draft});
@@ -1377,6 +1381,16 @@ globalThis.CrankBoard = Object.seal({
      and, on a card that is a creature only part of the time, which it is now. */
   const gauges = (c) => c.depends || [];
   const gaugeWords = (g) => `${g.devotion ? `devotion to ${g.devotion.map((x) => COLOR_NAMES[x] || x).join(" and ")} ` : ""}${g.count} of ${g.needs}`;
+  /* THE KEYWORDS A CREATURE HAS NOW (B11: nothing showed what Odric had given the team): the view's `keywords` are its
+     current ones, granted as much as printed. Shorthand on the tile and in combat, the words in the accessible name. */
+  const KW_SHORT = {"Flying": "Fly", "Reach": "Reach", "First Strike": "1st", "Double Strike": "2×", "Deathtouch": "DT", "Trample": "Tramp",
+    "Lifelink": "Link", "Vigilance": "Vig", "Haste": "Haste", "Menace": "Menace", "Indestructible": "Indes", "Hexproof": "Hex", "Shroud": "Shroud",
+    "Defender": "Def", "Ward": "Ward", "Protection": "Pro", "Infect": "Inf", "Shadow": "Shadow", "Fear": "Fear", "Intimidate": "Intim", "Skulk": "Skulk"};
+  const kwNow = c => c?.types?.includes("Creature") && !c.faceDown ? [...new Set(c.keywords || [])].filter(k => KW_SHORT[k]) : [];
+  const kwChips = c => kwNow(c).length ? `<small class="cm-kw" title="${e(kwNow(c).join(", "))}"><span aria-hidden="true">${kwNow(c).map(k => KW_SHORT[k]).join(" ")}</span><span class="cm-sr-only"> ${e(kwNow(c).join(", "))}</span></small>` : "";
+  /* What it assigns, where that is not its power (CR 510.1a; B10: a 0/6 that hit for six). */
+  const assignsMark = c => c?.assigns === undefined ? "" : `<i class="cm-assigns"><span aria-hidden="true">⚔${e(c.assigns)}</span><span class="cm-sr-only"> assigns ${e(c.assigns)} combat damage</span></i>`;
+  const ptSaid = c => `${c.power}/${c.toughness}${c.assigns === undefined ? "" : `, assigns ${c.assigns} combat damage`}`;
   function card(c, {where = "mat", action = "board-card", arrange = false, host = null} = {}) {
     const opts = optionsFor(c.cardId), mine = view.decision && !sending, aimed = targetedBy(c);
     const bright = mine && opts.length > 0, chosen = opts.some((o) => picked.includes(o.index));
@@ -1387,13 +1401,14 @@ globalThis.CrankBoard = Object.seal({
     const look = c.name && c.appearance && c.appearance.token ? c.appearance.token : "";
     const marks = [look ? `<span class="cm-bcard-mark is-look" data-look="${e(look)}">≈ ${e(look)}</span>` : "", c.tapped && upright ? `<span class="cm-bcard-mark is-state">Tapped</span>` : "", ...fight.map((f) => `<span class="cm-bcard-mark is-combat">${f.mark}</span>`), c.damage ? `<span class="cm-bcard-mark">${c.damage} damage</span>` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `<span class="cm-bcard-mark">${n} ${e(k)}</span>`),
       ...gauges(c).map((g) => `<span class="cm-bcard-mark is-gauge${g.count >= g.needs ? " is-met" : ""}">${(g.devotion || []).map((x) => C.mana(`{${x}}`)).join("")}<span><b>${g.count}</b> of ${g.needs}</span></span>`),
-      c.sometimesCreature ? `<span class="cm-bcard-mark is-kind">${c.types.includes("Creature") ? "Creature" : "Not a creature"}</span>` : ""].join("");
+      c.sometimesCreature ? `<span class="cm-bcard-mark is-kind">${c.types.includes("Creature") ? "Creature" : "Not a creature"}</span>` : "",
+      (where === "mat" || where === "attached") && kwNow(c).length ? `<span class="cm-bcard-mark is-kw" aria-hidden="true">${kwNow(c).map((k) => KW_SHORT[k]).join(" ")}</span>` : ""].join("");
     /* Its name first, then what is shown on it as a person looking at it would say it: tapped, its power and toughness,
        in combat, damage marked, counters, chosen or picked to read; then what it can do now (the accessibility pass). */
     /* THE COMMANDER TAX (ROB-29; CR 903.8): on a commander in the command zone, the generic it costs more for each time it
        was cast from there (the room's `commanderTax`), at its top-right as Rob asked, and said with its name. */
     const tax = Number.isFinite(c.commanderTax) ? c.commanderTax : null;
-    const state = [tax !== null ? `commander tax ${tax}` : "", c.tapped ? "tapped" : "", creature ? `${c.power}/${c.toughness}` : "", ...fight.map((f) => f.said), c.damage ? `${c.damage} damage` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `${n} ${k} counter${n === 1 ? "" : "s"}`),
+    const state = [tax !== null ? `commander tax ${tax}` : "", c.tapped ? "tapped" : "", creature ? ptSaid(c) : "", ...(where === "mat" || where === "attached" ? kwNow(c) : []), ...fight.map((f) => f.said), c.damage ? `${c.damage} damage` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `${n} ${k} counter${n === 1 ? "" : "s"}`),
       ...gauges(c).map(gaugeWords), c.sometimesCreature ? (c.types.includes("Creature") ? "a creature now" : "not a creature now") : "",
       host ? `attached to ${controlName(host)}` : "", worn.length ? `attached: ${worn.map(controlName).join(", ")}` : "",
       chosen ? "chosen" : "", selected === c.cardId && where !== "pick" ? "selected" : "", aimed.length ? `targeted by ${aimed.join(" and ")}` : ""].filter(Boolean);
@@ -1412,7 +1427,7 @@ globalThis.CrankBoard = Object.seal({
        rules text, and the page cannot move it. What it said is kept: "targeted by" is in the label above, and how to reorder is
        the card's aria-description. The hover pops the card up large, away from the pointer. */
     const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; Shift + Alt + arrow keys work with a keyboard"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
-      ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
+      ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}${c.assigns === undefined ? "" : ` <i class="cm-assigns" aria-hidden="true">⚔${c.assigns}</i>`}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
       ${c.name ? `<img src="${e(pictureOf(c.name, c))}"${c.appearance ? ` data-look-fallback="${e(pictureOf(c.name))}"` : ""} alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">` : ""}${controlled ? `<span class="cm-control-label">Owner: ${e(nameOf(c.owner))}</span>` : ""}${marks ? `<span class="cm-bcard-marks">${marks}</span>` : ""}</button>`;
     return cardUndo(c,html,where);
   }
@@ -2675,6 +2690,15 @@ globalThis.CrankBoard = Object.seal({
      ... Once I've clicked the card, it's assigned"): one press on a tile assigns it, a second takes it off; there is no
      per-attacker Confirm or Don't block, and nothing moves on by itself (several creatures may block one attacker). A tile
      already blocking another attacker says which, and a press moves it here when a creature may block only one. */
+  /* WHAT THIS BLOCK WOULD DO, on each creature that could make it (B10: no "would die" warning on the block panel at all).
+     From the room's own `hints` on the option (game/room/combat-hints.mjs); nothing where it cannot know. */
+  function blockOutlook(o) {
+    const h=o.hints;
+    if(!h || h.unknown)return "";
+    const [glyph,cls,said]=h.kills&&h.dies ? ["⇄","is-trade","Both die"] : h.dies ? ["☠","is-die","Your creature dies"] : h.kills ? ["✓","is-safe","Kills the attacker and survives"] : ["⛨","is-safe","Neither dies"];
+    const over=h.through>0 ? `${h.through} tramples over` : "";
+    return `<span class="cm-block-outlook"><span class="cm-risk ${cls}" data-outlook="${cls.slice(3)}" title="${said} (${OUTLOOK_LIMIT})"><span aria-hidden="true">${glyph}</span><span class="cm-sr-only"> ${said};</span></span>${over?`<span class="cm-risk is-weak" data-outlook="trample" title="${over}"><span aria-hidden="true">⤳${h.through}</span><span class="cm-sr-only"> ${over};</span></span>`:""}</span>`;
+  }
   function blockDraft() {
     const d=view.decision,attacks=ownBlockAttacks(),a=attacks.find(a=>a.attacker===blockAttacker) || attacks[0];
     if(!a)return '<p>No attacks at your seat.</p>';
@@ -2684,7 +2708,7 @@ globalThis.CrankBoard = Object.seal({
     const facts=[c?.power!=null?`${c.power}/${c.toughness}`:'',a.planeswalker!==undefined?`Attacking ${combatName(combatCard(a.planeswalker))}`:'Attacking you',...(c?.keywords || [])].filter(Boolean).join(' · ');
     const elsewhere=o=>picked.map(i=>d.options.find(x=>x.index===i)).find(x=>x && x.cardId===o.cardId && x.attackerId!==a.attacker);
     return `<div class="cm-block-draft" data-wf="W08" data-active-attacker="${a.attacker}"><h2>Block ${e(combatName(c))}</h2><div class="cm-block-attacker"><p>${e(facts)}</p></div>
-      <div class="cm-block-tiles" data-block-key="${e(`${blockEpoch}:attacker:${a.attacker}`)}" role="group" aria-label="${e(`Your creatures that can block ${combatName(c)}`)}">${options.map(o=>{const b=combatCard(o.cardId),other=elsewhere(o);return `<button type="button" class="cm-block-tile" data-action="board-block-pair" data-index="${o.index}" data-block-object="${o.cardId}" data-combat-light="${o.cardId}" data-peek-card="${o.cardId}" aria-pressed="${picked.includes(o.index)}"${other?` aria-description="${e(`Now blocking ${combatName(combatCard(other.attackerId))}`)}"`:''}${sending?' disabled':''}>${combatThumb(o.cardId,'Candidate')}<span>${e(combatName(b))}</span><b>${b?.power!=null?`${e(b.power)}/${e(b.toughness)}`:''}</b>${other?`<small class="cm-block-elsewhere">⛨ ${e(combatName(combatCard(other.attackerId)))}${twinMark(other.attackerId)?' '+e(twinMark(other.attackerId)):''}</small>`:''}</button>`;}).join('') || '<p>No creature of yours can block it.</p>'}</div>
+      <div class="cm-block-tiles" data-block-key="${e(`${blockEpoch}:attacker:${a.attacker}`)}" role="group" aria-label="${e(`Your creatures that can block ${combatName(c)}`)}">${options.map(o=>{const b=combatCard(o.cardId),other=elsewhere(o);return `<button type="button" class="cm-block-tile" data-action="board-block-pair" data-index="${o.index}" data-block-object="${o.cardId}" data-combat-light="${o.cardId}" data-peek-card="${o.cardId}" aria-pressed="${picked.includes(o.index)}"${other?` aria-description="${e(`Now blocking ${combatName(combatCard(other.attackerId))}`)}"`:''}${sending?' disabled':''}>${combatThumb(o.cardId,'Candidate')}<span>${e(combatName(b))}</span><b>${b?.power!=null?`${e(b.power)}/${e(b.toughness)}${assignsMark(b)}`:''}</b>${kwChips(b)}${blockOutlook(o)}${other?`<small class="cm-block-elsewhere">⛨ ${e(combatName(combatCard(other.attackerId)))}${twinMark(other.attackerId)?' '+e(twinMark(other.attackerId)):''}</small>`:''}</button>`;}).join('') || '<p>No creature of yours can block it.</p>'}</div>
       ${restrictions.length?`<p class="cm-block-restrictions">${restrictions.map(e).join(' · ')}</p>`:''}<div class="cm-block-status" role="status">${issues.map(r=>`<p>${e(r)}</p>`).join('')}${globalReasons.length?`<div class="cm-block-global"><strong>Draft check</strong>${globalReasons.map(r=>`<p>${e(r)}</p>`).join('')}</div>`:''}</div>
       ${result && !result.open ? b('Check again','board-block-retry',{},false,{cls:'compact',disabled:sending}) : ''}</div>`;
   }
@@ -2798,8 +2822,12 @@ globalThis.CrankBoard = Object.seal({
   function attackOutlook(o) {
     if (o?.defenderId === undefined || !String(view.decision?.id || "").startsWith("declare-attackers:")) return null;
     let could;
-    if (o.hints) could = (o.hints.couldBlock || []).map((h) => ({c: findCard(h.cardId) || {cardId: h.cardId}, kills: !!h.kills, dies: !!h.dies}));
-    else {
+    if (o.hints) {
+      /* What the room cannot know (an attack trigger that changes its size, two blockers for menace) it marks `unknown`,
+         and the board says nothing rather than something that may be false (B10). */
+      if ((o.hints.couldBlock || []).some((h) => h.unknown)) return null;
+      could = (o.hints.couldBlock || []).map((h) => ({c: findCard(h.cardId) || {cardId: h.cardId}, kills: !!h.kills, dies: !!h.dies}));
+    } else {
       const a = findCard(o.cardId);
       if (!a || a.power == null || a.toughness == null) return null;
       const left = (c) => c.toughness - (c.damage || 0);
@@ -2809,14 +2837,14 @@ globalThis.CrankBoard = Object.seal({
           dies: a.power > 0 && !kw(c, "indestructible") && (kw(a, "deathtouch") || a.power >= left(c))}));
     }
     const killers = could.filter((x) => x.kills);
-    return {mark: !could.length ? "clear" : killers.some((x) => !x.dies) ? "dies" : killers.length ? "trade" : "safe",
+    return {cardId: o.cardId, mark: !could.length ? "clear" : killers.some((x) => !x.dies) ? "dies" : killers.length ? "trade" : "safe",
       die: killers.map((x) => x.c), weak: could.length > 0 && !could.some((x) => x.dies)};
   }
   /* The mark's words for a reader and on hover, with the limit said every time: a hint about the table, not a rule. */
-  const OUTLOOK_WORDS = {clear: ["✓", "is-safe", "Safe: nothing untapped can block it"], safe: ["✓", "is-safe", "Safe: no blocker can kill it"],
+  const OUTLOOK_WORDS = {clear: ["✓", "is-safe", "Safe: nothing untapped can block it"], safe: ["✓", "is-safe", "Safe: no single blocker can kill it"],
     trade: ["⇄", "is-trade", "Could trade with"], dies: ["☠", "is-die", "Could die"]};
-  const OUTLOOK_LIMIT = "as the table stands; a trick or first strike can change it";
-  const outlookWords = (out) => OUTLOOK_WORDS[out.mark][2] + (out.die.length ? `: ${out.die.map((c) => `${combatName(c)}${c.power != null ? ` ${c.power}/${c.toughness}` : ""}`).join(", ")}` : "");
+  const OUTLOOK_LIMIT = "as the table stands; a trick, a trigger or a second blocker can change it";
+  const outlookWords = (out) => (out.of !== undefined ? `${attackName(out.of)}: ` : "") + OUTLOOK_WORDS[out.mark][2] + (out.die.length ? `: ${out.die.map((c) => `${combatName(c)}${c.power != null ? ` ${c.power}/${c.toughness}` : ""}`).join(", ")}` : "");
   /* The same words where a button's own name has to carry them (a name given by aria-label hides what is inside it). */
   const outlookSaid = (out) => (out ? `${outlookWords(out)}${out.weak ? "; kills no blocker alone" : ""}` : "");
   const outlookMark = (out, {weak = true} = {}) => {

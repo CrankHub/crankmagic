@@ -2084,6 +2084,15 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-risk.is-trade{color:var(--color-money)}
 #matrix-v2 .cm-board .cm-risk.is-die{color:var(--color-required)}
 #matrix-v2 .cm-board .cm-risk.is-none{color:var(--color-faint)}
+/* KEYWORDS NOW, WHAT IT ASSIGNS, AND A BLOCK'S OUTCOME (B10, B11): shorthand beside the power and toughness, the words for a
+   screen reader. The tile's chip wraps, as the kind's does, so no keyword is cut off. */
+#matrix-v2 .cm-board .cm-kw{display:block;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.15;overflow-wrap:break-word;min-width:0}
+#matrix-v2 .cm-board .cm-assigns{font-style:normal;font-weight:800;margin-left:4px;white-space:nowrap}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-kw{white-space:normal;width:fit-content;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.1}
+#matrix-v2 .cm-board .cm-block-outlook{display:inline-flex;gap:6px;font-size:calc(17px*var(--hud-scale,1))}
+#matrix-v2 .cm-board .cm-block-outlook .cm-risk{margin:0}
+#matrix-v2 .cm-board .cm-block-tile[aria-pressed=true] .cm-risk{color:inherit}
+#matrix-v2 .cm-board .cm-attack-send .cm-kw{flex:0 1 auto}
 #matrix-v2 .cm-board .cm-attack-group+.cm-attack-group{margin-top:6px}
 #matrix-v2 .cm-board .cm-attack-group{border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised)}
 #matrix-v2 .cm-board .cm-attack-group.is-current{border-color:var(--color-aether)}
