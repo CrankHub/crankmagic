@@ -1,6 +1,6 @@
 /* THE OWNER'S ADMIN PANES in the browser (ROB-338; crankmagic-admin-ai.js, crankmagic-admin.js).
  *
- *   hidden     a General or Insider account, and an administrator who is not the owner, see neither pane (no nav link, no menu
+ *   hidden     a General or Insider account, and an administrator who is not the owner, see no Admin tab and neither pane (no row, no menu
  *              entry) and a deep link to one fetches nothing from the owner's routes
  *   AI model   the owner sees what is in force and the API's list (only the models CrankMagic allows can be chosen; the others
  *              say why not), chooses one (a PUT with the app's header), sees it in force, and Undo puts the old one back
@@ -40,7 +40,7 @@ async function session({admin,group}){
   await page.route('**/api/library',r=>r.fulfill({json:{head:null}}));
   await page.route('**/api/social/me',r=>r.fulfill({json:{name:'Someone',email:'someone@example.test',canInvite:false}}));
   await page.route('**/api/admin/ai-model**',worker.handle);
-  await page.route('**/api/admin',r=>{other.push(r.request().url());return r.fulfill({json:{readOnly:true,features:[],invitationsEnabled:false}});});
+  await page.route(/\/api\/admin(?!\/ai-model)/,r=>{other.push(r.request().url());return r.fulfill({json:{readOnly:true,features:[],invitationsEnabled:false}});});
   await page.route('**/api/tables**',r=>{
     const req=r.request(),p=new URL(req.url()).pathname;tables.push({method:req.method(),path:p,body:req.postData()});
     if(req.method()==='POST'&&p==='/api/tables')return r.fulfill({status:201,json:{table:{tableId:'obstable0001',phase:'selecting',youAreHost:true,observe:true,seats:[0,1,2].map(seatId=>({seatId,kind:'ai',name:`AI ${seatId+1}`,occupied:true}))}}});
@@ -55,10 +55,10 @@ try{
   for(const [name,admin,group] of [['a General account',false,'general'],['an Insider',false,'insider'],['an administrator who is not the owner',true,'insider']]){
     const x=await session({admin,group}),{page}=x;
     await page.goto(base+'/index.html#admin?section=ai-model');
-    if(admin)await page.getByRole('heading',{name:'Overview'}).waitFor();else await page.getByRole('heading',{name:'Administrator access required'}).waitFor();
-    eq(await page.getByRole('link',{name:'AI model'}).count()+await page.getByRole('link',{name:'AI-only game'}).count(),0,`${name}: no AI model or AI-only game link`);
+    await page.locator('#cm-notice').filter({hasText:'This account cannot open Admin.'}).waitFor();
+    eq(await page.locator('#cm-dialog [data-tab=admin],#cm-set-admin-ai-model,#cm-set-admin-ai-game,[data-admin-link]').count(),0,`${name}: no Admin tab, and no AI model or AI-only game row`);
     ok(await page.locator('[data-admin-ai-model],[data-admin-ai-game]').count()===0,`${name}: no pane in the page`);
-    eq(ownerCalls(x),0,`${name}: a deep link to the pane fetched nothing from the owner's routes`);
+    eq([ownerCalls(x),x.other.length],[0,0],`${name}: a deep link to the pane fetched nothing from the owner's routes`);
     await page.goto(base+'/index.html#admin?section=ai-game');
     await page.waitForTimeout(300);
     eq([ownerCalls(x),await page.locator('[data-admin-ai-game]').count()],[0,0],`${name}: nor does the AI-only game's deep link show it`);
@@ -67,12 +67,15 @@ try{
 
   /* THE OWNER's AI MODEL pane. */
   const x=await session({admin:true,group:'owner'}),page=x.page;
-  await page.goto(base+'/index.html#admin');
-  await page.locator('.cm-admin-nav').getByRole('link',{name:'AI model',exact:true}).waitFor();
-  ok(await page.locator('.cm-admin-nav').getByRole('link',{name:'AI-only game',exact:true}).count()===1,'the owner has both panes in the Admin navigation');
-  eq(ownerCalls(x),0,'and the owner\'s routes are asked nothing until a pane is opened');
-  await page.locator('.cm-admin-nav').getByRole('link',{name:'AI model',exact:true}).click();
-  await page.getByRole('heading',{name:'AI model',exact:true}).waitFor();
+  await page.goto(base+'/index.html#decks');
+  await page.locator('[data-admin-link]').waitFor({state:'attached'});
+  eq([ownerCalls(x),x.other.length],[0,0],'the owner\'s routes are asked nothing until the tab is opened');
+  await page.evaluate(()=>{location.hash='#admin';});
+  await page.locator('#cm-set-admin-ai-model').filter({hasText:'Claude Haiku 5.5'}).waitFor();
+  ok(await page.locator('#cm-set-admin-ai-game').count()===1,'the owner has both panes in the Admin tab, and the AI model\'s row names the model in use');
+  await page.locator('#cm-set-admin-ai-model').click();
+  const pane=name=>page.locator('#cm-set-pane-title').filter({hasText:name}).waitFor();
+  await pane('AI model');await page.locator('[data-admin-ai-model]').waitFor();
   const text=()=>page.locator('[data-admin-ai-model]').innerText();
   ok(await text().then(t=>t.includes('In use: Claude Haiku 5.5 (claude-haiku-5-5)')&&t.includes('the built-in default')),'the model in force, and where it came from');
   const rowOf=async name=>page.locator('[data-admin-ai-model] tbody tr').filter({hasText:name});
@@ -98,9 +101,16 @@ try{
   await page.waitForFunction(()=>document.querySelector('[data-admin-ai-model]')?.innerText.includes('In use: Claude Haiku 5.5'));
   ok(x.worker.state.calls.some(c=>c.method==='POST'&&c.path==='/api/admin/ai-model/undo'),'Undo is one POST, and the old model is in force again');
 
+  /* Settings closed while the change is on its way: the answer is said, and no window comes back. */
+  await (await rowOf('Claude Sonnet 5.5')).getByRole('button',{name:'Use this model'}).evaluate(el=>{el.click();document.querySelector('#cm-dialog [data-action=settings-cancel]').click();});
+  await page.locator('#cm-notice').filter({hasText:'The AI model is now claude-sonnet-5-5'}).waitFor();await page.waitForTimeout(300);
+  eq(await page.locator('#cm-dialog[open]').count(),0,'a change answered after Settings was closed opens nothing');
+  await page.evaluate(()=>{location.hash='#admin?section=ai-model';});await pane('AI model');
+
   /* THE AI-ONLY GAME pane. */
-  await page.locator('.cm-admin-nav').getByRole('link',{name:'AI-only game',exact:true}).click();
-  await page.getByRole('heading',{name:'AI-only game',exact:true}).waitFor();
+  await page.locator('#cm-dialog [data-tab-panel=admin] .cm-set-crumb button').first().click();
+  await page.locator('#cm-set-admin-ai-game').click();
+  await pane('AI-only game');await page.locator('[data-admin-ai-game]').waitFor();
   ok(await page.locator('[data-admin-ai-game]').innerText().then(t=>t.includes('you decide nothing')&&t.includes('spends nothing')),'it says you observe, decide nothing, and that nothing is spent');
   eq(await page.locator('#cm-admin-ai-seats option').allInnerTexts(),['2','3','4'],'two to four AI seats');
   eq(await page.locator('#cm-admin-ai-seats').inputValue(),'2','two by default: the narrowest table');
@@ -118,11 +128,11 @@ try{
   /* THE PHONE. */
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+'/index.html#admin?section=ai-model');
-  await page.getByRole('heading',{name:'AI model',exact:true}).waitFor();
-  ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the AI model pane fits a phone without page-level horizontal scrolling');
+  await pane('AI model');await page.locator('[data-admin-ai-model]').waitFor();
+  ok(await page.evaluate(()=>{const p=document.querySelector('#cm-dialog .cm-tabbed-panels');return document.documentElement.scrollWidth<=innerWidth&&p.scrollWidth<=p.clientWidth;}),'the AI model pane fits a phone without page-level horizontal scrolling');
   await page.goto(base+'/index.html#admin?section=ai-game');
-  await page.getByRole('heading',{name:'AI-only game',exact:true}).waitFor();
-  ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'and so does the AI-only game pane');
+  await pane('AI-only game');await page.locator('[data-admin-ai-game]').waitFor();
+  ok(await page.evaluate(()=>{const p=document.querySelector('#cm-dialog .cm-tabbed-panels');return document.documentElement.scrollWidth<=innerWidth&&p.scrollWidth<=p.clientWidth;}),'and so does the AI-only game pane');
   await x.context.close();
 }finally{await close();}
 console.log(`admin-ai-ui: ${checks} checks passed — the owner's AI model and AI-only game panes appear for the owner alone, change and undo the model through the Worker's routes, and make an AI-only table.`);
