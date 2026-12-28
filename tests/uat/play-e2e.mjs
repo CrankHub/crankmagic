@@ -319,7 +319,9 @@ try {
         return text;
       };
       eq(await restore(page, BASE), review, `the host restores the library in Settings, and its review reads "${review}"`);
-      await page.locator('[data-action=account-sync]').first().click();
+      /* Sync now is in Settings › Account; the restore closed Settings behind it (ROB-724). */
+      await page.goto(`${BASE}/index.html#settings?tab=account`);
+      await page.locator('.cm-set-dialog [data-action=account-sync]').click({timeout: 30000});
       await until('the host library to reach the cloud', async () => (await api('GET', '/api/me')).json?.head, 30000, API_EVERY);
       const sharedDeck = await page.evaluate(async () => {
         const r = await fetch('/api/social/settings', {method:'PUT',headers:{'content-type':'application/json','x-crankmagic':'sync'},
