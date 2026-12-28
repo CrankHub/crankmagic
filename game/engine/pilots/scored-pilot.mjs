@@ -46,7 +46,7 @@ import {bonus as chainBonus, linksIn, keepEdge} from "./chains.mjs";
 import {atLeast} from "./odds.mjs";
 import {WATCHES_STRONG, dialsOf, isWalker, walkerRead, watched, pressing, engineRead, leaderOf, openRead, boardsRead} from "./pressure.mjs";
 import {readOffer, meantForThem, windowFor, doesSomething, savedBy, takesIt, attacksOn, comingAt, inOwnMain, endBeforeMine, reachOf, takenOver} from "./windows.mjs";
-import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, GRUDGE_RULES, PLAYED, POLICES, playedDials, EASY_RULES, EASIER, PLAYTEST_RULES} from "./ladder.mjs";
+import {LADDER, CHEAP, PERSONA_RULES, WALKER_RULES, GRUDGE_RULES, PLAYED, POLICES, playedDials, EASY_RULES, EASIER, PLAYTEST_RULES, KEPT_RULES} from "./ladder.mjs";
 import {counterChances} from "./counters.mjs";
 import {noticed} from "./behavior.mjs";
 import {dealt, staysHome, pumped} from "./combat-read.mjs";
@@ -584,7 +584,14 @@ export function scoredPilot({seat, cards = () => null, deck = [], setting = "nor
           /* The one other reason to hurry: it kills somebody. */
           if (!(r.face && removalWorth(view, a, r, prey ??= preyOf(view)) >= W.lethal)) return false;
         }
-        return removalWorth(view, a, r, prey ??= preyOf(view)) > 0;
+        const net = removalWorth(view, a, r, prey ??= preyOf(view));
+        /* THE ANSWER IS KEPT FROM ANYTHING SMALLER, as its mana is (ladder.mjs, KEPT_RULES): a blocker in the way is shot in its own main
+           phase only when this card has nothing better to take. What goes at a player's face is weighed as it was. */
+        if (rules >= KEPT_RULES && L.waits && main && r.instant && !r.face && offered.some((o) => {
+          const other = o !== a && o.objectId === a.objectId ? readOffer(o, known) : null;
+          return other?.cls === "removal" && removalWorth(view, o, other, prey) > net;
+        })) return false;
+        return net > 0;
       }
       if (!windowFor(view, seat, a, known, tools).ok) return false;
       if (r.over !== undefined) return overNet(view, a, r) > 0;
