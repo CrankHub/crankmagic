@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 816 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 817 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1233,7 +1233,8 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `table-camera-layout` — `tests/table-camera-layout.mjs`
 - `settings-r3` — `tests/settings-r3.mjs`
 - `settings-window` — `tests/settings-window.mjs` (ROB-724: the one Settings window; one home per setting, one save rule, panes with a way back, `#settings`, the phone)
-- `settings-play-defaults` — `tests/settings-play-defaults.mjs` (ROB-699: Restore default settings resets every Play setting, never decks or data)
+- `settings-play-defaults` — `tests/settings-play-defaults.mjs` (ROB-699: Restore Play defaults resets every Play setting, never decks or data; and every row of Gameplay, Video and Audio is one it resets)
+- `settings-play-rows` — `tests/settings-play-rows.mjs` (ROB-724: Settings opened from the app and from a game's ⚙ draws the same Gameplay, Video and Audio rows, read from the screen; a setting saved in one is shown in the other)
 - `reset-all` — `tests/reset-all.mjs`
 - `decks-hub` — `tests/decks-hub.mjs`
 - `deck-page-r3` — `tests/deck-page-r3.mjs`
@@ -1333,7 +1334,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-offer-context` — `tests/board-offer-context.mjs` (actual offer identity, revision, card and duplicate-send guards)
 - `board-r4-input` — `tests/board-r4-input.mjs` (native double click and touch card menus, sibling Undo overlay, stale action refusal)
 - `board-land-identity` — `tests/board-land-identity.mjs` (public land identity, original IDs, tap/printing equivalence)
-- `board-background-switch` — `tests/board-background-switch.mjs` (ROB-698: a room kept before the landscape was the default goes to the landscape once per browser; another landscape picked afterward and a kept landscape stay; a room still kept on a browser already marked is drawn as Meadow, since the rooms went (ROB-705); Restore default settings leaves the mark)
+- `board-background-switch` — `tests/board-background-switch.mjs` (ROB-698: a room kept before the landscape was the default goes to the landscape once per browser; another landscape picked afterward and a kept landscape stay; a room still kept on a browser already marked is drawn as Meadow, since the rooms went (ROB-705); Restore Play defaults leaves the mark)
 - `board-landscape` — `tests/board-landscape.mjs` (3D on a landscape, ROB-681, ROB-682 and ROB-705: the catalog is the three landscapes and a filmed room kept from before is drawn as Meadow; with nothing kept 3D opens on Meadow and another landscape that is kept is the one drawn; the land is drawn, where the page says it is; it moves only while motion is allowed, the page shows and its switch in Settings is on, and is built once per rest; your side starts at its longest, keeps a length you set, and its corner handles, the fit and every word's backing hold at three window sizes; without a graphics card the landscape is its still, a picture laid on the boards' plane within a pixel of where the page puts it at rest and after a zoom, a pan and a tilt, with the engine drawing nothing)
 - `board-land-themes` — `tests/board-land-themes.mjs` (more landscapes beside Meadow, ROB-701: Goblin Stronghold and Island are landscapes after Meadow with ids and names of their own, not the removed rooms'; each has its own still and haze; in the browser each is picked in Table › Background, drawn as that land with no table, within budget, every land shader compiled, kept and redrawn on reload; as a still the page shows that land's picture; Meadow chosen again is plant for plant the same; needs `GEOMETRY_REQUIRED=1` where a graphics context is required)
 - `board-holo` — `tests/board-holo.mjs` (the hologram standees, ROB-369: in 3D the creatures in combat stand up as their own card art and travel with the attack, the blocker meets it, smoke at damage, the dead dissolve and the rest sink home; the camera eases into the fight and back, and stays where the player moves it; a face-down card stands as the back; none in Focus; Settings' Holograms switch and Effects; Reduce motion keeps them still on their cards with no smoke and no camera move; needs `GEOMETRY_REQUIRED=1` where a graphics context is required)
@@ -1351,8 +1352,8 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-r4-caption-fit` — `tests/board-r4-caption-fit.mjs` (actual game-state text and card reach at 100/200%, every view and desktop/phone)
 - `board-r4-folded-slot` — `tests/board-r4-folded-slot.mjs` (actual target binding and way-back hit targets after drawer/module fold, 100/200% desktop/phone)
 - `board-seat-lifecycle` — `tests/board-seat-lifecycle.mjs` (authoritative lifecycle labels in the shared seat header, including a returned seat)
-- `board-settings-window` — `tests/board-settings-window.mjs` (Camera ▾ closed by a press outside it; Settings a window sized to the browser, ✕ at its top right, Cancel and Save at its bottom right, Save keeps and Cancel puts back; its sections — General, Video, Audio, Gameplay — down the left, each fitting without scrolling and using the window's full width)
-- `board-table-menu-settings` — `tests/board-table-menu-settings.mjs` (ROB-220, Luke's playtest of 2026-10-28: Play settings and Background are in the Table menu, with no Table design since the rooms went (ROB-705), Camera holds none of them, and Play settings still reaches the drawer modules)
+- `board-settings-window` — `tests/board-settings-window.mjs` (Camera ▾ closed by a press outside it; ⚙ in a game's header opens the one Settings window, sized to the browser at 1440, 1024 and a phone: what is tried is seen at once, Save keeps it, Cancel, ✕ and Escape put it back; Try, Restore Play defaults and the drawer modules)
+- `board-table-menu-settings` — `tests/board-table-menu-settings.mjs` (ROB-724, ROB-220: no setting in the Table or Camera menus but Camera's own; ⚙ reaches Background, seen at once and kept by Save, and the drawer modules)
 - `board-card-no-native-tooltip` — `tests/board-card-no-native-tooltip.mjs` (ROB-202, Luke's playtest of 2026-10-28: no card on the mat carries a native title tooltip (drawn at the pointer, over the card's text); how to reorder and the land stack's counts are an aria-description, and the hover still pops the card up)
 - `board-modal-face` — `tests/board-modal-face.mjs` (ROB-207, Luke's playtest of 2026-10-28: a double-faced land played as its back face is drawn from the back in Focus and 3D; played as its front, or not double-faced, nothing changes)
 - `board-elked-why` — `tests/board-elked-why.mjs` (ROB-330, ROB-331: a permanent that lost its abilities says why it offers nothing, in its label and its menu, in Focus and 3D)

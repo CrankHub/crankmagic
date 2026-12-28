@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 # Run with: GEOMETRY_REQUIRED=1 python -u game/tools/batch/breaks.py tools/play-defaults-breaks.py
-# Restore default settings (ROB-699): every Play setting back to its default, decks and data untouched, an open board at once.
+# Restore Play defaults (ROB-699): every Play setting back to its default, decks and data untouched, an open board at once.
 SUITES = ['tests/settings-play-defaults.mjs']
 CARD, BOARD = 'crankmagic-settings-play.js', 'crankmagic-board.js'
 BREAKS = [
     ('the button is not drawn', CARD,
-     "${b('Restore default settings','restore-play-defaults')}", ''),
+     '<button type="button" class="cm-set-link" data-action="restore-play-defaults">Restore Play defaults</button>', ''),
     ('it acts without asking', CARD,
      "actions['restore-play-defaults']=()=>C.form(",
      "actions['restore-play-defaults']=()=>{C.restorePlayDefaults();C.go('settings');};const unasked=()=>C.form("),

@@ -15,7 +15,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, closeSettings, placeModules, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-mana-pool", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -61,15 +61,10 @@ try {
   await page.waitForTimeout(300);
 
   /* ---- 1. the module ---- */
-  await page.locator("#cm-board [data-action=board-table-menu]").first().click();
-  await page.locator("#cm-board [data-action=board-tools]").first().click();
-  await page.locator("#cm-dialog[open] #cm-board-tools").waitFor({timeout: 5000});
-  await page.locator("#cm-board-tools [data-action=board-modules-settings]").click();
-  await page.locator("#cm-drawer-settings").waitFor();
-  ok(await page.locator('#cm-drawer-settings input[name=module-mana]').count() === 3, "Set Side Drawer Modules offers Mana Pool, left, right or none");
-  await page.locator("input[name=module-mana][value=right]").check();
-  await page.locator("[data-action=board-modules-save]").click();
-  await page.locator("#cm-drawer-settings").waitFor({state: "hidden"});
+  await boardSettings(page, "gameplay", "modules");
+  eq(await page.getByRole("group", {name: "Mana Pool", exact: true}).getByRole("button").allTextContents(), ["Left", "Right", "Hidden"], "Side drawer modules offers Mana Pool, left, right or hidden");
+  await closeSettings(page);
+  await placeModules(page, {mana: "right"});
   const side = page.locator(".cm-drawer-tab[data-action=board-stage-side]");
   if (await side.getAttribute("aria-expanded") !== "true") await side.click();
   const pool = page.locator('.cm-stage-module[data-module=mana] .cm-mana-pool');

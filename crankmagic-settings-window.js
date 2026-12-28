@@ -5,8 +5,8 @@
  * tests/settings-window.mjs can walk the registry and fail on a second one. The design, approved, is
  * docs/design/2026-12-27-unified-settings/.
  *
- * A TAB is {id, icon, label, order, show?, ready?, refused?, locked?, groups()}; ready() is waited for when an address asks for the tab, and
- * refused() is told when it is not this person's; a a group is {title, rows, note?, lead?}; a ROW is one of
+ * A TAB is {id, icon, label, order, show?, ready?, refused?, locked?, foot?, groups()}; foot() is what its tab adds at the foot's left; ready() is waited for when an address asks for the tab, and
+ * refused() is told when it is not this person's; a group is {title, rows, note?, lead?, columns?} (columns: the rows are choices from one set, drawn as a table under those headings); a ROW is one of
  *   switch | slider | seg | cards | select | field   a setting: get() reads what is kept, preview(v) shows a choice before it
  *                                             is kept, check(v) refuses or cleans it, and one of write(values, v, prefs)
  *                                             (the account's preferences, saved together) or keep(v) (this device) keeps it
@@ -60,9 +60,9 @@ const said=(r,v)=>r.say?r.say(v):v+'%';
 const helped=r=>r.help?` aria-describedby="cm-set-${r.id}-help"`:'';
 const CONTROL={
   switch:(r,v)=>`<button type="button" role="switch" class="cm-set-switch" id="cm-set-${r.id}" data-set="${r.id}" aria-checked="${!!v}"${helped(r)}><i></i></button>`,
-  slider:(r,v)=>`<span class="cm-set-slider"><input type="range" id="cm-set-${r.id}" data-set="${r.id}" min="${r.min()}" max="${r.max()}" step="${r.step||1}" value="${v}" aria-valuetext="${e(said(r,v))}"${helped(r)}><output>${e(said(r,v))}</output></span>`,
-  seg:(r,v)=>`<span class="cm-set-seg" role="group" aria-labelledby="cm-set-${r.id}-name">${r.options.map(([k,t])=>`<button type="button" id="cm-set-${r.id}-${k}" data-set="${r.id}" data-value="${e(k)}" aria-pressed="${k===v}">${e(t)}</button>`).join('')}</span>`,
-  select:(r,v)=>`<select class="cm-set-select" id="cm-set-${r.id}" data-set="${r.id}"${helped(r)}>${r.options().map(([k,t])=>`<option value="${e(k)}"${k===v?' selected':''}>${e(t)}</option>`).join('')}</select>`,
+  slider:(r,v)=>`<span class="cm-set-slider"><input type="range" id="cm-set-${r.id}" data-set="${r.id}" min="${r.min()}" max="${r.max()}" step="${r.step||1}" value="${v}" aria-valuetext="${e(said(r,v))}"${helped(r)}><output>${e(said(r,v))}</output></span>${r.extra?.()||''}`,
+  seg:(r,v)=>`<span class="cm-set-seg" role="group" aria-labelledby="cm-set-${r.id}-name">${r.options.map(([k,t])=>`<button type="button" id="cm-set-${r.id}-${k}" data-set="${r.id}" data-value="${e(k)}" aria-pressed="${k===v}"><span>${e(t)}</span></button>`).join('')}</span>`,
+  select:(r,v)=>`<select class="cm-set-select" id="cm-set-${r.id}" data-set="${r.id}"${helped(r)}>${r.options().map(([k,t,off])=>`<option value="${e(k)}"${k===v?' selected':''}${off?' disabled':''}>${e(t)}</option>`).join('')}</select>`,
   field:(r,v)=>`<input class="cm-set-field" id="cm-set-${r.id}" data-set="${r.id}" value="${e(v)}" ${r.attrs||''}${helped(r)}>`,
   buttons:r=>r.html,value:r=>`<span class="cm-set-value"${r.valueId?` id="${r.valueId}"`:''}>${e(r.value)}</span>`};
 function rowHTML(r){
@@ -72,7 +72,7 @@ function rowHTML(r){
   if(r.kind==='cards')return `<div class="cm-set-cards" role="group" aria-label="${e(r.title)}" data-row="${r.id}">${r.draw(v)}</div>`;
   return `<div class="cm-set-row is-${r.kind}${r.danger?' is-danger':''}" data-row="${r.id}">${rowText(r)}<div class="cm-set-ctl">${CONTROL[r.kind](r,v)}</div></div>`;
 }
-const group=g=>`<section class="cm-set-group"${g.title?` aria-label="${e(g.title)}"`:''}>${g.lead?`<p class="cm-set-lead"><span aria-hidden="true">🔒</span>${e(g.lead)}</p>`:''}${g.title?`<h3>${e(g.title)}</h3>`:''}<div class="cm-set-card"${g.id?` id="${g.id}"`:''}>${g.rows.filter(Boolean).map(rowHTML).join('')}</div>${g.note?`<p class="cm-set-note">${e(g.note)}</p>`:''}</section>`;
+const group=g=>`<section class="cm-set-group"${g.title?` aria-label="${e(g.title)}"`:''}>${g.lead?`<p class="cm-set-lead"><span aria-hidden="true">🔒</span>${e(g.lead)}</p>`:''}${g.title?`<h3>${e(g.title)}</h3>`:''}<div class="cm-set-card${g.columns?' is-columns':''}"${g.id?` id="${g.id}"`:''}>${g.columns?`<div class="cm-set-heads" aria-hidden="true">${g.columns.map(x=>`<span>${e(x)}</span>`).join('')}</div>`:''}${g.rows.filter(Boolean).map(rowHTML).join('')}</div>${g.note?`<p class="cm-set-note">${e(g.note)}</p>`:''}</section>`;
 /* For a module that fills a card of its own when an answer comes (crankmagic-account.js, crankmagic-sharing.js). */
 C.settingsRow=rowHTML;
 
@@ -82,7 +82,7 @@ function changed(){if(!win)return [];const all=settings(),out=[];for(const id of
 function drawFoot(){
   if(!win)return;const rows=changed(),n=rows.length,foot=win.dialog.querySelector('.cm-set-foot');if(!foot)return;
   const had=foot.contains(document.activeElement)?document.activeElement.dataset.action:null;
-  foot.innerHTML=`<p class="cm-set-error" role="alert" hidden></p><span class="cm-set-changed" role="status">${n?`${n} change${n===1?'':'s'} not saved`:''}</span>${n?b('Cancel','settings-cancel')+b('Save','settings-save',{},true):b('Close','settings-cancel')}`;
+  foot.innerHTML=`${shown().find(t=>t.id===win.tab)?.foot?.()||''}<p class="cm-set-error" role="alert" hidden></p><span class="cm-set-changed" role="status">${n?`${n} change${n===1?'':'s'} not saved`:''}</span>${n?b('Cancel','settings-cancel')+b('Save','settings-save',{},true):b('Close','settings-cancel')}`;
   if(had)(foot.querySelector(`[data-action="${had}"]`)||foot.querySelector('button')).focus({preventScroll:true});
   for(const tab of win.dialog.querySelectorAll('.cm-tabbed-nav>[role=tab]')){const on=rows.some(r=>r.tab===tab.dataset.tab),dot=tab.querySelector('.cm-set-dot');
     if(on&&!dot)tab.insertAdjacentHTML('beforeend','<span class="cm-set-dot" title="Not saved yet"><span class="cm-sr-only">, not saved yet</span></span>');else if(!on)dot?.remove();}
@@ -96,13 +96,16 @@ function choose(id,v,live=false){
   if(!live)redraw();
   drawFoot();
 }
+/** Let go of the choices not saved yet that `which` names: they show as they are kept. */
+C.dropSettings=which=>{if(!win)return;for(const r of changed())if(which(r)){win.drafts.delete(r.id);r.preview?.(r.get());}};
 const complain=text=>{const el=win?.dialog.querySelector('.cm-set-error');if(el){el.textContent=text;el.hidden=!text;}};
 async function save(){
   const rows=changed(),values={},prefs=C.state.preferences||{},device=[];
   for(const r of rows){let v=win.drafts.get(r.id);
     try{if(r.check)v=r.check(v);}catch(error){showTab(r.tab);complain(error.message);document.getElementById('cm-set-'+r.id)?.focus();return;}
     if(r.write)r.write(values,v,prefs);if(r.keep)device.push(()=>r.keep(v));}
-  try{if(Object.keys(values).length)await C.commit({type:'preferences',values});}catch(error){if(!win)throw error;complain(error.message);return;}
+  /* A live table is not drawn again from nothing for a preference: each row shows itself there (preview, keep). */
+  try{if(Object.keys(values).length)await C.commit({type:'preferences',values},{renderView:!['table','game'].includes(C.route().view)});}catch(error){if(!win)throw error;complain(error.message);return;}
   for(const keep of device)keep();
   if(!win)return;
   win.drafts.clear();for(const r of rows)r.preview?.(r.get());win.dialog.close();leave();
@@ -156,13 +159,14 @@ C.openSettings=({tab=null,pane=null}={})=>{
   if(win){showTab(want||win.tab,{phoneAt:want?'pane':'list'});if(want&&pane)enter(pane);return win.dialog;}
   /* The account menu that asked for this window is closed by now, so the focus goes back to the chip that opened it. */
   const menu=document.getElementById('cm-user-menu'),chip=menu?.contains(document.activeElement)?C.accountMenuChip?.():null;
+  const opener=C.focusKey(document.activeElement);
   const last=C.tabbedActive('settings'),at=want||(tabs.some(t=>t.id===last)?last:tabs[0].id);
   const dialog=C.modal('Settings',tabsHTML(at)+'<div class="cm-set-foot"></div>');
   dialog.classList.add('cm-tabbed-dialog','cm-set-dialog');
   const corner=dialog.querySelector('.cm-dialog-close');corner.dataset.action='settings-cancel';corner.setAttribute('aria-label','Close Settings');
   /* A message raised while the window is open is said on top of it, where it can be read and its Undo pressed. */
   const toast=document.getElementById('cm-notice'),home=toast?.parentElement||null;if(toast)dialog.append(toast);
-  win={dialog,tab:at,drafts:new Map(),rows:null,pane:null,nested:null,from:null,home,chip};
+  win={dialog,tab:at,drafts:new Map(),rows:null,pane:null,nested:null,from:null,home,chip,opener};
   drawLocks();showTab(at,{phoneAt:want?'pane':'list'});if(want&&pane)enter(pane);
   return dialog;
 };
@@ -170,10 +174,13 @@ C.settingsOpen=()=>!!win;
 /* Gone, however it went: the shown-but-not-saved goes back, and the message bar returns to the page. The app's modal()
    calls this before another window takes the dialog, since a dialog says it closed only afterwards. */
 function leave(){
-  if(!win)return;const was=win,rows=changed();win=null;C.setModalBack(null);
+  if(!win)return;unpeek();const was=win,rows=changed();win=null;C.setModalBack(null);
   for(const r of rows)r.preview?.(r.get());
   for(const id of ['cm-notice','cm-undo-notice']){const el=document.getElementById(id);if(el&&was.home&&was.dialog.contains(el))was.home.append(el);}
-  if(was.chip?.isConnected&&!was.dialog.open)was.chip.focus({preventScroll:true});
+  if(was.dialog.open)return;
+  if(was.chip?.isConnected)was.chip.focus({preventScroll:true});
+  /* A page drawn again while the window was open (a table, at every move) has a new button where the one that opened it was. */
+  else if([null,document.body].includes(document.activeElement)||was.dialog.contains(document.activeElement))C.focusFind(was.opener)?.focus({preventScroll:true});
 }
 C.leaveSettings=leave;
 document.getElementById('cm-dialog')?.addEventListener('close',event=>{if(win&&!event.target.open)leave();});
@@ -196,6 +203,18 @@ C.settingsPane=(title,body)=>{
   box.querySelector('.cm-set-crumb button').focus({preventScroll:true});
   return box;
 };
+
+/* OUT OF THE WAY FOR A MOMENT, to show something on the page behind it (Callouts' Try). The next press or key brings it back
+   and does nothing else, since what it would land on cannot be seen. */
+let peek=0;
+const unpeek=event=>{if(!peek)return;clearTimeout(peek);peek=0;document.getElementById('cm-dialog').classList.remove('is-peeking');if(event){event.preventDefault();event.stopImmediatePropagation();}};
+C.settingsPeek=ms=>{if(!win)return;clearTimeout(peek);win.dialog.classList.add('is-peeking');peek=setTimeout(()=>unpeek(),ms);};
+/* A press is a pointerdown and the click after it: the first brings the window back, so the second is stopped too, or it would land on
+   the button now under the pointer. */
+let swallow=false;
+addEventListener('pointerdown',event=>{swallow=!!peek;unpeek(event);},true);
+addEventListener('click',event=>{if(swallow){swallow=false;event.preventDefault();event.stopImmediatePropagation();}else unpeek(event);},true);
+addEventListener('keydown',event=>{swallow=false;unpeek(event);},true);
 
 /* ---------- what the hand does ---------- */
 document.addEventListener('cm-tab',event=>{if(win&&!win.quiet&&event.detail.id==='settings'&&win.dialog.contains(event.target))showTab(event.detail.tab);});

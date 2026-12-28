@@ -167,8 +167,6 @@
 .cm-stage-hand-empty{display:block;text-align:center;padding-top:50px;color:#e3d8c7;font-size:13px}
 #matrix-v2 .cm-stage-hand-arrow{position:absolute;top:85px;left:calc(50% - var(--fan-half,calc(var(--hc,140px)*3.05)) - 45px);height:48px;width:36px;min-width:0;padding:0;border-radius:50%;border:1px solid #cbb78a88;color:#fff2ce;background:#161716bb;font-size:32px;pointer-events:auto;z-index:25}
 #matrix-v2 .cm-stage-hand-arrow[data-by="1"]{left:auto;right:calc(50% - var(--fan-half,calc(var(--hc,140px)*3.05)) - 45px)}
-.cm-stage-camera .cm-stage-style{grid-template-columns:82px 1fr;font-size:11px}.cm-stage-style select{min-width:0;width:100%;color:#f4ebdb;background:#1c302e;border:1px solid #698477;border-radius:4px;padding:4px}
-.cm-stage-style-note{margin:5px 0 1px;font-size:10px;color:#b1c6bb}
 @media(prefers-reduced-motion:reduce){.cm-stage-fan-slot .cm-bcard{transition:none}}
 
 .cm-board[data-shell="shared"]{--stage-side-width:min(var(--panel-w,330px),45vw);--stage-side-offset:0px}
@@ -230,10 +228,6 @@
 #matrix-v2 .cm-profile-avatar{display:grid;place-items:center;width:34px;height:34px;min-width:34px;padding:0;border-radius:50%;background:linear-gradient(135deg,#517966,#1b3f42);border:1px solid #b4d9bc;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
 .cm-profile-menu{position:absolute;top:42px;right:0;display:grid;gap:6px;padding:12px;width:220px;border:1px solid #698477;border-radius:8px;background:#112526;color:#edf6ef;box-shadow:0 12px 28px #0008}
 .cm-stage-profile>.cm-board-menu{position:absolute;top:42px;right:0;left:auto;max-height:calc(100vh - 90px);overflow:auto;width:min(430px,90vw)}
-.cm-drawer-settings{width:100%;border-collapse:collapse;margin:16px 0}
-.cm-drawer-settings th,.cm-drawer-settings td{padding:7px 6px;border-bottom:1px solid var(--v-line)}
-.cm-drawer-settings th:first-child{text-align:left}.cm-drawer-settings td{text-align:center}
-#matrix-v2 .cm-drawer-settings input{width:24px;height:24px;min-height:24px;padding:0;margin:0;accent-color:var(--v-accent);cursor:pointer}
 @media(max-width:1100px){.cm-stage-priority{display:block;max-width:180px}.cm-stage-top{gap:6px}}
 
 /* The fan is held at the screen edge; its lower corners disappear just below it. */
@@ -510,8 +504,6 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 .cm-board[data-phone]~.cm-board-plays{left:8px;top:64px}
 .cm-board[data-phone]~.cm-board-plays .cm-play-pop{--pw:110px}
 /* The two choices in Settings: a checkbox of its own size, the words as the Card size label is set, bold and light. */
-.cm-board-hold{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px;font-weight:700;color:var(--v-ink);cursor:pointer}
-#matrix-v2 .cm-board-hold input[type=checkbox]{flex:none;width:16px;height:16px;min-width:0;min-height:0;margin:0;padding:0;accent-color:var(--v-accent)}
 /* THE LOBBY'S DECK CHOOSER (Rob, 2026-10-22): each row its commanders' colors and what the deck does; and Playable, which
    puts away the decks the table cannot play every card of -- a library deck with cards to learn, a shared deck not
    available on this server -- once it has said so. */
@@ -713,16 +705,6 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 
 /* Settings, the window (Rob, 2026-10-25), with its sections down the left (2026-10-26): the window's size, its tabs and
    its foot are the app's tabbed window (crankmagic.css, .cm-tabbed-dialog); here only what is inside a section. */
-#cm-dialog .cm-play-settings{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-#cm-dialog .cm-play-settings-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-#cm-dialog .cm-play-settings-body>.cm-tabbed{flex:1 1 auto}
-#cm-dialog .cm-play-settings-body p{margin:0;font-size:12px}
-#cm-dialog .cm-play-settings-body h3{margin:0 0 8px;font-size:13px}
-#cm-dialog .cm-play-settings-body .cm-board-size{display:flex;flex-direction:column;gap:6px}
-#cm-dialog .cm-play-settings-body .cm-board-sounds{display:flex;flex-direction:column;gap:10px}
-#cm-dialog .cm-play-settings-body .cm-board-sound{display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr) 3.5em;align-items:center;gap:12px;width:100%}
-#cm-dialog .cm-play-settings-body .cm-board-sound input[type=range]{width:100%}
-#cm-dialog .cm-play-settings-body .cm-board-sounds>.v-button{align-self:flex-start}
 
 /* r4's shared Play shell: Study, labeled drawers, one seat header and a persistent decision slot. */
 #matrix-v2 .cm-board.cm-study{background-color:var(--table-wood);background-image:radial-gradient(ellipse 60% 55% at 50% 42%,var(--table-light),transparent),radial-gradient(ellipse 75% 80% at 50% 46%,transparent 40%,var(--table-shade)),var(--table-grain);background-size:auto,auto,1600px 1000px;color:var(--mat-ink)}
@@ -1197,9 +1179,6 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-stage-camera .cm-stage-camera-reset{margin-left:auto;padding:2px 0;min-height:0;border:0;background:none;color:var(--color-ink);font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 #matrix-v2 .cm-stage-camera .cm-stage-camera-reset:hover{color:var(--color-aether)}
 /* Background and Table keep their places with the note gone, in shorter boxes (white space between them now). */
-#matrix-v2 .cm-stage-camera .cm-stage-style{min-height:42px}
-#matrix-v2 .cm-stage-camera label:not(.cm-stage-style)+.cm-stage-style{margin-top:26px}
-#matrix-v2 .cm-stage-camera .cm-stage-style select{min-height:0;height:30px;padding:2px 8px;font-size:12px}
 /* THE TABLE'S CORNERS: drag one to size the table, its proportions kept. Quiet until the pointer is over the table. */
 /* No circle is drawn (Rob, 2026-10-27: "I don't want circles on the corners ... I just want the functionality there"): the handle is
    still a 22px target at each corner, with its resize cursor, and the drag is unchanged. */
@@ -1530,11 +1509,15 @@ body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
 #matrix-v2 .cm-board .cm-stage-life-prio{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);box-shadow:none}
 #matrix-v2 .cm-board .cm-stage-caption>.cm-stage-turnrow{overflow:visible}
 
-/* THE HISTORY SCROLLS SIDEWAYS (Rob, 2026-10-27: "scroll left/right in the history to see the full text on each line instead of lines cut off with an ..."): a line is never cut with an ellipsis; the list scrolls, and the line takes its full width. */
+/* THE HISTORY BAND SCROLLS SIDEWAYS (Rob, 2026-10-27; the History menu and panel wrap instead, below: "scroll left/right in the history to see the full text on each line instead of lines cut off with an ..."): a line is never cut with an ellipsis; the list scrolls, and the line takes its full width. */
 #matrix-v2 .cm-board :is(.cm-board-band ol,.cm-history-list){overflow:auto;flex:1 1 auto;min-height:0}
 #matrix-v2 .cm-board :is(.cm-stage-rail,.cm-stage-side) .cm-board-band{overflow:hidden}
-#matrix-v2 .cm-board :is(.cm-board-band li,.cm-history-list li){width:max-content;min-width:100%;box-sizing:border-box}
-#matrix-v2 .cm-board :is(.cm-board-band li,.cm-history-list li:not(.is-turn)) span:first-child{flex:0 0 auto;overflow:visible;text-overflow:clip;white-space:nowrap}
+#matrix-v2 .cm-board .cm-board-band li{width:max-content;min-width:100%;box-sizing:border-box}
+#matrix-v2 .cm-board .cm-board-band li span:first-child{flex:0 0 auto;overflow:visible;text-overflow:clip;white-space:nowrap}
+/* The History menu and panel wrap a long line, as the History box does, so all of it and its turn are read without scrolling
+   (Rob, 2026-12-28: "Wrap them first", of "Alms Collector: ... each draw a card instead" cut off at the menu's edge). */
+#matrix-v2 .cm-board .cm-history-list li span:first-child{flex:1 1 auto;min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+#matrix-v2 .cm-board .cm-history-list li .cm-history-turn{flex:0 0 auto}
 #matrix-v2 .cm-board .cm-stage-lifetoggle{display:inline-grid;place-items:center}
 #matrix-v2 .cm-board .cm-stage-turnrow>.cm-board-turn{color:#e4efe6}
 
@@ -2306,3 +2289,6 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 @keyframes cm-holo-flicker{0%{opacity:.9}23%{opacity:.86}31%{opacity:.94}54%{opacity:.88}61%{opacity:.92}88%{opacity:.85}}
 @keyframes cm-holo-puff{0%{opacity:.95;transform:translate(0,0) scale(.3)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(calc(var(--s) * 1.7))}}
 .cm-holo-layer[data-reduced="on"] :is(.cm-holo img,.cm-holo-scan){animation:none}
+/* A menu you opened is over the decision waiting on you (its slot is at 60), until you shut it: Table ▾ holds End game and
+   Leave, and Camera ▾ every slider, and the decision's panel lay over both (ROB-724). */
+#matrix-v2 .cm-board .cm-stage-top:has(#cm-table-menu,.cm-stage-camera>div){z-index:61}
