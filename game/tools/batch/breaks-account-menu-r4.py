@@ -10,6 +10,6 @@ BREAKS = [
     ('Go to group loses its required label', 'index.html',
      'role="group" aria-label="Go to"', 'role="group" aria-label="Other"'),
     ('danger text uses low-contrast raised backdrop', 'crankmagic.css',
-     '#cm-user-menu .cm-menu-group-danger,#cm-user-menu #cm-account-out{background:var(--color-panel);',
-     '#cm-user-menu .cm-menu-group-danger,#cm-user-menu #cm-account-out{background:var(--color-raised);'),
+     '#cm-user-menu #cm-account-out{background:var(--color-panel);',
+     '#cm-user-menu #cm-account-out{background:var(--color-raised);'),
 ]

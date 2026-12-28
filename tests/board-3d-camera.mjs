@@ -122,7 +122,7 @@ try {
 
   /* ---- 1. the wheel zooms, toward the pointer ---- */
   const zoomSlider = () => page.getByRole("slider", {name: "Table zoom", exact: true});
-  await page.getByRole("button", {name: "Camera", exact: false}).click();
+  await page.getByRole("button", {name: "Camera ▾"}).click();
   eq(await zoomSlider().inputValue(), "100", "the zoom starts at 100%");
   const point = await page.evaluate(({fx,fy})=>{const region=document.querySelector('.cm-stage-region'),r=region.getBoundingClientRect(),want={x:r.left+r.width*fx,y:r.top+r.height*fy};let best=null,distance=Infinity;for(let y=r.top+20;y<r.bottom-20;y+=9)for(let x=r.left+20;x<r.right-20;x+=9){const el=document.elementFromPoint(x,y),d=(x-want.x)**2+(y-want.y)**2;if(el?.matches('.cm-stage-canvas,.cm-stage-region')&&CrankStage.pick(x,y)&&d<distance){best={x,y};distance=d;}}if(!best)throw new Error('no native bare table point for wheel zoom');return best;},{fx:.7,fy:.55});
   const beforePick = await page.evaluate(({x, y}) => CrankStage.pick(x, y).world, point);
@@ -147,8 +147,8 @@ try {
   const centered = await diag(page);
   ok(centered.domQuad.every((n, i) => Math.abs(n - rest.domQuad[i]) < 1e-6), "and at 100% the table is exactly where it rested");
   /* Over a row of cards that scrolls the wheel scrolls it, as it did; with Ctrl it zooms. */
-  await page.getByRole("slider", {name: "Tabletop card size", exact: true}).fill("200");
-  await page.getByRole("button", {name: "Camera", exact: false}).click();
+  await page.getByRole("slider", {name: "Board cards", exact: true}).fill("200");
+  await page.getByRole("button", {name: "Camera ▾"}).click();
   const row = page.locator(".cm-stage-front [data-zone-scroll]").first();
   ok(await row.count() === 1, "at the largest card size a row of the mat scrolls");
   const rowBox = await row.boundingBox(), inRow = {x: rowBox.x + rowBox.width / 2, y: rowBox.y + Math.min(rowBox.height / 2, 40)};
@@ -180,13 +180,13 @@ try {
   eq(await page.evaluate(() => localStorage.getItem("cm-board-zoom-v2")), zoomBefore, "and leaves the table's zoom alone");
   await page.keyboard.press("Control+-");
   void scale;
-  await page.getByRole("button", {name: "Camera", exact: false}).click();
-  await page.getByRole("slider", {name: "Tabletop card size", exact: true}).fill("100");
+  await page.getByRole("button", {name: "Camera ▾"}).click();
+  await page.getByRole("slider", {name: "Board cards", exact: true}).fill("100");
   await zoomSlider().fill("100");
 
   /* ---- 2. a mat drags the view; the bare table still tilts ---- */
   await page.locator("[data-action=board-camera-reset]").click();
-  await page.getByRole("button", {name: "Camera", exact: false}).click();
+  await page.getByRole("button", {name: "Camera ▾"}).click();
   const tiltWas = await page.evaluate(() => localStorage.getItem("cm-board-tilt-v5"));
   const grab = await page.evaluate(({x, y}) => CrankStage.pick(x, y).world, spots.mat);
   await page.mouse.move(spots.mat.x, spots.mat.y);
@@ -206,10 +206,10 @@ try {
   await page.mouse.up();
   eq(await page.evaluate(() => localStorage.getItem("cm-board-tilt-v5")), "44", "dragging the bare table still tilts it, as before (52 to 44 from the floor)");
   eq((await diag(page)).pan, panned.pan, "and does not move the view");
-  await page.getByRole("button", {name: "Camera", exact: false}).click();
+  await page.getByRole("button", {name: "Camera ▾"}).click();
   await page.getByRole("slider", {name: "Table tilt", exact: true}).fill("40");
   await page.locator("[data-action=board-camera-reset]").click();
-  await page.getByRole("button", {name: "Camera", exact: false}).click();
+  await page.getByRole("button", {name: "Camera ▾"}).click();
   const home = await diag(page);
   ok(home.camera.position.every((n, i) => Math.abs(n - rest.camera.position[i]) < 1e-9), "centered again, the camera is back where it rested");
 

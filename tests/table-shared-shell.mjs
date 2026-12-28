@@ -102,16 +102,18 @@ try {
       assert.deepEqual(await slots(),slotsBefore,'the drawer shut, every board is where it was');
     }
     const header=await page.locator('.cm-stage-top').boundingBox();assert.ok(header.x>=0&&header.x+header.width<=width+1,'header fits');
-    for(const action of ['board-menu','board-history','board-settings']) {
+    for(const action of ['pages','board-history','board-settings']) {
       const settings=action==='board-settings';
       if(settings){
         await page.locator('#cm-board [data-action=board-settings]').click();
+      }else if(action==='pages'){
+        await page.locator('#cm-board [data-action=board-profile]').click();
       }else{
         await page.locator('[data-action=board-table-menu]').click();
         await page.locator(`#cm-table-menu [data-action=${action}]`).click();
       }
-      /* Pages and History are under Table; Settings is in the header, one window for the app and the table (ROB-724). */
-      const menu=page.locator(settings?'#cm-dialog[open]':action==='board-menu'?'#cm-board-nav':'#cm-board-history');
+      /* The app's pages are in the account menu and History under Table; Settings is in the header, one window for the app and the table (ROB-724). */
+      const menu=page.locator(settings?'#cm-dialog[open]':action==='pages'?'#cm-user-menu:popover-open':'#cm-board-history');
       await menu.waitFor({state:'visible'});const box=await menu.boundingBox();
       assert.ok(box.x>=0&&box.x+box.width<=width+1,'utility pop-ups fit without sideways scrolling');
       if(settings) assert.ok(box.y>=0&&box.y+box.height<=721,'the Settings window fits the browser top to bottom');

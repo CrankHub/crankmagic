@@ -102,13 +102,13 @@ const lastEdge = (page, y) => page.evaluate((y) => {const r = CrankStage.diagnos
 const firstEdge = (page, y) => page.evaluate((y) => {const q = CrankStage.diagnostics().place.rear[0].quad; return q[0] + (q[6] - q[0]) * (y - q[1]) / (q[7] - q[1]);}, y);
 const kept = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
 const slider = (page) => page.locator('#cm-board [data-stage-area]');
-const camera = async (page) => {if (!await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) await page.getByRole("button", {name: "Camera", exact: false}).click();};
+const camera = async (page) => {if (!await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) await page.getByRole("button", {name: "Camera ▾"}).click();};
 const setArea = async (page, settle, v) => {
   await camera(page);
   await slider(page).evaluate((el, v) => {el.value = String(v); el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));}, v);
   await settle();
 };
-const shut = async (page) => {if (await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) {await page.getByRole("button", {name: "Camera", exact: false}).click(); await page.waitForTimeout(80);}};
+const shut = async (page) => {if (await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) {await page.getByRole("button", {name: "Camera ▾"}).click(); await page.waitForTimeout(80);}};
 /* Every card of the other players' boards: on the screen, and the browser's own hit at its middle is that card. Camera's
    menu is shut first: open, it lies over the far right of their row, as any open menu lies over what is under it. */
 const rearCards = async (page) => {await shut(page); return page.evaluate(() => {
@@ -247,7 +247,7 @@ try {
 
     /* ---- 5. the slider ---- */
     await camera(page);
-    eq(await slider(page).evaluate((el) => [el.min, el.max, el.value, el.getAttribute("aria-label"), el.closest("label").textContent.replace(/\s+/g, " ").trim()]), ["70", "130", "100", "Playable area", "Playable area 100%"], `${at}: Camera has the Playable area slider, 70 to 130, at 100%`);
+    eq(await slider(page).evaluate((el) => [el.min, el.max, el.value, el.getAttribute("aria-label"), `${el.closest("label").querySelector("span:not([aria-hidden])").textContent} ${el.closest("label").querySelector("output").textContent}`]), ["70", "130", "100", "Playable area", "Playable area 100%"], `${at}: Camera has the Playable area slider, 70 to 130, at 100%`);
     eq([p.area, await kept(page)], [100, null], `${at}: the play area is today's and nothing is kept for it`);
     const floor = 26;
     for (const [v, mu] of [[130, 1 / 3], [115, 2 / 3]]) {
@@ -356,7 +356,7 @@ try {
   /* ---- 7. Focus has no play area: its boards are flat, with no land around them to give way ---- */
   {
     const {page, context, errors} = await board({width: 1600, height: 900, view: "focus", keep: {[KEY]: "130"}});
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     ok(await page.getByRole("slider", {name: "Table zoom", exact: true}).isVisible(), "Focus: Camera opens, with its Zoom");
     eq(await slider(page).count(), 0, "Focus: Camera offers no Playable area slider, whatever is kept");
     ok(!errors.length, `Focus: no page error (${errors.join(" | ")})`);

@@ -59,6 +59,14 @@ const helpHtml=opened[0]?.[1]||'', keysPanel=helpHtml.slice(helpHtml.indexOf('id
 ok(opened[0]?.[0].includes('Play: the table and the board')&&helpHtml.includes('data-action="help-tab" data-tab="keys">Keys</button>')&&helpHtml.includes('id="cm-help-panel-keys"')&&/<kbd>/.test(keysPanel),'Coach Help opens actual table rules and bound keys (the Keys tab since 2026-10-28)');
 eq([(helpHtml.match(/role="tab" /g)||[]).length,(helpHtml.match(/role="tabpanel"/g)||[]).length-(helpHtml.match(/role="tabpanel"[^>]* hidden>/g)||[]).length,dialogClasses],[5,1,['cm-slideover','cm-help-tabbed']],'as a tabbed slide-over: five tabs, one panel showing');
 eq(bound.map(l=>l.type),['keydown'],"and the tab bar's arrow keys are bound once, on the document");
+/* THE HELP NAMES THE MENUS THERE ARE (ROB-724). Every tab it sends you to in Settings is one the shared definition has, every
+   menu it writes with an arrow is drawn by the board, and none of the names that are gone is in it. */
+{const words=[...helpHtml.matchAll(/(?:^|>)([^<]*)/g)].map(m=>m[1]).join(''),board=readFileSync(new URL('../crankmagic-board.js',import.meta.url),'utf8'),play=readFileSync(new URL('../crankmagic-settings-play.js',import.meta.url),'utf8');
+  const tabs=[...new Set([...words.matchAll(/Settings ⚙ › ([A-Z][a-z]+)/g)].map(m=>m[1]))],menus=[...new Set([...words.matchAll(/([A-Z][a-z]+) ▾/g)].map(m=>m[1]))];
+  eq(tabs.sort(),['Audio','Gameplay'],'Help sends you to Settings by the tab a choice is in');
+  eq(tabs.filter(t=>!new RegExp(`(label|title):\\s*['"]${t}['"]`).test(play)),[],'and each is a tab of the settings the app and the table share');
+  eq([menus.sort(),menus.filter(m=>!board.includes(`${m} ▾`))],[['Camera','Table'],[]],'the menus it names are the ones in the table\'s header');
+  eq(['Tools ›','in Tools','(History, Tools','☰','Set Side Drawer Modules','Three ways','Admin ›'].filter(old=>words.includes(old)),[],'and no menu that is gone is named');}
 /* The arrow keys move along the tab bar, and only there. */
 {const tabs=[0,1,2].map(i=>({i,focused:0,focus(){this.focused++;}})),picked=[];helpScope.actions['help-tab']=el=>picked.push(el.i);
   for(const t of tabs){t.parentElement={querySelectorAll:()=>tabs};t.closest=()=>t;}
