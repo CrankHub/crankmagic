@@ -1636,7 +1636,8 @@ export function eachPlayerStatics(state, rule) {
    targets are chosen before the total cost is determined, 601.2f). A player target is never one. */
 const targetsFit = (state, selector, targets, context) => (targets ?? []).some((t) => t?.kind === "object" && state.objects[t.id]
   && matchesSelector(selector, state, t.id, context));
-export function costReduction(state, player, cardId, targets = null) {
+/* `castX`: the value chosen for its X, which its mana value counts (CR 601.2b, 202.3e; script/filter.mjs, matchesManaValue). */
+export function costReduction(state, player, cardId, targets = null, castX = undefined) {
   const object = state.objects[cardId];
   if (!object) return 0;
   let total = 0;
@@ -1656,7 +1657,7 @@ export function costReduction(state, player, cardId, targets = null) {
       if (caster === "you" && player !== holder.controller) continue;
       if (caster === "opponent" && player === holder.controller) continue;
       const selector = {...(ability.affects ?? {}), what: "card", zone: object.zone};
-      if (!matchesSelector(selector, state, cardId, {controller: holder.controller, source: holderId})) continue;
+      if (!matchesSelector(selector, state, cardId, {controller: holder.controller, source: holderId, castX})) continue;
       /* "Spells you cast from anywhere other than your hand cost {2} less to cast" (Advanced Reconstruction, level 3): where
          the card is cast from (CR 601.2a, 601.2f) -- a graveyard, exile, a library, the command zone -- never a hand. */
       if (ability.fromAnywhereButHand === true && object.zone === "hand") continue;
@@ -1670,7 +1671,7 @@ export function costReduction(state, player, cardId, targets = null) {
      CR 601.2f, 611.2a): its player's spells the selector fits, for as long as it lasts (script/effects/permanents.mjs, effectUntil). */
   for (const effect of state.effects ?? []) {
     if (effect.rule !== "spells-cost-less" || !(effect.players ?? []).includes(player)) continue;
-    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: player, source: null})) continue;
+    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: player, source: null, castX})) continue;
     total += effect.amount ?? 1;
   }
   for (const ability of object.abilities ?? []) {
@@ -1732,7 +1733,7 @@ export function equipCostReduction(state, player, targets) {
    target this creature" (Terror of the Peaks, wave 4b; CR 601.2c, then 601.2f), `targeting`, a selector one of the spell's
    chosen targets must fit, read from the static's side (a counted target's choices among them). With no targets known yet,
    none fits it. */
-function increasesOn(state, player, cardId, targets) {
+function increasesOn(state, player, cardId, targets, castX = undefined) {
   const object = state.objects[cardId];
   const found = [];
   const held = staticAbilities(state);
@@ -1745,7 +1746,7 @@ function increasesOn(state, player, cardId, targets) {
       if (caster === "you" && player !== holder.controller) continue;
       if (caster === "opponent" && player === holder.controller) continue;
       const context = {controller: holder.controller, source: holderId};
-      if (!matchesSelector({...(ability.affects ?? {}), what: "card", zone: object.zone}, state, cardId, context)) continue;
+      if (!matchesSelector({...(ability.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {...context, castX})) continue;
       /* "During your turn" (Tithe Taker): only while its condition holds, asked at each cast. */
       if (!conditionHolds(state, ability.condition, context)) continue;
       if (ability.targeting !== undefined && !targetsFit(state, ability.targeting, (targets ?? []).flat(), context)) continue;
@@ -1772,11 +1773,11 @@ export function lifeIncrease(state, player, cardId, targets = null) {
 
 /** HOW MUCH MORE A SPELL COSTS (CR 601.2f): every `spells-cost-more` static on the battlefield whose spell selector fits
  *  this card, cast by whom it says -- anyone, unless it says you or an opponent (increasesOn). Generic mana, summed. */
-export function costIncrease(state, player, cardId, targets = null) {
+export function costIncrease(state, player, cardId, targets = null, castX = undefined) {
   const object = state.objects[cardId];
   if (!object) return 0;
   let total = 0;
-  for (const {ability, holderId, holder} of increasesOn(state, player, cardId, targets)) {
+  for (const {ability, holderId, holder} of increasesOn(state, player, cardId, targets, castX)) {
     /* One in life is paid in life (lifeIncrease, below), not in mana. */
     if (ability.life !== undefined) continue;
     /* "For each other spell THAT PLAYER has cast this turn" (Damping Sphere): the caster, bound as `that player` (CR 601.2f) --
@@ -1799,7 +1800,7 @@ export function costIncrease(state, player, cardId, targets = null) {
     const caster = effect.apply?.caster ?? "any";
     if (caster === "you" && player !== effect.sourceController) continue;
     if (caster === "opponent" && player === effect.sourceController) continue;
-    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: effect.sourceController, source: null})) continue;
+    if (!matchesSelector({...(effect.affects ?? {}), what: "card", zone: object.zone}, state, cardId, {controller: effect.sourceController, source: null, castX})) continue;
     total += effect.apply?.amount ?? 1;
   }
   return total;

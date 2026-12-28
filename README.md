@@ -1127,6 +1127,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-ninjutsu` — `tests/engine-ninjutsu.mjs`
 - `engine-crew` — `tests/engine-crew.mjs`
 - `engine-chosen` — `tests/engine-chosen.mjs`
+- `engine-priced-taps` — `tests/engine-priced-taps.mjs` (a cast tapped for with every source its player could use, the price of each said and asked; enchanted lands; the reason a spell can't be cast; a reduction reading X; ROB-730)
 - `engine-restricted-mana` — `tests/engine-restricted-mana.mjs`
 - `engine-become-copy` — `tests/engine-become-copy.mjs`
 - `engine-station` — `tests/engine-station.mjs`
@@ -1291,6 +1292,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `room-resolve-all` — `tests/room-resolve-all.mjs`
 - `room-untap-mana` — `tests/room-untap-mana.mjs`
 - `room-pooled-taps` — `tests/room-pooled-taps.mjs`
+- `room-priced-taps` — `tests/room-priced-taps.mjs` (the same through the room, at a table's keys: the damage on the offer and in its path, the question with each way's price, the match replaying; ROB-730)
 - `room-phyrexian-payment` — `tests/room-phyrexian-payment.mjs` (the room's view of a Phyrexian cast: Tezzeret's Gambit offered with no blue, the question listing 2 life beside the {U} way, the match replaying, and a match without the key unchanged (ROB-326))
 - `room-cancel-decision` — `tests/room-cancel-decision.mjs` (ROB-205: Cancel exits a pending decision -- a cast stopped for its payment backed out to exactly the game before it, a trigger asking its target taken off the stack, the rest of your own spell ended, the held draw refused with what to do; each replaying identically)
 - `room-answer-back` — `tests/room-answer-back.mjs` (ROB-664, Rob 2026-12-17: Cancel on the legend rule goes back to the choice in your own spell or ability that made the copy -- Inalla's "pay {1}?" asked again, one Naban, the {1} unpaid, and "Don't pay" then leaves the game exactly as declining the first time; only while nothing else has happened since; another seat, a stale question and a tampered copy refused; kept across a reopened room, replayed from the tape, offered only to new matches)

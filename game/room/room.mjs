@@ -96,7 +96,7 @@
  */
 import {createState, addObject, shownName, shownFaceUp} from "../engine/state/index.mjs";
 import {beginGame, advance, awaitingChoice, resolveAwaiting, cancelWay, cancelAwaiting} from "../engine/rules/turn.mjs";
-import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, manaSources, splitWords} from "../engine/rules/actions.mjs";
+import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, priceWords, manaSources, splitWords} from "../engine/rules/actions.mjs";
 import {paymentWords} from "../engine/rules/mana.mjs";
 import {handTaps, splitAnswer} from "../engine/rules/hand-taps.mjs";
 import {nameFor} from "../engine/pilots/naming.mjs";
@@ -410,7 +410,7 @@ export function offerDetails(state, seat, actions) {
     if (a.autoTap) {
       const ways = castTapPlans(state, seat, a, 2);
       /* A Phyrexian symbol paid in life says so (CR 107.4f): the one way there is, named; more than one, the caster chooses. */
-      parts.push(ways.length === 1 ? [ways[0].taps.length ? `tapping ${tapWords(state, ways[0])}` : null, ways[0].payment?.life > 0 ? `paying ${ways[0].payment.life} life` : null].filter(Boolean).join(", ")
+      parts.push(ways.length === 1 ? [ways[0].taps.length ? `tapping ${tapWords(state, ways[0])}` : null, ...priceWords(ways[0]).map((w) => (w.endsWith(" life") ? `paying ${w}` : w))].filter(Boolean).join(", ")
         : "tapping what you choose");
     }
     /* Convoke (CR 702.51a): creatures help pay, picked once it is taken. */
@@ -489,7 +489,7 @@ export function combatWords(state, choice) {
 /* A priority decision, as a §12.1 choice: one of the seat's legal actions, passing included -- and Resolve all, when
    a run of identical triggers is on top of the stack (`triggerRun`). */
 function priorityChoice(id, actions, state = null, seat = null) {
-  const details = state ? offerDetails(state, seat, actions) : [];
+  const details = state ? deriving(state, () => offerDetails(state, seat, actions)) : [];
   return {id, title: "Your priority", mode: "one", min: 1, max: 1, kind: "priority",
     options: actions.map((a, index) => (a.kind === "resolve-all" ? {index, label: `Resolve all ${a.n}`, act: a.kind, count: a.n, detail: `${a.name} triggers`}
       /* A tap taken back, its mana unspent (`untapMana`). */
@@ -1365,7 +1365,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const keepMana = beats.keepStepMana === true ? {keepStepMana: seats.flatMap((s, seat) => (s.pilot !== "house" ? [seat] : []))} : {};
       /* And whether a cast tapped for tops up floating mana and taps a source for all it makes (`pooledTaps`, rules/actions.mjs):
          a match launched before it lacks the key, and so offers what it offered then. */
-      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.countedTaps === true ? {countedTaps: true} : {}), ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}), ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}), ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}), ...(pod?.escapeTaps === true ? {escapeTaps: true} : {})};
+      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.countedTaps === true ? {countedTaps: true} : {}), ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}), ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}), ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}), ...(pod?.escapeTaps === true ? {escapeTaps: true} : {}), ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {})};
       pilotPicks = beats.pilotPicks === true;
       pilotProvocation = beats.pilotProvocation === true;
       pilotPressure = beats.pilotPressure === true;

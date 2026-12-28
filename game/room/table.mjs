@@ -537,6 +537,13 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* And an escape cast, a card's own or one given (ROB-731, playtest December 28, 2026: with Underworld Breach out, no
          graveyard card was lit): new matches only (rules/actions.mjs, `escapeTaps`). */
       escapeTaps: true,
+      /* A cast or an ability tapped for with every source its player could use, those that ask a price too, the price named or asked
+         before it is paid (ROB-730, the playtest of 2026-12-28: a pain land, a Talisman, a Treasure, Selvala, Interplanar Beacon), and an
+         enchanted land for all it makes (Wild Growth): new matches only (rules/actions.mjs, `pricedTaps`). */
+      pricedTaps: true,
+      /* And a reduction that reads a spell's mana value reads it with X counted in (ROB-730: The Scarlet Witch beside Comet Storm): new matches
+         only (rules/actions.mjs, `xReduced`). */
+      xReduced: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,
