@@ -136,7 +136,7 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 
 - The count sits beside `data-action=board-show-hand`.
 - The counts by type are `.cm-board-hand-types li[data-type]` (*Land 2/5*: castable now over in hand).
-- Space fans the hand; 1–9 holds a card up; Enter selects its first action for review; Escape puts it back. Table ▾ › *Help* lists every key the board has.
+- Space fans the hand; 1–9 holds a card up; Enter selects its first action for review; Escape puts it back. Table ▾ › *Keys and help* lists every key the board has.
 
 **The playmat** (`section.cm-mat[data-seat][data-fit]`):
 
@@ -165,7 +165,7 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 
 **Table ▾** (`#cm-table-menu`), what you do at this table:
 
-- `data-action=board-history`, `board-vitals`, `board-coach` (*Recommended actions*) and the table's rules;
+- `data-action=board-history`, `board-vitals`, `board-coach` (*Recommended actions*) and *Table rules*;
 - `data-action=board-end`: End game for everyone, which asks a second tap;
 - `data-action=board-concede`.
 
