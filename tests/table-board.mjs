@@ -967,13 +967,13 @@ try {
   ok(["DRAW", "MAIN1", "MAIN2", "END_OF_TURN"].every((p) => askedIn.has(p)) && [...askedIn].every((p) => ["DRAW", "MAIN1", "MAIN2", "END_OF_TURN"].includes(p)),
     `Next step walks the steps into turn 2, on both boards, and the room asked someone only where there was something to do, for Draw card, and at the end of their own turn (${[...askedIn].join(", ")}); the rest passed by themselves`);
   /* X8c, HOLD PRIORITY / YIELD: at the turn's end the switch puts itself away, and on the next player's turn the same
-     switch is Yield this turn; Tools says what it does, and that until then you hold priority. */
-  ok((await text(active.page, "[data-action=board-skip]")).trim() === "Yield this turn", "at the turn's end Skip to end puts itself away, and on the next player's turn it is Yield this turn");
+     switch is Yield until my turn; Tools says what it does, and that until then you hold priority. */
+  ok((await text(active.page, "[data-action=board-skip]")).trim() === "Yield until my turn", "at the turn's end Skip to end puts itself away, and on the next player's turn it is Yield until my turn");
   ok((await text(other.page, "[data-action=board-skip]")).trim() === "Skip to end", "while on that player's own board it is still Skip to end");
   await utility(active.page,"board-tools","gameplay");
   const yieldHelp = await text(active.page, "#cm-board-tools .cm-board-yield-help");
-  ok(new RegExp(`Yield this turn passes all your priority for the rest of ${active === rob ? "Maya" : "Rob"}'s turn`).test(yieldHelp) && /required decisions/.test(yieldHelp) && /after the room acknowledges/.test(yieldHelp),
-    `Tools explains room Yield, required decisions, and acknowledged cancellation ("${yieldHelp.trim().slice(0, 90)}…")`);
+  ok(/Yield until my turn passes your priority through every other player's turn/.test(yieldHelp) && /attacked/.test(yieldHelp) && /targeted/.test(yieldHelp) && /every required choice/.test(yieldHelp) && /Stop yielding cannot undo a pass/.test(yieldHelp),
+    `Tools explains how long a yield lasts, what stops it, that required choices stay yours, and Stop yielding ("${yieldHelp.trim().slice(0, 90)}…")`);
   await active.page.click("#cm-dialog .cm-dialog-close");
   /* ROB-28: cross the real GameTable socket seam, not only the controlled
      acknowledgment fixture. The other person still owns this main-phase choice. */
@@ -983,7 +983,7 @@ try {
   eq(views(yieldingEmail).at(-1).yielding, true, "the real room acknowledges Yield from the board");
   ok(!views(peerEmail).at(-1).yielding, "the other person's view does not disclose the yield policy");
   await active.page.locator(".cm-stage-actions [data-action=board-skip]").click();
-  await waitText(active.page, ".cm-stage-actions [data-action=board-skip]", /Yield this turn/, 10000);
+  await waitText(active.page, ".cm-stage-actions [data-action=board-skip]", /Yield until my turn/, 10000);
   eq(sent[yieldingEmail].map(f => JSON.parse(f)).filter(f => f.type === "yield"), [{type:"yield",on:true},{type:"yield",on:false}],
     "Start and Stop reach the real room as explicit policy frames");
   eq(await rob.page.locator(".cm-stage-top .cm-board-ribbon li.is-now").count() + await maya.page.locator(".cm-stage-top .cm-board-ribbon li.is-now").count(), 2, "the step ribbon in each strip lights exactly one step, on every turn");
