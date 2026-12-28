@@ -20,6 +20,9 @@
         the mark is not a setting. A landscape picked after a reset is kept through a reload, so a reset never runs the
         switch a second time.
 
+     9. What there is to choose is the three landscapes (ROB-725; Rob, 2026-12-27: "Ensure all of the prior Tables and
+        background videos are no longer available"): a room, a table design or a video offered again fails here.
+
    Since ROB-705 (Rob, 2026-12-25: "only keep these 3") there are no rooms to pick: where this suite once picked a room
    it picks Goblin Badlands, and the old room a browser kept is the first of the six that were removed.
 
@@ -173,6 +176,17 @@ try {
     const d = await b.onLand("3D after Focus");
     eq([d.land, d.backdrop], ["meadow", "meadow"], "and 3D then shows the landscape");
     eq(b.errors, [], "Focus first: no browser errors");
+    await b.context.close();
+  }
+  /* ---------------------------------------------------------------- 9: what there is to choose (ROB-725) */
+  {
+    const b = await board();
+    const lands = await b.page.evaluate(() => CrankStage.appearances.backgrounds.map((x) => [x.id, x.name, x.land === true || !!x.land, JSON.stringify(x)]));
+    eq(lands.map(([, name]) => name).sort(), ["Goblin Badlands", "Island Beach", "Meadow"], "the battlefields offered are the three landscapes, and nothing else");
+    eq(lands.filter(([, , land, all]) => !land || /\.(webm|mp4|mov)|video|poster/i.test(all)).map(([id]) => id), [], "each is a landscape, and none is a video");
+    eq(await b.page.evaluate(() => Object.keys(CrankStage.appearances)), ["backgrounds"], "there is no list of table designs beside them");
+    await b.page.evaluate(() => {location.hash = "#settings?tab=video";});
+    eq(await b.page.evaluate(() => document.querySelectorAll("#cm-board video").length), 0, "and no video is on the battlefield");
     await b.context.close();
   }
 } finally {await close();}

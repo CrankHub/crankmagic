@@ -45,7 +45,7 @@ try{
   eq(await page.locator('.cm-stage-rail nav[aria-label="Boards"]').count(),1,"Boards lives beside Actions");
   eq(await page.locator('#cm-board-decision').count(),1,"no duplicate decision prompt");
   await page.locator('[data-action="board-camera"]').click();
-  eq(await page.locator('[data-action="board-view"][data-view="full"]').getAttribute("title"),"3D","3D label replaces Full screen");
+  eq(await page.locator('[data-action="board-view"][data-view="full"]').getAttribute("title"),"Realm","the 3D view is labelled Realm");
   await page.locator('[data-action="board-camera"]').click();
   const target=page.locator(`.cm-bcard[data-card="${id}"]`).filter({has:page.locator('img')}).first();
   await target.hover();await page.locator('#cm-board-peek').waitFor();

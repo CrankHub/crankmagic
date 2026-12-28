@@ -206,7 +206,7 @@
       read = all.length < MIN_SEATS ? "Seat at least one opponent." : "No read yet — nothing here carries a measured score.";
     } else {
       gap = Math.round((you.score - field) * 10) / 10;
-      read = Math.abs(gap) <= FAIR_BAND ? "A fair table."
+      read = Math.abs(gap) <= FAIR_BAND ? "A fair game."
         : gap > 0 ? `You are the deck to beat, by ${gap}.`
         : `You are the underdog, by ${Math.abs(gap)}.`;
     }
@@ -433,7 +433,7 @@
       if (existing) existing.quantity = (Number(existing.quantity) || 0) + need;
       else (s.cards || (s.cards = [])).push({name: "Wastes", quantity: need, basic: true});
     }
-    return done("Seated a legal 100 after removing Game Changers over the table cap.", true);
+    return done("Seated a legal 100 after removing Game Changers over the game's cap.", true);
   }
 
   /* ------------------------------------------------------------------ names against the catalog */

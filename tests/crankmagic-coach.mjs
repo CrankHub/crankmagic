@@ -11,7 +11,7 @@ const eq = (actual, expected, message) => {assert.deepEqual(actual, expected, me
 eq(render({open:false, available:true}), '', 'the caller can close the presenter without moving its state');
 for (const available of [false, undefined, 'true']) {
   const html = render({available});
-  ok(html.includes("The Coach isn't at this table yet.") && html.includes('data-action="page-help" data-help="table"'), 'an unavailable service has an honest Help state');
+  ok(html.includes("The Coach isn't in this game yet.") && html.includes('data-action="page-help" data-help="table"'), 'an unavailable service has an honest Help state');
   ok(!html.includes('<textarea') && !html.includes('data-coach-form'), 'no composer is manufactured without explicit backend availability');
 }
 const html = render({available:true, context:'Sees your board (hand withheld) <script>', tableId:'"<&', prompts:['Explain the stack', '<img onerror="bad">'],
@@ -46,7 +46,9 @@ const opened = [], tableSource = readFileSync(new URL('../crankmagic-table.js',i
    document-level keydown for the tab bar's arrow keys, so the scope has a document that records what is bound. */
 const bound = [], dialogClasses = [];
 const helpDialog = {classList:{add:name=>dialogClasses.push(name)}};   /* modal() answers with what it drew: the dialog, or a pane of Settings (ROB-724) */
-const helpScope = vm.createContext({C:{HELP:{}},actions:{},modal:(...args)=>{opened.push(args);return helpDialog;},button:label=>label,esc:value=>value,dialog:helpDialog,document:{addEventListener:(type,callback)=>bound.push({type,callback})}});
+/* The words Play is read by are the app's own, read from its source (ROB-725). */
+const W = vm.runInNewContext(`(${/const PLAY_WORDS=(\{[^}]*\});/.exec(appSource)[1]})`);
+const helpScope = vm.createContext({W,C:{HELP:{},PLAY_WORDS:W},actions:{},modal:(...args)=>{opened.push(args);return helpDialog;},button:label=>label,esc:value=>value,dialog:helpDialog,document:{addEventListener:(type,callback)=>bound.push({type,callback})}});
 vm.runInContext(tableSource.slice(tableSource.indexOf('C.HELP.table ='),tableSource.indexOf('  const cloudPlay')),helpScope);
 helpScope.HELP=helpScope.C.HELP;
 const helpFrom = appSource.indexOf('const helpTabs='), helpTo = appSource.indexOf('/* THE GLOSSARY');
@@ -56,7 +58,7 @@ const helpHook=/data-action="([^"]+)" data-help="([^"]+)"/.exec(render({availabl
 ok(helpHook && typeof helpScope.actions[helpHook[1]]==='function','unavailable Coach uses a registered Help action');
 helpScope.actions[helpHook[1]]({dataset:{help:helpHook[2]}});
 const helpHtml=opened[0]?.[1]||'', keysPanel=helpHtml.slice(helpHtml.indexOf('id="cm-help-panel-keys"'));
-ok(opened[0]?.[0].includes('Play: the table and the board')&&helpHtml.includes('data-action="help-tab" data-tab="keys">Keys</button>')&&helpHtml.includes('id="cm-help-panel-keys"')&&/<kbd>/.test(keysPanel),'Coach Help opens actual table rules and bound keys (the Keys tab since 2026-10-28)');
+ok(opened[0]?.[0].includes('Play: the battlefield')&&helpHtml.includes('data-action="help-tab" data-tab="keys">Keys</button>')&&helpHtml.includes('id="cm-help-panel-keys"')&&/<kbd>/.test(keysPanel),'Coach Help opens actual table rules and bound keys (the Keys tab since 2026-10-28)');
 eq([(helpHtml.match(/role="tab" /g)||[]).length,(helpHtml.match(/role="tabpanel"/g)||[]).length-(helpHtml.match(/role="tabpanel"[^>]* hidden>/g)||[]).length,dialogClasses],[5,1,['cm-slideover','cm-help-tabbed']],'as a tabbed slide-over: five tabs, one panel showing');
 eq(bound.map(l=>l.type),['keydown'],"and the tab bar's arrow keys are bound once, on the document");
 /* THE HELP NAMES THE MENUS THERE ARE (ROB-724). Every tab it sends you to in Settings is one the shared definition has, every
@@ -65,8 +67,8 @@ eq(bound.map(l=>l.type),['keydown'],"and the tab bar's arrow keys are bound once
   const tabs=[...new Set([...words.matchAll(/Settings ⚙ › ([A-Z][a-z]+)/g)].map(m=>m[1]))],menus=[...new Set([...words.matchAll(/([A-Z][a-z]+) ▾/g)].map(m=>m[1]))];
   eq(tabs.sort(),['Audio','Gameplay'],'Help sends you to Settings by the tab a choice is in');
   eq(tabs.filter(t=>!new RegExp(`(label|title):\\s*['"]${t}['"]`).test(play)),[],'and each is a tab of the settings the app and the table share');
-  eq([menus.sort(),menus.filter(m=>!board.includes(`${m} ▾`))],[['Camera','Table'],[]],'the menus it names are the ones in the table\'s header');
-  eq(['Tools ›','in Tools','(History, Tools','☰','Set Side Drawer Modules','Three ways','Admin ›'].filter(old=>words.includes(old)),[],'and no menu that is gone is named');}
+  eq([menus.sort(),menus.filter(m=>!board.replaceAll('${W.Field}',W.Field).includes(`${m} ▾`))],[['Battlefield','Camera'],[]],'the menus it names are the ones in the table\'s header');
+  eq(['Tools ›','in Tools','(History, Tools','☰','Set Side Drawer Modules','Three ways','Admin ›','Table ▾','Focus','3D table','the table'].filter(old=>words.includes(old)),[],'and no menu that is gone is named');}
 /* The arrow keys move along the tab bar, and only there. */
 {const tabs=[0,1,2].map(i=>({i,focused:0,focus(){this.focused++;}})),picked=[];helpScope.actions['help-tab']=el=>picked.push(el.i);
   for(const t of tabs){t.parentElement={querySelectorAll:()=>tabs};t.closest=()=>t;}

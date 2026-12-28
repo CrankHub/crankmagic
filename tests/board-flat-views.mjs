@@ -33,9 +33,9 @@ let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 const eq = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
 
-async function open(mode, width, height) {
-  const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
-  await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
+async function open(mode, width, height, fresh = false) {
+  const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block", fresh});
+  await context.addInitScript((m) => {if (m && !localStorage.getItem("suite-seeded")) localStorage.setItem("cm-board-view", m); localStorage.setItem("suite-seeded", "1"); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
   const page = await context.newPage(); if (stub) await stub(page);
   const errors = []; page.on("pageerror", (x) => errors.push(x.message));
   await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: html}));
@@ -67,12 +67,10 @@ const hud = (page) => page.evaluate(() => ({
 /* TWO VIEWS (ROB-673). The View group; a device that kept Table; nothing of the grid in the document. */
 {
   const {page, context, errors} = await open("table", 1440, 900);
-  eq(await page.evaluate(() => document.getElementById("cm-board").dataset.view), "focus", "a device that kept Table opens Focus");
-  eq(await page.evaluate(() => localStorage.getItem("cm-board-view")), "focus", "and the kept view reads Focus right after the load: it keeps Focus from then on");
-  eq(await page.locator("#cm-board .cm-stage-big").count(), 1, "what is drawn is Focus: one board looked at");
+  eq(await page.evaluate(() => document.getElementById("cm-board").dataset.view), "full", "a device that kept Table opens Realm (ROB-725; it opened Focus)");
   await page.evaluate(() => document.querySelector('[data-action="board-camera"]')?.click()); await page.waitForTimeout(400);
-  eq(await page.locator("#cm-board .cm-board-views [data-action=board-view]").evaluateAll((bs) => bs.map((b) => [b.dataset.view, b.textContent.replace(/\s+/g, " ").trim().replace(/^\S+\s/, "")])), [["focus", "Focus"], ["full", "3D"]],
-    "Camera's View group offers Focus and 3D, and nothing else");
+  eq(await page.locator("#cm-board .cm-board-views [data-action=board-view]").evaluateAll((bs) => bs.map((b) => [b.dataset.view, b.textContent.replace(/\s+/g, " ").trim().replace(/^\S+\s/, "")])), [["full", "Realm"], ["focus", "Playmat"]],
+    "Camera's View group offers Realm first, then Playmat, and nothing else");
   eq(await page.locator("#cm-board [data-view=table], #cm-board [data-action=board-table-max], #cm-board .cm-stage-max").count(), 0, "no Table button and no Max button anywhere on the board");
   await page.evaluate(() => document.querySelector('[data-action="board-camera"]')?.click()); await page.waitForTimeout(300);
   for (const view of ["focus", "full"]) {
@@ -260,6 +258,26 @@ for (const mode of ["focus"]) {
   await page.mouse.move(pt[0], pt[1]); await page.mouse.down(); await page.mouse.move(pt[0] - 90, pt[1] - 40, {steps: 6}); await page.mouse.up(); await page.waitForTimeout(400);
   const p1 = await first(); ok(p1.x < p0.x - 60 && p1.y < p0.y - 20, `${mode}: a drag across the table pans the boards (${p0.x},${p0.y} to ${p1.x},${p1.y})`);
   await context.close();
+}
+/* REALM IS THE DEFAULT, AND ONCE FOR A DEVICE THAT KEPT ANOTHER VIEW (ROB-725; Rob, 2026-12-27: "we want to default to the 3D view now"
+   and "Both assumptions are right"). `fresh`: a browser that has not been to Play since. */
+{
+  const kept = (page) => page.evaluate(() => [document.getElementById("cm-board").dataset.view, localStorage.getItem("cm-board-view"), localStorage.getItem("cm-board-view-switched")]);
+  const reload = async (page) => {await page.reload(); await page.locator("#cm-board .cm-stage-top").first().waitFor({timeout: 60000}); await page.waitForTimeout(600);};
+  for (const [had, want] of [[null, ["full", null, "1"]], ["focus", ["full", "full", "1"]], ["table", ["full", "full", "1"]]]) {
+    const {page, context, errors} = await open(had, 1440, 900, true);
+    eq(await kept(page), want, `a browser that kept ${had || "no view"} opens in Realm, and is marked`);
+    if (had === "focus") {
+      await page.locator("#cm-board [data-action=board-camera]").click(); await page.locator('#cm-board [data-action=board-view][data-view="focus"]').click();
+      await reload(page);
+      eq(await kept(page), ["focus", "focus", "1"], "Playmat chosen after that is that person's choice, and is kept through a reload");
+    }
+    eq(errors, [], `kept ${had}: no browser errors`);
+    await context.close();
+  }
+  const phone = await open("focus", 390, 844, true);
+  eq([(await kept(phone.page)).slice(1), await phone.page.evaluate(() => document.querySelectorAll("#cm-board [data-engine=babylon], #cm-board [data-action=board-view]").length), phone.errors], [["full", "1"], 0, []], "a phone keeps the phone layout: no 3D stage, and no views to switch between");
+  await phone.context.close();
 }
 console.log(`board-flat-views: ${checks} checks passed — two views and no Table, one HUD in Focus and 3D, the drawers over a stage that never moves, Focus's board 16:9 with the others behind it, zoom and pan on the flat boards, Chat a default module`);
 await close();

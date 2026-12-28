@@ -35,6 +35,6 @@ BREAKS = [
      '    await api("POST", `${tableUrl(id)}/rematch`, {accept});',
      '    void accept;'),
     ("a closed table hides why", T,
-     '<p>${e(r.reason || "This table\'s games are over. Start a new table to play again.")}</p>',
+     '<p>${e(r.reason || "This game is over. Start a new game to play again.")}</p>',
      '<p>The game is over.</p>'),
 ]

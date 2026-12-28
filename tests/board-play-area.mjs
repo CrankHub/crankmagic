@@ -357,7 +357,7 @@ try {
   {
     const {page, context, errors} = await board({width: 1600, height: 900, view: "focus", keep: {[KEY]: "130"}});
     await page.getByRole("button", {name: "Camera ▾"}).click();
-    ok(await page.getByRole("slider", {name: "Table zoom", exact: true}).isVisible(), "Focus: Camera opens, with its Zoom");
+    ok(await page.getByRole("slider", {name: "Battlefield zoom", exact: true}).isVisible(), "Focus: Camera opens, with its Zoom");
     eq(await slider(page).count(), 0, "Focus: Camera offers no Playable area slider, whatever is kept");
     ok(!errors.length, `Focus: no page error (${errors.join(" | ")})`);
     await context.close();

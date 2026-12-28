@@ -166,7 +166,7 @@ try {
     };
   });
   const MODULE_IDS=['history','coach','counter','resources','mana','stack','inspect','table','recommended','chat'];
-  const MODULE_TITLES=['Actions','History','AI Coach','Counter-Intel','Resources','Mana Pool','On the Stack','Card Preview','Table Vitals','Recommended Actions','Chat'];
+  const MODULE_TITLES=['Actions','History','AI Coach','Counter-Intel','Resources','Mana Pool','On the Stack','Card Preview','Vitals','Recommended Actions','Chat'];
   /* Side drawer modules, in Settings › Gameplay: a row for each module, Left, Right or Hidden (ROB-724). */
   const openDrawerSettings=(p=page)=>boardSettings(p,'gameplay','modules');
   const putModule=(title,side)=>page.getByRole('group',{name:title,exact:true}).getByRole('button',{name:side,exact:true}).click();
@@ -318,7 +318,7 @@ try {
   await page.waitForFunction(()=>!document.querySelector('[data-module="inspect"]'));
   await page.getByRole('button',{name:'Remove Counter-Intel',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('[data-module="counter"]'));
-  await page.getByRole('button',{name:'Move Table Vitals up',exact:true}).click();
+  await page.getByRole('button',{name:'Move Vitals up',exact:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('.cm-stage-side .cm-stage-module')[1]?.dataset.module==='table');
   assert.deepEqual(await moduleOrder(),['stack','table','history']);
   // Current Settings explicitly promises native arrow controls, not an invisible drag handle.
@@ -400,8 +400,8 @@ try {
   assert.equal(await page.locator('.cm-stage-fan').getAttribute('aria-label'),'Your hand');
   assert.equal(await page.evaluate(()=>globalThis.__canvas===document.querySelector('.cm-stage-canvas')),true,"the same graphics context survives redraw and rotation");
   await page.getByRole('button',{name: 'Camera ▾'}).click();
-  assert.equal(await page.getByRole('slider',{name:'Table tilt',exact:true}).inputValue(),'52');
-  for(const name of ['Table tilt','Table zoom','Board cards']) {
+  assert.equal(await page.getByRole('slider',{name:'Battlefield tilt',exact:true}).inputValue(),'52');
+  for(const name of ['Battlefield tilt','Battlefield zoom','Board cards']) {
     const slider=page.getByRole('slider',{name,exact:true}), box=await slider.boundingBox();
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
     await page.mouse.move(box.x+box.width+20,box.y+box.height/2,{steps:12});await page.mouse.up();
@@ -421,8 +421,8 @@ try {
     /* Straight down (90 from the floor) zoomed out, and the most slanted (0) zoomed in. */
     for(const [tilt,zoom] of [[90,60],[0,120]]) {
       await page.getByRole('slider',{name:'Board cards',exact:true}).fill(tilt===90?'70':'150');
-      await page.getByRole('slider',{name:'Table tilt',exact:true}).fill(String(tilt));
-      await page.getByRole('slider',{name:'Table zoom',exact:true}).fill(String(zoom));
+      await page.getByRole('slider',{name:'Battlefield tilt',exact:true}).fill(String(tilt));
+      await page.getByRole('slider',{name:'Battlefield zoom',exact:true}).fill(String(zoom));
       const boxes = await page.locator('.cm-stage-front, .cm-stage-rear').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
       if(zoom===60) for(const r of boxes) assert.ok(r.x>=0 && r.y>=0 && r.right<=width+1 && r.bottom<=805,`interactive region fits at ${width}, tilt ${tilt}, zoom ${zoom}`);
       assert.equal(await page.locator('canvas.cm-stage-canvas').count(),1);
@@ -469,7 +469,7 @@ try {
   await page.getByRole('slider',{name:'Board cards',exact:true}).fill('150');
   assert.ok(Math.abs(await cardSize()/baseCard-1.4)<.03,'150% Cards grows physical card width by about 40%');
   // The Camera is a fact about this screen: letting go of each slider keeps it on this device, and a reload reads it back.
-  const keptCamera={'Table tilt':'27','Table zoom':'83','Board cards':'121'};
+  const keptCamera={'Battlefield tilt':'27','Battlefield zoom':'83','Board cards':'121'};
   for(const [name,value] of Object.entries(keptCamera)) await page.getByRole('slider',{name,exact:true}).fill(value);
   await page.reload();await page.locator('.cm-stage-region[data-renderer="webgl"]').waitFor();
   await page.getByRole('button',{name: 'Camera ▾'}).click();
@@ -479,8 +479,8 @@ try {
     return Array.from(new DOMMatrix(getComputedStyle(front).transform).toFloat64Array()).every((v,j)=>Math.abs((j<8?v*k:v)-g.front.matrix[j])<.01);
   }),'and the table is drawn again at the kept tilt and zoom');
   await page.getByRole('slider',{name:'Board cards',exact:true}).fill('100');
-  await page.getByRole('slider',{name:'Table tilt',exact:true}).fill('40');
-  await page.getByRole('slider',{name:'Table zoom',exact:true}).fill('100');
+  await page.getByRole('slider',{name:'Battlefield tilt',exact:true}).fill('40');
+  await page.getByRole('slider',{name:'Battlefield zoom',exact:true}).fill('100');
   if(await page.locator('.cm-stage-rail.is-open').count()) await page.locator('.cm-stage-left').click();
   const handAt=()=>page.evaluate(()=>{
     const cards=[...document.querySelectorAll('.cm-stage-hand .cm-bcard')].map(e=>e.getBoundingClientRect());
