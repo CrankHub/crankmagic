@@ -8,7 +8,9 @@
           --out <dir> */
 import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import path from "node:path";
-import {arg} from "./lib.mjs";
+import {existsSync, readdirSync} from "node:fs";
+import {arg, mod} from "./lib.mjs";
+import {piecesOf} from "./pieces.mjs";
 
 const inDir = arg("in"), deckFile = arg("decks"), out = arg("out");
 if (!inDir || !deckFile || !out) throw new Error("Say --in <dir> --decks <file> --out <dir>.");
@@ -31,14 +33,6 @@ const quantile = (list, q) => {if (!list.length) return null; const s = list.sli
 const sum = (list) => list.reduce((a, b) => a + (b ?? 0), 0);
 const count = (list) => list.reduce((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {});
 const won = (g) => g.winner === g.seat;
-
-/* The names a deck's guide speaks of, found among its cards: by the whole name, or by the name before its comma. */
-function piecesOf(slot) {
-  const g = guides[slot], text = g ? [g.how_it_works, g.how_it_wins, g.notes].filter(Boolean).join(" ") : "";
-  const said = (name) => new RegExp(`(^|[^A-Za-z])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`).test(text);
-  return [...new Set(decks[slot].cards)].filter((c) => c !== decks[slot].commander && !["Forest", "Island", "Swamp", "Mountain", "Plains"].includes(c))
-    .filter((c) => {const front = c.split(" // ")[0]; return said(front) || (front.includes(",") && said(front.split(",")[0]));});
-}
 
 const overview = [];
 for (const slot of Object.keys(decks)) {
@@ -133,7 +127,7 @@ for (const slot of Object.keys(decks)) {
   writeFileSync(path.join(dir, "colors.json"), JSON.stringify(colors, null, 2) + "\n");
 
   /* --- plan.json ------------------------------------------------------------------------------------------------ */
-  const pieces = piecesOf(slot), isPiece = new Set(pieces);
+  const pieces = piecesOf(decks[slot], guides[slot]), isPiece = new Set(pieces);
   const inPlay = (g) => g.fields.map((f) => [...new Set(f.map((n) => listedName.get(n)).filter((n) => n && isPiece.has(n)))]);
   const firstWith = (g, k) => {const i = inPlay(g).findIndex((f) => f.length >= k); return i < 0 ? null : i + 1;};
   const together = (k) => {
@@ -162,6 +156,34 @@ for (const slot of Object.keys(decks)) {
 
 /* --- The table: the measures of phase 3, taken from these same games -------------------------------------------- */
 const read = games.filter((g) => g.table);
+
+/* Attacks on planeswalkers are read from the full records a batch keeps (a sample of its games): the journal names the
+   planeswalker attacked beside the player who defends it. */
+const {tableDefinition} = await mod("game/engine/cards/definitions.mjs");
+function walkerAttacks(dir) {
+  const got = {records: 0, declarationsWithAWalkerToAttack: 0, declarationsThatAttackedOne: 0};
+  if (!existsSync(dir)) return {...got, shareThatAttackedOne: null};
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    const journal = JSON.parse(readFileSync(path.join(dir, file), "utf8")).journal;
+    if (!journal) continue;
+    got.records += 1;
+    const walkers = new Map(), out = new Set();
+    for (const {kind, data} of journal) {
+      const f = data?.fields ?? {}, c = f.card;
+      if (kind === "GameEventCardChangeZone" && c) {
+        if (f.to?.zoneType === "Battlefield" && tableDefinition(c.name)?.types?.includes("Planeswalker")) walkers.set(c.cardId, c.controller ?? c.owner);
+        else if (f.from?.zoneType === "Battlefield") walkers.delete(c.cardId);
+      } else if (kind === "GameEventPlayerLivesChanged" && f.newLives <= 0) out.add(f.player?.playerId);
+      else if (kind === "GameEventAttackersDeclared") {
+        const list = f.attackers ?? [];
+        if (!list.length || ![...walkers.values()].some((who) => who !== f.player?.playerId && !out.has(who))) continue;
+        got.declarationsWithAWalkerToAttack += 1;
+        if (list.some((a) => a.defender?.planeswalker)) got.declarationsThatAttackedOne += 1;
+      }
+    }
+  }
+  return {...got, shareThatAttackedOne: share(got.declarationsThatAttackedOne, got.declarationsWithAWalkerToAttack)};
+}
 const withinTwo = (seats) => {
   let chances = 0, kept = 0;
   for (const g of read) for (const i of seats(g)) {
@@ -189,7 +211,7 @@ const pressure = {
       return [p, {chances, share: share(kept, chances)}];
     }))},
   attacksWhenOneSeatIsClearlyAhead: {attackers: attacks.leaderChances, shareAtTheLeader: share(attacks.atLeader, attacks.leaderChances), evenShare: share(attacks.fairShare, attacks.leaderChances)},
-  planeswalkersDrawAttacks: {declarationsWithAWalkerToAttack: attacks.walkerChances, shareThatAttackedOne: share(attacks.walkerHit, attacks.walkerChances)},
+  planeswalkersDrawAttacks: walkerAttacks(path.join(inDir, "records")),
   robSeatFirstAttacked: {medianOwnTurn: median(read.filter((g) => g.firstAttacked !== null).map((g) => g.firstAttacked)), neverShare: share(read.filter((g) => g.firstAttacked === null).length, read.length),
     notBeforeOwnTurn6Share: share(read.filter((g) => g.firstAttacked === null || g.firstAttacked >= 6).length, read.length)},
   notMeasured: ["wasted casts (no useful target, X of 0, removal that cannot kill)", "a counterspell used on a commander or engine when the seat has one and the mana"],

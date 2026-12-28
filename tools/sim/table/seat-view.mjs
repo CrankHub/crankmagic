@@ -55,8 +55,9 @@ function nameMap(state) {
 }
 
 function players(view) {
-  const state = view.state, me = view.seat, all = nameMap(state), out = [];
-  for (const p of state.players) {
+  const state = view.state, me = view.seat, all = nameMap(state);
+  return state.players.map((p) => {
+    const out = [];
     const z = p.zones, mine = p.playerId === me;
     const head = [`${p.name}${mine ? " (YOU)" : ""}`, p.health?.status !== "active" ? "OUT OF THE GAME" : `life ${p.life}`,
       `hand ${z.Hand.count}`, `library ${z.Library.count}`, ...counters(p),
@@ -71,8 +72,8 @@ function players(view) {
     if (command.length) out.push(`  command zone: ${command.join(", ")}`);
     if (z.Graveyard?.cards?.length) out.push(`  graveyard: ${z.Graveyard.cards.map((c) => c.name).join(", ")}`);
     if (z.Exile?.cards?.length) out.push(`  exile: ${z.Exile.cards.map((c) => (c.faceDown ? "a face-down card" : c.name)).join(", ")}`);
-  }
-  return out;
+    return {name: p.name, lines: out};
+  });
 }
 
 function hand(view) {
@@ -95,41 +96,47 @@ function combat(view) {
   const list = view.state.combat?.attacks ?? [];
   if (!list.length) return [];
   const all = nameMap(view.state), who = (id) => (id === view.seat ? "YOU" : view.state.players[id]?.name ?? `seat ${id}`);
-  return ["## Attacking now", ...list.map((a) => `  ${all.get(a.attacker) ?? "a creature"} #${a.attacker} -> ${a.planeswalker !== undefined && a.planeswalker !== null ? all.get(a.planeswalker) ?? "a planeswalker" : who(a.defender)}`)];
+  return ["## Attacking now", ...list.map((a) => `  ${all.has(a.attacker) ? `${all.get(a.attacker)} #${a.attacker}` : "an attacker that has left"} -> ${a.planeswalker !== undefined && a.planeswalker !== null ? all.get(a.planeswalker) ?? "a planeswalker" : who(a.defender)}`)];
 }
 
 export function question(view) {
   const d = view.decision;
   if (!d) return ["(nothing is being asked of you)"];
-  const out = [`## DECISION: ${d.title}`];
+  const out = [`## DECISION (q ${view.revision}): ${d.title}`];
   const kind = d.mode === "one" || d.mode === "boolean" || d.mode === "index" || d.mode === "draw" ? "choose one: {\"i\":[n]}"
     : d.mode === "many" || d.mode === "order" ? `choose ${d.min ?? 0} to ${d.max ?? d.options?.length ?? 0}${d.mode === "order" ? " in order" : ""}: {\"i\":[n, ...]}`
     : d.mode === "integer" ? `a whole number from ${d.min ?? 0} to ${d.max}: {"value":n}`
     : d.mode === "damage" ? `divide ${d.total} damage among the options below, in their order: {"amounts":[n, ...]}`
     : d.mode === "amount" ? `divide ${d.total} among the options below, in their order (at least ${d.minEach ?? 0} each): {"amounts":[n, ...]}`
     : d.mode === "text" ? "type an answer: {\"text\":\"...\"}" : "acknowledge: {\"i\":[]}";
-  out.push(`(${kind})`);
+  out.push(`(${kind.replace(/\{"/g, `{"q":${view.revision},"`)})`);
   for (const k of ["instruction", "prompt", "description", "text", "note"]) if (typeof d[k] === "string" && d[k] !== d.title) out.push(d[k]);
   if (d.budget) out.push(`budget: the chosen options' ${d.budget.by} may total at most ${d.budget.most}`);
-  const line = (o) => `${o.index}: ${o.label}${o.act && !["pass", "activate-mana"].includes(o.act) ? ` <${o.act}>` : ""}${o.detail ? ` -- ${o.detail}` : ""}${o.lean ? ` [${o.lean}]` : ""}${o.lethal !== undefined ? ` (lethal ${o.lethal})` : ""}${o.max !== undefined ? ` (at most ${o.max})` : ""}${o.cardId !== undefined && d.kind !== "priority" ? ` (card #${o.cardId})` : ""}${o.endsTurn ? " (ends your turn)" : ""}`;
+  const line = (o) => `${o.index}: ${o.label}${o.act && !["pass", "activate-mana"].includes(o.act) ? ` <${o.act}>` : ""}${o.detail ? ` -- ${o.detail}` : ""}${o.lean ? ` [${o.lean}]` : ""}${o.lethal !== undefined ? ` (lethal ${o.lethal})` : ""}${o.max !== undefined ? ` (at most ${o.max})` : ""}${(o.affected ?? o.cardId) !== undefined && d.kind !== "priority" ? ` (card #${o.affected ?? o.cardId})` : ""}${o.endsTurn ? " (ends your turn)" : ""}`;
   /* Tapping for mana by hand is offered beside every cast (a cast pays for itself), so those share one line. */
   const taps = (d.options ?? []).filter((o) => o.act === "activate-mana");
   for (const o of d.options ?? []) if (o.act !== "activate-mana") out.push(`  ${line(o)}`);
   if (taps.length) out.push(`  tap for mana by hand (casting pays by itself) -- ${taps.map(line).join("; ")}`);
   if (d.cancel?.way) out.push("(you may cancel this: POST /cancel)");
-  if (view.mayYield) out.push("(you may yield: POST /yield passes for you until something needs you)");
+  if (view.mayYield) out.push("(you may yield: POST /yield passes for you until your turn; you are still asked when attacked, targeted, or an opponent casts something you could answer)");
   return out;
 }
 
-/** The whole screen: the table, your hand, the stack, what happened since `since` and the question. */
-export function renderView(view, {since = -1, yourTurn = null} = {}) {
+/**
+ * The screen: what happened since `since`, the table, your hand, the stack and the question. Given a `memo`, a player's
+ * block or the hand that reads as it did last time is said to be unchanged; `full` prints everything (and remembers it).
+ */
+export function renderView(view, {since = -1, yourTurn = null, memo = {}, full = false} = {}) {
+  const changed = (key, lines) => {const text = lines.join("\n"), same = !full && memo[key] === text; memo[key] = text; return !same;};
   const state = view.state;
   const fresh = (view.history ?? []).filter((l) => l.seq > since && l.mark !== "quiet");
   const out = [];
   if (fresh.length) out.push("## Since you last looked", ...fresh.map((l) => `  ${l.text}`));
   out.push(state.turn ? `## Table turn ${state.turn}, ${state.phase}, ${state.turnPlayerId === view.seat ? "YOUR turn" : `${state.players[state.turnPlayerId]?.name}'s turn`}${yourTurn ? ` (your turn number ${yourTurn})` : ""}` : "## Before the first turn (you are choosing your opening hand)");
-  out.push(...players(view), ...hand(view), ...combat(view), ...stack(view));
-  if (view.manaSources?.length) out.push(`(mana sources ready: ${view.manaSources.length})`);
+  for (const p of players(view)) out.push(...(changed(p.name, p.lines) ? p.lines : [`## ${p.name}: unchanged`]));
+  const inHand = hand(view);
+  out.push(...(changed("hand", inHand) ? inHand : ["## Your hand: unchanged"]), ...combat(view), ...stack(view));
+  if (view.manaSources?.length) out.push(`(your untapped mana sources: ${view.manaSources.filter((s) => s.ready).length})`);
   if (view.status === "finished") out.push(`## THE GAME IS OVER: ${view.result?.reason ?? ""}`);
   else out.push(...question(view));
   return out.join("\n");

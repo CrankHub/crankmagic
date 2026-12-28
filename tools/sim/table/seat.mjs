@@ -9,7 +9,8 @@
 
    GET  /brief            the deck's plan and its list
    GET  /look             the table and the question
-   POST /answer           {"i":[n]} | {"amounts":[..]} | {"value":n} | {"text":".."}, each with an optional "why"
+   POST /answer           {"q":n,"i":[n]} | {"q":n,"amounts":[..]} | {"q":n,"value":n} | {"q":n,"text":".."}, with an optional
+                          "why"; q is the question's number, so a stale answer is refused
    POST /cancel  /yield   the board's own Cancel and Yield turn
    GET  /card?name=..     a card's printed text (repeat name= for several)
    POST /note             {"text":".."}: a finding, kept with the game
@@ -48,6 +49,7 @@ const storage = memoryStorage(), matchId = `b-${slot}-${seed}`, started = Date.n
 const counts = {decisions: 0, refused: 0, yields: 0, cancels: 0};
 const boards = [], seatsTurns = [0, 0, 0, 0], castable = [null, null, null, null], missingAt = [];
 let last = null, present = [new Set(), new Set(), new Set(), new Set()], seen = -1, failed = null, written = false;
+const memo = {};
 
 const room = await startRoom({storage, matchId, cards: tableCards, candidates: tableCandidates, pod, seed: `base-${slot}-${seed}`, slice: 20});
 
@@ -114,6 +116,11 @@ async function apply(entry) {
 async function input(body, kind) {
   if (room.status === "finished" || failed) return "The game is over. Nothing more to answer.";
   const view = room.view(seatId), d = view.decision;
+  /* An answer names the question it answers, so one sent without reading the screen is refused, not applied. */
+  if (kind === "answer" && body.q !== view.revision) {
+    counts.refused += 1;
+    return `REFUSED: an answer must carry "q" with the number of the open question (it is ${view.revision}). Read the screen, then answer it.\n\n${screen(true)}`;
+  }
   const entry = kind === "answer"
     ? {kind, answer: {...(Array.isArray(body.i) ? {indices: body.i} : {}), ...(Array.isArray(body.amounts) ? {amounts: body.amounts} : {}), ...(Number.isInteger(body.value) ? {value: body.value} : {}), ...(typeof body.text === "string" ? {text: body.text} : {})}}
     : {kind};
@@ -131,9 +138,9 @@ async function input(body, kind) {
   return screen();
 }
 
-function screen(again = false) {
+function screen(full = false) {
   const view = room.view(seatId);
-  const text = renderView(view, {since: again ? Infinity : seen, yourTurn: view.yourTurn ?? null});
+  const text = renderView(view, {since: full ? Infinity : seen, yourTurn: view.yourTurn ?? null, memo, full});
   seen = Math.max(seen, ...(view.history ?? []).map((l) => l.seq));
   return failed ? `THE GAME STOPPED: ${failed}\n${text}` : text;
 }
