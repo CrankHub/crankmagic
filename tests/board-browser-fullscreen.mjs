@@ -30,7 +30,7 @@ async function open(hash, {file = PAGES[0], view = "focus", phase = "playing", w
   const table = {tableId: "fullscreen01", phase, matchId: phase === "playing" ? sample.matchId : null, youAreHost: true, away: [], blockers: [], rules: {},
     seats: sample.state.players.map((p) => ({seatId: p.playerId, name: p.name, kind: p.playerId === sample.seat ? "human" : "ai", you: p.playerId === sample.seat, occupied: true}))};
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block"});
-  await context.addInitScript((v) => {localStorage.setItem("cm-board-view", v); localStorage.setItem("crankmagic-audio-muted", "true");}, view);
+  await context.addInitScript((v) => {localStorage.setItem("cm-board-view", v); localStorage.setItem("cm-board-view-switched", "1"); localStorage.setItem("crankmagic-audio-muted", "true");}, view);
   const page = await context.newPage(); if (stub) await stub(page);
   const errors = []; page.on("pageerror", (x) => errors.push(x.message));
   await page.route(`${base}/${file}*`, (r) => r.fulfill({contentType: "text/html", body: htmlOf(file)}));

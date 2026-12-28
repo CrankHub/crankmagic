@@ -121,7 +121,7 @@ try {
   ok(spots.ground && spots.mat, `the bare table and a bare place on the mat can both be reached (${JSON.stringify(spots)})`);
 
   /* ---- 1. the wheel zooms, toward the pointer ---- */
-  const zoomSlider = () => page.getByRole("slider", {name: "Table zoom", exact: true});
+  const zoomSlider = () => page.getByRole("slider", {name: "Battlefield zoom", exact: true});
   await page.getByRole("button", {name: "Camera ▾"}).click();
   eq(await zoomSlider().inputValue(), "100", "the zoom starts at 100%");
   const point = await page.evaluate(({fx,fy})=>{const region=document.querySelector('.cm-stage-region'),r=region.getBoundingClientRect(),want={x:r.left+r.width*fx,y:r.top+r.height*fy};let best=null,distance=Infinity;for(let y=r.top+20;y<r.bottom-20;y+=9)for(let x=r.left+20;x<r.right-20;x+=9){const el=document.elementFromPoint(x,y),d=(x-want.x)**2+(y-want.y)**2;if(el?.matches('.cm-stage-canvas,.cm-stage-region')&&CrankStage.pick(x,y)&&d<distance){best={x,y};distance=d;}}if(!best)throw new Error('no native bare table point for wheel zoom');return best;},{fx:.7,fy:.55});
@@ -207,7 +207,7 @@ try {
   eq(await page.evaluate(() => localStorage.getItem("cm-board-tilt-v5")), "44", "dragging the bare table still tilts it, as before (52 to 44 from the floor)");
   eq((await diag(page)).pan, panned.pan, "and does not move the view");
   await page.getByRole("button", {name: "Camera ▾"}).click();
-  await page.getByRole("slider", {name: "Table tilt", exact: true}).fill("40");
+  await page.getByRole("slider", {name: "Battlefield tilt", exact: true}).fill("40");
   await page.locator("[data-action=board-camera-reset]").click();
   await page.getByRole("button", {name: "Camera ▾"}).click();
   const home = await diag(page);

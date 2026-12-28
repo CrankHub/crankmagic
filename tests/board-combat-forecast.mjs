@@ -43,7 +43,7 @@ const show = async (t, sel) => {sock.send(JSON.stringify({type: "view", view: vi
 const attack = async (mine, theirs) => {
   const t = table(mine, theirs);
   await show(t, "#cm-board-decision.is-attacking");
-  const words = async (loc) => (await loc.locator("[data-outlook]").evaluateAll((ms) => ms.map((m) => m.getAttribute("title").replace(/ \(as the table stands[^)]*\)$/, "")))).join(" | ");
+  const words = async (loc) => (await loc.locator("[data-outlook]").evaluateAll((ms) => ms.map((m) => m.getAttribute("title").replace(/ \(as the battlefield stands[^)]*\)$/, "")))).join(" | ");
   const tiles = [];
   for (const id of t.mine) tiles.push(await words(page.locator(`.cm-attack-tray [data-action=board-attack-send][data-card="${id}"]`)));
   return {tiles, row: await words(page.locator('[data-action=board-attack-target][data-target="1:"]')), t};
@@ -70,7 +70,7 @@ try {
   /* The block panel: AI 2 attacks. */
   const tile = async (mine, theirs) => {
     await show(table(mine, theirs, {blocking: true}), ".cm-block-tile");
-    return (await page.locator(".cm-block-tile [data-outlook]").evaluateAll((ms) => ms.map((m) => m.getAttribute("title").replace(/ \(as the table stands[^)]*\)$/, "")))).join(" | ");
+    return (await page.locator(".cm-block-tile [data-outlook]").evaluateAll((ms) => ms.map((m) => m.getAttribute("title").replace(/ \(as the battlefield stands[^)]*\)$/, "")))).join(" | ");
   };
   eq(await tile([BEAR], [HULK]), "Your creature dies | 4 tramples over", "blocking a 6/6 trampler with a 2/2: it dies, and 4 gets through");
   eq(await tile([BEAR], [TORTOISE]), "Your creature dies", "blocking the Tortoise warns");

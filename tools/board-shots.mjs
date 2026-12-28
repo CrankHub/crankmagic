@@ -68,7 +68,7 @@ const table = {tableId: "boardshots01", phase: "playing", matchId: sample.matchI
 
 const context = await browser.newContext({viewport: {width: W, height: H}, ...(MOTION ? {} : {reducedMotion: "reduce"}), serviceWorkers: "block"});
 await context.addInitScript(([view, tilt, background, draw, resolution, keep]) => {
-  localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true");
+  localStorage.setItem("cm-board-view", view); localStorage.setItem("cm-board-view-switched", "1"); localStorage.setItem("crankmagic-audio-muted", "true");
   for (const [k, v] of keep) localStorage.setItem(k, v);
   if (tilt) localStorage.setItem("cm-board-tilt-v5", tilt);
   if (background) {localStorage.setItem("cm-stage-background", background); localStorage.setItem("cm-stage-background-switched", "1");}

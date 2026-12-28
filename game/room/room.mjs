@@ -105,6 +105,7 @@
  * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
  * 10: what the playtests of December 28, 2026 showed (ROB-732; pilots/ladder.mjs, PLAYTEST_RULES): the Veteran reads Hard's ladder, so it
  *     counters; a commander is cast when it can be; mana is not held for nothing; cards are not wasted and removal is aimed.
+ * 11: an instant removal is not shot at a blocker while it could take something better (ROB-741; pilots/ladder.mjs, KEPT_RULES).
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -594,7 +595,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 10;
+export const PILOT_RULES = 11;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
@@ -1421,7 +1422,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const keepMana = beats.keepStepMana === true ? {keepStepMana: seats.flatMap((s, seat) => (s.pilot !== "house" ? [seat] : []))} : {};
       /* And whether a cast tapped for tops up floating mana and taps a source for all it makes (`pooledTaps`, rules/actions.mjs):
          a match launched before it lacks the key, and so offers what it offered then. */
-      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.countedTaps === true ? {countedTaps: true} : {}), ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}), ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}), ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}), ...(pod?.escapeTaps === true ? {escapeTaps: true} : {}), ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {})};
+      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.countedTaps === true ? {countedTaps: true} : {}), ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}), ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}), ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}), ...(pod?.escapeTaps === true ? {escapeTaps: true} : {}), ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.hurtTaps === true ? {hurtTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {})};
       pilotPicks = beats.pilotPicks === true;
       pilotProvocation = beats.pilotProvocation === true;
       pilotPressure = beats.pilotPressure === true;

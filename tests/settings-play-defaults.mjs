@@ -51,6 +51,7 @@ const PREFIXED = {"cm-board-zone-split:focus:1": "0.3", "cm-board-zone-split:ful
 const NOT_SETTINGS = {
   "cm-stage-land-draw": "the suites' way to draw the landscape in software, never a player's choice",
   "cm-stage-background-switched": "the mark that this browser's old room went to the landscape once (ROB-698): a record of what happened to this browser, not a choice",
+  "cm-board-view-switched": "the mark that this browser's old view went to Realm once (ROB-725): a record of what happened to this browser, not a choice",
   "crankmagic-play-seat": "your seat in the game you are at, so a reload takes you back to it",
   "crankmagic-known-": "this tab's cache of which cards a kind of table can play (sessionStorage)",
   "cm-lobby": "the lobby you are setting up: decks and seats for the next game"};

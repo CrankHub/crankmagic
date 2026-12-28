@@ -24,7 +24,7 @@ box.innerWidth = 1440; box.innerHeight = 900; /* the window the board reads when
 box.performance = {now: () => 0};
 box.setTimeout = () => 0; box.clearTimeout = () => {};
 vm.runInNewContext(readFileSync(new URL("../crankmagic-board.js", import.meta.url), "utf8"), box);
-const C = {esc: (x) => String(x), actions: {}, button: () => "", cardScaleRange: () => [60, 160], cardScale: () => 100, cardScaleSlider: () => "", state: {preferences: {}}, HELP: {}, main: null};
+const C = {esc: (x) => String(x), PLAY_WORDS: {field: "battlefield", Field: "Battlefield", realm: "Realm", playmat: "Playmat"}, actions: {}, button: () => "", cardScaleRange: () => [60, 160], cardScale: () => 100, cardScaleSlider: () => "", state: {preferences: {}}, HELP: {}, main: null};
 box.CrankFeatures[0](C);
 const calloutsFor = (was, next) => JSON.parse(JSON.stringify(box.CrankBoard.calloutsFor(was, next)));
 ok(typeof box.CrankBoard.calloutsFor === "function", "the board exposes its reading of a view for this suite");

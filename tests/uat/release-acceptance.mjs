@@ -92,7 +92,7 @@ try {
     await nav("Play");
     if (await page.getAttribute('meta[name="crankmagic-play"]', "content") === "cloud") {
       await page.locator("#cm-play-home").waitFor({timeout: 20000});
-      ok(await page.getByRole("heading", {name: "A place at the table"}).count() === 1 && await page.locator(".cm-ng-dialog").count() === 0, "Play opens the Commander lounge before table setup");
+      ok(await page.getByRole("heading", {name: "Your place on the battlefield"}).count() === 1 && await page.locator(".cm-ng-dialog").count() === 0, "Play opens the Commander lounge before table setup");
       await shot("02-play-lounge");
       await page.getByRole("button", {name: "Start a new game", exact: true}).click();
       await page.locator(".cm-ng-dialog").waitFor({timeout: 20000});
