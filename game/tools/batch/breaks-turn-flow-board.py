@@ -34,9 +34,9 @@ BREAKS = [
      'passAfterCast: true, endAsks: true, untapMana: true,',
      'passAfterCast: true, untapMana: true,'),
     ('Settings does not save it', 'crankmagic-settings-play.js',
-     "values:{play:{...play,stepByStep:on}}",
-     "values:{}"),
+     "values.play={...(values.play||p.play),[name]:v};",
+     ""),
     ('Settings shows it off whatever it is', 'crankmagic-settings-play.js',
-     'stepByStep=(p.play||{}).stepByStep===true;',
-     'stepByStep=false;'),
+     "v=>v===true,{preview:null}",
+     "v=>false,{preview:null}"),
 ]

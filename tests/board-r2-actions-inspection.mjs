@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser,ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser,boardSettings,ROOT} from "./uat/browser-runner.mjs";
 const {browser,base,stub,close}=await openBrowser({name:"board-r2-actions-inspection",flag:"GEOMETRY_REQUIRED"});
 const sample=JSON.parse(readFileSync(path.join(ROOT,"docs/reference/replit-sample-views.json"),"utf8")).views[13];
 const html=readFileSync(path.join(ROOT,"index.html"),"utf8").replace("</head>",'<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -176,11 +176,10 @@ try{
  await page.locator('.cm-required-popup [data-action=board-flow-choice]',{hasText:'Forest and Sol Ring'}).click();
  eq(sent.filter(x=>x.type==='act').length,beforePay,'payment is not sent on selection');
  ok((await page.locator('.cm-required-popup #cm-board-decision').innerText()).includes('Forest and Sol Ring')&&await page.locator('.cm-required-popup [data-action=board-flow-confirm]').count()===1,'payment sources shown for review, awaiting Confirm');
- /* Play settings moved from the account menu to the Camera menu with the 3D HUD, and on to the Table menu (ROB-220). */
- await page.locator('[data-action=board-table-menu]').click();
- await page.locator('[data-action=board-tools]').click();await page.keyboard.press('Escape');
- await page.locator('#cm-board-tools').waitFor({state:'detached',timeout:3000});
- eq(await page.locator('#cm-board-tools').count(),0,'Escape closes the foremost Settings menu');
+ /* Settings opens from the header (ROB-724); before that from the Table menu (ROB-220). */
+ await boardSettings(page);await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>!document.querySelector('#cm-dialog[open]'),null,{timeout:3000});
+ eq(await page.locator('#cm-dialog[open]').count(),0,'Escape closes the foremost window, Settings');
  eq([await page.locator('.cm-required-popup [data-action=board-combat-inspect]').count(),await page.locator('.cm-required-popup [data-action=board-flow-confirm]').count()],[1,1],'closing Settings preserves the card being reviewed and its pending answer, in the pop-up (ROB-208, ROB-319; once the Actions desk)');
  await page.keyboard.press('Escape');
  const moved=structuredClone(payment);moved.revision=++revision;await show(moved);

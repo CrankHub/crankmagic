@@ -26,7 +26,7 @@ BREAKS = [
     ('the mark not read: a room picked later switched again', 'crankmagic-board.js',
      'if (!list || stored(BACKGROUND_SWITCHED_KEY)) return;',
      'if (!list) return;'),
-    ('Restore default settings forgetting the mark: a room picked after a reset switched again', 'crankmagic-settings-play.js',
+    ('Restore Play defaults forgetting the mark: a room picked after a reset switched again', 'crankmagic-settings-play.js',
      "'cm-stage-background','cm-stage-table',",
      "'cm-stage-background','cm-stage-background-switched','cm-stage-table',"),
     ('the table design forgotten with the room', 'crankmagic-board.js',
