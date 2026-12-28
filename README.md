@@ -1177,6 +1177,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `ai-seat-record` — `tests/ai-seat-record.mjs` (a game's record says each AI seat's opening hand, land drops, attackers able and sent, every answer with its reason and the better target passed over, and who led; a land taken back is counted once)
 - `persona-signatures` — `tests/persona-signatures.mjs` (the AI personas stay apart at every level: Dane at the leader, Vera at engines, Rook at the open seat; the one who polices the table keeps a counterspell for the leader)
 - `ai-wipes-and-hands` — `tests/ai-wipes-and-hands.mjs` (an AI seat keeps a wipe whose deaths would pay the player it is aimed at, and goes for what pays first; no opening hand is kept that can cast none of its spells)
+- `ai-playtest-1228` — `tests/ai-playtest-1228.mjs` (what the December 28 playtests showed the AI seats doing, each as a board: the commander cast, a board built before mana is only kept up, no card spent on nothing or for an opponent, removal and blocks by what a card does, and the Veteran on the ladder)
 - `ai-walkers` — `tests/ai-walkers.mjs` (an AI seat holds removal for a planeswalker about to use its ultimate, and every Hard seat watches for one)
 - `persona-nature` — `tests/persona-nature.mjs` (Sable hits back, Benny keeps off, Marcus and June attack as they are known for, and all four still block a kill, take one and stop a wipe)
 - `ai-easy` — `tests/ai-easy.mjs` (an Easy seat misses a second spell, a good block and a kill more often than it did, and never a block that saves it)
