@@ -1852,7 +1852,7 @@ try {
   await reviewGame.click();
   await rob.page.locator("#cm-sec-record .cm-record-table").waitFor({timeout: 30000});
   const row = (await rob.page.locator("#cm-sec-record .cm-record-table tbody tr").allInnerTexts());
-  ok(row.length === 1 && /unfinished/.test(row[0]) && /Table/.test(row[0]) && !/\bAI\b/.test(row[0]), `D1's Record reads the game back: unfinished, played at a table, no AI (${row[0].replace(/\s+/g, " ").trim()})`);
+  ok(row.length === 1 && /unfinished/.test(row[0]) && /Play/.test(row[0]) && !/\bAI\b/.test(row[0]), `D1's Record reads the game back: unfinished, played in CrankMagic, no AI (${row[0].replace(/\s+/g, " ").trim()})`);
   await rob.page.locator("#cm-sec-record").scrollIntoViewIfNeeded();
   await shot(rob.page, "record-table-game-1400");
   /* A game with an AI in it says so, so a win over the house pilot never passes for one over friends. */
@@ -1864,7 +1864,7 @@ try {
   const aiRow = (await rob.page.locator("#cm-sec-record .cm-record-table tbody tr").allInnerTexts())[0] || "";
   await rob.page.locator("#cm-sec-record").scrollIntoViewIfNeeded();
   await shot(rob.page, "record-ai-game-1400");
-  ok(/win/.test(aiRow) && /Table/.test(aiRow) && /\bAI\b/.test(aiRow), `a table game with an AI seat is badged AI on the Record (${aiRow.replace(/\s+/g, " ").trim()})`);
+  ok(/win/.test(aiRow) && /Play/.test(aiRow) && /\bAI\b/.test(aiRow), `a table game with an AI seat is badged AI on the Record (${aiRow.replace(/\s+/g, " ").trim()})`);
 
   eq([leaks(MAYA, "Rob"), leaks(ROB, "Maya", [castName, heldName])], [0, 0], `across the whole game, no frame to either named a card of the other's hand or library, history included (${frames[MAYA].length + frames[ROB].length} frames; ${castName} was cast in the open)`);
   eq(writes.filter((w) => w.header !== "play" || !/^application\/json/.test(w.type || "")), [], `every one of the board's ${writes.length} writes carried Play's header and JSON`);

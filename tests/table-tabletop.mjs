@@ -412,9 +412,9 @@ try {
   }
   /* A background other than the default: the second landscape, in Settings › Video (ROB-724). */
   await boardSettings(page,'video');
-  const background=page.getByRole('combobox',{name:'Background',exact:true}),other=await background.locator('option').nth(1).getAttribute('value');
+  const background=page.getByRole('combobox',{name:'Battlefield',exact:true}),other=await background.locator('option').nth(1).getAttribute('value');
   await background.selectOption(other);
-  assert.equal(await page.getByRole('combobox',{name:'Table design',exact:true}).count(),0,'Settings › Video, where the Background is, offers no Table design: the designs went with the rooms');
+  assert.equal(await page.getByRole('combobox',{name:'Table design',exact:true}).count(),0,'Settings › Video, where the battlefield is chosen, offers no Table design: the designs went with the rooms');
   await saveSettings(page);
   await page.getByRole('button',{name: 'Camera ▾'}).click();
   for(const width of [1400,1280,1024]) {
@@ -515,7 +515,7 @@ try {
   assert.equal(await page.locator('[data-action="board-also"]').count(),0,'the fixed Actions module suppresses the optional-actions popup');
   assert.equal(await page.locator('.cm-stage-rail [data-action="board-rotate"], .cm-stage-rail [data-action="board-view"]').count(),0,'legacy seat and view buttons are removed from the drawer');
   if(!await page.locator('.cm-stage-camera [data-action=board-view]').count()) await page.locator('[data-action=board-camera]').click();
-  assert.deepEqual(await page.locator('.cm-stage-camera [data-action=board-view]').evaluateAll(es=>es.map(e=>e.dataset.view)),['focus','full'],'Camera\'s View group is Focus and 3D');
+  assert.deepEqual(await page.locator('.cm-stage-camera [data-action=board-view]').evaluateAll(es=>es.map(e=>e.dataset.view)),['full','focus'],'Camera\'s View group is Realm, then Playmat');
   await page.locator('.cm-stage-camera [data-view=full]').click();
   await page.getByRole('button',{name:'Open AI Coach',exact:true}).click();
   await page.locator('.cm-stage-rail #cm-board-coach .cm-coach-input').fill('Keep this draft while moving modules');
@@ -561,7 +561,7 @@ try {
   await page.setViewportSize({width:1400,height:900});
   for(const [selector,action] of [['.cm-stage-rail','board-stage-rail'],['.cm-stage-side','board-stage-side']]) if(await page.locator(`${selector}.is-open`).count()) await page.locator(`.cm-stage-handle[data-action=${action}]`).click();
   await boardSettings(page,'video');
-  await page.getByRole('combobox',{name:'Background',exact:true}).selectOption({index:0});
+  await page.getByRole('combobox',{name:'Battlefield',exact:true}).selectOption({index:0});
   await saveSettings(page);
   const row=page.locator('.cm-stage-front [data-card-section$=":others"]');
   const order=()=>row.locator('[data-arrange-card]').evaluateAll(els=>els.map(el=>el.dataset.card));
