@@ -26,6 +26,7 @@ import {projectFor} from "../game/engine/projection.mjs";
 import {memoryStorage, createMatchStore} from "../game/engine/storage.mjs";
 import {startRoom, openRoom, basicCards, leastAnswer, PILOT_RULES} from "../game/room/room.mjs";
 import {replayMatch} from "../game/room/replay.mjs";
+import {addToHistory, historyLines} from "../game/room/history.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks += 1; };
@@ -344,7 +345,7 @@ const both = (...hers) => [at(0, "battlefield", AC), at(1, "battlefield", TR, ..
   /* At the table: the key saved with the match, and the game reopened and replayed; a match without it plays on as it did. */
   const cards = (name) => index.definition(name) ?? basicCards(name);
   const deck = (names) => Array.from({length: 60}, (_, i) => names[i % names.length]);
-  for (const [name, more] of [["new", NOW], ["older", {}]]) {
+  for (const [name, more] of [["new", NOW], ["older", {}], ["said", {...NOW, insteadSaid: true}]]) {
     const storage = memoryStorage();
     const pod = {...more, passEmpty: true, endAsks: true, pilotRules: PILOT_RULES, seats: [
       {seatId: "rob", name: "Rob", pilot: "human", commander: [], cards: deck(["Plains", "Plains", AC])},
@@ -370,10 +371,44 @@ const both = (...hers) => [at(0, "battlefield", AC), at(1, "battlefield", TR, ..
     ok(drew.length > 0, `${name}: Maya draws at the table with both cards out`);
     eq(drew[0][1], more.enlargedDraws ? 1 : 2, `${name}: ${more.enlargedDraws ? "one card for her, the other Rob's" : "two, as it was"}`);
     eq((await createMatchStore(storage, name).loadMatch()).pod.enlargedDraws, more.enlargedDraws, `${name}: its saved pod says which rule it plays by`);
+    eq(room.view("rob").history.some((l) => l.text === `${AC}: Rob and Maya each draw a card instead`), more.insteadSaid === true, `${name}: its history ${more.insteadSaid ? "says why" : "is as it was"}`);
     eq((await openRoom({storage, matchId: name, cards})).fingerprint(), room.fingerprint(), `${name}: opened again, the same game`);
     ok((await replayMatch({storage, matchId: name, cards})).same, `${name}: and it replays to the same game`);
   }
   ok(/^ {6}enlargedDraws: true,$/m.test(readFileSync(new URL("../game/room/table.mjs", import.meta.url), "utf8")), "a table's new match carries the key");
+}
+
+/* ---- the history says it (`insteadSaid`; game/room/history.mjs) ---- */
+{
+  const NAMES = ["Rob", "Maya", "Trey"], SAID = {insteadSaid: true};
+  const set = (more, setup, seats = 2) => runScenario({name: "instead-said", seats, ...more, at: {turn: 1, phase: "UPKEEP"}, setup, steps: []}, index.definition, {}).state;
+  const told = (events) => events.reduce((h, e) => addToHistory(h, e, NAMES), []).map((l) => l.text);
+  const EACH = `${AC}: Rob and Maya each draw a card instead`, ONE = ["Rob drew a card", "Maya drew a card"];
+  const rob = [at(0, "battlefield", AC)];
+  const s = set(SAID, rob), events = drawing(s, [1], 2);
+  eq(told(events), [EACH, ...ONE], "a draw of two replaced: said once, before the cards");
+  const said = historyLines(events[0], NAMES)[0], collector = s.zones.battlefield[0];
+  eq([said.actor, said.source, said.cards], [0, {name: AC, ref: collector}, [{name: AC, ref: collector}]], "by whom and with what, the card to be looked at");
+  eq(told(drawing(set(SAID, rob), [1], 1)), ["Maya drew a card"], "one card is not replaced: nothing said");
+  eq(told(drawing(set(SAID, rob), [0], 2)), ["Rob drew 2 cards"], "nor the Collector's own player's two");
+  eq(told(drawing(set({}, rob), [1], 2)), ONE, "a match launched before: the events it had");
+  const doubled = [...rob, at(1, "battlefield", TR)];
+  eq(told(drawing(set({...SAID, ...NOW}, doubled), [1], 1)), [EACH, ...ONE], "one card made two by Thought Reflection, then replaced: said");
+  eq(told(drawing(set(NOW, doubled), [1], 1)), ONE, "and not in a match launched before");
+  /* As an effect resolves beside a dredge: its draws made one at a time, and it is said once. */
+  const L = "Life from the Loam";
+  const loam = set(SAID, [...rob, at(1, "graveyard", L), at(1, "library", "Island", "Island", "Island", "Island", "Island")]);
+  const first = beginResolution(loam, [{effect: "draw", who: [1], count: 2}], {controller: 1, source: null});
+  eq(told(first.events), [EACH, "Rob drew a card"], "beside a dredge: said before Maya is asked");
+  const q = awaitingChoice(loam), rest = resolveAwaiting(loam, [q.options.find((o) => o.label === "Draw a card").index]);
+  eq(told(Array.isArray(rest) ? rest : rest?.events ?? []), ["Maya drew a card"], "and not again after");
+  /* Two players' Collectors: the one the drawing player chose is the one said. */
+  const two = set(SAID, [...rob, at(2, "battlefield", AC)], 3);
+  beginResolution(two, [{effect: "draw", who: [1], count: 2}], {controller: 1, source: null});
+  const w = awaitingChoice(two), chose = resolveAwaiting(two, [w.options.find((o) => /Rob/.test(o.label)).index]);
+  eq(told(Array.isArray(chose) ? chose : chose?.events ?? [])[0], EACH, "Rob's chosen over Trey's: Rob's said");
+  for (const [f, re] of [["../game/room/table.mjs", /^ {6}insteadSaid: true,$/m], ["../game/room/room.mjs", /pod\?\.insteadSaid === true \? \{insteadSaid: true\}/]])
+    ok(re.test(readFileSync(new URL(f, import.meta.url), "utf8")), `${f}: a new match carries the key`);
 }
 
 console.log(`engine-draws-replaced: ${checks} checks passed -- an opponent's two or more draws replaced, one each; whose of two players' asked of the drawing player before anything is drawn; departures; nobody to ask; an empty library; the pilot; beside dredge, the Collector first and then each one's own draw; a draw another effect made two, replaced once by each.`);
