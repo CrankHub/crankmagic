@@ -42,15 +42,12 @@ C.settingsTab({id:'appearance',icon:'<svg viewBox="0 0 16 16" width="16" height=
     {id:'motion',key:'account:reduceMotion',kind:'switch',title:'Reduce motion',help:'Stills animated backgrounds and transitions. Your device\'s own setting does the same.',get:()=>prefs().reduceMotion===true,preview:v=>C.previewMotion(v===(prefs().reduceMotion===true)?null:v),write:(values,v)=>{values.reduceMotion=v;}},
     {id:'terms',key:'account:terms',kind:'switch',title:'Term definitions on hover',help:'Underlines game terms in rules text; hover one to read it',get:()=>C.termsOn(),write:(values,v)=>{values.terms=v;}}]}]});
 
-/* ---------- Gameplay, until the Play lane's own rows land (ROB-724, phase 3) ----------
-   The Play settings the page held, as they were, in the tab they are moving to: each still saves as it is moved. */
+/* ---------- Confirmations: a row of Gameplay, whose tab is the Play lane's (crankmagic-settings-play.js) ---------- */
 const asks=(id,title)=>({id:'ask-'+id,key:'account:confirmSkips.'+id,kind:'switch',title,get:()=>!(prefs().confirmSkips||{})[id],write:(values,v,p)=>{values.confirmSkips={...(values.confirmSkips||p.confirmSkips),[id]:!v};}});
 const always=(id,title,help)=>({id,kind:'value',title,help,value:'Always'});
-C.settingsTab({id:'gameplay',icon:'⚔',label:'Gameplay',order:30,groups:()=>[
-  C.settingsPlayCard&&{title:'Play',rows:[{id:'play-card',kind:'html',html:`<div class="cm-set-legacy">${C.settingsPlayCard((id,title,body)=>body)}</div>`}]},
-  {title:'At the table',rows:[{id:'confirmations',kind:'nav',title:'Confirmations',help:'Steps that ask before they act',value:(n=>n?`${n} off`:'All on')(Object.values(prefs().confirmSkips||{}).filter(Boolean).length),pane:{title:'Confirmations',groups:()=>[
-    {title:'Ask before',rows:[asks('archive','Archiving a deck'),asks('deleteDeck','Deleting an archived deck permanently')]},
-    {title:'Always asked',rows:[always('ask-concede','Concede and end game','Confirmed before the game ends'),always('ask-choices','Choices, targets and costs','Cancel before you submit; Back keeps the previous selection'),always('ask-optional','Optional effects','Don\'t is offered only when the rules allow declining')]}]}}]}]});
+C.confirmationsRow=()=>({id:'confirmations',kind:'nav',title:'Confirmations',help:'Steps that ask before they act',value:(n=>n?`${n} off`:'All on')(Object.values(prefs().confirmSkips||{}).filter(Boolean).length),pane:{title:'Confirmations',groups:()=>[
+  {title:'Ask before',rows:[asks('archive','Archiving a deck'),asks('deleteDeck','Deleting an archived deck permanently')]},
+  {title:'Always asked',rows:[always('ask-concede','Concede and end game','Confirmed before the game ends'),always('ask-choices','Choices, targets and costs','Cancel before you submit; Back keeps the previous selection'),always('ask-optional','Optional effects','Don\'t is offered only when the rules allow declining')]}]}});
 
 /* ---------- AI Coach (AI-6, docs/plan-to-done-2026-09-30.md) ----------
    Kept with the person's preferences (`aiCoach`) and synced with the library, so the Worker reads the advisor's from the
