@@ -23,7 +23,7 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 
 /* The keys a table's new match carries, read from the table itself, so a flag it stops setting fails here. */
 const TABLE = Object.fromEntries([...readFileSync(new URL("../game/room/table.mjs", import.meta.url), "utf8").matchAll(/^\s+([a-z][A-Za-z]*Taps|manaSplits|xReduced): true,/gm)].map((m) => [m[1], true]));
-const BEFORE = {...TABLE, pricedTaps: false, xReduced: false};
+const BEFORE = {...TABLE, pricedTaps: false, hurtTaps: false, xReduced: false};
 ok(TABLE.pooledTaps && TABLE.pricedTaps && TABLE.xReduced && TABLE.manaSplits, "a table's new match asks for them");
 
 const index = loadCardIndex();
@@ -65,6 +65,24 @@ const OLD = "There's no way to cast it now: its targets, or another of its costs
   eq([casts(before, "Shade").length, why(before, "Shade")], [0, OLD], "a match launched without the key offers what it did (its tape's answers are indexes)");
   const free = board(["Shade"], ["Forest", "Caves of Koilos", "Swamp"]);
   ok(ways(free, casts(free, "Shade")[0]).every((w) => !w.includes("damage")), "with a Swamp too, no way that hurts is asked: nothing is paid that needn't be");
+}
+{
+  /* CITY OF BRASS: its damage is a trigger of its own for becoming tapped, and is said, reckoned and dealt as a pain land's is. */
+  ok(TABLE.hurtTaps, "a table's new match reads it");
+  const s = board(["Shade"], ["Forest", "City of Brass"]);
+  eq(words(s, casts(s, "Shade")[0]), "tapping City of Brass, Forest, 1 damage to you", "City of Brass, the only {B}: the offer names its damage");
+  cast(s, "Shade");
+  eq([tapped(s), s.stack.length, life(s)], [["City of Brass", "Forest"], 2, 40], "taken: both tapped, and its trigger waits on the stack above the spell");
+  const free = board(["Shade"], ["Forest", "City of Brass", "Swamp"]);
+  eq(ways(free, casts(free, "Shade")[0]), ["Swamp, Forest"], "with a Swamp too, City of Brass is left alone");
+  const both = board(["Shade"], ["Forest", "City of Brass", "Caves of Koilos"]);
+  eq(ways(both, casts(both, "Shade")[0]).sort(), ["Caves of Koilos, Forest and 1 damage to you", "City of Brass, Caves of Koilos and 1 damage to you", "City of Brass, Forest and 1 damage to you"], "beside a Caves of Koilos, whose {C} asks nothing, each way at 1 damage");
+  const two = board(["Twice"], ["City of Brass", "City of Brass"]);
+  eq(words(two, casts(two, "Twice")[0]), "tapping City of Brass, City of Brass, 2 damage to you", "two of them, both counted");
+  const last = board(["Shade"], ["Forest", "City of Brass"], {with: (x) => { x.players[0].life = 1; }});
+  eq(casts(last, "Shade").length, 0, "never the last life, as for a pain land");
+  const before = board(["Shade"], ["Forest", "City of Brass"], {flags: {hurtTaps: false}});
+  eq(words(before, casts(before, "Shade")[0]), "tapping City of Brass, Forest", "a match launched without the key offers what it did");
 }
 {
   /* A TALISMAN, a TREASURE, and which of them is the player's to say. */
