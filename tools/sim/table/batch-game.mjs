@@ -189,7 +189,7 @@ export async function playOne({decks, slot, seed, limitMs = Infinity, onProgress
 }
 
 /* Everything the line says that the journal holds. A seat's turn N is its own Nth turn; 0 is the opening. */
-function readJournal(journal, {me, seated, boards, state, ending}) {
+export function readJournal(journal, {me, seated, boards, state, ending}) {
   const mine = seated[me], listed = (n) => mine.asListed.get(n) ?? null;
   const own = [0, 0, 0, 0], commanderTurn = [null, null, null, null], out = [null, null, null, null];
   const cards = new Map(), opening = new Map(), dealt = new Map(), taken = [0, 0, 0, 0], lastHit = [null, null, null, null];
@@ -272,7 +272,7 @@ function readJournal(journal, {me, seated, boards, state, ending}) {
         }
         if (others.some((s) => board.walkers[s])) {
           attacks.walkerChances += 1;
-          if (list.some((a) => a.defender && a.defender.playerId === undefined)) attacks.walkerHit += 1;
+          if (list.some((a) => a.defender?.planeswalker)) attacks.walkerHit += 1;
         }
         break;
       }

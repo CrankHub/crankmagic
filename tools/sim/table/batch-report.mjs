@@ -62,6 +62,7 @@ for (const slot of Object.keys(decks)) {
     neverCastInFinishedGames: done.filter((g) => g.commanderTurn[g.seat] === null).length,
   };
   const summary = {
+    playedBy: "the app's Hard scored pilot in all four seats; these figures are not a judgment of the list",
     deck: deckTitle(slot), title: decks[slot].title ?? null, games: all.length, finished: done.length, stoppedEarly: stopped.length, errors: failed.length,
     finishedShare: share(done.length, all.length),
     stopped: {byReason: count(stopped.map((g) => g.stopped)), medianTableTurnReached: median(stopped.map((g) => g.turns ?? g.reached?.turns).filter((t) => t)),
@@ -76,7 +77,7 @@ for (const slot of Object.keys(decks)) {
     mulligansPerGame: share(sum(read.map((g) => g.mulligans)), read.length),
     howItLost: {
       games: lost.length,
-      killedByDeck: count(deaths.filter((x) => x.e.by !== null && x.e.by !== x.g.seat).map((x) => deckTitle(x.g.table[x.e.by].slot))),
+      killedByDeck: count(deaths.filter((x) => x.e.by != null && x.e.by !== x.g.seat).map((x) => deckTitle(x.g.table[x.e.by].slot))),
       ownDoing: deaths.filter((x) => x.e.by === x.g.seat).length,
       manner: count(deaths.map((x) => x.e.how)),
       topSources: Object.entries(count(deaths.filter((x) => x.e.source).map((x) => x.e.source))).sort((a, b) => b[1] - a[1]).slice(0, 10),
@@ -220,9 +221,10 @@ const totals = {games: games.length, finished: games.filter((g) => g.finished).l
   refusedAnswers: sum(games.map((g) => g.refusals)), gamesWithARefusal: games.filter((g) => g.refusals).length,
   seconds: {median: round(median(games.map((g) => g.ms / 1000)), 1), p90: round(quantile(games.map((g) => g.ms / 1000), 0.9), 1), p99: round(quantile(games.map((g) => g.ms / 1000), 0.99), 1), max: round(Math.max(...games.map((g) => g.ms / 1000)), 1), hoursOfPlay: round(sum(games.map((g) => g.ms)) / 3.6e6, 2)},
   robSeatByTurnOrder: [0, 1, 2, 3].map((seat) => {const d = read.filter((g) => g.finished && g.seat === seat); return {seat: seat + 1, ...rate(d.filter(won).length, d.length)};})};
-writeFileSync(path.join(out, "overview.json"), JSON.stringify({totals, decks: overview, pressure}, null, 2) + "\n");
+const playedBy = "All four seats were played by the app's Hard scored pilot. Win rates and cast rates describe that pilot's play; they are not a judgment of the deck list.";
+writeFileSync(path.join(out, "overview.json"), JSON.stringify({playedBy, totals, decks: overview, pressure}, null, 2) + "\n");
 const pct = (x) => (x === null ? "n/a" : `${(100 * x).toFixed(0)}%`);
-const md = ["| Deck | Finished | Stopped early | Errors | Wins of finished | 95% interval | Commander first cast (median turn) | Never cast | Mana spent | Spells per turn | Turns with nothing cast |",
+const md = [playedBy, "", "| Deck | Finished | Stopped early | Errors | Wins of finished | 95% interval | Commander first cast (median turn) | Never cast | Mana spent | Spells per turn | Turns with nothing cast |",
   "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ...overview.map((r) => `| ${r.slot} ${r.commander} | ${r.finished} of ${r.games} | ${r.stopped} | ${r.errors} | ${pct(r.winRate)} | ${r.ci95 ? `${pct(r.ci95[0])} to ${pct(r.ci95[1])}` : "n/a"} | ${r.commanderTurnMedian ?? "n/a"} | ${pct(r.commanderNever)} | ${pct(r.manaSpent)} | ${r.spellsPerTurn?.toFixed(2) ?? "n/a"} | ${pct(r.nothingCast)} |`)].join("\n");
 writeFileSync(path.join(out, "overview.md"), md + "\n");
