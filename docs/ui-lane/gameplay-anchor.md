@@ -515,7 +515,7 @@ cast and resolved between two views (an opponent passed for, `passStack`) arrive
   `hints: {couldBlock: [{cardId, kills, dies, unknown?}]}`; on `declare-blockers` options, `hints: {kills, dies, through,
   unknown?}`. `kills` is the blocker destroying the attacker, `dies` the attacker destroying the blocker, first and double
   strike resolved; `through` is trample past that blocker alone. `unknown`: a combat trigger or menace makes it so, and the
-  board says nothing. `activeTurn` (top level): which of their own turns the turn's player is on.
+  board says nothing.
 - **Not in the view today** (ask in your handoff rather than faking one):
   - what an Aura or Equipment is attached to;
   - whether a permanent is a token;

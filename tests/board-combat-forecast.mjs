@@ -78,11 +78,12 @@ try {
   eq(await tile([BEAR], [BEAR]), "Both die", "2/2 into 2/2");
   /* B14: the turn player's own turn beside the game's, and a run of reveals folded to its count, the cards one press away. */
   const v = viewOf(table([BEAR], [BEAR]));
-  v.activeTurn = 9; v.state.turn = 33; v.decision = {id: "priority:9", kind: "priority", title: "Priority", mode: "one", min: 1, max: 1, options: [{index: 0, act: "pass", label: "Pass priority"}]};
+  v.yourTurn = 9; v.state.turn = 33; v.decision = {id: "priority:9", kind: "priority", title: "Priority", mode: "one", min: 1, max: 1, options: [{index: 0, act: "pass", label: "Pass priority"}]};
   v.history = [{seq: 0, turn: 33, actor: 1, revealed: 3, text: "AI 2 revealed 3 cards: Goblin Chieftain, Goblin King, Siege-Gang Commander",
     cards: ["Goblin Chieftain", "Goblin King", "Siege-Gang Commander"].map((name) => ({name, ref: null}))}];
   sock.send(JSON.stringify({type: "view", view: v})); await page.waitForTimeout(300);
-  eq((await page.locator("#cm-board .cm-board-turn").first().innerText()).replace(/\s+/g, " ").includes("TURN 33 \u00b7 your 9th"), true, "the header says your own 9th turn beside the game's 33rd");
+  eq(await page.locator("#cm-board .cm-board-turn").first().getAttribute("title"), "Turn 33 of the game, counting every player's; your 9th turn", "the turn box's words say your own 9th turn beside the game's 33rd");
+  eq((await page.locator("#cm-board").innerText()).includes("is yours, your 9th."), true, "and the turns-gone-by panel shows it");
   const line = page.locator("#cm-board .cm-history-whole li").filter({hasText: "revealed"}).first();
   eq((await line.innerText()).includes("Goblin King"), false, "a run of reveals is one short line with its count");
   await line.locator("[data-action=board-history-cards]").click(); await page.waitForTimeout(200);

@@ -2094,8 +2094,7 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-block-tile[aria-pressed=true] .cm-risk{color:inherit}
 #matrix-v2 .cm-board .cm-attack-send{flex-wrap:wrap}
 #matrix-v2 .cm-board .cm-attack-send .cm-kw{order:9;flex:1 0 100%}
-/* The turn player's own turn number beside the game's (B14), and the fold of a run of reveals in the History. */
-#matrix-v2 .cm-board .cm-turn-own{font:inherit;font-weight:400;opacity:.85;white-space:nowrap}
+/* The fold of a run of reveals in the History. */
 #matrix-v2 .cm-board .cm-history-more-cards{min-width:24px;min-height:24px;padding:0 4px;border:1px solid currentColor;border-radius:4px;background:none;color:inherit;font:inherit;cursor:pointer;vertical-align:middle}
 #matrix-v2 .cm-board .cm-attack-group+.cm-attack-group{margin-top:6px}
 #matrix-v2 .cm-board .cm-attack-group{border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised)}

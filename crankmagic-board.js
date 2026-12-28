@@ -1995,7 +1995,7 @@ globalThis.CrankBoard = Object.seal({
     return `${boardHeader()}
       <div class="cm-full-mine cm-stage-region" aria-label="Tabletop" data-layout="stage">
         ${mode === "focus" ? `${rear}${focusSlot(big)}` : `${rear}<div class="cm-stage-front">${mat(big, {size: "full", head: "none"})}${corner}</div>`}
-        <div class="cm-stage-caption${lifeShut ? ' is-shut' : ''}"><span class="cm-stage-turnrow"><span class="cm-board-turn" title="Turn ${view.state.turn} of the game, counting every player's${view.activeTurn ? `; ${isYou(view.state.turnPlayerId) ? 'your' : `${e(nameOf(view.state.turnPlayerId))}'s`} ${ordinal(view.activeTurn)} turn` : ''}">TURN ${view.state.turn}${view.activeTurn ? `<small class="cm-turn-own"><span aria-hidden="true"> · ${e(isYou(view.state.turnPlayerId) ? 'your' : 'their')} ${ordinal(view.activeTurn)}</span><span class="cm-sr-only">; ${e(isYou(view.state.turnPlayerId) ? 'your' : `${nameOf(view.state.turnPlayerId)}'s`)} ${ordinal(view.activeTurn)} turn</span></small>` : ''}</span><button type="button" class="cm-stage-lifetoggle" data-action="board-life-toggle" aria-expanded="${!lifeShut}" aria-controls="cm-stage-life-list" aria-label="${lifeShut ? 'Show' : 'Hide'} the players' life totals" title="${lifeShut ? 'Show' : 'Hide'} the players' life totals"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lifeShut ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'}"/></svg></button></span>${lifeShut ? '' : `<div class="cm-stage-life-list" id="cm-stage-life-list" role="group" aria-label="Player life totals">${lifeList()}</div>`}</div>
+        <div class="cm-stage-caption${lifeShut ? ' is-shut' : ''}"><span class="cm-stage-turnrow"><span class="cm-board-turn" title="Turn ${view.state.turn} of the game, counting every player's${view.yourTurn ? `; your ${ordinal(view.yourTurn)} turn` : ''}">TURN ${view.state.turn}</span><button type="button" class="cm-stage-lifetoggle" data-action="board-life-toggle" aria-expanded="${!lifeShut}" aria-controls="cm-stage-life-list" aria-label="${lifeShut ? 'Show' : 'Hide'} the players' life totals" title="${lifeShut ? 'Show' : 'Hide'} the players' life totals"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lifeShut ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'}"/></svg></button></span>${lifeShut ? '' : `<div class="cm-stage-life-list" id="cm-stage-life-list" role="group" aria-label="Player life totals">${lifeList()}</div>`}</div>
         ${stageEnabled() ? [0, 1, 2, 3].map((i) => `<span class="cm-stage-corner" data-corner="${i}" aria-hidden="true"></span>`).join("") : ""}
         ${mode === "focus" && !matMax ? `<span class="cm-mat-outline" aria-hidden="true"></span>${MAT_EDGES.map((k) => `<span class="cm-mat-handle" data-edge="${k}" aria-hidden="true"></span>`).join("")}` : ""}
         ${actionBar()}
@@ -3021,7 +3021,7 @@ globalThis.CrankBoard = Object.seal({
       const said = shown.length ? shown.map(e).join(" · ") : "Nothing happened";
       return `<li><strong>${e(t.head)}</strong><span>${said}${more > 0 ? ` · and ${more} more in the History` : ""}</span></li>`;
     }).join("");
-    const now = isYou(view.state.turnPlayerId) ? `Turn ${w.now} is yours.` : `Turn ${w.now} · ${e(nameOf(view.state.turnPlayerId))}`;
+    const now = isYou(view.state.turnPlayerId) ? `Turn ${w.now} is yours${view.yourTurn ? `, your ${ordinal(view.yourTurn)}` : ""}.` : `Turn ${w.now} · ${e(nameOf(view.state.turnPlayerId))}`;
     return `<section class="cm-board-decision cm-board-went" aria-label="${e(span)}"><h3>${e(span)}</h3>
       <ol class="cm-board-went-list">${rows}</ol><div class="cm-board-decision-foot"><span class="cm-muted">${now}</span>${b("OK", "board-went-close", {}, false, {cls: "compact"})}</div></section>`;
   }
@@ -3651,7 +3651,7 @@ globalThis.CrankBoard = Object.seal({
       out.push({tone: "value", glyph: "trophy", word: r.winner === next.seatId ? "VICTORY" : "GAME OVER", line: r.winner ? `${r.winner === next.seatId ? "You" : seatName(r.winner)} won` : "", big: true, final: true});
       return out;
     }
-    if (next.state.turnPlayerId === next.seat && was.state.turnPlayerId !== next.seat) out.push({tone: "value", glyph: "trophy", word: "YOUR TURN", line: `Turn ${next.state.turn}`});
+    if (next.state.turnPlayerId === next.seat && was.state.turnPlayerId !== next.seat) out.push({tone: "value", glyph: "trophy", word: "YOUR TURN", line: `Turn ${next.state.turn}${next.yourTurn ? ` · your ${ordinal(next.yourTurn)}` : ""}`});
     /* THE MONARCH CHANGES HANDS (ROB-289): once, source ⤳ the new monarch; the first monarch by name alone. */
     const crownOf = (s) => {const m = s.players.find(isMonarch); return m ? m.playerId : null;};
     const crownWas = crownOf(was.state), crownNow = crownOf(next.state);

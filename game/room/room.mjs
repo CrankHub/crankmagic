@@ -1444,8 +1444,6 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...(holds(seatId) ? {yielding: true} : mayYield(seat) ? {mayYield: true} : {}),
         /* Which of its own turns this is, when the turn is this seat's (the board says "your 2nd"). */
         ...(turnsOf && state.activePlayer === seat && turnsOf[seatId] ? {yourTurn: turnsOf[seatId]} : {}),
-        /* Which of their own turns the turn's player is on, whoever is looking (B14: the header's count is everyone's). */
-        ...(turnsOf && turnsOf[seats[state.activePlayer]?.seatId] ? {activeTurn: turnsOf[seats[state.activePlayer].seatId]} : {}),
       };
     },
 
