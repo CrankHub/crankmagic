@@ -1,8 +1,8 @@
 # ROB-99: removing the extracted feature must break the rendered Settings page.
 SUITES = ['tests/settings-r3.mjs']
 BREAKS = [
-    ('Play card registration is missing', 'crankmagic-settings-play.js',
-     'C.settingsPlayCard=card=>{', 'C.settingsPlayCardMissing=card=>{'),
+    ('Gameplay is not registered', 'crankmagic-settings-play.js',
+     "C.settingsTab({id:'gameplay'", "(()=>{})({id:'gameplay'"),
     ('step preference is not saved', 'crankmagic-settings-play.js',
-     'play:{...play,stepByStep:on}', 'play:{...play,stepByStep:!on}'),
+     "values.play={...(values.play||p.play),[name]:v};", "values.play={...(values.play||p.play),[name]:!v};"),
 ]

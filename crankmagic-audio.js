@@ -91,7 +91,10 @@
     let rows = null, rowsLoad = null, context = null, sfxBus = null, bgmBus = null, currentBed = null, playing = null;
     const get = fetchImpl || ((url) => fetch(url));
     const warnOnce = (key, message) => {if (!warned.has(key)) {warned.add(key); warn(message);}};
-    const applyVolumes = () => {if (!context) return; sfxBus.gain.value = prefs.muted ? 0 : prefs.sfx; bgmBus.gain.value = prefs.muted ? 0 : prefs.bgm;};
+    let trying = {};   /* what Settings is trying, not yet kept: heard, never stored (ROB-724) */
+    const applyVolumes = () => {if (!context) return; const now = {...prefs, ...trying}; sfxBus.gain.value = now.muted ? 0 : now.sfx; bgmBus.gain.value = now.muted ? 0 : now.bgm;};
+    /** Hear a level before it is kept: `sfx`, `bgm` or `muted` at a value, or undefined to go back to the one kept. */
+    function preview(name, value) {if (value === undefined) delete trying[name]; else trying[name] = name === "muted" ? !!value : clamp01(value); applyVolumes();}
     const index = () => rowsLoad || (rowsLoad = Promise.resolve().then(() => get(INDEX)).then((r) => r.json())
       .then((d) => {rows = new Map((d.rows || []).map((row) => [row.slug, row])); return rows;})
       .catch((error) => {warnOnce("index", `crankmagic-audio: the sound index did not load (${error.message}); the game goes on in silence.`); rows = new Map(); return rows;}));
@@ -159,7 +162,7 @@
       return prefs[bus];
     }
     function setMuted(muted) {prefs.muted = !!muted; writePref(storage, "muted", prefs.muted); applyVolumes(); if (prefs.muted) stopBgm(200); return prefs.muted;}
-    return {arm, play, startBgm, stopBgm, setBusVolume, setMuted, isArmed: () => !!context && context.state === "running", bed: () => currentBed, volumes: () => ({...prefs})};
+    return {arm, play, startBgm, stopBgm, setBusVolume, setMuted, preview, isArmed: () => !!context && context.state === "running", bed: () => currentBed, volumes: () => ({...prefs})};
   }
 
   /* ---- MOMENTS: what changed between two views of the table, as the clips it makes ---- */

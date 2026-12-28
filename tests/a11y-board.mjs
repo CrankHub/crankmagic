@@ -40,7 +40,7 @@ import {readFileSync, writeFileSync, mkdirSync, appendFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {inflateSync} from "node:zlib";
-import {openBrowser, legendaryNames, chooseTheme} from "./uat/browser-runner.mjs";
+import {openBrowser, legendaryNames, chooseTheme, boardSettings} from "./uat/browser-runner.mjs";
 import {boardPerson} from "./uat/board-person.mjs";
 import {basicCards} from "../game/room/room.mjs";
 import {GameTable} from "../cloud/game-room.mjs";
@@ -159,10 +159,7 @@ const view = async (page, v) => {
 };
 async function utilityOpener(page, action) {
   await closeProfile(page);
-  if(action==='board-tools') {
-    if(!await page.locator('#cm-table-menu [data-action=board-tools]').count()) await page.locator('[data-action=board-table-menu]').click();
-    return page.locator('#cm-table-menu [data-action=board-tools]');
-  }
+  if(action==='board-settings') return page.locator('#cm-board [data-action=board-settings]').first();
   if(!await page.locator('#cm-table-menu').count()) await page.locator('[data-action=board-table-menu]').click();
   return page.locator(`#cm-table-menu [data-action="${action}"]`);
 }
@@ -828,40 +825,40 @@ try {
     ok(expanded === "true" && entered && back, `${action}: Enter opens it and says so (aria-expanded ${expanded}), Tab goes into it (${entered}), Escape closes it with the focus back on its button (${back})`);
   }
   /* SETTINGS IS A WINDOW (Rob, Oct 25): its button says it opens a dialog, Enter opens it as one with the focus inside it,
-     and Escape closes it with the focus back on Camera, the one still on the board. */
+     and Escape closes it with the focus back on that button. */
   {
     const page = rob.page;
-    const opener = await utilityOpener(page,"board-tools");
+    const opener = await utilityOpener(page,"board-settings");
     const popup = await opener.getAttribute("aria-haspopup");
     await page.keyboard.press("Shift");
     await opener.focus();
     await page.keyboard.press("Enter");
-    await page.locator("#cm-dialog[open] #cm-board-tools").waitFor();
+    await page.locator("#cm-dialog.cm-set-dialog[open]").waitFor();
     const [dialogAx] = await axOf(rob, "#cm-dialog");
     await page.keyboard.press("Tab");
     const entered = await page.evaluate(() => !!document.activeElement.closest("#cm-dialog[open]"));
     await page.keyboard.press("Escape");
-    await page.locator("#cm-board-tools").waitFor({state: "detached"});
-    const back = await page.evaluate(() => !!document.activeElement.matches("[data-action=board-table-menu]"));
+    await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
+    const back = await page.evaluate(() => !!document.activeElement.matches("[data-action=board-settings]"));
     ok(popup === "dialog" && dialogAx && dialogAx.role === "dialog" && /^settings$/i.test(dialogAx.name) && entered && back,
-      `board-tools: says it opens a dialog (${popup}), Enter opens Settings as a named dialog (${JSON.stringify(dialogAx)}), Tab stays inside it (${entered}), Escape closes it with the focus on Table, where it was opened (${back})`);
+      `board-settings: says it opens a dialog (${popup}), Enter opens Settings as a named dialog (${JSON.stringify(dialogAx)}), Tab stays inside it (${entered}), Escape closes it with the focus on ⚙, where it was opened (${back})`);
   }
-  /* What each is, said as it is: Tools a group of controls, ☰ the pages' navigation -- neither an ARIA menu, whose items
+  /* What each is, said as it is: Settings sections and named groups, ☰ the pages' navigation -- neither an ARIA menu, whose items
      would want the arrow keys they do not take. */
   {
     const page = rob.page;
-    await utility(page,"board-tools");
-    const [toolsAx] = await axOf(rob, "#cm-board-tools");
+    await boardSettings(page);
+    const [toolsAx] = await axOf(rob, "#cm-dialog .cm-set-group");
     await page.keyboard.press("Escape");
-    await page.locator("#cm-board-tools").waitFor({state: "detached"});
+    await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
     await utility(page,"board-menu");
     const [navAx] = await axOf(rob, "#cm-board-nav");
     const menus = await page.evaluate(() => document.querySelectorAll("#cm-board [role=menu], #cm-board [role=menuitem]").length);
     await page.keyboard.press("Escape");
-    ok(toolsAx && toolsAx.role === "group" && /^(tools|settings)$/i.test(toolsAx.name) && navAx && navAx.role === "navigation" && menus === 0,
-      `Tools is a named group and ☰ a navigation region, and nothing on the board claims to be an ARIA menu (${JSON.stringify([toolsAx, navAx, menus])})`);
+    ok(toolsAx && toolsAx.role === "region" && /^your turn$/i.test(toolsAx.name) && navAx && navAx.role === "navigation" && menus === 0,
+      `Settings' rows are in named regions and ☰ a navigation region, and nothing on the board claims to be an ARIA menu (${JSON.stringify([toolsAx, navAx, menus])})`);
     /* Full screen's avatar opens the shared native Account popover. It has named groups,
-       native controls and focus return; Play settings is the distinct Camera door. */
+       native controls and focus return; Settings is the header's own button. */
     await view(page, "full");
     const avatar = page.locator(".cm-stage-top [data-action=board-profile]");
     await page.keyboard.press("Shift");
@@ -877,14 +874,13 @@ try {
     const accountTab=await page.evaluate(()=>document.getElementById('cm-user-menu').contains(document.activeElement));
     await page.keyboard.press('Escape');
     const accountBack=await page.evaluate(()=>document.activeElement.matches('[data-action=board-profile]'));
-    await utility(page,'board-tools');
-    await page.locator("#cm-board-tools").waitFor();
-    const [fullToolsAx] = await axOf(rob, "#cm-board-tools");
+    await boardSettings(page);
+    const [fullToolsAx] = await axOf(rob, "#cm-dialog .cm-set-group");
     await page.keyboard.press("Escape");
-    await page.locator("#cm-board-tools").waitFor({state: "detached"});
+    await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
     const stayed = await page.locator(".cm-stage-top").count() === 1;
-    ok(opened === "true" && profileAx && profileAx.role === "group" && profileAx.name==='You' && avatarAx?.role==='button' && avatarAx.name==='Account menu' && accountEntered && accountTab && accountBack && native && fullToolsAx && fullToolsAx.role === "group" && /^settings$/i.test(fullToolsAx.name) && stayed,
-      `Full screen's native Account popover has its named You group, focus entry/Tab/return; Camera opens Play settings as a named group and keeps Full screen (${JSON.stringify([profileAx,avatarAx,accountEntered,accountTab,accountBack,native,fullToolsAx,stayed])})`);
+    ok(opened === "true" && profileAx && profileAx.role === "group" && profileAx.name==='You' && avatarAx?.role==='button' && avatarAx.name==='Account menu' && accountEntered && accountTab && accountBack && native && fullToolsAx && fullToolsAx.role === "region" && /^your turn$/i.test(fullToolsAx.name) && stayed,
+      `Full screen's native Account popover has its named You group, focus entry/Tab/return; ⚙ opens Settings with its rows in a named region and keeps Full screen (${JSON.stringify([profileAx,avatarAx,accountEntered,accountTab,accountBack,native,fullToolsAx,stayed])})`);
     /* THE TABLE PANEL SCROLLS: opened by its handle, the panel's last control is brought into view when the keyboard
        reaches it, not cut off below the panel's foot */
     await page.click(".cm-stage-handle.cm-stage-right");
@@ -1307,7 +1303,7 @@ try {
   }
   await theme(rob.page, "sapphire-obsidian");
   await rob.page.waitForTimeout(400);
-  /* the pop-ups over the board: Tools, History, Show hand */
+  /* the pop-ups over the board: Settings, History, Show hand */
   for (const [who, t] of [[rob, "dark"], [maya, "light"]]) {
     const page = who.page;
     for(const v of ['full','focus']) {
@@ -1317,13 +1313,12 @@ try {
     }
     await profile(page);await rest(page);
     await readWords(page,'#cm-user-menu',`${t}: Account`,{min:4});
-    await utility(page,"board-tools");
-    for(const section of ['general','video','audio','gameplay']) {
-      await page.locator(`#cm-dialog [role=tab][data-tab=${section}]`).click();
-      await readWords(page, "#cm-board-tools", `${t}: Play settings ${section}`, {min:4});
+    for(const section of ['gameplay','video','audio']) {
+      await boardSettings(page,section);
+      await readWords(page, "#cm-dialog", `${t}: Settings ${section}`, {min:4});
     }
     await page.keyboard.press("Escape");
-    await page.locator("#cm-board-tools").waitFor({state: "detached"});
+    await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
     await utility(page,"board-history");
     await readWords(page, "#cm-board-history", `${t}: History`, {min: 3});
     await page.keyboard.press("Escape");
