@@ -41,7 +41,13 @@ async function board(mode, {width = 1440, height = 900} = {}) {
   await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: html}));
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "rob@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
-  await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
+  /* The table keeps the mat it is sent, as the real one does: the board asks for the table every few seconds, and one that forgot
+     put the old mat back whenever that answer came before the check. */
+  let kept = table;
+  await page.route(`${base}/api/tables**`, (r) => {
+    if (r.request().method() === "POST" && /\/mat$/.test(r.request().url())) kept = {...table, seats: table.seats.map((x) => x.you ? {...x, mat: r.request().postDataJSON().mat} : x)};
+    return r.fulfill({json: {table: kept, now: Date.now()}});
+  });
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => ws.send(JSON.stringify({type: "view", view: sample})));
   await page.goto(`${base}/index.html#table?id=${TABLE}`);
   await page.locator("#cm-board [data-action=board-profile]").first().waitFor({timeout: 20000});

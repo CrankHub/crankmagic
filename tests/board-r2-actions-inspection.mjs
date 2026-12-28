@@ -29,9 +29,9 @@ async function change(page,mode){await page.locator('[data-action="board-camera"
 try{
  for(const saved of [undefined,"table","focus","full","invalid"]){
   const {page,context}=await setup(saved);
-  /* The Table view is gone (ROB-673): a device that kept it opens Focus, and keeps Focus from then on. */
-  eq(await page.locator("#cm-board").getAttribute("data-view"),saved==="table"?"focus":["focus","full"].includes(saved)?saved:"full","new/invalid preferences use 3D, valid preferences survive, and a kept Table opens Focus");
-  if(saved==="table")eq(await page.evaluate(()=>localStorage.getItem("cm-board-view")),"focus","a kept Table is kept as Focus from the first load");
+  /* The Table view is gone (ROB-673): a device that kept it opens Realm (ROB-725); one that chose Playmat since keeps it. The move
+     itself, once for each browser, is board-flat-views's. */
+  eq(await page.locator("#cm-board").getAttribute("data-view"),["focus","full"].includes(saved)?saved:"full","new, invalid and old Table preferences open Realm, and a chosen view survives");
   await context.close();
  }
  const {page,context,sent,errors,show}=await setup();
@@ -45,7 +45,7 @@ try{
   eq(await page.locator('.cm-stage-rail nav[aria-label="Boards"]').count(),1,"Boards lives beside Actions");
   eq(await page.locator('#cm-board-decision').count(),1,"no duplicate decision prompt");
   await page.locator('[data-action="board-camera"]').click();
-  eq(await page.locator('[data-action="board-view"][data-view="full"]').getAttribute("title"),"Realm","the 3D view is labelled Realm");
+  eq(await page.locator('[data-action="board-view"][data-view="full"]').getAttribute("title"),"Realm","the 3D view is labeled Realm");
   await page.locator('[data-action="board-camera"]').click();
   const target=page.locator(`.cm-bcard[data-card="${id}"]`).filter({has:page.locator('img')}).first();
   await target.hover();await page.locator('#cm-board-peek').waitFor();
