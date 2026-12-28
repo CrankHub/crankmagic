@@ -2086,13 +2086,14 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-risk.is-none{color:var(--color-faint)}
 /* KEYWORDS NOW, WHAT IT ASSIGNS, AND A BLOCK'S OUTCOME (B10, B11): shorthand beside the power and toughness, the words for a
    screen reader. The tile's chip wraps, as the kind's does, so no keyword is cut off. */
-#matrix-v2 .cm-board .cm-kw{display:block;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.15;overflow-wrap:break-word;min-width:0}
+#matrix-v2 .cm-board .cm-kw{display:block;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.15;overflow-wrap:normal;min-width:min-content}
 #matrix-v2 .cm-board .cm-assigns{font-style:normal;font-weight:800;margin-left:4px;white-space:nowrap}
 #matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-kw{white-space:normal;width:fit-content;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.1}
 #matrix-v2 .cm-board .cm-block-outlook{display:inline-flex;gap:6px;font-size:calc(17px*var(--hud-scale,1))}
 #matrix-v2 .cm-board .cm-block-outlook .cm-risk{margin:0}
 #matrix-v2 .cm-board .cm-block-tile[aria-pressed=true] .cm-risk{color:inherit}
-#matrix-v2 .cm-board .cm-attack-send .cm-kw{flex:0 1 auto}
+#matrix-v2 .cm-board .cm-attack-send{flex-wrap:wrap}
+#matrix-v2 .cm-board .cm-attack-send .cm-kw{order:9;flex:1 0 100%}
 /* The turn player's own turn number beside the game's (B14), and the fold of a run of reveals in the History. */
 #matrix-v2 .cm-board .cm-turn-own{font:inherit;font-weight:400;opacity:.85;white-space:nowrap}
 #matrix-v2 .cm-board .cm-history-more-cards{min-width:24px;min-height:24px;padding:0 4px;border:1px solid currentColor;border-radius:4px;background:none;color:inherit;font:inherit;cursor:pointer;vertical-align:middle}
