@@ -400,7 +400,7 @@ try {
     eq(await page.evaluate(() => document.getElementById("cm-board").dataset.stretch), "on", "while it is dragged the board says so (↕ everywhere on it)");
     ok(mid.length.reach > 30 && mid.land.builds === rest.land.builds, `mid-drag your side is longer, the land not built again while it moves (${JSON.stringify(mid.length)})`);
     ok(misalign(mid) < .05 && mismatrix(mid) < .001, `and the DOM and Babylon tables agree mid-drag (${misalign(mid).toFixed(4)}px)`);
-    await page.mouse.move(spots.mat.x, spots.mat.y + 120, {steps: 6});
+    await page.mouse.move(spots.mat.x, spots.mat.y + 90, {steps: 6});
     await page.mouse.up();
     await page.keyboard.up("Control");
     await page.waitForTimeout(200);
@@ -410,7 +410,7 @@ try {
     ok(frames.length >= 5 && Math.max(...frames.map((f) => f.mis)) < .05 && Math.max(...frames.map((f) => f.mm)) < .001, `through every frame of the drag the DOM cards stay on the Babylon table (${frames.length} frames, ${Math.max(...frames.map((f) => f.mis)).toFixed(4)}px)`);
     ok(longer.length.reach > mid.length.reach && longer.length.built === longer.length.plane && longer.land.builds === rest.land.builds + 1, `let go, it is longer still and the land built once at its length (${JSON.stringify(longer.length)})`);
     /* the pointer crossed about as much table as the table grew: the plane under the pointer, before and after */
-    const crossed = await page.evaluate(([a, b]) => CrankStage.pick(b.x, b.y).y - CrankStage.pick(a.x, a.y).y, [spots.mat, {x: spots.mat.x, y: spots.mat.y + 120}]);
+    const crossed = await page.evaluate(([a, b]) => CrankStage.pick(b.x, b.y).y - CrankStage.pick(a.x, a.y).y, [spots.mat, {x: spots.mat.x, y: spots.mat.y + 90}]);
     near(longer.length.reach, crossed, 1, "it grew by as much table as the pointer crossed");
     near(longer.front.height - rest.front.height, longer.length.reach, .01, "your mat is longer by the same length");
     eq(longer.rear, rest.rear, "the seats across the table keep their size");
