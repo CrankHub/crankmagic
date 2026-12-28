@@ -81,7 +81,9 @@ C.restorePlayDefaults=async()=>{
 actions['restore-play-defaults']=()=>C.form('Restore default settings','<p class="cm-full" id="cm-play-defaults-ask">Reset all Play settings to their defaults? Your decks and data stay.</p>',async()=>{
   await C.restorePlayDefaults();
   notice('Play settings are back to their defaults. Your decks and data are as they were.');
-  if(C.route?.().view==='settings')C.go('settings');
+  C.redrawSettings?.('gameplay');
+  /* The page under the window takes the motion and the card size too; a live table has taken its own (playDefaultsLive) and is not redrawn. */
+  if(['table','game'].includes(C.route().view))C.previewMotion(null);else await C.render();
 },'Restore defaults');
 /* STOP AT EVERY STEP OF MY TURN (Rob, 2026-10-11): kept with the preferences (`play`), and told to the room by the board
    (crankmagic-board.js, prefer). */

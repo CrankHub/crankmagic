@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser,ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, openSettings,ROOT} from "./uat/browser-runner.mjs";
 const {browser,base,stub,close}=await openBrowser({name:"board-graphics",flag:"GEOMETRY_REQUIRED"});
 const sample=JSON.parse(readFileSync(path.join(ROOT,"docs/reference/replit-sample-views.json"),"utf8")).views[13];
 const html=readFileSync(path.join(ROOT,"index.html"),"utf8").replace("</head>",'<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -71,8 +71,9 @@ try{
   eq([await ratio(1),await page.evaluate(()=>localStorage.getItem("cm-stage-resolution"))],[1,"100"],"Save keeps 100%, on this device");
   await open();
   eq(await ratio(1),1,"and a reload draws at it");
-  await page.goto(`${base}/index.html#settings`);
-  const there=page.locator("#cm-main [data-stage-resolution]");await there.waitFor({timeout:20000});
+  await page.goto(`${base}/index.html#decks`);
+  await openSettings(page,"gameplay");
+  const there=page.locator(".cm-set-dialog [data-stage-resolution]");await there.waitFor({timeout:20000});
   eq(await there.inputValue(),"100","Settings › Play has the same slider, at the kept value");
   await page.evaluate(()=>localStorage.setItem("cm-stage-resolution","150"));
 

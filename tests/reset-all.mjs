@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
 import {gunzipSync} from "node:zlib";
-import {openBrowser, loadLiveState, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, loadLiveState, openSettings, closeSettings, chooseTheme, ROOT} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
@@ -40,7 +40,7 @@ const openMenu = async (page) => { await page.getByRole("button", {name: "Menu",
 const entries = (page) => page.$$eval("#cm-user-menu button, #cm-user-menu a", (els) => els.map((el) => el.textContent.replace(/^[^\p{L}]+/u, "").trim()));
 /* Reset All is in Settings, in the Danger zone (Rob, 2026-10-28: the account menu no longer carries it). */
 const resetDialog = async (page) => {
-  await page.goto(`${base}/index.html#settings`);
+  await openSettings(page, "library-data");
   await page.getByRole("button", {name: "Reset All…", exact: true}).click();
   await page.getByLabel("Type RESET to confirm").waitFor();
 };
@@ -86,9 +86,7 @@ try {
 
   const {context, page} = await fresh();
   await loadLiveState(page, base);
-  await openMenu(page);
-  await page.locator("#cm-user-menu [data-theme-skin=bronze-basalt]").click();
-  await page.waitForFunction(() => document.querySelector("[data-theme-skin=bronze-basalt]")?.getAttribute("aria-pressed") === "true");
+  await chooseTheme(page, "bronze-basalt");
   await seed(page);
   const before = await library(page);
   ok(before.decks > 0 && before.lots > 1000, `the committed library is in: ${before.decks} decks, ${before.lots} card records`);
@@ -98,11 +96,12 @@ try {
   await openMenu(page);
   eq(await page.locator("#cm-user-menu [data-action=reset-all]").count(), 0, "the account menu no longer carries Reset All");
   await page.keyboard.press("Escape");
-  await page.goto(`${base}/index.html#settings`);
-  eq(await page.locator(".cm-settings-danger [data-action=reset-all]").evaluate((b) => b.classList.contains("cm-danger")), true, "Reset All is in Settings' Danger zone, as a danger action, retaining its existing confirmation");
+  await openSettings(page, "library-data");
+  eq(await page.locator(".cm-set-group[aria-label='Danger zone'] [data-action=reset-all]").evaluate((b) => b.classList.contains("cm-danger")), true, "Reset All is in Settings' Danger zone, as a danger action, retaining its existing confirmation");
   await shot(page, "reset-all-settings");
+  await closeSettings(page);
   await resetDialog(page);
-  eq((await page.locator("#cm-dialog[open] h2").first().textContent()).trim(), "Reset All", "it opens a dialog named Reset All");
+  eq((await page.locator("#cm-set-pane-title").textContent()).trim(), "Reset All", "it opens, in the window's pane, under the name Reset All");
   const words = await page.locator("#cm-dialog").innerText();
   ok(/permanently removes your library/.test(words) && /every deck/.test(words) && /settings and theme/.test(words) && /tables, lobby, layout and sizes/.test(words), "which says what goes: the library, every deck, the settings and theme, and what this browser keeps");
   ok(/Files you exported stay where you saved them/.test(words), "and what stays: the files exported");

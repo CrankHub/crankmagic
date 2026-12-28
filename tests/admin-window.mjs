@@ -94,17 +94,19 @@ try {
     const {page, context, errors} = await signedIn(friend);
     await openMenu(page);
     eq(await page.locator("#cm-user-menu [data-action=open-admin]").count(), 0, "a player who is not the administrator has no Admin in the Menu");
-    eq(await page.locator("#cm-user-menu").getByRole("button",{name:"Your Profile",exact:true}).count(), 1, "and keeps the shared menu’s single door to the account (Your Profile)");
-    /* ROB-320: anyone signed in may invite, so they are offered Invite alone: no Admin, no tabs, no choice of group (General, no AI). */
-    eq(await page.locator("#cm-user-menu [data-action=invite-crankmagic]").count(), 1, "but anyone signed in may invite, and the Menu offers Invite");
-    await page.locator("#cm-user-menu [data-action=invite-crankmagic]").click();
+    eq(await page.locator("#cm-user-menu [data-action=open-settings]").count(), 1, "and keeps the shared menu’s one door to Settings");
+    /* ROB-320: anyone signed in may invite, so they are offered Invite alone: no Admin, no choice of group (General, no AI). It is in Settings › Account (ROB-724). */
+    await page.locator("#cm-user-menu [data-action=open-settings]").click();
+    await page.locator("#cm-dialog [role=tab][data-tab=account]").click();
+    eq(await page.locator("#cm-dialog [data-action=invite-crankmagic]").count(), 1, "but anyone signed in may invite, and Settings › Account offers it");
+    await page.locator("#cm-dialog [data-action=invite-crankmagic]").click();
     const invite = page.locator("#cm-dialog[open]");
     await invite.locator("[data-admin-share]").waitFor();
-    eq([(await invite.locator("#cm-dialog-title").textContent()).trim(), await invite.locator("[role=tab]").count(), await invite.locator("[name=group]").count(), (await invite.locator("[data-invite-group]").textContent()).trim()],
-      ["Invite someone", 0, 0, "General · the full app, no AI"], "a plain window of its own: no tabs, no group to choose, and it says General with no AI");
+    eq([(await invite.locator("#cm-set-pane-title").textContent()).trim(), await invite.locator("[role=tab][data-tab=admin]").count(), await invite.locator("[name=group]").count(), (await invite.locator("[data-invite-group]").textContent()).trim()],
+      ["Invite someone", 0, 0, "General · the full app, no AI"], "a pane of its own: no Admin tab beside it, no group to choose, and it says General with no AI");
     await invite.getByLabel("Invitee name").fill("Kay Friend"); await invite.getByLabel("Invitee email").fill("kay@example.com");
     await invite.getByRole("button", {name: "Send", exact: true}).click();
-    await page.waitForFunction(() => document.querySelector("#cm-dialog-title")?.textContent.trim() === "Invitation sent", null, {timeout: 10000});
+    await page.waitForFunction(() => document.querySelector("#cm-set-pane-title")?.textContent.trim() === "Invitation sent", null, {timeout: 10000});
     eq({...db.prepare("SELECT grp, status FROM invitations WHERE invitee_email = 'kay@example.com'").get()}, {grp: "general", status: "admitted"}, "and what they send is a General invitation, recorded");
     eq(db.prepare("SELECT count(*) AS n FROM ai_allowlist WHERE email = 'kay@example.com'").get().n, 0, "with no AI");
     mail.length = 0;
@@ -120,7 +122,7 @@ try {
     await shot(page, "menu-1400");
     const admin = page.locator("#cm-user-menu [data-action=open-admin]");
     eq(await admin.count(),1,"the combined read administrator and invite owner has exactly one Admin action");
-    eq((await admin.textContent()).trim(), "Admin", "the administrator's Menu has Admin");
+    eq(await page.locator("#cm-user-menu").getByRole("link", {name: "Admin", exact: true}).count(), 1, "the administrator's Menu has Admin, by that name");
     await admin.click();
     const dialog = page.locator("#cm-dialog[open].cm-admin-dialog");
     await dialog.waitFor();

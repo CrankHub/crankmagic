@@ -239,9 +239,9 @@ const TOURS=[
     {view:'cards',params:{tab:'buy'},selectors:['[data-action=export-view]','[data-action=roster-more]'],act:'openMore',
      title:'Take it with you',
      copy:'Export exactly what you are looking at — the filters, the grouping and the columns — as a list you can print or hand to a shop.'},
-    {view:'settings',selectors:['[data-action=share-export]','#cm-settings-data'],
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'Or mail it to yourself',
-     copy:'Which is how the list gets from the desktop you built on into the pocket you shop with.'},
+     copy:'Settings › Library & data has Email it…, which is how the list gets from the desktop you built on into the pocket you shop with.'},
     {view:'cards',params:{view:'tabletop'},selectors:['.cm-tt-play','.cm-tt-mat'],
      title:'And when the cards arrive, a table to build on',
      copy:'Pick a deck at the top of Table and the middle becomes its play space. Lift a card into it to consider it, and the scoreboard reads where confirming would leave the deck: how many of the hundred are named, reserved, substituted, still to buy, and what finishing costs.'},
@@ -256,27 +256,27 @@ const TOURS=[
    promise:'A backup, an Excel export, and a phone and desktop that agree.',
    have:'A backup you can restore anywhere, a spreadsheet of your collection enriched with everything the app worked out about it, and a phone and desktop that can hand work back and forth without either forgetting what the other did.',
    steps:[
-    {view:'settings',selectors:['#cm-settings-h-data'],
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'It starts in Settings',
-     copy:'Back it up and restore it from Settings, which also has the exports and the history. Signed in, your library also saves itself to the cloud and follows you to any device you sign in on; signed out, it lives in this browser alone, which is exactly why this menu matters.'},
-    {view:'settings',selectors:['[data-action=backup]'],
+     copy:'Open Settings here and choose Library & data: backup and restore, the exports and the history are all in it. Signed in, your library also saves itself to the cloud and follows you to any device you sign in on; signed out, it lives in this browser alone, which is exactly why that section matters.'},
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'A backup is one file',
-     copy:'Your whole library — decks, collection, groups, prices, every status. The file is the copy that outlives the browser.'},
-    {view:'settings',selectors:['[data-action=share-export]'],
+     copy:'Save backup writes your whole library: decks, collection, groups, prices, every status. The file is the copy that outlives the browser.'},
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'Desktop to phone',
      copy:'Email that file to yourself, open the mail on the phone, and restore from the attachment. That is the whole trip out.'},
-    {view:'settings',selectors:['[data-action=restore]'],
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'Restoring replaces',
-     copy:'This device’s library becomes the file’s. Do it on the phone before you leave, not after you have marked anything.'},
+     copy:'Restore…, beside Save backup, makes this device’s library the file’s. Do it on the phone before you leave, not after you have marked anything.'},
     {view:'cards',params:{tab:'buy'},selectors:['#cm-roster-table'],
      title:'At the booth',
      copy:'You mark cards bought on the phone. Those changes live in the phone’s browser and nowhere else until you move them.'},
-    {view:'settings',selectors:['[data-action=share-export]'],
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'Phone back to desktop',
-     copy:'The same button, the other direction. Export from the phone, mail it home, restore on the desktop — and the statuses you set at the booth land on the machine you build on.'},
-    {view:'settings',selectors:['[data-action=export-excel]'],
+     copy:'The same steps, the other direction. Save a backup on the phone, mail it home, restore on the desktop — and the statuses you set at the booth land on the machine you build on.'},
+    {view:'decks',selectors:['.cm-rail-settings','#cm-user-functions'],
      title:'The other kind of export',
-     copy:'Excel gives you your collection plus everything the app worked out about it: real prices, colors, types, what each card is for. Cards in, metadata out.'}]}];
+     copy:'Export, under Excel export, gives you your collection plus everything the app worked out about it: real prices, colors, types, what each card is for. Cards in, metadata out.'}]}];
 
 /* A tour that describes work on a deck opens by saying what is missing rather than
    spotlighting six empty states in a row. */
@@ -353,9 +353,11 @@ function findTarget(step){
     const t=scope.querySelector(selector);
     if(t){hit(selector,'view');return t;}
   }
-  for(const selector of step.selectors){
+  /* What is on the screen first: a phone hides the rail's Settings, and the account chip after it in the list is the way
+     in there (ROB-724). */
+  for(const seen of [true,false])for(const selector of step.selectors){
     const t=document.querySelector(selector);
-    if(t){hit(selector,'page');return t;}
+    if(t&&(!seen||t.getClientRects().length)){hit(selector,'page');return t;}
   }
   layer()?.setAttribute('data-tour-hit','none');
   return null;

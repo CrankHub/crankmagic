@@ -1,0 +1,151 @@
+/* UNIFIED SETTINGS: THE PROPOSAL'S OWN STYLES (design for approval, 2026-12-27; not shipped).
+   Everything here is drawn with the app's tokens, on top of the app's real dialog, tabs and buttons,
+   so a mockup is the product's look and only the new parts are new: the setting row, the switch,
+   the drill-in header, the footer that turns from Close to Cancel and Save, the grouped dropdowns. */
+.su-dialog[open]{width:min(960px,calc(100vw - 24px));height:min(680px,calc(100dvh - 32px))}
+.su-dialog .cm-tabbed-nav hr{width:100%;margin:8px 0 4px;border:0;border-top:1px solid var(--v-line)}
+.su-dialog .cm-tabbed-nav [role=tab] .su-lock{margin-left:auto;font-size:11px;opacity:.8}
+.su-dialog .cm-tabbed-nav [role=tab] .su-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--v-accent)}
+.su-dialog .cm-tabbed-panel{gap:18px;padding:2px 6px 12px 2px}
+
+/* a group of rows: a small heading, then rows separated by hairlines inside one quiet card */
+.su-group{display:flex;flex-direction:column;gap:8px;min-width:0}
+.su-group>h3{margin:0;font:700 12px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--v-muted)}
+.su-card{border:1px solid var(--v-line);border-radius:12px;background:var(--v-soft);overflow:hidden}
+.su-row{display:flex;align-items:center;gap:16px;min-height:52px;padding:10px 14px;border-top:1px solid var(--v-line);box-sizing:border-box;width:100%;background:none;color:var(--v-ink);text-align:left;font:inherit}
+.su-row:first-child{border-top:0}
+.su-text{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px}
+.su-text b{font:600 15px/1.25 var(--font-body);color:var(--v-ink)}
+.su-text small{font:400 12.5px/1.35 var(--font-body);color:var(--v-muted)}
+.su-ctl{flex:none;display:flex;align-items:center;gap:10px}
+.su-row.is-wide{flex-wrap:wrap}
+.su-row.is-wide .su-ctl{flex:1 1 300px;justify-content:flex-end}
+button.su-row{cursor:pointer;border-left:0;border-right:0;border-bottom:0;border-radius:0}
+button.su-row:hover{background:var(--color-hover,var(--v-raised))}
+.su-chev{color:var(--v-muted);font-size:18px;line-height:1}
+.su-val{color:var(--v-muted);font:400 13px/1.2 var(--font-body);white-space:nowrap}
+.su-scope{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid var(--v-line);border-radius:999px;font:600 10px/1.5 var(--font-body);letter-spacing:.04em;color:var(--v-muted);vertical-align:1px;white-space:nowrap}
+
+/* the switch: a state you can read without the words On and Off */
+.su-switch{position:relative;flex:none;width:44px;height:26px;padding:0;border:1px solid var(--v-line);border-radius:999px;background:var(--v-panel);cursor:pointer}
+.su-switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--v-muted);transition:left .12s}
+.su-switch[aria-checked=true]{background:var(--v-accent);border-color:var(--v-accent)}
+.su-switch[aria-checked=true] i{left:20px;background:var(--color-on-accent,#fff)}
+
+/* a slider row: the range and its value, the same in the window and in Camera */
+.su-slider{display:flex;align-items:center;gap:10px;width:min(340px,100%)}
+.su-slider input[type=range]{flex:1 1 auto;min-width:0;height:18px;margin:0;accent-color:var(--v-accent)}
+.su-slider output{min-width:5ch;text-align:right;font:700 13px/1 var(--font-body);font-variant-numeric:tabular-nums;color:var(--v-ink)}
+
+/* a choice of two or three: a segmented control */
+.su-seg{display:inline-flex;padding:3px;border:1px solid var(--v-line);border-radius:10px;background:var(--v-panel);gap:2px}
+.su-seg button{min-height:30px;padding:4px 12px;border:0;border-radius:7px;background:none;color:var(--v-muted);font:600 13px/1.2 var(--font-body);cursor:pointer;white-space:nowrap}
+.su-seg button[aria-pressed=true],#matrix-v2 #cm-dialog .su-seg button[aria-pressed=true]{background:var(--color-ink);color:var(--color-bg)}
+.su-select{min-height:34px;padding:4px 10px;border:1px solid var(--v-field-line,var(--v-line));border-radius:8px;background:var(--v-field,var(--v-panel));color:var(--v-ink);font:inherit;font-size:14px}
+.su-input{width:110px;min-height:34px;padding:4px 10px;border:1px solid var(--v-field-line,var(--v-line));border-radius:8px;background:var(--v-field,var(--v-panel));color:var(--v-ink);font:inherit;font-size:14px;box-sizing:border-box}
+.su-dialog .su-ctl .v-button{min-height:34px;padding:5px 12px;font-size:13.5px}
+.su-danger b{color:var(--color-required,#e2776a)}
+.su-dialog .su-ctl .v-button.su-danger-btn{color:var(--color-required,#e2776a);border-color:currentColor}
+
+/* nested: the pane drills in, with the way back and where you are; never a window over a window */
+.su-crumb{display:flex;align-items:center;gap:10px;margin:0 0 2px;font:600 15px/1.2 var(--font-body);color:var(--v-muted)}
+.su-crumb button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px 4px 8px;border:1px solid var(--v-line);border-radius:8px;background:var(--v-soft);color:var(--v-ink);font:inherit;cursor:pointer}
+.su-crumb b{color:var(--v-ink)}
+.su-crumb span{opacity:.6}
+.su-note{margin:0;font:400 12.5px/1.4 var(--font-body);color:var(--v-muted)}
+.su-only{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px dashed var(--v-line);border-radius:10px;font:600 12.5px/1.3 var(--font-body);color:var(--v-muted)}
+.su-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.su-table th,.su-table td{padding:9px 14px;border-top:1px solid var(--v-line);text-align:left;color:var(--v-ink)}
+.su-table thead th{border-top:0;font:700 11px/1.2 var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--v-muted)}
+.su-table td.c,.su-table th.c{text-align:center}
+.su-table small{color:var(--v-muted)}
+.su-profile{display:flex;align-items:center;gap:12px}
+.su-avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--v-raised);color:var(--v-ink);font:700 16px/1 var(--font-body);flex:none}
+.su-themes{display:flex;flex-wrap:wrap;gap:12px;padding:12px 14px}
+.su-dates{display:grid;grid-template-columns:1fr auto;gap:6px 16px;padding:12px 14px;font-size:13.5px;color:var(--v-ink)}
+.su-dates span:nth-child(even){color:var(--v-muted);text-align:right}
+.su-links{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 14px;font-size:13.5px}
+
+/* the foot: Close until something changes, then Cancel and Save; Restore defaults sits at the left where it applies */
+.su-foot{display:flex;align-items:center;gap:10px;flex:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--v-line)}
+.su-foot .su-spacer{flex:1}
+.su-foot .su-changed{font:600 12.5px/1.2 var(--font-body);color:var(--v-muted)}
+.su-foot .su-link{padding:0;border:0;background:none;color:var(--v-muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+
+/* the account menu: who you are, then five rows */
+.su-menu{width:264px}
+.su-menu .su-who{display:flex;align-items:center;gap:10px;padding:8px 12px 12px}
+.su-menu .su-who div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.su-menu .su-who b{font:700 14px/1.2 var(--font-body);color:var(--v-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.su-menu .su-who small{font:400 12px/1.2 var(--font-body);color:var(--v-muted)}
+.su-menu .su-item{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:8px 12px;border:0;border-radius:8px;background:none;color:var(--v-ink);font:600 14px/1.2 var(--font-body);text-align:left;cursor:pointer}
+.su-menu .su-item .g{width:18px;text-align:center;color:var(--v-muted)}
+.su-menu .su-item .su-lock{margin-left:auto;font-size:11px;color:var(--v-muted)}
+.su-menu .su-item.is-danger{color:var(--color-required,#e2776a)}
+.su-menu .su-pages{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 6px 6px}
+.su-menu .su-pages a{display:block;padding:8px 10px;border:1px solid var(--v-line);border-radius:8px;color:var(--v-ink);font:600 13px/1.2 var(--font-body);text-decoration:none;text-align:center}
+.su-menu .su-h{margin:6px 0 4px;padding:0 12px;font:700 11px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--v-muted)}
+.su-menu hr{margin:6px 0;border:0;border-top:1px solid var(--v-line)}
+
+/* the rail's foot in the workshop: Settings is a row of its own, above the account chip */
+.su-rail-settings{display:flex;align-items:center;gap:10px;width:calc(100% - 28px);margin:0 14px 8px;min-height:40px;padding:8px 12px;border:1px solid var(--v-line);border-radius:10px;background:none;color:var(--v-ink);font:600 15px/1.2 var(--font-body);cursor:pointer;box-sizing:border-box}
+
+/* Play's header: the gear is one press from the table */
+.su-gear{display:inline-grid;place-items:center;width:44px;height:44px;margin-right:6px;border:1px solid #5e8a77;border-radius:8px;background:#0b2023eb;color:#eaf2e9;font-size:19px;cursor:pointer}
+.su-gear.is-open{background:#eaf2e9;color:#0b2023}
+
+/* Table: actions only, in named groups, one level deep */
+#cm-table-menu.su-tablemenu{display:flex;flex-direction:column;gap:4px;width:264px}
+#cm-table-menu.su-tablemenu .su-h{margin:8px 0 2px;font:700 11px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:#9fb8ad}
+#cm-table-menu.su-tablemenu .su-h:first-child{margin-top:0}
+#cm-table-menu.su-tablemenu .su-act{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 12px;border:1px solid #3d5a52;border-radius:8px;background:#12292b;color:#eaf2e9;font:600 14px/1.2 var(--font-body);text-align:left;cursor:pointer;box-sizing:border-box}
+#cm-table-menu.su-tablemenu .su-act .g{width:18px;text-align:center;opacity:.8}
+#cm-table-menu.su-tablemenu .su-act kbd{margin-left:auto;font:600 11px/1 var(--font-body);opacity:.6}
+#cm-table-menu.su-tablemenu .su-act.is-danger{color:#f0a195;border-color:#7a4a44}
+#cm-table-menu.su-tablemenu .su-confirm{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #7a4a44;border-radius:8px;background:#2a1a1a}
+#cm-table-menu.su-tablemenu .su-confirm p{margin:0;font:600 13px/1.35 var(--font-body);color:#f3d9d4}
+#cm-table-menu.su-tablemenu .su-confirm div{display:flex;gap:6px}
+#cm-table-menu.su-tablemenu .su-confirm button{flex:1;min-height:36px;border:1px solid #7a4a44;border-radius:8px;background:#12292b;color:#eaf2e9;font:600 13px/1.2 var(--font-body);cursor:pointer}
+#cm-table-menu.su-tablemenu .su-confirm button.go{background:#b3463a;border-color:#b3463a;color:#fff}
+
+/* Camera: the same live sliders, now in four named groups with their glyph and their word */
+#matrix-v2 .cm-board .cm-stage-camera>div.su-camera{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;width:312px;padding:12px;max-height:calc(100dvh - 96px);overflow:auto;box-sizing:border-box}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-h{display:flex;align-items:center;margin:10px 0 4px;font:700 11px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:#9fb8ad}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-h:first-child{margin-top:0}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-views button{min-height:38px;border:1px solid #3d5a52;border-radius:8px;background:#1c302e;color:#edf6ef;font:600 13px/1.2 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-views button[aria-pressed=true]{background:#87c6a1;border-color:#87c6a1;color:#0b2023}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-seats{display:flex;align-items:center;gap:8px;margin-top:6px;font:400 13px/1.2 var(--font-body);color:#eaf2e9}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-seats button{width:38px;height:34px;border:1px solid #3d5a52;border-radius:8px;background:#1c302e;color:#edf6ef;cursor:pointer}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-seats span{flex:1}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera label.su-cam{display:grid;grid-template-columns:22px 92px minmax(0,1fr) 44px;gap:8px;align-items:center;width:100%;min-height:32px;font:400 13px/1.2 var(--font-body);color:#eaf2e9}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera label.su-cam .g{text-align:center;opacity:.85}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera label.su-cam input{width:100%;min-width:0;accent-color:#87c6a1}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera label.su-cam output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:#eaf2e9}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-camfoot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid #3d5a52;font:400 12px/1.3 var(--font-body);color:#9fb8ad}
+#matrix-v2 .cm-board .cm-stage-camera .su-camera .su-camfoot button{padding:0;border:0;background:none;color:#eaf2e9;font:600 13px/1.2 var(--font-body);text-decoration:underline;cursor:pointer}
+
+/* a phone: the tabs are the first screen, a tab is the second, a drill-in is the third */
+@media (max-width:560px){
+  #matrix-v2 dialog#cm-dialog.su-dialog[open]{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #matrix-v2 dialog#cm-dialog.su-dialog.su-phone-list .cm-tabbed-panels{display:none}
+  #matrix-v2 dialog#cm-dialog.su-dialog.su-phone-pane .cm-tabbed-nav{display:none}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav{flex-direction:column;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--v-line);padding:0;border:1px solid var(--v-line);border-radius:12px;gap:0;background:var(--v-soft)}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav [role=tab]{width:100%;flex:none;min-height:54px;border-radius:0;border-top:1px solid var(--v-line);padding:10px 14px}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav [role=tab]:first-child{border-top:0}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav [role=tab][aria-selected=true]{background:none;color:var(--v-ink)}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav [role=tab]::after{content:'›';margin-left:auto;color:var(--v-muted);font-size:18px}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav [role=tab] .su-lock{margin-left:auto}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav [role=tab]:has(.su-lock)::after{margin-left:8px}
+  #matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav hr{display:none}
+  .su-row{flex-wrap:wrap}
+  .su-slider{width:100%}
+  .su-row .su-ctl:has(.su-slider){flex:1 1 100%}
+}
+
+/* a slider row keeps its words readable: the text never drops below 240px */
+.su-row:has(.su-slider){flex-wrap:wrap}
+.su-row:has(.su-slider) .su-text{flex:1 1 240px;min-width:240px}
+.su-row:has(.su-slider) .su-ctl{flex:1 1 280px;justify-content:flex-end}
+@media (max-width:560px){#matrix-v2 dialog#cm-dialog.su-dialog .cm-tabbed-nav{align-self:start;max-height:100%}}

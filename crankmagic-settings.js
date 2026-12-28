@@ -1,62 +1,121 @@
-/* SETTINGS (R3.3; r3 wireframe 70-settings, INTAKE §4.7). One page for what the Menu used to carry on
-   top of what it is for: the account, how the app looks and moves, the account's budget against the decks',
-   the library's data, and what this copy of CrankMagic is. The Menu keeps the few things reached for
-   every day (the theme, a backup, help); everything else lives here, in the sections the design
-   draws.
+/* WHAT SETTINGS HOLDS (ROB-724; the page of R3.3 retired into it). The window itself is crankmagic-settings-window.js; here
+   are the tabs that are the workshop's: Account, Appearance, AI Coach, Library & data and About, in the order Rob approved
+   (docs/design/2026-12-27-unified-settings/, decision D4). A tab is data, so each setting is said once.
 
-   The design also drew a second-currency switch. It is not here and never will be: prices are US dollars, only
-   (AGENTS.md, "The United States, always"). Card size is a slider, never S, M or L (R3.9b; AGENTS.md, "Sizes are sliders, never
-   steps"), remembered on this device; Delete account is drawn by crankmagic-account.js, which alone knows whether anyone is signed in. */
-(globalThis.CrankFeatures ||= []).push(function(C){const {M,esc:e,button:b,actions,views,notice,commit}=C;
-const money=n=>'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
-const card=(id,title,body,cls='')=>`<section class="cm-settings-card${cls?' '+cls:''}" aria-labelledby="cm-settings-h-${id}"><h2 id="cm-settings-h-${id}">${e(title)}</h2>${body}</section>`;
-/* THE ACCOUNT'S BUDGET (Rob, 2026-10-18; docs/budgets.md). The player sets it here and it is set against what the decks
-   plan to spend: each live deck at its own budget, or at its cost (the list at recorded prices) when that is more, and
-   a deck with no budget at its cost. A deck never inherits this figure, and nothing is refused for either: both only
-   inform. The figures are the model's (M.budgets), so the Decks page's line under the tiles says the same. */
+   The design once drew a second-currency switch. It is not here and never will be: prices are US dollars, only (AGENTS.md,
+   "The United States, always"). Card size is a slider, never S, M or L (R3.9b; AGENTS.md, "Sizes are sliders, never steps"). */
+(globalThis.CrankFeatures ||= []).push(function(C){const {M,esc:e,button:b,actions,notice,commit}=C;
+const prefs=()=>C.state.preferences||{};
+
+/* ---------- Account: who you are, the cloud copy, who you invited ---------- */
+C.settingsTab({id:'account',icon:'👤',label:'Account',order:10,groups(){
+  const acct=C.accountState?.(),me=C.profileState?.();
+  if(!acct)return [{title:'Signed in',rows:[{id:'who',kind:'value',title:'Saved on this device',help:'Signing in is not offered on this copy of CrankMagic, so the library has no cloud copy here. Save a backup file in Library & data to keep an extra one.',value:''}]}];
+  if(!acct.checked)return [{title:'Signed in',rows:[{id:'who',kind:'value',title:'Checking whether you are signed in…',value:''}]}];
+  if(!acct.email)return [{title:'Signed in',rows:[{id:'who',kind:'buttons',title:'Signed out',help:'Sign in and the library saves itself to the cloud and follows you to any device you sign in on.',html:b('Sign in','account-sign-in',{},true)}]}];
+  return [
+    {title:'Signed in',rows:[{id:'who',kind:'buttons',title:acct.email,help:acct.running?'Syncing…':acct.status,html:b(acct.running?'Syncing…':'Sync now','account-sync')+b('Sign out','account-sign-out')}]},
+    me&&{title:'Profile',rows:[
+      {id:'profile',kind:'html',html:`<div class="cm-set-row is-buttons" data-row="profile"><div class="cm-set-text cm-set-person">${me.avatar?`<img src="${e(me.avatar)}" alt="Your profile picture">`:`<span class="cm-set-avatar" aria-hidden="true">${e((me.name||me.email)[0].toUpperCase())}</span>`}<div class="cm-set-text"><b class="cm-set-name">${e(me.name||'Set your name')}</b><small>The name and picture other players see</small></div></div><div class="cm-set-ctl">${b('Edit profile','profile-edit')}${b('Change email','profile-email')}</div></div>`},
+      C.canInvite?.()&&{id:'invite',kind:'nav',title:'Invite someone',help:C.inviteAdmin?.()?'They get a sign-in and an email. You pick the group.':'Up to five people may join CrankMagic on your invitation',action:'invite-crankmagic'}]},
+    {title:'Danger zone',rows:[{id:'delete-account',kind:'buttons',danger:true,title:'Delete account',help:'Removes your cloud copy and your sign-in record. This device keeps its library.',html:b('Delete account…','account-delete',{},false,{cls:'cm-danger'})}]}];
+}});
+
+/* ---------- Appearance: how CrankMagic looks and reads, everywhere ----------
+   A SKIN IS PICKED BY ITS LOOK (A1): a swatch per skin, drawn in that skin's own tokens, wearing the mode chosen beside it.
+   Skin and mode are two choices kept as one theme (C.themeFor), so either shows and keeps the pair. */
+const pair=()=>({skin:C.settingValue('skin'),mode:C.settingValue('mode')});
+const showTheme=()=>{const now=pair(),kept=C.keptTheme();C.previewTheme(now.skin===kept.skin&&now.mode===kept.mode?null:C.themeFor(now.skin,now.mode));};
+const keepTheme=values=>{const {skin,mode}=pair();Object.assign(values,C.themeFor(skin,mode));};
+const swatches=at=>{const face=C.themeFor(at,C.settingValue('mode')).theme.endsWith('-light')?'light':'dark';
+  return C.THEMES.filter(([k])=>!k.endsWith('-light')).map(([k,label,line])=>`<button type="button" class="cm-theme-card" id="cm-set-skin-${k}" data-set="skin" data-value="${k}" aria-pressed="${k===at}" aria-label="${e(label)}" aria-description="${e(line)}"><span class="cm-theme-swatch" data-palette="${k}" data-theme="${face}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b><strong>${e(label)}</strong></span><small>${e(line)}</small></button>`).join('');};
+/* The window opens over any page, and a page with a size of its own (the Table) keeps it: what is announced is what that page
+   draws at after the change, not the default itself. */
+const sized=live=>document.dispatchEvent(new CustomEvent('cm-card-scale',{detail:{scale:Math.round(parseFloat(document.documentElement.style.getPropertyValue('--card-scale')||'1')*100),live}}));
+const showSize=v=>{C.setCardScale(v,{save:false,scope:'default'});sized(v!==C.defaultCardScale());};
+C.settingsTab({id:'appearance',icon:'<svg viewBox="0 0 16 16" width="16" height="16" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 0 0 13z" fill="currentColor"/></svg>',label:'Appearance',order:20,groups:()=>[
+  {title:'Theme',rows:[
+    {id:'skin',key:'account:theme.skin',kind:'cards',title:'Theme',get:()=>C.keptTheme().skin,draw:swatches,preview:showTheme,write:keepTheme},
+    {id:'mode',key:'account:theme.mode',kind:'seg',title:'Mode',help:'System follows your device\'s light or dark setting',options:[['dark','Dark'],['light','Light'],['system','System']],get:()=>C.keptTheme().mode,preview:showTheme,write:keepTheme}]},
+  {title:'Reading',rows:[
+    {id:'card-size',key:'device:cm-card-scale',device:true,kind:'slider',title:'Default card size',help:'Cards everywhere a view has not set its own: the hover preview, the inspector',min:()=>C.cardScaleRange()[0],max:()=>C.cardScaleRange()[1],get:C.defaultCardScale,preview:showSize,keep:v=>{C.setCardScale(v,{scope:'default'});sized(false);}},
+    {id:'motion',key:'account:reduceMotion',kind:'switch',title:'Reduce motion',help:'Stills animated backgrounds and transitions. Your device\'s own setting does the same.',get:()=>prefs().reduceMotion===true,preview:v=>C.previewMotion(v===(prefs().reduceMotion===true)?null:v),write:(values,v)=>{values.reduceMotion=v;}},
+    {id:'terms',key:'account:terms',kind:'switch',title:'Term definitions on hover',help:'Underlines game terms in rules text; hover one to read it',get:()=>C.termsOn(),write:(values,v)=>{values.terms=v;}}]}]});
+
+/* ---------- Gameplay, until the Play lane's own rows land (ROB-724, phase 3) ----------
+   The Play settings the page held, as they were, in the tab they are moving to: each still saves as it is moved. */
+const asks=(id,title)=>({id:'ask-'+id,key:'account:confirmSkips.'+id,kind:'switch',title,get:()=>!(prefs().confirmSkips||{})[id],write:(values,v,p)=>{values.confirmSkips={...(values.confirmSkips||p.confirmSkips),[id]:!v};}});
+const always=(id,title,help)=>({id,kind:'value',title,help,value:'Always'});
+C.settingsTab({id:'gameplay',icon:'⚔',label:'Gameplay',order:30,groups:()=>[
+  C.settingsPlayCard&&{title:'Play',rows:[{id:'play-card',kind:'html',html:`<div class="cm-set-legacy">${C.settingsPlayCard((id,title,body)=>body)}</div>`}]},
+  {title:'At the table',rows:[{id:'confirmations',kind:'nav',title:'Confirmations',help:'Steps that ask before they act',value:(n=>n?`${n} off`:'All on')(Object.values(prefs().confirmSkips||{}).filter(Boolean).length),pane:{title:'Confirmations',groups:()=>[
+    {title:'Ask before',rows:[asks('archive','Archiving a deck'),asks('deleteDeck','Deleting an archived deck permanently')]},
+    {title:'Always asked',rows:[always('ask-concede','Concede and end game','Confirmed before the game ends'),always('ask-choices','Choices, targets and costs','Cancel before you submit; Back keeps the previous selection'),always('ask-optional','Optional effects','Don\'t is offered only when the rules allow declining')]}]}}]}]});
+
+/* ---------- AI Coach (AI-6, docs/plan-to-done-2026-09-30.md) ----------
+   Kept with the person's preferences (`aiCoach`) and synced with the library, so the Worker reads the advisor's from the
+   library it holds (cloud/advise.mjs aiSettingsOf, whose defaults these are); the Coach's is sent with each question from
+   the board. Nothing here turns a feature on: the door's gates do. */
+const AI_DEFAULTS={suggestUnowned:false,preferOwned:true,inBracket:true,length:'short',coachSees:'hand'};
+const ai=(id,name,kind,title,help,more={})=>({id,key:'account:aiCoach.'+name,kind,title,help,get:()=>({...AI_DEFAULTS,...prefs().aiCoach})[name],write:(values,v,p)=>{values.aiCoach={...AI_DEFAULTS,...(values.aiCoach||p.aiCoach),[name]:v};},...more});
+let meter={at:0,text:'Reading your AI spending…'};
+function readMeter(){
+  if(Date.now()-meter.at<60000)return;meter={at:Date.now(),text:meter.text};
+  fetch('/api/ai-meter',{credentials:'same-origin',redirect:'manual',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(m=>{
+    meter.text=m&&m.open?`${m.spentCents}¢ of your ${m.capCents}¢`:'Not open to you here';const el=document.getElementById('cm-ai-meter');if(el)el.textContent=meter.text;});
+}
+C.settingsTab({id:'ai-coach',icon:'✦',label:'AI Coach',order:60,drawn:readMeter,groups:()=>[
+  {title:'Deck advice',rows:[
+    ai('ai-unowned','suggestUnowned','switch','Suggest cards I don\'t own','Each priced, within the deck\'s own cost cap'),
+    ai('ai-owned','preferOwned','switch','Prefer what I own first','The bench, then To buy and Watching, before anything else'),
+    ai('ai-bracket','inBracket','switch','Stay inside the deck\'s bracket','Keeps to the game changers your deck\'s bracket allows'),
+    ai('ai-length','length','seg','Advice length','Short: one line per change. Detailed: the why, with the numbers.',{options:[['short','Short'],['detailed','Detailed']]})]},
+  {title:'At the table',rows:[ai('ai-sees','coachSees','seg','What the Coach may see','',{options:[['hand','My board and hand'],['board','My board only']]})]},
+  {title:'Spending',rows:[
+    {id:'ai-meter',kind:'value',title:'Last 24 hours',help:'AI features are invite-only. Nothing here turns one on.',valueId:'cm-ai-meter',value:meter.text},
+    {id:'ai-privacy',kind:'html',html:'<div class="cm-set-links"><a href="privacy.html#ai-features">What the AI features send, and what they never do</a></div>'}]}]});
+/* The board's own door to it. */
+actions['ai-settings']=()=>C.openSettings({tab:'ai-coach'});
+
+/* ---------- Library & data: the budget, the copies, the history, and what erases ----------
+   THE ACCOUNT'S BUDGET (Rob, 2026-10-18; docs/budgets.md) is set against what the decks plan to spend: each live deck at its
+   own budget, or at its cost when that is more, and a deck with no budget at its cost. A deck never inherits this figure,
+   and nothing is refused for either: both only inform. The figures are the model's (M.budgets). */
 const cents=n=>'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const budgetCard=a=>{const n=v=>e(cents(v));
-  const head=a.budget===null?`Your decks plan <strong>${n(a.planned)}</strong> together. Set a budget to compare.`
-    :`Your decks plan <strong>${n(a.planned)}</strong> of <strong>${n(a.budget)}</strong> · <strong class="${a.over?'cm-over':''}">${n(Math.abs(a.left))} ${a.over?'over':'left'}</strong>`;
-  const rows=a.decks.map(x=>`<tr${x.over?' class="cm-over"':''}><th scope="row">${e(x.name)}</th><td>${x.budget===null?'—':n(x.budget)}</td><td${x.unpriced?` title="${x.unpriced} cop${x.unpriced===1?'y has':'ies have'} no price"`:''}>${x.unpriced?'≈ ':''}${n(x.cost)}</td><td>${n(x.counted)}</td></tr>`).join('');
-  return `<form class="cm-settings-cap" data-settings-budget><label>Account budget ($)<input name="budget" type="number" min="1" step="1" inputmode="numeric" value="${a.budget??''}" placeholder="None"></label>${b('Save budget','save-account-budget',{},true)}</form>`
-    +`<p class="cm-settings-budget-sum">${head}</p>`
-    +(a.decks.length?`<details class="cm-settings-budget-decks"><summary>Per deck (${a.decks.length})</summary><table class="cm-settings-budgets"><thead><tr><th scope="col">Deck</th><th scope="col">Budget</th><th scope="col">Cost</th><th scope="col">Counts</th></tr></thead><tbody>${rows}</tbody></table></details>`:'')
-    +`<p class="cm-muted">Only informs: nothing is refused for money. A deck's budget is its own, in its Deck Definition, and does not inherit this one. A deck counts at its budget, or at its cost when that is more.</p>`;};
-/* A THEME IS PICKED BY ITS LOOK (A1): a swatch card per theme, drawn in that theme's own tokens -- five bands (ground,
-   panel, raised, line, ink), the accent as a dot, and the name in the theme's display face. The current one is ringed. */
-const swatch=([k,label,line])=>{const [palette,face]=C.THEME_FACE[k];return `<button type="button" class="cm-theme-card" data-action="set-theme" data-theme-choice="${k}" aria-pressed="${k===C.themeChoice()}" aria-label="${e(label)}" aria-description="${e(line)}"><span class="cm-theme-swatch" data-palette="${palette}" data-theme="${face}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b><strong>${e(label)}</strong></span><small>${e(line)}</small></button>`;};
+const dollars=n=>n===null||n===undefined?'':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+const amount=text=>{const raw=String(text??'').replace(/[$,\s]/g,'');return raw===''?null:Number(raw);};
+const budgetLine=a=>a.budget===null?`Your decks plan ${cents(a.planned)} together`:`${cents(a.planned)} of ${cents(a.budget)} · ${cents(Math.abs(a.left))} ${a.over?'over':'left'}`;
+actions['settings-budgets']=()=>{const a=M.budgets(C.state),n=v=>e(cents(v));
+  C.modal('Budget per deck',`<p class="cm-set-note${a.over?' cm-over':''}">${e(budgetLine(a))}</p>`
+    +(a.decks.length?`<div class="cm-set-card"><table class="cm-set-table"><thead><tr><th scope="col">Deck</th><th scope="col">Budget</th><th scope="col">Cost</th><th scope="col">Counts</th></tr></thead><tbody>${a.decks.map(x=>`<tr${x.over?' class="cm-over"':''}><th scope="row">${e(x.name)}</th><td>${x.budget===null?'—':n(x.budget)}</td><td${x.unpriced?` title="${x.unpriced} cop${x.unpriced===1?'y has':'ies have'} no price"`:''}>${x.unpriced?'≈ ':''}${n(x.cost)}</td><td>${n(x.counted)}</td></tr>`).join('')}</tbody></table></div>`:'<p>No decks yet.</p>')
+    +'<p class="cm-set-note">A deck\'s budget is its own, in its Deck Definition, and does not inherit the account\'s. A deck counts at its budget, or at its cost when that is more.</p>');};
+C.settingsTab({id:'library-data',icon:'▤',label:'Library & data',order:70,groups(){const a=M.budgets(C.state);return [
+  {title:'Budget',rows:[
+    {id:'budget',key:'account:accountBudget',kind:'field',title:'Account budget',help:'Only informs: nothing is refused for money. Prices are US dollars, from Scryfall\'s daily market prices.',attrs:'inputmode="decimal" autocomplete="off" placeholder="None"',get:()=>dollars(M.budgets(C.state).budget),same:(x,y)=>amount(x)===amount(y),
+      check:v=>{const n=amount(v);if(n!==null&&!(Number.isFinite(n)&&n>0))throw Error('An account budget is a number of dollars above zero, or empty for none.');return n;},write:(values,v)=>{values.accountBudget=v;}},
+    {id:'budgets',kind:'nav',title:'Per deck',help:'Each deck\'s budget against its cost',value:`${a.decks.length} deck${a.decks.length===1?'':'s'}${a.budget===null?` · ${cents(a.planned)} planned`:` · ${cents(Math.abs(a.left))} ${a.over?'over':'left'}`}`,action:'settings-budgets'}]},
+  {title:'Backup and export',rows:[
+    {id:'backup',kind:'buttons',title:'Backup file',help:'An extra copy of your library, in a file you keep. Restoring one replaces the library with the file\'s.',html:b('Save backup','backup')+b('Restore…','restore')},
+    {id:'excel',kind:'buttons',title:'Excel export',help:'Your collection with prices, colors, types and what each card is for',html:b('Export','export-excel')+b('Email it…','share-export')}]},
+  {title:'History',rows:[
+    {id:'history',kind:'nav',title:'Every change',help:'What changed in your library, newest first',action:'history'},
+    {id:'undo',kind:'buttons',title:'Last change',html:b('Undo last','undo')}]},
+  {title:'Maintenance',rows:[
+    {id:'reload',kind:'buttons',title:'Reload with newest files',help:'Fetches this release\'s files again. Your library stays.',html:b('Reload','app-refresh')},
+    {id:'writeups',kind:'buttons',title:'Apply deck write-ups',help:'Descriptions and How to play for the Oct 21 decks',html:b('Preview…','apply-writeups')}]},
+  {title:'Danger zone',rows:[
+    {id:'reset-all',kind:'buttons',danger:true,title:'Reset All',help:'Library, settings and layout back to a new visitor\'s. Save a backup first.',html:b('Reset All…','reset-all',{},false,{cls:'cm-danger'})},
+    {id:'clear',kind:'buttons',danger:true,title:'Clear all data',help:'Removes the library, decks, history and cached card data from this device',html:b('Clear…','clear',{},false,{cls:'cm-danger'})}]}];}});
 
-C.HELP.settings={title:'Settings',body:`<p>Your account, how the app looks, your account's budget against your decks', and your library's data: backups, exports, history, and starting over.</p><p>A backup is an extra copy of the library, in a file you keep. Restoring one <strong>replaces</strong> the library with the file's.</p>`};
+/* ---------- About: this copy, its data, help and the legal pages ---------- */
+C.settingsTab({id:'about',icon:'ⓘ',label:'About',order:80,drawn(){C.describeData();C.status?.();},groups(){const version=document.querySelector('meta[name="crankmagic-version"]')?.content||'';return [
+  {title:'This copy',rows:[{id:'copy',kind:'html',html:`<div class="cm-set-row" data-row="copy"><div class="cm-set-text"><b class="cm-set-name">CrankMagic</b><small class="cm-version">${version?`Version ${e(version)}`:'A development copy: no release version'}</small><small id="cm-save-status"></small></div></div>`}]},
+  {title:'Card data',rows:[{id:'card-data',kind:'html',html:'<div id="cm-data-dates" class="cm-set-dates"></div>'}]},
+  {title:'Help',rows:[
+    {id:'help',kind:'nav',title:'Help & glossary',help:'How each page works, and what the game\'s terms mean',action:'menu-help'},
+    {id:'feedback',kind:'nav',title:'Send feedback',help:'Tell us what broke or what you want',action:'send-feedback'}]},
+  {title:'Legal',rows:[{id:'legal',kind:'html',html:'<div class="cm-set-links"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="THIRD-PARTY-NOTICES.md">Third-party notices</a><a href="LICENSE">License</a></div>'}]}];}});
 
-views.settings=async()=>{
-  const p=C.state.preferences||{},choice=C.themeChoice(),still=Boolean(p.reduceMotion),acct=M.budgets(C.state),version=document.querySelector('meta[name="crankmagic-version"]')?.content||'';
-  C.main.innerHTML=C.pageHead('Settings','','settings','<p class="cm-decks-summary">Account, appearance, play, prices and data.</p>')
-   +`<div class="cm-settings">`
-   +card('account','Account',`<div id="cm-settings-account"><p class="cm-muted">Signing in is not offered on this copy of CrankMagic, so the library has no cloud copy here. Save a backup file below to keep an extra one.</p></div>`)
-   +card('profile','Profile','<div id="cm-settings-profile"><p>Sign in to set your name and profile picture.</p></div>')
-   +card('appearance','Appearance',
-      `<p class="cm-settings-label">Theme</p><div class="cm-theme-cards" role="group" aria-label="Theme">${C.THEMES.map(swatch).join('')}</div>`
-      +`<p class="cm-settings-label">Default card size</p><div class="cm-settings-row">${C.cardScaleSlider({label:false,scope:'default'})}</div><p class="cm-muted">The size cards are drawn at everywhere: the hover preview, the card inspector's picture, and any view you have not sized. The Table and the Play board have their own slider, which sets that view's size over this one. Remembered on this device; a phone's scale stops sooner so the largest card still fits.</p>`
-      +`<p class="cm-settings-label">Motion</p><div class="cm-settings-row"><button type="button" role="switch" class="v-button cm-chip-toggle" data-action="set-motion" aria-checked="${still}">Reduce motion: ${still?'On':'Off'}</button></div>`
-      +`<p class="cm-muted">Stills the animated backgrounds and transitions. Your device's own setting does the same whatever this says.</p>`
-      +`<div class="cm-settings-row">${b('Confirmations…','confirm-skips')}</div>`)
-   +C.settingsPlayCard(card)
-   +card('prices','Prices',
-      `<p>Prices are in US dollars, from Scryfall's daily market prices.</p>`)
-   +card('budget','Budget',budgetCard(acct))
-   +card('ai','AI Coach',`<p>What the AI may suggest, how much it says, and what the Coach may see at a table. Nothing here turns an AI feature on: those are invite-only.</p><div class="cm-settings-row">${b('AI Coach settings…','ai-settings')}</div>`)
-   +card('data','Data',
-      `<div class="cm-settings-stack">${b('Save a backup file','backup')}${b('Restore from a backup file','restore')}${b('Export as Excel','export-excel')}${b('Email the export…','share-export')}${b('Apply deck write-ups…','apply-writeups')}${b('Reload with newest files','app-refresh')}</div>`
-      +`<p class="cm-settings-label">History</p><div class="cm-settings-stack">${b('See every change…','history')}${b('Undo last change','undo')}</div>`
-      +`<div class="cm-settings-danger"><p class="cm-settings-label">Danger zone</p><div id="cm-settings-delete"></div>${b('Reset All…','reset-all',{},false,{cls:'cm-danger'})}${b('Clear all data','clear',{},false,{cls:'cm-danger'})}<p class="cm-muted">Removes the library, decks, history and cached card data from this device. Save a backup first.</p></div>`)
-   +card('about','About',`<p id="cm-save-status" class="cm-muted"></p><div id="cm-data-dates" class="cm-data-dates"></div>${version?'':'<p class="cm-muted">A development copy: no release version.</p>'}`
-      +`<p class="cm-settings-links"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="THIRD-PARTY-NOTICES.md">Third-party notices</a><a href="LICENSE">License</a></p>`)
-   +`</div>`;
-  C.describeData();C.status?.();C.drawAccount?.();C.drawProfile?.();
-};
-
-actions['open-settings']=()=>C.go('settings');
 /* APPLY DECK WRITE-UPS (DPG-5, DPG-6; Rob, 2026-10-23). A one-time action: each deck of the 10-21 backup gets its short
    description and How to play from data/deck-writeups-2026-10-23.json, in place of the text carried in from Excel. The
    preview names what matches and what doesn't before anything changes; Apply is one batch, so one Undo takes it back. */
@@ -73,36 +132,4 @@ actions['apply-writeups']=async()=>{
   if(!plan.command)return C.modal('Apply deck write-ups',body+`<div class="cm-form-footer">${b('Close','close',{},true)}</div>`);
   C.form('Apply deck write-ups',body,async()=>{await commit(plan.command);},`Apply to ${plan.todo.length} deck${plan.todo.length===1?'':'s'}`);
 };
-/* AI COACH SETTINGS (AI-6, docs/plan-to-done-2026-09-30.md). One panel, two doors: Settings above, and the board's Tools.
-   Six controls, nothing else, saved with the person's preferences (`aiCoach`) and synced with the library, so the Worker
-   reads the advisor's from the library it holds (cloud/advise.mjs aiSettingsOf, whose defaults these are); the Coach's
-   is sent with each question from the board. The model per job is Rob's, never the person's; the door's gates turn a
-   feature on, never this. */
-const AI_DEFAULTS={suggestUnowned:false,preferOwned:true,inBracket:true,length:'short',coachSees:'hand'};
-const aiPrefs=()=>({...AI_DEFAULTS,...((C.state.preferences||{}).aiCoach||{})});
-C.aiSettings=()=>{const v=aiPrefs(),box=(name,label,help)=>`<label class="cm-checkbox cm-full"><input type="checkbox" name="${name}"${v[name]?' checked':''}> ${e(label)}</label><p class="cm-muted cm-ai-help">${e(help)}</p>`,
-  pick=(name,label,options,key=name)=>`<label class="cm-full">${e(label)}<select name="${name}">${options.map(([k,t])=>`<option value="${k}"${v[key]===k?' selected':''}>${e(t)}</option>`).join('')}</select></label>`;
-  C.modal('AI Coach settings',`<form class="cm-ai-settings" id="cm-ai-settings">`
-    +box('suggestUnowned','Suggest cards I don’t own','When on, the deck advisor may suggest cards you don’t own, each priced, within the deck’s own cost cap. Off, it suggests only cards you own or have listed.')
-    +box('preferOwned','Prefer what I own first','The bench, then To buy and Watching, before anything else.')
-    +box('inBracket','Stay inside the deck’s bracket','The advisor keeps to the game changers your deck’s bracket allows.')
-    +pick('adviceLength','Advice length',[['short','Short: one line per change'],['detailed','Detailed: the why, with the role and the numbers']],'length')
-    +pick('coachSees','What the Coach may see at the table',[['hand','My board and hand'],['board','My board only (my hand withheld)']])
-    +`<div class="cm-full"><p class="cm-settings-label">Spending</p><p id="cm-ai-meter" class="cm-muted">Reading your AI spending…</p><p class="cm-muted"><a href="privacy.html#ai-features">What the AI features send, and what they never do</a></p></div>`
-    +`<div class="cm-form-footer cm-full">${b('Cancel','close')}${b('Save','ai-settings-save',{},true)}</div></form>`);
-  fetch('/api/ai-meter',{credentials:'same-origin',redirect:'manual',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(m=>{const el=document.getElementById('cm-ai-meter');if(!el)return;
-    el.textContent=m&&m.open?`${m.spentCents}¢ of your ${m.capCents}¢ over the last 24 hours.`:'AI features are not open to you here, so nothing is spent.';});};
-actions['ai-settings']=()=>C.aiSettings();
-actions['ai-settings-save']=async()=>{const f=document.getElementById('cm-ai-settings');if(!f)return;
-  const next={suggestUnowned:f.elements.suggestUnowned.checked,preferOwned:f.elements.preferOwned.checked,inBracket:f.elements.inBracket.checked,
-    /* Not elements.length, which is the form's count of controls. */
-    length:f.elements.adviceLength.value==='detailed'?'detailed':'short',coachSees:f.elements.coachSees.value==='board'?'board':'hand'};
-  await commit({type:'preferences',values:{aiCoach:next}});actions.close();notice('AI Coach settings saved.');};
-actions['set-motion']=async()=>{const on=!(C.state.preferences&&C.state.preferences.reduceMotion);await commit({type:'preferences',values:{reduceMotion:on}});notice(on?'Motion reduced: backgrounds and transitions hold still.':'Motion back on (your device’s own setting still applies).');};
-/* The account's budget is read from its own form, whichever button or key submitted it. Empty is no budget. */
-actions['save-account-budget']=async el=>{const form=el.closest('[data-settings-budget]'),raw=String(form?.elements.budget.value??'').trim(),n=raw===''?null:Number(raw);
-  if(n!==null&&!(Number.isFinite(n)&&n>0))throw Error('An account budget is a number of dollars above zero, or empty for none.');
-  await commit({type:'preferences',values:{accountBudget:n}});const a=M.budgets(C.state);
-  notice(n===null?'No account budget now. Each deck keeps its own.':`Account budget ${cents(n)}. Your decks plan ${cents(a.planned)}: ${cents(Math.abs(a.left))} ${a.over?'over':'left'}.`);};
-document.addEventListener('submit',ev=>{const form=ev.target.closest?.('[data-settings-budget]');if(!form)return;ev.preventDefault();form.querySelector('[data-action="save-account-budget"]')?.click();});
 });

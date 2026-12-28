@@ -40,7 +40,7 @@ import {readFileSync, writeFileSync, mkdirSync, appendFileSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {inflateSync} from "node:zlib";
-import {openBrowser, legendaryNames} from "./uat/browser-runner.mjs";
+import {openBrowser, legendaryNames, chooseTheme} from "./uat/browser-runner.mjs";
 import {boardPerson} from "./uat/board-person.mjs";
 import {basicCards} from "../game/room/room.mjs";
 import {GameTable} from "../cloud/game-room.mjs";
@@ -146,17 +146,9 @@ async function closeProfile(page) {
   }
 }
 async function theme(page, choice) {
-  const mode=choice.endsWith('-light')?'light':'dark',skin=choice.replace(/-light$/,'');
-  for (const [kind,value] of [['skin',skin],['mode',mode]]) {
-    await profile(page);
-    await page.locator(`#cm-user-menu [data-action=set-theme-${kind}][data-theme-${kind}="${value}"]`).click();
-    await page.waitForFunction(({kind,value})=>{
-      const app=document.getElementById('matrix-v2'),C=globalThis.__cm;
-      return kind==='skin'?app.dataset.palette===value&&C.themeChoice().replace(/-light$/,'')===value
-        :app.dataset.theme===value&&(C.state.preferences.themeMode??C.THEME_FACE[C.themeChoice()][1])===value;
-    },{kind,value});
-  }
   await closeProfile(page);
+  await chooseTheme(page, choice);
+  assert.equal(await page.evaluate(() => globalThis.__cm.themeChoice()), choice);
 }
 const view = async (page, v) => {
   await closeProfile(page);

@@ -37,7 +37,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, openSettings, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-play-area", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[30];
@@ -376,10 +376,12 @@ try {
     const was = await state(), before = await places(page);
     /* Read as the choice returns: the page under the board is being rendered, the old stage is gone and the new one is not up yet. The boards are still
        laid out for the landscape, and the stage's place still says it is one, so nothing is styled as if it were not meanwhile. */
+    await openSettings(page, "appearance");
+    await page.locator("#cm-set-skin-chalk-coal").click();
     const said = await page.evaluate(async () => {
-      await __areaAct("set-theme", {themeChoice: "chalk-coal"});
+      await __areaAct("settings-save");
       const r = document.querySelector("#cm-board .cm-stage-region"), popup = r.querySelector(":scope > .cm-stage-actions").getBoundingClientRect();
-      return {said: document.body.textContent.includes("Chalk & Coal theme."), land: r.dataset.land || null, popupTop: popup.top - r.getBoundingClientRect().top};
+      return {said: document.body.textContent.includes("Settings saved.") && document.documentElement.dataset.palette === "chalk-coal", land: r.dataset.land || null, popupTop: popup.top - r.getBoundingClientRect().top};
     });
     await settle(600);
     const mounted = await page.evaluate(() => ({place: !!CrankStage.diagnostics().place, engine: !!document.querySelector("#cm-board [data-engine=babylon][data-renderer=webgl]")}));
