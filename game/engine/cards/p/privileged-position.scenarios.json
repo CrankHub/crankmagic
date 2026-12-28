@@ -1,0 +1,601 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Privileged Position",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Walker": {
+      "types": [
+        "Planeswalker"
+      ],
+      "supertypes": [
+        "Legendary"
+      ],
+      "manaCost": "{3}",
+      "loyalty": 3
+    },
+    "Relic": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}"
+    },
+    "Charm": {
+      "types": [
+        "Enchantment"
+      ],
+      "manaCost": "{2}"
+    },
+    "Nix": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{0}",
+      "spell": {
+        "id": "s",
+        "text": "Destroy target permanent.",
+        "targets": [
+          {
+            "what": "permanent"
+          }
+        ],
+        "effects": [
+          {
+            "effect": "destroy",
+            "targets": {
+              "target": 0
+            }
+          }
+        ]
+      }
+    },
+    "Zapper": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "abilities": [
+        {
+          "id": "z",
+          "kind": "activated",
+          "text": "{T}: Deal 1 damage to target creature or planeswalker.",
+          "cost": [
+            {
+              "atom": "{T}"
+            }
+          ],
+          "targets": [
+            {
+              "anyOf": [
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                {
+                  "what": "permanent",
+                  "types": [
+                    "Planeswalker"
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "effect": "dealDamage",
+              "amount": 1,
+              "targets": {
+                "target": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Cast with its hybrid symbols from untapped Plains only, Forests only, or a mix",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest",
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Privileged Position"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Privileged Position"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Privileged Position"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Privileged Position",
+            "Forest",
+            "Forest",
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Forest",
+            "has": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Privileged Position",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Five Plains pay it, and five Wastes cannot",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Privileged Position"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Privileged Position"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Privileged Position"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "cast",
+            "card": "Privileged Position",
+            "seat": 1
+          },
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "Maya cannot target Rob's creature, planeswalker, artifact, enchantment or land; Privileged Position itself she can",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Privileged Position",
+            "Bear",
+            "Walker",
+            "Relic",
+            "Charm",
+            "Forest"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Nix"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Nix",
+                "seat": 1
+              },
+              "count": 1,
+              "targets": [
+                [
+                  "Privileged Position"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "cast": "Nix",
+          "seat": 1,
+          "targets": [
+            {
+              "card": "Privileged Position"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "pass": 1
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "Privileged Position"
+          ]
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Bear",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Walker",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Relic",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Charm",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Forest",
+            "lacks": [
+              "Hexproof"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Her abilities cannot aim at Rob's creature or planeswalker either",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Privileged Position",
+            "Bear",
+            "Walker"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Zapper"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Zapper",
+            "seat": 1
+          },
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "Without it, the same ability has both of Rob's to aim at",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Walker"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Zapper"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Zapper",
+            "seat": 1
+          },
+          "count": 2,
+          "targets": [
+            [
+              "Bear"
+            ],
+            [
+              "Walker"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rob still targets his own permanents",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Privileged Position",
+            "Bear",
+            "Walker",
+            "Relic",
+            "Charm",
+            "Forest"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Nix"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Nix"
+              },
+              "count": 6,
+              "targets": [
+                [
+                  "Privileged Position"
+                ],
+                [
+                  "Bear"
+                ],
+                [
+                  "Walker"
+                ],
+                [
+                  "Relic"
+                ],
+                [
+                  "Charm"
+                ],
+                [
+                  "Forest"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Two of them protect each other: Maya has nothing to target",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Privileged Position",
+            "Privileged Position",
+            "Bear"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "hand",
+          "cards": [
+            "Nix"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "pass": 1
+        }
+      ],
+      "expect": [
+        {
+          "offers": {
+            "kind": "cast",
+            "card": "Nix",
+            "seat": 1
+          },
+          "count": 0
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Privileged Position",
+            "has": [
+              "Hexproof"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

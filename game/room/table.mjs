@@ -534,6 +534,16 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* A flashback cast tapped for too, as a cast from the hand is (ROB-630: Faithless Looting and Sevinne's Reclamation, in Rob's
          D6 and D8, were offered only with their mana already floating): new matches only (rules/actions.mjs, `flashbackTaps`). */
       flashbackTaps: true,
+      /* And an escape cast, a card's own or one given (ROB-731, playtest December 28, 2026: with Underworld Breach out, no
+         graveyard card was lit): new matches only (rules/actions.mjs, `escapeTaps`). */
+      escapeTaps: true,
+      /* A cast or an ability tapped for with every source its player could use, those that ask a price too, the price named or asked
+         before it is paid (ROB-730, the playtest of 2026-12-28: a pain land, a Talisman, a Treasure, Selvala, Interplanar Beacon), and an
+         enchanted land for all it makes (Wild Growth): new matches only (rules/actions.mjs, `pricedTaps`). */
+      pricedTaps: true,
+      /* And a reduction that reads a spell's mana value reads it with X counted in (ROB-730: The Scarlet Witch beside Comet Storm): new matches
+         only (rules/actions.mjs, `xReduced`). */
+      xReduced: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,
@@ -552,10 +562,17 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          `blocksNone`; Rob's one-person, three-AI table, Oct 21) -- most of the AI seats' attacks asked a No blocks of him.
          New matches only, so one launched before is asked as it was. */
       blocksNone: true,
+      /* A question with one answer is not asked: identical triggers to order, nothing in hand to choose, a cost nobody could pay
+         (room.mjs, `oneAnswer`; ROB-734, the playtest of December 28). */
+      oneAnswer: true,
       /* And Rob's fullscreen notes (Oct 21; room.mjs): a person's land in any step of their own turn (`landAnyStep`), a land
          just played put back in the hand while nothing has happened since (`takeBackLand`), and a spell or ability aimed at
          a person asked of them before it resolves (`askAimed`). New matches only, so one launched before plays as it did. */
       landAnyStep: true, takeBackLand: true, askAimed: true,
+      /* And the December 28 playtest's (Linear ROB-733; room.mjs): a person is asked when they are attacked (`stopForYou`); a
+         yield lasts until their own turn, and stops for an attack on them, something of theirs targeted, or a spell they could
+         answer (`yieldRound`); and their own main phase waits for their pass (`mainStays`). New matches only. */
+      stopForYou: true, yieldRound: true, mainStays: true,
       /* And Rob's 2026-12-16 notes (room.mjs): a person may go back a step in their own turn while nothing has happened since
          they moved on (`stepBack`), and Cancel on their own cast or activation stopped for its payment leaves them holding
          priority in the same step (`backOutHolds`). New matches only, so one launched before plays and replays as it did. */

@@ -167,8 +167,6 @@
 .cm-stage-hand-empty{display:block;text-align:center;padding-top:50px;color:#e3d8c7;font-size:13px}
 #matrix-v2 .cm-stage-hand-arrow{position:absolute;top:85px;left:calc(50% - var(--fan-half,calc(var(--hc,140px)*3.05)) - 45px);height:48px;width:36px;min-width:0;padding:0;border-radius:50%;border:1px solid #cbb78a88;color:#fff2ce;background:#161716bb;font-size:32px;pointer-events:auto;z-index:25}
 #matrix-v2 .cm-stage-hand-arrow[data-by="1"]{left:auto;right:calc(50% - var(--fan-half,calc(var(--hc,140px)*3.05)) - 45px)}
-.cm-stage-camera .cm-stage-style{grid-template-columns:82px 1fr;font-size:11px}.cm-stage-style select{min-width:0;width:100%;color:#f4ebdb;background:#1c302e;border:1px solid #698477;border-radius:4px;padding:4px}
-.cm-stage-style-note{margin:5px 0 1px;font-size:10px;color:#b1c6bb}
 @media(prefers-reduced-motion:reduce){.cm-stage-fan-slot .cm-bcard{transition:none}}
 
 .cm-board[data-shell="shared"]{--stage-side-width:min(var(--panel-w,330px),45vw);--stage-side-offset:0px}
@@ -230,10 +228,6 @@
 #matrix-v2 .cm-profile-avatar{display:grid;place-items:center;width:34px;height:34px;min-width:34px;padding:0;border-radius:50%;background:linear-gradient(135deg,#517966,#1b3f42);border:1px solid #b4d9bc;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
 .cm-profile-menu{position:absolute;top:42px;right:0;display:grid;gap:6px;padding:12px;width:220px;border:1px solid #698477;border-radius:8px;background:#112526;color:#edf6ef;box-shadow:0 12px 28px #0008}
 .cm-stage-profile>.cm-board-menu{position:absolute;top:42px;right:0;left:auto;max-height:calc(100vh - 90px);overflow:auto;width:min(430px,90vw)}
-.cm-drawer-settings{width:100%;border-collapse:collapse;margin:16px 0}
-.cm-drawer-settings th,.cm-drawer-settings td{padding:7px 6px;border-bottom:1px solid var(--v-line)}
-.cm-drawer-settings th:first-child{text-align:left}.cm-drawer-settings td{text-align:center}
-#matrix-v2 .cm-drawer-settings input{width:24px;height:24px;min-height:24px;padding:0;margin:0;accent-color:var(--v-accent);cursor:pointer}
 @media(max-width:1100px){.cm-stage-priority{display:block;max-width:180px}.cm-stage-top{gap:6px}}
 
 /* The fan is held at the screen edge; its lower corners disappear just below it. */
@@ -493,6 +487,16 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 /* the callouts below the actions, never over them */
 .cm-board[data-stage="on"]~.cm-board-callouts{top:calc(16% + 64px)}
 @media(max-width:1100px){#matrix-v2 .cm-stage-actions .v-button{min-height:38px;padding:0 14px;font-size:15px}.cm-stage-actions{gap:8px;padding:6px 8px}}
+/* Why you are asked, over the buttons (ROB-733): the source, ⤳ or ⚔, and what it is aimed at. The yield's own line gives way to it,
+   and it takes no more height than that line did, so the boards under it stay where they are (ROB-697). */
+.cm-stage-actions.has-why{flex-direction:column;gap:2px;padding-block:3px 4px;max-width:min(94vw,760px)}
+.cm-stage-acts{display:flex;align-items:center;justify-content:center;gap:10px}
+.cm-stage-why{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;white-space:normal}
+#matrix-v2 .cm-board .cm-stage-why :is(.cm-aim,.cm-aims){font-size:calc(14px*var(--hud-scale,1))}
+.cm-stage-actions.has-why .cm-board-yield-control small{display:none}
+#matrix-v2 .cm-board .cm-stage-why{margin:0}
+#matrix-v2 .cm-phone-center>.cm-stage-why{flex:none;padding:5px 8px;border-radius:8px;background:#06161a}
+#matrix-v2 .cm-phone-pill{flex-wrap:wrap}
 /* WHAT THE OTHER PLAYERS PLAY: each card held up at the table's left, under the life list, its player's name over it, for
    ten seconds. */
 .cm-board-plays{position:fixed;left:var(--plays-left,56px);top:var(--plays-top,176px);z-index:57;display:flex;flex-direction:column;gap:10px;pointer-events:none}
@@ -510,8 +514,6 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 .cm-board[data-phone]~.cm-board-plays{left:8px;top:64px}
 .cm-board[data-phone]~.cm-board-plays .cm-play-pop{--pw:110px}
 /* The two choices in Settings: a checkbox of its own size, the words as the Card size label is set, bold and light. */
-.cm-board-hold{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px;font-weight:700;color:var(--v-ink);cursor:pointer}
-#matrix-v2 .cm-board-hold input[type=checkbox]{flex:none;width:16px;height:16px;min-width:0;min-height:0;margin:0;padding:0;accent-color:var(--v-accent)}
 /* THE LOBBY'S DECK CHOOSER (Rob, 2026-10-22): each row its commanders' colors and what the deck does; and Playable, which
    puts away the decks the table cannot play every card of -- a library deck with cards to learn, a shared deck not
    available on this server -- once it has said so. */
@@ -713,16 +715,6 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 
 /* Settings, the window (Rob, 2026-10-25), with its sections down the left (2026-10-26): the window's size, its tabs and
    its foot are the app's tabbed window (crankmagic.css, .cm-tabbed-dialog); here only what is inside a section. */
-#cm-dialog .cm-play-settings{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-#cm-dialog .cm-play-settings-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-#cm-dialog .cm-play-settings-body>.cm-tabbed{flex:1 1 auto}
-#cm-dialog .cm-play-settings-body p{margin:0;font-size:12px}
-#cm-dialog .cm-play-settings-body h3{margin:0 0 8px;font-size:13px}
-#cm-dialog .cm-play-settings-body .cm-board-size{display:flex;flex-direction:column;gap:6px}
-#cm-dialog .cm-play-settings-body .cm-board-sounds{display:flex;flex-direction:column;gap:10px}
-#cm-dialog .cm-play-settings-body .cm-board-sound{display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr) 3.5em;align-items:center;gap:12px;width:100%}
-#cm-dialog .cm-play-settings-body .cm-board-sound input[type=range]{width:100%}
-#cm-dialog .cm-play-settings-body .cm-board-sounds>.v-button{align-self:flex-start}
 
 /* r4's shared Play shell: Study, labeled drawers, one seat header and a persistent decision slot. */
 #matrix-v2 .cm-board.cm-study{background-color:var(--table-wood);background-image:radial-gradient(ellipse 60% 55% at 50% 42%,var(--table-light),transparent),radial-gradient(ellipse 75% 80% at 50% 46%,transparent 40%,var(--table-shade)),var(--table-grain);background-size:auto,auto,1600px 1000px;color:var(--mat-ink)}
@@ -1197,9 +1189,6 @@ html[data-motion=reduce] #matrix-v2 .cm-board .cm-undo-drawer{transition:none}
 #matrix-v2 .cm-stage-camera .cm-stage-camera-reset{margin-left:auto;padding:2px 0;min-height:0;border:0;background:none;color:var(--color-ink);font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 #matrix-v2 .cm-stage-camera .cm-stage-camera-reset:hover{color:var(--color-aether)}
 /* Background and Table keep their places with the note gone, in shorter boxes (white space between them now). */
-#matrix-v2 .cm-stage-camera .cm-stage-style{min-height:42px}
-#matrix-v2 .cm-stage-camera label:not(.cm-stage-style)+.cm-stage-style{margin-top:26px}
-#matrix-v2 .cm-stage-camera .cm-stage-style select{min-height:0;height:30px;padding:2px 8px;font-size:12px}
 /* THE TABLE'S CORNERS: drag one to size the table, its proportions kept. Quiet until the pointer is over the table. */
 /* No circle is drawn (Rob, 2026-10-27: "I don't want circles on the corners ... I just want the functionality there"): the handle is
    still a 22px target at each corner, with its resize cursor, and the drag is unchanged. */
@@ -1954,6 +1943,9 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-required-popup[data-under]{top:var(--ask-top)!important;transform:translate(-50%,0)!important;max-height:var(--ask-max)!important}
 #matrix-v2 .cm-board #cm-decision-slot.cm-required-popup[data-under]>#cm-board-decision{max-height:var(--ask-max)!important}
 #matrix-v2 .cm-board .cm-choice-flow h2{margin:0 0 12px;font-size:var(--text-hud-heading,20px);line-height:1.25;text-align:center}
+/* What is asked, under the card's name; and what sets a card apart from another of its name (ROB-734). */
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-ask{margin:-4px 0 12px;text-align:center;line-height:1.4}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-option small,#matrix-v2 .cm-board .cm-row-state{margin-left:auto;font-size:13px;opacity:.85;text-align:right}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-card{display:block;width:100px;height:140px;object-fit:contain;align-self:center;margin:0 auto 14px;border-radius:6px}
 #matrix-v2 .cm-board .cm-choice-flow .cm-board-options{display:grid;gap:8px;min-width:0}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-option{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:44px;padding:12px 16px;white-space:normal;text-align:left;line-height:1.4;font-weight:500}
@@ -2088,6 +2080,18 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-risk.is-trade{color:var(--color-money)}
 #matrix-v2 .cm-board .cm-risk.is-die{color:var(--color-required)}
 #matrix-v2 .cm-board .cm-risk.is-none{color:var(--color-faint)}
+/* KEYWORDS NOW, WHAT IT ASSIGNS, AND A BLOCK'S OUTCOME (B10, B11): shorthand beside the power and toughness, the words for a
+   screen reader. The tile's chip wraps, as the kind's does, so no keyword is cut off. */
+#matrix-v2 .cm-board .cm-kw{display:block;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.15;overflow-wrap:normal;min-width:min-content}
+#matrix-v2 .cm-board .cm-assigns{font-style:normal;font-weight:800;margin-left:4px;white-space:nowrap}
+#matrix-v2 .cm-board .cm-mat [data-card-section] .cm-bcard>.cm-bcard-marks>.cm-bcard-mark.is-kw{white-space:normal;width:fit-content;font-weight:700;font-size:calc(12px*var(--hud-scale,1));line-height:1.1}
+#matrix-v2 .cm-board .cm-block-outlook{display:inline-flex;gap:6px;font-size:calc(17px*var(--hud-scale,1))}
+#matrix-v2 .cm-board .cm-block-outlook .cm-risk{margin:0}
+#matrix-v2 .cm-board .cm-block-tile[aria-pressed=true] .cm-risk{color:inherit}
+#matrix-v2 .cm-board .cm-attack-send{flex-wrap:wrap}
+#matrix-v2 .cm-board .cm-attack-send .cm-kw{order:9;flex:1 0 100%}
+/* The fold of a run of reveals in the History. */
+#matrix-v2 .cm-board .cm-history-more-cards{min-width:24px;min-height:24px;padding:0 4px;border:1px solid currentColor;border-radius:4px;background:none;color:inherit;font:inherit;cursor:pointer;vertical-align:middle}
 #matrix-v2 .cm-board .cm-attack-group+.cm-attack-group{margin-top:6px}
 #matrix-v2 .cm-board .cm-attack-group{border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised)}
 #matrix-v2 .cm-board .cm-attack-group.is-current{border-color:var(--color-aether)}
@@ -2154,6 +2158,17 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-flow-swap .cm-swap-icon{width:14px;height:14px}
 #matrix-v2 .cm-board li.cm-flow-swappable:hover .cm-flow-swap,#matrix-v2 .cm-board .cm-flow-swap:hover{border-color:var(--color-line-strong);background:var(--color-hover);color:var(--color-ink)}
 #matrix-v2 .cm-board .cm-flow-swap:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
+
+/* The payment (crankmagic-board.js, payPanel): the cost under the card's name, and what may pay in a source's place under its row. */
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost{display:flex;align-items:center;justify-content:center;gap:4px;margin:-6px 0 12px;font-weight:700}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost>span:first-child{margin-right:4px;color:var(--color-muted);font-size:var(--text-small)}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost>b,#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost>.is-left{margin-left:6px}
+#matrix-v2 .cm-board .cm-choice-flow .cm-choice-review li.cm-pay-others{display:grid;gap:8px;padding:0 0 0 20px;background:none;border-left-color:var(--color-aether)}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review{gap:4px}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review li:not(.cm-pay-others){padding-block:3px;min-height:44px}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-flow-thumb{width:28px;height:39px}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review li.cm-pay-others{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-flow-option{padding:3px 8px;gap:8px}
 
 /* THE HISTORY BOX, one in Focus's mat and 3D's drawer (crankmagic-board.js, historyBand): no heading, the lines from its top left
    corner with the same padding all around, newest first, at the size AA sets (--history-text); AA in the corner, over the lines. */
@@ -2310,3 +2325,30 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 @keyframes cm-holo-flicker{0%{opacity:.9}23%{opacity:.86}31%{opacity:.94}54%{opacity:.88}61%{opacity:.92}88%{opacity:.85}}
 @keyframes cm-holo-puff{0%{opacity:.95;transform:translate(0,0) scale(.3)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(calc(var(--s) * 1.7))}}
 .cm-holo-layer[data-reduced="on"] :is(.cm-holo img,.cm-holo-scan){animation:none}
+/* A menu you opened is over the decision waiting on you (its slot is at 60), until you shut it: Table ▾ holds End game and
+   Leave, and Camera ▾ every slider, and the decision's panel lay over both (ROB-724). */
+#matrix-v2 .cm-board .cm-stage-top:has(#cm-table-menu,.cm-stage-camera>div){z-index:61}
+
+/* THE PHONE'S HEADER, EVERY BUTTON CLEAR OF THE NEXT (Rob's staging board, 2026-12-28). ✉ and ▾ are drawn by the phone's own fonts, so a
+   width taken from the text differs from phone to phone: ✉ 7px wider put Table over a fifth of the account button at 390, and all of it at
+   360. Each width is set here instead: three icons of 44, ✉ at 34, the account at 40, then Table and Camera share what is left. */
+#matrix-v2 .cm-board[data-phone]{--phone-spare:clamp(0px,calc(100vw - 360px),33px);--phone-table:calc(59px + var(--phone-spare)*.36);--phone-camera:calc(76px + var(--phone-spare)*.64)}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail{gap:1px;padding-right:0}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-phone-icon{flex:none;padding:0;overflow:visible}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-stage-profile{gap:1px}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-stage-profile>:is(.cm-feedback-glyph,.cm-profile-avatar){flex:none;box-sizing:border-box;padding:0;overflow:hidden}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-feedback-glyph{width:34px;min-width:34px;height:44px;min-height:44px}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-profile-avatar{width:40px;min-width:40px;height:40px;min-height:40px}
+#matrix-v2 .cm-board[data-phone] .cm-phone-badge{right:0}
+#matrix-v2 .cm-board[data-phone]>.cm-stage-camera{right:6px;box-sizing:border-box;width:var(--phone-camera);min-width:0}
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu{right:calc(7px + var(--phone-camera));width:var(--phone-table)}
+#matrix-v2 .cm-board[data-phone]>:is(.cm-stage-camera,.cm-table-menu)>button{box-sizing:border-box;width:100%;min-height:44px;padding-inline:0;white-space:nowrap}
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu>button{min-height:46px}
+/* Narrower than 360 there is no room for all seven: Send feedback leaves the header (Rob, 2026-12-28) and stays in Settings, About. The hand,
+   History and Coach give up the last few px, from 326 down. */
+@media (max-width:359.98px){
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-feedback-glyph{display:none}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-phone-icon{width:clamp(38px,calc((100vw - 194px)/3),44px);min-width:0}
+}
+/* An open menu is over the question the game is waiting on, as it is on a desktop. */
+#matrix-v2 .cm-board[data-phone]>:is(.cm-table-menu:has(>#cm-table-menu),.cm-stage-camera:has(>div)){z-index:61}

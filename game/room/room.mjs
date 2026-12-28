@@ -59,6 +59,10 @@
  *   `blocksNone` a person attacked with no creature that could block any attacker on them is not asked to declare
  *                blockers: the declaration is empty (CR 509.1a), so there is no choice to make, and the room makes it, the
  *                history saying why. A person with a block they could make is asked as ever, yielding or not.
+ * And one of the real-board playtest of December 28 (ROB-734), kept the same way:
+ *   `oneAnswer`  a question with one answer is not asked of a person: identical triggers go on the stack without being
+ *                ordered, a choice from a hand with nothing to choose is none, and an optional cost nobody could pay is
+ *                declined (one-answer.mjs, which says why each is no choice). Anything with two answers is asked as ever.
  * And three of Rob's fullscreen notes (Oct 21), kept the same way:
  *   `landAnyStep`  a person plays their land drop in any step of their own turn they hold priority in, the stack empty --
  *                a house rule, not CR 305.1's main phase (rules/actions.mjs); the AI seats play by the book.
@@ -69,6 +73,16 @@
  *                theirs, a card in their graveyard -- is asked of them before it resolves, response or not, so they may
  *                read what is being done to them (`passStack` passes it otherwise). And a person's way of playing may say
  *                `askStack`, Skip my priority if no response possible turned off: asked whenever anything is on the stack.
+ * And three of the December 28 real-board playtest's (Linear ROB-733; findings B6, B5 and B7), kept the same way:
+ *   `stopForYou` a person attacked -- them, or a planeswalker or battle of theirs -- is asked once attackers are declared,
+ *                response or not; one with a block to make and no response is asked at Declare blockers alone, as before.
+ *                And `askAimed` reads an ability of theirs on the stack as something of theirs.
+ *   `yieldRound` a yield (`yieldTurn`) holds through every opponent's turn until the person's own begins, or they stop it.
+ *                It asks them, and holds on after, when they are attacked, when the top of the stack is aimed at them or
+ *                something of theirs, and for another player's spell they could answer (nothingToDo's count) -- never for
+ *                an empty step. Without it a yield is one turn's and passes everything, as it did.
+ *   `mainStays`  in a person's own main phase, the stack empty, the turn waits for their pass: always in Main 1, and in
+ *                Main 2 once anything has been done there. A Main 2 with nothing to do in it still passes (`passEmpty`).
  *
  * WHAT IT PLAYS. Only cards the `cards` resolver can define. A pod with any other card is refused before
  * anything is written, naming every card it cannot play (docs/decisions-2026-09-25.md, M4: "refused by name;
@@ -89,6 +103,8 @@
  * 8: a planeswalker close to its ultimate is worth the card, and Hard watches for one (pilots/ladder.mjs).
  * 7: a wipe that pays the player it is aimed at, and a hand that casts nothing (pilots/deaths.mjs).
  * 6: a level plays a share of a persona's dials, so the personas stay apart (pilots/ladder.mjs, playedDials).
+ * 10: what the playtests of December 28, 2026 showed (ROB-732; pilots/ladder.mjs, PLAYTEST_RULES): the Veteran reads Hard's ladder, so it
+ *     counters; a commander is cast when it can be; mana is not held for nothing; cards are not wasted and removal is aimed.
  *
  * A pod that says `candidates` (a playtest table's, Rob's decision 2) also plays the card compiler's candidates, where
  * `cards` has no definition: each object made from one says `candidate`, which the board labels (projection.mjs). A
@@ -96,7 +112,7 @@
  */
 import {createState, addObject, shownName, shownFaceUp} from "../engine/state/index.mjs";
 import {beginGame, advance, awaitingChoice, resolveAwaiting, cancelWay, cancelAwaiting} from "../engine/rules/turn.mjs";
-import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, manaSources, splitWords} from "../engine/rules/actions.mjs";
+import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, priceWords, manaSources, splitWords} from "../engine/rules/actions.mjs";
 import {paymentWords} from "../engine/rules/mana.mjs";
 import {handTaps, splitAnswer} from "../engine/rules/hand-taps.mjs";
 import {nameFor} from "../engine/pilots/naming.mjs";
@@ -129,9 +145,11 @@ import {flagsOf, commanderClassOf, walkerOf, loyaltyHelpOf, wipeAtOf} from "../e
 import {useOf} from "../engine/pilots/windows.mjs";
 import {agentPilot} from "../engine/pilots/agent-pilot.mjs";
 import {addToHistory, pushLine} from "./history.mjs";
+import {combatHints} from "./combat-hints.mjs";
 import {tableEvent, eventsFor, keep, EVENTS_SCHEMA} from "./events.mjs";
 import {endingOf} from "./ending.mjs";
 import {describeDecision} from "./decision.mjs";
+import {onlyAnswer} from "./one-answer.mjs";
 
 export const ROOM_PROTOCOL = 1;
 export const ROOM_SCHEMA = "CrankRoom@1";
@@ -151,9 +169,9 @@ export const HISTORY_TAIL = 150;      // lines at least kept in the record (at l
 export const HISTORY_PAGE = 100, HISTORY_PAGE_MAX = 200;
 /* A history line as a view carries it (docs/ui-lane/history-and-targets-contract.md): the sentence, and the same as data when the
    line has it. The room's own working fields (a draw's count, a quiet step's list) stay in the room. */
-const shownLine = ({turn, seq, text, mark, actor, source, targets, modes, cards}) => ({turn, seq, text,
+const shownLine = ({turn, seq, text, mark, actor, source, targets, modes, cards, revealed}) => ({turn, seq, text,
   ...(mark ? {mark} : {}), ...(actor !== undefined ? {actor} : {}), ...(source ? {source} : {}), ...(targets ? {targets} : {}),
-  ...(modes ? {modes} : {}), ...(cards ? {cards} : {})});
+  ...(modes ? {modes} : {}), ...(cards ? {cards} : {}), ...(revealed ? {revealed} : {})});
 const REFUSALS_SAID = 20;
 /** How a game that ended because every person was out says so (`endWhenNoPerson`). */
 export const NO_PERSON_REASON = "every person had left the game, so it ended there";         // refused pilot answers kept in full with the match's tally; the count itself is never trimmed
@@ -409,7 +427,7 @@ export function offerDetails(state, seat, actions) {
     if (a.autoTap) {
       const ways = castTapPlans(state, seat, a, 2);
       /* A Phyrexian symbol paid in life says so (CR 107.4f): the one way there is, named; more than one, the caster chooses. */
-      parts.push(ways.length === 1 ? [ways[0].taps.length ? `tapping ${tapWords(state, ways[0])}` : null, ways[0].payment?.life > 0 ? `paying ${ways[0].payment.life} life` : null].filter(Boolean).join(", ")
+      parts.push(ways.length === 1 ? [ways[0].taps.length ? `tapping ${tapWords(state, ways[0])}` : null, ...priceWords(ways[0]).map((w) => (w.endsWith(" life") ? `paying ${w}` : w))].filter(Boolean).join(", ")
         : "tapping what you choose");
     }
     /* Convoke (CR 702.51a): creatures help pay, picked once it is taken. */
@@ -488,7 +506,7 @@ export function combatWords(state, choice) {
 /* A priority decision, as a §12.1 choice: one of the seat's legal actions, passing included -- and Resolve all, when
    a run of identical triggers is on top of the stack (`triggerRun`). */
 function priorityChoice(id, actions, state = null, seat = null) {
-  const details = state ? offerDetails(state, seat, actions) : [];
+  const details = state ? deriving(state, () => offerDetails(state, seat, actions)) : [];
   return {id, title: "Your priority", mode: "one", min: 1, max: 1, kind: "priority",
     options: actions.map((a, index) => (a.kind === "resolve-all" ? {index, label: `Resolve all ${a.n}`, act: a.kind, count: a.n, detail: `${a.name} triggers`}
       /* A tap taken back, its mana unspent (`untapMana`). */
@@ -521,11 +539,13 @@ const runKey = (e) => (e && e.kind === "trigger" && e.stage === "waiting" ? JSON
 /* AIMED AT A PERSON (`askAimed`): the top of the stack is another player's, and among its targets is this player, a
    permanent they control, a spell of theirs, or a card in their graveyard or hand -- the same reading as a crime's (CR 700.13;
    rules/stack.mjs, crimeCommitted), from the other side. */
-export function aimedAt(state, seat) {
+export function aimedAt(state, seat, {abilities = false} = {}) {
   const top = state.stack[state.stack.length - 1];
   if (!top || top.playerId === seat) return false;
   return (top.targets ?? []).flat().some((t) => {
     if (t?.kind === "player") return t.id === seat;
+    /* An ability of theirs on the stack (`stopForYou`): its target is the entry, not an object (engine/aims.mjs). */
+    if (abilities && t?.kind === "ability") return state.stack.some((e) => e.stackId === t.id && e.playerId === seat);
     const object = t?.kind === "object" ? state.objects[t.id] : undefined;
     if (!object) return false;
     if (object.zone === "battlefield") return deriving(state, () => controllerOf(state, t.id)) === seat;
@@ -533,6 +553,10 @@ export function aimedAt(state, seat) {
     return ["graveyard", "hand"].includes(object.zone) && object.owner === seat;
   });
 }
+/* ATTACKED (`stopForYou`): attackers declared, the stack empty, one of them on this player or a planeswalker or battle of
+   theirs (CR 508.1b; the attack's `defender` is the player defending it). */
+export const attackedNow = (state, seat) => state.phase === "COMBAT_DECLARE_ATTACKERS" && state.stack.length === 0 && state.activePlayer !== seat
+  && (state.combat?.attacks ?? []).some((a) => a.defender === seat && state.objects[a.attacker]?.zone === "battlefield");
 export function triggerRun(stack) {
   const key = runKey(stack[stack.length - 1]);
   if (key === null) return null;
@@ -570,7 +594,7 @@ export function seatPilot({seat, cards, deck = [], level = null, persona = null,
   return level ? scoredPilot({seat, cards, deck, setting: level, seed, picks, disposition, pressured: pressure, ladder}) : housePilot({seat, cards, picks});
 }
 /** How much of the rules a new match's AI seats read (`pilotRules`, above): raised by one with each part added. */
-export const PILOT_RULES = 9;
+export const PILOT_RULES = 10;
 /** The LLM seat's setting: L1, but its close calls are offered to the seat, for its model to answer (`consults`). */
 export const LLM = "llm";
 
@@ -663,11 +687,16 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   let passStack = false, heldBy = null, yieldable = false, yielding = {};
   /* Oct 21: Declare blockers made for a person with no creature that could block (`blocksNone`). */
   let blocksNone = false;
+  /* Dec 28: a question with one answer given it (`oneAnswer`). */
+  let oneAnswer = false;
   /* Oct 21 (Rob's fullscreen notes): a land in any step of a person's own turn (`landAnyStep`, in the engine's state); a land
      put back in the hand while nothing has happened since (`takeBackLand`), with the game as it was before it (`landBack`:
      {player, objectId, name, before, taken, after}, saved under its own key, LAND_KEY, as it is a whole game); and a person
      asked about a spell or ability aimed at them (`askAimed`). */
   let landAnyStep = false, takeBackLand = false, landBack = null, landBackSaved = false, askAimed = false;
+  /* Dec 28 (ROB-733): a person attacked is asked (`stopForYou`); a yield lasts until their own turn and stops for what is
+     theirs (`yieldRound`); and their own main phase waits for their pass (`mainStays`). */
+  let stopForYou = false, yieldRound = false, mainStays = false;
   /* Rob, 2026-12-16: a person may go back a step in their own turn while nothing has happened since they moved on
      (`stepBack`; step-back.mjs): the copy of the game kept at their Next step (`stepSaved`, a whole game, so under its own
      key, STEP_KEY), or null. And Cancel on their own cast or activation stopped for its targets or payment leaves them
@@ -678,9 +707,11 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
      game, under ANSWER_KEY), or null. New matches only. */
   let answerBackOn = false, answerSaved = null, answerSavedStored = false;
   /* A yield holds for the turn it was made in (the game's turn number: an extra turn is a new one), while that turn's player
-     is in the game. One left over from a turn gone holds nothing, and the next yield of that seat replaces it. */
+     is in the game. One left over from a turn gone holds nothing, and the next yield of that seat replaces it. With
+     `yieldRound` it holds until the seat's own turn begins (`track` drops it then), whoever leaves in between. */
   const holds = (seatId) => {
     const y = yielding[seatId];
+    if (yieldRound) return Boolean(y) && state.activePlayer !== seatIndex(seatId) && !state.players[seatIndex(seatId)].lost;
     return Boolean(y) && state.turn === y.turn && !state.players[y.active].lost;
   };
   /* Whether a seat may start one now: a person in the game, in an opponent's turn, whose player is in it too. */
@@ -689,6 +720,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   const nobodyLeft = () => seats.some((s) => s.pilot === "human") && seats.every((s, i) => s.pilot !== "human" || state.players[i].lost);
   const track = () => {
     const key = `${state.turn}:${state.stepIndex}`; if (key !== step.key) step = {key, quiet: false, acted: false};
+    if (yieldRound && yielding[seats[state.activePlayer]?.seatId]) {const {[seats[state.activePlayer].seatId]: _over, ...rest} = yielding; yielding = rest;}
     /* Whose turn this is of theirs (Rob, 2026-10-11: "it says we are on turn 3, but I only played one land" -- the game's
        turn 3, his second): each seat's own turns, counted as each begins. */
     if (turnsOf && state.turn !== turnsOf.at) {const seatId = seats[state.activePlayer]?.seatId; turnsOf = {...turnsOf, at: state.turn, [seatId]: (turnsOf[seatId] ?? 0) + 1};}
@@ -884,6 +916,14 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           step.acted = true;
           continue;
         }
+        /* ONE ANSWER, NO QUESTION (`oneAnswer`; one-answer.mjs says which and why). Not taped: a replay gives it again. The
+           history is not told "nothing in hand": that is the player's to know. */
+        const only = oneAnswer ? onlyAnswer(state, choice) : null;
+        if (only) {
+          write(resolveAwaiting(state, only.indices, undefined, rng, only));
+          step.acted = true;
+          continue;
+        }
         /* In a run they let resolve: the same question as one already answered in it is answered the same way; the
            first of its kind is asked, saying the answer will go for the rest. Refused this time, it is asked. */
         const run = standing[seat];
@@ -911,7 +951,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       }
       /* A seat that yielded the rest of this turn (`yieldTurn`) passes. Counted toward a hang as the room's own passes are:
          the yield was one decision, not one per pass. */
-      if (holds(seats[seat].seatId)) {apply(seat, {kind: "pass"}, "yield"); continue;}
+      const yields = holds(seats[seat].seatId);
+      if (yields && !yieldRound) {apply(seat, {kind: "pass"}, "yield"); continue;}
       /* Resolve all, taken: the seat passes while the same run is on top, as many times as it chose; each pass is a
          decision of theirs, so it is not counted toward a hang. Anything else on top, and they are asked again. A pass
          is always legal, so what else the seat could do is not worked out: on a board of hundreds that is most of the
@@ -961,8 +1002,18 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const held = heldBy === seat;
       heldBy = null;
       /* Something aimed at them on top of the stack (`askAimed`): asked, to read it, response or not. */
-      const aimed = askAimed && aimedAt(state, seat);
-      const asked = held || aimed || undo.length > 0 || untaps.length > 0 || backs.length > 0 || (seat === state.activePlayer && ((endAsks && state.phase === "END_OF_TURN") || prefs[seats[seat].seatId]?.stepByStep === true));
+      const aimed = askAimed && aimedAt(state, seat, {abilities: stopForYou});
+      /* Attacked (`stopForYou`): asked now, unless Declare blockers is about to ask them and they have no response to make. */
+      const attacked = stopForYou && attackedNow(state, seat) && (blockers.choice(state, {player: seat}).options.length === 0 || !nothingToDo(state, seat, actions));
+      /* Their own main phase waits for them (`mainStays`): Main 1 always, Main 2 once anything was done in it. */
+      const stays = mainStays && seat === state.activePlayer && state.stack.length === 0 && (state.phase === "MAIN1" || (state.phase === "MAIN2" && step.acted));
+      const asked = held || aimed || attacked || stays || undo.length > 0 || untaps.length > 0 || backs.length > 0 || (seat === state.activePlayer && ((endAsks && state.phase === "END_OF_TURN") || prefs[seats[seat].seatId]?.stepByStep === true));
+      /* Yielding until their turn (`yieldRound`): passed for unless asked for one of these, or over another player's spell
+         they could answer. */
+      if (yields && !asked) {
+        const top = state.stack[state.stack.length - 1];
+        if (!(top?.kind === "spell" && top.playerId !== seat && !nothingToDo(state, seat, actions, {stack: true}))) {apply(seat, {kind: "pass"}, "yield"); continue;}
+      }
       /* Skip my priority if no response possible, turned off (`askStack`, their way of playing): asked whenever anything is on the stack. */
       if (passEmpty && !asked && nothingToDo(state, seat, actions, {stack: passStack && prefs[seats[seat].seatId]?.askStack !== true})) {apply(seat, actions.find((a) => a.kind === "pass"), "room"); continue;}
       const run = resolveAll ? triggerRun(state.stack) : null;
@@ -1051,7 +1102,9 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     passAfterCast = record.passAfterCast === true; castBy = record.castBy ?? null;
     passStack = record.passStack === true; heldBy = record.heldBy ?? null; yieldable = record.yieldTurn === true; yielding = record.yielding || {};
     blocksNone = record.blocksNone === true;
+    oneAnswer = record.oneAnswer === true;
     landAnyStep = record.landAnyStep === true; askAimed = record.askAimed === true; takeBackLand = record.takeBackLand === true;
+    stopForYou = record.stopForYou === true; yieldRound = record.yieldRound === true; mainStays = record.mainStays === true;
     landBack = takeBackLand && record.landBack === true ? JSON.parse(await storage.get(LAND_KEY) || "null") : null;
     landBackSaved = landBack !== null;
     if (landBack) landBack.saved = true;
@@ -1264,7 +1317,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     }
     if (pressed.at !== pressedSaved) {await storage.put(PRESSURE_KEY, JSON.stringify(pressed)); pressedSaved = pressed.at;}
     if (behaved.at !== behavedSaved) {await storage.put(BEHAVIOR_KEY, JSON.stringify(behaved)); behavedSaved = behaved.at;}
-    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotRules >= 4 ? {pilotDeeds} : {}), ...(pilotRules ? {pilotRules} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(tapAsked ? {tapAsked} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
+    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotRules >= 4 ? {pilotDeeds} : {}), ...(pilotRules ? {pilotRules} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(tapAsked ? {tapAsked} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(oneAnswer ? {oneAnswer} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stopForYou ? {stopForYou} : {}), ...(yieldRound ? {yieldRound} : {}), ...(mainStays ? {mainStays} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
   const api = {
@@ -1349,14 +1402,18 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...(pod?.pilotRules > 0 ? {pilotRules: pod.pilotRules} : {}),
         ...(pod && pod.passStack === true ? {passStack: true} : {}), ...(pod && pod.yieldTurn === true ? {yieldTurn: true} : {}),
         ...(pod && pod.blocksNone === true ? {blocksNone: true} : {}),
+        ...(pod && pod.oneAnswer === true ? {oneAnswer: true} : {}),
         ...(pod && pod.keepStepMana === true ? {keepStepMana: true} : {}),
         ...(pod && pod.landAnyStep === true ? {landAnyStep: true} : {}), ...(pod && pod.takeBackLand === true ? {takeBackLand: true} : {}),
         ...(pod && pod.askAimed === true ? {askAimed: true} : {}),
+        ...(pod?.stopForYou === true ? {stopForYou: true} : {}), ...(pod?.yieldRound === true ? {yieldRound: true} : {}),
+        ...(pod?.mainStays === true ? {mainStays: true} : {}),
         ...(pod?.stepBack === true ? {stepBack: true} : {}), ...(pod?.backOutHolds === true ? {backOutHolds: true} : {}),
         ...(pod?.answerBack === true ? {answerBack: true} : {})};
       passEmpty = beats.passEmpty === true; endWhenNoPerson = beats.endWhenNoPerson === true; resolveAll = beats.resolveAll === true; passAfterCast = beats.passAfterCast === true; endAsks = beats.endAsks === true; untapMana = beats.untapMana === true; undoLastPlay = beats.houseRules?.undoLastPlay === true; resultRecords = beats.resultRecords === true;
-      passStack = beats.passStack === true; yieldable = beats.yieldTurn === true; blocksNone = beats.blocksNone === true;
+      passStack = beats.passStack === true; yieldable = beats.yieldTurn === true; blocksNone = beats.blocksNone === true; oneAnswer = beats.oneAnswer === true;
       landAnyStep = beats.landAnyStep === true; takeBackLand = beats.takeBackLand === true; askAimed = beats.askAimed === true;
+      stopForYou = beats.stopForYou === true; yieldRound = beats.yieldRound === true; mainStays = beats.mainStays === true;
       stepBackOn = beats.stepBack === true; backOutHolds = beats.backOutHolds === true; answerBackOn = beats.answerBack === true;
       /* The people at the table, by seat, who may play a land in any step of their own turn (`landAnyStep`). */
       const anyStep = landAnyStep ? {landAnyStep: seats.flatMap((s, seat) => (s.pilot === "house" ? [] : [seat]))} : {};
@@ -1364,7 +1421,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const keepMana = beats.keepStepMana === true ? {keepStepMana: seats.flatMap((s, seat) => (s.pilot !== "house" ? [seat] : []))} : {};
       /* And whether a cast tapped for tops up floating mana and taps a source for all it makes (`pooledTaps`, rules/actions.mjs):
          a match launched before it lacks the key, and so offers what it offered then. */
-      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.countedTaps === true ? {countedTaps: true} : {}), ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}), ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}), ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {})};
+      const pooled = {...(pod && pod.pooledTaps === true ? {pooledTaps: true} : {}), ...(pod && pod.xTaps === true ? {xTaps: true} : {}), ...(pod?.preparedTaps === true ? {preparedTaps: true} : {}), ...(pod?.phyrexianTaps === true ? {phyrexianTaps: true} : {}), ...(pod?.permittedTaps === true ? {permittedTaps: true} : {}), ...(pod?.abilityTaps === true ? {abilityTaps: true} : {}), ...(pod?.abilityManaTaps === true ? {abilityManaTaps: true} : {}), ...(pod?.manaSplits === true ? {manaSplits: true} : {}), ...(pod?.countedTaps === true ? {countedTaps: true} : {}), ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}), ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}), ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}), ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}), ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}), ...(pod?.escapeTaps === true ? {escapeTaps: true} : {}), ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {})};
       pilotPicks = beats.pilotPicks === true;
       pilotProvocation = beats.pilotProvocation === true;
       pilotPressure = beats.pilotPressure === true;
@@ -1402,7 +1459,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const mine = pendingSeat === seat && controller.pending;
       const over = ended ? {winner: null, reason: ended.why === "no-person" ? NO_PERSON_REASON : "ended early"} : gameOver(state);
       const canUndo = Boolean(mine && mayUndoPlay(state, playBack, seat, rng.checkpoint()));
-      const projected = whyNotFor(projectFor(state, seat), seat, mine ? controller.pending : null);
+      /* `combat`: a creature also says what it assigns where that is not its power (B10: a 0/6 that hit for six). */
+      const projected = whyNotFor(projectFor(state, seat, {combat: true}), seat, mine ? controller.pending : null);
       if (canUndo) {
         for (const player of projected.players) for (const zone of Object.values(player.zones ?? {}))
           for (const card of zone.cards ?? []) if (card.cardId === playBack.objectId) card.undoable = true;
@@ -1419,7 +1477,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         departures: structuredClone(departures),
         seats: api.seats,
         waitingOn: pendingSeat === null ? null : seats[pendingSeat].seatId,
-        decision: mine ? withStepBack(seat, withCancel(describeDecision(state, combatWords(state, structuredClone(controller.pending)), pendingActions, projected), seat)) : null,
+        decision: mine ? withStepBack(seat, withCancel(describeDecision(state, combatHints(state, combatWords(state, structuredClone(controller.pending))), pendingActions, projected), seat)) : null,
         state: projected,
         /* What this seat's permanents could tap for (actions.mjs, manaSources): the board's Mana Pool. */
         manaSources: deriving(state, () => manaSources(state, seat)),
@@ -1440,6 +1498,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...(prefs[seatId]?.askStack === true ? {askStack: true} : {}),
         /* Its yield (`yieldTurn`), its own and no one else's: on, or one it may start now. */
         ...(holds(seatId) ? {yielding: true} : mayYield(seat) ? {mayYield: true} : {}),
+        /* And how long one lasts (`yieldRound`), for the board's words: until this seat's own turn, not this turn's end. */
+        ...(yieldRound && (holds(seatId) || mayYield(seat)) ? {yieldUntil: "your-turn"} : {}),
         /* Which of its own turns this is, when the turn is this seat's (the board says "your 2nd"). */
         ...(turnsOf && state.activePlayer === seat && turnsOf[seatId] ? {yourTurn: turnsOf[seatId]} : {}),
       };
@@ -1562,7 +1622,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     /**
      * YIELD TURN (Linear ROB-13; `yieldTurn`): `on`, the rest of this opponent's turn passed for the seat -- each priority
      * of theirs in it, whatever they hold -- and not `on`, Stop yielding. On the tape, as a way of playing is; the same as
-     * it was, it changes nothing and is not taped. Asked for priority as they yield, that priority is passed at once; a
+     * it was, it changes nothing and is not taped. With `yieldRound` it lasts until the seat's own turn, and asks for an
+     * attack on them, something aimed at them or theirs, and a spell they could answer. Asked for priority as they yield, that priority is passed at once; a
      * decision the rules ask of them stays theirs to answer, and the yield holds on after it. Private: no history line.
      */
     async yieldTurn(seatId, {on} = {}) {

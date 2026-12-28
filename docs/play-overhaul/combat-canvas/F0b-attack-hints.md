@@ -48,6 +48,8 @@ hints: {
   double strike are **not** resolved here (a trade under first strike is not a trade); the board shows ⇄ for a trade
   and the player reads the card. Pumps, tricks and triggers are not modeled: these are hints about the table as it
   stands.
+- Since ROB-736 (`game/room/combat-hints.mjs`) first and double strike **are** resolved, and a pair a combat trigger or
+  menace bears on carries `unknown: true`, about which the board says nothing. That replaces the limit above.
 - `tax`: the amount `attackTax` returns for this attacker at this defender; absent when 0.
 - Where the engine does not know a keyword on either creature that bears on blocking, **omit the pair from
   `couldBlock` only if the rule says it cannot block; never guess**. If a keyword is unknown to the engine entirely,

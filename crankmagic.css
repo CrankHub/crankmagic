@@ -3647,12 +3647,6 @@ button.cm-vitals{cursor:pointer}
 #matrix-v2 .cm-board-scale input[type=range]{width:110px;min-height:0;height:14px;margin:0;padding:0;accent-color:var(--v-accent)}
 .cm-board-scale output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 /* Tools › Sound (B8): the effects and the music, each a slider, and a mute. */
-.cm-board-sounds{display:grid;gap:6px;margin:0 0 10px}
-.cm-board-sounds h3{margin:0}
-.cm-board-sound{display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:999px;background:var(--v-raised);color:var(--v-ink);font-size:12px;font-weight:600;white-space:nowrap}
-#matrix-v2 .cm-board-sound input[type=range]{flex:1 1 auto;width:auto;min-height:0;height:14px;margin:0;padding:0;accent-color:var(--v-accent)}
-.cm-board-sound span{min-width:6ch}
-.cm-board-sound output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 /* THE LIFE COUNTER at the true center (item 9): a slice per seat, its life on it, the logo in the middle. */
 .cm-board-pie{position:absolute;left:var(--mid-x,50%);top:var(--mid-y,50%);z-index:3;width:var(--pie,96px);height:var(--pie,96px);transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 10px 30px -10px rgba(0,0,0,.6),0 0 0 2px var(--mat-felt-edge)}
 .cm-board-pie-life{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:calc(var(--pie) * .16);line-height:1;font-variant-numeric:tabular-nums;color:var(--table-ink);pointer-events:none}
@@ -3934,7 +3928,6 @@ button.cm-vitals{cursor:pointer}
    play-hand-held and play-card-zoom). The fan's cards are 170px, turned 5° apiece and 132px apart; the held card
    190px in a 3px brass ring. A card under the pointer is shown at the center of the screen, 400px (Rob,
    2026-09-29). All follow the card-size slider. */
-.cm-board-size{display:grid;gap:4px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--v-line)}
 .cm-hand-show{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:rgba(10,9,8,.8);color:var(--mat-ink)}   /* dim enough over a light theme's board for its words */
 .cm-hand-show header{text-align:center}
 .cm-hand-show h2{margin:0;color:var(--mat-ink)}
@@ -3966,7 +3959,6 @@ button.cm-vitals{cursor:pointer}
 .cm-board-choices .v-button{white-space:normal;text-align:left}
 /* THE COACH (M5, the handoff's play-coach): a 400px panel over the right edge, above the board in every view,
    never narrowing the mat. The Coach speaks on a pale aether tint beside the logo; you speak in ink. */
-.cm-board-menu-row{margin-bottom:12px}
 .cm-board-coach{position:fixed;top:0;right:0;bottom:0;z-index:75;width:min(400px,100vw);display:flex;flex-direction:column;background:var(--v-panel);color:var(--v-ink);border-left:1px solid var(--v-line-strong);box-shadow:-24px 0 48px -24px rgb(0 0 0 / .6)}
 .cm-board-coach[hidden]{display:none}
 /* In Full screen the Coach takes the side column's lower half, under the log (item 22); fit() measures the column. */
@@ -4024,7 +4016,8 @@ button.cm-vitals{cursor:pointer}
    away. Codex's design, from its Oct 18 prototype (ui-prototypes/phone-focus). */
 .cm-board[data-phone]{position:fixed;inset:0;z-index:60;width:100%;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:52px 64px minmax(0,1fr);gap:4px;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom);background:var(--v-bg);overflow:hidden;--bc:calc(44px * var(--board-scale,1));--hc:calc(96px * var(--card-scale,1))}
 .cm-board[data-phone="landscape"]{grid-template-columns:minmax(0,1fr) 110px;grid-template-rows:52px minmax(0,1fr)}
-.cm-phone-rail{display:flex;flex-direction:row;align-items:center;gap:4px;padding:4px 94px 4px 0;min-width:0}
+.cm-phone-rail{display:flex;flex-direction:row;align-items:center;gap:1px;padding:4px 94px 4px 0;min-width:0}
+#matrix-v2 .cm-phone-rail .cm-stage-profile{gap:2px}
 .cm-board[data-phone="landscape"] .cm-phone-rail{grid-column:1 / -1}
 .cm-phone-rail .cm-profile-avatar{width:44px;height:44px}
 .cm-phone-icon{position:relative;width:44px;height:44px;border-radius:12px;border:1px solid var(--v-line);background:var(--v-panel);color:var(--v-ink);font-size:18px;cursor:pointer}
@@ -4512,7 +4505,7 @@ button.cm-vitals{cursor:pointer}
    card per group. The same window in the workshop and at the table. */
 #matrix-v2 dialog#cm-dialog.cm-set-dialog[open]{width:min(960px,calc(100vw - 24px));height:min(680px,calc(100dvh - 32px))}
 #cm-dialog.cm-set-dialog .cm-tabbed{flex:1 1 auto}
-#cm-dialog.cm-set-dialog .cm-tabbed-panel{gap:18px;padding:2px 6px 12px 2px}
+#cm-dialog.cm-set-dialog .cm-tabbed-panel{gap:14px;padding:2px 6px 6px 2px}
 #cm-dialog .cm-set-dot{flex:none;margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--v-accent)}
 #matrix-v2 #cm-dialog .cm-tabbed-nav [aria-selected=true] .cm-set-dot{background:var(--color-bg)}
 .cm-set-group{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -4564,7 +4557,22 @@ button.cm-vitals{cursor:pointer}
 #matrix-v2 .cm-set-dates .cm-data-row{margin:0;padding:4px 0;font-size:13.5px}
 .cm-set-note{margin:0;font:400 12.5px/1.4 var(--font-body);color:var(--v-muted)}
 .cm-set-note.cm-over{color:var(--st-remove)}
-.cm-set-legacy{padding:12px 14px}
+/* choices from one set, as a table: the module, then Left, Right, Hidden (Settings › Gameplay › Side drawer modules) */
+.cm-set-card.is-columns{--set-columns:minmax(0,1fr) repeat(3,clamp(56px,18%,96px))}
+.cm-set-heads{display:grid;grid-template-columns:var(--set-columns);padding:8px 14px;font:700 12px/1.2 var(--font-body);color:var(--v-muted);text-align:center}
+.cm-set-heads>:first-child{text-align:left}
+#matrix-v2 .is-columns .cm-set-row.is-seg{display:grid;grid-template-columns:var(--set-columns);gap:0;padding-block:0}
+#matrix-v2 .is-columns :is(.is-seg .cm-set-ctl,.cm-set-seg){display:contents}
+#matrix-v2 .is-columns .cm-set-seg button{display:grid;place-items:center;min-height:44px;padding:0;border:0;border-radius:8px;background:none}
+#matrix-v2 .is-columns .cm-set-seg button::before{content:"";width:18px;height:18px;border:2px solid var(--v-muted);border-radius:50%;box-sizing:border-box}
+#matrix-v2 .is-columns .cm-set-seg button:hover::before{border-color:var(--v-ink)}
+#matrix-v2 .is-columns .cm-set-seg button[aria-pressed=true]::before{border:5px solid var(--v-accent)}
+#matrix-v2 .is-columns .cm-set-seg button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* what a tab adds at the foot's left */
+#matrix-v2 .cm-set-link{margin-right:auto;min-height:36px;padding:0;border:0;background:none;color:var(--v-ink);font:600 13.5px/1.2 var(--font-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* the window, out of the way while something plays on the page behind it */
+#cm-dialog.is-peeking{opacity:0}
+#cm-dialog.is-peeking::backdrop{opacity:0;backdrop-filter:none}
 .cm-set-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
 .cm-set-table :is(th,td){padding:9px 14px;border-top:1px solid var(--v-line);text-align:right;color:var(--v-ink)}
 .cm-set-table :is(th,td):first-child{text-align:left}
@@ -4586,10 +4594,6 @@ button.cm-vitals{cursor:pointer}
 /* a message said while the window is open stands clear of the foot's buttons */
 #cm-dialog.cm-set-dialog>.cm-toast{bottom:calc(max(16px,(100dvh - 680px)/2) + 84px)!important}
 @media(max-width:560px){#cm-dialog.cm-set-dialog>.cm-toast{bottom:88px!important}}
-/* the rail's own row, above who you are; on a phone the account menu carries it */
-#matrix-v2 .cm-rail-settings{display:flex;width:100%;justify-content:flex-start;gap:10px;min-height:42px;margin:0 0 8px;padding:0 12px;border:1px solid var(--v-line);border-radius:var(--v-radius);background:none;color:var(--v-ink);font-weight:600}
-#matrix-v2 .cm-rail-settings:hover{background:var(--v-raised)}
-@media(max-width:760px){#matrix-v2 .cm-rail-settings{display:none}}
 /* the account menu's head, and the lock on what only the owner sees */
 #cm-user-menu .cm-account{display:flex;align-items:center;gap:10px;padding:4px 10px 8px}
 #cm-user-menu .cm-account>div{min-width:0;flex:1 1 auto}

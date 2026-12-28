@@ -26,9 +26,10 @@
  *   Both          the quick action tab under a card of yours (Tap, Cast, Play, Undo), the card pop-up at 320px, and the right button held on a board
  *                 to peek: over it, then in, and back when let go
  *   Skip to end   passes priority for you through the rest of this turn, and stops the moment anything is on the
- *                 stack or the room asks you something else. On another player's turn, Yield this turn sends the room's
- *                 turn-scoped policy (ROB-28): spells do not cancel it, required choices remain yours, and the view
- *                 acknowledges Start and Stop. Tools explains its scope.
+ *                 stack or the room asks you something else. On another player's turn, Yield until my turn sends the room's
+ *                 policy (ROB-28, ROB-733): it lasts until your own turn, stops for an attack on you, something of yours
+ *                 targeted or a spell you could answer, required choices remain yours, and the view acknowledges Start
+ *                 and Stop. The control explains its scope. (A match launched before: Yield this turn, that one turn, everything.)
  *   vitals        a pill per seat (life, poison, a bar per commander toward 21); any pill opens Table vitals
  *   Show hand     ✋ or Space: the hand fanned over a dimmed board to contemplate; a card chosen (a click, or its
  *                 number) is held up with what it can do; Enter does it, Escape puts it back
@@ -199,6 +200,10 @@ globalThis.CrankBoard = Object.seal({
      again. `manaSwap`, while the player taps the mana they want instead, is what to take again on Cast: {cardId, act, selections,
      match, name, source, mana}. */
   let lastFlow=null, manaSwap=null;
+  /* The payment on screen (payNow): {key, way, open} -- the question, the option shown, the row whose Replace is open. `keepPay`,
+     the sources left alone when one was replaced by hand; `flowReturn`, the picks Back goes back to; `replaying` holds askPayment
+     off while a cast's picks are made again. */
+  let pay=null, keepPay=null, flowReturn=null, replaying=false;
   /* A swap ends (cast, canceled, another card begun): the Actions drawer Replace tucked away comes back. */
   const endSwap = () => {if(manaSwap?.railWas)stageRail=true;manaSwap=null;};
   const flowContext = () => ({match:view.matchId,revision:view.revision,seat:view.seat,choice:view.decision.id});
@@ -235,13 +240,18 @@ globalThis.CrankBoard = Object.seal({
   function beginChoice(cardId, act = null, group = null, from = null, aim = null) {
     const d=view?.decision;
     if(!d || sending || d.kind!=='priority')return;
-    const options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
+    let options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
     if(!options.length)return;
+    /* WHICH OF TWO IDENTICAL CARDS IN YOUR HAND IS NO CHOICE (ROB-734: "Plains 1 / Plains 2" on every land drop): begun from the
+       card's name rather than from one card of it, the first of those alike in everything the room says of them stands for the
+       rest. A card pressed itself is always that very card. */
+    if(group!==null){const firsts=new Map();for(const o of options){const c=handCard(o.cardId),k=c?.name?stateKey(c):`${o.cardId}`;if(!firsts.has(k))firsts.set(k,o.cardId);}
+      const keep=new Set(firsts.values());options=options.filter(o=>keep.has(o.cardId));}
     if(manaSwap && cardId!==manaSwap.cardId)endSwap();
     flowFrom=C.focusKey(from || document.activeElement);actionCard=cardId;draftRevision=view.revision;picked=[];flowPaused=false;alsoOpen=false;
     choiceFlow=CrankChoiceFlow.create(pathOptions(options),flowContext());
     flowAim=aim;aimFlow();
-    showing=null;held=null;peek(null);draw();
+    showing=null;held=null;peek(null);draw();askPayment();
   }
   /* Asked in a run you chose Resolve all for: this answer goes for the same question each time the run asks it (Rob, 2026-10-09:
      "Yes to all"; game/room/room.mjs). Said by the pane and the pop-up alike. */
@@ -250,9 +260,46 @@ globalThis.CrankBoard = Object.seal({
      your own spell or ability that led to it (`cancel.way` "rewind", `cancel.to` the question in its words). Said above the
      choices, so Cancel is not read as keeping neither legend. */
   const rewindNote = d => d.cancel?.way==='rewind' ? `<p class="cm-muted cm-board-rewind">Cancel goes back to “${e(d.cancel.to || 'your choice')}”, so you can choose again.</p>` : "";
+  /* WHAT IS ASKED, IN THE CARD'S WORDS (ROB-734): the room's `ask`, the resolving card's own clause, where it has one; else the
+     question's title. A symbol is drawn, and said in words. */
+  const askOf = d => String(d.ask || d.title || "");
+  const askHtml = text => e(text).replace(/\{[^}]+\}/g, symbolHtml);
+  const symbolHtml = symbol => C.mana(symbol).replace(/aria-label="[^"]*"/, `role="img" aria-label="${e(symbolWords(symbol))}"`);
+  /* MANA, SAID (ROB-734: "Mana choice buttons show only a symbol"): the symbols stay what is seen; "Black mana", "2 green mana"
+     and "White and blue mana" are what is heard. */
+  const symbolWords = symbol => {const k=symbol.slice(1,-1);return k==='T' ? "tap" : k==='Q' ? "untap" : /^\d+$/.test(k) ? `${k} mana` : k==='X' ? "X mana"
+    : `${k.split('/').map(x=>x==='P' ? "2 life" : MANA_WORD[x]?.toLowerCase() || x).join(" or ")}${k.endsWith('/P') ? "" : " mana"}`;};
+  const onlySymbols = text => /^(\{[^}]+\}\s*)+$/.test(String(text || "").trim());
+  function manaWords(text) {
+    const n=new Map();for(const symbol of String(text).match(/\{[^}]+\}/g) || []){const k=symbol.slice(1,-1);n.set(k,(n.get(k) || 0)+1);}
+    const said=[...n].map(([k,count])=>MANA_WORD[k] ? `${count>1?`${count} `:''}${MANA_WORD[k].toLowerCase()}` : symbolWords(`{${k}}`).replace(/ mana$/,''));
+    const all=`${said.join(" and ")} mana`;return all[0].toUpperCase()+all.slice(1);
+  }
+  /* LIKELY COLORS FIRST (ROB-734: {G}{G} last of Selvala's fifteen pairs in a mono-green deck): mana all in your commander's colors,
+     then colorless, then the rest. Every color the rules allow stays on offer, in the order the room gave it within each. */
+  const manaRank = text => {const own=identityOf(players().find(p=>isYou(p.playerId)) || {}),made=String(text || "").match(/\{[^}]+\}/g) || [];
+    return !own.length ? 0 : Math.max(0,...made.map(x=>x.slice(1,-1)).map(k=>own.includes(k) ? 0 : WUBRG.includes(k) ? 2 : k==='C' ? 1 : 0));};
+  const likelyFirst = (list, words) => list.map((x,i)=>({x,i,rank:onlySymbols(words(x)) ? manaRank(words(x)) : 0})).sort((a,b)=>a.rank-b.rank || a.i-b.i).map(o=>o.x);
+  /* TWO OF ONE NAME, TOLD APART BY WHAT THEY ARE DOING (ROB-734: "Goblin a" to "Goblin g"): tapped, attacking, blocking, damage,
+     counters, what is attached, what already aims at it -- the public state a player would look at the table for. */
+  const aimedAt = id => (view.state.stack || []).filter(s=>(s.targets || []).flat().some(t=>t?.kind==="object" && t.id===id)).map(s=>s.faceDown || !s.name ? "a face-down spell" : s.name);
+  const stateMarks = c => [c.tapped ? "tapped" : "", ...combatOf(c).map(f=>f.said), c.damage ? `${c.damage} damage` : "", ...Object.entries(c.counters || {}).map(([k,n])=>`${n} ${k} counter${n===1?'':'s'}`),
+    /(^|,)new$/.test(view.decision?.apart?.[c.cardId] || "") && c.types?.includes("Creature") ? "new this turn" : "", ...riders(c).map(controlName), ...aimedAt(c.cardId).map(name=>`targeted by ${name}`)].filter(Boolean);
+  /* Everything the room says of a card but which one it is; two with one key are the same card to a player. */
+  const stateKey = c => JSON.stringify([Object.fromEntries(Object.entries(c).filter(([k])=>k!=="cardId")),combatOf(c).map(f=>f.said),aimedAt(c.cardId),view.decision?.apart?.[c.cardId] ?? null]);
+  const handCard = id => players().find(p=>isYou(p.playerId))?.zones.Hand.cards.find(c=>c.cardId===id);
+  /* The words beside each of several cards of one name, by card: their state, and where one is tapped, "untapped" for those that are
+     not. Cards still alike in it keep none of their own. */
+  function twinWords(ids) {
+    const cards=ids.map(id=>findCard(id)).filter(Boolean),tapped=cards.some(c=>c.tapped);
+    const sizes=new Set(cards.map(c=>`${c.power}/${c.toughness}`)).size>1;
+    return new Map(cards.map(c=>[c.cardId,[sizes && c.power!=null ? `${c.power}/${c.toughness}` : "",...stateMarks(c),tapped && !c.tapped ? "untapped" : ""].filter(Boolean).join(", ")]));
+  }
   /* The pop-up's card is its name (Rob, 2026-12-23: "Show the picture of the card as a pop-up when I hover on the card's name in
      that window. Remove that space"): a hover shows the picture large (peek), a press opens the card; no picture slot between the
      name and the choices, so the gap above them is the gap below. */
+  /* An action of yours begun from priority is named by itself ("Play Plains", "Cast Stroke of Midnight"), never "Your priority". */
+  const flowName = d => {if(d.kind!=='priority' || !choiceFlow)return "";const o=d.options.find(x=>x.index===choiceFlow.rows[0]?.index);return o ? `${({"play-land":"Play",cast:"Cast",activate:"Use","activate-mana":"Tap"})[o.act] || ""} ${o.label}`.trim() : "";};
   function flowDecision(d) {
     /* CANCELED, AND WAITING ON THE PLAYER'S WORD (ROB-205; Rob, 2026-11-19: "The Resume pop-up would be ok if it included 'Confirm
        Cancel' button that canceled out of that loop entirely"). The room says how this question may be canceled (game/room/room.mjs,
@@ -265,12 +312,22 @@ globalThis.CrankBoard = Object.seal({
     }
     if(!choiceFlow)choiceFlow=CrankChoiceFlow.create(pathOptions(d.options),flowContext());
     const step=CrankChoiceFlow.step(choiceFlow),source=findCard(step.trail.find(n=>n.kind==='source')?.value ?? actionCard ?? d.sourceId),ready=step.status==='confirm';
-    const label=node=>e(node.label).replace(/\{[^}]+\}/g,symbol=>C.mana(symbol));
+    const label=node=>askHtml(node.label);
     const visual=node=>{const id=['mana-source','source','card'].includes(node.kind) ? node.value : node.kind==='target' && node.value?.[0]==='object' ? node.value[1] : null;const c=findCard(id);return c?.name?`<img class="cm-flow-thumb" src="${e(pictureOf(c.name,c))}" alt="" data-fallback-name="${e(c.name)}">`:'';};
-    const duplicates=new Set(step.choices.filter((c,i,all)=>all.some((x,j)=>j!==i && x.label===c.label)).map(c=>c.label));
+    /* TWO OF ONE NAME (ROB-734). Those the same in every way a player can see are one row, ×N, as a stack is in every other question
+       (Rob, 2026-10-25: "stack cards that are identical and have an x# on them ... I can then click that stack to select one"): the
+       first of them is picked. The rest say what sets them apart; only what no words can still tell apart keeps its mark. */
+    const cardOf=c=>c.kind==='target' ? (c.value?.[0]==='object' ? findCard(c.value[1]) : null) : Number.isInteger(c.value) && !['cost','amount','count','mode','mana','player'].includes(c.kind) && findCard(c.value)?.name===c.label ? findCard(c.value) : null;
+    const alike=new Map();for(const c of step.choices){const seen=cardOf(c),k=seen?.name && !seen.faceDown ? `${c.kind}|${c.label}|${stateKey(seen)}` : `only|${c.id}`;if(alike.has(k))alike.get(k).push(c);else alike.set(k,[c]);}
+    const firstOf=new Map([...alike.values()].map(list=>[list[0],list.length]));
+    const duplicates=new Set([...firstOf.keys()].filter((c,i,all)=>all.some((x,j)=>j!==i && x.label===c.label)).map(c=>c.label));
+    const beside=new Map();for(const name of duplicates){const twins=[...firstOf.keys()].filter(c=>c.label===name && cardOf(c)),words=twinWords(twins.map(c=>cardOf(c).cardId)),all=[...words.values()];
+      for(const c of twins){const w=words.get(cardOf(c).cardId) || "";beside.set(c,w && all.filter(x=>x===w).length===1 ? w : `${w ? `${w} · ` : ""}${twinMark(cardOf(c).cardId) || twins.indexOf(c)+1}`);}}
+    const besideHtml=c=>firstOf.get(c)>1 ? ` <small class="cm-flow-same">×${firstOf.get(c)}${beside.has(c) && !/^\d+$|^[a-z]$/.test(beside.get(c)) ? ` · ${e(beside.get(c))}` : ""}</small>`
+      : duplicates.has(c.label) ? ` <small>${e(beside.get(c) ?? [...firstOf.keys()].filter(n=>n.label===c.label).indexOf(c)+1)}</small>` : '';
     /* Under a player's name (grouped, below) a card's row is its name alone: whose it is, the heading says. */
     const shortLabel=c=>c.kind==='target' && c.value?.[0]==='object' ? {...c,label:String(c.label).replace(/ · [^·]+$/,'')} : c;
-    const choiceButton=(c,i,{grouped=false,action='board-flow-choice'}={})=>`<button type="button" class="v-button cm-flow-option" data-action="${action}" data-flow-choice="${i}" data-indices="${c.indices.join(" ")}" data-kind="${e(c.kind)}"${['target','card','mana-source'].includes(c.kind)?` data-peek-card="${e(c.kind==='target'?c.value?.[1]:c.value)}"`:""} data-revision="${view.revision}" data-choice="${e(d.id)}" data-match="${e(view.matchId)}"${sending?' disabled':''}>${visual(c)}<span>${label(grouped?shortLabel(c):c)}</span>${duplicates.has(c.label)?` <small>${e(twinMark(Array.isArray(c.value)?c.value.at(-1):c.value) || step.choices.filter(n=>n.label===c.label).indexOf(c)+1)}</small>`:''}</button>`;
+    const choiceButton=(c,i,{grouped=false,action='board-flow-choice'}={})=>`<button type="button" class="v-button cm-flow-option" data-action="${action}" data-flow-choice="${i}" data-indices="${c.indices.join(" ")}" data-kind="${e(c.kind)}"${['target','card','mana-source'].includes(c.kind)?` data-peek-card="${e(c.kind==='target'?c.value?.[1]:c.value)}"`:""} data-revision="${view.revision}" data-choice="${e(d.id)}" data-match="${e(view.matchId)}"${onlySymbols(c.label)?` aria-label="${e(manaWords(c.label))}"`:''}${sending?' disabled':''}>${visual(c)}<span>${label(grouped?shortLabel(c):c)}</span>${besideHtml(c)}</button>`;
     const landChoice=c=>c.kind==='target' && c.value?.[0]==='object' && findCard(c.value[1])?.types?.includes('Land');
     const rest=step.choices.filter(c=>!landChoice(c)),lands=step.choices.filter(landChoice);
     /* ALL REMAINING (ROB-702; Rob, 2026-12-26: "to the right of the target name, justified to the right of the row box, is a all
@@ -286,7 +343,7 @@ globalThis.CrankBoard = Object.seal({
     const multi=batch?null:multiSlots(step),mway=multi?choiceFlow.way ?? null:null,asksWays=!!multi && multi.first && multi.same.size>0;
     const oneSlot=asksWays && mway==='all';
     const grouping=(!!multi || (!!trigKey(d) && (batch || !!way))) && step.status==='choose' && step.choices.length>0 && step.choices.every(c=>c.kind==='target');
-    const renderChoices=(nodes,grouped=false)=>nodes.map(c=>{const i=step.choices.indexOf(c);
+    const renderChoices=(nodes,grouped=false)=>likelyFirst(nodes.filter(c=>firstOf.has(c)),c=>c.label).map(c=>{const i=step.choices.indexOf(c);
       /* Send all to one: a recipient row picks that recipient for every copy (board-flow-one); it needs no All remaining of its own. */
       if(oneWay || oneSlot)return choiceButton(c,i,{grouped,action:'board-flow-one'});
       return allFor(c)?`<div class="cm-flow-row">${choiceButton(c,i,{grouped})}${allButton(c,i)}</div>`:choiceButton(c,i,{grouped});}).join('');
@@ -334,8 +391,11 @@ globalThis.CrankBoard = Object.seal({
     /* A source's row on the confirm screen ends in Replace (swapSpell): that mana is not spent, and the player taps what they
        want instead (manaSwap). Only where the cast can be taken again: not yet sent, or the room's own payment question for it. */
     const swapKey=`${d.id}:${view.revision}`,swappable=ready && !!swapSpell(d,step);
+    /* Your own cast or activation, not yet sent: its cost, and its sources as the payment's rows (offerPay). */
+    const offered=ready && d.kind==='priority' ? offerPay(d,step) : null;
     for(let i=0;i<review.length;i++){
       const n=review[i];if(n.key==='mana-payment' && n.reviewLabel==='')continue;
+      if(offered && /^mana-(source|color):/.test(n.key))continue;
       const output=n.kind==='mana-source' && review[i+1]?.key.startsWith('mana-color:') ? review[++i] : null;
       const inner=`${visual(n)}<span>${n.key==='mana-payment'?'Pay':label(n)}</span>${output?label(output):n.key==='mana-payment'?label({...n,label:n.reviewLabel ?? n.label}):''}`;
       if(swappable && n.kind==='mana-source'){
@@ -344,7 +404,12 @@ globalThis.CrankBoard = Object.seal({
       }
       else reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${inner}</li>`);
     }
-    const forRun = forRunNote(d) + rewindNote(d);
+    if(offered)reviewRows.push(payRows(d,offered.items));
+    /* Under the card's name, what it asks of you, in its words (ROB-734): the resolving card's clause, a "may"'s whole sentence, or,
+       choosing how to use an ability, the ability. A question of targets is said by its own list and notes. */
+    const using=d.kind==='priority' ? step.trail.find(n=>n.kind==='ability')?.label || '' : targetChoice(d) || !source?.name ? '' : askOf(d).replace(`${source.name}: `,'');
+    const askLine=ready && d.kind==='priority' || !using || using===source?.name ? '' : `<p class="cm-flow-ask">${askHtml(using)}</p>`;
+    const forRun = askLine + forRunNote(d) + rewindNote(d);
     /* "All remaining" chosen (allAt): the review says so, and Confirm asks once more before anything is sent (Rob: "I get a pop-up
        saying, are you sure you want to send all triggers at, and then the card's name ... confirm or cancel"). Cancel goes back to
        the list with nothing assigned. */
@@ -359,7 +424,7 @@ globalThis.CrankBoard = Object.seal({
     const slotNote=oneSlot ? `<p class="cm-flow-path-note cm-flow-slot-note" aria-label="${e(`Send all ${multi.count} targets to one recipient`)}"><span aria-hidden="true">⇉</span> All to one <b>×${multi.count}</b></p>`
       : multi ? `<p class="cm-flow-path-note cm-flow-slot-note" aria-label="${e(`Recipient ${multi.at} of ${multi.count}`)}"><span aria-hidden="true">☰</span> Recipient <b>${multi.at}</b> of <b>${multi.count}</b></p>` : '';
     const backPaths=batch && way && !choiceFlow.selections.length ? b('Back','board-flow-paths',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`) : '';
-    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}${oneNote}${slotNote}
+    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(flowName(d) || askOf(d))}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:askHtml(flowName(d) || askOf(d))}</h2>${offered?costLine(offered):''}${forRun}${oneNote}${slotNote}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
       <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length || (asksWays && mway)?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):backPaths}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
@@ -367,7 +432,7 @@ globalThis.CrankBoard = Object.seal({
      flow's own; for the room's payment question (`choose-cost:<card>` or `choose-cost:<card>:<ability>`, which may be backed out
      of), the last one this board sent for that card, or the bare card if it was sent before this page loaded. */
   function swapSpell(d,step=choiceFlow?CrankChoiceFlow.step(choiceFlow):null) {
-    if(!d || !step)return null;
+    if(!d || (!step && d.kind==='priority'))return null;
     if(d.kind==='priority'){
       const src=step.trail.find(n=>n.kind==='source')?.value ?? actionCard,act=step.trail.find(n=>n.kind==='action')?.value;
       return src!=null && ['cast','activate'].includes(act) ? {cardId:Number(src),act,selections:choiceFlow.selections.slice()} : null;
@@ -381,6 +446,162 @@ globalThis.CrankBoard = Object.seal({
   /* A pick's layer, from its flow id (crankmagic-choice-flow.js: ["node", "[key,value]"]): the mana layers are not taken again. */
   const pickKey = id => {try{return String(JSON.parse(JSON.parse(id)[1])[0]);}catch{return '';}};
   const symbolsIn = text => e(text).replace(/\{[^}]+\}/g,symbol=>C.mana(symbol));
+  /* PAYING, ON ONE SCREEN (ROB-735; the December 28 playtest: "Paying mana is asked source by source, with no question"). Which mana
+     to spend is the player's (AGENTS.md), so nothing is paid unseen: the room's first way -- the one its unasked casts take, the
+     least flexible sources first (game/engine/rules/mana.mjs, tapPlans; paymentUnits) -- is shown with the cost, Confirm pays it,
+     and Replace on a source changes that source and keeps the rest. Every way shown is one the room offered; nothing here works
+     out a payment. Three questions, one panel: what to tap for a cast or an ability (`cost` "mana", each option a whole way), and
+     "Pay {2}: choose the mana" (options that are single mana, `picked` the ones chosen; or whole ways in words). */
+  const PAY_UNITS=/^(?:unless-mana|play-mana|attack-tax|block-tax):/, PAY_WAYS=/^(?:unless-plan|play-plan):/;
+  /* The count is the room's, so no string is sized by it: each symbol is written one at a time, and never a hundred of one color. */
+  const manaText = mana => ['W','U','B','R','G','C'].map(k=>{const n=Number(mana?.[k]) || 0; let s=''; for(let i=0;i<n && i<99;i++)s+=`{${k}}`; return s;}).join('');
+  /* One option's sources: each {id, name, mana}, then what comes from the pool, and life. `type` is what makes two alike. */
+  function payItems(o) {
+    const path=o.decisionPath || [],items=[],made={};
+    path.forEach((n,i)=>{if(n.kind!=='mana-source')return;const out=path[i+1];
+      items.push({id:n.value,name:n.label,mana:out?.kind==='mana'?out.label:'',type:`${n.label}|${out?.label || ''}`});
+      for(const [k,v] of Object.entries(out?.mana || {}))made[k]=(made[k] || 0)+v;});
+    const spent=o.payment?.mana || {},pool=manaText(Object.fromEntries(Object.entries(spent).map(([k,v])=>[k,Math.max(0,v-(made[k] || 0))])));
+    if(pool)items.push({id:null,name:'Your pool',mana:pool,type:`pool|${pool}`});
+    if(o.payment?.life>0)items.push({id:null,name:`${o.payment.life} life`,mana:'',type:`life|${o.payment.life}`,life:true});
+    return items;
+  }
+  const countBy = (list,key) => {const m=new Map();for(const x of list)m.set(x[key],(m.get(x[key]) || 0)+1);return m;};
+  /* What `list` has more of than `than`, by that key. */
+  const beyond = (list,than,key) => {const left=countBy(than,key);return list.filter(x=>{const n=left.get(x[key]) || 0;if(n){left.set(x[key],n-1);return false;}return true;});};
+  /* The ways from this one that use one fewer of a source: each {to, items} what comes in instead. For the same newcomers, the way
+     that keeps the most of the rest; and never a way that also changes something else, when a smaller change does. */
+  function payOthers(ways,from,type,loose=false) {
+    const cur=ways[from],best=new Map(),n=cur.filter(x=>x.type===type).length;
+    ways.forEach((w,i)=>{
+      if(i===from || w.filter(x=>x.type===type).length>=n)return;
+      const added=beyond(w,cur,'type'),fresh=beyond(added,beyond(cur,w,'type'),'name'),items=fresh.length?fresh:added;
+      if(!items.length)return;
+      const key=items.map(x=>x.type).sort().join('+'),kept=cur.length-beyond(cur,w,'type').length;
+      if(!best.has(key) || best.get(key).kept<kept)best.set(key,{to:i,items,kept});
+    });
+    const all=[...best.values()];
+    return loose ? all : all.filter(a=>!all.some(b=>b!==a && b.items.length<a.items.length && !beyond(b.items,a.items,'type').length));
+  }
+  /* Every way the room offered can be reached by Replace; where the small changes alone would leave one out, the larger are listed too. */
+  function payReach(ways) {
+    const seen=new Set([0]),todo=[0];
+    while(todo.length){const at=todo.pop();for(const type of new Set(ways[at].map(x=>x.type)))for(const o of payOthers(ways,at,type))if(!seen.has(o.to)){seen.add(o.to);todo.push(o.to);}}
+    return seen.size===ways.length;
+  }
+  /* The payment question on screen, or null for any other: its cost, its rows, what may replace each, what is left, the answer. */
+  function payNow(d) {
+    if(!d || d.kind==='priority' || !d.options?.length)return null;
+    const id=String(d.id),units=d.mode==='many' && d.min===d.max && PAY_UNITS.test(id);
+    const words=!units && d.mode==='one' && PAY_WAYS.test(id);
+    if(!units && !words && !(d.mode==='one' && d.cost==='mana' && d.options.every(o=>o.decisionPath?.length && o.taps)))return null;
+    const key=`${view.matchId}:${view.revision}:${id}`,fresh=pay?.key!==key;
+    if(fresh)pay={key,way:0,open:null};
+    if(units){
+      if(!picked.length)picked=d.options.slice(0,d.min).map(o=>o.index);
+      const item=o=>{const c=findCard(o.cardId),ways=(view.manaSources || []).find(s=>s.cardId===o.cardId)?.ways || [],pool=o.cardId===undefined && /^\{[^}]+\}/.exec(o.label);
+        return {id:o.cardId ?? null,index:o.index,name:c?.name && o.label===`Tap ${c.name}`?c.name:pool?'Your pool':o.label,mana:pool?pool[0]:ways.length===1?manaText(ways[0].mana):'',type:o.label};};
+      const items=picked.map(i=>d.options.find(o=>o.index===i)).filter(Boolean).map(item);
+      const spare=[...new Map(d.options.filter(o=>!picked.includes(o.index)).map(o=>[o.label,o])).values()].map(o=>({to:o.index,items:[item(o)]}));
+      return {units,items,cost:`{${d.min}}`,left:Math.max(0,d.min-items.length),others:type=>spare.filter(o=>o.items[0].type!==type),spare,indices:[...picked]};
+    }
+    const ways=words ? d.options.map(o=>[{id:null,name:o.label,mana:'',type:o.label}]) : d.options.map(payItems);
+    /* A source replaced by hand, and the cast taken again: the sources that were left alone are left alone (board-flow-swap). */
+    if(fresh && keepPay?.match===view.matchId && Number(id.split(':')[1])===keepPay.cardId){
+      const kept=w=>w.filter(x=>keepPay.ids.includes(x.id)).length;
+      pay.way=ways.reduce((at,w,i)=>kept(w)>kept(ways[at])?i:at,0);
+    }
+    const o=d.options[pay.way],loose=!payReach(ways),spent=Object.values(o.payment?.mana || {}).reduce((n,v)=>n+v,0);
+    const known=words ? (/^Pay ((?:\{[^}]+\})+)/.exec(d.title)?.[1] || '') : costNow(payCast(d)?.trail,spent,o.payment?.life || 0);
+    return {ways,items:ways[pay.way],cost:known || manaText(o.payment?.mana),paying:!known,left:0,others:type=>payOthers(ways,pay.way,type,loose),indices:[o.index]};
+  }
+  /* The cast or activation a payment question is for, as this board sent it: its picks are shown with the payment. */
+  const payCast = d => {const [kind,card]=String(d.id).split(':');return kind==='choose-cost' && lastFlow?.match===view.matchId && lastFlow.cardId===Number(card) && lastFlow.trail ? lastFlow : null;};
+  /* The cost as it is paid now: the card's or the ability's own symbols, their generic part what the payment comes to -- so a
+     commander's tax, a reduction and X are in it. '' where the board cannot tell: another way to cast, a half, no record. */
+  function costNow(trail,spent,life=0) {
+    if(!trail)return '';
+    const act=trail.find(n=>n.kind==='action')?.value;
+    if(trail.some(n=>/^(?:cast:|cost:(?!sacrifice|discard|tap|exile)|extra-mana|via$)/.test(n.key)))return '';
+    const own=act==='cast' ? recordOf(findCard(trail.find(n=>n.kind==='source')?.value)?.name || '')?.manaCost
+      : String(trail.find(n=>n.key==='ability')?.label || '').split(':')[0];
+    if(!own || own.includes('//'))return '';
+    const symbols=(own.match(/\{[^}]+\}/g) || []).filter(x=>!['{T}','{Q}'].includes(x)),fixed=symbols.filter(x=>!/^\{(?:\d+|X)\}$/.test(x));
+    if(!symbols.length || fixed.some(x=>!/^\{[WUBRGC](?:\/[WUBRGP])*\}$/.test(x)))return '';
+    const generic=spent+life/2-fixed.length;
+    return generic<0 || !Number.isInteger(generic) ? '' : `${generic || !fixed.length ? `{${generic}}` : ''}${fixed.join('')}`;
+  }
+  /* A cast or activation at its Confirm, not yet sent: the one way there is to pay it, from the offer's own path. */
+  function offerPay(d,step) {
+    const act=step.trail.find(n=>n.kind==='action')?.value;
+    if(!['cast','activate'].includes(act) || step.trail.some(n=>['cast:free','cost:free-equip'].includes(n.key)))return null;
+    const items=payItems({decisionPath:step.trail}),made=items.reduce((n,x)=>n+(x.mana.match(/\{/g) || []).length,0);
+    const floating=(players()[view.seat]?.mana || []).some(m=>m.amount>0);
+    /* What floats may pay part of it, and the offer does not say how much: the pool is then named, and no cost that could be wrong. */
+    const owes=act==='cast' || /\{(?:\d+|[WUBRGCX])/.test(String(step.trail.find(n=>n.key==='ability')?.label || '').split(':')[0]);
+    if(floating && owes && !items.length && !step.trail.some(n=>n.key==='payment'))items.push({id:null,name:'Your pool',mana:'',type:'pool'});
+    const known=items.length && !floating ? costNow(step.trail,made) : '';
+    return {items,cost:known || (floating ? '' : items.map(x=>x.mana).join('')),paying:!known};
+  }
+  /* A row's Replace may also mean tapping by hand (ROB-672): there is an untapped source the room's ways do not use -- a Signet,
+     a land that hurts. A basic they leave out changes nothing. */
+  function handSources(d,items,ways) {
+    if(!swapSpell(d))return [];
+    const used=new Set(ways.flat().map(x=>x.name)),mine=new Set(items.map(x=>x.id));
+    return (view.manaSources || []).filter(s=>s.ready && !s.tapped && !BASIC_MANA[s.name] && !used.has(s.name) && !mine.has(s.cardId));
+  }
+  /* "Paying" where only the mana spent is known, never the cost it may differ from ({G}{R} spent on {1}{G}). */
+  const costLine = ({cost,left=null,paying=false}) => cost ? `<p class="cm-flow-cost" aria-label="${e(`${paying?'Paying':'Cost'} ${cost}${left===null?'':left?`, {${left}} left to pay`:', paid in full'}`)}"><span>${paying?'Paying':'Cost'}</span>${symbolsIn(cost)}${left===null?'':left?`<span class="is-left">${symbolsIn(`{${left}}`)} left</span>`:'<b aria-hidden="true">✓</b>'}</p>` : '';
+  const payThumb = x => {const c=x.id===null?null:findCard(x.id);return c?.name?`<img class="cm-flow-thumb" src="${e(pictureOf(c.name,c))}" alt="" data-fallback-name="${e(c.name)}">`:'';};
+  /* The rows, one a kind of source (×2 for two alike), each ending in Replace only where replacing changes something. */
+  function payRows(d,items,p=null) {
+    const swapKey=`${d.id}:${view.revision}`,hand=handSources(d,items,p?.ways || [items]),kinds=new Map();
+    for(const x of items){if(!kinds.has(x.type))kinds.set(x.type,[]);kinds.get(x.type).push(x);}
+    const words=x=>`${x.name}${x.mana?` ${x.mana}`:''}`;
+    const choice=o=>`<button type="button" class="v-button cm-flow-option" data-action="board-pay-with" data-swap-key="${e(swapKey)}" data-to="${o.to}"${o.items[0].id!==null?` data-peek-card="${o.items[0].id}"`:''}${sending?' disabled':''}>${o.items.map(x=>`${payThumb(x)}<span>${e(x.name)}</span>${symbolsIn(x.mana)}`).join('<span aria-hidden="true">+</span>')}</button>`;
+    const rows=[...kinds.values()].map(list=>{
+      const x=list[0],others=p?.others(x.type) || [],mine=x.id!==null && !!swapSpell(d),byHand=mine && (others.length>0 || hand.some(s=>s.name!==x.name)),open=!!p && pay.open===x.type;
+      const swap=others.length || byHand ? `<button type="button" class="cm-flow-swap" data-action="board-flow-swap" data-swap-key="${e(swapKey)}" data-source="${e(String(x.id))}" data-mana="${e(x.mana)}" data-type="${e(x.type)}"${others.length?` aria-expanded="${open}"`:''} aria-label="${e(`Replace ${words(x)}${others.length?'':': tap other mana instead'}`)}" title="${others.length?'Pay with something else':'Tap other mana instead'}"${sending?' disabled':''}>${SWAP_ICON}<span>Replace</span></button>` : '';
+      return `<li data-kind="${x.id===null?(x.life?'life':'mana'):'mana-source'}"${swap?' class="cm-flow-swappable"':''}${x.id===null?'':` data-peek-card="${x.id}"`}>${payThumb(x)}<span>${e(x.name)}${list.length>1?` ×${list.length}`:''}</span>${symbolsIn(x.mana.repeat(list.length))}${swap}</li>`
+        +(open ? `<li class="cm-pay-others" role="group" aria-label="${e(`Instead of ${words(x)}`)}">${others.map(choice).join('')}${byHand?`<button type="button" class="v-button cm-flow-option" data-action="board-flow-swap" data-hand="true" data-swap-key="${e(swapKey)}" data-source="${e(String(x.id))}" data-mana="${e(x.mana)}" data-type="${e(x.type)}"${sending?' disabled':''}><span aria-hidden="true">↷</span><span>Tap by hand</span></button>`:''}</li>` : '');
+    }).join('');
+    /* Fewer picked than are owed (one put back from the table): what may pay the rest. */
+    return rows+(p?.left ? `<li class="cm-pay-others" role="group" aria-label="${e(`{${p.left}} left to pay`)}">${p.spare.map(choice).join('')}</li>` : '');
+  }
+  /* What the way shown asks beside its mana (ROB-730: a pain land's damage, Mana Confluence's life), in the room's words: shown with the
+     payment, so nothing is paid that the panel did not name. */
+  const payPrice = (d,p) => [...new Set(p.indices.map(i=>d.options.find(o=>o.index===i)?.decisionPath?.find(n=>n.key==='mana-price')?.label).filter(Boolean))];
+  function payPanel(d,p) {
+    const cast=payCast(d),source=findCard(d.sourceId ?? cast?.cardId ?? (String(d.id).startsWith('choose-cost:')?Number(String(d.id).split(':')[1]):undefined));
+    /* What was picked on the way here -- its modes, its targets, its X -- so the one Confirm shows the whole of it. */
+    const review=(cast?.trail || []).filter(n=>!['source','action','count'].includes(n.kind) && n.key!=='ability' && !(n.key==='payment-method' && !n.value.length) && !/^(?:mana-|payment$)/.test(n.key));
+    const rows=review.map(n=>`<li data-kind="${e(n.kind)}">${payThumb({id:n.kind==='target'?(n.value?.[0]==='object'?n.value[1]:null):n.kind==='card'?n.value:null})}<span>${symbolsIn(n.label)}</span></li>`).join('');
+    const surplus=d.options.find(o=>o.index===p.indices[0])?.decisionPath?.find(n=>n.key==='mana-payment'),over=!p.units && surplus?.reviewLabel && surplus.reviewLabel===surplus.label && p.items.some(x=>x.id!==null) && !p.items.some(x=>x.name==='Your pool');
+    const back=cast?.selections.length && d.cancel?.way==='back-out' ? b('Back','board-pay-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`) : '';
+    /* Many kinds of source, or a list open among them: smaller rows, so the panel stays in the window without scrolling. */
+    const listed=review.length+new Set(p.items.map(x=>x.type)).size+(pay.open?p.others(pay.open).length+1:p.left?p.spare.length:0),tight=listed>4;
+    return `<section class="cm-board-decision cm-choice-flow cm-flow-pay${tight?' is-tight':''}" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="confirm" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:symbolsIn(d.title)}</h2>${costLine(p)}${forRunNote(d)+rewindNote(d)}
+      <div class="cm-board-options"><ul class="cm-choice-review">${rows}${payPrice(d,p).map(w=>`<li data-kind="cost"><span>${symbolsIn(w)}</span></li>`).join('')}${payRows(d,p.items,p)}${over?`<li data-kind="mana"><span>Pay</span>${symbolsIn(surplus.reviewLabel)}</li>`:''}</ul></div>
+      <div class="cm-decide-actions">${b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId},true,{disabled:sending || p.left>0}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`)}${back}${stepBackButton()}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+  }
+  /* A cast or activation with nothing left to pick but its payment, and more than one way to pay (the offer says so): taken to the
+     room at once, so the panel with the cost, the suggested sources and Confirm is the first the player sees, not an empty Confirm
+     before it. Nothing is tapped or paid by this: the room asks how, and Cancel backs out (`cancel.way` "back-out", CR 601.2). The
+     words are the only place the offer says it has several ways. */
+  function askPayment() {
+    const d=view?.decision;
+    if(replaying || !choiceFlow || sending || d?.kind!=='priority')return;
+    const step=CrankChoiceFlow.step(choiceFlow),o=step.status==='confirm' && d.options.find(o=>o.index===step.index);
+    if(o && ['cast','activate'].includes(o.act) && String(o.detail || '').split(' · ').includes('tapping what you choose'))actions['board-flow-confirm']();
+  }
+  /* A cast's picks made again, as far as they are still offered; the first that is not stops there. */
+  function pickAgain(cardId,act,selections) {
+    replaying=true;
+    try{beginChoice(cardId,act);}finally{replaying=false;}
+    if(!choiceFlow)return false;
+    for(const id of selections){const st=CrankChoiceFlow.step(choiceFlow);if(st.status!=='choose' || !st.choices.some(c=>c.id===id))break;choiceFlow=CrankChoiceFlow.select(choiceFlow,id);}
+    return true;
+  }
   /* While the player taps the mana they want instead (Replace, above): one line where the pass stands at the top of the table
      (actionBar), since passing now would empty the pool -- the source being replaced, the pool as it fills, Cast <card>, and an X.
      Symbols first (AGENTS.md); the words stay whole in the names. A floating selection bar, in the manner of Dropbox Dash's and
@@ -437,11 +658,15 @@ globalThis.CrankBoard = Object.seal({
     /* The best mark at a target: over the options there whose creature is still free or is sent there already. */
     const best=key=>{
       const at=d.options.filter(o=>attackKey(o)===key && (!sentCards.has(o.cardId) || chosen.some(c=>c.index===o.index))).map(attackOutlook).filter(Boolean);
-      return at.length ? at.reduce((a,o)=>OUTLOOK_RANK[o.mark]<OUTLOOK_RANK[a.mark]?o:a) : null;
+      if(!at.length)return null;
+      const top=at.reduce((a,o)=>OUTLOOK_RANK[o.mark]<OUTLOOK_RANK[a.mark]?o:a);
+      /* The row carries the best of them (Rob, 2026-11-24), and says whose it is: "nothing can block it" on a player's row,
+         said of one flyer, read as said of the player (B10). */
+      return at.every(o=>o.mark===top.mark) ? top : {...top,of:top.cardId};
     };
     const thumb=(id,cls='')=>{const c=findCard(id);return `<button type="button" class="cm-attack-inspect${cls}" data-action="board-combat-inspect" data-card="${id}" data-peek-card="${id}" aria-label="Inspect ${e(attackName(id))}">${c?.name && !c.faceDown?`<img class="cm-flow-thumb" src="${e(pictureOf(c.name,c))}" alt="" loading="lazy" data-fallback-name="${e(c.name)}">`:'<i class="cm-combat-back" aria-hidden="true"></i>'}</button>`;};
     const who=id=>{const c=findCard(id);return `${e(combatName(c))}${twinMark(id)?` <small class="cm-attack-twin">${e(twinMark(id))}</small>`:''}`;};
-    const pt=id=>{const c=findCard(id);return c?.power!=null?`<b class="cm-attack-pt">${e(c.power)}/${e(c.toughness)}</b>`:'';};
+    const pt=id=>{const c=findCard(id);return c?.power!=null?`<b class="cm-attack-pt">${e(c.power)}/${e(c.toughness)}${assignsMark(c)}</b>${kwChips(c)}`:'';};
     const sentRows=key=>chosen.filter(o=>attackKey(o)===key).map(o=>`<li class="cm-attack-sent">${thumb(o.cardId)}<button type="button" class="cm-attack-back" data-action="board-attack-back" data-card="${o.cardId}" aria-label="Bring back ${e(attackName(o.cardId))} (${e(outlookSaid(attackOutlook(o)) || "sent")})"${sending?' disabled':''}><span class="cm-attack-who">${who(o.cardId)}</span>${pt(o.cardId)}${outlookMark(attackOutlook(o))}<span class="cm-attack-x" aria-hidden="true">✕</span></button></li>`).join('');
     const targetButton=(key,label,cls)=>{const n=chosen.filter(o=>attackKey(o)===key).length;return `<button type="button" class="cm-attack-target ${cls}" data-action="board-attack-target" data-target="${e(key)}" aria-pressed="${ui.target===key}"${sending?' disabled':''}>${outlookMark(best(key),{weak:false})}<span class="cm-attack-name">${label}</span><span class="cm-attack-count"${n?'':' hidden'}>⚔ ${n}<span class="cm-sr-only"> sent</span></span></button>`;};
     const groups=players.map(p=>{
@@ -455,7 +680,7 @@ globalThis.CrankBoard = Object.seal({
     const targetName=ui.target?attackTargetName(ui.target):'';
     const tiles=free.map(id=>{
       const o=ui.target?attackOptionFor(d,id,ui.target):null,c=findCard(id);
-      return `<li class="cm-attack-tile${o?'':' is-unable'}">${thumb(id)}<button type="button" class="cm-attack-send" data-action="board-attack-send" data-card="${id}" aria-label="${o?`Send ${e(attackName(id))} at ${e(targetName)}${attackOutlook(o)?` (${e(outlookSaid(attackOutlook(o)))})`:""}`:`${e(attackName(id))} can't attack ${e(targetName)}`}"${o?'':' aria-disabled="true"'}${sending?' disabled':''}><span class="cm-attack-who">${who(id)}</span>${pt(id)}${o?outlookMark(attackOutlook(o)):'<span class="cm-risk is-none" aria-hidden="true">—</span>'}</button></li>`;
+      return `<li class="cm-attack-tile${o?'':' is-unable'}">${thumb(id)}<button type="button" class="cm-attack-send" data-action="board-attack-send" data-card="${id}" aria-label="${o?`Send ${e(attackName(id))}${kwNow(c).length?`, ${e(kwNow(c).join(", "))},`:''} at ${e(targetName)}${attackOutlook(o)?` (${e(outlookSaid(attackOutlook(o)))})`:""}`:`${e(attackName(id))} can't attack ${e(targetName)}`}"${o?'':' aria-disabled="true"'}${sending?' disabled':''}><span class="cm-attack-who">${who(id)}</span>${pt(id)}${o?outlookMark(attackOutlook(o)):'<span class="cm-risk is-none" aria-hidden="true">—</span>'}</button></li>`;
     }).join('');
     const problem=attackProblem(d);
     return `<section class="cm-board-decision cm-choice-flow is-attacking" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(d.title)}"><h2>${e(d.title)}</h2>${forRunNote(d)}
@@ -483,7 +708,7 @@ globalThis.CrankBoard = Object.seal({
 
   let spectating = false, chatLog = [], chatDraft = "", chatSending = false, chatUnread = 0, chatStick = true;
   let tableId = null, table = null, view = null, socket = null, status = "idle", retry = 0, retryTimer = null;
-  let focus = null, picked = [], amounts = [], sending = false, tools = false, confirmEnd = false, closedByUs = false;
+  let focus = null, picked = [], amounts = [], sending = false, confirmEnd = false, closedByUs = false;
   const away = new Map();   /* seat number -> until, from the table and from the room's "away" frames */
   const awaySaid = new Map();   /* seat number -> {until, at}: the room's last "away" frame for it, and when it came */
   let attached = false;     /* the table page is showing the board (the board can hold a game with the page elsewhere) */
@@ -636,7 +861,6 @@ globalThis.CrankBoard = Object.seal({
     keep(HISTORY_TEXT_KEY, historyText()); historyTextPreview = null;
     applyHistoryText(document.getElementById('cm-board'));
   });
-  C.hudTextScaleSlider = hudSlider;
   document.addEventListener('input', event => {
     const el = event.target.closest?.('[data-play-hud]'); if (!el) return;
     hudPreview = Math.max(100, Math.min(200, Number(el.value) || 100));
@@ -706,7 +930,9 @@ globalThis.CrankBoard = Object.seal({
      you). Kept for the visit only: ⌖ Center in Camera puts it back. */
   camera.pan = {x: 0, y: 0};
   /* The background drawn: the table's or this device's kept one, or the default for a device that has kept none (CrankStage.backgroundOf; the landscape since ROB-682). */
-  const backdropId = () => {const kept = table?.appearance?.background || appearance.background; return globalThis.CrankStage?.backgroundOf?.(kept)?.id ?? kept;};
+  let backgroundPreview = null;
+  const keptBackground = () => backgroundPreview ?? (table?.appearance?.background || appearance.background);
+  const backdropId = () => {const kept = keptBackground(); return globalThis.CrankStage?.backgroundOf?.(kept)?.id ?? kept;};
   const cameraTilt = () => (TILT_MAX - camera.tilt) * (globalThis.CrankStage?.floorTilt?.(backdropId()) ?? TILT_SEATED) / TILT_MAX;
   /* How much longer the table runs on your side (Ctrl/⌘ + drag), a share of its resting length; kept on this device
      (CrankStage.geometry's `reach`). `stretch` is the drag under way, `stageGeom` the geometry the stage last drew. */
@@ -738,7 +964,7 @@ globalThis.CrankBoard = Object.seal({
      saw the landscape. Once per browser, a kept background that is not a landscape -- a room, or one no longer offered -- is forgotten, and 3D opens on the
      default. The mark is kept from then on; a kept landscape is left as it is. Since ROB-705 there are no rooms to pick, and a room still kept on a browser
      that already has the mark is drawn as the default (CrankStage.backgroundOf). Without the stage's catalog, or a browser that keeps nothing, nothing is done. */
-  /* The mark is not a setting: Restore default settings (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark. */
+  /* The mark is not a setting: Restore Play defaults (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark. */
   const BACKGROUND_SWITCHED_KEY = "cm-stage-background-switched";
   (() => {
     const list = globalThis.CrankStage?.appearances?.backgrounds;
@@ -842,7 +1068,7 @@ globalThis.CrankBoard = Object.seal({
     else if (frame.type === "receipt") {sending = false; draw();}
     /* A way of playing the room did not take (the AI seats were playing on) is sent again once the game moves (prefer). */
     else if (frame.type === "refused" && frame.of === "prefer") {if (frame.view) adopt(frame.view, true);}
-    else if (frame.type === "refused") {sending = false;offeredPending=null; if (frame.of === "yield") yieldPending = null; C.notice(frame.error || "The table did not take that.", true); if (frame.view) adopt(frame.view, true); else draw();}
+    else if (frame.type === "refused") {sending = false;flowReturn=null;offeredPending=null; if (frame.of === "yield") yieldPending = null; C.notice(frame.error || "The table did not take that.", true); if (frame.view) adopt(frame.view, true); else draw();}
     else if (frame.type === "away") {const seat = Number(String(frame.seatId).slice(1)); awaySaid.set(seat, {until: frame.until, at: performance.now()}); heard(seat, frame.until); draw();}
   }
   /* Newest wins. The room's revision counts decisions; a game ended between them keeps its revision, so an
@@ -879,6 +1105,8 @@ globalThis.CrankBoard = Object.seal({
     /* The way chosen for a trigger's copies (trigPath, ROB-711) lasts while they are asked; anything else asked forgets it. */
     {let k=trigKey(view.decision); if (trigPath && trigPath.key !== k) trigPath=null; k=groupKey(view.decision); if (trigShut && trigShut.key !== k) trigShut=null;}
     if ((view.decision && view.decision.id) !== before) {choiceFlow=null;allAt=null;allAsk=false;flowPaused=false;actionCard=null;draftRevision=null;picked = []; amounts = []; sending = false; alsoOpen = false; if(view.decision && view.decision.kind !== "priority") {actionsShut = false;}}
+    /* Back from the payment (board-pay-back): the cast's last pick, asked again. */
+    if(flowReturn){const r=flowReturn;flowReturn=null;if(view.decision?.kind==='priority' && r.match===view.matchId)pickAgain(r.cardId,r.act,r.selections);}
     if (priorBlocks !== blockContext()) {blockEpoch++; blockAttacker=null;picked = []; blockSelected = null; blockResult = null; blockListOpen = false;}
     // The popup owns its source image; required choices never open an automatic side inspection.
     checkBlocks();
@@ -921,14 +1149,20 @@ globalThis.CrankBoard = Object.seal({
     if (skipping === null) return "Skip to end";
     return short ? "Stop skipping" : "Skipping · stop";
   };
-  const yieldHelp = () => `Yield this turn passes all your priority for the rest of ${nameOf(view.state.turnPlayerId)}'s turn, including new spells and abilities. You still choose targets, blockers, payments and other required decisions. Stop yielding affects future passes after the room acknowledges it; it cannot undo a pass.`;
+  /* A match launched from Dec 28 (ROB-733) says how long its yield lasts: until your own turn (`yieldUntil`), stopping for an
+     attack on you, something of yours targeted, or a spell you could answer. One launched before it keeps its words. */
+  const yieldsRound = () => view.yieldUntil === "your-turn";
+  const yieldWord = () => yieldsRound() ? "Yield until my turn" : "Yield this turn";
+  const YIELD_STOPS = "Stops if attacked or targeted";
+  const yieldHelp = () => yieldsRound() ? "Yield until my turn passes your priority through every other player's turn, until yours. It stops for you when you are attacked, when you or something of yours is targeted, and for a spell you could answer. You still make every required choice. Stop yielding cannot undo a pass."
+    : `Yield this turn passes all your priority for the rest of ${nameOf(view.state.turnPlayerId)}'s turn, including new spells and abilities. You still choose targets, blockers, payments and other required decisions. Stop yielding affects future passes after the room acknowledges it; it cannot undo a pass.`;
   function skipControl(short = false, size = "compact") {
     if (isYou(view.state.turnPlayerId)) return b(skipWords(short), "board-skip", {}, false,
       {cls: `${size}${skipping === null ? "" : " is-on"}`, disabled: view.status === "finished"});
     if (view.status === "finished" || (!view.mayYield && !view.yielding)) return "";
     const active = view.yielding === true, waiting = yieldPending !== null;
-    const label = waiting ? (yieldPending.on ? "Requesting yield…" : "Stopping yield…") : active ? "Stop yielding" : "Yield this turn";
-    const detail = status !== "open" || !yieldReady ? "Reconnecting; state unconfirmed" : active
+    const label = waiting ? (yieldPending.on ? "Requesting yield…" : "Stopping yield…") : active ? "Stop yielding" : yieldWord();
+    const detail = status !== "open" || !yieldReady ? "Reconnecting; state unconfirmed" : yieldsRound() ? YIELD_STOPS : active
       ? `${nameOf(view.state.turnPlayerId)} · turn ${view.state.turn}; still choose`
       : "Pass all priority; still choose";
     return `<span class="cm-board-yield-control" data-yield-control title="${e(yieldHelp())}">
@@ -1269,7 +1503,7 @@ globalThis.CrankBoard = Object.seal({
     const c=combatCard(id);if(!c)return `<span class="cm-combat-missing">${role==='Attacked permanent'?'Attacked permanent left the battlefield':'Left the battlefield'}</span>`;
     return `<span class="cm-combat-thumb" data-combat-light="${id}" data-peek-card="${id}" ${draft?`data-draft-blocker="${id}"`:`data-combat-role="${role}"`}>
       ${c.name && !c.faceDown ? `<img src="${e(pictureOf(c.name, c))}" alt="${e(combatName(c))}" loading="lazy">` : `<i class="cm-combat-back" aria-label="Face-down creature"></i>`}
-      ${twinMark(id)?`<small class="cm-twin-mark">${e(twinMark(id))}</small>`:""}${c.power!=null?`<b class="cm-combat-pt">${e(c.power)}/${e(c.toughness)}</b>`:""}</span>`;
+      ${twinMark(id)?`<small class="cm-twin-mark">${e(twinMark(id))}</small>`:""}${c.power!=null?`<b class="cm-combat-pt">${e(c.power)}/${e(c.toughness)}${assignsMark(c)}</b>`:""}</span>`;
   }
   function inspectCombatThumb(id,role,{draft=false,label=false}={}) {
     const c=combatCard(id);if(!c)return combatThumb(id,role,{draft});
@@ -1377,6 +1611,16 @@ globalThis.CrankBoard = Object.seal({
      and, on a card that is a creature only part of the time, which it is now. */
   const gauges = (c) => c.depends || [];
   const gaugeWords = (g) => `${g.devotion ? `devotion to ${g.devotion.map((x) => COLOR_NAMES[x] || x).join(" and ")} ` : ""}${g.count} of ${g.needs}`;
+  /* THE KEYWORDS A CREATURE HAS NOW (B11: nothing showed what Odric had given the team): the view's `keywords` are its
+     current ones, granted as much as printed. Shorthand on the tile and in combat, the words in the accessible name. */
+  const KW_SHORT = {"Flying": "Fly", "Reach": "Reach", "First Strike": "1st", "Double Strike": "2×", "Deathtouch": "DT", "Trample": "Tramp",
+    "Lifelink": "Link", "Vigilance": "Vig", "Haste": "Haste", "Menace": "Menace", "Indestructible": "Indes", "Hexproof": "Hex", "Shroud": "Shroud",
+    "Defender": "Def", "Ward": "Ward", "Protection": "Pro", "Infect": "Inf", "Shadow": "Shadow", "Fear": "Fear", "Intimidate": "Intim", "Skulk": "Skulk"};
+  const kwNow = c => c?.types?.includes("Creature") && !c.faceDown ? [...new Set(c.keywords || [])].filter(k => KW_SHORT[k]) : [];
+  const kwChips = c => kwNow(c).length ? `<small class="cm-kw" title="${e(kwNow(c).join(", "))}"><span aria-hidden="true">${kwNow(c).map(k => KW_SHORT[k]).join(" ")}</span><span class="cm-sr-only"> ${e(kwNow(c).join(", "))}</span></small>` : "";
+  /* What it assigns, where that is not its power (CR 510.1a; B10: a 0/6 that hit for six). */
+  const assignsMark = c => c?.assigns === undefined ? "" : `<i class="cm-assigns"><span aria-hidden="true">⚔${e(c.assigns)}</span><span class="cm-sr-only"> assigns ${e(c.assigns)} combat damage</span></i>`;
+  const ptSaid = c => `${c.power}/${c.toughness}${c.assigns === undefined ? "" : `, assigns ${c.assigns} combat damage`}`;
   function card(c, {where = "mat", action = "board-card", arrange = false, host = null} = {}) {
     const opts = optionsFor(c.cardId), mine = view.decision && !sending, aimed = targetedBy(c);
     const bright = mine && opts.length > 0, chosen = opts.some((o) => picked.includes(o.index));
@@ -1387,13 +1631,14 @@ globalThis.CrankBoard = Object.seal({
     const look = c.name && c.appearance && c.appearance.token ? c.appearance.token : "";
     const marks = [look ? `<span class="cm-bcard-mark is-look" data-look="${e(look)}">≈ ${e(look)}</span>` : "", c.tapped && upright ? `<span class="cm-bcard-mark is-state">Tapped</span>` : "", ...fight.map((f) => `<span class="cm-bcard-mark is-combat">${f.mark}</span>`), c.damage ? `<span class="cm-bcard-mark">${c.damage} damage</span>` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `<span class="cm-bcard-mark">${n} ${e(k)}</span>`),
       ...gauges(c).map((g) => `<span class="cm-bcard-mark is-gauge${g.count >= g.needs ? " is-met" : ""}">${(g.devotion || []).map((x) => C.mana(`{${x}}`)).join("")}<span><b>${g.count}</b> of ${g.needs}</span></span>`),
-      c.sometimesCreature ? `<span class="cm-bcard-mark is-kind">${c.types.includes("Creature") ? "Creature" : "Not a creature"}</span>` : ""].join("");
+      c.sometimesCreature ? `<span class="cm-bcard-mark is-kind">${c.types.includes("Creature") ? "Creature" : "Not a creature"}</span>` : "",
+      (where === "mat" || where === "attached") && kwNow(c).length ? `<span class="cm-bcard-mark is-kw" aria-hidden="true">${kwNow(c).map((k) => KW_SHORT[k]).join(" ")}</span>` : ""].join("");
     /* Its name first, then what is shown on it as a person looking at it would say it: tapped, its power and toughness,
        in combat, damage marked, counters, chosen or picked to read; then what it can do now (the accessibility pass). */
     /* THE COMMANDER TAX (ROB-29; CR 903.8): on a commander in the command zone, the generic it costs more for each time it
        was cast from there (the room's `commanderTax`), at its top-right as Rob asked, and said with its name. */
     const tax = Number.isFinite(c.commanderTax) ? c.commanderTax : null;
-    const state = [tax !== null ? `commander tax ${tax}` : "", c.tapped ? "tapped" : "", creature ? `${c.power}/${c.toughness}` : "", ...fight.map((f) => f.said), c.damage ? `${c.damage} damage` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `${n} ${k} counter${n === 1 ? "" : "s"}`),
+    const state = [tax !== null ? `commander tax ${tax}` : "", c.tapped ? "tapped" : "", creature ? ptSaid(c) : "", ...(where === "mat" || where === "attached" ? kwNow(c) : []), ...fight.map((f) => f.said), c.damage ? `${c.damage} damage` : "", ...Object.entries(c.counters || {}).map(([k, n]) => `${n} ${k} counter${n === 1 ? "" : "s"}`),
       ...gauges(c).map(gaugeWords), c.sometimesCreature ? (c.types.includes("Creature") ? "a creature now" : "not a creature now") : "",
       host ? `attached to ${controlName(host)}` : "", worn.length ? `attached: ${worn.map(controlName).join(", ")}` : "",
       chosen ? "chosen" : "", selected === c.cardId && where !== "pick" ? "selected" : "", aimed.length ? `targeted by ${aimed.join(" and ")}` : ""].filter(Boolean);
@@ -1412,7 +1657,7 @@ globalThis.CrankBoard = Object.seal({
        rules text, and the page cannot move it. What it said is kept: "targeted by" is in the label above, and how to reorder is
        the card's aria-description. The hover pops the card up large, away from the pointer. */
     const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; Shift + Alt + arrow keys work with a keyboard"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
-      ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
+      ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}${c.assigns === undefined ? "" : ` <i class="cm-assigns" aria-hidden="true">⚔${c.assigns}</i>`}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
       ${c.name ? `<img src="${e(pictureOf(c.name, c))}"${c.appearance ? ` data-look-fallback="${e(pictureOf(c.name))}"` : ""} alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">` : ""}${controlled ? `<span class="cm-control-label">Owner: ${e(nameOf(c.owner))}</span>` : ""}${marks ? `<span class="cm-bcard-marks">${marks}</span>` : ""}</button>`;
     return cardUndo(c,html,where);
   }
@@ -1514,156 +1759,40 @@ globalThis.CrankBoard = Object.seal({
     const at = stepAt(view.state.phase);
     return `<div class="cm-board-menu cm-board-steps" role="group" aria-label="This turn's steps" id="cm-board-steps"><h3>This turn</h3>${ribbon(true, at)}<p class="cm-muted">Done steps are struck through; the current one is in brass.</p></div>`;
   }
-  function toolsMenu() {
-    const over = view.status === "finished", left = !!departed(view.seat);
-    const end = confirmEnd
-      ? `${b("End for everyone · keep the record", "board-end", {confirm: "1"}, true)}${b("Keep playing", "board-end-cancel")}`
-      : b("End game", "board-end", {}, false, {disabled: over});
-    const [lo, hi] = C.cardScaleRange();
-    /* Hold remains a separate cast preference; explicit Yield belongs to the room (ROB-28). */
-    const yours = isYou(view.state.turnPlayerId);
-    const priority = `<div class="cm-actions">${skipControl()}</div>
-      <label class="cm-board-hold"><input type="checkbox" data-board-hold${stored(HOLD_KEY) === "on" ? " checked" : ""}><span>Hold priority after I cast</span></label>
-      <label class="cm-board-hold"><input type="checkbox" data-board-skip-empty${skipEmpty() ? " checked" : ""}><span>Skip my priority if no response possible</span></label>
-      <p class="cm-muted cm-board-yield-help">${yours ? "Skip to end passes your priority for you through the rest of your turn. It stops when anything is on the stack or you are asked anything else." : e(yieldHelp())}</p>`;
-    /* FOUR SECTIONS DOWN THE LEFT (Rob, 2026-10-26: "General, Video, Audio, Gameplay"), so the window fits without
-       scrolling and each section uses its whole width. Every control is the one it was; only where it sits changed. */
-    const tabs = [
-      {id: "general", icon: "⚙", label: "General", html: `
-        <div class="cm-actions cm-board-menu-row">${b("Set Side Drawer Modules", "board-modules-settings")}</div>
-        ${matPicker()}
-        <div class="cm-actions cm-board-menu-row">${gb(COACH, "Recommended actions", "board-coach", {}, {cls: ""})}${b("Table vitals", "board-vitals", {})}${b("AI Coach settings…", "ai-settings", {})}</div>
-        <div class="cm-actions cm-board-menu-row">${b("Try the callouts", "board-callout-demo", {}, false, {cls: "compact"})}<span class="cm-muted">Overlay ${overlay()}% · set in Settings › Play</span></div>`},
-      {id: "video", icon: "🖥", label: "Video", html: `
-        <div class="cm-board-size">${C.cardScaleSlider()}<p class="cm-muted">${lo}% – ${hi}% · the table's size: it sets Board cards and Hand cards too · remembered on this device · ⌘/Ctrl + / − also work</p></div>
-        ${resolutionSlider()}`},
-      {id: "audio", icon: "🔊", label: "Audio", html: soundMenu() || `<p class="cm-muted">Sound is not available in this browser.</p>`},
-      {id: "gameplay", icon: "⚔", label: "Gameplay", html: `
-        ${priority}
-        <p class="cm-muted">End game stops it for everyone and keeps its record. Concede leaves it to the others.</p>
-        <div class="cm-actions">${end}${b("Concede", "board-concede", {}, false, {disabled: over || left})}</div>`},
-    ];
-    return `<div class="cm-play-settings-body" role="group" aria-label="Settings" id="cm-board-tools">${C.tabbed({id: "play-settings", label: "Settings sections", tabs})}</div>`;
-  }
-
-  /* Graphics resolution (crankmagic-stage.js, which handles the slider wherever it is): previewed as it moves, Cancel
-     puts it back with the rest. */
-  function resolutionSlider() {
-    const S = globalThis.CrankStage;
-    if (!S?.resolution) return "";
-    const v = S.resolution(), R = S.RESOLUTION;
-    return `<div class="cm-board-size"><label class="cm-settings-slider">Graphics resolution <input type="range" min="${R.min}" max="${R.max}" step="10" value="${v}" data-stage-resolution aria-label="Graphics resolution" aria-valuetext="${v}%"><output>${v}%</output></label><p class="cm-muted">${R.min}% – ${R.max}% of the screen's pixels · this device</p></div>${landMotionSwitch()}`;
-  }
-  /* The landscape's motion (ROB-682; crankmagic-stage.js handles the switch wherever it is drawn): shown where this
-     device draws the landscape with its graphics card. Where it lays the still under the boards nothing moves, and a
-     line says so in the switch's place. Cancel puts it back with the rest (settingsKeys). */
-  function landMotionSwitch() {
-    const S = globalThis.CrankStage;
-    if (!S?.landMotion || !S.landDraw()) return "";
-    if (S.landDraw() !== "engine") return `<div class="cm-board-size"><p class="cm-muted">The Meadow is a still picture on this device: no graphics card is in use.</p></div>`;
-    const on = S.landMotion();
-    return `<div class="cm-board-size"><button type="button" class="v-button cm-chip-toggle" data-stage-land-motion role="switch" aria-checked="${on}">Landscape motion: ${on ? "On" : "Off"}</button><p class="cm-muted">The Meadow's water, wind and cloud shadows. Off, the land stands still and the graphics card rests between moves · this device</p></div>`;
-  }
-  /* SETTINGS IS A WINDOW (Rob, 2026-10-25: "when I press "Settings" in the dropdown, the settings screen should be a
-     pop-up window with close in the top right, and save and cancel in the bottom right. The window should be reactive to
-     the browser size."). Opened inside the Profile menu it ran past the bottom of the screen, and nothing scrolled it.
-     Now it is the app's dialog, sized to the window: its middle scrolls, its foot stays in view. Each control still
-     previews as it moves; Save keeps what is set, and Cancel, ✕, Escape, a press outside or any button that leaves it
-     (Concede, Recommended actions, …) put back what was set when it opened. */
-  const SETTINGS_LEAVE = new Set(["board-skip", "board-coach", "board-callout-demo", "board-concede", "board-vitals", "ai-settings", "board-modules-settings"]);
-  let settingsExit=null;
-  const settingsKeys = () => ["cm-mat", HOLD_KEY, SKIP_KEY, SCALE_KEY.board, SCALE_KEY.hand, "cm-card-scale:board", "cm-stage-resolution", "cm-stage-land-motion"];
-  /* PLAY MAT, in Settings (Rob, 2026-10-28): the mat your seat plays on, changed here as well as in the lobby. */
-  function matPicker() {
-    const mats = C.tableTools?.MATS;
-    if (!mats || !view || view.seat === null || view.seat === undefined || !table?.seats?.[view.seat]) return "";
-    const now = matOf(view.seat);
-    return `<div class="cm-board-menu-row cm-board-matpick"><label class="cm-settings-slider">Play mat <select data-board-mat aria-label="Play mat">${mats.map(([k, name]) => `<option value="${e(k)}"${k === now ? " selected" : ""}>${e(name)}</option>`).join("")}</select></label><span class="cm-muted">Everyone at the table sees it. Save keeps it, for this table and your next ones.</span></div>`;
-  }
-  function settingsNow() {
-    const a = sound();
-    return {kept: Object.fromEntries(settingsKeys().map((k) => [k, stored(k)])), sound: a ? a.volumes() : null};
-  }
-  function restoreSettings(before) {
-    const skipWas = skipEmpty();
-    handLive = null; clearTimeout(handKeep);
-    for (const [k, v] of Object.entries(before.kept)) try {if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);} catch {/* applied, not remembered */}
-    if (skipEmpty() !== skipWas) prefer();
-    C.setCardScale(C.cardScale(), {save: false});
-    globalThis.CrankStage?.previewResolution?.(null);
-    globalThis.CrankStage?.landMotionKept?.();
-    if (matPreview !== null) {matPreview = null; draw();}
-    document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {live: false}}));
-    const a = sound(), v = before.sound;
-    if (a && v) {
-      a.setBusVolume("sfx", v.sfx); a.setBusVolume("bgm", v.bgm);
-      if (a.volumes().muted !== v.muted) actions["board-mute"]();
-    }
-  }
-  /* The window's own words that follow a press inside it (End game's second tap, Mute), drawn again where they are. */
-  function refreshSettings() {
-    const body = tools && document.getElementById("cm-board-tools");
-    if (!body || !view) return;
-    const panels = () => document.querySelector("#cm-board-tools .cm-tabbed-panels");
-    const top = panels()?.scrollTop || 0, key = C.focusKey(document.activeElement);
-    body.outerHTML = toolsMenu();
-    const next = document.getElementById("cm-board-tools");
-    if (panels()) panels().scrollTop = top;
-    (C.focusFind(key) || next.querySelector("[data-action=board-end]"))?.focus({preventScroll: true});
-  }
-  function openSettings() {
-    profileOpen = false; cameraOpen=false;tableMenuOpen=false;menuOpen = false; historyOpen = false; stepsOpen = false; alsoOpen = false; confirmEnd = false;
-    draw();
-    const before = settingsNow();
-    let saved = false;
-    const d = C.modal("Settings", `<div class="cm-play-settings">${toolsMenu()}<div class="cm-form-footer cm-play-settings-foot cm-tabbed-foot">${b("Cancel", "close")}${b("Save", "board-settings-save", {}, true)}</div></div>`);
-    d.classList.add("cm-play-settings-dialog", "cm-tabbed-dialog");
-    tools = true;
-    const session=settingsExit={closed:false,afterClose:null};
-    const leave = (event) => {
-      const el = event.target.closest?.("#cm-board-tools [data-action]");
-      if (el && (SETTINGS_LEAVE.has(el.dataset.action) || (el.dataset.action === "board-end" && el.dataset.confirm === "1"))) d.close();
-    };
-    d.addEventListener("click", leave);
-    d.addEventListener("close", () => {
-      d.removeEventListener("click", leave);
-      tools = false; confirmEnd = false;
-      if (!saved) restoreSettings(before);
-      session.closed=true;
-      if (d.open) {session.afterClose=null;if(settingsExit===session)settingsExit=null;return;}   /* another window took its place */
-      d.querySelector(".cm-play-settings")?.remove();
-      const a = document.activeElement;
-      if (!a || a === document.body || d.contains(a)) document.querySelector("#cm-board [data-action=board-table-menu]")?.focus({preventScroll: true});
-      const after=session.afterClose;session.afterClose=null;if(settingsExit===session)settingsExit=null;after?.();
-    }, {once: true});
-    actions["board-settings-save"] = async () => {
-      saved = true;
-      const mat = matPreview;
-      if (mat !== null && table?.tableId) {
-        try {
-          const T = C.tableTools;
-          await T.api("POST", `${T.tableUrl(table.tableId)}/mat`, {mat});
-          T.rememberMat(mat);
-          if (table.seats?.[view.seat]) table.seats[view.seat].mat = mat;
-        } catch (error) {C.notice(`Your mat did not change: ${error.message}`, true, {undo: false});}
-        matPreview = null; draw();
-      }
-      d.close();
-    };
-  }
-
-  /* The sound (B8; the pack's three ui rows): the effects and the music, each a slider, and a mute. */
-  function soundMenu() {
-    const a = sound();
-    if (!a) return "";
-    const v = a.volumes(), row = (bus, label) => `<label class="cm-board-sound"><span>${label}</span><input type="range" min="0" max="100" step="1" value="${Math.round(v[bus] * 100)}" data-board-sound="${bus}" aria-label="${label} volume" aria-valuetext="${Math.round(v[bus] * 100)}%"><output>${Math.round(v[bus] * 100)}%</output></label>`;
-    return `<div class="cm-board-sounds" role="group" aria-label="Sound"><h3>Sound</h3>${row("sfx", "Effects")}${row("bgm", "Music")}${b(v.muted ? "Sound off · turn on" : "Mute", "board-mute", {}, false, {cls: `compact${v.muted ? " is-on" : ""}`})}${a.isArmed() ? "" : `<p class="cm-muted">Sound starts at your first click on the board.</p>`}</div>`;
-  }
+  /* THE TABLE'S SIDE OF SETTINGS (ROB-724). Every Play setting is one row in crankmagic-settings-play.js, and the app and the
+     table draw the same rows in the same window. What a row cannot know by itself -- the mat on your seat, the land behind
+     the boards, what the room is told, the sound now playing -- it asks here. The four-tab Play settings window is gone. */
+  const redraw = () => {if (view && attached) draw();};
+  const seatOf = () => (view && attached && view.spectator !== true ? table?.seats?.[view.seat] || null : null);
+  C.playTable = {
+    live: () => !!(view && attached),
+    redraw,
+    told() {prefer(); redraw();},
+    /* Your seat's mat: seen at once, kept for this table and your next ones by Save. Null where you have no seat. */
+    mat: () => {const seat = seatOf(); return seat ? seat.mat || "felt" : null;},
+    showMat(mat) {matPreview = mat; redraw();},
+    async keepMat(mat) {
+      const T = C.tableTools, seat = seatOf(), was = seat?.mat;
+      if (!seat || !table?.tableId) {T.rememberMat(mat); return;}
+      seat.mat = mat; matPreview = null; redraw();
+      try {await T.api("POST", `${T.tableUrl(table.tableId)}/mat`, {mat}); T.rememberMat(mat);}
+      catch (error) {seat.mat = was; redraw(); C.notice(`Your mat did not change: ${error.message}`, true, {undo: false});}
+    },
+    background: () => globalThis.CrankStage?.backgroundOf(appearance.background).id,
+    showBackground(id) {backgroundPreview = id; redraw();},
+    keepBackground(id) {appearance.background = id; backgroundPreview = null; keep("cm-stage-background", id); redraw();},
+    sound: () => sound(),
+    keepMuted(on) {const a = sound(); if (!a) return; a.setMuted(on); if (!on && view && attached) {const bed = CrankAudio.bedFor(view, view.seat); if (bed) a.startBgm(bed);}},
+    modules: PANE_MODULES,
+    layout: () => paneLayout(),
+    /* A drawer layout just saved: the arrows that order the modules are out, and what is asked of you stays in reach. */
+    layoutKept() {paneEditing = true; if (view?.decision) openModuleDrawer("actions"); if (coach.open) openModuleDrawer("coach"); redraw();},
+  };
   /* ---- THE PLAYMAT, one component at three sizes ----
      focus  the Focus view's board: zone frames, labels, the History band, the step ribbon on your own board
      full   Full screen's big board, and `opp` its opponents: full bleed, no frames, zones implied by placement
      phone  the phone's one board */
-  /* Your mat while Settings has one chosen and not yet saved: seen at once, put back by Cancel, sent to the table by Save. */
+  /* Your mat, and the land behind the boards, while Settings has one chosen and not yet saved: seen at once, put back by Cancel. */
   let matPreview = null;
   const matOf = (i) => (matPreview !== null && view && isYou(i)) ? matPreview : ((table && table.seats && table.seats[i]) || {}).mat || "felt";
   const seatLabel = (p) => (isYou(p.playerId) ? `You · ${p.name}` : p.name);
@@ -1995,6 +2124,28 @@ globalThis.CrankBoard = Object.seal({
      Yield this turn -- stand at the top of the table, where the callouts are, rather than in the strip. They rise in as a
      question comes to you (`barSeen`: once a question, not at every redraw); while it is not yours, the pass is off. */
   let barSeen = null;
+  /* WHY YOU ARE ASKED, IN WORDS (Linear ROB-733; Rob: always say what is targeted): another player's spell or ability and what
+     it is aimed at (*Deputy of Detention* ⤳ *Mind Stone*), or who attacks you (*Llanowar Elves* ⚔ *You*). Each name a press from
+     its card. `list`: the pairs; `text`: the same for a listener. */
+  function whyAsked() {
+    const d = view.decision;
+    if (!d || d.kind !== "priority" || view.status === "finished" || view.spectator === true) return null;
+    const stack = view.state.stack, top = stack[stack.length - 1];
+    if (top) {
+      if (isYou(top.playerId) || !top.aimed?.length) return null;
+      const name = top.name || "A face-down spell";
+      return {html: `${aimChip({kind: "object", id: top.cardId, name, zone: "stack"}, true)}${aimsHtml(top.aimed, true)}`,
+        text: `${name} targets ${top.aimed.map((a) => (a.gone ? "something that has left" : a.kind === "player" && isYou(a.id) ? "you" : a.kind === "player" ? nameOf(a.id) : a.name || "a face-down card")).join(", ")}`};
+    }
+    if (view.state.phase !== "COMBAT_DECLARE_ATTACKERS") return null;
+    const mine = combatAttacks().filter((a) => a.defender === view.seat && combatCard(a.attacker));
+    if (!mine.length) return null;
+    const shownAs = (id) => (combatCard(id).faceDown ? null : combatCard(id).name);
+    const on = (a) => {const id = a.planeswalker ?? a.battle, card = id === undefined ? null : combatCard(id); return card ? {kind: "object", id, name: shownAs(id), zone: "battlefield"} : {kind: "player", id: view.seat};};
+    const shown = mine.slice(0, 3), more = mine.length - shown.length;
+    return {html: shown.map((a) => `<span class="cm-aims">${aimChip({kind: "object", id: a.attacker, name: shownAs(a.attacker), zone: "battlefield"}, true)}<i aria-hidden="true">⚔</i><span class="cm-sr-only"> attacking </span>${aimChip(on(a), true)}</span>`).join("") + (more ? `<span class="cm-aims">+${more}<span class="cm-sr-only"> more attacking</span></span>` : ""),
+      text: `${shown.map((a) => `${combatName(combatCard(a.attacker))} attacks ${on(a).kind === "player" ? "you" : combatName(combatCard(on(a).id))}`).join(", ")}${more ? `, and ${more} more` : ""}`};
+  }
   function actionBar() {
     if(decisionPopup())return "";
     if (view.spectator === true) return "";
@@ -2003,7 +2154,8 @@ globalThis.CrankBoard = Object.seal({
     const live = !!view.decision && view.status !== "finished", key = live ? `${view.matchId}:${view.decision.id}` : null;
     const fresh = key !== null && key !== barSeen;
     barSeen = key;
-    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}" role="group" aria-label="Your actions">${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}</div>`;
+    const why = whyAsked(), buttons = `${stepBackButton("")}${passButton("")}${resolveAllButton("")}${skipControl(false, "")}`;
+    return `<div class="cm-stage-actions${live ? " is-live" : ""}${fresh && !reduced() ? " is-rising" : ""}${why ? " has-why" : ""}" role="group" aria-label="Your actions">${why ? `<p class="cm-stage-why">${why.html}</p><div class="cm-stage-acts">${buttons}</div>` : buttons}</div>`;
   }
   /* Focus has no caption over the table: the turn and the priority stay in its ribbon. Only 3D moves them (Rob, 2026-10-27). */
   function boardHeader() {
@@ -2022,13 +2174,13 @@ globalThis.CrankBoard = Object.seal({
       <button type="button" class="cm-stage-handle cm-stage-left cm-drawer-tab${pending ? ' has-decision' : ''}" data-action="board-stage-rail"${decisionPopup() ? ' style="visibility:hidden" disabled' : ''} aria-expanded="${stageRail}" aria-controls="cm-actions-drawer" aria-label="${stageRail ? 'Collapse' : 'Expand'} Actions${pending ? ', a decision is waiting' : ''}"><span class="cm-tab-label">Actions</span>${pending ? '<i class="cm-tab-count" aria-hidden="true">1</i>' : ''}</button>
       <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}" id="cm-stack-drawer" aria-label="The table" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
       ${stageSide && !phone() ? `<span class="cm-board-panelgrip">${grip('panelw', 'The drawer width: drag, or use the arrow keys', panelWidth(), PANELW, 'vertical')}</span>` : ''}
-      <header><b>Stack & history</b>${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close table panel')}</header>${stageModules('right')}</aside>
+      <header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close table panel')}</header>${stageModules('right')}</aside>
       <button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${stageSide}" aria-controls="cm-stack-drawer" aria-label="${stageSide ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${chatUnread && !stageSide ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${chatUnread && !stageSide ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>${!phone()&&historyOpen?historyMenu():''}`;
   }
-  /* PLAY SETTINGS AND THE BACKGROUND live here (the table design went with the rooms, ROB-705) (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
-     drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
+  /* TABLE ▾ IS WHAT YOU DO AT THIS TABLE, never a setting (ROB-724, D5). The Background and the drawer modules, which moved here
+     from Camera (ROB-220; Luke's playtest: he could not find them), are in Settings ⚙, beside it in the header. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${hud() ? maxItem() : ''}${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${CrankStage.backgroundOf(appearance.background).id===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${hud() ? maxItem() : ''}${b('History','board-history')}${view.spectator !== true ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end', {}, false, {disabled: view.status === 'finished'})) : ''}${b('Table rules', 'board-table-rules')}${b('Table vitals', 'board-vitals')}${gb(COACH, "Recommended actions", "board-coach", {}, {cls: ""})}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede', {}, false, {disabled: view.status === 'finished' || view.spectator === true || !!departed(view.seat)})}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}
         ${stageEnabled() ? `<label>Tilt <input type="range" min="0" max="${TILT_MAX}" value="${Math.round(camera.tilt)}" data-stage-camera="tilt" aria-label="Table tilt"><output>${Math.round(camera.tilt)}°</output></label>` : ""}
@@ -2074,16 +2226,7 @@ globalThis.CrankBoard = Object.seal({
   }
   function stageProfile(me) {
     const initials=(me.name || 'Player').trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
-    return `<div class="cm-stage-profile">${ib("✉", "send-feedback", "Send feedback", {}, {cls: "compact cm-feedback-glyph"})}<button type="button" class="cm-profile-avatar" data-action="board-profile" aria-label="Account menu" aria-haspopup="true" aria-controls="cm-user-menu" aria-expanded="${C.accountMenuOpen?.() || false}" title="${e(me.name)} · Account menu"><span aria-hidden="true">${e(initials)}</span></button></div>`;
-  }
-  function moduleSettings() {
-    tools = false; profileOpen = false; draw();
-    const layout = paneLayout();
-    C.modal("Set Side Drawer Modules", `<div id="cm-drawer-settings"><p>Choose where each module appears. After saving, use the arrow buttons in the drawers to change the order.</p><table class="cm-drawer-settings"><thead><tr><th scope="col">Module</th><th scope="col">Left</th><th scope="col">Right</th><th scope="col">None</th></tr></thead><tbody>${PANE_MODULES.map(([id,title]) => {
-      const current = layout.left.includes(id) ? "left" : layout.right.includes(id) ? "right" : "none";
-      if(id==='actions')return `<tr><th scope="row">${title}</th><td colspan="3">Always in the left drawer; your decision stays available.</td></tr>`;
-      return `<tr><th scope="row">${title}</th>${["left","right","none"].map(side => `<td><input type="radio" name="module-${id}" value="${side}" aria-label="${title}: ${side[0].toUpperCase()+side.slice(1)}"${side===current?" checked":""}></td>`).join("")}</tr>`;
-    }).join("")}</tbody></table><p class="cm-muted">Saved with your player profile through cloud library sync. Actions stays on the left and can be collapsed. Hiding an optional module keeps its game data.</p><div class="cm-form-footer">${b("Cancel", "close")}${b("Save drawer modules", "board-modules-save", {}, true)}</div></div>`);
+    return `<div class="cm-stage-profile">${phone() ? "" : ib("⚙", "board-settings", "Settings", {}, {cls: "compact cm-settings-glyph"}).replace("<button ", '<button aria-haspopup="dialog" ')}${ib("✉", "send-feedback", "Send feedback", {}, {cls: "compact cm-feedback-glyph"})}<button type="button" class="cm-profile-avatar" data-action="board-profile" aria-label="Account menu" aria-haspopup="true" aria-controls="cm-user-menu" aria-expanded="${C.accountMenuOpen?.() || false}" title="${e(me.name)} · Account menu"><span aria-hidden="true">${e(initials)}</span></button></div>`;
   }
   /* THE MANA POOL (Rob, 2026-10-26: "a total sum of available mana ... all summed by the 5 colors + colorless with the
      number directly under the mana symbol, and 2 mana symbols per row, so 3 rows + 1 row above them of the 2 summary
@@ -2282,7 +2425,7 @@ globalThis.CrankBoard = Object.seal({
     const tabL = tabBox("left"), capClear = capBox?.width ? {x: Math.round(capBox.right - at0.left + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
     const landClear = capClear || tabL ? {x: Math.max(capClear?.x || 0, tabL?.x || 0), y: Math.max(capClear?.y || 0, tabL?.y || 0)} : null, landClearRight = tabBox("right");
     const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
-      background: table?.appearance?.background || appearance.background,
+      background: keptBackground(),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
       combat: view.state.phase?.startsWith("COMBAT_") ?? false, instant: view.state.stack.some((s) => /Instant/i.test(typeLineOf(s))),
@@ -2305,7 +2448,7 @@ globalThis.CrankBoard = Object.seal({
       if (flatTop.key !== topKey) {
         const probe = document.createElement("div"), both = document.createElement("span"), word = document.createElement("button"), line = document.createElement("small");
         probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden"; both.className = "cm-board-yield-control";
-        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = "Yield this turn"; line.textContent = "Pass all priority; still choose";
+        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = yieldWord(); line.textContent = yieldsRound() ? YIELD_STOPS : "Pass all priority; still choose";
         both.append(word, line); probe.append(both); region.append(probe);
         const down = probe.offsetTop, tall = probe.offsetHeight;
         probe.remove();
@@ -2484,8 +2627,16 @@ globalThis.CrankBoard = Object.seal({
     }
     return -1;
   };
+  /* A run of reveals is one line with its count; the cards are one press away (ROB-736, B14: twenty-five lines for Goblin
+     Recruiter). Which lines are open is kept here, so a redraw leaves them as they were. */
+  const revealOpen = new Set();
   function lineHtml(l) {
-    const text = String(l.text ?? "");
+    const all = String(l.text ?? ""), head = l.revealed > 1 ? / cards: /.exec(all) : null;
+    if (!head) return namesHtml(l, all);
+    const open = revealOpen.has(l.seq), cut = head.index + head[0].length - 2;
+    return `${e(all.slice(0, cut))} <button type="button" class="cm-history-more-cards" data-action="board-history-cards" data-seq="${l.seq}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the ${l.revealed} cards"><span aria-hidden="true">${open ? "▾" : "▸"}</span></button>${open ? ` ${namesHtml(l, all.slice(cut + 2))}` : ""}`;
+  }
+  function namesHtml(l, text) {
     let out = "", at = 0;
     for (const c of Array.isArray(l.cards) ? l.cards : []) {
       if (!c || !c.name) continue;
@@ -2651,10 +2802,14 @@ globalThis.CrankBoard = Object.seal({
      damage is shared out by number. The rules on each (how many, which may not repeat) are the room's; the board
      only keeps Confirm off until they can be met, and the room says no if they are not. */
   const VERB = {"play-land": "Play", cast: "Cast", "activate-mana": "Tap for mana:"};
-  const verbFor = (o) => `${VERB[o.act] || ""} ${o.label}`.trim();
+  /* An ability is its card's name and what it does (the room's `ability`; ROB-734). */
+  const verbFor = (o) => (o.act === "activate" && o.ability && !String(o.detail || "").includes(o.ability) ? `${o.label}: ${o.ability}` : `${VERB[o.act] || ""} ${o.label}`.trim());
   /* The room's `detail` says which way an offer is -- what it is aimed at, what pays its cost, which mana -- where one
      card can be used more than one way (game/room/room.mjs offerDetails). */
-  const sayFor = (o) => (o.detail ? `${verbFor(o)} ${o.detail}` : verbFor(o));
+  /* A take-back's words are what it gives back, set apart from the name (ROB-736, B15: "Undo Mountain the play and its mana back"). */
+  const sayFor = (o) => (o.detail ? `${verbFor(o)}${["undo-play", "undo-land", "undo-mana"].includes(o.act) ? " ·" : ""} ${o.detail}` : verbFor(o));
+  /* A sentence's one end mark: words that already end with one ("pay 2 life?", a label ending "shuffle.") get no second (ROB-736, B15). */
+  const sentence = (text) => (/[.?!\u2026]$/.test(String(text)) ? String(text) : `${text}.`);
   /* As HTML, an offer that helps an opponent or is aimed against your own marked where it says so (Rob, 2026-10-12: "some
      indicator ... distinguishing it from spells that are negative"; game/room/room.mjs, `leaning`). */
   const sayHtml = (o) => (o.lean ? e(sayFor(o)).replace(e(o.lean), `<span class="cm-lean${o.lean.startsWith("helps") ? " is-helps" : " is-against"}">⚠ ${e(o.lean)}</span>`) : e(sayFor(o)));
@@ -2663,9 +2818,9 @@ globalThis.CrankBoard = Object.seal({
      mana ability whose way is mana alone ({W}, {G}{G}), it is one small button of those symbols, all of a card's in one row;
      its whole sentence ("Tap for mana: Command Tower {W}") its accessible name and tooltip. Any other offer is as it was. */
   const manaOf = (o) => (o.act === "activate-mana" && /^(\{[^}]+\}\s*)+$/.test(String(o.detail || "").trim()) ? o.detail.trim() : null);
-  const manaTap = (o, pressed) => `<button type="button" class="v-button compact cm-mana-tap${picked.includes(o.index) ? " is-picked" : ""}" data-action="board-option" data-index="${o.index}" aria-label="${e(sayFor(o))}" title="${e(sayFor(o))}"${pressed ? ` aria-pressed="${picked.includes(o.index)}"` : ""}${sending ? " disabled" : ""}>${C.mana(manaOf(o))}</button>`;
+  const manaTap = (o, pressed) => `<button type="button" class="v-button compact cm-mana-tap${picked.includes(o.index) ? " is-picked" : ""}" data-action="board-option" data-index="${o.index}" aria-label="${e(`${verbFor(o)}, ${manaWords(manaOf(o))}`)}" title="${e(`${verbFor(o)}, ${manaWords(manaOf(o))}`)}"${pressed ? ` aria-pressed="${picked.includes(o.index)}"` : ""}${sending ? " disabled" : ""}>${C.mana(manaOf(o))}</button>`;
   function withManaRow(opts, one, pressed = false) {
-    const taps = opts.filter(manaOf);
+    const taps = likelyFirst(opts.filter(manaOf), manaOf);
     if (!taps.length) return opts.map(one).join("");
     const row = `<div class="cm-mana-row" role="group" aria-label="${e(`Tap ${taps[0].label} for mana`)}">${taps.map((o) => manaTap(o, pressed)).join("")}</div>`;
     let placed = false;
@@ -2675,6 +2830,15 @@ globalThis.CrankBoard = Object.seal({
      ... Once I've clicked the card, it's assigned"): one press on a tile assigns it, a second takes it off; there is no
      per-attacker Confirm or Don't block, and nothing moves on by itself (several creatures may block one attacker). A tile
      already blocking another attacker says which, and a press moves it here when a creature may block only one. */
+  /* WHAT THIS BLOCK WOULD DO, on each creature that could make it (B10: no "would die" warning on the block panel at all).
+     From the room's own `hints` on the option (game/room/combat-hints.mjs); nothing where it cannot know. */
+  function blockOutlook(o) {
+    const h=o.hints;
+    if(!h || h.unknown)return "";
+    const [glyph,cls,said]=h.kills&&h.dies ? ["⇄","is-trade","Both die"] : h.dies ? ["☠","is-die","Your creature dies"] : h.kills ? ["✓","is-safe","Kills the attacker and survives"] : ["⛨","is-safe","Neither dies"];
+    const over=h.through>0 ? `${h.through} tramples over` : "";
+    return `<span class="cm-block-outlook"><span class="cm-risk ${cls}" data-outlook="${cls.slice(3)}" title="${said} (${OUTLOOK_LIMIT})"><span aria-hidden="true">${glyph}</span><span class="cm-sr-only"> ${said};</span></span>${over?`<span class="cm-risk is-weak" data-outlook="trample" title="${over}"><span aria-hidden="true">⤳${h.through}</span><span class="cm-sr-only"> ${over};</span></span>`:""}</span>`;
+  }
   function blockDraft() {
     const d=view.decision,attacks=ownBlockAttacks(),a=attacks.find(a=>a.attacker===blockAttacker) || attacks[0];
     if(!a)return '<p>No attacks at your seat.</p>';
@@ -2684,7 +2848,7 @@ globalThis.CrankBoard = Object.seal({
     const facts=[c?.power!=null?`${c.power}/${c.toughness}`:'',a.planeswalker!==undefined?`Attacking ${combatName(combatCard(a.planeswalker))}`:'Attacking you',...(c?.keywords || [])].filter(Boolean).join(' · ');
     const elsewhere=o=>picked.map(i=>d.options.find(x=>x.index===i)).find(x=>x && x.cardId===o.cardId && x.attackerId!==a.attacker);
     return `<div class="cm-block-draft" data-wf="W08" data-active-attacker="${a.attacker}"><h2>Block ${e(combatName(c))}</h2><div class="cm-block-attacker"><p>${e(facts)}</p></div>
-      <div class="cm-block-tiles" data-block-key="${e(`${blockEpoch}:attacker:${a.attacker}`)}" role="group" aria-label="${e(`Your creatures that can block ${combatName(c)}`)}">${options.map(o=>{const b=combatCard(o.cardId),other=elsewhere(o);return `<button type="button" class="cm-block-tile" data-action="board-block-pair" data-index="${o.index}" data-block-object="${o.cardId}" data-combat-light="${o.cardId}" data-peek-card="${o.cardId}" aria-pressed="${picked.includes(o.index)}"${other?` aria-description="${e(`Now blocking ${combatName(combatCard(other.attackerId))}`)}"`:''}${sending?' disabled':''}>${combatThumb(o.cardId,'Candidate')}<span>${e(combatName(b))}</span><b>${b?.power!=null?`${e(b.power)}/${e(b.toughness)}`:''}</b>${other?`<small class="cm-block-elsewhere">⛨ ${e(combatName(combatCard(other.attackerId)))}${twinMark(other.attackerId)?' '+e(twinMark(other.attackerId)):''}</small>`:''}</button>`;}).join('') || '<p>No creature of yours can block it.</p>'}</div>
+      <div class="cm-block-tiles" data-block-key="${e(`${blockEpoch}:attacker:${a.attacker}`)}" role="group" aria-label="${e(`Your creatures that can block ${combatName(c)}`)}">${options.map(o=>{const b=combatCard(o.cardId),other=elsewhere(o);return `<button type="button" class="cm-block-tile" data-action="board-block-pair" data-index="${o.index}" data-block-object="${o.cardId}" data-combat-light="${o.cardId}" data-peek-card="${o.cardId}" aria-pressed="${picked.includes(o.index)}"${other?` aria-description="${e(`Now blocking ${combatName(combatCard(other.attackerId))}`)}"`:''}${sending?' disabled':''}>${combatThumb(o.cardId,'Candidate')}<span>${e(combatName(b))}</span><b>${b?.power!=null?`${e(b.power)}/${e(b.toughness)}${assignsMark(b)}`:''}</b>${kwChips(b)}${blockOutlook(o)}${other?`<small class="cm-block-elsewhere">⛨ ${e(combatName(combatCard(other.attackerId)))}${twinMark(other.attackerId)?' '+e(twinMark(other.attackerId)):''}</small>`:''}</button>`;}).join('') || '<p>No creature of yours can block it.</p>'}</div>
       ${restrictions.length?`<p class="cm-block-restrictions">${restrictions.map(e).join(' · ')}</p>`:''}<div class="cm-block-status" role="status">${issues.map(r=>`<p>${e(r)}</p>`).join('')}${globalReasons.length?`<div class="cm-block-global"><strong>Draft check</strong>${globalReasons.map(r=>`<p>${e(r)}</p>`).join('')}</div>`:''}</div>
       ${result && !result.open ? b('Check again','board-block-retry',{},false,{cls:'compact',disabled:sending}) : ''}</div>`;
   }
@@ -2774,7 +2938,7 @@ globalThis.CrankBoard = Object.seal({
     if (affected !== undefined && affected !== cardId) words.affected = affected;
     if (words.target && words.target.id === cardId) words.target = {...words.target, id: undefined};
     let seen = null;
-    if (cardId !== undefined) {const c = findCard(cardId); seen = c ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== "cardId")) : "unseen";}
+    if (cardId !== undefined) {const c = findCard(cardId); seen = c ? stateKey(c) : "unseen";}
     return JSON.stringify([words, seen]);
   };
   function sameStacks(d) {
@@ -2798,8 +2962,12 @@ globalThis.CrankBoard = Object.seal({
   function attackOutlook(o) {
     if (o?.defenderId === undefined || !String(view.decision?.id || "").startsWith("declare-attackers:")) return null;
     let could;
-    if (o.hints) could = (o.hints.couldBlock || []).map((h) => ({c: findCard(h.cardId) || {cardId: h.cardId}, kills: !!h.kills, dies: !!h.dies}));
-    else {
+    if (o.hints) {
+      /* What the room cannot know (an attack trigger that changes its size, two blockers for menace) it marks `unknown`,
+         and the board says nothing rather than something that may be false (B10). */
+      if ((o.hints.couldBlock || []).some((h) => h.unknown)) return null;
+      could = (o.hints.couldBlock || []).map((h) => ({c: findCard(h.cardId) || {cardId: h.cardId}, kills: !!h.kills, dies: !!h.dies}));
+    } else {
       const a = findCard(o.cardId);
       if (!a || a.power == null || a.toughness == null) return null;
       const left = (c) => c.toughness - (c.damage || 0);
@@ -2809,14 +2977,14 @@ globalThis.CrankBoard = Object.seal({
           dies: a.power > 0 && !kw(c, "indestructible") && (kw(a, "deathtouch") || a.power >= left(c))}));
     }
     const killers = could.filter((x) => x.kills);
-    return {mark: !could.length ? "clear" : killers.some((x) => !x.dies) ? "dies" : killers.length ? "trade" : "safe",
+    return {cardId: o.cardId, mark: !could.length ? "clear" : killers.some((x) => !x.dies) ? "dies" : killers.length ? "trade" : "safe",
       die: killers.map((x) => x.c), weak: could.length > 0 && !could.some((x) => x.dies)};
   }
   /* The mark's words for a reader and on hover, with the limit said every time: a hint about the table, not a rule. */
-  const OUTLOOK_WORDS = {clear: ["✓", "is-safe", "Safe: nothing untapped can block it"], safe: ["✓", "is-safe", "Safe: no blocker can kill it"],
+  const OUTLOOK_WORDS = {clear: ["✓", "is-safe", "Safe: nothing untapped can block it"], safe: ["✓", "is-safe", "Safe: no single blocker can kill it"],
     trade: ["⇄", "is-trade", "Could trade with"], dies: ["☠", "is-die", "Could die"]};
-  const OUTLOOK_LIMIT = "as the table stands; a trick or first strike can change it";
-  const outlookWords = (out) => OUTLOOK_WORDS[out.mark][2] + (out.die.length ? `: ${out.die.map((c) => `${combatName(c)}${c.power != null ? ` ${c.power}/${c.toughness}` : ""}`).join(", ")}` : "");
+  const OUTLOOK_LIMIT = "as the table stands; a trick, a trigger or a second blocker can change it";
+  const outlookWords = (out) => (out.of !== undefined ? `${attackName(out.of)}: ` : "") + OUTLOOK_WORDS[out.mark][2] + (out.die.length ? `: ${out.die.map((c) => `${combatName(c)}${c.power != null ? ` ${c.power}/${c.toughness}` : ""}`).join(", ")}` : "");
   /* The same words where a button's own name has to carry them (a name given by aria-label hides what is inside it). */
   const outlookSaid = (out) => (out ? `${outlookWords(out)}${out.weak ? "; kills no blocker alone" : ""}` : "");
   const outlookMark = (out, {weak = true} = {}) => {
@@ -2851,10 +3019,20 @@ globalThis.CrankBoard = Object.seal({
     };
     return `<div class="cm-target-options cm-proliferate-options">${order.map((id) => `<section class="cm-target-controller${isYou(id) ? " is-mine" : ""}" data-owner="${e(String(id))}"><h3><span>${e(controllerName(id))}</span>${isYou(id) ? allMine : allTheirs(id)}</h3>${rows(by.get(id))}</section>`).join("")}</div>`;
   }
+  /* COMBAT DAMAGE, FILLED IN AND YOURS TO CHANGE (ROB-734). How it is divided is always asked -- an attacker may put all 23 on one of
+     two 1/1 blockers (CR 510.1c) -- but it opens on the division most players make: enough to kill each, in the order listed, and
+     what is left on the last, which with trample is the player attacked. Nothing is sent until Confirm. */
+  function lethalFirst(d) {
+    let left = d.total;
+    const out = d.options.map((o) => {const n = Math.min(left, Math.max(0, o.lethal ?? 0), o.max ?? left); left -= n; return n;});
+    for (let i = out.length - 1; i >= 0 && left > 0; i -= 1) {const n = Math.min(left, (d.options[i].max ?? Infinity) - out[i]); out[i] += n; left -= n;}
+    return out;
+  }
   function decision() {
     const d = view.decision;
     if (!d || view.status === "finished" || d.kind === "draw") return "";
     if(flowPaused)return flowDecision(d);
+    {const p=payNow(d);if(p)return payPanel(d,p);}
     if (/^mulligan:/.test(d.id) && d.options.some(o => o.label === 'Keep')) {
       return `<section class="cm-board-decision" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}"><h3>Your opening hand</h3><div class="cm-decide-actions">${d.options.map(o => b(o.label,'board-opening-hand',{index:String(o.index)},o.label==='Keep',{disabled:sending})).join('')}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
     }
@@ -2862,13 +3040,18 @@ globalThis.CrankBoard = Object.seal({
     if(d.mode==='many' && d.min===d.options.length && d.max===d.options.length && !d.exclusiveBy && !picked.length)picked=d.options.map(o=>o.index);
     if(d.mode==='order' && d.options.length===1 && d.min===1 && !picked.length)picked=[d.options[0].index];
     if(String(d.id).startsWith('declare-attackers:'))return attackDecision(d);
-    const opt = (o, extra = "") => `<button type="button" class="v-button compact${picked.includes(o.index) ? " is-picked" : ""}" data-action="board-option" data-index="${o.index}"${peekOf(o)}${sending ? " disabled" : ""}${extra}>${e(targetChoice(d) && o.controllerId !== undefined && !o.decline ? (o.affected !== undefined ? namedFace(findCard(o.affected))?.name || "face-down creature" : o.target?.kind === "player" ? controllerName(o.controllerId) : o.label) : o.label)}<span class="cm-sr-only">${targetChoice(d) ? e(o.label) : ""}</span></button>`;
+    /* One name on rows that are not the same card: what sets each apart, beside it (ROB-734). */
+    const rowsOf = d.mode === "many" || d.mode === "one" ? sameStacks(d).map((s) => s[0]) : [], twins = new Map();
+    for (const o of rowsOf) if (o.cardId !== undefined && findCard(o.cardId)) twins.set(o.label, [...(twins.get(o.label) || []), o.cardId]);
+    const besides = new Map([...twins.values()].filter((ids) => ids.length > 1).flatMap((ids) => [...twinWords(ids)]));
+    const twinSmall = (o) => (besides.get(o.cardId) ? ` <small class="cm-row-state">${e(besides.get(o.cardId))}</small>` : "");
+    const opt = (o, extra = "") => `<button type="button" class="v-button compact${picked.includes(o.index) ? " is-picked" : ""}" data-action="board-option" data-index="${o.index}"${peekOf(o)}${sending ? " disabled" : ""}${extra}>${e(targetChoice(d) && o.controllerId !== undefined && !o.decline ? (o.affected !== undefined ? namedFace(findCard(o.affected))?.name || "face-down creature" : o.target?.kind === "player" ? controllerName(o.controllerId) : o.label) : o.label)}${twinSmall(o)}<span class="cm-sr-only">${targetChoice(d) ? e(o.label) : ""}</span></button>`;
     /* One option as ever; a stack as one button, ×N, and -- where the question takes more than one -- how many of it. */
     const stackOpt = (s) => {
       if (s.length === 1) return opt(s[0], ` aria-pressed="${picked.includes(s[0].index)}"`);
       const ids = s.map((o) => o.index), k = ids.filter((i) => picked.includes(i)).length;
       const many = d.mode === "many" && d.max > 1, room = Math.min(s.length, d.max - (picked.length - k));
-      return `<span class="cm-board-same"><button type="button" class="v-button compact${k ? " is-picked" : ""}" data-action="board-option-same" data-same="${ids.join(",")}" aria-pressed="${k > 0}"${peekOf(s[0])}${sending ? " disabled" : ""}>${e(s[0].label)} <span class="cm-board-same-n">×${s.length}</span></button>${many
+      return `<span class="cm-board-same"><button type="button" class="v-button compact${k ? " is-picked" : ""}" data-action="board-option-same" data-same="${ids.join(",")}" aria-pressed="${k > 0}"${peekOf(s[0])}${sending ? " disabled" : ""}>${e(s[0].label)} <span class="cm-board-same-n">×${s.length}</span>${twinSmall(s[0])}</button>${many
         ? `<input type="number" class="cm-board-same-count" min="0" max="${room}" step="1" value="${k}" data-board-same="${ids.join(",")}" aria-label="How many ${e(s[0].label)}"${sending ? " disabled" : ""}>` : ""}</span>`;
     };
     /* LANDS LAST, FOLDED (Rob, 2026-10-25: "When being given action options that target cards, if the rules allow lands
@@ -2915,8 +3098,11 @@ globalThis.CrankBoard = Object.seal({
       /* A card that can be used more than one way -- a spell's targets, a cost's sacrifice, a land's colors -- asks which
          in Actions rather than doing the first (Rob, 2026-10-01). */
       const ways = (o) => new Set(d.options.filter((x) => x.act === o.act && x.label === o.label && x.detail).map((x) => x.detail)).size;
+      /* One button for all a card can do: its ability where it has one, how many where it has more. */
+      const groupVerb = (q, o) => {const kinds = new Set(q.options.filter((x) => x.act === o.act && x.label === o.label).map((x) => x.ability || "")).size;
+        return o.act === "activate" && kinds > 1 ? `${o.label}: ${kinds} abilities` : verbFor(o);};
       const each = ({o, n}) => actionCard === null && !["undo-mana","undo-land","undo-play"].includes(o.act)
-        ? `<button type="button" class="v-button compact" data-action="board-choose" data-card="${o.cardId}" data-group="${e(o.label)}" data-act="${e(o.act)}"${sending ? " disabled" : ""}>${e(verbFor(o))}</button>`
+        ? `<button type="button" class="v-button compact" data-action="board-choose" data-card="${o.cardId}" data-group="${e(o.label)}" data-act="${e(o.act)}"${sending ? " disabled" : ""}>${askHtml(groupVerb(d, o))}</button>`
         : `<button type="button" class="v-button compact" data-action="board-option" data-index="${o.index}" aria-pressed="${picked.includes(o.index)}"${sending ? " disabled" : ""}>${sayHtml(o)}${n > 1 ? ` <span class="cm-muted">×${n}</span>` : ""}</button>`;
       /* One card's offers: its mana abilities one row of symbols. */
       const rows = [...seen.values()], count = new Map(rows.map((r) => [r.o, r.n]));
@@ -2950,8 +3136,13 @@ globalThis.CrankBoard = Object.seal({
          selections. They just simply need to have a number indicator placed onto the selected row"): with many triggers the
          order written out again under them pushed Confirm and Cancel out of the pop-up. A chosen row carries its number
          (`data-order`); pressing it again takes it back out, and the rows after it move up one. */
-      foot = `${b("Reset", "board-reset", {}, false, {disabled: !picked.length})}${b("Confirm", "board-confirm", {}, true, {disabled: picked.length < d.min || picked.length > d.max || sending})}`;
+      /* KEEP THIS ORDER (ROB-734): one press for a player with no preference -- the rows numbered so far, then the rest as listed.
+         Only for triggers, where a line says once which way the numbers run: the first onto the stack resolves last (CR 603.3b, 405.5). */
+      const ordering = /^order-triggers:/.test(String(d.id)) && d.min === d.options.length;
+      if (ordering) body = `<p class="cm-muted cm-order-note">Number 1 goes on the stack first and resolves last.</p>${body}`;
+      foot = `${ordering ? b("Keep this order", "board-keep-order", {choice: d.id}, false, {disabled: sending}) : ""}${b("Reset", "board-reset", {}, false, {disabled: !picked.length})}${b("Confirm", "board-confirm", {}, true, {disabled: picked.length < d.min || picked.length > d.max || sending})}`;
     } else if (d.mode === "damage" || d.mode === "amount") {
+      if (d.mode === "damage" && !amounts.length) amounts = lethalFirst(d);
       const total = amounts.reduce((n, v) => n + (Number(v) || 0), 0);
       body = d.options.map((o, i) => `<label class="cm-board-amount">${e(o.label)}${o.lethal ? ` <span class="cm-muted">lethal ${o.lethal}</span>` : ""}<input type="number" min="0" max="${o.max ?? d.total}" step="1" value="${amounts[i] ?? 0}" data-board-amount="${i}"></label>`).join("");
       foot = `<span class="cm-muted">${total} of ${d.total}</span>${b("Confirm", "board-confirm", {}, true, {disabled: total !== d.total || sending})}`;
@@ -2963,9 +3154,9 @@ globalThis.CrankBoard = Object.seal({
     }
     /* A question in the card's own words ("When this creature enters, you may search ...") is a sentence to read, not a
        heading: it is set as one (Rob, 2026-10-01: a choice is a pop-up where the player selects). */
-    const sentence = String(d.title || "").length > 48;
+    const sentence = askOf(d).length > 48;
     const forRun = forRunNote(d) + rewindNote(d);
-    return `<section class="cm-board-decision${blocking() ? " is-blocking" : ""}${d.mode === "order" ? " is-order" : ""}" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(d.title)}">${decisionPick(d,d.options.find(o=>o.index===picked[0]))}${reviewReady(d) && targeting && choiceTargets(d.options.find(o=>o.index===picked[0])).length ? targetHeading(d,d.options.find(o=>o.index===picked[0])) : blocking() ? "" : `<h2>${e(d.title)}</h2>`}${forRun}${targeting && d.mode !== "many" ? `<ol class="cm-steps"><li class="${reviewReady(d) ? '' : 'is-now'}">Pick</li><li class="${reviewReady(d) ? 'is-now' : ''}">Review</li></ol>` : ""}${reviewReady(d) && targeting ? "" : deskCard()}
+    return `<section class="cm-board-decision${blocking() ? " is-blocking" : ""}${d.mode === "order" ? " is-order" : ""}" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" aria-label="${e(askOf(d))}">${decisionPick(d,d.options.find(o=>o.index===picked[0]))}${reviewReady(d) && targeting && choiceTargets(d.options.find(o=>o.index===picked[0])).length ? targetHeading(d,d.options.find(o=>o.index===picked[0])) : blocking() ? "" : `<h2>${askHtml(askOf(d))}</h2>`}${forRun}${targeting && d.mode !== "many" ? `<ol class="cm-steps"><li class="${reviewReady(d) ? '' : 'is-now'}">Pick</li><li class="${reviewReady(d) ? 'is-now' : ''}">Review</li></ol>` : ""}${reviewReady(d) && targeting ? "" : deskCard()}
       <div class="cm-board-options">${body}</div>${foot ? `<div class="cm-board-decision-foot">${foot}</div>` : ""}</section>`;
   }
   /* What the room asks, and what is on the stack, floated over the surface under the strip. Priority is not
@@ -2982,7 +3173,7 @@ globalThis.CrankBoard = Object.seal({
       const said = shown.length ? shown.map(e).join(" · ") : "Nothing happened";
       return `<li><strong>${e(t.head)}</strong><span>${said}${more > 0 ? ` · and ${more} more in the History` : ""}</span></li>`;
     }).join("");
-    const now = isYou(view.state.turnPlayerId) ? `Turn ${w.now} is yours.` : `Turn ${w.now} · ${e(nameOf(view.state.turnPlayerId))}`;
+    const now = isYou(view.state.turnPlayerId) ? `Turn ${w.now} is yours${view.yourTurn ? `, your ${ordinal(view.yourTurn)}` : ""}.` : `Turn ${w.now} · ${e(nameOf(view.state.turnPlayerId))}`;
     return `<section class="cm-board-decision cm-board-went" aria-label="${e(span)}"><h3>${e(span)}</h3>
       <ol class="cm-board-went-list">${rows}</ol><div class="cm-board-decision-foot"><span class="cm-muted">${now}</span>${b("OK", "board-went-close", {}, false, {cls: "compact"})}</div></section>`;
   }
@@ -3342,6 +3533,7 @@ globalThis.CrankBoard = Object.seal({
       <span class="cm-board-tools">${icon(CLOCK, "board-history", "History")}${historyOpen ? historyMenu() : ""}</span>
       ${icon(COACH, "board-coach", "CrankMagic Coach")}
       <span class="cm-board-tools">${stageProfile(me)}</span></nav>`;
+    const why = whyAsked();
     const pill = mine
       ? `<div class="cm-phone-pill"><b>T${s.turn}</b><span class="cm-board-step">${e(step)}</span>${next ? `<span class="cm-board-next">Next: ${e(next)}</span>` : ""}
           ${stepBackButton()}${passButton()}${!isYou(view.state.turnPlayerId) ? skipControl(true) : ""}</div>`
@@ -3351,7 +3543,7 @@ globalThis.CrankBoard = Object.seal({
       ${seats.map((x) => `<button type="button" class="cm-phone-seat${x.playerId === p.playerId ? " is-focus" : ""}" data-action="board-focus" data-seat="${x.playerId}" aria-pressed="${x.playerId === p.playerId}" style="--seat:${seatColor(x.playerId)}">
         ${seatHeader(x,{interactive:false})}</button>`).join("")}
       <div class="cm-phone-rotate">${b("‹", "board-rotate", {by: "-1"}, false, {cls: "compact"})}${b("›", "board-rotate", {by: "1"}, false, {cls: "compact"})}</div></aside>`;
-    return `${rail}${cameraMenu()}${strip}<div class="cm-phone-center">${pill}${blocking()?"":combatStrip()}<div class="cm-phone-battlefield" tabindex="0" aria-label="Battlefield, scroll to explore">${mat(p, {size: "phone", head: "none"})}</div><div class="cm-phone-ask">${ask()}</div></div>${boardDrawers()}`;
+    return `${rail}${cameraMenu()}${strip}<div class="cm-phone-center">${pill}${why ? `<p class="cm-stage-why">${why.html}</p>` : ""}${blocking()?"":combatStrip()}<div class="cm-phone-battlefield" tabindex="0" aria-label="Battlefield, scroll to explore">${mat(p, {size: "phone", head: "none"})}</div><div class="cm-phone-ask">${ask()}</div></div>${boardDrawers()}`;
   }
   /* THE COACH (the handoff's play-coach). It lives beside the board, not inside it, so the views that arrive
      while someone types redraw the board and leave the composer, and whatever is in it, alone. */
@@ -3587,7 +3779,7 @@ globalThis.CrankBoard = Object.seal({
      Three at most on screen, the oldest leaving first; each enters in 300 ms, holds 0.9 s plus the Overlay setting's
      share (Settings › Play, 0 to 100: 0 is off), and leaves in 150 ms. Reduce motion shows the final frame and the exit
      alone. The layer lies beside the board, so a view's repaint never takes a callout away mid-word. ---- */
-  const overlay = () => {const v = Number((((C.state.preferences || {}).play || {}).overlay)); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60;};
+  const overlay = () => {const v = Number(C.playShown("overlay")); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60;};
   const GLYPH = {
     swords: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l5 1 9 9-2 2-9-9zM21 4l-5 1-9 9 2 2 9-9zM5 17l2 2M17 17l2 2M4 20l3-3M20 20l-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     shield: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
@@ -3612,7 +3804,7 @@ globalThis.CrankBoard = Object.seal({
       out.push({tone: "value", glyph: "trophy", word: r.winner === next.seatId ? "VICTORY" : "GAME OVER", line: r.winner ? `${r.winner === next.seatId ? "You" : seatName(r.winner)} won` : "", big: true, final: true});
       return out;
     }
-    if (next.state.turnPlayerId === next.seat && was.state.turnPlayerId !== next.seat) out.push({tone: "value", glyph: "trophy", word: "YOUR TURN", line: `Turn ${next.state.turn}`});
+    if (next.state.turnPlayerId === next.seat && was.state.turnPlayerId !== next.seat) out.push({tone: "value", glyph: "trophy", word: "YOUR TURN", line: `Turn ${next.state.turn}${next.yourTurn ? ` · your ${ordinal(next.yourTurn)}` : ""}`});
     /* THE MONARCH CHANGES HANDS (ROB-289): once, source ⤳ the new monarch; the first monarch by name alone. */
     const crownOf = (s) => {const m = s.players.find(isMonarch); return m ? m.playerId : null;};
     const crownWas = crownOf(was.state), crownNow = crownOf(next.state);
@@ -3671,16 +3863,13 @@ globalThis.CrankBoard = Object.seal({
     return out.slice(0, 6);
   }
   globalThis.CrankBoard.calloutsFor = calloutsFor;
-  const SAMPLE_CALLOUTS = [{tone: "value", glyph: "trophy", word: "YOUR TURN", line: "Turn 9"}, {tone: "harm", glyph: "swords", word: "INCOMING", number: "×3", line: "3 attacking you"},
-    {tone: "harm", glyph: "burst", word: "HIT", number: "-7", line: "You · 33"}, {tone: "answer", glyph: "slash", word: "COUNTERED", line: "Rhystic Study, by Counterspell"},
-    {tone: "growth", glyph: "pips", word: "", number: "+2", line: "Ezuri, Renegade Leader"}, {tone: "value", glyph: "bloom", word: "TOKENS", number: "×4", line: "Krenko, Mob Boss"},
-    {tone: "fade", glyph: "fade", word: "EXILED", line: "Sun Titan"}, {tone: "harm", glyph: "seal", word: "KO", line: "Maya · 0 life", big: true}];
+  /* what Settings' Try plays */
+  const SAMPLE_CALLOUT = {tone: "value", glyph: "trophy", word: "YOUR TURN", line: "Turn 9"};
   /* NEVER BEHIND THE GAME (Rob's one-person, three-AI table, Oct 21). The AI seats' turns come in bursts, each view up to
      six callouts, read one every ~0.6 s -- so over a game the queue fell turns behind: the solo run's last screen showed
      "YOUR TURN · Turn 33" on turn 38, over the game-over panel and its buttons. So when a view's callouts come, those
      still waiting from a view more than CALLOUT_STALE_MS before are passed over (a KO, a FATAL and the game's end never
-     are), and the game's end clears the queue and the layer: its word is the last. One batch alone -- Try the callouts
-     -- is read whole. */
+     are), and the game's end clears the queue and the layer: its word is the last. One batch alone is read whole. */
   const CALLOUT_STALE_MS = 2000;
   function queueCallouts(queue, list, now) {
     const stamped = list.map((c) => ({...c, at: now}));
@@ -3759,7 +3948,11 @@ globalThis.CrankBoard = Object.seal({
     /* the next one a beat later, so two in a row are read one at a time */
     calloutTimer = setTimeout(nextCallout, Math.min(700, hold / 3));
   }
-  actions["board-callout-demo"] = () => {tools = false; draw(); callouts(SAMPLE_CALLOUTS);};
+  /* Settings' Try: one callout over the table, as loud as the slider stands, with the window out of the way while it plays. */
+  actions["board-callout-demo"] = () => {
+    if (!overlay()) {C.notice("Callouts are off. Move the slider right to see one.", false, {undo: false}); return;}
+    C.settingsPeek?.(1300 + overlay() * 10 + 200); callouts([SAMPLE_CALLOUT]);
+  };
 
   /* WHAT THE OTHER PLAYERS PLAY, HELD UP TO SEE (Rob, 2026-10-21: "AI player's plays should pause and show each card it
      plays as a pop-up on my screen that fades after 10 seconds or I click close on it"). Each spell cast and land played by
@@ -3908,18 +4101,19 @@ globalThis.CrankBoard = Object.seal({
     const d = view.decision;
     if (d && sending) return {key: saidKey, text: ""};   /* an answer on its way: nothing new to say until the table's */
     if (d) {
-      if(flowPaused)return {key:`flow:${d.id}:paused`,text:`${d.title}. Resume.`};
+      if(flowPaused)return {key:`flow:${d.id}:paused`,text:`${sentence(d.title)} Resume.`};
       if(choiceFlow){
-        const current=CrankChoiceFlow.step(choiceFlow),labels=current.choices.slice(0,6).map(n=>n.label);
+        const current=CrankChoiceFlow.step(choiceFlow),labels=current.choices.slice(0,6).map(n=>onlySymbols(n.label) ? manaWords(n.label) : n.label);
         /* At Confirm the listener hears what is being confirmed (the trail), not the bare word: the screen shows it, so it is said. */
         const chosen=current.trail.map(n=>n.label).filter(Boolean).slice(-8);
         const text=current.status==='confirm'?`${chosen.length?`${chosen.join(', ')}. `:''}Confirm`:labels.join(', ')+(current.choices.length>labels.length?`, and ${current.choices.length-labels.length} more`:'');
-        return {key:`flow:${d.id}:${flowPaused}:${JSON.stringify(choiceFlow.selections)}`,text:`${d.title}. ${text}.`};
+        return {key:`flow:${d.id}:${flowPaused}:${JSON.stringify(choiceFlow.selections)}`,text:`${sentence(flowName(d) || askOf(d))} ${sentence(text)}`};
       }
+      {const p=payNow(d);if(p)return {key:`pay:${d.id}:${p.indices.join(',')}`,text:`${d.title}. ${p.paying?'Paying':'Cost'} ${p.cost}. ${p.items.map(x=>`${x.name}${x.mana?` ${x.mana}`:''}`).join(', ')}. ${payPrice(d,p).map(w=>`${w}. `).join('')}${p.left?`{${p.left}} left to pay`:'Confirm'}.`};}
       if (d.kind === "draw") return {key: `ask:${d.id}`, text: `${stepNow()}. Draw card.`};
-      if (d.kind === "priority") {const w = waitingText(); return {key: `ask:${d.id}`, text: `${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
+      if (d.kind === "priority") {const w = waitingText(), why = whyAsked(); return {key: `ask:${d.id}`, text: `${why ? `${why.text}. ` : ""}${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
       const opts = d.options || [], shown = opts.slice(0, 6).map((o) => o.label);
-      return {key: `ask:${d.id}`, text: `${d.title}${shown.length ? ` Choices: ${shown.join(", ")}${opts.length > shown.length ? `, and ${opts.length - shown.length} more` : ""}.` : ""}`};
+      return {key: `ask:${d.id}`, text: `${askOf(d)}${shown.length ? ` Choices: ${sentence(`${shown.join(", ")}${opts.length > shown.length ? `, and ${opts.length - shown.length} more` : ""}`)}` : ""}`};
     }
     const w = waitingText();
     return {key: `wait:${w}`, text: w};
@@ -4063,7 +4257,7 @@ globalThis.CrankBoard = Object.seal({
     }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
-        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
+        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
     for(const saved of drawerPositions)if(saved.view===host.dataset.view){const drawer=document.getElementById(saved.id);if(drawer&&host.contains(drawer))drawer.scrollTop=saved.top;}
     const nextMain=host.querySelector('.cm-board-main');if(focusPosition&&nextMain?.querySelector('.cm-board-stage>.cm-mat')?.dataset.seat===focusPosition.seat)nextMain.scrollTop=focusPosition.y;
     host.dataset.rowScrollMatch = rowKey;
@@ -4238,7 +4432,7 @@ globalThis.CrankBoard = Object.seal({
   /* THE HOLOGRAM STANDEES (ROB-369, H0; crankmagic-holo.js): in the 3D view, each creature in the combat on the table stands
      up from its card as its art in light, goes at what it attacks and dissolves where it dies. Settings › Play: Holograms
      (on unless switched off) and Effects, the smoke and glow over them (0 to 100, 60 unless set). Phones draw no 3D view. */
-  const holoPrefs = () => {const p = (C.state.preferences || {}).play || {}, v = Number(p.effects); return {on: p.holograms !== false, effects: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60};};
+  const holoPrefs = () => {const v = Number(C.playShown("effects")); return {on: C.playShown("holograms") !== false, effects: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60};};
   function holo(host) {
     const region = host.querySelector(".cm-stage-region"), p = holoPrefs();
     globalThis.CrankHolo?.update(view, region, {on: !!region && stageEnabled() && p.on, effects: p.effects, reduced: reduced()});
@@ -4488,8 +4682,7 @@ globalThis.CrankBoard = Object.seal({
       shell(false);
       if (audio) audio.stopBgm(400);
       globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;} peek(null); setMatMax(false); leaveFullscreen();
-      if (tools) document.getElementById("cm-dialog")?.close();
-      tools = false; confirmEnd = false; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
+      confirmEnd = false; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
       coach.open = false; coach.asked += 1; coach.typing = false;
       calloutQueue = []; clearTimeout(calloutTimer); calloutTimer = null;
       gameChip();
@@ -4519,8 +4712,7 @@ globalThis.CrankBoard = Object.seal({
       if (audio) audio.stopBgm(400);
       disconnect(); globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;}
       document.getElementById("cm-game-on")?.remove();
-      if (tools) document.getElementById("cm-dialog")?.close();
-      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
+      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;pay=null;keepPay=null;flowReturn=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
       historyOpen = false; historyFilter = ""; menuOpen = false; stepsOpen = false; panelOpen = false; skipping = null; records = null;
       coachInput=null;coachGate={key:null,available:false};coach.open = false; coach.thread = []; coach.typing = false; coach.asked += 1; peek(null); setMatMax(false); leaveFullscreen();
     },
@@ -4586,7 +4778,7 @@ globalThis.CrankBoard = Object.seal({
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
     if(!node)return;
     allAt=null;allAsk=false;
-    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);aimFlow();draw();
+    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);aimFlow();draw();askPayment();
   };
   /* "All remaining" on a row (ROB-702): that target picked, as its row would pick it, and remembered as all of them; the review
      says so and Confirm asks once more. */
@@ -4645,7 +4837,7 @@ globalThis.CrankBoard = Object.seal({
       for(;;){const s=CrankChoiceFlow.step(f);if(s.status!=='choose')break;const c=s.choices.find(x=>slotKey(x) && sameValue(x.value,node.value));if(!c)break;f=CrankChoiceFlow.select(f,c.id);}
       choiceFlow={...f,oneAt,oneEnd:f.selections.length};
       draw();document.querySelector('[data-action=board-flow-confirm], #cm-board-decision .cm-flow-option')?.focus({preventScroll:true});
-      return;
+      askPayment();return;
     }
     if(!choiceFlow || sending || Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId || trigWay(view.decision)!=='all')return;
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
@@ -4669,13 +4861,18 @@ globalThis.CrankBoard = Object.seal({
     if(Number.isInteger(choiceFlow.oneAt) && choiceFlow.selections.length===choiceFlow.oneEnd){const {oneAt,oneEnd,...rest}=choiceFlow;choiceFlow={...rest,selections:rest.selections.slice(0,oneAt)};draw();return;}
     choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
   actions['board-flow-confirm'] = el => {
+    const p=!choiceFlow && !sending ? payNow(view?.decision) : null;
+    if(p){
+      if(p.left || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
+      keepPay=null;send({indices:p.indices});return;
+    }
     if(!choiceFlow || sending || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
     if(!answer)return;
     /* Send all to one (ROB-711): the way was chosen up front, so Confirm sends them all, with no are-you-sure. */
     if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))?.direct){send(Object.assign({},answer,{allRemaining:true}));return;}
     if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))){allAsk=true;draw();document.querySelector('[data-action=board-flow-all-confirm]')?.focus({preventScroll:true});return;}
-    if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId}:null;}
+    if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId,trail:CrankChoiceFlow.step(choiceFlow).trail}:null;}
     endSwap();
     send(answer);
   };
@@ -4683,13 +4880,19 @@ globalThis.CrankBoard = Object.seal({
      (`cancel.way` "back-out": nothing was tapped, the card stays where it was, priority stays yours). Then the player taps what they
      want, and Cast takes the same cast again with its picks (swapBar). */
   actions['board-flow-swap'] = el => {
-    const d=view?.decision;
-    if(!choiceFlow || sending || !d || el.dataset.swapKey!==`${d.id}:${view.revision}`)return;
-    const spell=swapSpell(d);
+    const d=view?.decision,p=choiceFlow?null:payNow(d);
+    if((!choiceFlow && !p) || sending || !d || el.dataset.swapKey!==`${d.id}:${view.revision}`)return;
+    /* What else could pay in its place, listed under its row (payOthers); with nothing to list, or "Tap by hand" chosen, the table. */
+    if(p && !el.dataset.hand && p.others(el.dataset.type).length){
+      pay.open=pay.open===el.dataset.type?null:el.dataset.type;draw();
+      const list=document.querySelector('#cm-board-decision .cm-pay-others');list?.scrollIntoView({block:'nearest'});list?.querySelector('button')?.focus({preventScroll:true});
+      return;
+    }
+    const spell=swapSpell(d),left=(p ? p.items : offerPay(d,CrankChoiceFlow.step(choiceFlow))?.items || []).map(x=>x.id).filter(id=>id!==null && id!==Number(el.dataset.source));
     if(!spell)return;
     if(d.kind!=='priority' && (!socket || socket.readyState!==1)){C.notice("The board is reconnecting; try again in a moment.", true);return;}
     manaSwap={cardId:spell.cardId,act:spell.act,selections:spell.selections.filter(id=>!/^(mana-|payment)/.test(pickKey(id))),match:view.matchId,
-      name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || ''};
+      name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || '',keep:left};
     /* The battlefield is the player's now: the Actions drawer, open, lies over the left end of their own mat, where the lands are
        (3D and Focus at laptop sizes). Tucked away for the swap -- also in what the pop-up put aside (popupDrawers) -- not remembered
        as shut, and back when it ends (endSwap). */
@@ -4704,11 +4907,11 @@ globalThis.CrankBoard = Object.seal({
     if(!s || sending || choiceFlow || d?.kind!=='priority' || s.match!==view.matchId)return;
     /* The drawer comes back before the flow opens, so the pop-up puts it aside and returns it like any other. */
     const railWas=s.railWas;if(railWas){stageRail=true;s.railWas=false;}
-    beginChoice(s.cardId,s.act);
-    if(!choiceFlow){if(railWas){stageRail=false;s.railWas=true;}C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
-    endSwap();
     /* Its modes and targets, picked again for the player as far as they are still offered; the first that is not stops there. */
-    for(const id of s.selections){const st=CrankChoiceFlow.step(choiceFlow);if(st.status!=='choose' || !st.choices.some(c=>c.id===id))break;choiceFlow=CrankChoiceFlow.select(choiceFlow,id);}
+    if(!pickAgain(s.cardId,s.act,s.selections)){if(railWas){stageRail=false;s.railWas=true;}C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
+    endSwap();
+    /* The sources that were not replaced still pay (payNow), if the room asks. */
+    keepPay={match:view.matchId,cardId:s.cardId,ids:s.keep || []};
     /* Nothing left to pick and no source still to tap (the pool pays it all, or the room asks next): sent, as the button says. A
        pick no longer offered, or a source tapped besides, is shown on the confirm screen, where its row can be replaced again. */
     const st=CrankChoiceFlow.step(choiceFlow);
@@ -4720,6 +4923,21 @@ globalThis.CrankBoard = Object.seal({
     historyTextOpen = historyTextOpen === where ? false : where;
     draw();
     document.querySelector(historyTextOpen ? '[data-history-text]' : `.cm-history-aa[data-history-where="${where}"]`)?.focus({preventScroll:true});
+  };
+  /* Replace, answered: that way is the payment now, the rest of it as it was. */
+  actions['board-pay-with'] = el => {
+    const d=view?.decision,p=choiceFlow || sending ? null : payNow(d),to=Number(el.dataset.to);
+    if(!p || el.dataset.swapKey!==`${d.id}:${view.revision}` || !d.options.some(o=>o.index===to))return;
+    if(p.units){const out=p.left ? -1 : picked.findLastIndex(i=>d.options.find(o=>o.index===i)?.label===pay.open);if(!p.left && out<0)return;if(p.left)picked=[...picked,to];else picked=picked.map((i,k)=>k===out?to:i);}
+    else pay.way=to;
+    pay.open=null;draw();document.querySelector('[data-action=board-flow-confirm]')?.focus({preventScroll:true});
+  };
+  /* Back, from the payment to the pick before it: nothing was paid, so the cast is backed out and its last pick asked again. */
+  actions['board-pay-back'] = () => {
+    const d=view?.decision,cast=d && payCast(d);
+    if(sending || !cast?.selections.length || d.cancel?.way!=='back-out')return;
+    flowReturn={match:view.matchId,cardId:cast.cardId,act:cast.act,selections:cast.selections.slice(0,-1)};
+    cancelQuestion();if(!sending)flowReturn=null;
   };
   actions['board-swap-cancel'] = () => {if(manaSwap){endSwap();draw();}};
   actions['board-flow-cancel'] = () => {
@@ -4788,6 +5006,14 @@ globalThis.CrankBoard = Object.seal({
     C.modal(combatName(c), `<p>Object #${c.cardId}${c.power !== null && c.power !== undefined ? ` · ${e(c.power)}/${e(c.toughness)}` : ""}</p>
       <div class="cm-board-zoom">${card(shown, {where: "zoom", action: "close"})}</div><div class="cm-form-footer">${b("Close", "close", {}, true)}</div>`);
   };
+  /* A card opened to be read is put away by a press beside it, so it never holds an open question out of reach (ROB-736, B13).
+     Only the card view: every other dialog keeps what was typed into it. */
+  document.addEventListener("click", (event) => {
+    const d = event.target;
+    if (d?.id !== "cm-dialog" || !d.open || !d.querySelector(".cm-board-zoom")) return;
+    const r = d.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) d.close();
+  });
   /* The first click is read-only, so a native second click never waits on a timer. */
   let firstCardClick = null,cardDoubleHandled=false;
   document.addEventListener("pointerdown",()=>{cardDoubleHandled=false;},true);
@@ -4891,6 +5117,7 @@ globalThis.CrankBoard = Object.seal({
   actions["board-zoom-open"] = (el) => inspect(el.dataset.card);
   actions["board-inspect"] = el => inspect(el.dataset.ref, el.dataset.kind || "card");
   actions["board-history-earlier"] = () => loadEarlier();
+  actions["board-history-cards"] = (el) => {const seq = Number(el.dataset.seq); if (!revealOpen.delete(seq)) revealOpen.add(seq); draw(); document.querySelector(`[data-action=board-history-cards][data-seq="${seq}"]`)?.focus({preventScroll: true});};
   /* Scrolling to the end of a History list asks for the lines before it, as a press on "Load earlier" does. */
   document.addEventListener("scroll", (event) => {
     const t = event.target;
@@ -4919,7 +5146,6 @@ globalThis.CrankBoard = Object.seal({
     const d = view && view.decision;
     if (d && d.kind === "draw" && !sending) send({indices: [d.options[0].index]});
   };
-  actions["board-mute"] = () => {const a = sound(); if (!a) return; a.setMuted(!a.volumes().muted); if (!a.volumes().muted && view) {const bed = CrankAudio.bedFor(view, view.seat); if (bed) a.startBgm(bed);} draw(); refreshSettings();};
   actions["board-skip"] = () => {
     if (!view || view.status === "finished") return;
     if (!isYou(view.state.turnPlayerId)) {
@@ -4947,10 +5173,16 @@ globalThis.CrankBoard = Object.seal({
   };
   actions["board-block-retry"] = () => {blockResult = null; checkBlocks(); draw();};
   document.addEventListener("toggle", event => {if (event.target.matches?.(".cm-block-list")) blockListOpen = event.target.open;}, true);
+  actions["board-keep-order"] = el => {
+    const d = view?.decision;
+    if (!d || sending || d.mode !== "order" || el?.dataset?.choice !== d.id) return;
+    picked = [...picked, ...d.options.map(o => o.index).filter(i => !picked.includes(i))];
+    return actions["board-confirm"]();
+  };
   actions["board-confirm"] = () => {
     const d = view.decision;
     if (!d || sending) return;
-    if(choiceFlow)return actions["board-flow-confirm"]();
+    if(choiceFlow || payNow(d))return actions["board-flow-confirm"]();
     if (String(d.id).startsWith("declare-attackers:") && attackProblem(d)) return;
     /* A single target goes Pick, Next, Review, Confirm. A counted target ("up to one", "any number", mode "many") has no Next
        and no Review: its Confirm is the commit, checked against its own min and max (ROB-204; the footer's count). */
@@ -4958,6 +5190,8 @@ globalThis.CrankBoard = Object.seal({
     if (d.mode === "many" && targetChoice(d) && (picked.length < d.min || picked.length > d.max)) return;
     if (["one","boolean","index"].includes(d.mode)) {
       if (draftRevision !== view.revision || picked.length !== 1 || !d.options.some(o => o.index === picked[0])) return;
+      /* Sent from its row: kept as a cast from the pop-up is, so the payment asked next knows what it is for (payCast). */
+      if (d.kind === "priority") {const o = d.options.find(o => o.index === picked[0]); lastFlow = ["cast", "activate"].includes(o.act) ? {cardId: o.cardId, act: o.act, selections: [], match: view.matchId, trail: o.decisionPath || null} : null;}
       return send({indices:[...picked]});
     }
     if (blocking()) {
@@ -5037,12 +5271,6 @@ globalThis.CrankBoard = Object.seal({
       if(!globalThis.CrankMotion?.reduced()) document.querySelector(".cm-stage-fan-cards")?.animate([{transform:`translateX(${direction*28}px)`,opacity:.75},{transform:"translateX(0)",opacity:1}],{duration:180,easing:"ease-out"});
     }
   }
-  document.addEventListener("change", event => {
-    const el=event.target.closest?.("[data-stage-style=background]");if(!el)return;
-    /* A landscape this device cannot draw is not taken (its option is disabled; this holds for a value set any other way). */
-    if(CrankStage.backgroundOf(el.value).id!==el.value){draw();return;}
-    if(CrankStage.appearances.backgrounds.some(x=>x.id===el.value)){appearance.background=el.value;keep("cm-stage-background",el.value);draw();}
-  });
   actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
   let modulePress = null;
   document.addEventListener('pointerdown', event => {
@@ -5070,16 +5298,9 @@ globalThis.CrankBoard = Object.seal({
   actions['board-table-menu'] = el => {tableMenuOpen = !tableMenuOpen; cameraOpen = false; confirmEnd = false; opened(el,tableMenuOpen); draw();};
   actions['board-table-rules'] = () => {tableMenuOpen = false; C.modal('Table rules', `<p>${e(table?.rules?.name || 'Commander')}</p>${b('Close','close')}`); draw();};
   actions['board-leave-page'] = () => {C.board.close(); C.go('game');};
-  actions["board-profile"] = el => {tools=false;if(C.accountMenuOpen?.())C.closeAccountMenu?.();else C.openAccountMenu?.(el);};
-  actions["board-modules-settings"] = moduleSettings;
-  C.sideDrawerSettings = moduleSettings;
-  actions["board-modules-save"] = async () => {
-    const dialog=document.getElementById("cm-drawer-settings");if(!dialog)return;
-    const chosen=new Map(PANE_MODULES.map(([id])=>[id,id==='actions'?'left':dialog.querySelector(`input[name="module-${id}"]:checked`)?.value || "none"]));
-    const old=paneLayout(), next={left:[],right:[]};
-    for(const side of ["left","right"]) next[side]=[...old[side],...PANE_MODULES.map(([id])=>id)].filter((id,i,all)=>all.indexOf(id)===i&&chosen.get(id)===side);
-    if(await savePaneModules(next)){paneEditing=true;if(view?.decision) openModuleDrawer("actions");if(coach.open)openModuleDrawer("coach");actions.close();draw();}
-  };
+  actions["board-profile"] = el => {if(C.accountMenuOpen?.())C.closeAccountMenu?.();else C.openAccountMenu?.(el);};
+  /* The drawer's own way to its settings: which modules sit where, in Settings › Gameplay. */
+  actions["board-modules-choose"] = () => {C.openSettings({tab: "gameplay", pane: "modules"});};
   actions["board-modules-edit"] = () => {paneEditing = !paneEditing; draw();};
   actions["board-module-move"] = el => {
     const side=el.dataset.side || "right", ids = paneModules(side), from = ids.indexOf(el.dataset.module), to = from + Number(el.dataset.by);
@@ -5765,7 +5986,7 @@ globalThis.CrankBoard = Object.seal({
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
-  /* RESTORE DEFAULT SETTINGS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
+  /* RESTORE PLAY DEFAULTS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
      card forgets every Play key this device keeps and empties the Play preferences, then calls this so a board already open
      takes the defaults without a reload: what the board holds in memory (the view, the camera, Max and the Focus mat's size
      (ROB-697), the appearance, the left drawer, the life list, the sound) goes back to the code's own defaults, the room is told
@@ -6130,9 +6351,9 @@ globalThis.CrankBoard = Object.seal({
   /* The button a menu was opened from, for Escape to give the focus back to. */
   let popupFrom = null;
   const opened = (el, open) => {popupFrom = open ? C.focusKey(el) : null;};
-  actions["board-menu"] = (el) => {menuOpen = !menuOpen; stepsOpen = false; tools = false; historyOpen = false; alsoOpen = false; opened(el, menuOpen); draw();};
-  actions["board-also"] = (el) => {alsoOpen = !alsoOpen; menuOpen = false; stepsOpen = false; tools = false; historyOpen = false; opened(el, alsoOpen); draw();};
-  actions["board-steps"] = (el) => {stepsOpen = !stepsOpen; menuOpen = false; tools = false; historyOpen = false; opened(el, stepsOpen); draw();};
+  actions["board-menu"] = (el) => {menuOpen = !menuOpen; stepsOpen = false; historyOpen = false; alsoOpen = false; opened(el, menuOpen); draw();};
+  actions["board-also"] = (el) => {alsoOpen = !alsoOpen; menuOpen = false; stepsOpen = false; historyOpen = false; opened(el, alsoOpen); draw();};
+  actions["board-steps"] = (el) => {stepsOpen = !stepsOpen; menuOpen = false; historyOpen = false; opened(el, stepsOpen); draw();};
   actions["board-panel"] = () => {panelOpen = !panelOpen; if (panelOpen && coach.open) {coach.open = false; drawCoach();} draw();};
   actions["board-panel-tab"] = (el) => {if (PANEL_TABS.some(([k]) => k === el.dataset.view)) {panelTab = el.dataset.view; draw();}};
   let lastPhone = null;
@@ -6141,13 +6362,13 @@ globalThis.CrankBoard = Object.seal({
     const now = phone() ? (innerHeight > innerWidth ? "portrait" : "landscape") : "no";
     if (now !== lastPhone) {lastPhone = now; draw(); if (coach.open) drawCoach();} else fit();
   });
-  actions["board-vitals"] = () => {if (view) tableVitals();};
+  actions["board-vitals"] = (el) => {if (!view) return; if (el?.closest?.("#cm-table-menu")) {tableMenuOpen = false; draw(); document.querySelector("#cm-board [data-action=board-table-menu]")?.focus({preventScroll: true});} tableVitals();};
   actions["board-view"] = (el) => {setMode(el.dataset.view); document.querySelector("#cm-board [data-action=board-camera]")?.focus({preventScroll: true});};
   /* 3D is a game view, independent of browser full-screen. */
   function setMode(next) {
     if (!VIEWS.some(([k]) => k === next)) return;
     maxCameraHold(matMax && next === "focus");   /* Max stays through a change of view; the zoom and place it holds are Focus's alone */
-    mode = next; cameraOpen = false; profileOpen = false; tools = false; confirmEnd = false; menuOpen = false; stepsOpen = false; historyOpen = false;
+    mode = next; cameraOpen = false; profileOpen = false; confirmEnd = false; menuOpen = false; stepsOpen = false; historyOpen = false;
     /* Full screen opens on your own board (its point is your playable space); ⟳ walks round from there. */
     if (view) focus = mode === "full" ? view.seat : (focus ?? view.seat);
     try {localStorage.setItem(VIEW_KEY, mode);} catch {}
@@ -6338,7 +6559,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("keydown", (event) => {
     if(C.accountMenuOpen?.() || document.querySelector('#cm-user-menu:popover-open'))return;
     const popup=document.querySelector('.cm-required-popup:not(.is-paused)');
-    if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){
+    if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){
       if(event.key==='Escape'){event.preventDefault();actions[allAsk?'board-flow-all-cancel':'board-flow-cancel']();return;}
       if(event.key==='Tab'){
         const controls=[...popup.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(el.matches('summary')||!el.closest('details:not([open])'));});
@@ -6354,9 +6575,8 @@ globalThis.CrankBoard = Object.seal({
        still remembered: that memory must not take the Escape meant for the inspection (ROB-236; it took two presses). */
     if (event.key === "Escape" && peekId !== null && !showing) {peek(null); if (!inspection) return;}
     if (event.key === "Escape" && stackShown !== null) stackPeek(null);
-    /* ⌘/Ctrl + and − still size the cards with the Settings window open, as its card-size line says. */
     const sizing = (event.ctrlKey || event.metaKey) && ["+", "=", "-", "_"].includes(event.key);
-    if (!document.getElementById("cm-board") || !view || (document.querySelector("#cm-dialog[open]") && !(tools && sizing))) return;
+    if (!document.getElementById("cm-board") || !view || document.querySelector("#cm-dialog[open]")) return;
     const tag = (document.activeElement && document.activeElement.tagName) || "";
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(tag);
     if (event.key === "Escape" && showing) {
@@ -6364,10 +6584,10 @@ globalThis.CrankBoard = Object.seal({
       return;
     }
     /* A menu closed by Escape gives the focus back to the button that opened it, if the focus was on the board. */
-    if (event.key === "Escape" && (historyOpen || menuOpen || stepsOpen || tools || alsoOpen || profileOpen || tableMenuOpen)) {
+    if (event.key === "Escape" && (historyOpen || menuOpen || stepsOpen || alsoOpen || profileOpen || tableMenuOpen)) {
       const a = document.activeElement, back = !a || a === document.body || a.closest("#cm-board") ? popupFrom : null;
-      const nested = profileOpen && (historyOpen || menuOpen || tools);
-      tableMenuOpen = false; profileOpen = nested; historyOpen = false; menuOpen = false; stepsOpen = false; tools = false; alsoOpen = false; confirmEnd = false; popupFrom = nested ? C.focusKey(document.querySelector("#cm-board [data-action=board-profile]")) : null; draw();
+      const nested = profileOpen && (historyOpen || menuOpen);
+      tableMenuOpen = false; profileOpen = nested; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; confirmEnd = false; popupFrom = nested ? C.focusKey(document.querySelector("#cm-board [data-action=board-profile]")) : null; draw();
       const el = C.focusFind(back);
       if (el && el.isConnected) el.focus({preventScroll: true});
       return;
@@ -6383,9 +6603,6 @@ globalThis.CrankBoard = Object.seal({
       event.preventDefault();
       const n = C.setCardScale(C.cardScale() + (event.key === "-" || event.key === "_" ? -10 : 10));
       document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {scale: n, live: false}}));
-      const slider = document.querySelector("#cm-board-tools [data-card-scale]"), out = slider?.parentElement.querySelector("output");
-      if (slider) {slider.value = String(n); slider.setAttribute("aria-valuetext", `${n}%`);}
-      if (out) out.textContent = `${n}%`;
       fit();
       return;
     }
@@ -6413,14 +6630,19 @@ globalThis.CrankBoard = Object.seal({
       tableMenuOpen = true; draw(); document.querySelector('[data-action=board-table-menu]')?.focus(); return;
     }
   });
-  actions["board-tools"] = () => openSettings();
+  /* ⚙ opens the one Settings window, on Gameplay. A phone's header has no room for it: there Settings is in the account menu. */
+  actions["board-settings"] = () => {
+    cameraOpen = false; tableMenuOpen = false; menuOpen = false; historyOpen = false; stepsOpen = false; alsoOpen = false; confirmEnd = false; draw();
+    document.querySelector("#cm-board [data-action=board-settings]")?.focus({preventScroll: true});
+    C.openSettings({tab: "gameplay"});
+  };
   actions["board-coach"] = el => {
-    const leaving=el?.closest?.('#cm-board-tools')?settingsExit:null;
-    profileOpen=false;coach.open=!coach.open;tools=false;historyOpen=false;
+    const fromMenu=!!el?.closest?.('#cm-table-menu');if(fromMenu)tableMenuOpen=false;
+    profileOpen=false;coach.open=!coach.open;historyOpen=false;
     const request=coachFocusRequest=coach.open?{key:coachKey(),matchId:view?.matchId,armed:false,from:null}:null;
     if(coach.open){if(!moduleSide("coach"))inspection=null;panelOpen=false;openModuleDrawer("coach");if(phone()){stageSide=true;stageRail=false;}}
-    draw();drawCoach();
-    if(request){const arm=()=>{if(coachFocusRequest!==request)return;const a=document.activeElement;if(leaving&&a&&a!==document.body&&!a.matches('#cm-board [data-action=board-camera],#cm-board [data-action=board-table-menu]')){coachFocusRequest=null;return;}request.from=C.focusKey(a);request.armed=true;focusRequestedCoach(document.getElementById('cm-board-coach'));};if(leaving&&!leaving.closed)leaving.afterClose=arm;else arm();}
+    draw();drawCoach();if(fromMenu)document.querySelector('#cm-board [data-action=board-table-menu]')?.focus({preventScroll:true});
+    if(request){request.from=C.focusKey(document.activeElement);request.armed=true;focusRequestedCoach(document.getElementById('cm-board-coach'));}
   };
   document.addEventListener('pointerdown',event=>{if(coachFocusRequest?.armed&&!event.target.closest?.('#cm-board-coach'))coachFocusRequest=null;},true);
   document.addEventListener('keydown',event=>{if(coachFocusRequest?.armed&&!['Shift','Control','Alt','Meta'].includes(event.key))coachFocusRequest=null;},true);
@@ -6455,7 +6677,7 @@ globalThis.CrankBoard = Object.seal({
     if (document.querySelector("#cm-dialog[open]")) return;
     const t = event.target;
     if (profileOpen && !t?.closest?.(".cm-stage-profile")) {
-      profileOpen=false; tools=false; menuOpen=false;
+      profileOpen=false; menuOpen=false;
       document.querySelector(".cm-profile-menu")?.remove();
       document.querySelector("[data-action=board-profile]")?.setAttribute("aria-expanded","false");
     }
@@ -6464,10 +6686,10 @@ globalThis.CrankBoard = Object.seal({
     historyOpen = false;
     document.getElementById("cm-board-history")?.remove();
   });
-  actions["board-history"] = (el) => {const from=el?.closest?.('#cm-table-menu')?document.querySelector('[data-action=board-table-menu]'):el;historyOpen = !historyOpen; tableMenuOpen=false;profileOpen=false; tools = false; menuOpen = false; stepsOpen = false; opened(from, historyOpen); draw(); if (historyOpen) document.querySelector("#cm-board-history .cm-history-filter")?.focus();};
+  actions["board-history"] = (el) => {const from=el?.closest?.('#cm-table-menu')?document.querySelector('[data-action=board-table-menu]'):el;historyOpen = !historyOpen; tableMenuOpen=false;profileOpen=false; menuOpen = false; stepsOpen = false; opened(from, historyOpen); draw(); if (historyOpen) document.querySelector("#cm-board-history .cm-history-filter")?.focus();};
   actions["board-end"] = async (el) => {
-    if (el.dataset.confirm !== "1") {confirmEnd = true; draw(); refreshSettings(); return;}
-    confirmEnd = false; tools = false; tableMenuOpen = false;
+    if (el.dataset.confirm !== "1") {confirmEnd = true; draw();  return;}
+    confirmEnd = false; tableMenuOpen = false;
     await tableApi().api("POST", `${tableApi().tableUrl(tableId)}/end`);
     draw();   /* the room's own view, ended, follows on the socket */
   };
@@ -6477,31 +6699,13 @@ globalThis.CrankBoard = Object.seal({
     /* A download changes nothing in the library, so it offers no Undo (the result filed a moment ago is not this). */
     C.notice(record.kind === "full" ? "The full record is downloaded: its seed and decision tape play the game again." : "Your record is downloaded: your seat's view and the table's history.", false, {undo: false});
   };
-  actions["board-end-cancel"] = () => {confirmEnd = false; draw(); refreshSettings();};
+  actions["board-end-cancel"] = () => {confirmEnd = false; draw(); };
   actions["board-concede"] = async (el) => {
     if (el?.dataset.confirm !== '1') {C.modal('Concede this game?', `<p>Your seat concedes this game.</p><div class="cm-actions">${b('Cancel','close')}${b('Concede','board-concede',{confirm:'1'},true)}</div>`); return;}
-    actions.close(); tools = false; tableMenuOpen = false; await tableApi().api('POST', `${tableApi().tableUrl(tableId)}/concede`); draw();
+    actions.close(); tableMenuOpen = false; await tableApi().api('POST', `${tableApi().tableUrl(tableId)}/concede`); draw();
   };
   actions["board-rematch"] = (el) => answerRematch(el.dataset.accept === "yes");
   actions["board-leave"] = async () => {const id = tableId; C.board.close(); await tableApi().refresh(id);};
-  /* Play mat (Settings): seen at once; Save sends it to the table. */
-  document.addEventListener("change", (event) => {
-    if (!event.target?.matches?.("#cm-board-tools [data-board-mat]") || !view) return;
-    matPreview = event.target.value; draw();
-  });
-  /* Hold priority after I cast (Tools): kept on this device, and the Tools' words follow it. */
-  document.addEventListener("change", (event) => {
-    if (!event.target || !event.target.matches || !event.target.matches("#cm-board-tools [data-board-hold]")) return;
-    keep(HOLD_KEY, event.target.checked ? "on" : "off");
-    draw();
-  });
-  /* Skip my priority if no response possible: kept on this device, and told to the room at once (prefer). */
-  document.addEventListener("change", (event) => {
-    if (!event.target || !event.target.matches || !event.target.matches("#cm-board-tools [data-board-skip-empty]")) return;
-    keep(SKIP_KEY, event.target.checked ? "on" : "off");
-    prefer();
-    draw();
-  });
   /* The filter hides and shows the rows where they are, so typing keeps its place. */
   document.addEventListener("input", (event) => {
     if (!event.target || !event.target.matches || !event.target.matches("[data-board-history-filter]")) return;
@@ -6552,13 +6756,6 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("input", (event) => {
     const el = event.target.closest && event.target.closest("#cm-board [data-board-scale]");
     if (el) setScale(el.dataset.boardScale, el.value);
-    const vol = event.target.closest && event.target.closest("#cm-board-tools [data-board-sound]");
-    if (vol && sound()) {
-      const n = Math.round(sound().setBusVolume(vol.dataset.boardSound, Number(vol.value) / 100) * 100);
-      vol.setAttribute("aria-valuetext", `${n}%`);
-      const out = vol.parentElement.querySelector("output");
-      if (out) out.textContent = `${n}%`;
-    }
   });
   /* THE BARS, dragged: the one between the rows moves the share; the one atop the tray grows the hand's cards by the
      height dragged (the boards shrinking alike to leave it room). Followed on the document, so a view that arrives

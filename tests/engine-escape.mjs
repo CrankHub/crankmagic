@@ -27,6 +27,7 @@ import {housePilot} from "../game/engine/pilots/house-pilot.mjs";
 import {missingFor} from "../game/tools/engine-constructs.mjs";
 import {loadCardIndex} from "../game/tools/engine-cards.mjs";
 import {offerDetails} from "../game/room/room.mjs";
+import {TABLE_FLAGS} from "../game/tools/interaction-census.mjs";
 import {parseManaCost, manaValue} from "../game/engine/rules/mana.mjs";
 
 let checks = 0;
@@ -168,6 +169,47 @@ const tapAll = (names) => names.map((n) => ({tap: n}));
   const s = play("two escapes", [at(0, "battlefield", "Underworld Breach", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"), at(0, "graveyard", "Woe Strider", ...OTHERS)],
     tapAll(["Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]));
   eq(casts(s, 0, "Woe Strider").map((a) => a.escape).sort(), ["given", "own"], "two offers, one for each way, paid from five {B} either way");
+}
+
+/* ---- tapped for, from untapped lands (`escapeTaps`; ROB-731) ---- */
+{
+  /* Playtest round 2, R4: with Underworld Breach out, no graveyard card was lit. A person is offered casts, not "tap first, then
+     cast", and escape was offered only once mana already floating paid it. Every state here is as a player is in it: lands
+     untapped, an empty pool, the flags a table sets. */
+  const BEFORE = {...TABLE_FLAGS, escapeTaps: false};
+  const breach = [at(0, "battlefield", "Underworld Breach", "Mountain", "Mountain"), at(0, "graveyard", "Lightning Bolt", "Plains", "Island", "Forest", "Swamp")];
+  eq(casts(play("breach, before", breach, [], BEFORE), 0, "Lightning Bolt").length, 0, "a match without the key offers what it did: nothing until mana floats");
+  const s = play("breach, untapped", breach, [], TABLE_FLAGS);
+  const bolts = casts(s, 0, "Lightning Bolt");
+  ok(bolts.length > 0 && bolts.every((a) => a.escape === "given" && a.autoTap === true), "with it, the Bolt escapes from two untapped Mountains and an empty pool, tapped for");
+  applyAction(s, 0, bolts.find((a) => a.targets[0].id === 1));
+  const q = awaitingChoice(s);
+  eq([q.title, q.min, q.max, q.options.map((o) => o.label)], ["Lightning Bolt's escape: exile three other cards from your graveyard", 3, 3, ["Plains", "Island", "Forest", "Swamp"]],
+    "which three is the player's to say, asked before anything is tapped");
+  eq(named(s, "Mountain", "battlefield").filter((m) => m.tapped).length, 0, "nothing tapped yet");
+  resolveAwaiting(s, [0, 2, 3]);
+  eq([named(s, "Lightning Bolt", "stack").length, s.zones.exile.length, named(s, "Mountain", "battlefield").filter((m) => m.tapped).length], [1, 3, 1],
+    "cast: the three chosen exiled, one Mountain tapped for {R}");
+  resolveTop(s);
+  eq([named(s, "Lightning Bolt", "graveyard").length, s.players[1].life], [1, 37], "it resolves and goes back to the graveyard (CR 702.138a exiles nothing afterward)");
+}
+{
+  /* More than one way to tap: the cards first, then which sources (CR 601.2g-h). */
+  const s = play("two ways", [at(0, "battlefield", "Underworld Breach", "Mountain", "Stomping Ground"), at(0, "graveyard", "Lightning Bolt", "Plains", "Island", "Forest")], [], TABLE_FLAGS);
+  applyAction(s, 0, casts(s, 0, "Lightning Bolt")[0]);
+  eq(awaitingChoice(s).title, "Lightning Bolt's escape: exile three other cards from your graveyard", "the cards are asked first");
+  resolveAwaiting(s, [0, 1, 2]);
+  eq(awaitingChoice(s).title, "Lightning Bolt: what to tap for it", "then which source");
+  resolveAwaiting(s, [0]);
+  eq([named(s, "Lightning Bolt", "stack").length, s.zones.exile.length], [1, 3], "and it is cast");
+}
+{
+  const two = play("two other cards", [at(0, "battlefield", "Underworld Breach", "Mountain", "Mountain"), at(0, "graveyard", "Lightning Bolt", "Plains", "Island")], [], TABLE_FLAGS);
+  eq(casts(two, 0, "Lightning Bolt").length, 0, "two other cards in the graveyard, not three: not castable");
+  const own = play("its own escape", [at(0, "battlefield", ...LANDS), at(0, "graveyard", "Woe Strider", ...OTHERS)], [], TABLE_FLAGS);
+  ok(casts(own, 0, "Woe Strider").some((a) => a.escape === "own" && a.autoTap === true), "a card's own escape is tapped for the same way");
+  const x = play("X escapes", [at(0, "battlefield", "Underworld Breach", "Mountain", "Mountain", "Mountain", "Mountain"), at(0, "graveyard", "Comet Storm", ...OTHERS.slice(0, 3))], [], TABLE_FLAGS);
+  eq([...new Set(casts(x, 0, "Comet Storm").map((a) => `${a.x}:${a.autoTap === true}`))], ["0:true", "1:true", "2:true"], "an X spell escapes for each X the untapped lands pay");
 }
 
 /* ---- the house pilot ---- */

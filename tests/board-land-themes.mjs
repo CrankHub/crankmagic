@@ -14,7 +14,7 @@
         repository and held to its bytes by tests/asset-versions.mjs, over the same rectangle as Meadow's, and it is not
         Meadow's picture (its flat edge color is its own). Each has a haze of its own in the stylesheet.
      3. The builder knows each land by name, and a name it does not know is drawn as the meadow.
-     4. In the browser, each is chosen in Table › Background and drawn by the engine: its own land (diagnostics name
+     4. In the browser, each is chosen in Settings › Video › Background and drawn by the engine: its own land (diagnostics name
         it), no table, within Meadow's budget (20 draw calls, 600,000 triangles), every land material's shader compiled,
         the stage marked with its land, and the choice kept; a reload draws it again.
      5. As a still (the kept key cm-stage-land-draw: still, the way a machine without a graphics card draws it): the
@@ -29,7 +29,7 @@ import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, saveSettings, closeSettings, ROOT} from "./uat/browser-runner.mjs";
 import {readCatalog} from "../tools/land-still.mjs";
 
 let checks = 0;
@@ -115,8 +115,10 @@ async function board({draw = "engine", keep = {}} = {}) {
     return diag();
   };
   const background = async (id) => {
-    if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
-    await page.getByLabel("Background", {exact: true}).selectOption(id);
+    await boardSettings(page, "video");
+    if (await page.locator("#cm-set-background").inputValue() === id) {await closeSettings(page); return;}
+    await page.locator("#cm-set-background").selectOption(id);
+    await saveSettings(page);
   };
   /* Every material of the land in the engine's scene, by name, with whether its shader compiled. */
   const shaders = () => page.evaluate(() => {
@@ -129,14 +131,15 @@ async function board({draw = "engine", keep = {}} = {}) {
   return {page, context, errors, diag, settled, background, shaders, open};
 }
 
-/* ------------------------------------------------------------------ 4 and 6: each land chosen in Table › Background */
+/* ------------------------------------------------------------------ 4 and 6: each land chosen in Settings › Video */
 {
   const b = await board(), {page} = b;
   const meadow = await b.settled("meadow");
   ok(meadow.land.trees > 200 && meadow.land.bushes > 20 && meadow.land.reeds > 100 && meadow.land.stones > 10 && meadow.land.id === "meadow", `with nothing kept, Meadow is drawn as it was: ${meadow.land.trees} trees, ${meadow.land.bushes} bushes, ${meadow.land.reeds} reeds, ${meadow.land.stones} stones`);
-  await page.locator("[data-action=board-table-menu]").click();
-  const offered = await page.getByLabel("Background", {exact: true}).evaluate((el) => [...el.options].map((o) => ({value: o.value, name: o.textContent, disabled: o.disabled})));
-  for (const {id} of LANDS) ok(offered.some((o) => o.value === id && !o.disabled), `Table › Background offers ${id}, enabled ("${offered.find((o) => o.value === id)?.name}")`);
+  await boardSettings(page, "video");
+  const offered = await page.locator("#cm-set-background").evaluate((el) => [...el.options].map((o) => ({value: o.value, name: o.textContent, disabled: o.disabled})));
+  await closeSettings(page);
+  for (const {id} of LANDS) ok(offered.some((o) => o.value === id && !o.disabled), `Settings › Video › Background offers ${id}, enabled ("${offered.find((o) => o.value === id)?.name}")`);
   for (const {id, land} of LANDS) {
     await b.background(id);
     const d = await b.settled(land);

@@ -104,7 +104,7 @@ export function addRider(state, player, mana, whenSpent, source) {
   const list = (state.players[player].manaRiders ??= []);
   for (const [key, n] of Object.entries(mana)) for (let i = 0; i < n; i += 1) {
     state.manaSerial = (state.manaSerial ?? 0) + 1;
-    list.push({id: state.manaSerial, key, source, whenSpent: structuredClone(whenSpent)});
+    list.push({id: state.manaSerial, key, source, called: state.objects[source]?.card ?? null, whenSpent: structuredClone(whenSpent)});
   }
 }
 
@@ -199,7 +199,7 @@ export function riderChoices(state, player, use, mana) {
    ability's use names no spell). */
 /* Or casting a spell its selector fits: "This mana can't be spent to cast a nonartifact spell" (Hydraulic Helper; card load 1128
    W2-S05; `cantSpend: {spell: {nonTypes: ["Artifact"]}}`), the card read as it is cast. */
-const withholds = (state, entry, use) => (entry.cantSpend.spell !== undefined
+export const withholds = (state, entry, use) => (entry.cantSpend.spell !== undefined
   ? state.objects[use.spell] !== undefined && compileSelector({...entry.cantSpend.spell, what: "card", zone: state.objects[use.spell].zone})(state, use.spell, {controller: state.objects[use.spell].controller})
   : state.objects[use.spell]?.zone === entry.cantSpend.castFrom);
 

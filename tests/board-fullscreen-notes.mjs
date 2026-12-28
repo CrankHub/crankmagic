@@ -9,7 +9,7 @@
      4. Each card another seat casts or plays is held up at the side for ten seconds, or until its ✕: never your own, never
         twice for one event, three at most, nothing from a view of a game seen for the first time.
      5. Settings: Hold priority after I cast and Skip my priority if no response possible, each a checkbox of its own size,
-        the words bold as the Card size label is; turning Skip off tells the room (`prefer`, askStack).
+        the words bold; turning Skip off and saving tells the room (`prefer`, askStack).
      6. Camera's Cards and Zoom go to 200% in every view; the commander tax sits below the card's title bar.
 
    Focus is the 3D view's HUD on a flat stage (Rob, 2026-10-28): every note is proved in both views. In 3D the drawers lie over
@@ -21,7 +21,7 @@
 import assert from "node:assert/strict";
 import {readFileSync, mkdirSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, saveSettings, ROOT} from "./uat/browser-runner.mjs";
 
 const {browser, base, stub, close} = await openBrowser({name: "board-fullscreen-notes", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[13];
@@ -192,17 +192,16 @@ try {
       await page.locator("[data-action=board-camera]").click();
     }
     /* ---- 5. Settings: the two choices ---- */
-    await page.locator("[data-action=board-table-menu]").click();
-    await page.locator("#cm-table-menu [data-action=board-tools]").click();
-    await page.locator("#cm-dialog [role=tab][data-tab=gameplay]").click();
-    const boxes = await page.evaluate(() => [...document.querySelectorAll(".cm-board-hold")].map((l) => {
-      const box = l.querySelector("input").getBoundingClientRect(), words = getComputedStyle(l.querySelector("span"));
-      return {text: l.textContent.trim(), w: Math.round(box.width), h: Math.round(box.height), weight: Number(words.fontWeight), size: parseFloat(words.fontSize), checked: l.querySelector("input").checked};
-    }));
-    eq(boxes.map((b) => [b.text, b.checked]), [["Hold priority after I cast", false], ["Skip my priority if no response possible", true]], `${mode}: both choices, Skip on by default`);
-    ok(boxes.every((b) => b.w <= 20 && b.h <= 20 && b.weight >= 700 && b.size >= 12), `${mode}: each a checkbox of its own size, the words bold (${JSON.stringify(boxes)})`);
+    await boardSettings(page, "gameplay");
+    const choice = (name) => page.getByRole("switch", {name, exact: true});
+    eq([await choice("Hold priority after I cast").getAttribute("aria-checked"), await choice("Skip my priority if no response is possible").getAttribute("aria-checked")], ["false", "true"], `${mode}: both choices, Skip on by default`);
+    const boxes = await page.evaluate(() => ["hold", "skip-empty"].map((id) => {const b = document.getElementById(`cm-set-${id}`).getBoundingClientRect(), name = document.querySelector(`label[for=cm-set-${id}]`), words = getComputedStyle(name); return {w: Math.round(b.width), h: Math.round(b.height), weight: Number(words.fontWeight), size: parseFloat(words.fontSize)};}));
+    ok(boxes.every((b) => b.w <= 48 && b.h <= 28 && b.weight >= 600 && b.size >= 13), `${mode}: each a switch of its own size, the words bold (${JSON.stringify(boxes)})`);
     sent.length = 0;
-    await page.locator("[data-board-skip-empty]").uncheck();
+    await choice("Skip my priority if no response is possible").click();
+    await page.waitForTimeout(200);
+    eq(sent.filter((x) => x.type === "prefer"), [], `${mode}: and the room is told nothing until it is saved`);
+    await saveSettings(page);
     await page.waitForTimeout(200);
     eq(sent.filter((x) => x.type === "prefer").map((x) => x.askStack), [true], `${mode}: turned off, the room is told: ask me whenever anything is on the stack`);
     ok(!errors.length, `${mode}: no page error (${errors.join(" | ")})`);

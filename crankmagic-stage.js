@@ -280,7 +280,7 @@
      to be an option in settings"). The table is drawn at `resolution` percent of the screen's own pixels: 150% by default
      (each CSS pixel drawn 1.5 times over on each axis on an ordinary screen, then smoothed down), from 50% for a weak
      graphics card to 200%, never past 4 drawn pixels per CSS pixel. A fact about this device, kept in localStorage like a
-     size; set in Settings › Play and in the table's Settings window, where it previews as it is dragged and Cancel puts it
+     size; set in Settings › Video, in the app and at the table, where it previews as it is dragged and Cancel puts it
      back. At 175% and over the land's shadows are drawn at their finest (quality). Until
      2026-10-25 every frame was sized to the stage's CSS pixels, whatever the scaling said: a 1x drawing on every screen. */
   const RES_KEY='cm-stage-resolution', RES_DEFAULT=150, RES_MIN=50, RES_MAX=200;
@@ -344,12 +344,6 @@
   function previewResolution(pct){previewRes=pct===null||pct===undefined?null:resStep(pct);return applyResolution();}
   /** Keep a resolution on this device and draw at it. */
   function setResolution(pct){const n=resStep(pct);previewRes=null;try{localStorage.setItem(RES_KEY,String(n));}catch{/* drawn, not remembered */}applyResolution();return n;}
-  /* Its slider, wherever it is drawn (Settings › Play, the table's Settings window): one handler, here. */
-  const resWords=(el,n)=>{el.value=String(n);el.setAttribute('aria-valuetext',`${n}%`);const out=el.parentElement?.querySelector('output');if(out)out.textContent=`${n}%`;};
-  if(root.document){
-    document.addEventListener('input',ev=>{const el=ev.target.closest?.('[data-stage-resolution]');if(el)resWords(el,previewResolution(el.value));});
-    document.addEventListener('change',ev=>{const el=ev.target.closest?.('[data-stage-resolution]');if(el)resWords(el,setResolution(el.value));});
-  }
   function script(src, ready) {
     if (ready()) return Promise.resolve();
     return new Promise((resolve,reject)=>{
@@ -613,7 +607,7 @@
      2026-12-23). Why is not known: in a room, and in Chromium by itself, the event arrived every time it was tried
      (ROB-684). So the loop asks at every frame it would draw. */
   const calm=s=>!!(s.opts.reduced||root.CrankMotion?.reduced?.());
-  /* THE LANDSCAPE'S MOTION, A SWITCH (ROB-682): Settings › Play and the table's Settings window. Off, the land is drawn
+  /* THE LANDSCAPE'S MOTION, A SWITCH (ROB-682): Settings › Video, in the app and at the table. Off, the land is drawn
      once per change and stands still, as a table is, and the graphics card rests between moves; the clock keeps its
      moment, so nothing jumps when it is switched on again. Kept on this device as `cm-stage-land-motion` set to `off`
      (nothing kept is on). Read once a page, and again when it is set or when Settings' Cancel puts the key back
@@ -624,16 +618,16 @@
     if(motionOn===null){motionOn=true;try{motionOn=localStorage.getItem(LAND_MOTION_KEY)!=='off';}catch{/* no storage: on */}}
     return motionOn;
   }
-  const motionWords=()=>{const on=landMotion();if(root.document)for(const el of document.querySelectorAll('[data-stage-land-motion]')){el.setAttribute('aria-checked',String(on));el.textContent=`Landscape motion: ${on?'On':'Off'}`;}};
   /** Keep the landscape's motion on or off on this device, and start or stop it where a landscape stands. */
   function setLandMotion(on){
     motionOn=!!on;
     try{if(motionOn)localStorage.removeItem(LAND_MOTION_KEY);else localStorage.setItem(LAND_MOTION_KEY,'off');}catch{/* applied, not remembered */}
-    if(current)still(current);motionWords();return motionOn;
+    if(current)still(current);return motionOn;
   }
-  /** The kept switch read again and applied: after something else has written the key (Settings' Cancel). */
-  function landMotionKept(){motionOn=null;if(current)still(current);motionWords();return landMotion();}
-  if(root.document)document.addEventListener('click',ev=>{if(ev.target.closest?.('[data-stage-land-motion]'))setLandMotion(!landMotion());});
+  /** The kept switch read again and applied: after something else has written the key (Restore Play defaults). */
+  function landMotionKept(){motionOn=null;if(current)still(current);return landMotion();}
+  /** Show it on or off without keeping it (Settings, before Save); null goes back to the one kept. */
+  function previewLandMotion(on){if(on===null||on===undefined)return landMotionKept();motionOn=!!on;if(current)still(current);return motionOn;}
   function pace(s) {
     if(current!==s||!s.engine)return;
     const c=s.clock||(landClock(s),s.clock);
@@ -829,6 +823,6 @@
   }
   root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
-    landMotion,setLandMotion,landMotionKept,LAND_MOTION_KEY,
+    landMotion,setLandMotion,landMotionKept,previewLandMotion,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
 })(globalThis);
