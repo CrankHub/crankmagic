@@ -16,7 +16,7 @@
         the rooms are gone (ROB-705).
      7. It happens whatever the view: a browser that opens in Focus, where no background is drawn, is switched too, and
         3D then shows the landscape.
-     8. Restore default settings (ROB-699) forgets the kept background, which gives the landscape, and leaves the mark:
+     8. Restore Play defaults (ROB-699) forgets the kept background, which gives the landscape, and leaves the mark:
         the mark is not a setting. A landscape picked after a reset is kept through a reload, so a reset never runs the
         switch a second time.
 
@@ -31,7 +31,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, saveSettings, closeSettings, ROOT} from "./uat/browser-runner.mjs";
 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
@@ -50,7 +50,7 @@ const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: 
 async function board(keep = {}, {view = "full"} = {}) {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
   await context.addInitScript(([kept, view]) => {
-    (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cm = C;});   /* the app's own object, for Restore default settings */
+    (globalThis.CrankFeatures ||= []).push((C) => {globalThis.__cm = C;});   /* the app's own object, for Restore Play defaults */
     if (sessionStorage.getItem("seeded")) return;
     sessionStorage.setItem("seeded", "1");
     localStorage.setItem("cm-board-view", view); localStorage.setItem("crankmagic-audio-muted", "true"); localStorage.setItem("cm-stage-land-draw", "still");
@@ -81,9 +81,10 @@ async function board(keep = {}, {view = "full"} = {}) {
   /* a landscape drawn: the stage is marked with it (`theme`: its land, "meadow" or "goblin-stronghold") */
   const onLand = async (what, theme = "meadow") => {await page.waitForFunction((t) => document.querySelector("#cm-board .cm-stage-region")?.dataset.land === t && !!CrankStage.diagnostics().backdrop?.id, theme, {timeout: 30000}).catch(() => {throw new Error(`${what}: the landscape was not drawn in time`);}); return drawn();};
   const onOther = (what) => onLand(what, "goblin-stronghold");
-  const menu = async () => {if (!await page.locator("#cm-table-menu").count()) await page.locator("#cm-board [data-action=board-table-menu]").click(); return page.getByLabel("Background", {exact: true});};
-  const pick = async (id) => {await (await menu()).selectOption(id);};
-  return {page, context, errors, open, kept, drawn, onLand, onOther, menu, pick};
+  /* the background Settings › Video shows, and one chosen there and saved */
+  const shown = async () => {await boardSettings(page, "video"); const id = await page.locator("#cm-set-background").inputValue(); await closeSettings(page); return id;};
+  const pick = async (id) => {await boardSettings(page, "video"); await page.locator("#cm-set-background").selectOption(id); await saveSettings(page);};
+  return {page, context, errors, open, kept, drawn, onLand, onOther, shown, pick};
 }
 
 try {
@@ -93,8 +94,7 @@ try {
     const first = await b.onLand("an old room kept");
     eq([first.land, first.backdrop], ["meadow", "meadow"], "a browser that kept a room before the landscape opens 3D on the landscape");
     eq(await b.kept(), [null, "1", "felt-card"], "the old room is forgotten, the mark of the switch is kept, and the table design is not touched");
-    eq(await (await b.menu()).inputValue(), "meadow", "the Table menu shows Meadow as the background drawn");
-    await b.page.locator("#cm-board [data-action=board-table-menu]").click();
+    eq(await b.shown(), "meadow", "Settings shows Meadow as the background drawn");
     await b.open();
     const again = await b.onLand("after a reload");
     eq([again.land, again.backdrop, await b.kept()], ["meadow", "meadow", [null, "1", "felt-card"]], "a reload: the landscape still, and nothing more is changed");
@@ -111,18 +111,18 @@ try {
     eq(b.errors, [], "an old room: no browser errors");
     await b.context.close();
   }
-  /* ---------------------------------------------------------------- 8: Restore default settings, on a browser already switched */
+  /* ---------------------------------------------------------------- 8: Restore Play defaults, on a browser already switched */
   {
     const b = await board({[KEPT]: OTHER, [MARK]: "1", [DESIGN]: "felt-card"});
     await b.onOther("a landscape kept by a browser already switched");
     await b.page.evaluate(() => globalThis.__cm.restorePlayDefaults());
-    const reset = await b.onLand("after Restore default settings");
-    eq([reset.land, reset.backdrop, await b.kept()], ["meadow", "meadow", [null, "1", null]], "Restore default settings draws Meadow, forgets the kept background and an old table design, and leaves the mark of the switch");
+    const reset = await b.onLand("after Restore Play defaults");
+    eq([reset.land, reset.backdrop, await b.kept()], ["meadow", "meadow", [null, "1", null]], "Restore Play defaults draws Meadow, forgets the kept background and an old table design, and leaves the mark of the switch");
     await b.pick(OTHER); await b.onOther("a landscape picked after the reset");
     await b.open();
     const after = await b.onOther("that landscape after a reload");
     eq([after.backdrop, await b.kept()], [OTHER, [OTHER, "1", null]], "a landscape picked after a reset is kept through a reload: the reset does not run the switch again");
-    eq(b.errors, [], "Restore default settings: no browser errors");
+    eq(b.errors, [], "Restore Play defaults: no browser errors");
     await b.context.close();
   }
   /* ---------------------------------------------------------------- 3: a background no longer offered */

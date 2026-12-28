@@ -29,7 +29,7 @@
  *                 stack or the room asks you something else. On another player's turn, Yield until my turn sends the room's
  *                 policy (ROB-28, ROB-733): it lasts until your own turn, stops for an attack on you, something of yours
  *                 targeted or a spell you could answer, required choices remain yours, and the view acknowledges Start
- *                 and Stop. Tools explains its scope. (A match launched before: Yield this turn, that one turn, everything.)
+ *                 and Stop. The control explains its scope. (A match launched before: Yield this turn, that one turn, everything.)
  *   vitals        a pill per seat (life, poison, a bar per commander toward 21); any pill opens Table vitals
  *   Show hand     ✋ or Space: the hand fanned over a dimmed board to contemplate; a card chosen (a click, or its
  *                 number) is held up with what it can do; Enter does it, Escape puts it back
@@ -484,7 +484,7 @@ globalThis.CrankBoard = Object.seal({
 
   let spectating = false, chatLog = [], chatDraft = "", chatSending = false, chatUnread = 0, chatStick = true;
   let tableId = null, table = null, view = null, socket = null, status = "idle", retry = 0, retryTimer = null;
-  let focus = null, picked = [], amounts = [], sending = false, tools = false, confirmEnd = false, closedByUs = false;
+  let focus = null, picked = [], amounts = [], sending = false, confirmEnd = false, closedByUs = false;
   const away = new Map();   /* seat number -> until, from the table and from the room's "away" frames */
   const awaySaid = new Map();   /* seat number -> {until, at}: the room's last "away" frame for it, and when it came */
   let attached = false;     /* the table page is showing the board (the board can hold a game with the page elsewhere) */
@@ -637,7 +637,6 @@ globalThis.CrankBoard = Object.seal({
     keep(HISTORY_TEXT_KEY, historyText()); historyTextPreview = null;
     applyHistoryText(document.getElementById('cm-board'));
   });
-  C.hudTextScaleSlider = hudSlider;
   document.addEventListener('input', event => {
     const el = event.target.closest?.('[data-play-hud]'); if (!el) return;
     hudPreview = Math.max(100, Math.min(200, Number(el.value) || 100));
@@ -707,7 +706,9 @@ globalThis.CrankBoard = Object.seal({
      you). Kept for the visit only: ⌖ Center in Camera puts it back. */
   camera.pan = {x: 0, y: 0};
   /* The background drawn: the table's or this device's kept one, or the default for a device that has kept none (CrankStage.backgroundOf; the landscape since ROB-682). */
-  const backdropId = () => {const kept = table?.appearance?.background || appearance.background; return globalThis.CrankStage?.backgroundOf?.(kept)?.id ?? kept;};
+  let backgroundPreview = null;
+  const keptBackground = () => backgroundPreview ?? (table?.appearance?.background || appearance.background);
+  const backdropId = () => {const kept = keptBackground(); return globalThis.CrankStage?.backgroundOf?.(kept)?.id ?? kept;};
   const cameraTilt = () => (TILT_MAX - camera.tilt) * (globalThis.CrankStage?.floorTilt?.(backdropId()) ?? TILT_SEATED) / TILT_MAX;
   /* How much longer the table runs on your side (Ctrl/⌘ + drag), a share of its resting length; kept on this device
      (CrankStage.geometry's `reach`). `stretch` is the drag under way, `stageGeom` the geometry the stage last drew. */
@@ -739,7 +740,7 @@ globalThis.CrankBoard = Object.seal({
      saw the landscape. Once per browser, a kept background that is not a landscape -- a room, or one no longer offered -- is forgotten, and 3D opens on the
      default. The mark is kept from then on; a kept landscape is left as it is. Since ROB-705 there are no rooms to pick, and a room still kept on a browser
      that already has the mark is drawn as the default (CrankStage.backgroundOf). Without the stage's catalog, or a browser that keeps nothing, nothing is done. */
-  /* The mark is not a setting: Restore default settings (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark. */
+  /* The mark is not a setting: Restore Play defaults (ROB-699, crankmagic-settings-play.js) forgets the kept background and leaves the mark. */
   const BACKGROUND_SWITCHED_KEY = "cm-stage-background-switched";
   (() => {
     const list = globalThis.CrankStage?.appearances?.backgrounds;
@@ -1521,156 +1522,40 @@ globalThis.CrankBoard = Object.seal({
     const at = stepAt(view.state.phase);
     return `<div class="cm-board-menu cm-board-steps" role="group" aria-label="This turn's steps" id="cm-board-steps"><h3>This turn</h3>${ribbon(true, at)}<p class="cm-muted">Done steps are struck through; the current one is in brass.</p></div>`;
   }
-  function toolsMenu() {
-    const over = view.status === "finished", left = !!departed(view.seat);
-    const end = confirmEnd
-      ? `${b("End for everyone · keep the record", "board-end", {confirm: "1"}, true)}${b("Keep playing", "board-end-cancel")}`
-      : b("End game", "board-end", {}, false, {disabled: over});
-    const [lo, hi] = C.cardScaleRange();
-    /* Hold remains a separate cast preference; explicit Yield belongs to the room (ROB-28). */
-    const yours = isYou(view.state.turnPlayerId);
-    const priority = `<div class="cm-actions">${skipControl()}</div>
-      <label class="cm-board-hold"><input type="checkbox" data-board-hold${stored(HOLD_KEY) === "on" ? " checked" : ""}><span>Hold priority after I cast</span></label>
-      <label class="cm-board-hold"><input type="checkbox" data-board-skip-empty${skipEmpty() ? " checked" : ""}><span>Skip my priority if no response possible</span></label>
-      <p class="cm-muted cm-board-yield-help">${yours ? "Skip to end passes your priority for you through the rest of your turn. It stops when anything is on the stack or you are asked anything else." : e(yieldHelp())}</p>`;
-    /* FOUR SECTIONS DOWN THE LEFT (Rob, 2026-10-26: "General, Video, Audio, Gameplay"), so the window fits without
-       scrolling and each section uses its whole width. Every control is the one it was; only where it sits changed. */
-    const tabs = [
-      {id: "general", icon: "⚙", label: "General", html: `
-        <div class="cm-actions cm-board-menu-row">${b("Set Side Drawer Modules", "board-modules-settings")}</div>
-        ${matPicker()}
-        <div class="cm-actions cm-board-menu-row">${gb(COACH, "Recommended actions", "board-coach", {}, {cls: ""})}${b("Table vitals", "board-vitals", {})}${b("AI Coach settings…", "ai-settings", {})}</div>
-        <div class="cm-actions cm-board-menu-row">${b("Try the callouts", "board-callout-demo", {}, false, {cls: "compact"})}<span class="cm-muted">Overlay ${overlay()}% · set in Settings › Play</span></div>`},
-      {id: "video", icon: "🖥", label: "Video", html: `
-        <div class="cm-board-size">${C.cardScaleSlider()}<p class="cm-muted">${lo}% – ${hi}% · the table's size: it sets Board cards and Hand cards too · remembered on this device · ⌘/Ctrl + / − also work</p></div>
-        ${resolutionSlider()}`},
-      {id: "audio", icon: "🔊", label: "Audio", html: soundMenu() || `<p class="cm-muted">Sound is not available in this browser.</p>`},
-      {id: "gameplay", icon: "⚔", label: "Gameplay", html: `
-        ${priority}
-        <p class="cm-muted">End game stops it for everyone and keeps its record. Concede leaves it to the others.</p>
-        <div class="cm-actions">${end}${b("Concede", "board-concede", {}, false, {disabled: over || left})}</div>`},
-    ];
-    return `<div class="cm-play-settings-body" role="group" aria-label="Settings" id="cm-board-tools">${C.tabbed({id: "play-settings", label: "Settings sections", tabs})}</div>`;
-  }
-
-  /* Graphics resolution (crankmagic-stage.js, which handles the slider wherever it is): previewed as it moves, Cancel
-     puts it back with the rest. */
-  function resolutionSlider() {
-    const S = globalThis.CrankStage;
-    if (!S?.resolution) return "";
-    const v = S.resolution(), R = S.RESOLUTION;
-    return `<div class="cm-board-size"><label class="cm-settings-slider">Graphics resolution <input type="range" min="${R.min}" max="${R.max}" step="10" value="${v}" data-stage-resolution aria-label="Graphics resolution" aria-valuetext="${v}%"><output>${v}%</output></label><p class="cm-muted">${R.min}% – ${R.max}% of the screen's pixels · this device</p></div>${landMotionSwitch()}`;
-  }
-  /* The landscape's motion (ROB-682; crankmagic-stage.js handles the switch wherever it is drawn): shown where this
-     device draws the landscape with its graphics card. Where it lays the still under the boards nothing moves, and a
-     line says so in the switch's place. Cancel puts it back with the rest (settingsKeys). */
-  function landMotionSwitch() {
-    const S = globalThis.CrankStage;
-    if (!S?.landMotion || !S.landDraw()) return "";
-    if (S.landDraw() !== "engine") return `<div class="cm-board-size"><p class="cm-muted">The Meadow is a still picture on this device: no graphics card is in use.</p></div>`;
-    const on = S.landMotion();
-    return `<div class="cm-board-size"><button type="button" class="v-button cm-chip-toggle" data-stage-land-motion role="switch" aria-checked="${on}">Landscape motion: ${on ? "On" : "Off"}</button><p class="cm-muted">The Meadow's water, wind and cloud shadows. Off, the land stands still and the graphics card rests between moves · this device</p></div>`;
-  }
-  /* SETTINGS IS A WINDOW (Rob, 2026-10-25: "when I press "Settings" in the dropdown, the settings screen should be a
-     pop-up window with close in the top right, and save and cancel in the bottom right. The window should be reactive to
-     the browser size."). Opened inside the Profile menu it ran past the bottom of the screen, and nothing scrolled it.
-     Now it is the app's dialog, sized to the window: its middle scrolls, its foot stays in view. Each control still
-     previews as it moves; Save keeps what is set, and Cancel, ✕, Escape, a press outside or any button that leaves it
-     (Concede, Recommended actions, …) put back what was set when it opened. */
-  const SETTINGS_LEAVE = new Set(["board-skip", "board-coach", "board-callout-demo", "board-concede", "board-vitals", "ai-settings", "board-modules-settings"]);
-  let settingsExit=null;
-  const settingsKeys = () => ["cm-mat", HOLD_KEY, SKIP_KEY, SCALE_KEY.board, SCALE_KEY.hand, "cm-card-scale:board", "cm-stage-resolution", "cm-stage-land-motion"];
-  /* PLAY MAT, in Settings (Rob, 2026-10-28): the mat your seat plays on, changed here as well as in the lobby. */
-  function matPicker() {
-    const mats = C.tableTools?.MATS;
-    if (!mats || !view || view.seat === null || view.seat === undefined || !table?.seats?.[view.seat]) return "";
-    const now = matOf(view.seat);
-    return `<div class="cm-board-menu-row cm-board-matpick"><label class="cm-settings-slider">Play mat <select data-board-mat aria-label="Play mat">${mats.map(([k, name]) => `<option value="${e(k)}"${k === now ? " selected" : ""}>${e(name)}</option>`).join("")}</select></label><span class="cm-muted">Everyone at the table sees it. Save keeps it, for this table and your next ones.</span></div>`;
-  }
-  function settingsNow() {
-    const a = sound();
-    return {kept: Object.fromEntries(settingsKeys().map((k) => [k, stored(k)])), sound: a ? a.volumes() : null};
-  }
-  function restoreSettings(before) {
-    const skipWas = skipEmpty();
-    handLive = null; clearTimeout(handKeep);
-    for (const [k, v] of Object.entries(before.kept)) try {if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);} catch {/* applied, not remembered */}
-    if (skipEmpty() !== skipWas) prefer();
-    C.setCardScale(C.cardScale(), {save: false});
-    globalThis.CrankStage?.previewResolution?.(null);
-    globalThis.CrankStage?.landMotionKept?.();
-    if (matPreview !== null) {matPreview = null; draw();}
-    document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {live: false}}));
-    const a = sound(), v = before.sound;
-    if (a && v) {
-      a.setBusVolume("sfx", v.sfx); a.setBusVolume("bgm", v.bgm);
-      if (a.volumes().muted !== v.muted) actions["board-mute"]();
-    }
-  }
-  /* The window's own words that follow a press inside it (End game's second tap, Mute), drawn again where they are. */
-  function refreshSettings() {
-    const body = tools && document.getElementById("cm-board-tools");
-    if (!body || !view) return;
-    const panels = () => document.querySelector("#cm-board-tools .cm-tabbed-panels");
-    const top = panels()?.scrollTop || 0, key = C.focusKey(document.activeElement);
-    body.outerHTML = toolsMenu();
-    const next = document.getElementById("cm-board-tools");
-    if (panels()) panels().scrollTop = top;
-    (C.focusFind(key) || next.querySelector("[data-action=board-end]"))?.focus({preventScroll: true});
-  }
-  function openSettings() {
-    profileOpen = false; cameraOpen=false;tableMenuOpen=false;menuOpen = false; historyOpen = false; stepsOpen = false; alsoOpen = false; confirmEnd = false;
-    draw();
-    const before = settingsNow();
-    let saved = false;
-    const d = C.modal("Settings", `<div class="cm-play-settings">${toolsMenu()}<div class="cm-form-footer cm-play-settings-foot cm-tabbed-foot">${b("Cancel", "close")}${b("Save", "board-settings-save", {}, true)}</div></div>`);
-    d.classList.add("cm-play-settings-dialog", "cm-tabbed-dialog");
-    tools = true;
-    const session=settingsExit={closed:false,afterClose:null};
-    const leave = (event) => {
-      const el = event.target.closest?.("#cm-board-tools [data-action]");
-      if (el && (SETTINGS_LEAVE.has(el.dataset.action) || (el.dataset.action === "board-end" && el.dataset.confirm === "1"))) d.close();
-    };
-    d.addEventListener("click", leave);
-    d.addEventListener("close", () => {
-      d.removeEventListener("click", leave);
-      tools = false; confirmEnd = false;
-      if (!saved) restoreSettings(before);
-      session.closed=true;
-      if (d.open) {session.afterClose=null;if(settingsExit===session)settingsExit=null;return;}   /* another window took its place */
-      d.querySelector(".cm-play-settings")?.remove();
-      const a = document.activeElement;
-      if (!a || a === document.body || d.contains(a)) document.querySelector("#cm-board [data-action=board-table-menu]")?.focus({preventScroll: true});
-      const after=session.afterClose;session.afterClose=null;if(settingsExit===session)settingsExit=null;after?.();
-    }, {once: true});
-    actions["board-settings-save"] = async () => {
-      saved = true;
-      const mat = matPreview;
-      if (mat !== null && table?.tableId) {
-        try {
-          const T = C.tableTools;
-          await T.api("POST", `${T.tableUrl(table.tableId)}/mat`, {mat});
-          T.rememberMat(mat);
-          if (table.seats?.[view.seat]) table.seats[view.seat].mat = mat;
-        } catch (error) {C.notice(`Your mat did not change: ${error.message}`, true, {undo: false});}
-        matPreview = null; draw();
-      }
-      d.close();
-    };
-  }
-
-  /* The sound (B8; the pack's three ui rows): the effects and the music, each a slider, and a mute. */
-  function soundMenu() {
-    const a = sound();
-    if (!a) return "";
-    const v = a.volumes(), row = (bus, label) => `<label class="cm-board-sound"><span>${label}</span><input type="range" min="0" max="100" step="1" value="${Math.round(v[bus] * 100)}" data-board-sound="${bus}" aria-label="${label} volume" aria-valuetext="${Math.round(v[bus] * 100)}%"><output>${Math.round(v[bus] * 100)}%</output></label>`;
-    return `<div class="cm-board-sounds" role="group" aria-label="Sound"><h3>Sound</h3>${row("sfx", "Effects")}${row("bgm", "Music")}${b(v.muted ? "Sound off · turn on" : "Mute", "board-mute", {}, false, {cls: `compact${v.muted ? " is-on" : ""}`})}${a.isArmed() ? "" : `<p class="cm-muted">Sound starts at your first click on the board.</p>`}</div>`;
-  }
+  /* THE TABLE'S SIDE OF SETTINGS (ROB-724). Every Play setting is one row in crankmagic-settings-play.js, and the app and the
+     table draw the same rows in the same window. What a row cannot know by itself -- the mat on your seat, the land behind
+     the boards, what the room is told, the sound now playing -- it asks here. The four-tab Play settings window is gone. */
+  const redraw = () => {if (view && attached) draw();};
+  const seatOf = () => (view && attached && view.spectator !== true ? table?.seats?.[view.seat] || null : null);
+  C.playTable = {
+    live: () => !!(view && attached),
+    redraw,
+    told() {prefer(); redraw();},
+    /* Your seat's mat: seen at once, kept for this table and your next ones by Save. Null where you have no seat. */
+    mat: () => {const seat = seatOf(); return seat ? seat.mat || "felt" : null;},
+    showMat(mat) {matPreview = mat; redraw();},
+    async keepMat(mat) {
+      const T = C.tableTools, seat = seatOf(), was = seat?.mat;
+      if (!seat || !table?.tableId) {T.rememberMat(mat); return;}
+      seat.mat = mat; matPreview = null; redraw();
+      try {await T.api("POST", `${T.tableUrl(table.tableId)}/mat`, {mat}); T.rememberMat(mat);}
+      catch (error) {seat.mat = was; redraw(); C.notice(`Your mat did not change: ${error.message}`, true, {undo: false});}
+    },
+    background: () => globalThis.CrankStage?.backgroundOf(appearance.background).id,
+    showBackground(id) {backgroundPreview = id; redraw();},
+    keepBackground(id) {appearance.background = id; backgroundPreview = null; keep("cm-stage-background", id); redraw();},
+    sound: () => sound(),
+    keepMuted(on) {const a = sound(); if (!a) return; a.setMuted(on); if (!on && view && attached) {const bed = CrankAudio.bedFor(view, view.seat); if (bed) a.startBgm(bed);}},
+    modules: PANE_MODULES,
+    layout: () => paneLayout(),
+    /* A drawer layout just saved: the arrows that order the modules are out, and what is asked of you stays in reach. */
+    layoutKept() {paneEditing = true; if (view?.decision) openModuleDrawer("actions"); if (coach.open) openModuleDrawer("coach"); redraw();},
+  };
   /* ---- THE PLAYMAT, one component at three sizes ----
      focus  the Focus view's board: zone frames, labels, the History band, the step ribbon on your own board
      full   Full screen's big board, and `opp` its opponents: full bleed, no frames, zones implied by placement
      phone  the phone's one board */
-  /* Your mat while Settings has one chosen and not yet saved: seen at once, put back by Cancel, sent to the table by Save. */
+  /* Your mat, and the land behind the boards, while Settings has one chosen and not yet saved: seen at once, put back by Cancel. */
   let matPreview = null;
   const matOf = (i) => (matPreview !== null && view && isYou(i)) ? matPreview : ((table && table.seats && table.seats[i]) || {}).mat || "felt";
   const seatLabel = (p) => (isYou(p.playerId) ? `You · ${p.name}` : p.name);
@@ -2052,13 +1937,13 @@ globalThis.CrankBoard = Object.seal({
       <button type="button" class="cm-stage-handle cm-stage-left cm-drawer-tab${pending ? ' has-decision' : ''}" data-action="board-stage-rail"${decisionPopup() ? ' style="visibility:hidden" disabled' : ''} aria-expanded="${stageRail}" aria-controls="cm-actions-drawer" aria-label="${stageRail ? 'Collapse' : 'Expand'} Actions${pending ? ', a decision is waiting' : ''}"><span class="cm-tab-label">Actions</span>${pending ? '<i class="cm-tab-count" aria-hidden="true">1</i>' : ''}</button>
       <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}" id="cm-stack-drawer" aria-label="The table" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
       ${stageSide && !phone() ? `<span class="cm-board-panelgrip">${grip('panelw', 'The drawer width: drag, or use the arrow keys', panelWidth(), PANELW, 'vertical')}</span>` : ''}
-      <header><b>Stack & history</b>${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close table panel')}</header>${stageModules('right')}</aside>
+      <header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close table panel')}</header>${stageModules('right')}</aside>
       <button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${stageSide}" aria-controls="cm-stack-drawer" aria-label="${stageSide ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${chatUnread && !stageSide ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${chatUnread && !stageSide ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>${!phone()&&historyOpen?historyMenu():''}`;
   }
-  /* PLAY SETTINGS AND THE BACKGROUND live here (the table design went with the rooms, ROB-705) (Rob, 2026-10-29; Luke's playtest: he could not find backgrounds or the
-     drawer modules, both under Camera). Camera is the view's own: seats, tilt, zoom, sizes. Drawer modules are inside Play settings. */
+  /* TABLE ▾ IS WHAT YOU DO AT THIS TABLE, never a setting (ROB-724, D5). The Background and the drawer modules, which moved here
+     from Camera (ROB-220; Luke's playtest: he could not find them), are in Settings ⚙, beside it in the header. */
   function tableMenu() {
-    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${hud() ? maxItem() : ''}${b('History','board-history')}${table?.youAreHost ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end')) : ''}${b('Table rules', 'board-table-rules')}${b('Play settings','board-tools').replace('<button ','<button aria-haspopup="dialog" ')}${stageEnabled() ? `<label class="cm-stage-style">Background <select data-stage-style="background" aria-label="Background">${(CrankStage.appearances.backgrounds).map(x=>{const off=x.land&&!CrankStage.landAvailable();return `<option value="${x.id}"${CrankStage.backgroundOf(appearance.background).id===x.id?" selected":""}${off?" disabled":""}>${x.name}${off?" (needs a graphics card)":""}</option>`;}).join("")}</select></label>` : ""}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede')}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
+    return `<div class="cm-table-menu"><button type="button" data-action="board-table-menu" aria-expanded="${tableMenuOpen}" aria-controls="cm-table-menu">Table ▾</button>${tableMenuOpen ? `<div id="cm-table-menu" role="group" aria-label="Table">${hud() ? maxItem() : ''}${b('History','board-history')}${view.spectator !== true ? (confirmEnd ? `<p>End the game for everyone? The record is kept.</p>${b('Cancel', 'board-end-cancel')}${b('End game for everyone', 'board-end', {confirm:'1'}, true)}` : b('End game for everyone', 'board-end', {}, false, {disabled: view.status === 'finished'})) : ''}${b('Table rules', 'board-table-rules')}${b('Table vitals', 'board-vitals')}${gb(COACH, "Recommended actions", "board-coach", {}, {cls: ""})}${b('Help', 'page-help', {help:'table'})}${b('Concede', 'board-concede', {}, false, {disabled: view.status === 'finished' || view.spectator === true || !!departed(view.seat)})}${b('Leave table', 'board-leave-page')}${b('CrankMagic Pages','board-menu').replace('<button ','<button aria-haspopup="true" aria-expanded="'+menuOpen+'" ')}</div>${menuOpen ? `<aside class="cm-table-flyout" aria-label="CrankMagic Pages">${menu()}</aside>` : ''}` : ''}</div>`;
   }
   function cameraMenu() { return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div>${phone() ? "" : switcher()}<span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}<button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset</button>${hudSlider()}
         ${stageEnabled() ? `<label>Tilt <input type="range" min="0" max="${TILT_MAX}" value="${Math.round(camera.tilt)}" data-stage-camera="tilt" aria-label="Table tilt"><output>${Math.round(camera.tilt)}°</output></label>` : ""}
@@ -2104,16 +1989,7 @@ globalThis.CrankBoard = Object.seal({
   }
   function stageProfile(me) {
     const initials=(me.name || 'Player').trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
-    return `<div class="cm-stage-profile">${ib("✉", "send-feedback", "Send feedback", {}, {cls: "compact cm-feedback-glyph"})}<button type="button" class="cm-profile-avatar" data-action="board-profile" aria-label="Account menu" aria-haspopup="true" aria-controls="cm-user-menu" aria-expanded="${C.accountMenuOpen?.() || false}" title="${e(me.name)} · Account menu"><span aria-hidden="true">${e(initials)}</span></button></div>`;
-  }
-  function moduleSettings() {
-    tools = false; profileOpen = false; draw();
-    const layout = paneLayout();
-    C.modal("Set Side Drawer Modules", `<div id="cm-drawer-settings"><p>Choose where each module appears. After saving, use the arrow buttons in the drawers to change the order.</p><table class="cm-drawer-settings"><thead><tr><th scope="col">Module</th><th scope="col">Left</th><th scope="col">Right</th><th scope="col">None</th></tr></thead><tbody>${PANE_MODULES.map(([id,title]) => {
-      const current = layout.left.includes(id) ? "left" : layout.right.includes(id) ? "right" : "none";
-      if(id==='actions')return `<tr><th scope="row">${title}</th><td colspan="3">Always in the left drawer; your decision stays available.</td></tr>`;
-      return `<tr><th scope="row">${title}</th>${["left","right","none"].map(side => `<td><input type="radio" name="module-${id}" value="${side}" aria-label="${title}: ${side[0].toUpperCase()+side.slice(1)}"${side===current?" checked":""}></td>`).join("")}</tr>`;
-    }).join("")}</tbody></table><p class="cm-muted">Saved with your player profile through cloud library sync. Actions stays on the left and can be collapsed. Hiding an optional module keeps its game data.</p><div class="cm-form-footer">${b("Cancel", "close")}${b("Save drawer modules", "board-modules-save", {}, true)}</div></div>`);
+    return `<div class="cm-stage-profile">${phone() ? "" : ib("⚙", "board-settings", "Settings", {}, {cls: "compact cm-settings-glyph"}).replace("<button ", '<button aria-haspopup="dialog" ')}${ib("✉", "send-feedback", "Send feedback", {}, {cls: "compact cm-feedback-glyph"})}<button type="button" class="cm-profile-avatar" data-action="board-profile" aria-label="Account menu" aria-haspopup="true" aria-controls="cm-user-menu" aria-expanded="${C.accountMenuOpen?.() || false}" title="${e(me.name)} · Account menu"><span aria-hidden="true">${e(initials)}</span></button></div>`;
   }
   /* THE MANA POOL (Rob, 2026-10-26: "a total sum of available mana ... all summed by the 5 colors + colorless with the
      number directly under the mana symbol, and 2 mana symbols per row, so 3 rows + 1 row above them of the 2 summary
@@ -2312,7 +2188,7 @@ globalThis.CrankBoard = Object.seal({
     const tabL = tabBox("left"), capClear = capBox?.width ? {x: Math.round(capBox.right - at0.left + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
     const landClear = capClear || tabL ? {x: Math.max(capClear?.x || 0, tabL?.x || 0), y: Math.max(capClear?.y || 0, tabL?.y || 0)} : null, landClearRight = tabBox("right");
     const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
-      background: table?.appearance?.background || appearance.background,
+      background: keptBackground(),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
       combat: view.state.phase?.startsWith("COMBAT_") ?? false, instant: view.state.stack.some((s) => /Instant/i.test(typeLineOf(s))),
@@ -3618,7 +3494,7 @@ globalThis.CrankBoard = Object.seal({
      Three at most on screen, the oldest leaving first; each enters in 300 ms, holds 0.9 s plus the Overlay setting's
      share (Settings › Play, 0 to 100: 0 is off), and leaves in 150 ms. Reduce motion shows the final frame and the exit
      alone. The layer lies beside the board, so a view's repaint never takes a callout away mid-word. ---- */
-  const overlay = () => {const v = Number((((C.state.preferences || {}).play || {}).overlay)); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60;};
+  const overlay = () => {const v = Number(C.playShown("overlay")); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60;};
   const GLYPH = {
     swords: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l5 1 9 9-2 2-9-9zM21 4l-5 1-9 9 2 2 9-9zM5 17l2 2M17 17l2 2M4 20l3-3M20 20l-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     shield: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
@@ -3702,16 +3578,13 @@ globalThis.CrankBoard = Object.seal({
     return out.slice(0, 6);
   }
   globalThis.CrankBoard.calloutsFor = calloutsFor;
-  const SAMPLE_CALLOUTS = [{tone: "value", glyph: "trophy", word: "YOUR TURN", line: "Turn 9"}, {tone: "harm", glyph: "swords", word: "INCOMING", number: "×3", line: "3 attacking you"},
-    {tone: "harm", glyph: "burst", word: "HIT", number: "-7", line: "You · 33"}, {tone: "answer", glyph: "slash", word: "COUNTERED", line: "Rhystic Study, by Counterspell"},
-    {tone: "growth", glyph: "pips", word: "", number: "+2", line: "Ezuri, Renegade Leader"}, {tone: "value", glyph: "bloom", word: "TOKENS", number: "×4", line: "Krenko, Mob Boss"},
-    {tone: "fade", glyph: "fade", word: "EXILED", line: "Sun Titan"}, {tone: "harm", glyph: "seal", word: "KO", line: "Maya · 0 life", big: true}];
+  /* what Settings' Try plays */
+  const SAMPLE_CALLOUT = {tone: "value", glyph: "trophy", word: "YOUR TURN", line: "Turn 9"};
   /* NEVER BEHIND THE GAME (Rob's one-person, three-AI table, Oct 21). The AI seats' turns come in bursts, each view up to
      six callouts, read one every ~0.6 s -- so over a game the queue fell turns behind: the solo run's last screen showed
      "YOUR TURN · Turn 33" on turn 38, over the game-over panel and its buttons. So when a view's callouts come, those
      still waiting from a view more than CALLOUT_STALE_MS before are passed over (a KO, a FATAL and the game's end never
-     are), and the game's end clears the queue and the layer: its word is the last. One batch alone -- Try the callouts
-     -- is read whole. */
+     are), and the game's end clears the queue and the layer: its word is the last. One batch alone is read whole. */
   const CALLOUT_STALE_MS = 2000;
   function queueCallouts(queue, list, now) {
     const stamped = list.map((c) => ({...c, at: now}));
@@ -3790,7 +3663,11 @@ globalThis.CrankBoard = Object.seal({
     /* the next one a beat later, so two in a row are read one at a time */
     calloutTimer = setTimeout(nextCallout, Math.min(700, hold / 3));
   }
-  actions["board-callout-demo"] = () => {tools = false; draw(); callouts(SAMPLE_CALLOUTS);};
+  /* Settings' Try: one callout over the table, as loud as the slider stands, with the window out of the way while it plays. */
+  actions["board-callout-demo"] = () => {
+    if (!overlay()) {C.notice("Callouts are off. Move the slider right to see one.", false, {undo: false}); return;}
+    C.settingsPeek?.(1300 + overlay() * 10 + 200); callouts([SAMPLE_CALLOUT]);
+  };
 
   /* WHAT THE OTHER PLAYERS PLAY, HELD UP TO SEE (Rob, 2026-10-21: "AI player's plays should pause and show each card it
      plays as a pop-up on my screen that fades after 10 seconds or I click close on it"). Each spell cast and land played by
@@ -4094,7 +3971,7 @@ globalThis.CrankBoard = Object.seal({
     }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
-        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
+        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
     for(const saved of drawerPositions)if(saved.view===host.dataset.view){const drawer=document.getElementById(saved.id);if(drawer&&host.contains(drawer))drawer.scrollTop=saved.top;}
     const nextMain=host.querySelector('.cm-board-main');if(focusPosition&&nextMain?.querySelector('.cm-board-stage>.cm-mat')?.dataset.seat===focusPosition.seat)nextMain.scrollTop=focusPosition.y;
     host.dataset.rowScrollMatch = rowKey;
@@ -4269,7 +4146,7 @@ globalThis.CrankBoard = Object.seal({
   /* THE HOLOGRAM STANDEES (ROB-369, H0; crankmagic-holo.js): in the 3D view, each creature in the combat on the table stands
      up from its card as its art in light, goes at what it attacks and dissolves where it dies. Settings › Play: Holograms
      (on unless switched off) and Effects, the smoke and glow over them (0 to 100, 60 unless set). Phones draw no 3D view. */
-  const holoPrefs = () => {const p = (C.state.preferences || {}).play || {}, v = Number(p.effects); return {on: p.holograms !== false, effects: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60};};
+  const holoPrefs = () => {const v = Number(C.playShown("effects")); return {on: C.playShown("holograms") !== false, effects: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 60};};
   function holo(host) {
     const region = host.querySelector(".cm-stage-region"), p = holoPrefs();
     globalThis.CrankHolo?.update(view, region, {on: !!region && stageEnabled() && p.on, effects: p.effects, reduced: reduced()});
@@ -4519,8 +4396,7 @@ globalThis.CrankBoard = Object.seal({
       shell(false);
       if (audio) audio.stopBgm(400);
       globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;} peek(null); setMatMax(false); leaveFullscreen();
-      if (tools) document.getElementById("cm-dialog")?.close();
-      tools = false; confirmEnd = false; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
+      confirmEnd = false; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
       coach.open = false; coach.asked += 1; coach.typing = false;
       calloutQueue = []; clearTimeout(calloutTimer); calloutTimer = null;
       gameChip();
@@ -4550,8 +4426,7 @@ globalThis.CrankBoard = Object.seal({
       if (audio) audio.stopBgm(400);
       disconnect(); globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;}
       document.getElementById("cm-game-on")?.remove();
-      if (tools) document.getElementById("cm-dialog")?.close();
-      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; tools = false; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
+      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
       historyOpen = false; historyFilter = ""; menuOpen = false; stepsOpen = false; panelOpen = false; skipping = null; records = null;
       coachInput=null;coachGate={key:null,available:false};coach.open = false; coach.thread = []; coach.typing = false; coach.asked += 1; peek(null); setMatMax(false); leaveFullscreen();
     },
@@ -4950,7 +4825,6 @@ globalThis.CrankBoard = Object.seal({
     const d = view && view.decision;
     if (d && d.kind === "draw" && !sending) send({indices: [d.options[0].index]});
   };
-  actions["board-mute"] = () => {const a = sound(); if (!a) return; a.setMuted(!a.volumes().muted); if (!a.volumes().muted && view) {const bed = CrankAudio.bedFor(view, view.seat); if (bed) a.startBgm(bed);} draw(); refreshSettings();};
   actions["board-skip"] = () => {
     if (!view || view.status === "finished") return;
     if (!isYou(view.state.turnPlayerId)) {
@@ -5068,12 +4942,6 @@ globalThis.CrankBoard = Object.seal({
       if(!globalThis.CrankMotion?.reduced()) document.querySelector(".cm-stage-fan-cards")?.animate([{transform:`translateX(${direction*28}px)`,opacity:.75},{transform:"translateX(0)",opacity:1}],{duration:180,easing:"ease-out"});
     }
   }
-  document.addEventListener("change", event => {
-    const el=event.target.closest?.("[data-stage-style=background]");if(!el)return;
-    /* A landscape this device cannot draw is not taken (its option is disabled; this holds for a value set any other way). */
-    if(CrankStage.backgroundOf(el.value).id!==el.value){draw();return;}
-    if(CrankStage.appearances.backgrounds.some(x=>x.id===el.value)){appearance.background=el.value;keep("cm-stage-background",el.value);draw();}
-  });
   actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
   let modulePress = null;
   document.addEventListener('pointerdown', event => {
@@ -5101,16 +4969,9 @@ globalThis.CrankBoard = Object.seal({
   actions['board-table-menu'] = el => {tableMenuOpen = !tableMenuOpen; cameraOpen = false; confirmEnd = false; opened(el,tableMenuOpen); draw();};
   actions['board-table-rules'] = () => {tableMenuOpen = false; C.modal('Table rules', `<p>${e(table?.rules?.name || 'Commander')}</p>${b('Close','close')}`); draw();};
   actions['board-leave-page'] = () => {C.board.close(); C.go('game');};
-  actions["board-profile"] = el => {tools=false;if(C.accountMenuOpen?.())C.closeAccountMenu?.();else C.openAccountMenu?.(el);};
-  actions["board-modules-settings"] = moduleSettings;
-  C.sideDrawerSettings = moduleSettings;
-  actions["board-modules-save"] = async () => {
-    const dialog=document.getElementById("cm-drawer-settings");if(!dialog)return;
-    const chosen=new Map(PANE_MODULES.map(([id])=>[id,id==='actions'?'left':dialog.querySelector(`input[name="module-${id}"]:checked`)?.value || "none"]));
-    const old=paneLayout(), next={left:[],right:[]};
-    for(const side of ["left","right"]) next[side]=[...old[side],...PANE_MODULES.map(([id])=>id)].filter((id,i,all)=>all.indexOf(id)===i&&chosen.get(id)===side);
-    if(await savePaneModules(next)){paneEditing=true;if(view?.decision) openModuleDrawer("actions");if(coach.open)openModuleDrawer("coach");actions.close();draw();}
-  };
+  actions["board-profile"] = el => {if(C.accountMenuOpen?.())C.closeAccountMenu?.();else C.openAccountMenu?.(el);};
+  /* The drawer's own way to its settings: which modules sit where, in Settings › Gameplay. */
+  actions["board-modules-choose"] = () => {C.openSettings({tab: "gameplay", pane: "modules"});};
   actions["board-modules-edit"] = () => {paneEditing = !paneEditing; draw();};
   actions["board-module-move"] = el => {
     const side=el.dataset.side || "right", ids = paneModules(side), from = ids.indexOf(el.dataset.module), to = from + Number(el.dataset.by);
@@ -5796,7 +5657,7 @@ globalThis.CrankBoard = Object.seal({
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
-  /* RESTORE DEFAULT SETTINGS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
+  /* RESTORE PLAY DEFAULTS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
      card forgets every Play key this device keeps and empties the Play preferences, then calls this so a board already open
      takes the defaults without a reload: what the board holds in memory (the view, the camera, Max and the Focus mat's size
      (ROB-697), the appearance, the left drawer, the life list, the sound) goes back to the code's own defaults, the room is told
@@ -6161,9 +6022,9 @@ globalThis.CrankBoard = Object.seal({
   /* The button a menu was opened from, for Escape to give the focus back to. */
   let popupFrom = null;
   const opened = (el, open) => {popupFrom = open ? C.focusKey(el) : null;};
-  actions["board-menu"] = (el) => {menuOpen = !menuOpen; stepsOpen = false; tools = false; historyOpen = false; alsoOpen = false; opened(el, menuOpen); draw();};
-  actions["board-also"] = (el) => {alsoOpen = !alsoOpen; menuOpen = false; stepsOpen = false; tools = false; historyOpen = false; opened(el, alsoOpen); draw();};
-  actions["board-steps"] = (el) => {stepsOpen = !stepsOpen; menuOpen = false; tools = false; historyOpen = false; opened(el, stepsOpen); draw();};
+  actions["board-menu"] = (el) => {menuOpen = !menuOpen; stepsOpen = false; historyOpen = false; alsoOpen = false; opened(el, menuOpen); draw();};
+  actions["board-also"] = (el) => {alsoOpen = !alsoOpen; menuOpen = false; stepsOpen = false; historyOpen = false; opened(el, alsoOpen); draw();};
+  actions["board-steps"] = (el) => {stepsOpen = !stepsOpen; menuOpen = false; historyOpen = false; opened(el, stepsOpen); draw();};
   actions["board-panel"] = () => {panelOpen = !panelOpen; if (panelOpen && coach.open) {coach.open = false; drawCoach();} draw();};
   actions["board-panel-tab"] = (el) => {if (PANEL_TABS.some(([k]) => k === el.dataset.view)) {panelTab = el.dataset.view; draw();}};
   let lastPhone = null;
@@ -6172,13 +6033,13 @@ globalThis.CrankBoard = Object.seal({
     const now = phone() ? (innerHeight > innerWidth ? "portrait" : "landscape") : "no";
     if (now !== lastPhone) {lastPhone = now; draw(); if (coach.open) drawCoach();} else fit();
   });
-  actions["board-vitals"] = () => {if (view) tableVitals();};
+  actions["board-vitals"] = (el) => {if (!view) return; if (el?.closest?.("#cm-table-menu")) {tableMenuOpen = false; draw(); document.querySelector("#cm-board [data-action=board-table-menu]")?.focus({preventScroll: true});} tableVitals();};
   actions["board-view"] = (el) => {setMode(el.dataset.view); document.querySelector("#cm-board [data-action=board-camera]")?.focus({preventScroll: true});};
   /* 3D is a game view, independent of browser full-screen. */
   function setMode(next) {
     if (!VIEWS.some(([k]) => k === next)) return;
     maxCameraHold(matMax && next === "focus");   /* Max stays through a change of view; the zoom and place it holds are Focus's alone */
-    mode = next; cameraOpen = false; profileOpen = false; tools = false; confirmEnd = false; menuOpen = false; stepsOpen = false; historyOpen = false;
+    mode = next; cameraOpen = false; profileOpen = false; confirmEnd = false; menuOpen = false; stepsOpen = false; historyOpen = false;
     /* Full screen opens on your own board (its point is your playable space); ⟳ walks round from there. */
     if (view) focus = mode === "full" ? view.seat : (focus ?? view.seat);
     try {localStorage.setItem(VIEW_KEY, mode);} catch {}
@@ -6369,7 +6230,7 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("keydown", (event) => {
     if(C.accountMenuOpen?.() || document.querySelector('#cm-user-menu:popover-open'))return;
     const popup=document.querySelector('.cm-required-popup:not(.is-paused)');
-    if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !tools && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){
+    if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){
       if(event.key==='Escape'){event.preventDefault();actions[allAsk?'board-flow-all-cancel':'board-flow-cancel']();return;}
       if(event.key==='Tab'){
         const controls=[...popup.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(el.matches('summary')||!el.closest('details:not([open])'));});
@@ -6385,9 +6246,8 @@ globalThis.CrankBoard = Object.seal({
        still remembered: that memory must not take the Escape meant for the inspection (ROB-236; it took two presses). */
     if (event.key === "Escape" && peekId !== null && !showing) {peek(null); if (!inspection) return;}
     if (event.key === "Escape" && stackShown !== null) stackPeek(null);
-    /* ⌘/Ctrl + and − still size the cards with the Settings window open, as its card-size line says. */
     const sizing = (event.ctrlKey || event.metaKey) && ["+", "=", "-", "_"].includes(event.key);
-    if (!document.getElementById("cm-board") || !view || (document.querySelector("#cm-dialog[open]") && !(tools && sizing))) return;
+    if (!document.getElementById("cm-board") || !view || document.querySelector("#cm-dialog[open]")) return;
     const tag = (document.activeElement && document.activeElement.tagName) || "";
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(tag);
     if (event.key === "Escape" && showing) {
@@ -6395,10 +6255,10 @@ globalThis.CrankBoard = Object.seal({
       return;
     }
     /* A menu closed by Escape gives the focus back to the button that opened it, if the focus was on the board. */
-    if (event.key === "Escape" && (historyOpen || menuOpen || stepsOpen || tools || alsoOpen || profileOpen || tableMenuOpen)) {
+    if (event.key === "Escape" && (historyOpen || menuOpen || stepsOpen || alsoOpen || profileOpen || tableMenuOpen)) {
       const a = document.activeElement, back = !a || a === document.body || a.closest("#cm-board") ? popupFrom : null;
-      const nested = profileOpen && (historyOpen || menuOpen || tools);
-      tableMenuOpen = false; profileOpen = nested; historyOpen = false; menuOpen = false; stepsOpen = false; tools = false; alsoOpen = false; confirmEnd = false; popupFrom = nested ? C.focusKey(document.querySelector("#cm-board [data-action=board-profile]")) : null; draw();
+      const nested = profileOpen && (historyOpen || menuOpen);
+      tableMenuOpen = false; profileOpen = nested; historyOpen = false; menuOpen = false; stepsOpen = false; alsoOpen = false; confirmEnd = false; popupFrom = nested ? C.focusKey(document.querySelector("#cm-board [data-action=board-profile]")) : null; draw();
       const el = C.focusFind(back);
       if (el && el.isConnected) el.focus({preventScroll: true});
       return;
@@ -6414,9 +6274,6 @@ globalThis.CrankBoard = Object.seal({
       event.preventDefault();
       const n = C.setCardScale(C.cardScale() + (event.key === "-" || event.key === "_" ? -10 : 10));
       document.dispatchEvent(new CustomEvent("cm-card-scale", {detail: {scale: n, live: false}}));
-      const slider = document.querySelector("#cm-board-tools [data-card-scale]"), out = slider?.parentElement.querySelector("output");
-      if (slider) {slider.value = String(n); slider.setAttribute("aria-valuetext", `${n}%`);}
-      if (out) out.textContent = `${n}%`;
       fit();
       return;
     }
@@ -6444,14 +6301,19 @@ globalThis.CrankBoard = Object.seal({
       tableMenuOpen = true; draw(); document.querySelector('[data-action=board-table-menu]')?.focus(); return;
     }
   });
-  actions["board-tools"] = () => openSettings();
+  /* ⚙ opens the one Settings window, on Gameplay. A phone's header has no room for it: there Settings is in the account menu. */
+  actions["board-settings"] = () => {
+    cameraOpen = false; tableMenuOpen = false; menuOpen = false; historyOpen = false; stepsOpen = false; alsoOpen = false; confirmEnd = false; draw();
+    document.querySelector("#cm-board [data-action=board-settings]")?.focus({preventScroll: true});
+    C.openSettings({tab: "gameplay"});
+  };
   actions["board-coach"] = el => {
-    const leaving=el?.closest?.('#cm-board-tools')?settingsExit:null;
-    profileOpen=false;coach.open=!coach.open;tools=false;historyOpen=false;
+    const fromMenu=!!el?.closest?.('#cm-table-menu');if(fromMenu)tableMenuOpen=false;
+    profileOpen=false;coach.open=!coach.open;historyOpen=false;
     const request=coachFocusRequest=coach.open?{key:coachKey(),matchId:view?.matchId,armed:false,from:null}:null;
     if(coach.open){if(!moduleSide("coach"))inspection=null;panelOpen=false;openModuleDrawer("coach");if(phone()){stageSide=true;stageRail=false;}}
-    draw();drawCoach();
-    if(request){const arm=()=>{if(coachFocusRequest!==request)return;const a=document.activeElement;if(leaving&&a&&a!==document.body&&!a.matches('#cm-board [data-action=board-camera],#cm-board [data-action=board-table-menu]')){coachFocusRequest=null;return;}request.from=C.focusKey(a);request.armed=true;focusRequestedCoach(document.getElementById('cm-board-coach'));};if(leaving&&!leaving.closed)leaving.afterClose=arm;else arm();}
+    draw();drawCoach();if(fromMenu)document.querySelector('#cm-board [data-action=board-table-menu]')?.focus({preventScroll:true});
+    if(request){request.from=C.focusKey(document.activeElement);request.armed=true;focusRequestedCoach(document.getElementById('cm-board-coach'));}
   };
   document.addEventListener('pointerdown',event=>{if(coachFocusRequest?.armed&&!event.target.closest?.('#cm-board-coach'))coachFocusRequest=null;},true);
   document.addEventListener('keydown',event=>{if(coachFocusRequest?.armed&&!['Shift','Control','Alt','Meta'].includes(event.key))coachFocusRequest=null;},true);
@@ -6486,7 +6348,7 @@ globalThis.CrankBoard = Object.seal({
     if (document.querySelector("#cm-dialog[open]")) return;
     const t = event.target;
     if (profileOpen && !t?.closest?.(".cm-stage-profile")) {
-      profileOpen=false; tools=false; menuOpen=false;
+      profileOpen=false; menuOpen=false;
       document.querySelector(".cm-profile-menu")?.remove();
       document.querySelector("[data-action=board-profile]")?.setAttribute("aria-expanded","false");
     }
@@ -6495,10 +6357,10 @@ globalThis.CrankBoard = Object.seal({
     historyOpen = false;
     document.getElementById("cm-board-history")?.remove();
   });
-  actions["board-history"] = (el) => {const from=el?.closest?.('#cm-table-menu')?document.querySelector('[data-action=board-table-menu]'):el;historyOpen = !historyOpen; tableMenuOpen=false;profileOpen=false; tools = false; menuOpen = false; stepsOpen = false; opened(from, historyOpen); draw(); if (historyOpen) document.querySelector("#cm-board-history .cm-history-filter")?.focus();};
+  actions["board-history"] = (el) => {const from=el?.closest?.('#cm-table-menu')?document.querySelector('[data-action=board-table-menu]'):el;historyOpen = !historyOpen; tableMenuOpen=false;profileOpen=false; menuOpen = false; stepsOpen = false; opened(from, historyOpen); draw(); if (historyOpen) document.querySelector("#cm-board-history .cm-history-filter")?.focus();};
   actions["board-end"] = async (el) => {
-    if (el.dataset.confirm !== "1") {confirmEnd = true; draw(); refreshSettings(); return;}
-    confirmEnd = false; tools = false; tableMenuOpen = false;
+    if (el.dataset.confirm !== "1") {confirmEnd = true; draw();  return;}
+    confirmEnd = false; tableMenuOpen = false;
     await tableApi().api("POST", `${tableApi().tableUrl(tableId)}/end`);
     draw();   /* the room's own view, ended, follows on the socket */
   };
@@ -6508,31 +6370,13 @@ globalThis.CrankBoard = Object.seal({
     /* A download changes nothing in the library, so it offers no Undo (the result filed a moment ago is not this). */
     C.notice(record.kind === "full" ? "The full record is downloaded: its seed and decision tape play the game again." : "Your record is downloaded: your seat's view and the table's history.", false, {undo: false});
   };
-  actions["board-end-cancel"] = () => {confirmEnd = false; draw(); refreshSettings();};
+  actions["board-end-cancel"] = () => {confirmEnd = false; draw(); };
   actions["board-concede"] = async (el) => {
     if (el?.dataset.confirm !== '1') {C.modal('Concede this game?', `<p>Your seat concedes this game.</p><div class="cm-actions">${b('Cancel','close')}${b('Concede','board-concede',{confirm:'1'},true)}</div>`); return;}
-    actions.close(); tools = false; tableMenuOpen = false; await tableApi().api('POST', `${tableApi().tableUrl(tableId)}/concede`); draw();
+    actions.close(); tableMenuOpen = false; await tableApi().api('POST', `${tableApi().tableUrl(tableId)}/concede`); draw();
   };
   actions["board-rematch"] = (el) => answerRematch(el.dataset.accept === "yes");
   actions["board-leave"] = async () => {const id = tableId; C.board.close(); await tableApi().refresh(id);};
-  /* Play mat (Settings): seen at once; Save sends it to the table. */
-  document.addEventListener("change", (event) => {
-    if (!event.target?.matches?.("#cm-board-tools [data-board-mat]") || !view) return;
-    matPreview = event.target.value; draw();
-  });
-  /* Hold priority after I cast (Tools): kept on this device, and the Tools' words follow it. */
-  document.addEventListener("change", (event) => {
-    if (!event.target || !event.target.matches || !event.target.matches("#cm-board-tools [data-board-hold]")) return;
-    keep(HOLD_KEY, event.target.checked ? "on" : "off");
-    draw();
-  });
-  /* Skip my priority if no response possible: kept on this device, and told to the room at once (prefer). */
-  document.addEventListener("change", (event) => {
-    if (!event.target || !event.target.matches || !event.target.matches("#cm-board-tools [data-board-skip-empty]")) return;
-    keep(SKIP_KEY, event.target.checked ? "on" : "off");
-    prefer();
-    draw();
-  });
   /* The filter hides and shows the rows where they are, so typing keeps its place. */
   document.addEventListener("input", (event) => {
     if (!event.target || !event.target.matches || !event.target.matches("[data-board-history-filter]")) return;
@@ -6583,13 +6427,6 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("input", (event) => {
     const el = event.target.closest && event.target.closest("#cm-board [data-board-scale]");
     if (el) setScale(el.dataset.boardScale, el.value);
-    const vol = event.target.closest && event.target.closest("#cm-board-tools [data-board-sound]");
-    if (vol && sound()) {
-      const n = Math.round(sound().setBusVolume(vol.dataset.boardSound, Number(vol.value) / 100) * 100);
-      vol.setAttribute("aria-valuetext", `${n}%`);
-      const out = vol.parentElement.querySelector("output");
-      if (out) out.textContent = `${n}%`;
-    }
   });
   /* THE BARS, dragged: the one between the rows moves the share; the one atop the tray grows the hand's cards by the
      height dragged (the boards shrinking alike to leave it room). Followed on the document, so a view that arrives

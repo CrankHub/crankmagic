@@ -51,7 +51,7 @@ try {
   await page.locator("#cm-user-menu [data-action=open-settings]").click();
   const win = page.locator("#cm-dialog.cm-set-dialog[open]");
   await win.waitFor();
-  eq(await win.locator("[role=tab]").evaluateAll((ts) => ts.map((t) => t.dataset.tab)), ["account", "appearance", "gameplay", "ai-coach", "library-data", "about"], "Settings has the approved tabs, in order (Video and Audio come with the Play lane's rows, Admin with the owner's)");
+  eq(await win.locator("[role=tab]").evaluateAll((ts) => ts.map((t) => t.dataset.tab)), ["account", "appearance", "gameplay", "video", "audio", "ai-coach", "library-data", "about"], "Settings has the approved tabs, in order (Admin is the owner's alone)");
   /* AI COACH SETTINGS (AI-6): five controls, their defaults, saved with the preferences; the meter from the door. */
   await page.route(`${base}/api/ai-meter`, (r) => r.fulfill({json: {open: true, spentCents: 0.4, capCents: 25}}));
   const aiValues = () => page.evaluate(() => {const on = (id) => document.getElementById(`cm-set-ai-${id}`).getAttribute("aria-checked") === "true", pick = (id) => document.querySelector(`#cm-dialog [data-set=ai-${id}][aria-pressed=true]`).dataset.value; return {suggestUnowned: on("unowned"), preferOwned: on("owned"), inBracket: on("bracket"), length: pick("length"), coachSees: pick("sees")};});
@@ -92,16 +92,15 @@ try {
 
   /* PLAY › OVERLAY (2026-10-12): the callouts' loudness is a slider, 60% until moved, saved with the Play preferences. */
   await openSettings(page, "gameplay");
-  const overlay = win.locator("[data-settings-overlay]");
-  eq([await overlay.getAttribute("type"), await overlay.inputValue(), (await win.locator(".cm-settings-slider:has([data-settings-overlay]) output").innerText()).trim()], ["range", "60", "60%"], "Gameplay has the callouts slider, at 60% until moved");
+  const overlay = win.locator("#cm-set-callouts");
+  eq([await overlay.getAttribute("type"), await overlay.inputValue(), (await win.locator("#cm-set-callouts + output").innerText()).trim()], ["range", "60", "60%"], "Gameplay has the callouts slider, at 60% until moved");
   await overlay.fill("0");
-  await page.waitForFunction(() => document.querySelector(".cm-set-dialog [data-settings-overlay]").getAttribute("aria-valuetext") === "off");
-  await page.waitForTimeout(400);
-  await closeSettings(page);
+  eq([await overlay.getAttribute("aria-valuetext"), (await win.locator("#cm-set-callouts + output").innerText()).trim()], ["Off", "Off"], "at the left it reads Off, to the eye and to a screen reader");
+  await saveSettings(page);
   await openSettings(page, "gameplay");
   eq(await overlay.inputValue(), "0", "moved to the left it is off, and saved: Settings opened again shows it off");
   await overlay.fill("60");
-  await page.waitForTimeout(400);
+  await saveSettings(page);
 
   /* 3. The theme (A1): a swatch card per skin, drawn in its own colors, wearing the mode chosen beside it. */
   await openSettings(page, "appearance");
@@ -145,19 +144,22 @@ try {
   await saveSettings(page);
   await openSettings(page, "gameplay");
   /* Play's Stop at every step of my turn: off by default, saved with the preferences, kept through a reload. */
-  const steps = () => page.evaluate(async () => ({pressed: document.querySelector('[data-action="set-step-by-step"]').getAttribute("aria-checked"),
+  const steps = () => page.evaluate(async () => ({pressed: document.querySelector('#cm-set-step-by-step').getAttribute("aria-checked"),
     saved: await (async () => {const r = await CrankRepository.open(); try {return ((await r.getState()).preferences.play || {}).stepByStep ?? null;} finally {r.close();}})()}));
   eq(await steps(), {pressed: "false", saved: null}, "Stop at every step of my turn is off by default");
-  ok(/never ends by itself/.test(await win.locator("[data-tab-panel=gameplay]").innerText()), "and Play says your turn never ends by itself, either way");
+  ok(/never ends without you/.test(await win.locator("[data-tab-panel=gameplay]").innerText()), "and it says your turn never ends without you, either way");
   await page.getByRole("switch", {name: /Stop at every step of my turn/}).click();
-  await page.waitForFunction(() => document.querySelector('[data-action="set-step-by-step"]')?.getAttribute("aria-checked") === "true");
-  eq(await steps(), {pressed: "true", saved: true}, "pressed, it is saved with the preferences (play.stepByStep), which the board tells the room");
+  await page.waitForFunction(() => document.querySelector('#cm-set-step-by-step')?.getAttribute("aria-checked") === "true");
+  eq(await steps(), {pressed: "true", saved: null}, "pressed, it is on in the window and not yet saved");
+  await saveSettings(page); await openSettings(page, "gameplay");
+  eq(await steps(), {pressed: "true", saved: true}, "Save keeps it with the preferences (play.stepByStep), which the board tells the room");
   await page.reload();
   await page.locator("#cm-main h1").first().waitFor({timeout: 60000});
   await openSettings(page, "gameplay");
   eq(await steps(), {pressed: "true", saved: true}, "and kept through a reload");
   await page.getByRole("switch", {name: /Stop at every step of my turn/}).click();
-  await page.waitForFunction(() => document.querySelector('[data-action="set-step-by-step"]')?.getAttribute("aria-checked") === "false");
+  await page.waitForFunction(() => document.querySelector('#cm-set-step-by-step')?.getAttribute("aria-checked") === "false");
+  await saveSettings(page); await openSettings(page, "gameplay");
   eq(await steps(), {pressed: "false", saved: false}, "and off again");
 
   /* 5. Budgets (Rob, 2026-10-18; docs/budgets.md). A deck's budget is its own and inherits nothing; the account's is

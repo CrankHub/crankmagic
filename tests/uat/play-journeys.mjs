@@ -14,7 +14,7 @@
  *   Views    at 1280x720, 1400x900, 1920x1080 and 2560x1080: Focus and Full screen, the hand whole in the
  *            window and nothing scrolling sideways; on the phone held sideways, Focus only and the board the screen.
  *   Coach    opened from the board, a suggested prompt asked, the stub's reply, closed.
- *   Record   Tools > End game, two taps; both boards say so; Rob's own seat's record downloads, with the history and
+ *   Record   Table > End game for everyone, two taps; both boards say so; Rob's own seat's record downloads, with the history and
  *            nothing of Maya's hidden cards.
  *
  *   Waits    how long each person's answer took to come back as a question to a person (or the end): the room's own
@@ -279,29 +279,25 @@ async function journey(n, rob, maya, [robDeck, mayaDeck, ninaDeck, theoDeck]) {
   ok(/not switched on here yet/.test(await text(rob.page, ".cm-coach-thread")), `table ${n}: the Coach answers a suggested prompt with the door's honest reply while it is shut`);
   await rob.page.keyboard.press("Escape");
   await rob.page.locator("#cm-board-coach[hidden], #cm-board-coach:not(:has(.cm-coach-input))").first().waitFor({state: "attached", timeout: 5000}).catch(() => {});
-  /* CONCEDE, at the second table: Maya leaves it from the phone's settings -- in its profile menu since the upright
-     phone layout (ROB-18) -- and the others play on. */
+  /* CONCEDE, at the second table: Maya leaves it from the phone's Table menu, and the others play on. */
   const conceding = n === 2;
   if (conceding) {
-    await maya.page.click(".cm-phone-rail [data-action=board-profile]");
-    await maya.page.click(".cm-profile-menu [data-action=board-tools]");
-    await maya.page.click("#cm-dialog [role=tab][data-tab=gameplay]");
-    await maya.page.click("#cm-board-tools [data-action=board-concede]");
+    await maya.page.click("#cm-board [data-action=board-table-menu]");
+    await maya.page.click("#cm-table-menu [data-action=board-concede]");
+    await maya.page.click("#cm-dialog [data-action=board-concede][data-confirm='1']");
     await waitText(maya.page, ".cm-board-banner", /You have left this game; the others play on/);
     for (let i = 0; i < 100 && viewsAt(ROB, id).at(-1)?.departures?.s1 !== "conceded"; i += 1) await rob.page.waitForTimeout(50);
     const after = viewsAt(ROB, id).at(-1);
-    ok(after.departures.s1 === "conceded" && after.status === "playing", `table ${n}: Maya concedes from the phone's settings; her board says she has left, and Rob's game goes on without her`);
+    ok(after.departures.s1 === "conceded" && after.status === "playing", `table ${n}: Maya concedes from the phone's Table menu; her board says she has left, and Rob's game goes on without her`);
     await settle();
   }
   /* END, and THE RECORD. */
-  await rob.page.click("[data-action=board-profile]");
-  await rob.page.click(".cm-profile-menu [data-action=board-tools]");
-  await rob.page.click("#cm-dialog [role=tab][data-tab=gameplay]");
-  await rob.page.click("#cm-board-tools [data-action=board-end]");
-  await rob.page.click("#cm-board-tools [data-action=board-end][data-confirm='1']");
+  await rob.page.click("#cm-board [data-action=board-table-menu]");
+  await rob.page.click("#cm-table-menu [data-action=board-end]");
+  await rob.page.click("#cm-table-menu [data-action=board-end][data-confirm='1']");
   await waitText(rob.page, ".cm-board-over", /ended early/).catch(async (e) => {console.log("ROB AT END", (await text(rob.page, "#cm-main")).slice(0, 500).replace(/\n+/g, " | ")); throw e;});
   await waitText(maya.page, "#cm-main", /ended early/).catch(async (e) => {console.log("MAYA AT END", (await text(maya.page, "#cm-main")).slice(0, 500).replace(/\n+/g, " | ")); throw e;});
-  ok(true, `table ${n}: Tools > End game, two taps, and both boards say it was ended early${conceding ? " (hers too, after she left)" : ""}`);
+  ok(true, `table ${n}: Table > End game for everyone, two taps, and both boards say it was ended early${conceding ? " (hers too, after she left)" : ""}`);
   clearInterval(alarm);
   const [download] = await Promise.all([rob.page.waitForEvent("download", {timeout: 15000}), rob.page.click(".cm-board-over [data-action=board-record]")]);
   const rec = JSON.parse(readFileSync(await download.path(), "utf8"));
