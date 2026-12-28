@@ -85,7 +85,7 @@ The countdown ends on the table's alarm, and the page hands itself to the board.
 
 ## The board (`crankmagic-board.js`)
 
-`#cm-board` is the board; `data-view` on it is `table`, `focus` or `full`, and `data-phone` is set on a phone.
+`#cm-board` is the board; `data-view` on it is `focus` or `full`, and `data-phone` is set on a phone.
 
 **The strip** (one 48px line): the turn (`.cm-board-turn`), the step (`.cm-board-step`), what the table waits on
 (`.cm-board-waiting`), and then these controls. What a screen reader is told -- each question as it arrives, the turns
