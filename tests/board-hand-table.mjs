@@ -356,7 +356,7 @@ try {
     await context.close();
   }
 
-  /* ================= 3. your side of the table, lengthened ================= */
+  /* ================= 3. your side of the battlefield, lengthened ================= */
   {
     /* A landscape opens with your side at its longest (reachDefault); a length of 0 kept is where this starts. */
     const {page, context, errors, acts, reload} = await board("full", {hand: 4, init: {"cm-stage-reach-v1": "0", "cm-stage-land-draw": "engine"}});
@@ -472,7 +472,7 @@ try {
     const tilted = await diag(page);
     ok(misalign(tilted) < .03 && mismatrix(tilted) < .001, `tilted, the long table is still aligned (${misalign(tilted)}px)`);
     await page.getByRole("button", {name: "Camera ▾"}).click();
-    await page.getByRole("slider", {name: "Table tilt", exact: true}).fill("52");   /* back to the angle the table opened at, where its rest was measured (52 since ROB-674) */
+    await page.getByRole("slider", {name: "Battlefield tilt", exact: true}).fill("52");   /* back to the angle the table opened at, where its rest was measured (52 since ROB-674) */
     await page.getByRole("button", {name: "Camera ▾"}).click();
     await page.mouse.move(region.x + region.width * .8, region.y + region.height * .55);
     await page.mouse.down({button: "right"});

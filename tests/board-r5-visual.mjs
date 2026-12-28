@@ -1,7 +1,7 @@
 /* THE PLAY SCREEN, MADE CONSISTENT (Rob, 2026-10-27). One browser walk over the 3D table at 1863 x 902 with both drawers open, asserting what he asked for
    and what was found when the screen was measured, so the next restyle cannot undo it unseen:
      1. Both drawers start at the ribbon, not below the Next step row ("Left and right drawers don't go all the way to the top ribbon").
-     2. No poison counter on the ribbon, a table label or a seat card ("a poison counter up in the top left (remove)"); Table vitals keeps it.
+     2. No poison counter on the ribbon, a table label or a seat card ("a poison counter up in the top left (remove)"); Vitals keeps it.
      3. A seat's state is a colored dot with its word on hover, never a row of its own ("Colored dot with the word on hover").
      4. A seat card in Boards is two rows of one height, and its life reads as the words around it, not a large bold number.
      5. The table's corner handles draw nothing and still resize ("I don't want circles on the corners ... I just want the functionality there").

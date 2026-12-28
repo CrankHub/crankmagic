@@ -15,7 +15,7 @@ Open http://127.0.0.1:4391/. Setup installs the Apache-2.0 Babylon.js 9.30.0 UMD
 
 For a phone on the same trusted local network, start with `$env:BABYLON_HOST='0.0.0.0'` and use the computer's LAN IP with port 4391. Device isolation or the Windows firewall may prevent access. The preview server serves an explicit asset allowlist and sanitized recorded views, accepts GET only, and has no credentials or account routes. Do not expose this development server to the internet.
 
-Card art is fetched from Scryfall only for card names in the visible recorded projections. Cache misses are serialized and spaced by 125 milliseconds, then saved under ignored `node_modules/.card-art`. A cold cache can take time to fill; failures retain a named fallback card. Existing playmat artwork and the muted Volcano video are reused. The wood material is a procedural prototype surface, not final photorealistic art.
+Card art is fetched from Scryfall only for card names in the visible recorded projections. Cache misses are serialized and spaced by 125 milliseconds, then saved under ignored `node_modules/.card-art`. A cold cache can take time to fill; failures retain a named fallback card. Existing playmat artwork is reused; the room video behind it went with the rooms (ROB-705). The wood material is a procedural prototype surface, not final photorealistic art.
 
 ## Interactions
 

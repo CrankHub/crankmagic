@@ -34,7 +34,7 @@
  *             view and the history, with no seed and nothing of Maya's hand.
  *   Shape     one 58px shared header; 5:7 cards sized by width, hand larger than the mat's; no sideways scroll.
  *   B1        Rob's board walk of 2026-09-30 (docs/plan-to-done-2026-09-30.md, PR B1): Full screen asks for the whole
- *             document, so Table vitals and the Coach are seen in it, with space reserved for Coach beside the board; the Tools menu's
+ *             document, so Vitals and the Coach are seen in it, with space reserved for Coach beside the board; the Tools menu's
  *             buttons whole in Full screen; the clock opens the history everywhere and the Coach is its own glyph;
  *             History closes on a press outside it; the Panel reads a tapped card upright; the hand's cards whole in
  *             Focus, Full screen and Full screen after the browser's is left, at 1400 and at 1280; a card no
@@ -54,7 +54,7 @@
  *   B4        the flat stage's shape (read in Focus since the Table view went): the tabletop still; Camera's Zoom moved
  *             (and by the arrow keys) and remembered; the bar atop the hand tray growing the hand and shrinking every board alike; the
  *             pile cards on top of their frames; the mana reminder below the Lands; the life counter's slices and
- *             totals at the true center; a heart and a skull in Table vitals; the board's and the hand's own card
+ *             totals at the true center; a heart and a skull in Vitals; the board's and the hand's own card
  *             sizes, and Tools setting both.
  *   A11y      the accessibility pass (Part 6): every word on a mat at 4.5:1 over a white mat, in Focus; every
  *             card's label saying its state; Tab walking the strip, the boards, the hand; the pop-up announced; Keys
@@ -357,7 +357,7 @@ try {
   await waitText(active.page, ".cm-board-band", /Beginning of combat, Declare attackers, End of combat: nothing to do/);
   ok(true, "and the combat steps it passed through, empty, say so in one line: Beginning of combat, Declare attackers, End of combat: nothing to do");
 
-  /* HISTORY: the table's history, public, newest first; a band on the Focus mat, and History ▾ with a filter. */
+  /* HISTORY: the game's history, public, newest first; a band on the Focus mat, and History ▾ with a filter. */
   const who = active === rob ? "Rob" : "Maya";
   await waitText(other.page, ".cm-board-band", new RegExp(`${who} played ${land}`));
   /* Each line's turn (T1) on its right, as in 3D's box: the band is that box (Rob, 2026-12-23). */
@@ -449,7 +449,7 @@ try {
   ok(tableGeo.mineIsRob && tableGeo.behind && tableGeo.larger, "Focus: two boards, Rob's the one looked at, Maya's behind it and smaller");
   ok(tableGeo.fits && Math.abs(tableGeo.ratio - 16 / 9) < 0.02 && initialRows.valid && initialRows.largest, `the board looked at is 16:9 (${tableGeo.ratio}), whole and in the middle of the stage, the other behind it inside the stage too, with its cards in shape, 5:7 whole and a battlefield card cut under its type line (${JSON.stringify(initialRows.boards.map((b) => [Math.round(b.width), Math.round(b.height)]))})`);
   ok(tableGeo.library === 2 && tableGeo.trayBelow, "each board draws its Library pile, and the hand sits along the foot of the window, the stage's whole width, no board reaching below it");
-  /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Table vitals open from a vitals pill), and so is the grid it sat in (ROB-673). */
+  /* The life counter with the wand logo at the true center is gone (Rob, 2026-10-28: the turn box top left has the life, names and priority; Vitals open from a vitals pill), and so is the grid it sat in (ROB-673). */
   ok(tableGeo.dial === 0 && tableGeo.grid === 0 && tableGeo.sideways === 0, "no dial lies over the boards, nothing of the Table view's grid is drawn, and nothing scrolls sideways");
   await verifyTableAccess(rob.page, initialRows);
   /* R12 (the plan review, X8): AT 1280x720 THE CAPTIONS ARE WORDS, NOT A PILE-UP. With Board cards at its smallest the
@@ -519,20 +519,20 @@ try {
   await rob.page.locator(".cm-table-vitals").waitFor();
   const vitalsRows = await rob.page.locator(".cm-table-vitals [role=row]").allInnerTexts();
   const flat = vitalsRows.map((r) => r.replace(/\s+/g, " ").trim());
-  ok(flat[0] === "You Maya" && flat[1] === "♥ 40 40" && flat[2] === "☠ 0 / 10 0 / 10", `Table vitals: every seat's life and poison (${flat.slice(0, 3).join(" | ")})`);
+  ok(flat[0] === "You Maya" && flat[1] === "♥ 40 40" && flat[2] === "☠ 0 / 10 0 / 10", `Vitals: every seat's life and poison (${flat.slice(0, 3).join(" | ")})`);
   const vitalsHeads = await rob.page.locator(".cm-table-vitals [role=rowheader]").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.textContent.trim()]));
   ok(vitalsHeads[0][0] === "Life" && vitalsHeads[1][0] === "Poison" && vitalsHeads.slice(2).every(([name, t]) => name === null && /^From /.test(t)),
     `a heart names life and a skull and crossbones poison, each named for a screen reader; commander damage has no icon (${vitalsHeads.map(([n, t]) => n || t).join(" | ")})`);
   ok(flat.includes("From Rob General — 0 / 21") && flat.includes("From Maya General 0 / 21 —"), `and each commander's damage to every other seat, its own seat "—" (${flat.slice(3).join(" | ")})`);
   await shot(rob.page, "table-vitals-1400");
   await rob.page.keyboard.press("Escape");
-  /* A board has no header or vitals pill over it any more (Rob, 2026-10-28: a name in plain text above the mat), so another seat's pill is gone; Table vitals' other door is
-     Table ▾'s Table vitals, which opens the same sheet (ROB-724; Settings held it before). */
+  /* A board has no header or vitals pill over it any more (Rob, 2026-10-28: a name in plain text above the mat), so another seat's pill is gone; Vitals' other door is
+     Table ▾'s Vitals, which opens the same sheet (ROB-724; Settings held it before). */
   /* With Actions shut the pending choice floats over the stage; open, it is in the drawer and the stage is free. */
   await rail(rob.page, true);
   await utility(rob.page, "board-vitals");
   await rob.page.locator(".cm-table-vitals").waitFor();
-  ok(await rob.page.locator(".cm-table-vitals [role=row]").count() >= 3, "Table ▾'s Table vitals opens it too, every seat's in it");
+  ok(await rob.page.locator(".cm-table-vitals [role=row]").count() >= 3, "Table ▾'s Vitals opens it too, every seat's in it");
   await rob.page.keyboard.press("Escape");
 
   /* THE BARS TOWARD 21 (CR 903.10a; the plan review's C1, 2026-10-03). The tally is kept under the commander's key, the
@@ -551,7 +551,7 @@ try {
   await rob.page.locator(".cm-table-vitals").waitFor();
   const tallied = (await rob.page.locator(".cm-table-vitals [role=row]").allInnerTexts()).map((r) => r.replace(/\s+/g, " ").trim());
   ok(tallied.includes("From Maya General 11 / 21 —") && tallied.includes("From Maya's commander, out of sight 4 / 21 —") && tallied.includes("From Rob General — 0 / 21"),
-    `Table vitals: the damage from Maya's commander under its name, the one out of sight under hers (${tallied.slice(3).join(" | ")})`);
+    `Vitals: the damage from Maya's commander under its name, the one out of sight under hers (${tallied.slice(3).join(" | ")})`);
   await rob.page.keyboard.press("Escape");
   object.room.view = plainView;
   object.broadcast();
@@ -740,7 +740,7 @@ try {
     if(!await page.locator('.cm-stage-side').isVisible()) await page.locator('.cm-stage-right[data-action=board-stage-side]').click();
   };
   /* Full screen: the page is the game's; a card picked shows large at the side with what it can do; ⎋ leaves. */
-  await chooseView(maya.page,"full"); await placeModule(maya.page, "Table Vitals", "Right"); await fullTools(maya.page);
+  await chooseView(maya.page,"full"); await placeModule(maya.page, "Vitals", "Right"); await fullTools(maya.page);
   await maya.page.locator(".cm-stage-rail").waitFor();
   const fullGeo = await maya.page.evaluate(() => {const r = document.getElementById("cm-board").getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), innerWidth, innerHeight, document.documentElement.scrollWidth - document.documentElement.clientWidth];});
   ok(fullGeo[0] === 0 && fullGeo[1] === 0 && fullGeo[2] === fullGeo[4] && fullGeo[3] === fullGeo[5] && fullGeo[6] === 0, `Full screen takes the whole window by itself where the browser gives no full screen (${fullGeo.slice(0, 4).join(",")} of ${fullGeo[4]}×${fullGeo[5]})`);
@@ -752,10 +752,10 @@ try {
   ok(backRow.slots === 1 && Math.abs(backRow.rear - backRow.row) < 1 && backRow.rear > backRow.front / 3 + 40, `the one other seat spans the whole back row (${Math.round(backRow.rear)}px, the row laid clear of the open drawers; her own mat is ${Math.round(backRow.front)}px), not a third of it`);
   ok(await maya.page.locator('[data-action=board-3d], [data-action=board-stage]').count()===0, "Full screen always uses the tabletop; there is no 3D toggle");
   await maya.page.getByRole('button',{name: 'Camera ▾'}).click();
-  await maya.page.getByRole('slider',{name:'Table tilt',exact:true}).fill('90');
+  await maya.page.getByRole('slider',{name:'Battlefield tilt',exact:true}).fill('90');
   const flatPlane=await maya.page.locator('.cm-stage-front').evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return Math.abs(m.m11-m.m22)<.001;});
   ok(flatPlane,"90 degrees, perpendicular to the floor, gives a flat, undistorted table");
-  await maya.page.getByRole('slider',{name:'Table tilt',exact:true}).fill('40');
+  await maya.page.getByRole('slider',{name:'Battlefield tilt',exact:true}).fill('40');
   await maya.page.getByRole('button',{name: 'Camera ▾'}).click();
   await shot(maya.page,"board-full-3d-1280");
   ok(/played (Forest|Island)/.test(await text(maya.page, ".cm-stage-side .cm-stage-module[data-module=history] .cm-board-band")), "and the history in the side column");
@@ -788,7 +788,7 @@ try {
   ok(Math.abs(peekCap.peek-Math.min(448,(peekCap.win-80)))<2&&Math.abs(peekCap.w-Math.min(320,(peekCap.win-80)*5/7))<2, `the hover card is read at its normal 320px width cap, and within the window (${peekCap.peek}px tall in ${peekCap.win}px; ${peekCap.w}px wide; her mat is ${peekCap.mat}px)`);
   await maya.page.mouse.move(2, 2);
   await maya.page.locator("#cm-board-peek").waitFor({state: "detached", timeout: 5000});
-  /* THE CALLOUTS (the Replit brief's overlay): Try, beside Callouts over the table in Settings, plays one over the table with the
+  /* THE CALLOUTS (the Replit brief's overlay): Try, beside Callouts over the battlefield in Settings, plays one over the table with the
      window out of the way (ROB-724), in a layer beside the board that a view's repaint leaves alone. */
   await boardSettings(maya.page);
   await maya.page.click("[data-action=board-callout-demo]");
@@ -851,8 +851,8 @@ try {
 
   /* Where the browser will, Full screen asks it for the whole screen, and gives it back on the way out. B1, item 22: it
      asks for the whole DOCUMENT -- a browser shows only the fullscreen element's own subtree, and the Coach and the
-     app's dialogs live beside the board -- so Table vitals and the Coach are seen in it. */
-  await chooseView(rob.page,"full"); await placeModule(rob.page, "Table Vitals", "Right"); await fullTools(rob.page);
+     app's dialogs live beside the board -- so Vitals and the Coach are seen in it. */
+  await chooseView(rob.page,"full"); await placeModule(rob.page, "Vitals", "Right"); await fullTools(rob.page);
   eq(await rob.page.evaluate(() => document.fullscreenElement), null, "3D does not commandeer browser full-screen");
   /* Whose turn it is, on that seat's line of the side column's vitals (Rob, 2026-10-09). */
   const fullTurn = await rob.page.evaluate(() => [...document.querySelectorAll(".cm-full-vitals .cm-board-turn-mark")].map((m) => ({seat: m.closest("[data-seat]").dataset.seat, said: m.getAttribute("aria-label"), ringed: m.closest(".is-turn") !== null})));
@@ -861,7 +861,7 @@ try {
   const seenAt = (page, sel) => page.evaluate((q) => {const el = document.querySelector(q); if (!el) return false; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(60, r.height / 2)); return r.width > 0 && !!hit && !!hit.closest(q);}, sel);
   await rob.page.click(".cm-stage-side .cm-full-vitals [data-action=board-vitals]");
   await rob.page.locator("#cm-dialog[open] .cm-table-vitals").waitFor();
-  ok(await seenAt(rob.page, "#cm-dialog[open]"), "in 3D, Table vitals is seen over the game");
+  ok(await seenAt(rob.page, "#cm-dialog[open]"), "in 3D, Vitals is seen over the game");
   await rob.page.click("#cm-dialog[open] .cm-form-footer [data-action=close]");
   const beforeFullCoach=await rob.page.locator(".cm-stage-region").boundingBox();
   await fullCoach(rob.page);
@@ -1463,7 +1463,7 @@ try {
   await rob.page.locator("#cm-dialog [data-action=help-tab][data-tab=keys]").click();
   await rob.page.locator("#cm-dialog[open] .cm-help-keys").waitFor();
   const keys = await rob.page.locator("#cm-dialog[open] .cm-help-keys kbd").allTextContents();
-  ok((await rob.page.locator("#cm-dialog-title").textContent()) === "Help — Play: the table and the board" && ["Tab", "Space", "Enter", "Escape", "1", "9", "+", "↑", "←"].every((k) => keys.includes(k)),
+  ok((await rob.page.locator("#cm-dialog-title").textContent()) === "Help — Play: the battlefield" && ["Tab", "Space", "Enter", "Escape", "1", "9", "+", "↑", "←"].every((k) => keys.includes(k)),
     `Table › Help opens the table's help with the keys (${[...new Set(keys)].join(" ")})`);
   await rob.page.click("#cm-dialog [data-action=close]");
   await rob.page.locator("#cm-dialog[open]").waitFor({state: "detached"}).catch(() => {});
@@ -1537,7 +1537,7 @@ try {
     : coachBox.clear&&coachBox.visible&&await matWidth()<=matBefore),
     `the Focus Coach uses its actual module-overlay or standalone-reserved layout (${Math.round(coachBox.width)}px): ${JSON.stringify({before:beforeFocusCoach,scrollBefore:focusScrollBefore,after:coachBox})}`);
   await verifyCoachUsable(rob.page);
-  ok(/Sees your board, hand and the table · turn \d+/.test(await text(rob.page, "#cm-coach-context")), "it says what it sees, and the turn");
+  ok(/Sees your board, hand and the battlefield · turn \d+/.test(await text(rob.page, "#cm-coach-context")), "it says what it sees, and the turn");
   await openCoachQuestions(rob.page);
   await rob.page.click("[data-action=board-coach-ask][data-q=\"What's my best play?\"]");
   ok(await rob.page.locator(".cm-coach-msg.is-typing").count() === 1, "a suggested prompt is asked, and the Coach shows it is typing");
@@ -1804,14 +1804,14 @@ try {
   eq([download.suggestedFilename(), rec.kind, rec.seatId, rec.playtest, "seed" in rec, "tape" in rec], [`CrankMagic-${rec.matchId}-your-record.json`, "seat", "s0", false, false, false], "the game over, Download your record gives Rob his own seat's record: no seed, no tape");
   /* The cards of Maya's in it are the creatures she cast (B5, and the one cast holding priority), public since cast. */
   const mayaNamed = new Set(JSON.stringify(rec).match(/Maya Secret \d+/g) || []);
-  ok([...mayaNamed].every((n) => n === castName || n === heldName) && rec.history.length > 0, `with the table's history and nothing of Maya's hidden cards (of hers, only ${[...mayaNamed].join(", ") || "none"}, cast in the open)`);
+  ok([...mayaNamed].every((n) => n === castName || n === heldName) && rec.history.length > 0, `with the game's history and nothing of Maya's hidden cards (of hers, only ${[...mayaNamed].join(", ") || "none"}, cast in the open)`);
   await waitText(rob.page, "#cm-notice", /Your record is downloaded/, 10000);
   eq(await rob.page.locator("#cm-notice .cm-toast-action").count(), 0, "and the board says what was downloaded, with no Undo: the download changed nothing");
   await shot(rob.page, "board-record-1400");
   /* SEND FEEDBACK NAMES THE GAME (G-E; the feedback loop, CrankFeedback@1): a person's report says which game, where in it
      and which release, so it can be replayed from the record -- and never a card of anyone's hand. */
   const heldGame = await rob.page.evaluate(() => globalThis.__cm.board.held());
-  eq([heldGame.matchId, heldGame.over, typeof heldGame.turn, typeof heldGame.step, heldGame.seat, typeof heldGame.lastLine, ["Focus", "3D"].includes(heldGame.view)], [matchId, true, "number", "string", "Rob", "string", true],
+  eq([heldGame.matchId, heldGame.over, typeof heldGame.turn, typeof heldGame.step, heldGame.seat, typeof heldGame.lastLine, ["Playmat", "Realm"].includes(heldGame.view)], [matchId, true, "number", "string", "Rob", "string", true],
     `the board says what it holds for a report: the match, that it is over, the turn and step, the seat's name, the last history line and the view (${heldGame.step}; "${heldGame.lastLine}"; ${heldGame.view})`);
   const report = await rob.page.evaluate(() => globalThis.__cm.feedback.draft({text: "x"}));
   eq([report.game.matchId, report.game.tableId, report.page.view, report.build.commit], [matchId, heldGame.tableId, heldGame.view, "unreleased"], "the report carries the game and the view the board holds, and this page is no release");
@@ -1840,7 +1840,7 @@ try {
     "what the board files: a win, a loss, a draw; a concession is a loss; running out of time or an early end is unfinished; someone else leaving, or the game going on, files nothing yet");
   await rob.page.click("[data-action=board-leave]");
   await waitText(rob.page, "#cm-table-game", /Play again\?|The game is over/);
-  ok(!(await rob.page.locator("#cm-board").count()), "Back to the table puts the board away, and the lobby says the game is over");
+  ok(!(await rob.page.locator("#cm-board").count()), "Back to the lobby puts the board away, and the lobby says the game is over");
 
   /* CH-86 exposes the authoritative result persistently in the lobby, replacing the legacy board-only toast.
      Follow its native Review link to the exact deck/game rather than navigating around the handoff. */
@@ -1852,7 +1852,7 @@ try {
   await reviewGame.click();
   await rob.page.locator("#cm-sec-record .cm-record-table").waitFor({timeout: 30000});
   const row = (await rob.page.locator("#cm-sec-record .cm-record-table tbody tr").allInnerTexts());
-  ok(row.length === 1 && /unfinished/.test(row[0]) && /Table/.test(row[0]) && !/\bAI\b/.test(row[0]), `D1's Record reads the game back: unfinished, played at a table, no AI (${row[0].replace(/\s+/g, " ").trim()})`);
+  ok(row.length === 1 && /unfinished/.test(row[0]) && /Play/.test(row[0]) && !/\bAI\b/.test(row[0]), `D1's Record reads the game back: unfinished, played in CrankMagic, no AI (${row[0].replace(/\s+/g, " ").trim()})`);
   await rob.page.locator("#cm-sec-record").scrollIntoViewIfNeeded();
   await shot(rob.page, "record-table-game-1400");
   /* A game with an AI in it says so, so a win over the house pilot never passes for one over friends. */
@@ -1864,7 +1864,7 @@ try {
   const aiRow = (await rob.page.locator("#cm-sec-record .cm-record-table tbody tr").allInnerTexts())[0] || "";
   await rob.page.locator("#cm-sec-record").scrollIntoViewIfNeeded();
   await shot(rob.page, "record-ai-game-1400");
-  ok(/win/.test(aiRow) && /Table/.test(aiRow) && /\bAI\b/.test(aiRow), `a table game with an AI seat is badged AI on the Record (${aiRow.replace(/\s+/g, " ").trim()})`);
+  ok(/win/.test(aiRow) && /Play/.test(aiRow) && /\bAI\b/.test(aiRow), `a table game with an AI seat is badged AI on the Record (${aiRow.replace(/\s+/g, " ").trim()})`);
 
   eq([leaks(MAYA, "Rob"), leaks(ROB, "Maya", [castName, heldName])], [0, 0], `across the whole game, no frame to either named a card of the other's hand or library, history included (${frames[MAYA].length + frames[ROB].length} frames; ${castName} was cast in the open)`);
   eq(writes.filter((w) => w.header !== "play" || !/^application\/json/.test(w.type || "")), [], `every one of the board's ${writes.length} writes carried Play's header and JSON`);

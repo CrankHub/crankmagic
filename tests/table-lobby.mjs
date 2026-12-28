@@ -14,7 +14,7 @@
  *   Start    Ready, Start, the countdown's number, Cancel; then the game is on.
  *   Mat      Choose mat: the app's own mats, a preview, everyone sees it, remembered for the next table; Use this mat
  *            beside the ✕, on once a mat is picked, and no Cancel (Rob, 2026-09-30).
- *   Rules    the host's small Edit beside Table rules: starting life and a bracket limit, a deck above it refused with
+ *   Rules    the host's small Edit beside Game rules: starting life and a bracket limit, a deck above it refused with
  *            what to do instead, and Edit refused once a seat is ready; a guest sees the rules and no Edit.
  *   Board    once the game is on the page is the board's (tests/table-board.mjs); once over, the lobby says so.
  *   Shut     without the cloud-Play mark the page says Coming Soon; every write carries Play's header.
@@ -276,11 +276,11 @@ try {
   await rob.page.click('#cm-main [data-action="page-help"][data-help="table"]');
   await rob.page.locator("#cm-dialog [data-action=help-tab][data-tab=keys]").click();
   await rob.page.locator("#cm-dialog[open] .cm-help-keys").waitFor();
-  ok((await rob.page.locator("#cm-dialog-title").textContent()) === "Help — Play: the table and the board" && /Space/.test(await pageText(rob.page, "#cm-dialog .cm-help-keys")), "the Pre-lobby's ? opens Play's help, the board's keys among it");
+  ok((await rob.page.locator("#cm-dialog-title").textContent()) === "Help — Play: the battlefield" && /Space/.test(await pageText(rob.page, "#cm-dialog .cm-help-keys")), "the Pre-lobby's ? opens Play's help, the board's keys among it");
   await rob.page.click("#cm-dialog [data-action=close]");
   await rob.page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 5000});
   await openNewGame(rob.page);
-  ok(await rob.page.locator("[data-ng=submit]").isDisabled() && /Give your name at the table/.test(await rob.page.locator(".cm-ng-foot p").textContent()), "a missing host name is explained in the footer, and Submit waits");
+  ok(await rob.page.locator("[data-ng=submit]").isDisabled() && /Give your name in the game/.test(await rob.page.locator(".cm-ng-foot p").textContent()), "a missing host name is explained in the footer, and Submit waits");
   await fillNewGame(rob.page, {host: "Rob", humans: [{name: "Maya"}], ai: [{name: "Shadrix", level: "Easy"}]});
   await submitNewGame(rob.page);
   await rob.page.waitForFunction(() => /#table\?id=table\d+/.test(location.hash), null, {timeout: 20000});
@@ -305,7 +305,7 @@ try {
   const redrawn = await sea();
   ok(redrawn.probe !== after.probe && redrawn.t >= drawnAt, `and a sea drawn afresh carries on from the same moment, never from the beginning (${redrawn.t.toFixed(1)}s)`);
   eq(await rob.page.locator(".cm-cloud-table .cm-seat-q").count(), 3, "three quadrants, one a seat");
-  ok(/Table rules/.test(await pageText(rob.page, ".cm-table-center")) && /House rules\s*(Yes|No)/.test(await pageText(rob.page, ".cm-table-center")) && !/5 minutes|Invitations/.test(await pageText(rob.page, ".cm-table-center")), "the table's rules sit in the middle, House rules Yes or No among them (Rob, 2026-10-28: no invitation or dropped-player rows)");
+  ok(/Game rules/.test(await pageText(rob.page, ".cm-table-center")) && /House rules\s*(Yes|No)/.test(await pageText(rob.page, ".cm-table-center")) && !/5 minutes|Invitations/.test(await pageText(rob.page, ".cm-table-center")), "the table's rules sit in the middle, House rules Yes or No among them (Rob, 2026-10-28: no invitation or dropped-player rows)");
   const wide = await panelReading(rob.page);
   ok(wide.worst >= 4.5 && wide.inside && wide.apart, `the rules read at 1400: contrast ${wide.worst}, inside ${wide.inside}, apart ${wide.apart}`);
   await shot(rob.page, "lobby-new-1400");
@@ -313,7 +313,7 @@ try {
   /* THE TABLE'S RULES (Rob, 2026-09-30, B3): the host's small Edit beside the heading; starting life and a bracket limit; a
      deck above the limit refused with what to do instead. */
   const sizes = await rob.page.evaluate(() => {const e = document.querySelector(".cm-table-center .cm-table-rules-edit"), other = document.querySelector(".cm-lobby-seat [data-action=table-deck]"), h = document.querySelector(".cm-table-head h2"); if (!e || !other) return null; const r = e.getBoundingClientRect(), o = other.getBoundingClientRect(), hr = h.getBoundingClientRect(); return {edit: Math.round(r.height), other: Math.round(o.height), beside: r.left >= hr.right - 1 && (r.top + r.bottom) / 2 >= hr.top && (r.top + r.bottom) / 2 <= hr.bottom};});
-  ok(sizes && sizes.beside && sizes.edit < sizes.other * 0.75, `the host sees a small Edit beside Table rules (${sizes && sizes.edit}px, the page's buttons ${sizes && sizes.other}px)`);
+  ok(sizes && sizes.beside && sizes.edit < sizes.other * 0.75, `the host sees a small Edit beside Game rules (${sizes && sizes.edit}px, the page's buttons ${sizes && sizes.other}px)`);
   /* THE LOBBY'S MUSIC (Rob, 2026-10-09: "Lobby music."): nothing of the sound before a press in the lobby -- a browser would
      refuse to play it -- and the pack's lobby bed from the first one. */
   const audioAsked = () => rob.page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.includes("/assets/audio/")).map((n) => n.split("/assets/audio/")[1].split("?")[0]));
@@ -405,7 +405,7 @@ try {
   eq(await rob.page.locator(`[data-action=table-use-deck][data-deck="${chooserFixture.id}"] strong`).textContent(),chooserFixture.name,'Your decks uses the current Decks-page name');
   eq(await rob.page.locator('[data-shared-deck="fixture-stale-name"]').count(),0,'same serialized shared contents with a stale name produce no duplicate row');
   eq(await rob.page.locator('[data-shared-deck="fixture-different-contents"]').count(),1,'a genuinely different shared version remains even when its name matches the local deck');
-  eq(await rob.page.locator('section[aria-label="Shared with the table"] h3').textContent(),'Shared with the table','shared-only versions have the required separate heading');
+  eq(await rob.page.locator('section[aria-label="Shared with the game"] h3').textContent(),'Shared with the game','shared-only versions have the required separate heading');
   eq(await rob.page.locator('.cm-table-precon-catalog > summary').textContent(),'Public precons','public precons remain a distinct catalog disclosure');
   eq(await rob.page.locator(`${NEWEST} [data-action=table-use-precon]`).count(),LATEST_COUNT,'deduplicating account lists does not remove public precons');
   ok(!await rob.page.getByLabel('Only table-legal decks',{exact:true}).isChecked(),'reopening remembers the explicit filter opt-out');
@@ -603,8 +603,8 @@ try {
     await olu.page.waitForFunction((n) => document.querySelectorAll("[data-play-for]:not([hidden])").length >= n, listed.length, {timeout: 30000});
     const tiles = await olu.page.$$eval("[data-play-for]:not([hidden])", (els) => els.map((el) => [el.dataset.playFor, el.textContent.trim(), el.classList.contains("is-playable")]));
     eq(tiles.map(([id, text, good]) => [id, text, good]).sort(),
-      listed.map((d) => {const n = refused.get(d.id); return [d.id, n ? `${n} card${n === 1 ? "" : "s"} to learn for the table` : "Playable at the table", !n];}).sort(),
-      "each deck's tile says whether the table can play it: Playable at the table, or how many of its cards are still to learn");
+      listed.map((d) => {const n = refused.get(d.id); return [d.id, n ? `${n} card${n === 1 ? "" : "s"} to learn for a game` : "Playable in a game", !n];}).sort(),
+      "each deck's tile says whether the table can play it: Playable in a game, or how many of its cards are still to learn");
     /* The summary under Decks counts the same: playable means playable on Play (Rob, 2026-10-22), and it names no cost to
        finish them all. */
     await olu.page.waitForFunction(() => document.getElementById("cm-decks-playable")?.textContent, null, {timeout: 10000});
@@ -651,7 +651,7 @@ try {
     await shot(olu.page, "deck-to-learn-1400");
     const total = (d) => {const i = listed.indexOf(d); return named[i].commander.length + named[i].cards.length;};
     const first = listed.find((d) => d.id === playableIds[0]);
-    ok(whole.text.startsWith(`Playable at the table · all ${total(first)} cards known`) && whole.play === 1, `a deck the table plays whole says so on its page, with Play this deck (${whole.text})`);
+    ok(whole.text.startsWith(`Playable in a game · all ${total(first)} cards known`) && whole.play === 1, `a deck the table plays whole says so on its page, with Play this deck (${whole.text})`);
     ok(part.text.startsWith(`${total(learning) - refused.get(learning.id)} of ${total(learning)} known · ${refused.get(learning.id)} to learn`) && /cannot play this one yet: Sol Ring\./.test(part.text) && part.play === 0,
       `one it does not says how much it knows and names what it cannot play yet, with no Play this deck (${part.text})`);
     /* Play this deck: a new table, the deck said above the seats, and at seat 1 once the table is made. */
@@ -693,7 +693,7 @@ try {
     await olu.page.goto(`${base}/index.html#table?deck=${encodeURIComponent(learning.id)}`);
     await olu.page.locator(".cm-ng-warn").waitFor({timeout: 30000});
     const warn = (await olu.page.locator(".cm-ng-warn").innerText()).trim();
-    ok(warn.startsWith(`${learning.name} cannot be played at the table yet`) && /\(Sol Ring\)/.test(warn) && !(await olu.page.locator("[data-ng=bring-there]").count()),
+    ok(warn.startsWith(`${learning.name} cannot be played in a game yet`) && /\(Sol Ring\)/.test(warn) && !(await olu.page.locator("[data-ng=bring-there]").count()),
       `a deck it cannot play whole is named with its cards, and not brought (${warn})`);
     /* New from Wizards' Play it: the precon comes in through the import, becomes a deck, and goes on to a new table. */
     await olu.page.goto(`${base}/index.html#decks`);
@@ -713,12 +713,12 @@ try {
     ok(made && made.precon && made.precon.name === preconName && !("play" in made.precon), `Play it makes the precon a deck of the library, marked as the precon (and nothing more), and goes on to a new table with it (${made && made.name})`);
     await olu.page.waitForFunction((n) => /bringing|cannot be played/.test(document.querySelector(".cm-ng-you")?.textContent || "") && (document.querySelector(".cm-ng-you")?.textContent || "").includes(n), made.name, {timeout: 30000});
     const said = (await olu.page.locator(".cm-ng-you").innerText()).replace(/\s+/g, " ").trim();
-    ok(said.includes(`bringing ${made.name}`) || said.includes(`${made.name} cannot be played at the table yet`),
+    ok(said.includes(`bringing ${made.name}`) || said.includes(`${made.name} cannot be played in a game yet`),
       `where the new table says whether the deck comes with you, as Play this deck's does (${said})`);
     await olu.context.close();
   }
 
-  /* NOT SIGNED IN: someone opening a table's link without an account is told it is invite-only, and where to go if
+  /* NOT SIGNED IN: someone opening a game's link without an account is told it is invite-only, and where to go if
      their address is not on the list; that page says what to do, even on a phone. */
   {
     const context = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"});
@@ -730,7 +730,7 @@ try {
     await page.goto(`${base}/index.html#table/${id}/${"y".repeat(43)}`);
     await page.locator("#cm-table-invite-only").waitFor({timeout: 30000});
     ok(/invite-only/.test(await pageText(page, "#cm-table-refused")) && await page.locator("#cm-table-refused [data-action=account-sign-in]").count() === 1 && await page.getAttribute("#cm-table-invite-only a", "href") === "not-invited.html",
-      "signed out, a table's link says Sign in, that it is invite-only, and where to go if you are not on the list");
+      "signed out, a game's link says Sign in, that it is invite-only, and where to go if you are not on the list");
     await page.goto(`${base}/not-invited.html`);
     const refusal = await page.evaluate(() => [document.querySelector("h1").innerText, document.body.innerText.includes("ask Rob to add"), document.documentElement.scrollWidth - document.documentElement.clientWidth]);
     ok(/not on the invite list/.test(refusal[0]) && refusal[1] && refusal[2] === 0, "and the page it points to says what to do, on a phone without sideways scroll");

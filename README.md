@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 833 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 834 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1280,7 +1280,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `lounge-chat` — `tests/lounge-chat.mjs` (chat in the lobby and the game: rate limit, push to every connection, the last 50 in the view)
 - `lounge-ui` — `tests/lounge-ui.mjs` (the Pre-lobby, the New game pop-up and the Lobby with its tour, in Chromium against a stood-in server: each control asks the server what docs/ui-lane/lounge-contract.md says)
 - `lounge-board` — `tests/lounge-board.mjs` (the board for a watcher: Watching, no actions or hand, no hidden card in a frame; the table's chat in the Chat module, Chat a default module, its unread count)
-- `board-flat-views` — `tests/board-flat-views.mjs` (Focus is the 3D view's HUD without the canvas, and there is no Table view (ROB-673): Camera's View group is Focus and 3D, a device that kept Table opens Focus and keeps it, nothing of the grid is drawn, a Boards tile pressed twice gives the focus back and leaves the view; one HUD in both views, the drawers lie over a stage and hand that never move, Focus's board 16:9 with the others behind it between the drawers' gutters, zoom and pan on the flat boards, Chat a default module)
+- `board-flat-views` — `tests/board-flat-views.mjs` (Playmat is Realm's HUD without the canvas, and there is no Table view (ROB-673): Camera's View group is Realm and Playmat, Realm is the default and once for a device that kept another view (ROB-725), nothing of the grid is drawn, a Boards tile pressed twice gives the focus back and leaves the view; one HUD in both views, the drawers lie over a stage and hand that never move, Focus's board 16:9 with the others behind it between the drawers' gutters, zoom and pan on the flat boards, Chat a default module)
 - `lounge-results` — `tests/lounge-results.mjs` (a row per person's seat when a game ends, the leaderboard, migration 0010, Observe AI game)
 - `game-leave` — `tests/game-leave.mjs`
 - `table-rematch` — `tests/table-rematch.mjs` (Play again once a table's game is over: the next game with the same seats, decks and rules as a new match, a No releasing the seat, silence a No at two minutes on the alarm, and the table's games over when the host goes or too few stay)
@@ -1444,6 +1444,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-attack-restrictions` — `tests/engine-attack-restrictions.mjs`
 - `engine-derive-once` — `tests/engine-derive-once.mjs`
 - `engine-funding-derived-once` — `tests/engine-funding-derived-once.mjs` (what to tap for a cast, an ability or an "unless you pay", what a selector matches and what may be kept, each worked out once on a crowded board: Chromatic Lantern and lands against Sting and fifty Goblins, the derivations counted, not timed; the same ways and the same game after as with the memo off (ROB-688))
+- `engine-funding-speed` — `tests/engine-funding-speed.mjs` (what a decision costs on a crowded board, counted, not timed: sources whose mana changes under a crowd, twenty-one sources with two {X} spells, a pool a few short of a large cost, what triggers as each land is tapped; the same offers and ways to pay as with nothing kept, and the planners' answers to three thousand made-up costs held to the engine's before (ROB-742))
 - `engine-modal-triggers` — `tests/engine-modal-triggers.mjs`
 - `engine-exile-until` — `tests/engine-exile-until.mjs`
 - `engine-mdfc` — `tests/engine-mdfc.mjs`

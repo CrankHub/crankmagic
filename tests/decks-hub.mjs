@@ -213,9 +213,9 @@ try {
      answer does (crankmagic-table.js, ROB-582): an answer still on its way when the page is redrawn writes nothing new. */
   await page.evaluate(() => { const C = globalThis.__cm; globalThis.__realPlay = C.play; const late = (ms) => new Promise((r) => setTimeout(r, ms));
     C.play = {...(C.play || {}), open: () => true,
-      tiles: async () => { const asked = [...document.querySelectorAll("[data-play-for]")]; await late(150); for (const el of asked) { el.textContent = "Playable at the table"; el.classList.add("is-playable"); el.hidden = false; } },
+      tiles: async () => { const asked = [...document.querySelectorAll("[data-play-for]")]; await late(150); for (const el of asked) { el.textContent = "Playable in a game"; el.classList.add("is-playable"); el.hidden = false; } },
       count: async () => { await late(50); return 1; },
-      deck: async () => { await late(150); const el = document.getElementById("cm-deck-play"); if (el) { el.innerHTML = "<span>Playable at the table</span>"; el.hidden = false; } }};
+      deck: async () => { await late(150); const el = document.getElementById("cm-deck-play"); if (el) { el.innerHTML = "<span>Playable in a game</span>"; el.hidden = false; } }};
   });
   await hash(page, "#decks");
   await page.waitForFunction(() => document.querySelectorAll("[data-play-for]:not([hidden])").length && !document.getElementById("cm-precon-latest")?.hidden, null, {timeout: 30000})
@@ -234,7 +234,7 @@ try {
   ok(starFrames.every((f) => f.lines === end.lines && f.pre && f.h >= end.h), `a star's save never draws a frame without them, or shorter: ${JSON.stringify([...new Set(starFrames.map((f) => JSON.stringify(f)))])}`);
   /* A remembered line the table's answer does not write again is put away, not kept: here the answer skips one deck. */
   await page.evaluate((skip) => { const C = globalThis.__cm, tiles = C.play.tiles; C.play.tiles = async () => { const asked = [...document.querySelectorAll("[data-play-for]")]; await new Promise((r) => setTimeout(r, 150));
-    for (const el of asked) if (el.dataset.playFor !== skip) { el.textContent = "Playable at the table"; el.classList.add("is-playable"); el.hidden = false; } };
+    for (const el of asked) if (el.dataset.playFor !== skip) { el.textContent = "Playable in a game"; el.classList.add("is-playable"); el.hidden = false; } };
     globalThis.__restoreTiles = () => { C.play.tiles = tiles; }; }, first);
   await hash(page, "#decks");
   await page.waitForTimeout(600);

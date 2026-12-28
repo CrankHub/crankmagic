@@ -672,12 +672,17 @@ function orderWithin(state, effects, base, sourceOf) {
    asked, a count being made: each leaves something out, holdsNow and counted) and the effects in play are gathered once
    per level; every answer handed out is a copy. The memo lives no longer than the call that opened it, so nothing that
    changes the game meets an answer from before the change. `memoOff` is for the suite that compares the two. */
-let memo = null, memoOff = false, derivations = 0, trials = 0;
+let memo = null, memoOff = false, derivations = 0, trials = 0, copies = 0;
 /** Run `fn`, a question that reads the game and changes nothing, with one memo for every derivation it makes. */
+/* A MEMO IS OF ONE GAME, so a question about ANOTHER one -- a view of the game as it would be once a land is tapped (rules/actions.mjs,
+   tappedView, countersFirstView) -- opens a memo of its own, and the one that was open is there again after. Asked inside a question
+   about the game itself, it had none: every object it read was derived from nothing, and so was everything each of those asked about,
+   the whole board over -- thirteen thousand derivations on a board of 67 for one land tapped, and seconds a decision (ROB-742). */
 export function deriving(state, fn) {
-  if (memo !== null || memoOff) return fn();
+  if (memoOff || (memo !== null && memo.state === state)) return fn();
+  const outer = memo;
   memo = {state, characteristics: new Map(), effects: new Map(), asked: new Map()};
-  try { return fn(); } finally { memo = null; }
+  try { return fn(); } finally { memo = outer; }
 }
 /** Inside a `deriving` question, `fn`'s answer about the whole board, made once per guard level (as a derivation is) and
     kept under `key` (the protections in play, asked once per target candidate); outside one, made afresh. The answer is
@@ -699,8 +704,8 @@ export function derivingAfresh(state, fn) {
   try { return fn(); } finally { memo = outer; }
 }
 /** For the suites: turn the memo off (to compare), and how many derivations -- and dependency trials (CR 613.8a,
-    `dependsOn`) -- were made since `reset`. */
-export const deriveMemo = {off(value = true) { memoOff = value; }, count() { return derivations; }, trials() { return trials; }, reset() { derivations = 0; trials = 0; },
+    `dependsOn`), and answers copied out of a memo (characteristicsOf, abilitiesHeld) -- were made since `reset`. */
+export const deriveMemo = {off(value = true) { memoOff = value; }, count() { return derivations; }, trials() { return trials; }, copies() { return copies; }, reset() { derivations = 0; trials = 0; copies = 0; },
   /* Make every trial mayDepend skips, and throw where the two would disagree (the suites; the answer is the same). */
   checkPrune(value = true) { pruneCheck = value; }};
 const copy = (v) => (Array.isArray(v) ? v.map(copy) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v);
@@ -716,6 +721,7 @@ export function characteristicsOf(state, id) {
   /* Outside a memo the answer is this call's alone; inside one it is shared, and handed out as a copy. */
   const shared = memo !== null;
   const current = derived(state, id);
+  if (shared) copies += 1;
   return shared ? copy(current) : current;
 }
 
@@ -726,7 +732,7 @@ export function characteristicsOf(state, id) {
    amounts. A derivation with them answers a question without. */
 function derived(state, id, counts = true, through = 7) {
   if (!state.objects[id]) throw new Error(`There is no object ${id} to describe`);
-  if (memo === null && !memoOff) return deriving(state, () => derived(state, id, counts, through));
+  if (!memoOff && (memo === null || memo.state !== state)) return deriving(state, () => derived(state, id, counts, through));
   /* `through`: the last layer derived -- 6, for which of its own abilities a permanent has lost (lostBy). */
   const key = memo !== null && memo.state === state ? `${id}|${conditioning > 0 ? 1 : 0}|${counting > 0 ? 1 : 0}${through < 7 ? `|${through}` : ""}` : null;
   const known = key !== null ? memo.characteristics.get(key) : undefined;
@@ -940,6 +946,13 @@ export const everyCreatureTypeOf = (state, id) => derived(state, id, false).ever
 
 /* Its own abilities unless it lost them, then the ones given it. */
 const heldAbilities = (object, current) => [...(current.lostAbilities ? [] : object.abilities ?? []), ...current.granted];
+/* The same of a permanent as it is now, with a copy of the ones given it alone: the whole object copied for them, at every
+   permanent for every way every land taps, was a third of a slow game (ROB-742). */
+function abilitiesHeld(state, id) {
+  const {lostAbilities, granted} = derived(state, id);
+  copies += 1;
+  return heldAbilities(state.objects[id], {lostAbilities, granted: copy(granted)});
+}
 
 /* Whether any effect in play may give or take abilities -- an effect left behind, a static on the battlefield or in a
    graveyard (where one may work from, allEffects): when none does, a permanent's abilities are its own, and nothing need
@@ -961,7 +974,7 @@ export function abilitiesOf(state, id) {
   const object = state.objects[id];
   if (object.zone === "hand") return [...(object.abilities ?? []), ...ninjutsuGiven(state, id)];
   if (object.zone !== "battlefield" || !abilitiesChange(state)) return object.abilities ?? [];
-  return heldAbilities(object, characteristicsOf(state, id));
+  return abilitiesHeld(state, id);
 }
 
 /**
@@ -1004,13 +1017,14 @@ function ninjutsuGiven(state, id) {
 /** Permanents' abilities for one look at a board that does not change while it is read (rules/trigger.mjs, collectTriggers):
     whether any effect may give or take abilities is asked once, not once a permanent, and each permanent's abilities are
     read once. With a thousand Goblin tokens on the battlefield (Krenko, Mob Boss and Intruder Alarm; G1, 2026-10-08)
-    asking it for each was a million reads for every trigger that resolved. */
+    asking it for each was a million reads for every trigger that resolved. Inside a `deriving` question what was read of
+    each is shared by every reader of it: what triggers as a land is tapped is asked for every way every land taps. */
 export function abilitiesReader(state) {
-  const change = abilitiesChange(state), read = new Map();
+  const change = abilitiesChange(state), read = onceAQuestion(state, "abilities-read", () => new Map());
   return (id) => {
     const object = state.objects[id];
     if (object.zone !== "battlefield" || !change) return object.abilities ?? [];
-    if (!read.has(id)) read.set(id, heldAbilities(object, characteristicsOf(state, id)));
+    if (!read.has(id)) read.set(id, abilitiesHeld(state, id));
     return read.get(id);
   };
 }
@@ -1036,7 +1050,7 @@ function staticReader(state) {
   return (id) => {
     const object = state.objects[id];
     if (object.zone !== "battlefield" || losers === null || (losers !== true && !losers.has(id))) return object.abilities ?? [];
-    if (!read.has(id)) read.set(id, heldAbilities(object, characteristicsOf(state, id)));
+    if (!read.has(id)) read.set(id, abilitiesHeld(state, id));
     return read.get(id);
   };
 }
