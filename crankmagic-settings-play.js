@@ -12,7 +12,7 @@
  * and zoom are not here: they are set with the table in view, in Camera (decision D6).
  */
 (globalThis.CrankFeatures ||= []).push(function(C){
-const {button:b,actions,notice,commit}=C,T=()=>C.playTable,play=()=>(C.state.preferences||{}).play||{};
+const {button:b,actions,notice,commit,PLAY_WORDS:W}=C,T=()=>C.playTable,play=()=>(C.state.preferences||{}).play||{};
 const stored=key=>{try{return localStorage.getItem(key);}catch{return null;}};
 const store=(key,value)=>{try{localStorage.setItem(key,value);}catch{/* this page only */}};
 const percent=(v,none)=>{const n=Number(v);return Number.isFinite(n)?Math.min(100,Math.max(0,Math.round(n))):none;};
@@ -47,9 +47,9 @@ C.settingsTab({id:'gameplay',icon:'⚔',label:'Gameplay',order:30,foot:restore,g
     pref('step-by-step','stepByStep','switch','Stop at every step of my turn','Off: steps with nothing for you to do pass by themselves. Your turn never ends without you.',v=>v===true,{preview:null}),
     device('hold','cm-board-hold','Hold priority after I cast','Keep priority to respond to your own spell',v=>v==='on',v=>store('cm-board-hold',v?'on':'off')),
     device('skip-empty','cm-board-skip-empty','Skip my priority if no response is possible','Pass for me when I have nothing I could do',v=>v!=='off',v=>store('cm-board-skip-empty',v?'on':'off'))]},
-  {title:'At the table',rows:[
-    pref('callouts','overlay','slider','Callouts over the table','An attack, a hit, a counter, your turn, in a word over the board. Off at the left.',v=>percent(v,60),{...quiet,extra:()=>T()?.live()?b('Try','board-callout-demo'):''}),
-    C.tableTools?.MATS&&{id:'mat',key:'device:cm-mat',device:true,kind:'select',title:'Play mat',help:T()?.mat()?'Everyone at the table sees it. Saved for this table and your next ones.':'Everyone at the table sees it. Goes on your seat at your next table.',
+  {title:`On the ${W.field}`,rows:[
+    pref('callouts','overlay','slider',`Callouts over the ${W.field}`,'An attack, a hit, a counter, your turn, in a word over the board. Off at the left.',v=>percent(v,60),{...quiet,extra:()=>T()?.live()?b('Try','board-callout-demo'):''}),
+    C.tableTools?.MATS&&{id:'mat',key:'device:cm-mat',device:true,kind:'select',title:`${W.playmat}`,help:T()?.mat()?'Everyone in the game sees it. Saved for this game and your next ones.':'Everyone in the game sees it. Goes on your seat in your next game.',
       options:()=>C.tableTools.MATS,get:()=>T()?.mat()||C.tableTools.rememberedMat()||'felt',preview(v){T()?.showMat(v===this.get()?null:v);},keep:v=>T()?T().keepMat(v):C.tableTools.rememberMat(v)},
     T()&&modulesRow(),
     C.confirmationsRow?.()]}]});
@@ -58,13 +58,13 @@ C.settingsTab({id:'gameplay',icon:'⚔',label:'Gameplay',order:30,foot:restore,g
 const land=S=>!S.landMotion||!S.landDraw()?null:S.landDraw()!=='engine'?{id:'land-motion',kind:'value',title:'Landscape motion',help:'The land is a still picture on this device: no graphics card is in use',value:'Still'}
   :{id:'land-motion',key:'device:cm-stage-land-motion',device:true,kind:'switch',title:'Landscape motion',help:'Water, wind and cloud shadows. Off, the land stands still.',get:()=>stored('cm-stage-land-motion')!=='off',preview(v){S.previewLandMotion(v===this.get()?null:v);},keep:v=>S.setLandMotion(v)};
 C.settingsTab({id:'video',icon:'🖥',label:'Video',order:40,foot:restore,groups:()=>{const S=globalThis.CrankStage,R=S?.RESOLUTION;return [
-  S&&{title:'3D table',rows:[
-    {id:'resolution',key:'device:cm-stage-resolution',device:true,kind:'slider',title:'Graphics resolution',help:'Share of the screen\'s pixels the 3D table draws. Higher is sharper and works the graphics card harder.',min:()=>R.min,max:()=>R.max,step:10,get:()=>S.resolution(),preview:v=>S.previewResolution(v===S.resolution()?null:v),keep:v=>S.setResolution(v)},
-    T()&&{id:'background',key:'device:cm-stage-background',device:true,kind:'select',title:'Background',help:'The land around the boards',
+  S&&{title:`${W.realm} view`,rows:[
+    {id:'resolution',key:'device:cm-stage-resolution',device:true,kind:'slider',title:'Graphics resolution',help:`Share of the screen\'s pixels the ${W.realm} view draws. Higher is sharper and works the graphics card harder.`,min:()=>R.min,max:()=>R.max,step:10,get:()=>S.resolution(),preview:v=>S.previewResolution(v===S.resolution()?null:v),keep:v=>S.setResolution(v)},
+    T()&&{id:'background',key:'device:cm-stage-background',device:true,kind:'select',title:`${W.Field}`,help:'The land you play on',
       options:()=>S.appearances.backgrounds.map(x=>{const off=!!x.land&&!S.landAvailable();return [x.id,x.name+(off?' (needs a graphics card)':''),off];}),get:()=>T().background(),preview(v){T().showBackground(v===this.get()?null:v);},keep:v=>T().keepBackground(v)},
     land(S)]},
-  {title:'Combat',note:'Card sizes, HUD text, tilt and zoom are set while you look at the table: Camera, in a game\'s header.',rows:[
-    pref('holograms','holograms','switch','Holograms in combat','Attackers and blockers stand up from their cards in the 3D view',v=>v!==false),
+  {title:'Combat',note:`Card sizes, HUD text, tilt and zoom are set while you look at the ${W.field}: Camera, in a game\'s header.`,rows:[
+    pref('holograms','holograms','switch','Holograms in combat',`Attackers and blockers stand up from their cards in the ${W.realm} view`,v=>v!==false),
     pref('effects','effects','slider','Hologram effects','The glow under holograms and the smoke where they clash. Off at the left.',v=>percent(v,60),quiet)]}];}});
 
 /* ---------- Audio: set before a game too ---------- */
@@ -72,7 +72,7 @@ const level=(id,bus,title,help)=>({id,key:'device:crankmagic-audio-'+bus,device:
   preview(v){T().sound().preview(bus,v===this.get()?undefined:v/100);},keep:v=>T().sound().setBusVolume(bus,v/100)});
 C.settingsTab({id:'audio',icon:'🔊',label:'Audio',order:50,foot:restore,groups:()=>[
   T()?.sound()?{title:'Sound',note:'Sound starts at your first click on the board.',rows:[
-    level('sfx','sfx','Sound effects','Cards, combat and the table\'s signals'),level('bgm','bgm','Music','Under the game and in the lobby'),
+    level('sfx','sfx','Sound effects',`Cards, combat and the ${W.field}\'s signals`),level('bgm','bgm','Music','Under the game and in the lobby'),
     {id:'mute',key:'device:crankmagic-audio-muted',device:true,kind:'switch',title:'Mute all',get:()=>T().sound().volumes().muted,preview(v){T().sound().preview('muted',v===this.get()?undefined:v);},keep:v=>T().keepMuted(v)}]}
   :{title:'Sound',rows:[{id:'no-sound',kind:'value',title:'Sound is not available in this browser',value:''}]}]});
 

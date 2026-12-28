@@ -19,19 +19,19 @@
  * rule against accidental clicks) and Concede in its Tools. Once it is over, the lobby says so here.
  */
 (globalThis.CrankFeatures ||= []).push(function (C) {
-  const {esc: e, button: b, actions, views} = C;
+  const {esc: e, button: b, actions, views, PLAY_WORDS: W} = C;
   /* HELP: THE TABLE AND THE BOARD, the keys among it (the accessibility pass, docs/plan-to-done-2026-09-30.md Part 6):
      from the lobby's head and from the board's menu. The keys are the ones crankmagic-board.js's handlers bind, saying
      what they do there; tests/a11y-board.mjs reads both and holds them to each other. */
   /* PLAY'S HELP, IN TABS (Rob, 2026-10-28): Getting started, Cards, Views, Panels (the drawers and the modules in them), Keys. */
-  C.HELP.table = {title: "Play: the table and the board", tabs: [
+  C.HELP.table = {title: `Play: the ${W.field}`, tabs: [
     {id: "start", label: "Getting started", body: `<div class="cm-help">
       <h3>Your first deck</h3>
-      <p>Open <strong>Decks</strong>. <strong>New deck</strong> starts a list from nothing; <strong>Import</strong> takes a pasted list or a file and shows what it found before it adds anything; a <strong>New from Wizards</strong> chip starts a deck from the newest Commander precons. To play a deck at a table it needs its commander and 100 cards, every one of them a card the table can play. A deck's page says how many it can, and <strong>Play this deck</strong> appears once the table can play it whole.</p>
+      <p>Open <strong>Decks</strong>. <strong>New deck</strong> starts a list from nothing; <strong>Import</strong> takes a pasted list or a file and shows what it found before it adds anything; a <strong>New from Wizards</strong> chip starts a deck from the newest Commander precons. To play a deck in a game it needs its commander and 100 cards, every one of them a card the game can play. A deck's page says how many it can, and <strong>Play this deck</strong> appears once the game can play it whole.</p>
       <h3>Setting up a game</h3>
-      <p>Open <strong>Play</strong> and press <strong>Start a new game</strong>. Choose how many people and how many AIs (a table seats two to four). Name each person you invite, from CrankMagic's players or by email, and give each AI a name, a difficulty (Easy, Normal, Hard or Veteran) and a personality; hover a choice to read what it means. Then set starting life, a bracket limit, house rules, and whether the game is <strong>Public</strong> (listed in Live games, open to watchers and requests to join) or <strong>Private</strong> (invitation only). <strong>Submit</strong> opens the lobby.</p>
+      <p>Open <strong>Play</strong> and press <strong>Start a new game</strong>. Choose how many people and how many AIs (a game seats two to four). Name each person you invite, from CrankMagic's players or by email, and give each AI a name, a difficulty (Easy, Normal, Hard or Veteran) and a personality; hover a choice to read what it means. Then set starting life, a bracket limit, house rules, and whether the game is <strong>Public</strong> (listed in Live games, open to watchers and requests to join) or <strong>Private</strong> (invitation only). <strong>Submit</strong> opens the lobby.</p>
       <h3>In the lobby</h3>
-      <p>Each person chooses a deck (their own, a shared one or a public precon) and a mat, then presses <strong>Ready</strong>. Anyone at the table can hand an AI seat a different deck or tune it with <strong>Edit AI</strong>. The organizer can edit the rules until a seat is ready, invite a person by link, QR code or email, add an AI to an open seat, remove a seat, or end the game. <strong>Lobby tour</strong> walks through all of it.</p>
+      <p>Each person chooses a deck (their own, a shared one or a public precon) and a mat, then presses <strong>Ready</strong>. Anyone in the game can hand an AI seat a different deck or tune it with <strong>Edit AI</strong>. The organizer can edit the rules until a seat is ready, invite a person by link, QR code or email, add an AI to an open seat, remove a seat, or end the game. <strong>Lobby tour</strong> walks through all of it.</p>
       <h3>Starting a game</h3>
       <p>When every seat is ready the organizer presses <strong>Start</strong>, and a ten-second countdown begins; <strong>Cancel</strong> stops it. Then the board opens with your opening hand: keep it or take a mulligan. A step in which you have nothing to do passes by itself, and the history says so.</p>
       <h3>Joining and watching</h3>
@@ -44,33 +44,33 @@
       <h3>Your rows</h3>
       <p>Drag a card to the other row of its mat to keep it there; lands stay with the lands. <kbd>Alt</kbd> + drag up or down on a mat makes its cards larger or smaller.</p>
       <h3>What a screen reader hears</h3>
-      <p>Every card says its name and what is shown on it: tapped, its power and toughness, damage, counters, attacking or blocking, chosen or selected, and what it can do now. A face-down card is said to be one, and nothing more. Each question the table asks you is said as it arrives, and so is the card shown large under the pointer.</p></div>`},
+      <p>Every card says its name and what is shown on it: tapped, its power and toughness, damage, counters, attacking or blocking, chosen or selected, and what it can do now. A face-down card is said to be one, and nothing more. Each question the game asks you is said as it arrives, and so is the card shown large under the pointer.</p></div>`},
     {id: "views", label: "Views", body: `<div class="cm-help">
-      <h3>Two ways to see the table</h3>
-      <p><strong>Focus</strong> puts one board on the mat, beside the seats. <strong>3D</strong> puts your cards in an immersive tabletop scene. Switch in <strong>Camera ▾</strong>. New desktop players start in 3D; your chosen view is remembered.</p>
-      <h3>In 3D</h3>
-      <p>The wheel zooms (over your hand it sizes the hand), dragging a mat moves the view across the table, dragging the bare table tilts it, and holding the right button looks at that place until you let go. <strong>Camera ▾</strong> holds the view, tilt, zoom, the sizes of cards and text, the layout, and <strong>Reset camera</strong>; a tilt of 0 is the floor's own slope in the scene behind the table.</p>
+      <h3>Two ways to see the ${W.field}</h3>
+      <p><strong>${W.realm}</strong>, the 3D view, puts your cards on the land you chose. <strong>${W.playmat}</strong> lays one board flat on its mat, beside the seats. Switch in <strong>Camera ▾</strong>. A computer opens in ${W.realm}; your chosen view is remembered. A phone has its own layout.</p>
+      <h3>In ${W.realm}</h3>
+      <p>The wheel zooms (over your hand it sizes the hand), dragging a mat moves the view across the ${W.field}, dragging the bare land tilts it, and holding the right button looks at that place until you let go. <strong>Camera ▾</strong> holds the view, tilt, zoom, the sizes of cards and text, the layout, and <strong>Reset camera</strong>; a tilt of 0 is the floor's own slope in the scene behind the boards.</p>
       <h3>The top bar and the corner</h3>
-      <p>The top bar shows you, your life, and the steps of the turn; the step now under way is lit. The box at the table's top left names the turn and each player's life. A blue dot beside a life says who holds priority, and the arrow beside <em>Turn</em> folds the box away.</p>
-      <h3>Table ▾, Settings ⚙ and you</h3>
-      <p><strong>Table ▾</strong> is what you do at this table: maximize your board, read the history and the rules, concede, leave, or end the game. <strong>Settings ⚙</strong> holds every choice that lasts, the same ones the app has: gameplay, video (the land behind the table is there) and audio. Your initials, at the right, open your account and the app's other pages; the game keeps going, and <strong>Game on</strong> brings you back. On a phone, Settings is in that menu.</p>
+      <p>The top bar shows you, your life, and the steps of the turn; the step now under way is lit. The box at the top left names the turn and each player's life. A blue dot beside a life says who holds priority, and the arrow beside <em>Turn</em> folds the box away.</p>
+      <h3>${W.Field} ▾, Settings ⚙ and you</h3>
+      <p><strong>${W.Field} ▾</strong> is what you do in this game: maximize your board, read the history and the rules, concede, leave, or end the game. <strong>Settings ⚙</strong> holds every choice that lasts, the same ones the app has: gameplay, video (the ${W.field} you play on is there) and audio. Your initials, at the right, open your account and the app's other pages; the game keeps going, and <strong>Game on</strong> brings you back. On a phone, Settings is in that menu, and the first button is written <strong>${W.short} ▾</strong>.</p>
       <h3>Sound</h3>
       <p>Sound starts at your first click on the board. Settings ⚙ › Audio sets it.</p></div>`},
     {id: "panels", label: "Panels", body: `<div class="cm-help">
       <h3>Two drawers</h3>
-      <p>The tab labeled <strong>Actions</strong>, at the left edge, opens the drawer where the table asks you things and where you review what a card can do; under it, <strong>Boards</strong> lists every seat with its life and cards in hand. The tab at the right edge opens <strong>Stack &amp; history</strong>. Drag a drawer's edge to make it wider or narrower.</p>
+      <p>The tab labeled <strong>Actions</strong>, at the left edge, opens the drawer where the game asks you things and where you review what a card can do; under it, <strong>Boards</strong> lists every seat with its life and cards in hand. The tab at the right edge opens <strong>Stack &amp; history</strong>. Drag a drawer's edge to make it wider or narrower.</p>
       <h3>The panels inside</h3>
-      <p>Each drawer is built of panels you can keep or put away: <strong>History</strong> (newest first, scroll sideways to read a long line), <strong>On the Stack</strong>, <strong>Card Preview</strong>, <strong>Mana Pool</strong>, <strong>Resources</strong>, <strong>Table Vitals</strong>, <strong>Recommended Actions</strong>, <strong>AI Coach</strong>, <strong>Counter-Intel</strong> and <strong>Chat</strong>. Choose which show, and where, with <strong>Side drawer modules</strong> in Settings ⚙ › Gameplay, or the gear in the right drawer's header.</p>
+      <p>Each drawer is built of panels you can keep or put away: <strong>History</strong> (newest first; a long line wraps), <strong>On the Stack</strong>, <strong>Card Preview</strong>, <strong>Mana Pool</strong>, <strong>Resources</strong>, <strong>Vitals</strong>, <strong>Recommended Actions</strong>, <strong>AI Coach</strong>, <strong>Counter-Intel</strong> and <strong>Chat</strong>. Choose which show, and where, with <strong>Side drawer modules</strong> in Settings ⚙ › Gameplay, or the gear in the right drawer's header.</p>
       <h3>Chat and the log</h3>
-      <p>Messages you send in <strong>Chat</strong> reach everyone at the table, and the chat is kept with the game's log.</p></div>`},
+      <p>Messages you send in <strong>Chat</strong> reach everyone in the game, and the chat is kept with the game's log.</p></div>`},
     {id: "keys", label: "Keys", body: `<div class="cm-help"><ul class="cm-help-keys">
-      <li><kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move through the board in the order it is laid out: the strip, the seats, the boards, what the table asks you, then your hand. <kbd>Enter</kbd> or <kbd>Space</kbd> presses what has the focus.</li>
+      <li><kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move through the board in the order it is laid out: the strip, the seats, the boards, what the game asks you, then your hand. <kbd>Enter</kbd> or <kbd>Space</kbd> presses what has the focus.</li>
       <li><kbd>Space</kbd>, with nothing focused, fans your hand, and in the fanned hand puts it away. While it is fanned, <kbd>1</kbd>–<kbd>9</kbd> holds that card up, and <kbd>Enter</kbd> selects the held card's action for review (or presses the button that has the focus).</li>
-      <li><kbd>Escape</kbd> puts away the card shown large, and steps back one thing a press: an open menu (Table, Camera, History, the steps, You can also); the Coach; a held card, back into the fan; the fanned hand; then the Panel. It does not change your saved view. In a dialog, it closes the dialog.</li>
+      <li><kbd>Escape</kbd> puts away the card shown large, and steps back one thing a press: an open menu (${W.Field}, Camera, History, the steps, You can also); the Coach; a held card, back into the fan; then the fanned hand. It does not change your saved view. In a dialog, it closes the dialog.</li>
       <li><kbd>⌘</kbd>/<kbd>Ctrl</kbd> <kbd>+</kbd> and <kbd>−</kbd> make the cards 10% larger or smaller. <kbd>Alt</kbd> + drag up or down on a mat sizes its cards.</li>
-      <li>The wheel over your hand: ± its cards (<kbd>Shift</kbd> + wheel scrolls a hand too wide). In 3D, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + drag the table ↕: your side longer or shorter, your mat with it, down to the screen's foot; <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + double-click: back. <em>Hand cards</em> and <em>My side</em> in Camera ▾ are the same two sizes.</li>
+      <li>The wheel over your hand: ± its cards (<kbd>Shift</kbd> + wheel scrolls a hand too wide). In ${W.realm}, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + drag the land ↕: your side longer or shorter, your mat with it, down to the screen's foot; <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + double-click: back. <em>Hand cards</em> and <em>My side</em> in Camera ▾ are the same two sizes.</li>
       <li>On a card, <kbd>Shift</kbd>+<kbd>F10</kbd> or the <kbd>Menu</kbd> key opens what it can do now; <kbd>↑</kbd> and <kbd>↓</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move through it, and <kbd>Escape</kbd> closes it, back to the card. <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> or <kbd>→</kbd> moves the card within its row.</li>
-      <li>On a divider (the bar between the rows, the one atop your hand, the Panel's, the side column's), <kbd>↑</kbd> and <kbd>↓</kbd> move it. On the seat pane's edge, and on the bar between two boards side by side, <kbd>←</kbd> and <kbd>→</kbd> move it.</li>
+      <li>On a divider (the bar between the rows, the one atop your hand, the side column's), <kbd>↑</kbd> and <kbd>↓</kbd> move it. On the seat pane's edge, and on the bar between two boards side by side, <kbd>←</kbd> and <kbd>→</kbd> move it.</li>
       <li>In the Coach and in Chat, <kbd>Enter</kbd> sends, and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.</li>
     </ul></div>`},
   ]};
@@ -110,7 +110,7 @@
     const response = await fetch(path, init);
     if (response.type === "opaqueredirect" || response.status === 401) throw Object.assign(new Error("Sign in to play."), {signedOut: true});
     const value = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(value.error || `The table answered ${response.status}.`), {status: response.status, unsupported: value.unsupported});
+    if (!response.ok) throw Object.assign(new Error(value.error || `The game answered ${response.status}.`), {status: response.status, unsupported: value.unsupported});
     return value;
   }
   const tableUrl = (id) => `/api/tables/${encodeURIComponent(id)}`;
@@ -170,7 +170,7 @@
     const missing = [...new Set(await unknownOf(all))];
     return {total: all.length, unknown: missing, count: all.filter((n) => missing.includes(n)).length};
   }
-  const readinessText = (r) => r.count ? `${r.total - r.count} of ${r.total} known · ${r.count} to learn` : `Playable at the table · all ${r.total} cards known`;
+  const readinessText = (r) => r.count ? `${r.total - r.count} of ${r.total} known · ${r.count} to learn` : `Playable in a game · all ${r.total} cards known`;
   /* Over 100 on the list or in the box, a deck is Building and the table does not take it (Rob, 2026-10-26). */
   const playable = (deck) => {if(deck.archived||!(deck.commanders||[]).length)return false;if(C.M?.deckStatus&&C.M.deckStatus(C.state,deck).over)return false;const list=deckForTable(deck);return list.commander.length+list.cards.length===100;};
   C.play = {
@@ -187,7 +187,7 @@
       for (const d of decks) {
         const el = slots.find((s) => s.dataset.playFor === d.id), r = await readiness(d);
         if (!el || !el.isConnected) continue;
-        el.textContent = r.count ? `${r.count} card${r.count === 1 ? "" : "s"} to learn for the table` : "Playable at the table";
+        el.textContent = r.count ? `${r.count} card${r.count === 1 ? "" : "s"} to learn for a game` : "Playable in a game";
         el.classList.toggle("is-playable", !r.count);
         el.hidden = false;
         const tile=el.closest('[data-deck-tile]');let door=tile?.querySelector('[data-tile-play]');
@@ -216,11 +216,11 @@
       if(!currentView)return;
       const playPrimary=!r.count&&C.M?.readiness(C.state,d).complete===true&&(!C.route().params.get('tab')||C.route().params.get('tab')==='overview');
       el.innerHTML = `<span class="cm-deck-play-line">${e(readinessText(r))}</span>`
-        + (r.count ? ` <span class="cm-muted">The table cannot play ${r.unknown.length === 1 ? "this one" : "these"} yet: ${e(r.unknown.slice(0, 6).join(", "))}${r.unknown.length > 6 ? ", …" : ""}.</span>`
+        + (r.count ? ` <span class="cm-muted">The game cannot play ${r.unknown.length === 1 ? "this one" : "these"} yet: ${e(r.unknown.slice(0, 6).join(", "))}${r.unknown.length > 6 ? ", …" : ""}.</span>`
           : ` ${b("Play this deck", "deck-play", {deck: d.id}, playPrimary, {cls: "compact"})}`);
       if(playPrimary)for(const button of document.querySelectorAll('.cm-deck-work .primary,.cm-action-bar .primary')){button.classList.remove('primary');button.dataset.playDemoted='true';}
       else for(const button of document.querySelectorAll('[data-play-demoted]')){button.classList.add('primary');delete button.dataset.playDemoted;}
-      const blocked=r.count?`${r.count} card${r.count===1?'':'s'} unplayable at the table. Fix the list before playing.`:'';
+      const blocked=r.count?`${r.count} card${r.count===1?'':'s'} unplayable in a game. Fix the list before playing.`:'';
       el.dataset.blockedState=blocked;
       if(blocked)el.insertAdjacentHTML('beforeend',` <strong class="cm-deck-blocked">${e(blocked)}</strong>`);
       const next=document.querySelector('#cm-deck-next .cm-bento-next-line');if(next)next.textContent=blocked||(playPrimary?'The box is ready. Play this deck or log a game.':next.dataset.nextDefault);
@@ -332,9 +332,9 @@
     const end = t.youAreHost && (t.phase === "selecting" || t.phase === "countdown")
       ? (lobbyUi.confirmEnd ? `<div class="cm-lb-confirm"><p><b>End this game for everyone?</b></p><p>The seats are released and nothing is recorded.</p><div><button type="button" class="v-button compact" data-action="table-end-keep">Keep the game</button><button type="button" class="v-button compact is-danger" data-action="table-end">End game</button></div></div>`
         : "") : "";   /* the End game button itself is at the top right, beside Leave lobby (Rob, 2026-10-28) */
-    return `<section class="cm-table-center" aria-label="Table rules">
+    return `<section class="cm-table-center" aria-label="Game rules">
       <img class="cm-table-stamp" src="assets/crankmagic/crankmagic-logo-gear-v4-256.webp" alt="" aria-hidden="true">
-      <div class="cm-table-head"><h2>Table rules</h2>${t.youAreHost && t.phase === "selecting" && !editing ? `<button type="button" class="cm-table-rules-edit" data-action="table-rules" data-tour="rules" aria-label="Edit the table rules">Edit</button>` : ""}</div>
+      <div class="cm-table-head"><h2>Game rules</h2>${t.youAreHost && t.phase === "selecting" && !editing ? `<button type="button" class="cm-table-rules-edit" data-action="table-rules" data-tour="rules" aria-label="Edit the game rules">Edit</button>` : ""}</div>
       ${editing ? editor : `<dl class="cm-table-rules">${rows.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(String(v))}</dd></div>`).join("")}</dl>`}
       ${editing || lobbyUi.confirmEnd ? "" : `<div class="cm-table-launch-row" id="cm-table-launch">${launch}</div>${button ? `<div class="cm-table-launch-row cm-table-action-row">${button}</div>` : ""}`}${editing ? "" : end}
     </section>`;
@@ -406,7 +406,7 @@
     if(!record)return '';
     const filed=deck&&C.state.games.some(g=>g.id===record.id&&g.deckId===deck.id);
     const outcome={win:'Won',loss:'Lost',draw:'Draw',unfinished:'Unfinished'}[record.outcome]||'Finished';
-    return `<section class="v-panel cm-game-result" aria-label="Game result"><h2>${e(outcome)}</h2><p>Turn ${e(String(record.turns))} · ${e(String(record.pod))} seats${record.bracket?' · Bracket '+e(String(record.bracket)):''}</p><p>${e(record.finishReason||'')}</p><div class="cm-actions"><a class="v-button" href="#game">Back to lobby</a>${filed?`<a class="v-button" href="#decks?${e(new URLSearchParams({deck:deck.id,tab:'overview',game:record.id}).toString())}">Review this game</a>`:`<span class="cm-muted">${deck?'This result has not been filed in this library yet.':'The result stays at this table; its original deck is not in this library.'}</span>`}</div></section>`;}
+    return `<section class="v-panel cm-game-result" aria-label="Game result"><h2>${e(outcome)}</h2><p>Turn ${e(String(record.turns))} · ${e(String(record.pod))} seats${record.bracket?' · Bracket '+e(String(record.bracket)):''}</p><p>${e(record.finishReason||'')}</p><div class="cm-actions"><a class="v-button" href="#game">Back to lobby</a>${filed?`<a class="v-button" href="#decks?${e(new URLSearchParams({deck:deck.id,tab:'overview',game:record.id}).toString())}">Review this game</a>`:`<span class="cm-muted">${deck?'This result has not been filed in this library yet.':'The result stays with this game; its original deck is not in this library.'}</span>`}</div></section>`;}
   const filing=new Map();
   /* The board's verified record read and the lobby's owner-only result share one writer. No
      snapshot, cards or hidden zones are copied into the account's library. */
@@ -430,16 +430,16 @@
     const review=resultReview(t);
     const r = t && t.rematch;
     if (!r) return review+`<section class="v-panel cm-table-game" id="cm-table-game"><h2>The game is over</h2><p class="cm-muted">Its record is kept.</p></section>`;
-    if (r.outcome === "closed") return review+`<section class="v-panel cm-table-game" id="cm-table-game"><h2>The game is over</h2><p>${e(r.reason || "This table's games are over. Start a new table to play again.")}</p>
-      <div class="cm-actions">${b("New table", "table-new-after", {}, true)}</div></section>`;
+    if (r.outcome === "closed") return review+`<section class="v-panel cm-table-game" id="cm-table-game"><h2>The game is over</h2><p>${e(r.reason || "This game is over. Start a new game to play again.")}</p>
+      <div class="cm-actions">${b("New game", "table-new-after", {}, true)}</div></section>`;
     const seatOf = (id) => t.seats[id] || {};
     const said = {yes: "playing again", no: "leaving", pending: "deciding"};
     const mine = (r.votes || []).find((v) => seatOf(v.seatId).you);
     const closes = new Date(r.deadline + (Date.now() - tableNow())).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
     const votes = `<ul class="cm-table-votes" aria-label="Who is playing again">${(r.votes || []).map((v) => `<li data-vote="${e(v.vote)}"><strong>${e(seatOf(v.seatId).you ? "You" : seatOf(v.seatId).name || `Seat ${v.seatId + 1}`)}</strong> · ${e(said[v.vote] || v.vote)}</li>`).join("")}</ul>`;
-    const buttons = mine ? `${mine.vote !== "yes" ? b("Play again", "table-rematch", {accept: "yes"}, true) : ""}${b("Leave the table", "table-rematch", {accept: "no"}, false)}` : "";
+    const buttons = mine ? `${mine.vote !== "yes" ? b("Play again", "table-rematch", {accept: "yes"}, true) : ""}${b("Leave the game", "table-rematch", {accept: "no"}, false)}` : "";
     return review+`<section class="v-panel cm-table-game" id="cm-table-game"><h2>Play again?</h2>
-      <p class="cm-muted">The same seats, decks and rules; the last game's record is kept. ${mine && mine.vote === "yes" ? "You are staying. " : ""}Answers close at ${e(closes)}; no answer is leaving the table.</p>
+      <p class="cm-muted">The same seats, decks and rules; the last game's record is kept. ${mine && mine.vote === "yes" ? "You are staying. " : ""}Answers close at ${e(closes)}; no answer is leaving the game.</p>
       ${votes}<div class="cm-actions">${buttons}</div></section>`;
   }
   actions["table-rematch"] = async (el) => {
@@ -477,7 +477,7 @@
         <button type="button" class="cm-pl-btn" data-action="lobby-tour"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14V2.5"></path><path d="M3.5 3h8l-1.6 2.75L11.5 8.5h-8"></path></svg>Lobby tour</button>
         ${t.youAreHost && (t.phase === "selecting" || t.phase === "countdown") && !lobbyUi.confirmEnd ? `<button type="button" class="cm-lb-end cm-lb-end-top" data-action="table-end-ask" data-tour="end">End game</button>` : ""}
         <a class="cm-lb-leave" href="#game" data-lobby-leave>Leave lobby</a></header>
-        <p class="cm-lb-sub">${t.spectating ? "You are watching this table; the game opens here when it starts." : t.youAreHost ? "Your table." : "You were invited to this table."} Four seats at most; it starts when everyone is ready.</p>
+        <p class="cm-lb-sub">${t.spectating ? "You are watching this lobby; the game opens here when it starts." : t.youAreHost ? "Your game." : "You were invited to this game."} Four seats at most; it starts when everyone is ready.</p>
         ${t.phase === "rematch" ? gamePanel(t) : ""}
         <div class="cm-lb-frame"><div class="cm-cloud-table cm-lb-grid" data-phase="${e(t.phase)}">${seats}${centerPanel(t)}</div></div></div>`;
     });
@@ -545,8 +545,8 @@
   function showError(error, id) {
     const signIn = error.signedOut ? b("Sign in", "account-sign-in", {}, true) : "";
     /* Signing in works only for addresses on the invite list (docs/play-invites.md); say so before they try. */
-    const listed = error.signedOut ? `<p class="cm-muted" id="cm-table-invite-only">CrankMagic is invite-only for now: signing in works for addresses on its invite list, and a table's link never adds anyone to it. <a href="not-invited.html">Not on the list?</a></p>` : "";
-    C.main.innerHTML = C.pageHead("Play") + `<section class="v-panel cm-table-refused" id="cm-table-refused"><h2>${error.status === 410 ? "This invitation no longer works" : error.signedOut ? "Sign in to take your seat" : "The table could not be opened"}</h2>
+    const listed = error.signedOut ? `<p class="cm-muted" id="cm-table-invite-only">CrankMagic is invite-only for now: signing in works for addresses on its invite list, and a game's link never adds anyone to it. <a href="not-invited.html">Not on the list?</a></p>` : "";
+    C.main.innerHTML = C.pageHead("Play") + `<section class="v-panel cm-table-refused" id="cm-table-refused"><h2>${error.status === 410 ? "This invitation no longer works" : error.signedOut ? "Sign in to take your seat" : "The game could not be opened"}</h2>
       <p>${e(error.message)}</p>${listed}<div class="cm-actions">${signIn}${b("Go to your decks", "home")}</div></section>`;
     void id;
   }
@@ -602,7 +602,7 @@
       ${ai || human ? `<tr class="cm-pl-more"><td colspan="7"><div class="cm-pl-info" role="region" aria-label="${ai ? "AI seats" : "Human seats"} · ${e(g.organizer)}'s game">
         <div class="cm-pl-info-head"><p>${ai ? "AI seats" : "Human seats"} · ${e(g.organizer)}'s game</p><button type="button" data-pl="close-info" aria-label="Close">×</button></div>
         <table><thead><tr><th scope="col">Player</th><th scope="col">Commander</th><th scope="col">Core mechanic</th></tr></thead><tbody>${people.map((p) => `<tr><td>${e(p.name)}${p.ai ? PL_AI : ""}</td><td>${e(p.commander || "")}</td><td><span class="cm-pl-pill">${e(p.mechanic || "")}</span></td></tr>`).join("")}</tbody></table>
-        ${people.length ? "" : `<p class="cm-pl-muted">${ai ? "No AI seats at this table." : "No human seats at this table."}</p>`}</div></td></tr>` : ""}`;
+        ${people.length ? "" : `<p class="cm-pl-muted">${ai ? "No AI seats in this game." : "No human seats in this game."}</p>`}</div></td></tr>` : ""}`;
     }).join("");
     const lbRows = () => {
       const {sortKey: key, sortDir: dir} = st;
@@ -621,11 +621,11 @@
         <button type="button" class="cm-pl-ibtn" data-action="page-help" data-help="table" aria-label="About this page" title="About this page">?</button>
         <button type="button" class="cm-pl-ibtn" data-action="send-feedback" aria-label="Send feedback" title="Send feedback">${PL_MAIL}</button></header>
       <section class="cm-pl-hero" aria-label="The Commander lounge"><img src="assets/crankmagic/lounge-hero.jpg" alt="" aria-hidden="true"><i aria-hidden="true"></i>
-        <div><p class="cm-pl-hero-eyebrow">The Commander lounge</p><h2>A place at the table</h2><p class="cm-pl-hero-sub">Bring a deck. Invite your friends. Make the next game yours.</p></div></section>
+        <div><p class="cm-pl-hero-eyebrow">The Commander lounge</p><h2>Your place on the ${W.field}</h2><p class="cm-pl-hero-sub">Bring a deck. Invite your friends. Make the next game yours.</p></div></section>
       <div class="cm-pl-grid">
         <section class="cm-pl-card" aria-labelledby="cm-pl-live">
-          <div class="cm-pl-cardhead"><div><p class="cm-pl-eyebrow">Around the tables</p><h2 class="cm-pl-h2" id="cm-pl-live">Live games</h2></div>
-            <p class="cm-pl-muted">${st.liveKnown ? `${liveN()} live · ${st.games.length - liveN()} in lobby` : "Checking the tables…"}</p></div>
+          <div class="cm-pl-cardhead"><div><p class="cm-pl-eyebrow">Being played now</p><h2 class="cm-pl-h2" id="cm-pl-live">Live games</h2></div>
+            <p class="cm-pl-muted">${st.liveKnown ? `${liveN()} live · ${st.games.length - liveN()} in lobby` : "Checking the games…"}</p></div>
           <div class="cm-pl-tablewrap"><table class="cm-pl-games"><thead><tr><th scope="col">Location</th><th scope="col">Organizer</th><th scope="col">Commander</th><th scope="col" class="is-r">AI seats</th><th scope="col" class="is-r">Human seats</th><th scope="col" class="is-r">Run time</th><th scope="col" class="cm-pl-sticky"><span class="cm-pl-sr">Actions</span></th></tr></thead>
             <tbody>${gameRows()}</tbody></table>
             ${noGames && st.liveKnown ? '<div class="cm-pl-empty"><p>No games are running</p><p>Start one and it shows here for everyone.</p></div>' : ""}</div>
@@ -704,16 +704,16 @@
         case "close-layer": closeLayer(); break;
         case "invite": actions["play-join"](); break;
         case "resume": if (st.resume) C.go("table", {id: st.resume.id}); break;
-        case "join": try {await api("POST", `${tableUrl(g.id)}/join`, {}); closeLayer(); C.go("table", {id: g.id});} catch (error) {closeLayer(); failure(error, "Joining a table");} break;
-        case "watch": try {await api("GET", `${tableUrl(g.id)}?watch=1`); C.go("table", {id: g.id, watch: "1"});} catch (error) {failure(error, "Watching a table");} break;
+        case "join": try {await api("POST", `${tableUrl(g.id)}/join`, {}); closeLayer(); C.go("table", {id: g.id});} catch (error) {closeLayer(); failure(error, "Joining a game");} break;
+        case "watch": try {await api("GET", `${tableUrl(g.id)}?watch=1`); C.go("table", {id: g.id, watch: "1"});} catch (error) {failure(error, "Watching a game");} break;
         case "logs": try {
           const {log, chat} = await api("GET", `${tableUrl(g.id)}/log`);
           /* The game's lines, then what the table said (Rob, 2026-10-28: the chat is attached to the game log). */
           const lines = (Array.isArray(log) ? log : []).map((l) => (l.turn ? `T${l.turn}  ` : "") + (l.text || String(l))), said = (Array.isArray(chat) ? chat : []).map((m) => `${m.name}: ${m.text}`);
           st.open = null; render();
-          C.modal(`Game log · ${g.organizer}'s table`, `<pre class="cm-muted cm-pl-logtext" style="white-space:pre-wrap;max-height:60vh;overflow:auto">${e(lines.join("\n") || "Nothing has been played yet.")}${said.length ? `\n\n— Chat —\n${e(said.join("\n"))}` : ""}</pre><div class="cm-form-footer">${b("Close", "close", {}, true)}</div>`);
+          C.modal(`Game log · ${g.organizer}'s game`, `<pre class="cm-muted cm-pl-logtext" style="white-space:pre-wrap;max-height:60vh;overflow:auto">${e(lines.join("\n") || "Nothing has been played yet.")}${said.length ? `\n\n— Chat —\n${e(said.join("\n"))}` : ""}</pre><div class="cm-form-footer">${b("Close", "close", {}, true)}</div>`);
         } catch (error) {failure(error, "The game log");} break;
-        case "quit": C.modal(`Quit ${g.organizer}'s game?`, `<p>The game ends for everyone at the table. Its record is kept.</p><div class="cm-form-footer">${b("Cancel", "close")}${b("Quit game", "play-quit-confirm", {table: g.id}, true)}</div>`); break;
+        case "quit": C.modal(`Quit ${g.organizer}'s game?`, `<p>The game ends for everyone in it. Its record is kept.</p><div class="cm-form-footer">${b("Cancel", "close")}${b("Quit game", "play-quit-confirm", {table: g.id}, true)}</div>`); break;
         default:
       }
     };
@@ -740,7 +740,7 @@
         const mine = t.seats.find((s) => s?.you), others = t.seats.filter((s) => s && !s.you);
         const live = C.board?.live?.(), summary = live?.tableId === t.tableId ? live : null;
         const ai = others.filter((s) => s.kind === "ai").length, humans = others.length - ai;
-        st.resume = {id: t.tableId, text: `${mine?.deck?.commander?.join(" + ") || "your table"}${others.length ? ` vs ${[ai ? `${ai} AI seat${ai === 1 ? "" : "s"}` : "", humans ? `${humans} player${humans === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}` : ""}${summary?.turn ? `, turn ${summary.turn}` : ""}.`};
+        st.resume = {id: t.tableId, text: `${mine?.deck?.commander?.join(" + ") || "your game"}${others.length ? ` vs ${[ai ? `${ai} AI seat${ai === 1 ? "" : "s"}` : "", humans ? `${humans} player${humans === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}` : ""}${summary?.turn ? `, turn ${summary.turn}` : ""}.`};
         render();
       } catch {/* the seat is gone: nothing to resume */}
     };
@@ -750,8 +750,8 @@
     const tick = setInterval(() => {for (const cell of root.querySelectorAll("[data-run-start]")) cell.textContent = plRun(Math.max(0, Math.floor((clock() - Number(cell.dataset.runStart)) / 1000)));}, 1000);
     return () => {active = false; clearInterval(poll); clearInterval(tick); document.removeEventListener("click", onClick, true); closeLayer(); document.querySelector(".cm-pl-toast")?.remove();};
   };
-  actions['play-leave-seat']=el=>C.modal('Leave this table?',`<p>This device will disconnect. Your seat follows the table's normal reconnect window, and its saved shortcut remains available if you want to return.</p><div class="cm-form-footer">${b('Cancel','close')}${b('Leave table','play-leave-confirm',{table:el.dataset.table},true)}</div>`);
-  actions['play-leave-confirm']=async el=>{const id=el.dataset.table;C.board?.close();actions.close();await C.render();C.notice('Disconnected from the table on this device.',false,{undo:false,action:{label:'Return to table',run:()=>C.go('table',{id})}});};
+  actions['play-leave-seat']=el=>C.modal('Leave this game?',`<p>This device will disconnect. Your seat follows the game's normal reconnect window, and its saved shortcut remains available if you want to return.</p><div class="cm-form-footer">${b('Cancel','close')}${b('Leave game','play-leave-confirm',{table:el.dataset.table},true)}</div>`);
+  actions['play-leave-confirm']=async el=>{const id=el.dataset.table;C.board?.close();actions.close();await C.render();C.notice('Disconnected from the game on this device.',false,{undo:false,action:{label:'Return to the game',run:()=>C.go('table',{id})}});};
   actions['play-new-table']=()=>C.lounge.newGame();
   actions['play-ai-table']=()=>C.lounge.newGame({ai: true});
   actions['play-join']=()=>{
@@ -771,11 +771,11 @@
   const settingUp=new Set();
   async function finishTableSetup(table,v){if(settingUp.has(table.tableId))return;settingUp.add(table.tableId);
     try{await api('POST',`${tableUrl(table.tableId)}/rules`,{startingLife:Number(v.startingLife),bracketLimit:v.bracketLimit?Number(v.bracketLimit):null,...(v.houseRules!==undefined?{houseRules:v.houseRules===true}:{}),...(v.privacy?{privacy:v.privacy}:{})});}
-    catch(error){C.go('table',{id:table.tableId});C.notice('Your table was created, but its rules were not saved. '+error.message,true,{action:{label:'Retry rules',run:()=>finishTableSetup(table,v)}});settingUp.delete(table.tableId);return;}
+    catch(error){C.go('table',{id:table.tableId});C.notice('Your game was created, but its rules were not saved. '+error.message,true,{action:{label:'Retry rules',run:()=>finishTableSetup(table,v)}});settingUp.delete(table.tableId);return;}
     try{const bring=v.deck?libraryDecks().find(d=>d.id===v.deck):null;
       if(bring){try{await api('POST',`${tableUrl(table.tableId)}/deck`,{seatId:0,deck:deckForTable(bring)});}catch(error){C.notice(`${bring.name} did not take your seat: ${error.message}`,true);}}
       const autoFailures=await autoDeckAI(table);C.go('table',{id:table.tableId});
-      if(autoFailures.length)C.notice(autoFailures.join(' '),true,{undo:false});else C.notice('Table setup saved.',false,{undo:false});
+      if(autoFailures.length)C.notice(autoFailures.join(' '),true,{undo:false});else C.notice('Game setup saved.',false,{undo:false});
     }finally{settingUp.delete(table.tableId);}
   }
 
@@ -784,7 +784,7 @@
     const seatId = Number(el.dataset.seat), seat = current.seats[seatId];
     const {invite} = await api("POST", `${tableUrl(current.tableId)}/invite`, {seatId});
     const link = inviteLink(current.tableId, invite.code);
-    const mail = `mailto:?subject=${encodeURIComponent("Join my Commander table on CrankMagic")}&body=${encodeURIComponent(`Here is your seat at my table:\n\n${link}\n\nThe link works for a day. You sign in to CrankMagic with this address.`)}`;
+    const mail = `mailto:?subject=${encodeURIComponent("Join my Commander game on CrankMagic")}&body=${encodeURIComponent(`Here is your seat at my table:\n\n${link}\n\nThe link works for a day. You sign in to CrankMagic with this address.`)}`;
     C.modal(`Invite to seat ${seatId + 1}`, `<div class="cm-table-invite">
       <div><label>The link for ${e(seat.name)}<input id="cm-table-link" readonly value="${e(link)}"></label>
         <div class="cm-actions">${b("Copy link", "table-copy-link", {}, true)}<a class="v-button" id="cm-table-mail" href="${e(mail)}">Email it</a></div>
@@ -873,7 +873,7 @@
       const kept = known.answers, ask = wanted.filter((n) => !kept.has(n));
       for (let i = 0; i < ask.length; i += KNOWN_BATCH) {
         const part = ask.slice(i, i + KNOWN_BATCH), answer = await api("POST", `${tableUrl(table.tableId)}/known`, {names: part});
-        if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");
+        if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when it can be checked.");
         const unknown = new Set(answer.unknown);
         for (const n of part) kept.set(n, !unknown.has(n));
         try {sessionStorage.setItem(KNOWN_KEY + known.kind, JSON.stringify(Object.fromEntries(kept)));} catch {/* kept for this page only */}
@@ -909,7 +909,7 @@
       candidates=shuffled(lists.filter(d=>[...d.commander,...d.cards].every(name=>!unknown.has(name))));
     }catch(error){return seats.map(s=>`${s.name||'AI'} needs a deck: ${error.message}`);}
     const taken=new Set();
-    for(const seat of seats){if(!candidates.length){failures.push(`${seat.name||'AI'} needs a deck: no public precon is fully known by this table. Choose its deck.`);continue;}
+    for(const seat of seats){if(!candidates.length){failures.push(`${seat.name||'AI'} needs a deck: no public precon is fully known by this game. Choose its deck.`);continue;}
       /* Decks no other AI seat was just given come first; only when every one is taken does a seat repeat one. */
       const order=[...candidates.filter(d=>!taken.has(d.id)),...candidates.filter(d=>taken.has(d.id))];
       let assigned=false,last='No eligible precon.';
@@ -1006,7 +1006,7 @@
     const seatId = Number(el.dataset.seat), decks = libraryDecks();
     availableSharedDecks = tableOnlyShared(sharedDecks, decks);
     const test = current && current.playtest
-      ? `<li><button type="button" class="cm-table-deck" data-action="table-use-test-deck" data-seat="${seatId}"><strong>${e(TEST_DECK.name)}</strong><span class="cm-table-deck-cmdr"><span class="cm-muted">Wastes and 99 basic lands</span></span><span class="cm-table-deck-about" hidden>Wastes and 99 basic lands · for trying a game through quickly on this playtest table</span></button></li>`
+      ? `<li><button type="button" class="cm-table-deck" data-action="table-use-test-deck" data-seat="${seatId}"><strong>${e(TEST_DECK.name)}</strong><span class="cm-table-deck-cmdr"><span class="cm-muted">Wastes and 99 basic lands</span></span><span class="cm-table-deck-about" hidden>Wastes and 99 basic lands · for trying a game through quickly in this playtest game</span></button></li>`
       : "";
     const list = decks.length || test
       ? `<ul class="cm-table-decks">${test}${decks.map((d) => `<li><button type="button" class="cm-table-deck is-unknown" data-action="table-use-deck" data-seat="${seatId}" data-deck="${e(d.id)}">${deckLines(d.name, (d.commanders || []).map((c) => (C.card(c) || {}).name).filter(Boolean), d.notes)}${deckState(`data-known-for="${e(d.id)}"`)}</button></li>`).join("")}</ul>`
@@ -1021,8 +1021,8 @@
     const newestPrecons = availablePrecons.filter((d) => d.latest), olderPrecons = availablePrecons.filter((d) => !d.latest);
     const olderList = olderPrecons.length ? `<details class="cm-table-precon-older"><summary>Every other precon (${olderPrecons.length})</summary><p class="cm-muted">Earlier Commander decks from Wizards, newest first.</p><ul class="cm-table-decks" data-precon-group="older">${olderPrecons.map(preconRow).join("")}</ul></details>` : "";
     const precons = `<details class="cm-table-precon-catalog" open><summary>Public precons</summary><p>Every Commander precon in CrankMagic, open to everyone. Choose one and play; nothing is added to your library.</p>${preconError ? `<p class="cm-note cm-warning">${e(preconError)}</p>` : `<ul class="cm-table-decks" data-precon-group="latest">${newestPrecons.map(preconRow).join("")}</ul>${olderList}`}</details>`;
-    const shared = availableSharedDecks.length ? `<section aria-label="Shared with the table"><h3>Shared with the table</h3><p>Other shared lists available to your account. Choosing one does not import it or change its access.</p><ul class="cm-table-decks">${availableSharedDecks.map(d => `<li><button type="button" class="cm-table-deck" data-action="table-use-shared-deck" data-shared-deck="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-shared-status="${d.id}"`)}</button></li>`).join("")}</ul></section>` : "";
-    const only = `<label class="cm-checkbox cm-table-deck-only"><input type="checkbox" data-table-deck-playable${onlyPlayable() ? " checked" : ""}>Only table-legal decks</label><p class="cm-muted">Complete lists supported by this server and within this table's bracket limit. The server checks your choice before seating it.</p>`;
+    const shared = availableSharedDecks.length ? `<section aria-label="Shared with the game"><h3>Shared with the game</h3><p>Other shared lists available to your account. Choosing one does not import it or change its access.</p><ul class="cm-table-decks">${availableSharedDecks.map(d => `<li><button type="button" class="cm-table-deck" data-action="table-use-shared-deck" data-shared-deck="${d.id}" data-seat="${seatId}" disabled>${deckLines(d.name, d.commander, d.notes)}${deckState(`data-shared-status="${d.id}"`)}</button></li>`).join("")}</ul></section>` : "";
+    const only = `<label class="cm-checkbox cm-table-deck-only"><input type="checkbox" data-table-deck-playable${onlyPlayable() ? " checked" : ""}>Only table-legal decks</label><p class="cm-muted">Complete lists supported by this server and within this game's bracket limit. The server checks your choice before seating it.</p>`;
     C.modal(`Choose a deck · Seat ${seatId + 1}`, `<div class="cm-table-deck-choose${onlyPlayable() ? " is-playable-only" : ""}">${only}<section aria-label="Your decks"><h3>Your decks</h3>${list}${empty}</section>${shared}${precons}</div><div id="cm-table-deck-error" class="cm-note cm-warning" hidden></div><div class="cm-form-footer">${b("Cancel", "close")}</div>`);
     deckTitles();
     knownCounts(decks);
@@ -1041,7 +1041,7 @@
         if (!status) continue;
         const all = [...d.commander, ...d.cards], missing = all.filter(n => unknown.has(n));
         const bracket = rulesOf(current).bracketLimit, above = bracket && Number(d.bracket) > bracket;
-        const reason = all.length !== 100 ? `Needs 100 cards · ${all.length} listed` : above ? `Above this table's bracket limit (${bracket})` : missing.length ? "Not available on this server yet" : "";
+        const reason = all.length !== 100 ? `Needs 100 cards · ${all.length} listed` : above ? `Above this game's bracket limit (${bracket})` : missing.length ? "Not available on this server yet" : "";
         setDeckState(status, !reason, reason || "Ready to play", above ? `Bracket limit ${bracket}` : `${all.length - missing.length} of 100 known`);
         status.closest("button").disabled = !!reason;
         if (!reason) sharedReady.add(d.id);
@@ -1095,7 +1095,7 @@
       if (!el) continue;
       const all = [...r.deck.commander, ...r.deck.cards], missing = all.filter((n) => unknown.has(n)).length;
       const bracket = rulesOf(current).bracketLimit, above = bracket && Number(r.deck.bracket) > bracket;
-      const text = all.length !== 100 ? `Needs 100 cards · ${all.length} listed` : above ? `Above this table's bracket limit (${bracket})` : missing ? `${all.length - missing} of ${all.length} known · ${missing} to learn` : `All ${all.length} cards known`;
+      const text = all.length !== 100 ? `Needs 100 cards · ${all.length} listed` : above ? `Above this game's bracket limit (${bracket})` : missing ? `${all.length - missing} of ${all.length} known · ${missing} to learn` : `All ${all.length} cards known`;
       setDeckState(el, !missing && all.length === 100 && !above, text, above ? `Bracket limit ${bracket}` : `${all.length - missing} of 100 known`);
       el.closest(".cm-table-deck")?.classList.toggle("is-unknown", missing > 0 || all.length !== 100 || !!above);
     }
@@ -1123,7 +1123,7 @@
       if (!box) throw error;
       box.hidden = false;
       box.textContent = error.unsupported
-        ? `The table cannot play ${deck.name} yet: ${error.unsupported.length} of its cards are not in the rules engine (${error.unsupported.slice(0, 6).join(", ")}${error.unsupported.length > 6 ? ", …" : ""}).`
+        ? `The game cannot play ${deck.name} yet: ${error.unsupported.length} of its cards are not in the rules engine (${error.unsupported.slice(0, 6).join(", ")}${error.unsupported.length > 6 ? ", …" : ""}).`
         : error.message;
     }
   };
@@ -1137,7 +1137,7 @@
     return `<ul class="cm-mat-strip" aria-label="Mats">${strip}</ul>
       <div class="cm-mat-preview cm-mat-swatch" data-mat="${matPicked}" id="cm-mat-preview" aria-label="Preview of the mat">
         ${zone("Battlefield")}${zone("Lands")}${zone("Command", " is-card")}${zone("Exile", " is-card")}${zone("History")}${zone("Library", " is-card")}${zone("Graveyard", " is-card")}</div>
-      <p class="cm-muted cm-mat-note">Five mats the app draws, then CrankMagic's own artwork. Everyone at the table sees yours; this device remembers it for your next table. Your own mat images arrive with file storage.</p>`;
+      <p class="cm-muted cm-mat-note">Five mats the app draws, then CrankMagic's own artwork. Everyone in the game sees yours; this device remembers it for your next game. Your own mat images arrive with file storage.</p>`;
   }
   actions["table-mat"] = () => {
     const mine = current.seats.find((s) => s.you);
