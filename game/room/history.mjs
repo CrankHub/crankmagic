@@ -160,6 +160,10 @@ export function historyLines(event, names = []) {
     /* A coin flipped (CR 705; Mirror March): the flip and whether it was won, which every player sees. */
     case "GameEventCoinFlipped":
       return line(`${who(f.player.playerId)} flipped a coin and ${f.won ? "won" : "lost"} the flip`, by(f.player.playerId));
+    /* A draw replaced by "instead you and that player each draw a card" (Alms Collector; CR 614.1a): why the drawer got one card
+       and the other player any. Everything in it is public; the cards drawn are said after it, by nobody's name. */
+    case "GameEventDrawReplaced":
+      return line(`${mention(f.card)}: ${who(f.player.playerId)} and ${who(f.drawer.playerId)} each draw a card instead`, {...by(f.player.playerId), ...src(f.card)});
     /* Two creatures paired (CR 702.95a; Mirage Phalanx): which, and with which. */
     case "GameEventPaired":
       return line(`${who(f.player.playerId)} paired ${mention(f.card)} with ${mention(f.with)}`, {...by(f.player.playerId), ...src(f.card)});
