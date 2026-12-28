@@ -1,6 +1,6 @@
 {
  "schema": "manifest@1",
- "generatedAt": "2026-12-28T08:41:51.552Z",
+ "generatedAt": "2026-12-28T10:03:53.720Z",
  "generator": "tools/data-manifest.mjs",
  "count": 28,
  "files": [
@@ -62,10 +62,10 @@
   {
    "file": "data/card-art.json",
    "schema": "card-art@1",
-   "stamp": "2026-12-21T03:24:27.199Z",
+   "stamp": "2026-12-28T10:03:26.540Z",
    "generator": "tools/build-card-art.mjs",
-   "bytes": 539497,
-   "sha256": "beda2fba88e79b9e923dba16e94874e6b181c4561900b785a6b8befdc06e8b3f",
+   "bytes": 540084,
+   "sha256": "aa172673a4997d8acf3928064fa6452b0cf2dfc33a937ccdd34b9d02bed8ab3d",
    "version": 3,
    "served": true,
    "cache": "on demand"
