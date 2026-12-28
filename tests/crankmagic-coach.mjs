@@ -45,7 +45,8 @@ const opened = [], tableSource = readFileSync(new URL('../crankmagic-table.js',i
 /* Help has tabs since 2026-10-28 (Rob; 701f5180): the dispatcher's slice starts at `helpTabs`, which it calls, and binds one
    document-level keydown for the tab bar's arrow keys, so the scope has a document that records what is bound. */
 const bound = [], dialogClasses = [];
-const helpScope = vm.createContext({C:{HELP:{}},actions:{},modal:(...args)=>opened.push(args),button:label=>label,esc:value=>value,dialog:{classList:{add:name=>dialogClasses.push(name)}},document:{addEventListener:(type,callback)=>bound.push({type,callback})}});
+const helpDialog = {classList:{add:name=>dialogClasses.push(name)}};   /* modal() answers with what it drew: the dialog, or a pane of Settings (ROB-724) */
+const helpScope = vm.createContext({C:{HELP:{}},actions:{},modal:(...args)=>{opened.push(args);return helpDialog;},button:label=>label,esc:value=>value,dialog:helpDialog,document:{addEventListener:(type,callback)=>bound.push({type,callback})}});
 vm.runInContext(tableSource.slice(tableSource.indexOf('C.HELP.table ='),tableSource.indexOf('  const cloudPlay')),helpScope);
 helpScope.HELP=helpScope.C.HELP;
 const helpFrom = appSource.indexOf('const helpTabs='), helpTo = appSource.indexOf('/* THE GLOSSARY');

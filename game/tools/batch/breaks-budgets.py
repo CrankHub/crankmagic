@@ -22,6 +22,6 @@ BREAKS = [
      "bud=M.deckBudget(C.state,d),cap=bud.budget,",
      "bud=M.deckBudget(C.state,d),cap=bud.budget??225,"),
     ("Settings sums the decks' own budgets and ignores what they cost", SETTINGS,
-     "Your decks plan <strong>${n(a.planned)}</strong> together.",
-     "Your decks plan <strong>${n(a.budgeted)}</strong> together."),
+     "`Your decks plan ${cents(a.planned)} together`",
+     "`Your decks plan ${cents(a.budgeted)} together`"),
 ]
