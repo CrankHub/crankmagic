@@ -6,7 +6,7 @@ SUITES = ['tests/board-account-keyboard.mjs','tests/board-seat-lifecycle.mjs','t
 ACCOUNT = "    if(C.accountMenuOpen?.() || document.querySelector('#cm-user-menu:popover-open'))return;\n"
 POPUP_KEYS = (
  "    const popup=document.querySelector('.cm-required-popup:not(.is-paused)');\n"
- "    if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !profileOpen && !tableMenuOpen && !menuOpen && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){\n"
+ "    if(popup && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !document.querySelector('#cm-card-menu,#cm-dialog[open]')){\n"
  "      if(event.key==='Escape'){event.preventDefault();actions[allAsk?'board-flow-all-cancel':'board-flow-cancel']();return;}\n"
  "      if(event.key==='Tab'){\n"
  "        const controls=[...popup.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex=\"0\"]')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(el.matches('summary')||!el.closest('details:not([open])'));});\n"

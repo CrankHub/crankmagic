@@ -401,8 +401,8 @@ try {
   /* B2, item 19: LEAVING THE BOARD DOES NOT LOSE THE GAME. Rob goes to Decks from the board's menu and comes back by the
      rail's chip; goes again and comes back by Play. One socket all along, and the room never marks his seat away. */
   const robSockets = routes[ROB].length, awayFrames = () => frames[MAYA].filter((f) => /"type":"away"/.test(f)).length, awayBefore = awayFrames();
-  await utility(rob.page,"board-menu");
-  await rob.page.click("#cm-board-nav a[href='#decks']");
+  await utility(rob.page,"pages");
+  await rob.page.click("#cm-user-menu .cm-menu-pages a[href='#decks']");
   await rob.page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 30000});
   await rob.page.locator("#cm-game-on").waitFor({timeout: 10000});
   ok(/Game on\s*Turn \d+\s*Return/.test(await rob.page.locator("#cm-game-on").textContent()) && await rob.page.locator(".cm-sidebar #cm-game-on").isVisible(), `on Decks the rail says the game is on (${(await rob.page.locator("#cm-game-on").textContent()).trim()})`);
@@ -415,8 +415,8 @@ try {
   await rob.page.click("#cm-game-on");
   await rob.page.locator("#cm-board .cm-stage-top").waitFor({timeout: 30000});
   ok(await rob.page.locator("#cm-game-on").count() === 0 && routes[ROB].length === robSockets, "Game on brings the board back, on the same socket, and puts itself away");
-  await utility(rob.page,"board-menu");
-  await rob.page.click("#cm-board-nav a[href='#decks']");
+  await utility(rob.page,"pages");
+  await rob.page.click("#cm-user-menu .cm-menu-pages a[href='#decks']");
   await rob.page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 30000});
   await rob.page.click(".cm-sidebar a[data-nav=game]");
   await rob.page.locator('#cm-play-home').waitFor({timeout:30000});
@@ -751,12 +751,12 @@ try {
      clear of what lies over the top corners: here both drawers are open, and it runs between their tabs and the turn box. The one seat still has all of it. */
   ok(backRow.slots === 1 && Math.abs(backRow.rear - backRow.row) < 1 && backRow.rear > backRow.front / 3 + 40, `the one other seat spans the whole back row (${Math.round(backRow.rear)}px, the row laid clear of the open drawers; her own mat is ${Math.round(backRow.front)}px), not a third of it`);
   ok(await maya.page.locator('[data-action=board-3d], [data-action=board-stage]').count()===0, "Full screen always uses the tabletop; there is no 3D toggle");
-  await maya.page.getByRole('button',{name:'Camera',exact:false}).click();
+  await maya.page.getByRole('button',{name: 'Camera ▾'}).click();
   await maya.page.getByRole('slider',{name:'Table tilt',exact:true}).fill('90');
   const flatPlane=await maya.page.locator('.cm-stage-front').evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return Math.abs(m.m11-m.m22)<.001;});
   ok(flatPlane,"90 degrees, perpendicular to the floor, gives a flat, undistorted table");
   await maya.page.getByRole('slider',{name:'Table tilt',exact:true}).fill('40');
-  await maya.page.getByRole('button',{name:'Camera',exact:false}).click();
+  await maya.page.getByRole('button',{name: 'Camera ▾'}).click();
   await shot(maya.page,"board-full-3d-1280");
   ok(/played (Forest|Island)/.test(await text(maya.page, ".cm-stage-side .cm-stage-module[data-module=history] .cm-board-band")), "and the history in the side column");
   /* The drawers lie over the hand (top layer), so the first card a pointer can reach is the first one not under a drawer. */
@@ -813,9 +813,9 @@ try {
     /* Over the stream, between the boards (ROB-700): it stood at the top of the stage, above the first board. No card of either board is under it by more than a pixel. */
     return pill.height > 0 && cards.length > 0 && Math.abs(pill.top + pill.height / 2 - top - stream) < 1 && !cards.some((r) => r.width && r.left < pill.right && pill.left < r.right && r.top < pill.bottom - 1 && pill.top < r.bottom - 1);});
   ok(pillClear, "the rendered turn controls lie over the stream, between the boards, covering no card of hers nor of the other seat's");
-  await maya.page.getByRole("button",{name:"Camera",exact:false}).click();
+  await maya.page.getByRole("button",{name: "Camera ▾"}).click();
   await maya.page.getByRole("button",{name:"Next seat",exact:true}).click();
-  await maya.page.getByRole("button",{name:"Camera",exact:false}).click();
+  await maya.page.getByRole("button",{name: "Camera ▾"}).click();
   await maya.page.locator(".cm-full-mine .cm-seatboard[data-seat='0']").waitFor();
   ok(/Viewing Rob/.test(await text(maya.page, ".cm-full-viewing")) && await maya.page.locator(".cm-stage-rear .cm-seatboard.is-you").count() === 1 && await maya.page.locator(".cm-stage-fan .cm-bcard").count() > 0, "⟳ walks the big board round the table: Rob's board large, hers across the top, his hand backs along the foot");
   ok(!(await maya.page.content()).includes("Rob Secret"), "and nothing of his hand came with it");
@@ -1761,14 +1761,14 @@ try {
 
   /* END: Tools › End game, two taps; both boards say so; back to the table. B2: Rob is on Decks when it ends -- his rail
      says the game is over, his socket stays open, and Game over brings him to the result. */
-  await utility(rob.page,"board-menu");
-  await rob.page.click("#cm-board-nav a[href='#decks']");
+  await utility(rob.page,"pages");
+  await rob.page.click("#cm-user-menu .cm-menu-pages a[href='#decks']");
   await rob.page.getByRole("heading", {name: "Decks", level: 1}).waitFor({timeout: 30000});
   await rob.page.locator("#cm-game-on").waitFor({timeout: 10000});
   /* NEVER BEHIND THE GAME: callouts still waiting when the game ends -- eight, here -- are cleared with the ones on screen, so
      nothing from before covers the game-over panel; the game's end is the last word. */
   await utility(maya.page,"board-end");
-  eq((await text(maya.page, "#cm-table-menu [data-action=board-end][data-confirm='1']")).trim(), "End game for everyone", "End game in Table ▾ asks a second tap first, in place");
+  eq((await text(maya.page, "#cm-table-menu [data-action=board-end][data-confirm='1']")).trim(), "End game", "End game for everyone in Table ▾ asks a second tap first, in place");
   ok(/The record is kept/.test(await text(maya.page, "#cm-table-menu")), "saying the record is kept");
   await shot(maya.page, "board-end-1280");
   await crowd(maya.page);
@@ -1912,9 +1912,9 @@ async function utility(page, action) {
   } else if (action === 'board-help') {
     if (!await page.locator('#cm-table-menu').count()) await page.locator('[data-action=board-table-menu]').click();
     await page.locator('#cm-table-menu [data-action=page-help][data-help=table]').click();
-  } else if (action === 'board-menu') {
-    if (!await page.locator('#cm-table-menu [data-action=board-menu]').count()) await page.locator('[data-action=board-table-menu]').click();
-    await page.locator('#cm-table-menu [data-action=board-menu]').click();
+  } else if (action === 'pages') {   /* the app's pages are in the account menu, from the board's avatar */
+    await page.locator('#cm-board [data-action=board-profile]').click();
+    await page.locator('#cm-user-menu .cm-menu-pages').waitFor();
   } else {
     if (action === 'board-history') await page.evaluate(() => {
       if (globalThis.__uatHistoryHooked) return;

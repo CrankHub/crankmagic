@@ -399,9 +399,9 @@ try {
   await page.locator('.cm-stage-region').getByRole('button',{name:'My board',exact:true}).click();
   assert.equal(await page.locator('.cm-stage-fan').getAttribute('aria-label'),'Your hand');
   assert.equal(await page.evaluate(()=>globalThis.__canvas===document.querySelector('.cm-stage-canvas')),true,"the same graphics context survives redraw and rotation");
-  await page.getByRole('button',{name:'Camera',exact:false}).click();
+  await page.getByRole('button',{name: 'Camera ▾'}).click();
   assert.equal(await page.getByRole('slider',{name:'Table tilt',exact:true}).inputValue(),'52');
-  for(const name of ['Table tilt','Table zoom','Tabletop card size']) {
+  for(const name of ['Table tilt','Table zoom','Board cards']) {
     const slider=page.getByRole('slider',{name,exact:true}), box=await slider.boundingBox();
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
     await page.mouse.move(box.x+box.width+20,box.y+box.height/2,{steps:12});await page.mouse.up();
@@ -415,12 +415,12 @@ try {
   const background=page.getByRole('combobox',{name:'Background',exact:true}),other=await background.locator('option').nth(1).getAttribute('value');
   await background.selectOption(other);
   assert.equal(await page.getByRole('combobox',{name:'Table design',exact:true}).count(),0,'the Table menu offers no Table design: the designs went with the rooms');
-  await page.getByRole('button',{name:'Camera',exact:false}).click();
+  await page.getByRole('button',{name: 'Camera ▾'}).click();
   for(const width of [1400,1280,1024]) {
     await page.setViewportSize({width,height:768});
     /* Straight down (90 from the floor) zoomed out, and the most slanted (0) zoomed in. */
     for(const [tilt,zoom] of [[90,60],[0,120]]) {
-      await page.getByRole('slider',{name:'Tabletop card size',exact:true}).fill(tilt===90?'70':'150');
+      await page.getByRole('slider',{name:'Board cards',exact:true}).fill(tilt===90?'70':'150');
       await page.getByRole('slider',{name:'Table tilt',exact:true}).fill(String(tilt));
       await page.getByRole('slider',{name:'Table zoom',exact:true}).fill(String(zoom));
       const boxes = await page.locator('.cm-stage-front, .cm-stage-rear').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
@@ -463,22 +463,22 @@ try {
     }
   }
   // Cards is independent of the camera: its new 100% baseline grows another 40% at 150%.
-  await page.getByRole('slider',{name:'Tabletop card size',exact:true}).fill('100');
+  await page.getByRole('slider',{name:'Board cards',exact:true}).fill('100');
   const cardSize=()=>page.locator('.cm-stage-front .cm-bcard').first().evaluate(el=>el.offsetWidth);
   const baseCard=await cardSize();
-  await page.getByRole('slider',{name:'Tabletop card size',exact:true}).fill('150');
+  await page.getByRole('slider',{name:'Board cards',exact:true}).fill('150');
   assert.ok(Math.abs(await cardSize()/baseCard-1.4)<.03,'150% Cards grows physical card width by about 40%');
   // The Camera is a fact about this screen: letting go of each slider keeps it on this device, and a reload reads it back.
-  const keptCamera={'Table tilt':'27','Table zoom':'83','Tabletop card size':'121'};
+  const keptCamera={'Table tilt':'27','Table zoom':'83','Board cards':'121'};
   for(const [name,value] of Object.entries(keptCamera)) await page.getByRole('slider',{name,exact:true}).fill(value);
   await page.reload();await page.locator('.cm-stage-region[data-renderer="webgl"]').waitFor();
-  await page.getByRole('button',{name:'Camera',exact:false}).click();
+  await page.getByRole('button',{name: 'Camera ▾'}).click();
   for(const [name,value] of Object.entries(keptCamera)) assert.equal(await page.getByRole('slider',{name,exact:true}).inputValue(),value,`${name} is kept on this device through a reload`);
   assert.ok(await page.evaluate(()=>{
     const {geometry:g}=globalThis.__tabletopExpectedGeometry(),front=document.querySelector('.cm-stage-front'),k=Number(front.dataset.sharp||1);
     return Array.from(new DOMMatrix(getComputedStyle(front).transform).toFloat64Array()).every((v,j)=>Math.abs((j<8?v*k:v)-g.front.matrix[j])<.01);
   }),'and the table is drawn again at the kept tilt and zoom');
-  await page.getByRole('slider',{name:'Tabletop card size',exact:true}).fill('100');
+  await page.getByRole('slider',{name:'Board cards',exact:true}).fill('100');
   await page.getByRole('slider',{name:'Table tilt',exact:true}).fill('40');
   await page.getByRole('slider',{name:'Table zoom',exact:true}).fill('100');
   if(await page.locator('.cm-stage-rail.is-open').count()) await page.locator('.cm-stage-left').click();
