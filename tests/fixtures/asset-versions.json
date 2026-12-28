@@ -394,8 +394,8 @@
       "sha": "892bc0a435593905"
     },
     "crankmagic-stage.css": {
-      "version": 230,
-      "sha": "03d10b61d7c8b41c"
+      "version": 231,
+      "sha": "ceac6da287e0973e"
     },
     "crankmagic-stage.js": {
       "version": 66,
@@ -407,7 +407,7 @@
     },
     "crankmagic-sw.js": {
       "version": 834,
-      "sha": "3a78e84789084e40"
+      "sha": "c0b5ab670be1824c"
     },
     "crankmagic-table.js": {
       "version": 65,
