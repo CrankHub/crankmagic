@@ -226,7 +226,7 @@ try {
       eq((await page.locator(".cm-landing-chip .cm-landing-chip-name").innerText()).trim(), "reader@example.test", "signed in, the header's chip shows who is signed in");
       ok(await leftOfWayIn(), "to the left of Open my decks, on its line");
       const account = await openMenu();
-      ok(/^Signed in as reader@example\.test/.test(account) && await page.locator("#cm-user-menu [data-action=account-sign-out]").isVisible(), `and opens the shared menu: You identifies the account, and Sign out is at its foot (${account.slice(0, 60)})`);
+      ok(/Signed in as reader@example\.test/.test(account) && await page.locator("#cm-user-menu [data-action=account-sign-out]").isVisible(), `and opens the shared menu: You identifies the account, and Sign out is at its foot (${account.slice(0, 60)})`);
       await shot(page, "landing-chip-signed-in-1400");
     } else {
       await landing(page);

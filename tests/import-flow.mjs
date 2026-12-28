@@ -22,7 +22,7 @@
  *   Revise   comes back with the pasted list
  *   New deck the dialog is as wide as its choices, its close button in line with their right edge
  *   Upload   Library › Upload cards opens the import
- *   Menu     sits right under Play
+ *   Menu     sits right under Play, Settings between them (ROB-724)
  *
  * The node half needs nothing; the browser half needs Playwright (GEOMETRY_REQUIRED=1 makes its absence a failure).
  */
@@ -120,8 +120,9 @@ if (browser) {
     /* MENU and UPLOAD */
     await page.goto(`${base}/index.html#cards`);
     await page.locator(".cm-subnav a", {hasText: "Upload cards"}).waitFor({timeout: 60000});
-    const rail = await page.evaluate(() => {const play = document.querySelector('[data-nav="game"]').getBoundingClientRect(), menu = document.getElementById("cm-user-functions").getBoundingClientRect(); return {gap: Math.round(menu.top - play.bottom), playBottom: Math.round(play.bottom), menuTop: Math.round(menu.top)};});
-    ok(rail.gap >= 0 && rail.gap <= 48, `Menu sits right under Play (${rail.gap}px below it), not at the foot of the page`);
+    const rail = await page.evaluate(() => {const box = (q) => document.querySelector(q).getBoundingClientRect(), play = box('[data-nav="game"]'), settings = box(".cm-rail-settings"), menu = box("#cm-user-functions"); return {gap: Math.round(settings.top - play.bottom), between: Math.round(menu.top - settings.bottom)};});
+    ok(rail.gap >= 0 && rail.gap <= 48, `Settings sits right under Play (${rail.gap}px below it), not at the foot of the page (ROB-724)`);
+    ok(rail.between >= 0 && rail.between <= 16, `and Menu right under Settings (${rail.between}px below it)`);
     await shot(page, "rail-menu-1280");
     await page.locator(".cm-subnav a", {hasText: "Upload cards"}).click();
     await page.locator("#cm-dialog[open] h2", {hasText: "Import cards or a deck list"}).waitFor();
