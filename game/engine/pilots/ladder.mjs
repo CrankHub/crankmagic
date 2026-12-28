@@ -65,6 +65,10 @@ export const GRUDGE_RULES = 8;
 /* WHAT THE PLAYTESTS OF DECEMBER 28 SHOWED (ROB-732), from `pilotRules` 10: a card read more closely (windows.mjs, `now`), a double-faced card
    known by its front, a commander and a board that come before mana kept up for later, and a trampler met by all it takes. */
 export const PLAYTEST_RULES = 10;
+/* THE ANSWER IS KEPT FROM ANYTHING SMALLER TOO (ROB-741), from `pilotRules` 11. `waits` keeps an instant removal's mana from anything smaller
+   than what it waits for, but not the card itself, which its own main phase let go at a blocker in the way. From 10 a seat builds its board
+   rather than hold mana alone, so it came to that main phase with its answer in hand far more often, and shot the blocker. */
+export const KEPT_RULES = 11;
 const WALKERS = Object.freeze({walkerPressure: 0.6, ultimateWatch: 0.6});
 /** From this much `leaderFocus` as played, a seat polices the table: its counterspells are the leader's, short of what ends the game. */
 export const POLICES = 0.6;
