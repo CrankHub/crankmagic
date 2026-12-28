@@ -166,8 +166,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 852,
-      "sha": "00f161f940b6ae38"
+      "version": 853,
+      "sha": "c39c4df96db5f332"
     },
     "crankmagic-assets.js": {
       "version": 49,
@@ -406,8 +406,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 835,
-      "sha": "153e1eeb18965c44"
+      "version": 836,
+      "sha": "1be0636de10d4bc0"
     },
     "crankmagic-table.js": {
       "version": 66,
