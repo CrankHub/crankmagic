@@ -3,7 +3,7 @@
 SUITES = ['tests/board-step-back.mjs']
 BREAKS = [
  ('not beside the pass', 'crankmagic-board.js',
-  'aria-label="Your actions">${stepBackButton("")}${passButton("")}', 'aria-label="Your actions">${passButton("")}'),
+  'buttons = `${stepBackButton("")}${passButton("")}', 'buttons = `${passButton("")}'),
  ('not in the attackers pop-up', 'crankmagic-board.js',
   "${chosen.length?b('None','board-attack-none',{},false,{disabled:sending}):''}${stepBackButton()}", "${chosen.length?b('None','board-attack-none',{},false,{disabled:sending}):''}"),
  ('press sends nothing', 'crankmagic-board.js',

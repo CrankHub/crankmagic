@@ -135,11 +135,11 @@ BREAKS = [
      'const MANA = ["W", "U", "B", "R", "G"];'),
     # L1 and the LLM seat, on the floor
     ('L1\'s floor never told', 'game/engine/pilots/scored-pilot.mjs',
-     'const floor = housePilot({seat, cards, picks});',
-     'const floor = housePilot({seat, cards});'),
+     'const floor = housePilot({seat, cards: close ? known : cards, picks});',
+     'const floor = housePilot({seat, cards: close ? known : cards});'),
     ('the LLM seat\'s L1 never told', 'game/engine/pilots/agent-pilot.mjs',
-     'scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition, pressured});',
-     'scoredPilot({seat, cards, deck, setting: "hard", seed, disposition, pressured});'),
+     'scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition, pressured}), laddered',
+     'scoredPilot({seat, cards, deck, setting: "hard", seed, disposition, pressured}), laddered'),
     # The room
     ('the facts without a card\'s colors', R,
      '    colors: c.colors || [], makes: manaColors(c),\n',
