@@ -950,6 +950,21 @@ export function collectTriggers(state, events) {
   return deriving(state, () => collectFrom(state, events));
 }
 
+/* THE PERMANENTS THAT WERE NOT THERE BEFORE THIS CARD LEFT A GRAVEYARD (ROB-731; playtest round 2, R6: Spirit of Resilience and
+   Kirol, History Buff each triggered on their own return). "Abilities that trigger when a card leaves a graveyard" look back
+   in time, "using the existence of those abilities ... immediately prior to the event" (CR 603.10, 603.10a), and a permanent's
+   ability functions only on the battlefield (CR 113.6). So the one this card became, and each that entered at the same time
+   (`enteredWith`, effects/zones.mjs, moveOne -- said of the later arrivals, read both ways), had no such ability then. One that
+   entered before it, in an earlier instruction, did. */
+function notThereBefore(events, event) {
+  const fields = event.data?.fields;
+  if (event.kind !== "GameEventCardChangeZone" || fields?.from?.zoneType !== "Graveyard") return null;
+  const own = fields.enteredAs;
+  if (own === undefined) return null;
+  return new Set([own, ...(fields.enteredWith ?? []),
+    ...events.filter((e) => e.kind === "GameEventCardChangeZone" && (e.data?.fields?.enteredWith ?? []).includes(own)).map((e) => e.data.fields.enteredAs)]);
+}
+
 function collectFrom(state, events) {
   /* Triggers that trigger again (triggersAgain): copied once this action is read, so a "one or more" trigger is copied
      with everything it came to be about. */
@@ -1001,6 +1016,7 @@ function collectFrom(state, events) {
   for (const event of events ?? []) {
     /* An arrival waiting to be told what it is a copy of triggers once it is (rules/entering.mjs). */
     if (event.data?.fields?.awaitingCopy === true) continue;
+    const newcomers = notThereBefore(events, event);
     /* And a card just cycled, in the graveyard it went to: its own "when you cycle this card" alone, which works from the
        zone the card went to (CR 702.29c). */
     const cycled = event.kind === "GameEventCardChangeZone" && event.data?.fields?.cycled === true ? event.data.fields.becomes : undefined;
@@ -1043,6 +1059,8 @@ function collectFrom(state, events) {
           if (zone === "discarded" && !(ability.trigger.discarded && ability.trigger.who === "self")) continue;
           if (zone === "cast" && !(ability.trigger.on === "GameEventSpellAbilityCast" && ability.trigger.who === "self")) continue;
           if (zone === "drawn" && ability.miracle !== true) continue;
+          /* "Whenever one or more cards leave your graveyard" is not heard by the card that left (notThereBefore). */
+          if (ability.trigger.leftGraveyard && newcomers?.has(id)) continue;
           for (const about of subjects(state, event, ability.trigger, id, object.controller)) {
           /* "If it isn't that player's turn" asks about the player the event is about. */
           if (!conditionHolds(state, ability.condition, {controller: object.controller, source: id, about,

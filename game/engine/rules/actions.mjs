@@ -505,8 +505,9 @@ function costChoice(state, awaiting) {
     return {id: `choose-cost:${action.objectId}`, title: `${name}'s escalate: tap ${tappersInWords(tap)}`, mode: "many", min: tap.count, max: tap.count, cost: "escalate",
       options: numbered(flashbackTappers(state, player, tap).map((cardId, index) => ({index, label: state.objects[cardId].card, cardId})))};
   }
-  /* Tapped for it (castTapPlans), with more than one way: which sources. */
-  if (action.autoTap === true) {
+  /* Tapped for it (castTapPlans), with more than one way: which sources. An escape's other cards are asked before (below), as
+     performOffered stops for them first. */
+  if (action.autoTap === true && !(action.escape !== undefined && !Array.isArray(action.escapeExile))) {
     const options = castTapPlans(state, player, action, TAP_CHOICES).map((plan, index) => ({index, label: planWords(state, plan), taps: plan.taps, payment: plan.payment}));
     for (const option of options) {
       const alike = options.filter((o) => o.label === option.label);
@@ -2131,9 +2132,15 @@ const graveSneakTap = (state, from, way) => from === "graveyard" && way?.fromGra
 const flashbackTaps = (state) => state.flashbackTaps === true && pooledTaps(state);
 const backTapped = (state, from, back) => from === "graveyard" && !!back && !back.tap && !back.sacrifice && flashbackTaps(state);
 const flashbackAutoTap = (state, player, action) => action.flashback === true && backTapped(state, action.from, flashbackCost(state, player, action.objectId));
+/* AND ESCAPE'S (`escapeTaps`; ROB-731, playtest December 28, 2026: with Underworld Breach out, no graveyard card was lit). An
+   escape cast, the card's own or one given, is paid in its escape cost's mana and cards exiled from the graveyard (CR 702.138a,
+   601.2f-h), and no card exiled so is a source that could be tapped: the mana is tapped for as a cast from the hand is, the
+   cards asked first. Only a match whose pod asks carries the key, so every game launched before offers, and replays, what it did. */
+const escapeTaps = (state) => state.escapeTaps === true && pooledTaps(state);
+const escapeAutoTap = (state, action) => action.escape !== undefined && action.from === "graveyard" && escapeTaps(state);
 const tapCastable = (state, player, action) => (tapZone(state, player, action.from, action.objectId, action.via ?? null) || graveSneakTap(state, action.from, sneakWay(state, player, action))
-  || flashbackAutoTap(state, player, action)) && !action.free && (!action.flashback || flashbackAutoTap(state, player, action))
-  && action.escape === undefined && (action.alternative === undefined || sneakWay(state, player, action) !== null) && (action.x === undefined || action.payLifeX === true || xTaps(state))
+  || flashbackAutoTap(state, player, action) || escapeAutoTap(state, action)) && !action.free && (!action.flashback || flashbackAutoTap(state, player, action))
+  && (action.escape === undefined || escapeAutoTap(state, action)) && (action.alternative === undefined || sneakWay(state, player, action) !== null) && (action.x === undefined || action.payLifeX === true || xTaps(state))
   && (pooledTaps(state) || poolSize(poolFor(state, player, {spell: action.objectId})) === 0);
 
 /* FLOATING MANA AND A SOURCE'S WHOLE OUTPUT TOGETHER (`pooledTaps`, game/room/table.mjs): a cast tapped for tops up what is
@@ -2302,6 +2309,7 @@ export function castTapPlans(state, player, action, limit = 2) {
   /* A flashback cast's, its flashback cost's mana instead of the mana cost (CR 702.34a; `flashbackTaps`, ROB-630). */
   /* A disguise cast's, the {3} it is cast face down for (CR 702.168a; tappedWay). */
   const instead = action.flashback === true ? flashbackCost(state, player, action.objectId)?.mana ?? null
+    : action.escape !== undefined ? escapeWays(state, player, action.objectId).find((w) => w.kind === action.escape)?.mana ?? null
     : action.disguise === true ? DISGUISE_WAY.mana : sneakWay(state, player, action)?.mana ?? null;
   const {cost, x} = asCast(state, action, () => castCost(state, player, action.objectId, tax, false, instead, action.extraMana ?? "", action.targets, action.x));
   /* Its X, in a match that taps for one (`xTaps`): counted in, as the offer priced it. */
@@ -2551,7 +2559,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
   /* The pool, and mana that may be spent only on this spell (rules/restricted-mana.mjs). */
   const pool = poolFor(state, player, {spell: id});
   /* With `xTaps`, X also as high as the pool and the caster's untapped sources can pay together: tapped for as it is cast. */
-  const tapsForX = !lifeX && cost.variable > 0 && xTaps(state) && !freely && !back && !fled && !way && !tapsAny && !variant.escalateTap && ["hand", "command"].includes(from);
+  const tapsForX = !lifeX && cost.variable > 0 && xTaps(state) && !freely && !back && (!fled || escapeTaps(state)) && !way && !tapsAny && !variant.escalateTap && (["hand", "command"].includes(from) || Boolean(fled));
   const xs = lifeX ? Array.from({length: lifeLeft + 1}, (_, i) => i) : xValues(pool, cost, x, reckoned.less);
   if (tapsForX) {
     const sources = tappable();
@@ -2586,7 +2594,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
     /* Not with creatures tapped as an additional cost or for escalate: one tapped for mana as the cast taps its sources could
        not then be tapped for it (their mana is paid from the pool first). */
     /* Of the alternative costs, sneak's alone (CR 702.190a; sneakWay). */
-    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && (!back || backTapped(state, from, back)) && !fled && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way) || backTapped(state, from, back))) {
+    if (!payment && (pooledTaps(state) ? !canPay(pool, cost, {life: lifeLeft, x: x + (xMana ?? 0) * cost.variable}) : poolSize(pool) === 0) && (xMana === null || tapsForX) && !freely && (!back || backTapped(state, from, back)) && (!fled || escapeTaps(state)) && (!way || tappedWay(way)) && !tapsAny && !variant.escalateTap && (tapZone(state, player, from, id, via) || graveSneakTap(state, from, way) || backTapped(state, from, back) || (fled && escapeTaps(state)))) {
       const paying = xMana === null ? cost : xCounted(cost, xMana);
       /* Never the creature a harmonize cast taps (CR 702.180): tapped for its power, so not for mana besides (castTapPlans too). */
       const [plan] = fundingPlans(state, player, id, {...paying, generic: paying.generic + x}, 1, tappable().filter((u) => u.id !== variant.harmonize), lifeLeft);
