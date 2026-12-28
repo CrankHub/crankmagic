@@ -1509,11 +1509,15 @@ body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
 #matrix-v2 .cm-board .cm-stage-life-prio{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);box-shadow:none}
 #matrix-v2 .cm-board .cm-stage-caption>.cm-stage-turnrow{overflow:visible}
 
-/* THE HISTORY SCROLLS SIDEWAYS (Rob, 2026-10-27: "scroll left/right in the history to see the full text on each line instead of lines cut off with an ..."): a line is never cut with an ellipsis; the list scrolls, and the line takes its full width. */
+/* THE HISTORY BAND SCROLLS SIDEWAYS (Rob, 2026-10-27; the History menu and panel wrap instead, below: "scroll left/right in the history to see the full text on each line instead of lines cut off with an ..."): a line is never cut with an ellipsis; the list scrolls, and the line takes its full width. */
 #matrix-v2 .cm-board :is(.cm-board-band ol,.cm-history-list){overflow:auto;flex:1 1 auto;min-height:0}
 #matrix-v2 .cm-board :is(.cm-stage-rail,.cm-stage-side) .cm-board-band{overflow:hidden}
-#matrix-v2 .cm-board :is(.cm-board-band li,.cm-history-list li){width:max-content;min-width:100%;box-sizing:border-box}
-#matrix-v2 .cm-board :is(.cm-board-band li,.cm-history-list li:not(.is-turn)) span:first-child{flex:0 0 auto;overflow:visible;text-overflow:clip;white-space:nowrap}
+#matrix-v2 .cm-board .cm-board-band li{width:max-content;min-width:100%;box-sizing:border-box}
+#matrix-v2 .cm-board .cm-board-band li span:first-child{flex:0 0 auto;overflow:visible;text-overflow:clip;white-space:nowrap}
+/* The History menu and panel wrap a long line, as the History box does, so all of it and its turn are read without scrolling
+   (Rob, 2026-12-28: "Wrap them first", of "Alms Collector: ... each draw a card instead" cut off at the menu's edge). */
+#matrix-v2 .cm-board .cm-history-list li span:first-child{flex:1 1 auto;min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+#matrix-v2 .cm-board .cm-history-list li .cm-history-turn{flex:0 0 auto}
 #matrix-v2 .cm-board .cm-stage-lifetoggle{display:inline-grid;place-items:center}
 #matrix-v2 .cm-board .cm-stage-turnrow>.cm-board-turn{color:#e4efe6}
 
