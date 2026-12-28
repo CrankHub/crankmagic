@@ -515,6 +515,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          (ROB-708: Selvala beside an 81-power creature listed two million taps and stopped a game): new matches only
          (rules/actions.mjs, `manaSplits`). */
       manaSplits: true,
+      /* A cast or an ability taps its sources in an order that pays, and a way with none is not offered (ROB-722: Loot, the Nexus
+         made less once two Forests' mana had changed Omnath's power, and stopped a game): new matches only
+         (rules/actions.mjs, `countedTaps`). */
+      countedTaps: true,
       /* A permanent made a Forest (Song of the Dryads, in Rob's decks) loses its own abilities as its type changes and keeps what
          other effects give it, and a Saga made one stops (ROB-192): new matches only (rules/layers.mjs, `landTypeLoss`). */
       landTypeLoss: true,

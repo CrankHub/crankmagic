@@ -148,6 +148,9 @@ export function createState(pod) {
     /* And mana of any combination of colors asked for as one tap, not listed a split at a time (rules/actions.mjs, `manaSplits`; ROB-708).
        Only a pod that asks carries the key, as above. */
     ...(pod?.manaSplits === true ? {manaSplits: true} : {}),
+    /* And its sources tapped in an order that pays, one whose mana changes as the others are tapped read as it then is
+       (rules/actions.mjs, `countedTaps`; ROB-722). Only a pod that asks carries the key, as above. */
+    ...(pod?.countedTaps === true ? {countedTaps: true} : {}),
     /* And a basic land type set on a permanent taking its own abilities in layer 4, not 6, and a Saga read as it now is
        (rules/layers.mjs, withLandTypes and chaptersOf; ROB-192). Only a pod that asks carries the key, as above. */
     ...(pod?.landTypeLoss === true ? {landTypeLoss: true} : {}),
