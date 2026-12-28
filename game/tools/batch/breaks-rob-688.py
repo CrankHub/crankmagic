@@ -9,8 +9,10 @@ SUITES = ['tests/engine-funding-derived-once.mjs']
 ACTIONS = 'game/engine/rules/actions.mjs'
 BREAKS = [
     ('what could be tapped, derived afresh', ACTIONS,
-     'return deriving(state, () => unitsAmong(state, offered ?? manaOffers(state, player), bundles));',
-     'return unitsAmong(state, offered ?? manaOffers(state, player), bundles);'),
+     'return deriving(state, () => (pricedTaps(state) ? onceAQuestion(state, `tap-units|${player}|${bundles}`, () => unitsAmong(state, manaOffers(state, player, null, true), bundles))\n'
+     '    : unitsAmong(state, offered ?? manaOffers(state, player), bundles)));',
+     'return (pricedTaps(state) ? onceAQuestion(state, `tap-units|${player}|${bundles}`, () => unitsAmong(state, manaOffers(state, player, null, true), bundles))\n'
+     '    : unitsAmong(state, offered ?? manaOffers(state, player), bundles));'),
     ('the sources tapped for a cast read for what they trigger, derived afresh', 'game/engine/rules/trigger.mjs',
      'return deriving(state, () => manaMade(state, event, picks));',
      'return manaMade(state, event, picks);'),

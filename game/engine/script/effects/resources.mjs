@@ -398,8 +398,11 @@ export function damagePermanent(state, id, amount, events, {infect = false, by =
   recordUse(state, id, "dealt damage");
   if (types.includes("Planeswalker")) {
     const before = object.counters.loyalty ?? 0;
-    object.counters.loyalty = Math.max(0, before - amount);
-    events.push(event("GameEventCardCounters", state, {card: cardRef(state, id), type: "loyalty", oldValue: before, newValue: object.counters.loyalty}));
+    /* What the damage results in may be changed: "instead all but one of those counters are removed" (Deification; CR 614.1a). */
+    const {left} = applyReplacements(state, {event: "loyalty-loss", objectId: id, loyalty: before, left: Math.max(0, before - amount)}).proposal;
+    object.counters.loyalty = left;
+    /* One left of one: no counter was removed, so nothing says one was. */
+    if (left !== before || left === 0) events.push(event("GameEventCardCounters", state, {card: cardRef(state, id), type: "loyalty", oldValue: before, newValue: left}));
     if (!types.includes("Creature")) return;
   }
   /* To a battle, that many defense counters removed (CR 120.3h, 310.6) -- infect or not: the last one removed is what a Siege's

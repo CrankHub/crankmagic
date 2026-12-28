@@ -176,6 +176,15 @@ function applies(state, ability, holder, proposal) {
     return true;
   }
 
+  /* WHAT DAMAGE DOES TO A PLANESWALKER (CR 120.3c, 306.8): "if damage dealt to a planeswalker you control of the chosen type
+     would result in all loyalty counters on it being removed, instead all but one of those counters are removed"
+     (Deification; CR 614.1a). The damage is dealt, all of it; what it results in is changed. Raised by damagePermanent
+     (effects/resources.mjs) alone, so loyalty paid as a cost (CR 606.4) never comes here. Only when it had a counter and none
+     would be left, so a second Deification finds nothing to change. */
+  if (proposal.event === "loyalty-loss")
+    return Boolean(holder) && proposal.loyalty > 0 && proposal.left === 0
+      && compileSelector({what: "permanent", ...chosenFor(watches.filter ?? {}, holder)})(state, proposal.objectId, {controller: holder.controller, source: holder.id});
+
   if (proposal.event === "damage") {
     /* Damage changed, not a shield (Dictate of the Twin Gods, Torbran, Dolmen Gate): what deals it, to what. */
     if (ability.change) return damageWatched(state, watches, holder, proposal);
@@ -406,6 +415,8 @@ function applyOne(state, {holderId, ability, effect = null}, proposal, dry = fal
   const next = {...proposal, applied: [...(proposal.applied ?? []), ability.id], appliedBy: [...(proposal.appliedBy ?? []), appliedKey(holderId, ability)]};
 
   if (ability.change?.to) next.to = ability.change.to;
+  /* "Instead all but one of those counters are removed" (Deification): one is left. */
+  if (ability.change?.allButOne === true && proposal.event === "loyalty-loss") next.left = 1;
   /* "IF A NONTOKEN CREATURE AN OPPONENT CONTROLS WOULD DIE, INSTEAD EXILE THAT CARD AND CREATE A 2/2 BLACK ZOMBIE CREATURE TOKEN"
      (Kalitas, Traitor of Ghet; CR 614.1a, 614.6): what the replacement does beside the move is part of the same event, done
      by its holder's controller once the card has moved (`followUps`, run by the routes that move it: effects/zones.mjs

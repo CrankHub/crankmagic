@@ -9,7 +9,7 @@ SUITES = ['tests/engine-tap-to-cast.mjs', 'tests/game-table.mjs', 'tests/game-le
 A = 'game/engine/rules/actions.mjs'
 BREAKS = [
     ('X counted from the pool alone, as before', A,
-     '  if (tapsForX) {\n',
+     '  if (tapsForX && !xReduced(state)) {\n',
      '  if (false) {\n'),
     ('the cast tapped for without its X', A,
      'const xs = xTaps(state) && cost.variable > 0 ? xCounted(cost, action.x ?? 0) : cost;',

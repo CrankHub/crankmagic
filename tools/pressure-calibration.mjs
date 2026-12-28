@@ -6,7 +6,7 @@
  * is never pressed is not tested, and one pressed at every turn is not tested by people.
  *
  *   node tools/pressure-calibration.mjs --backup <file> --test "<deck name>" [--opponents "A|B|C"] [--personas vera,dane,rook]
- *        [--level normal] [--test-level normal] [--ladder | --signatures] [--before] [--games 40] [--from 1] [--jobs 12] [--json <out>]
+ *        [--level normal] [--test-level normal] [--ladder | --signatures] [--before] [--rules N] [--games 40] [--from 1] [--jobs 12] [--json <out>]
  *
  * It watches the pilots, not the board after the fact: each AI seat's pilot is the room's own (`seatPilot`), and what it is shown and what
  * it answers is counted as it goes by. The test deck's own pilot is the plain house pilot at the same level with one habit added here and
@@ -17,6 +17,9 @@
  * `--signatures` prints what each persona is known by (ROB-704, guidance 6.2), a column a persona: is Vera the one who removes engines,
  * Dane the one who goes at the leader, Rook the one who hits the open seat; and who missed land drops or never attacked.
  * `--before` plays the same games with the pilots as they were before the ladder, counted the same way.
+ * `--rules N` plays them with the AI seats reading that much of the rules (room.mjs, `pilotRules`), to set one part of it beside the last.
+ * A persona may be `none`: the plain level. Each game's `cards` (`--json`) says, for the three AI seats, on how many turns each card was
+ * offered and how often it was cast, and `think` the time their pilots took.
  * Attack damage is counted as declared: the power sent, at a player or at that player's planeswalkers.
  */
 import {readFileSync, writeFileSync} from "node:fs";
@@ -31,7 +34,7 @@ import {decksFromBackup} from "./fuzz-live.mjs";
 const TEST = 0;
 
 /** One seeded game, watched. */
-export async function calibrationGame({decks, personas, level, testLevel = level, before = false, seed, cards}) {
+export async function calibrationGame({decks, personas, level, testLevel = level, before = false, rules = PILOT_RULES, seed, cards}) {
   const facts = factsFrom(cards);
   const seen = {declarations: 0, walkerTurns: new Set(), episodes: new Map(), engine: new Set(), wipes: 0, ledAt: 0, ledAll: 0, sent: 0, sentAt: 0, leaderTurns: new Set()};
   const board = (view) => view.players.flatMap((p) => p.zones?.Battlefield?.cards ?? []);
@@ -58,6 +61,13 @@ export async function calibrationGame({decks, personas, level, testLevel = level
       if (card.commander || engineRead(view, card, facts) > 0) once(view, action, card.cardId);
     }
   };
+  /* What the AI seats were offered and cast, by card, and how long their pilots thought. */
+  const offers = {}, think = {ms: 0, decisions: 0, slowest: 0};
+  const timed = (work) => {const t = performance.now(); try {return work();} finally {const ms = performance.now() - t; think.ms += ms; think.decisions += 1; think.slowest = Math.max(think.slowest, ms);}};
+  const onOffer = (view, actions, action) => {
+    for (const name of new Set(actions.filter((a) => a.kind === "cast").map((a) => a.label))) {const o = offers[name] ??= {turns: [], cast: 0}, at = `${view.viewerSeatId}:${view.turn}`; if (!o.turns.includes(at)) o.turns.push(at);}
+    if (action.kind === "cast") offers[action.label].cast += 1;
+  };
   const pilot = (options) => {
     const inner = seatPilot(before ? {...options, ladder: false} : options);
     if (options.seat === TEST) return {...inner,
@@ -71,13 +81,13 @@ export async function calibrationGame({decks, personas, level, testLevel = level
     return {...inner,
       choose(view, actions) {
         look(view);
-        const action = inner.choose(view, actions);
-        aimedAt(view, action);
+        const action = timed(() => inner.choose(view, actions));
+        aimedAt(view, action); onOffer(view, actions, action);
         return action;
       },
       answer(view, choice) {
         look(view);
-        const a = inner.answer(view, choice), id = String(choice.id ?? "");
+        const a = timed(() => inner.answer(view, choice)), id = String(choice.id ?? "");
         const picked = (a.indices ?? []).map((i) => (choice.options ?? []).find((o, at) => (o.index ?? at) === i)).filter(Boolean);
         if (id.startsWith("trigger-targets:")) picked.forEach((o) => aimedAt(view, {...o, kind: "trigger"}));
         if (id.startsWith("declare-attackers:")) {
@@ -92,11 +102,11 @@ export async function calibrationGame({decks, personas, level, testLevel = level
       }};
   };
   const started = Date.now();
-  const pod = {pilotPicks: true, pilotProvocation: true, pilotPressure: true, pilotLadder: true, pilotRules: PILOT_RULES, passEmpty: true, drawBeat: true, blocksNone: true, abilityTaps: true, abilityManaTaps: true, manaSplits: true, countedTaps: true, landTypeLoss: true, enlargedDraws: true, insteadSaid: true, pooledTaps: true, hybridTaps: true, xTaps: true, phyrexianTaps: true, permittedTaps: true, flashbackTaps: true,
+  const pod = {pilotPicks: true, pilotProvocation: true, pilotPressure: true, pilotLadder: true, pilotRules: rules, passEmpty: true, drawBeat: true, blocksNone: true, abilityTaps: true, abilityManaTaps: true, manaSplits: true, countedTaps: true, landTypeLoss: true, enlargedDraws: true, insteadSaid: true, pooledTaps: true, hybridTaps: true, xTaps: true, phyrexianTaps: true, permittedTaps: true, flashbackTaps: true,
     seats: decks.map((d, i) => ({seatId: `s${i}`, name: i === TEST ? "Test" : personas[i - 1], pilot: "house", level: i === TEST ? testLevel : level, ...(i === TEST || personas[i - 1] === "none" ? {} : {persona: personas[i - 1]}), commander: d.commander, cards: d.cards}))};
   const room = await startRoom({storage: memoryStorage(), matchId: `press-${seed}`, seed: `press-${seed}`, cards, pod, pilot});
   const view = room.view("s0"), episodes = [...seen.episodes.values()];
-  return {seed, status: room.status, turns: view.state.turn, winner: view.result?.winner ?? null, won: view.result?.winner === "s0" || view.result?.winner === "Test", ms: Date.now() - started, refused: room.refusals.total,
+  return {seed, status: room.status, turns: view.state.turn, winner: view.result?.winner ?? null, won: view.result?.winner === "s0" || view.result?.winner === "Test", ms: Date.now() - started, think, cards: Object.fromEntries(Object.entries(offers).map(([name, o]) => [name, {turns: o.turns.length, cast: o.cast}])), refused: room.refusals.total,
     declarations: seen.declarations, walkerRounds: seen.walkerTurns.size, episodes, engine: seen.engine.size, wipes: seen.wipes, ledAt: seen.ledAt, ledAll: seen.ledAll, leaderDeclarations: seen.leaderTurns.size, sent: seen.sent, sentAt: seen.sentAt,
     pressure: room.pressure?.totals ?? null, events: room.pressure?.events ?? [], behavior: Object.entries(room.behavior ?? {}).filter(([id]) => id !== `s${TEST}`).map(([, t]) => t),
     seats: Object.entries(room.behavior ?? {}).filter(([id]) => id !== `s${TEST}`).map(([id, t]) => ({persona: personas[Number(id.slice(1)) - 1], pressure: room.pressure?.totals?.[id] ?? {}, behavior: t}))};
@@ -157,10 +167,12 @@ export function ladderTable(games, level) {
     share("leader", "Attackers sent at the clear leader", sum((t) => t.attacks.atLeader), sum((t) => t.attacks.whileLed), "attackers"),
     share("lethal", "Lethal on a seat taken when there", sum((t) => t.lethal.taken), sum((t) => t.lethal.could), "attacks"),
     share("commander", "Commander cast by its mana value + 2, when payable by then", due.filter((t) => t.commander.cast !== null && t.commander.cast <= t.commander.manaValue + 2).length, due.length, "seats"),
+    row("commanderTurn", "Commander first cast, on its own turn, median", median(seats.filter((t) => t.commander.cast !== null).map((t) => t.commander.cast)), "", `${seats.filter((t) => t.commander.cast !== null).length} of ${seats.length} seats cast it; ${seats.filter((t) => t.commander.cast === null && t.commander.offered !== null).length} could and never did`),
     share("wins", "Test deck's win rate", games.filter((g) => g.won).length, games.length, `games, median ${median(games.map((g) => g.turns))} turns`),
     row("value", "Worth of what removal took, mean", A("n") ? A("worth") / A("n") : null, "", `${A("n")} answers`),
     share("blocks", "Able blockers that blocked", sum((t) => t.blocks.blocked), sum((t) => t.blocks.able), "able"),
     row("hand", "Cards in hand as its turn ends, mean", held.length ? held.reduce((n, x) => n + x.hand, 0) / held.length : null, "", `${held.length} turns`),
+    row("think", "The AI seats' thinking, a table turn, median", median(games.filter((g) => g.think).map((g) => g.think.ms / g.turns)), " ms", `${games.reduce((n, g) => n + (g.think?.decisions ?? 0), 0)} decisions, the slowest ${Math.round(Math.max(0, ...games.map((g) => g.think?.slowest ?? 0)))} ms`),
     row("unspent", "Mana unspent as its turn ends, mean", held.length ? held.reduce((n, x) => n + x.unspent, 0) / held.length : null, "", "the same turns"),
   ];
 }
@@ -205,7 +217,7 @@ if (!isMainThread) {
   const decks = decksFromBackup(file, [test, ...opponents]), personas = arg("personas", "vera,dane,rook").split(","), level = arg("level", "normal"), testLevel = arg("test-level", level);
   const count = Number(arg("games", 40)), from = Number(arg("from", 1)), queue = Array.from({length: count}, (_, i) => from + i), games = [];
   await Promise.all(Array.from({length: Math.min(Number(arg("jobs", 12)), count)}, () => new Promise((done, fail) => {
-    const worker = new Worker(new URL(import.meta.url), {workerData: {decks, personas, level, testLevel, before: process.argv.includes("--before")}});
+    const worker = new Worker(new URL(import.meta.url), {workerData: {decks, personas, level, testLevel, before: process.argv.includes("--before"), rules: Number(arg("rules", PILOT_RULES))}});
     worker.on("message", (game) => {if (game) {games.push(game); if (game.error) console.error(`seed ${game.seed}: ${game.error}`);} worker.postMessage(queue.length ? queue.shift() : null);});
     worker.on("error", fail); worker.on("exit", done);
   })));

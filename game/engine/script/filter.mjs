@@ -421,7 +421,8 @@ function matchesManaValue(state, id, rule, context = {}) {
   /* A transformed permanent's is its front face's (CR 202.3b; state/index.mjs, valueCostOf). */
   const cost = valueCostOf(state.objects[id]);
   /* CR 202.3e: X has its chosen value on the stack, and zero elsewhere. */
-  const x = state.objects[id]?.zone === "stack" ? state.stack.find(e => e.objectId === id)?.x ?? 0 : 0;
+  /* Being cast, its X is already chosen as its cost is determined (CR 601.2b, 601.2f): the cost says it (`castX`, rules/statics.mjs). */
+  const x = Number.isInteger(context.castX) ? context.castX : state.objects[id]?.zone === "stack" ? state.stack.find(e => e.objectId === id)?.x ?? 0 : 0;
   const value = cost ? manaValue(parseManaCost(cost), {x}) : 0;
   /* "With mana value X" (Likeness Looter): the X paid, as it is targeted and as it resolves. */
   /* "Equal to the number of charge counters on this land" (Blast Zone; card load 1128 W2-S05): an amount counted as the selector is

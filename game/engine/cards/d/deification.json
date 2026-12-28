@@ -1,0 +1,84 @@
+{
+  "schema": "CrankCardScript@1",
+  "identity": {
+    "name": "Deification",
+    "oracleId": "8c8f93d7-d89a-401b-8764-76be71ad16e3",
+    "types": [
+      "Enchantment"
+    ],
+    "subtypes": [],
+    "manaCost": "{1}{W}",
+    "colors": [
+      "W"
+    ],
+    "colorIdentity": [
+      "W"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  "oracleText": "As this enchantment enters, choose a planeswalker type.\nPlaneswalkers you control of the chosen type have hexproof.\nAs long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those counters are removed.",
+  "source": "hand",
+  "abilities": [
+    {
+      "kind": "replacement",
+      "text": "As this enchantment enters, choose a planeswalker type.",
+      "watches": {
+        "event": "enters",
+        "who": "self"
+      },
+      "change": {
+        "choose": "planeswalker type"
+      }
+    },
+    {
+      "kind": "static",
+      "text": "Planeswalkers you control of the chosen type have hexproof.",
+      "layer": 6,
+      "affects": {
+        "what": "permanent",
+        "types": [
+          "Planeswalker"
+        ],
+        "subtypes": [
+          "$chosen"
+        ],
+        "controller": "you"
+      },
+      "apply": {
+        "addKeywords": [
+          "Hexproof"
+        ]
+      }
+    },
+    {
+      "kind": "replacement",
+      "text": "As long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those counters are removed.",
+      "condition": {
+        "present": {
+          "what": "permanent",
+          "types": [
+            "Creature"
+          ],
+          "controller": "you"
+        }
+      },
+      "watches": {
+        "event": "loyalty-loss",
+        "filter": {
+          "what": "permanent",
+          "types": [
+            "Planeswalker"
+          ],
+          "subtypes": [
+            "$chosen"
+          ],
+          "controller": "you"
+        }
+      },
+      "change": {
+        "allButOne": true
+      }
+    }
+  ]
+}

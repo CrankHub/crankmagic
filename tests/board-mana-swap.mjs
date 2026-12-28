@@ -12,7 +12,7 @@ import path from 'node:path';
 import {openBrowser,ROOT} from './uat/browser-runner.mjs';
 import {loadCardIndex} from '../game/tools/engine-cards.mjs';
 import {runScenario} from '../game/engine/cards/scenario.mjs';
-import {legalActions,applyAction} from '../game/engine/rules/actions.mjs';
+import {legalActions,applyAction,manaSources} from '../game/engine/rules/actions.mjs';
 import {awaitingChoice} from '../game/engine/rules/turn.mjs';
 import {describeDecision} from '../game/room/decision.mjs';
 import {projectFor} from '../game/engine/projection.mjs';
@@ -25,7 +25,7 @@ const fixtures={'Night Bear':{types:['Creature'],power:2,toughness:2,manaCost:'{
 const game=(lands,hand='Night Bear',theirs=['Forest'])=>runScenario({name:'Mana swap',pooledTaps:true,xTaps:true,setup:[
  {seat:0,zone:'hand',cards:[hand]},{seat:0,zone:'battlefield',cards:lands},{seat:1,zone:'battlefield',cards:theirs}],steps:[]},catalog.definition,fixtures).state;
 function viewed(state,revision){
- const v=structuredClone(sample);v.revision=revision;v.seat=0;v.state=projectFor(state,0);v.status='playing';
+ const v=structuredClone(sample);v.revision=revision;v.seat=0;v.state=projectFor(state,0);v.status='playing';v.manaSources=manaSources(state,0);
  const actions=state.awaiting?null:legalActions(state,0);
  const choice=awaitingChoice(state) || {id:`priority:${revision}`,kind:'priority',mode:'one',min:1,max:1,options:actions.map((a,index)=>({index,label:a.label || a.kind,cardId:a.objectId,act:a.kind}))};
  v.decision=describeDecision(state,choice,actions,v.state);
@@ -87,6 +87,8 @@ try{
   await swampRow.hover();
   await shot(page,`mana-swap-replace-${mode}-${width}`);
   await replace.click();
+  /* The Island could pay in its place (ROB-735), so Replace lists it, and tapping by hand after it. */
+  await page.locator('.cm-pay-others [data-hand=true]').click();
   await page.waitForTimeout(40);
   eq(sent.filter(s=>s.type==='cancel').map(s=>s.choiceId),[cost.decision.id],'Replace backs the room\'s payment question out');
   eq(acts(sent).length,1,'and answers nothing');
@@ -171,6 +173,7 @@ try{
   const buttons=page.locator('[data-action=board-flow-choice]');
   let guard=0;while(await buttons.count()){ok(++guard<10,'a finite mana sequence');await buttons.first().click();}
   await page.locator('li.cm-flow-swappable').filter({hasText:'Swamp'}).first().locator('[data-action=board-flow-swap]').click();
+  await page.locator('.cm-pay-others [data-hand=true]').click();
   ({v,actions}=viewed(state,3));feed(v);await page.locator('#cm-mana-swap').waitFor();
   let n=1;
   for(const [id,revision] of [[island,4],[signet,5]]){

@@ -1349,6 +1349,10 @@ export function addPhase(state, params, context) {
  * made (CR 603.7a): it is `fresh` until the action that made it has been read for triggers (rules/trigger.mjs).
  * WHAT: its effects, with every reference remembered now (script/bind.mjs, rememberNow; CR 603.7c).
  */
+/* What the source of a resolving effect is called, for the trigger the effect makes: the object, or, gone already, as it last
+   was -- its last known information, or the name its ability has on the stack (CR 113.7a; rules/stack.mjs, sourceCalledOf). */
+const calledNow = (state, context) => state.objects[context.source]?.card ?? context.lastKnown?.name ?? context.sourceCalled?.name ?? null;
+
 /**
  * `immediateTrigger` -- a reflexive triggered ability (Forge's ImmediateTrigger; CR 603.12): "Sacrifice it. When you do,
  * search your library ..." (the New Capenna lands), "you may create a Treasure token. When you do, target opponent creates
@@ -1374,7 +1378,7 @@ export function immediateTrigger(state, params, context) {
     ? {targets: [], effects: [], modal: {choose: lone.choose ?? 1, modes: lone.modes.map((m) => ({text: m.text ?? "", targets: structuredClone(m.targets ?? []), effects: structuredClone(countThisWay(m.effects ?? [], context, state))}))}}
     : {targets: structuredClone(params.targets ?? []), effects: structuredClone(countThisWay(params.effects, context, state))};
   (state.pendingTriggers ??= []).push({abilityId: "reflexive", text: params.text ?? "When you do", controller: context.controller,
-    source: {cardId: source, name: source !== null ? state.objects[source]?.card ?? null : null}, cause: null, optional: false,
+    source: {cardId: source, name: calledNow(state, context)}, cause: null, optional: false,
     ...(about ? {about: structuredClone(about)} : {}),
     /* And what its source last was, gone before this ability resolved: "Bolg deals damage ... to ANOTHER target creature" (Bolg
        of the North; CR 109.5, 113.7a), for its targets and its effects (rules/trigger.mjs, putOnStack). */
@@ -1416,6 +1420,8 @@ export function delayedTrigger(state, params, context) {
         ...(params.at === "that combat" ? {tag: params.tag} : {})}),
     controller: context.controller,
     source: context.source ?? null,
+    /* And what that source is called, which it may no longer be there to say as this triggers (CR 113.7a, 603.7d). */
+    called: calledNow(state, context),
     /* A double-faced source's transforms as this is made: "transform it" from a delayed trigger is ignored once it has
        transformed since (CR 701.27f; setState). */
     ...((state.objects[context.source]?.mdfc || state.objects[context.source]?.merged?.some(p => p.physical.mdfc)) && state.objects[context.source].zone === "battlefield" ? {sourceTransforms: state.objects[context.source].transforms ?? 0} : {}),

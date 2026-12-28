@@ -1,0 +1,921 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "Herd Heirloom",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    },
+    "Ogre": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Ogre"
+      ],
+      "manaCost": "{2}{R}",
+      "colors": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3
+    },
+    "Giant": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{4}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 5,
+      "toughness": 5
+    },
+    "Rock": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{2}",
+      "colors": []
+    },
+    "Well": {
+      "types": [
+        "Artifact"
+      ],
+      "manaCost": "{1}",
+      "colors": [],
+      "abilities": [
+        {
+          "id": "w",
+          "kind": "activated",
+          "text": "{1}: You gain 1 life.",
+          "cost": [
+            {
+              "atom": "mana",
+              "cost": "{1}"
+            }
+          ],
+          "effects": [
+            {
+              "effect": "gainLife",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    "Test Shrink": {
+      "types": [
+        "Instant"
+      ],
+      "manaCost": "{C}",
+      "colors": [],
+      "spell": {
+        "id": "s",
+        "text": "Target creature gets -2/-0 until end of turn.",
+        "targets": [
+          {
+            "what": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        ],
+        "effects": [
+          {
+            "effect": "pump",
+            "targets": {
+              "target": 0
+            },
+            "power": -2,
+            "toughness": 0,
+            "until": "end-of-turn"
+          }
+        ]
+      }
+    },
+    "Colossus": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Giant"
+      ],
+      "manaCost": "{5}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 6,
+      "toughness": 6
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Turn 2, from two untapped lands with an empty pool: cast for {1}{G}",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Herd Heirloom"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Herd Heirloom"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Herd Heirloom"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Forest",
+            "Wastes",
+            "Herd Heirloom"
+          ]
+        },
+        {
+          "seat": 0,
+          "tapped": "Herd Heirloom",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "Selvala, Rob's commander, for {1}{G}{G}: the Heirloom tapped for green, two untapped Forests for the rest -- its mana pays for a creature commander cast from the command zone",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "command",
+          "cards": [
+            "Selvala, Heart of the Wilds"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Forest",
+            "Herd Heirloom"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Herd Heirloom",
+          "mana": {
+            "G": 1
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Selvala, Heart of the Wilds"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Selvala, Heart of the Wilds"
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "tapped": "Herd Heirloom"
+            },
+            {
+              "seat": 0,
+              "zone": "command",
+              "cards": []
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Forest",
+            "Forest",
+            "Herd Heirloom",
+            "Selvala, Heart of the Wilds"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Betor, Rob's commander, for {2}{W}{B}{G}: no land makes green, and the Heirloom does",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "command",
+          "cards": [
+            "Betor, Ancestor's Voice"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Swamp",
+            "Swamp",
+            "Plains",
+            "Herd Heirloom"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Herd Heirloom",
+          "mana": {
+            "G": 1
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Betor, Ancestor's Voice"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "Betor, Ancestor's Voice"
+        },
+        {
+          "settle": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "tapped": "Herd Heirloom"
+        },
+        {
+          "seat": 0,
+          "controls": [
+            "Plains",
+            "Plains",
+            "Swamp",
+            "Swamp",
+            "Herd Heirloom",
+            "Betor, Ancestor's Voice"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The Heirloom tapped for green beside an untapped Forest: the Bear in hand is offered; the Rock, an artifact for {2}, is not",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Forest",
+            "Herd Heirloom"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Rock"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "tap": "Herd Heirloom",
+          "mana": {
+            "G": 1
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Bear"
+              },
+              "count": 1
+            },
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Rock"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "cast": "Bear"
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "controls": [
+            "Bear",
+            "Forest",
+            "Herd Heirloom"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Its mana floating: one of five colors, and it pays for no noncreature spell and no ability",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Herd Heirloom",
+            "Well",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Rock"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate-mana",
+                "card": "Herd Heirloom"
+              },
+              "count": 5,
+              "mana": [
+                {
+                  "W": 1
+                },
+                {
+                  "U": 1
+                },
+                {
+                  "B": 1
+                },
+                {
+                  "R": 1
+                },
+                {
+                  "G": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tap": "Herd Heirloom",
+          "mana": {
+            "G": 1
+          }
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Well"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Rock"
+              },
+              "count": 0
+            },
+            {
+              "offers": {
+                "kind": "activate",
+                "card": "Well"
+              },
+              "count": 1
+            },
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Bear"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "activate": "Well"
+        },
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "Bear"
+              },
+              "count": 0
+            }
+          ]
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "life": 41
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Bear",
+            "Rock"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The second ability targets Rob's Giant, a 5/5: not his 3/3 Ogre, nor Maya's Giant",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Herd Heirloom",
+            "Giant",
+            "Ogre"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Giant"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Herd Heirloom"
+          },
+          "count": 1,
+          "targets": [
+            [
+              "Giant"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "With no creature of power 4 or greater it is not offered at all",
+      "pooledTaps": true,
+      "xTaps": true,
+      "phyrexianTaps": true,
+      "preparedTaps": true,
+      "permittedTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "landTypeLoss": true,
+      "enlargedDraws": true,
+      "insteadSaid": true,
+      "hybridTaps": true,
+      "flashbackTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Herd Heirloom",
+            "Ogre"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "activate",
+            "card": "Herd Heirloom"
+          },
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "The Giant, granted trample and the draw: blocked by the Bear, 3 damage to Maya and one card -- and gone next turn, when it hits again and draws none",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Herd Heirloom",
+            "Giant"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Herd Heirloom",
+          "targets": [
+            {
+              "card": "Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Giant",
+                "has": [
+                  "Trample"
+                ]
+              }
+            },
+            {
+              "seat": 0,
+              "tapped": "Herd Heirloom"
+            }
+          ]
+        },
+        {
+          "attack": [
+            "Giant"
+          ]
+        },
+        {
+          "block": [
+            [
+              "Bear",
+              "Giant"
+            ]
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 1,
+              "life": 37
+            },
+            {
+              "seat": 0,
+              "zone": "hand",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 2,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "keywords": {
+                "card": "Giant",
+                "lacks": [
+                  "Trample"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN1"
+          }
+        },
+        {
+          "expect": [
+            {
+              "seat": 0,
+              "zone": "hand",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "attack": [
+            "Giant"
+          ]
+        },
+        {
+          "to": {
+            "turn": 3,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 32
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Two Heirlooms, two Giants, two players dealt combat damage: a card for each",
+      "seats": 3,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Herd Heirloom",
+            "Herd Heirloom",
+            "Giant",
+            "Colossus"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Herd Heirloom",
+          "targets": [
+            {
+              "card": "Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "activate": "Herd Heirloom",
+          "targets": [
+            {
+              "card": "Colossus"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "attack": [
+            "Giant",
+            "Colossus"
+          ],
+          "at": [
+            "Maya",
+            "Trey"
+          ]
+        },
+        {
+          "to": {
+            "turn": 1,
+            "phase": "MAIN2"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "seat": 1,
+          "life": 35
+        },
+        {
+          "seat": 2,
+          "life": 34
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "name": "Its power 3 as the ability would resolve: an illegal target, and it gains nothing (CR 608.2b)",
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Herd Heirloom",
+            "Giant",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "Test Shrink"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "activate": "Herd Heirloom",
+          "targets": [
+            {
+              "card": "Giant"
+            }
+          ]
+        },
+        {
+          "tap": "Wastes"
+        },
+        {
+          "cast": "Test Shrink",
+          "targets": [
+            {
+              "card": "Giant"
+            }
+          ]
+        },
+        {
+          "resolve": true
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Giant",
+            "lacks": [
+              "Trample"
+            ]
+          }
+        },
+        {
+          "stack": 0
+        }
+      ]
+    }
+  ]
+}
