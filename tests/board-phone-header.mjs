@@ -5,6 +5,7 @@
  *      your account, Table and Camera -- and each takes a tap all over: none under another, none past the screen, no word cut off.
  *      Once with this machine's fonts, and once with ✉ and ▾ drawn wider, as other phones draw them. That is what hid the fault:
  *      the buttons were as wide as their text, and this machine's ✉ is a narrow one.
+ *      At 359, 344 and 320 the same holds of six: Send feedback is not in the header there, and opens from Settings, About.
  *   2. With the opening hand waiting on you, every row of Table ▾, End game's own question, and Camera ▾ can be tapped at
  *      390 x 844; and with the menu shut, Keep answers.
  *
@@ -76,6 +77,29 @@ try {
     eq(errors, [], `${said}: no page error`);
     await context.close();
   }
+  /* 1b. Narrower than 360: Send feedback is not in the header, and is still a press away in Settings, About. */
+  for (const [fonts, css] of [["this machine's fonts", ""], ["wider symbols", WIDE]]) for (const width of [359, 344, 320]) {
+    const {page, context, errors} = await phone(width, sample, css), head = await taps(page, HEADER), said = `${width} wide, ${fonts}`;
+    eq(head.map((x) => x.what), ["board-show-hand", "board-history", "board-coach", "board-profile", "board-table-menu", "board-camera"], `${said}: the header's six buttons, without Send feedback`);
+    ok(await page.locator("#cm-board .cm-phone-badge").isVisible(), `${said}: with the count on your hand`);
+    eq(head.filter((x) => x.missed.length || !x.inside).map((x) => [x.what, x.missed]), [], `${said}: each takes a tap all over, and is on the screen`);
+    eq(head.filter((x) => x.cut).map((x) => x.what), [], `${said}: no word is cut off`);
+    eq(head.filter((x) => x.h < 40 || x.w < 40).map((x) => [x.what, x.w, x.h]), [], `${said}: none is small`);
+    for (const [action, menu] of [["board-table-menu", "#cm-table-menu"], ["board-camera", "#cm-board .cm-stage-camera>div"]]) {
+      await page.locator(`#cm-board [data-action=${action}]`).click();
+      const at = await page.locator(menu).evaluate((el) => {const r = el.getBoundingClientRect(); return {left: r.left, right: innerWidth - r.right};});
+      ok(at.left >= 0 && at.right >= 0, `${said}: the open menu is all on the screen (${action}, ${JSON.stringify(at)})`);
+      await page.locator(`#cm-board [data-action=${action}]`).click();
+    }
+    await page.locator("#cm-board [data-action=board-profile]").click();
+    await page.locator("#cm-user-menu [data-action=open-settings]").click();
+    const about = page.locator("#cm-dialog.cm-set-dialog[open]");
+    await about.getByRole("tab", {name: "About"}).or(about.getByRole("button", {name: "About", exact: true})).first().click();
+    await about.locator("[data-action=send-feedback]").click();
+    ok(await page.locator("dialog[open] form.cm-feedback textarea").waitFor({timeout: 10000}).then(() => true, () => false), `${said}: Send feedback opens from Settings, About, during a game`);
+    eq(errors, [], `${said}: no page error`);
+    await context.close();
+  }
   /* 2. */
   const {page, context, errors, sent} = await phone(390, opening);
   const keep = page.locator("#cm-decision-slot button", {hasText: "Keep"});
@@ -101,4 +125,4 @@ try {
   eq(errors, [], "no page error");
   await context.close();
 } finally {await close();}
-console.log(`board-phone-header: ${checks} checks passed -- the phone's header at 390, 375 and 360, and both menus over the opening hand`);
+console.log(`board-phone-header: ${checks} checks passed -- the phone's header from 390 to 320, and both menus over the opening hand`);
