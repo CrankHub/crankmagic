@@ -2048,10 +2048,11 @@ const HAND_ONLY = ["sacrifice", "tapCreature", "discardCost", "exileFromGraveyar
 /* AND WHAT A SOURCE DOES TO ITS PLAYER BECAUSE IT WAS TAPPED (`hurtTaps`; ROB-726's staging check, 2026-12-28): City of Brass's 1 damage is
    a triggered ability of its own ("Whenever this land becomes tapped", CR 603.2), not part of its mana ability as a pain land's is,
    so it was read as asking nothing: taken before a land that hurts, and its damage never said. It changes which ways are asked,
-   so only a match whose pod asks carries the key: every game launched before offers, and replays, what it did. */
+   so only a match whose pod asks carries the key: every game launched before offers, and replays, what it did. Read once a source
+   in a question, not once for each way it can be tapped (ROB-742). */
 const hurtTaps = (state) => state.hurtTaps === true && pricedTaps(state);
-const tappedHurt = (state, id) => (!hurtTaps(state) ? 0 : abilitiesOf(state, id).filter((a) => a.kind === "triggered" && a.trigger?.on === "GameEventCardTapped" && a.trigger.who === "self"
-  && Object.keys(a.trigger).length === 2 && !a.condition && !a.optional).flatMap((a) => a.effects ?? []).filter((e) => selfHurt(e) && Number.isInteger(e.amount)).reduce((n, e) => n + e.amount, 0));
+const tappedHurt = (state, id) => (!hurtTaps(state) ? 0 : onceAQuestion(state, `tapped-hurt|${id}`, () => abilitiesOf(state, id).filter((a) => a.kind === "triggered" && a.trigger?.on === "GameEventCardTapped" && a.trigger.who === "self"
+  && Object.keys(a.trigger).length === 2 && !a.condition && !a.optional).flatMap((a) => a.effects ?? []).filter((e) => selfHurt(e) && Number.isInteger(e.amount)).reduce((n, e) => n + e.amount, 0)));
 function pricedUnit(state, units, offer) {
   if (offer.costChoice || state.objects[offer.objectId].zone !== "battlefield") return;
   const ability = abilitiesOf(state, offer.objectId).find((a) => a.id === offer.abilityId), player = state.objects[offer.objectId].controller;
