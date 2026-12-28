@@ -143,6 +143,25 @@ export async function closeSettings(page) {
   await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
 }
 
+/** Open Settings from a game's header (⚙, crankmagic-board.js), or turn the open window to a tab. `pane` drills into a row, as its press does. */
+export async function boardSettings(page, tab = "gameplay", pane = "") {
+  if (!await page.locator("#cm-dialog.cm-set-dialog[open]").count()) await page.locator("#cm-board [data-action=board-settings]").first().click();
+  await page.locator(`#cm-dialog.cm-set-dialog[open] [role=tab][data-tab=${tab}]`).click();
+  await page.locator(`#cm-dialog [data-tab-panel="${tab}"]:not([hidden]) .cm-set-group`).first().waitFor({timeout: 5000});
+  if (pane) {await page.locator(`#cm-set-${pane}`).click(); await page.locator("#cm-dialog .cm-set-pane .cm-set-row").first().waitFor({timeout: 5000});}
+}
+/** Save the Settings window and wait for it to close. */
+export async function saveSettings(page) {
+  await page.locator("#cm-dialog [data-action=settings-save]").click();
+  await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 10000});
+}
+/** Which drawer each module sits in (Settings › Gameplay › Side drawer modules), then Save: {mana: "right", chat: "none", …}. */
+export async function placeModules(page, where) {
+  await boardSettings(page, "gameplay", "modules");
+  for (const [id, side] of Object.entries(where)) await page.locator(`#cm-set-module-${id}-${side}`).click();
+  if (await page.locator("#cm-dialog [data-action=settings-save]").count()) await saveSettings(page); else await closeSettings(page);
+}
+
 /** Choose a theme the way a reader does (ROB-724): Settings › Appearance, a skin and Dark or Light, Save. */
 export async function chooseTheme(page, choice) {
   const light = choice.endsWith("-light"), skin = choice.replace(/-light$/, "");

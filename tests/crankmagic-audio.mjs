@@ -103,4 +103,17 @@ player1.setBusVolume("sfx", 0.3); player1.setMuted(true);
 eq([store.get("crankmagic-audio-sfx"), store.get("crankmagic-audio-muted")], ["0.3", "true"], "the volumes and the mute are remembered on the device");
 ok(!player1.play("sfx_play_land", 9000) && A.createPlayer({storage, fetchImpl, makeContext}).volumes().sfx === 0.3, "muted, nothing plays; and the next page reads the volume back");
 
+/* A LEVEL TRIED IN SETTINGS (ROB-724): heard at once, never stored, and let go of again. */
+const gains = [], quietly = new Map([["crankmagic-audio-sfx", "0.8"]]), kept = {getItem: (k) => quietly.get(k) ?? null, setItem: (k, v) => quietly.set(k, String(v))};
+const player2 = A.createPlayer({storage: kept, fetchImpl, makeContext: () => {const c = makeContext(); c.createGain = () => {const g = {gain: param(), connect() {}}; gains.push(g); return g;}; return c;}});
+await player2.arm();
+const heard = () => Math.max(...gains.slice(0, 2).map((g) => g.gain.value));
+eq(heard(), 0.8, "the kept level is what is heard");
+player2.preview("sfx", 0.95);
+eq([heard(), player2.volumes().sfx, quietly.get("crankmagic-audio-sfx")], [0.95, 0.8, "0.8"], "a level tried is heard at once, and not kept");
+player2.preview("muted", true);
+eq([heard(), quietly.has("crankmagic-audio-muted")], [0, false], "Mute all is tried the same way");
+player2.preview("muted"); player2.preview("sfx");
+eq(heard(), 0.8, "let go of, the kept level is back");
+
 console.log(`crankmagic-audio: ${checks} checks passed — the pack's card rules, the moments a change of view makes, the bed, and a player that plays nothing before it is armed.`);

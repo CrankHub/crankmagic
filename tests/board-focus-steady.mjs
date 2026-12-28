@@ -194,8 +194,8 @@ async function popups(page,was,settle,send,v,at,tag){
  /* the Table menu and the Camera menu */
  await press(page,'#cm-board [data-action="board-table-menu"]',at);await page.locator('#cm-table-menu').waitFor();await settle();
  await steady(page,was,`${at}, the Table menu open`);await shot(page,`${tag}-popup-table-menu`);
- /* the Settings window, from the Table menu */
- await press(page,'#cm-table-menu [data-action="board-tools"]',at);await page.locator('dialog[open] #cm-board-tools').waitFor();await settle(400);
+ /* the Settings window, from the header, which shuts the Table menu */
+ await press(page,'#cm-board [data-action="board-settings"]',at);await page.locator('#cm-dialog.cm-set-dialog[open]').waitFor();await settle(400);
  await steady(page,was,`${at}, the Settings window open`);await shot(page,`${tag}-popup-settings`);
  await page.keyboard.press('Escape');await gone('dialog[open]','the Settings window');
  eq(await page.locator('#cm-table-menu').count(),0,`${at}: and the Table menu is shut`);
