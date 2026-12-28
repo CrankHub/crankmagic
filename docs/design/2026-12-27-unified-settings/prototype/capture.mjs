@@ -118,7 +118,7 @@ async function board(width, height, mode) {
   await step("camera 3d", async () => {
     await click(page, '#cm-board [data-action="board-camera"]'); await gear();
     await page.evaluate(() => globalThis.SU.cameraMenu({mode: "3d"}));
-    await shot(page, "play-13-camera-3d");
+    await shot(page, "play-13-camera-realm");
     await click(page, '#cm-board [data-action="board-camera"]');
   });
   await step("account menu", async () => {
@@ -143,7 +143,7 @@ async function board(width, height, mode) {
     await click(page, '#cm-board [data-action="board-camera"]');
     await page.evaluate(() => globalThis.SU.gear());
     await page.evaluate(() => globalThis.SU.cameraMenu({mode: "focus"}));
-    await shot(page, "play-14-camera-focus");
+    await shot(page, "play-14-camera-playmat");
   });
   await context.close();
 }

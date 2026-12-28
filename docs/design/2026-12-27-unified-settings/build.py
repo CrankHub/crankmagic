@@ -47,13 +47,13 @@ SETTINGS = [
   ]),
   ("On the battlefield", [
    ("Callouts over the battlefield", "Slider, 0 is off. In Play a Try button plays one.", ACC, BOTH, "Slider: Settings page › Play. Try button: Play settings › General, which only names the value."),
-   ("Play mat", "Select", DEV, BOTH, "Settings page › Play and Play settings › General"),
+   ("Playmat", "Select: Felt, Forge, Cavern, Sea, Night and the art mats", DEV, BOTH, "Settings page › Play and Play settings › General, as Play mat"),
    ("Side drawer modules ›", "Drill-in: each module Left, Right or Hidden", ACC, BOTH, "Settings page › Play, Play settings › General and the drawer's ⚙: three doors to a separate window"),
    ("Confirmations ›", "Drill-in: which steps ask before they act", ACC, BOTH, "Settings page › Appearance › Confirmations… (a separate window)"),
   ]),
  ]),
- ("Video", "video", "What the 3D battlefield draws", [
-  ("3D battlefield", [
+ ("Video", "video", "What the Realm view draws", [
+  ("Realm view", [
    ("Graphics resolution", "Slider", DEV, BOTH, "Settings page › Play and Play settings › Video"),
    ("Battlefield", "Select: the land you play on. Meadow, Goblin Badlands or Island Beach.", DEV, BOTH, "Table ▾ › Background, in Play only"),
    ("Landscape motion", "Switch", DEV, BOTH, "Settings page › Play and Play settings › Video"),
@@ -174,11 +174,11 @@ BATTLEFIELD_MENU = [
 
 CAMERA_MENU = [
  ("View", [
-  ("3D · Focus", "Two-way switch. 3D is first and is the default.", DEV, PLAY, "Camera ▾, as Focus · 3D"),
+  ("Realm · Playmat", "Two-way switch. Realm is the 3D landscape: first, and the default. Playmat is the flat view of your mats.", DEV, PLAY, "Camera ▾, as Focus · 3D"),
   ("View seats ◀ ▶", "Buttons", NA, PLAY, "Camera ▾"),
  ]),
  ("Camera", [
-  ("Tilt", "Slider. 3D view only.", DEV, PLAY, "Camera ▾"),
+  ("Tilt", "Slider. Realm view only.", DEV, PLAY, "Camera ▾"),
   ("Zoom", "Slider", DEV, PLAY, "Camera ▾"),
  ]),
  ("Sizes", [
@@ -187,9 +187,9 @@ CAMERA_MENU = [
   ("HUD text", "Slider", DEV, PLAY, "Camera ▾ and Settings page › Play"),
  ]),
  ("Layout", [
-  ("My side", "Slider. 3D view only.", DEV, PLAY, "Camera ▾ (Length of your side)"),
-  ("Playable area", "Slider. 3D view only.", DEV, PLAY, "Camera ▾"),
-  ("Mat width · Mat height", "Two sliders. Focus view only.", DEV, PLAY, "Camera ▾"),
+  ("My side", "Slider. Realm view only.", DEV, PLAY, "Camera ▾ (Length of your side)"),
+  ("Playable area", "Slider. Realm view only.", DEV, PLAY, "Camera ▾"),
+  ("Mat width · Mat height", "Two sliders. Playmat view only.", DEV, PLAY, "Camera ▾"),
   ("Spacing", "Slider", DEV, PLAY, "Camera ▾"),
  ]),
  ("Footer", [
@@ -214,7 +214,7 @@ TODAY = [
 ]
 
 DUPES = [
- ("Play mat", "2", "Settings page › Play · Play settings › General", "Settings › Gameplay"),
+ ("Playmat (today: Play mat)", "2", "Settings page › Play · Play settings › General", "Settings › Gameplay"),
  ("Graphics resolution", "2", "Settings page › Play · Play settings › Video", "Settings › Video"),
  ("Landscape motion", "2", "Settings page › Play · Play settings › Video", "Settings › Video"),
  ("HUD text", "2", "Settings page › Play · Camera ▾", "Camera ▾ › Sizes"),
@@ -238,7 +238,7 @@ DIFFS = [
  ("Settings window", "9 tabs for you, 8 for everyone else. Opened by ⚙ Settings in the rail.", "The same 9 tabs, the same order, the same rows. Opened by ⚙ in the header."),
  ("Callouts row", "Slider", "Slider and a Try button, because there is a battlefield to play it over"),
  ("About › Help", "Help & glossary, Send feedback", "The same, and Keys and help for the battlefield"),
- ("Play mat help line", "“Goes on your seat in your next game.”", "“Saved for this game and your next ones.”"),
+ ("Playmat help line", "“Goes on your seat in your next game.”", "“Saved for this game and your next ones.”"),
  ("Account menu", "Settings, Admin, Help, Feedback, Sign out", "The same, and four links back to the app's pages"),
  ("Battlefield ▾", "Does not exist: there is no game", "Game actions only"),
  ("Camera ▾", "Does not exist: there is nothing to look at", "Everything you adjust while looking at the battlefield"),
@@ -259,14 +259,14 @@ DECISIONS = [
   "Account · Appearance · Gameplay · Video · Audio · AI Coach · Library & data · About · Admin. Your Oct 26 names Video, Audio and Gameplay stay. “General” goes, because everything in it has a named home now.",
   "Keep “General” as the first tab in Play. Costs: a second catch-all to maintain."),
  ("D5", "In Play: Background moves to Settings › Video, the Pages flyout moves to the avatar menu, End game and Concede live only in Battlefield ▾",
-  "The menu that was Table ▾ becomes actions only, one level deep, no side flyout. You moved Background into Table ▾ earlier (ROB-220); this moves it once more, next to the other 3D settings, and names it Battlefield.",
+  "The menu that was Table ▾ becomes actions only, one level deep, no side flyout. You moved Background into Table ▾ earlier (ROB-220); this moves it once more, next to the other Realm view settings, and names it Battlefield.",
   "Leave the land's picker in the menu as the one setting there."),
  ("D6", "Card sizes and HUD text live only in Camera ▾",
   "They are the things you set by eye with the battlefield in view, so they sit with Tilt and Zoom and leave the Settings window. Merging the three card-size sliders into fewer is left to ROB-20.",
   "Mirror them in Settings › Video as well. Costs: the duplicate this work is removing."),
- ("D7", "“Table” becomes “Battlefield”; 3D is the default view; only the landscapes are offered",
-  "Your words, Dec 27: “Table is no longer the right word. Something like battlefield or wargrounds.” The play surface is the battlefield, the word the rules already use for the zone every player shares; the session is the game (Leave game, Game rules). The word is one constant in the code. 3D is listed first and is what a device opens in; a device that kept Focus moves to 3D once. The filmed rooms, their videos and the table designs stay gone: the picker offers Meadow, Goblin Badlands and Island Beach, and a test fails if anything else is ever offered.",
-  "“Wargrounds” instead of “Battlefield”: one word to change. Play mats are a separate thing and are kept unless you say otherwise."),
+ ("D7", "New names: Battlefield for Table, Realm for 3D, Playmat for Focus. Realm is the default; only the landscapes are offered",
+  "Your words, Dec 27: “Table is no longer the right word. Something like battlefield or wargrounds.” The play surface is the battlefield, the word the rules already use for the zone every player shares; the session is the game (Leave game, Game rules). The word is one constant in the code. The 3D view is named Realm: short, and it says you step into a living place. The flat view is named Playmat, your word, because that is where the playmats show. Realm is listed first and is what a device opens in; a device that kept the old Focus view moves to Realm once, which you confirmed. The filmed rooms, their videos and the table designs stay gone: the picker offers Meadow, Goblin Badlands and Island Beach, and a test fails if anything else is ever offered.",
+  "Each name is one constant, so any of them is one word to change: Wargrounds for Battlefield; Vista, Warfront or Overworld for Realm. Playmats are kept, as you confirmed."),
 ]
 
 PHASES = [
@@ -281,7 +281,7 @@ PHASES = [
   "One definition of each row, used by the app and by Play. The board's ⚙ opens the same window with its live preview and restore. The four-tab Play settings window is removed. Restore Play defaults covers every key.",
   "board-settings-window, settings-play-defaults, board-table-menu-settings, a11y-board"),
  ("4", "Battlefield ▾ and Camera ▾", "Play",
-  "Table ▾ becomes Battlefield ▾, regrouped into View, This game, Leave; the flyout removed; pages move to the avatar menu; Background moves to Video as Battlefield. Camera ▾ regrouped into View, Camera, Sizes, Layout, with every slider kept and 3D first. ROB-725: every “table” a player reads becomes “battlefield” or “game”; 3D is the default; a test keeps rooms, videos and table designs from coming back.",
+  "Table ▾ becomes Battlefield ▾, regrouped into View, This game, Leave; the flyout removed; pages move to the avatar menu; Background moves to Video as Battlefield. Camera ▾ regrouped into View, Camera, Sizes, Layout, with every slider kept and Realm first. ROB-725: every “table” a player reads becomes “battlefield” or “game”; 3D becomes Realm and Focus becomes Playmat; Realm is the default; a test keeps rooms, videos and table designs from coming back.",
   "board-table-menu-settings, board-3d-camera, table-camera-layout, board-flat-views, a11y-board"),
  ("5", "Finish", "Both",
   "Help and tour copy that names the old menus, visual acceptance at 390, 1136 and 1400 px in both views, and the old code paths deleted.",
@@ -320,7 +320,7 @@ APP_TABS = [
  (A+"app-11-settings-account.webp", "Account", "Sign-in, profile, invitations, and the one destructive action that belongs to the account."),
  (A+"app-12-settings-appearance.webp", "Appearance", "Three skins and a Dark · Light · System mode. Term definitions moved here from the Menu."),
  (A+"app-13-settings-gameplay.webp", "Gameplay", "The rows that were split between the Settings page and Play, together. “This device” marks what does not follow you to another device."),
- (A+"app-16-settings-video.webp", "Video", "The land you play on, now called Battlefield, joins the other 3D settings. The note at the bottom says where sizes and zoom are: Camera."),
+ (A+"app-16-settings-video.webp", "Video", "The land you play on, now called Battlefield, joins the other Realm view settings. The note at the bottom says where sizes and zoom are: Camera."),
  (A+"app-17-settings-audio.webp", "Audio", "Sound can be set before a game for the first time."),
  (A+"app-18-settings-ai-coach-unsaved.webp", "AI Coach, with unsaved changes", "The save rule: the footer turns into “2 changes not saved · Cancel · Save” and the changed tab gets a dot."),
  (A+"app-19-settings-library-data.webp", "Library & data", "Budget, backup, export, history, maintenance, and the danger zone last."),
@@ -343,8 +343,8 @@ PLAY_TABLE = [
  (A+"play-12-battlefield-menu-end-game-asks-in-place.webp", "Battlefield ▾, End game asks in place", "The confirmation opens inside the menu, where the click was."),
 ]
 PLAY_CAMERA = [
- (A+"play-13-camera-3d.webp", "Camera ▾, 3D view", "Still a dropdown, still live, every slider kept. 3D is first and is the default. Grouped: View, Camera, Sizes, Layout. Icon, name, slider, value on one line. The footer says the two things that are true of all of them."),
- (A+"play-14-camera-focus.webp", "Camera ▾, Focus view", "The same groups. Tilt, My side and Playable area give way to Mat width and Mat height; nothing else moves."),
+ (A+"play-13-camera-realm.webp", "Camera ▾, Realm view", "Still a dropdown, still live, every slider kept. Realm, the 3D view, is first and is the default. Grouped: View, Camera, Sizes, Layout. Icon, name, slider, value on one line. The footer says the two things that are true of all of them."),
+ (A+"play-14-camera-playmat.webp", "Camera ▾, Playmat view", "The same groups. Tilt, My side and Playable area give way to Mat width and Mat height; nothing else moves."),
 ]
 PLAY_SETTINGS = [
  (A+"play-15-settings-gameplay.webp", "Settings in a game: Gameplay", "The same window and tabs as the app. The one difference on this tab: a Try button beside Callouts."),
@@ -562,7 +562,7 @@ page = f"""<!DOCTYPE html>
 <header class="hero" id="top"><div class="wrap">
 <div class="eyebrow">CrankMagic · approved design · Dec 27, 2026</div>
 <h1>One Settings window, the same in the app and in a game</h1>
-<p class="lede">Today a setting can live in any of ten menus, pages and windows, and a dozen live in two or three at once. This proposal gives every setting one home, puts Admin inside Settings as a tab only you see, and leaves Play with three places that each do one job. The play surface is now called the battlefield, and it opens in 3D.</p>
+<p class="lede">Today a setting can live in any of ten menus, pages and windows, and a dozen live in two or three at once. This proposal gives every setting one home, puts Admin inside Settings as a tab only you see, and leaves Play with three places that each do one job. The play surface is now called the battlefield; its two views are Realm (3D, the default) and Playmat.</p>
 <div class="status"><i></i>Approved Dec 27, 2026. Being built as ROB-724 and ROB-725.</div>
 <div class="stats">
 <div class="stat"><b>10 → 4</b><span>places to look: Settings, Camera, Battlefield, and your account menu</span></div>
@@ -680,7 +680,7 @@ page = f"""<!DOCTYPE html>
 <li>Every row in the hierarchy above exists exactly once in the product, checked by a test that walks the tab registry.</li>
 <li>The app and Play render the same rows from the same definitions; a test compares them.</li>
 <li>Admin: no tab, no markup and no request for anyone who is not the owner, and the server still refuses every Admin route for them.</li>
-<li>Visual acceptance at 390, 1136 and 1400 px, in the 3D and Focus views, with before and after screens in the pull request.</li>
+<li>Visual acceptance at 390, 1136 and 1400 px, in the Realm and Playmat views, with before and after screens in the pull request.</li>
 <li>Keyboard: every tab, row, drill-in and Back is reachable; focus returns to the row that opened a drill-in.</li>
 </ul>
 <h3>References</h3>

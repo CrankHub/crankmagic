@@ -8,6 +8,7 @@
  *   Account · Appearance · Gameplay · Video · Audio · AI Coach · Library & data · About · Admin (the owner's only)
  * Beside it in Play: Battlefield (actions, never settings) and Camera (what you adjust while looking at the battlefield).
  * The play surface is "the battlefield" and the session is "the game" (Rob, 2026-12-27: "Table is no longer the right word"; ROB-725).
+ * The two views are named Realm (the 3D landscape, first and the default) and Playmat (the flat mats; "Focus" until now).
  */
 (() => {
   const C = () => globalThis.__C;
@@ -53,17 +54,17 @@
         row("Skip my priority if no response is possible", "Pass for me when I have nothing I could do", sw(true, "Skip my priority if no response is possible"), {dev: DEV}),
       ]) + group("On the battlefield", [
         row("Callouts over the battlefield", "An attack, a hit, a counter, your turn, in a word over the board. Off at the left.", slider("Callouts over the battlefield", 60, 0, 100) + (play ? btn("Try") : ""), {wide: true}),
-        row("Play mat", play ? "Everyone in the game sees it. Saved for this game and your next ones." : "Everyone in the game sees it. Goes on your seat in your next game.", select("Play mat", ["Felt", "Forge", "Cavern", "Sea", "Night"]), {dev: DEV}),
+        row("Playmat", play ? "Everyone in the game sees it. Saved for this game and your next ones." : "Everyone in the game sees it. Goes on your seat in your next game.", select("Playmat", ["Felt", "Forge", "Cavern", "Sea", "Night"]), {dev: DEV}),
         nav("Side drawer modules", "Which modules sit in the left and right drawers", "6 shown"),
         nav("Confirmations", "Steps that ask before they act", "All on"),
       ])},
     {id: "video", icon: "🖥", label: "Video", html: () =>
-      group("3D battlefield", [
-        row("Graphics resolution", "Share of the screen's pixels the 3D battlefield draws. Higher is sharper and works the graphics card harder.", slider("Graphics resolution", 100, 50, 200), {wide: true, dev: DEV}),
+      group("Realm view", [
+        row("Graphics resolution", "Share of the screen's pixels the Realm view draws. Higher is sharper and works the graphics card harder.", slider("Graphics resolution", 100, 50, 200), {wide: true, dev: DEV}),
         row("Battlefield", "The land you play on", select("Battlefield", ["Meadow", "Goblin Badlands", "Island Beach"]), {dev: DEV}),
         row("Landscape motion", "Water, wind and cloud shadows. Off, the land stands still.", sw(true, "Landscape motion"), {dev: DEV}),
       ]) + group("Combat", [
-        row("Holograms in combat", "Attackers and blockers stand up from their cards in the 3D view", sw(true, "Holograms in combat")),
+        row("Holograms in combat", "Attackers and blockers stand up from their cards in the Realm view", sw(true, "Holograms in combat")),
         row("Effects", "The glow under holograms and the smoke where they clash. Off at the left.", slider("Effects", 60, 0, 100), {wide: true}),
       ]) + `<p class="su-note">Card sizes, HUD text, tilt and zoom are set while you look at the battlefield: ${play ? "Camera, in the header." : "Camera, in a game's header."}</p>`},
     {id: "audio", icon: "🔊", label: "Audio", html: () =>
@@ -222,7 +223,7 @@
     if (!box) return false;
     box.classList.add("su-camera");
     const cam = (g, label, v, min, max, text) => `<label class="su-cam"><span class="g" aria-hidden="true">${g}</span><span>${e(label)}</span><input type="range" min="${min}" max="${max}" value="${v}" aria-label="${e(label)}"><output>${e(text ?? v + "%")}</output></label>`;
-    box.innerHTML = `<p class="su-h">View</p><div class="su-views" role="group" aria-label="View"><button type="button" aria-pressed="${mode === "3d"}">⛶ 3D</button><button type="button" aria-pressed="${mode === "focus"}">◧ Focus</button></div>`
+    box.innerHTML = `<p class="su-h">View</p><div class="su-views" role="group" aria-label="View"><button type="button" aria-pressed="${mode === "3d"}">⛶ Realm</button><button type="button" aria-pressed="${mode === "focus"}">◧ Playmat</button></div>`
       + `<div class="su-seats"><span>View seats</span><button type="button" aria-label="Previous seat">◀</button><button type="button" aria-label="Next seat">▶</button></div>`
       + `<p class="su-h">Camera</p>${mode === "3d" ? cam("◢", "Tilt", 52, 0, 70, "52°") : ""}${cam("⌕", "Zoom", 100, 60, 240)}`
       + `<p class="su-h">Sizes</p>${cam("▭", "Board cards", 100, 70, 240)}${cam("✋", "Hand cards", 100, 60, 160)}${cam("A", "HUD text", 100, 100, 200)}`

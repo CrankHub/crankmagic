@@ -10,7 +10,9 @@ screens, the hierarchy and decisions D1 to D6 as recommended.
 
 After approving, the same day (ROB-725): "Table is no longer the right word. Something like battlefield or wargrounds
 or similar. and we want to default to the 3D view now." and "Ensure all of the prior Tables and background videos
-are no longer available." That is D7 below; the page and the mockups say Battlefield.
+are no longer available." Then: "keep the play mats. They are still seen in the Focus view (change the name of Focus
+to 'Playmat' in CrankMagic Play)" and "Can we rename 3D also? Come up with a better, short name that is
+fun/enticing." That is D7 below; the page and the mockups say Battlefield, Realm and Playmat.
 
 ## What is here
 
@@ -29,7 +31,7 @@ Renders of today's pages are not committed (`docs/design/README.md`); `tools/ren
 1. **Settings ⚙**: everything you set and leave. One window with nine tabs (Account, Appearance, Gameplay, Video,
    Audio, AI Coach, Library & data, About, and Admin for the owner), the same component in the app and in a game.
 2. **Camera ▾** (Play): what you adjust by eye with the battlefield in view. A live dropdown, grouped; every slider
-   kept; 3D first.
+   kept; Realm (the 3D view) first, then Playmat (the view called Focus until now).
 3. **Battlefield ▾** (Play; today's Table ▾): actions for this game. Never a setting, one level deep, no side flyout.
 4. **Account menu**: who you are, then shortcuts (Settings, Admin, Help, Feedback, Sign out).
 
@@ -46,7 +48,7 @@ The footer says Close until something changes, then "N changes not saved · Canc
 | D4 | Tab names and order as above; "General" retires. |
 | D5 | In Play: Background moves to Settings › Video (named Battlefield), the Pages flyout moves to the avatar menu, End game and Concede live only in Battlefield ▾. |
 | D6 | Card sizes and HUD text live only in Camera ▾. Merging the card-size sliders stays with ROB-20. |
-| D7 | The play surface is "the battlefield" and the session is "the game", in every string a player reads (one constant holds the word; code identifiers, routes, storage keys and dated documents keep "table"). 3D is listed first and is the default view. Only the landscapes are offered (Meadow, Goblin Badlands, Island Beach): rooms, their videos and table designs stay gone, and a test keeps them out. Play mats are kept. |
+| D7 | The play surface is "the battlefield" and the session is "the game", in every string a player reads (one constant holds the word; code identifiers, routes, storage keys and dated documents keep "table"). The 3D view is named "Realm" and the Focus view "Playmat" (the stored values `full` and `focus` do not change); Realm is listed first and is the default view, and a device that kept Focus moves to Realm once. The setting "Play mat" is written "Playmat" for one spelling. Only the landscapes are offered (Meadow, Goblin Badlands, Island Beach): rooms, their videos and table designs stay gone, and a test keeps them out. Play mats are kept. |
 
 ## The plan
 
@@ -55,7 +57,7 @@ The footer says Close until something changes, then "N changes not saved · Canc
 | 1 | The Settings window (tab registry, drill-in pane, footer, phone sheet), the app's tabs, ⚙ in the rail, the slimmer account menu, `#settings` opens the window | Workshop |
 | 2 | The Admin tab; the Admin window and the Admin page retire; `#admin` opens Settings › Admin. Server rules unchanged. Coordinate with ROB-338. | Workshop, Shared contract |
 | 3 | Gameplay, Video and Audio from one definition used by the app and Play; the board's ⚙ opens the same window; the four-tab Play settings window is removed | Play |
-| 4 | Table ▾ becomes Battlefield ▾, and it and Camera ▾ are regrouped; the flyout removed; pages into the avatar menu; Background into Video as Battlefield; ROB-725's word sweep, 3D default and the test that keeps rooms and videos out | Play |
+| 4 | Table ▾ becomes Battlefield ▾, and it and Camera ▾ are regrouped; the flyout removed; pages into the avatar menu; Background into Video as Battlefield; ROB-725's word sweep (Battlefield, Realm, Playmat), the Realm default and the test that keeps rooms and videos out | Play |
 | 5 | Help and tour copy, visual acceptance at 390, 1136 and 1400 px in both views, old code paths deleted | Both |
 
 Each phase is one pull request that stays in its lane and rewrites the suites that assert the old structure in
