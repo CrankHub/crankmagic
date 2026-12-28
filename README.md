@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 817 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 818 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1353,6 +1353,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `board-r4-folded-slot` — `tests/board-r4-folded-slot.mjs` (actual target binding and way-back hit targets after drawer/module fold, 100/200% desktop/phone)
 - `board-seat-lifecycle` — `tests/board-seat-lifecycle.mjs` (authoritative lifecycle labels in the shared seat header, including a returned seat)
 - `board-settings-window` — `tests/board-settings-window.mjs` (Camera ▾ closed by a press outside it; ⚙ in a game's header opens the one Settings window, sized to the browser at 1440, 1024 and a phone: what is tried is seen at once, Save keeps it, Cancel, ✕ and Escape put it back; Try, Restore Play defaults and the drawer modules)
+- `board-phone-header` — `tests/board-phone-header.mjs` (the phone board at 390, 375 and 360 wide: every button of the header takes a tap all over, with narrow and with wide symbols; and with the opening hand waiting, every row of Table ▾ and Camera ▾ can be tapped, and Keep answers once the menu is shut)
 - `board-table-menu-settings` — `tests/board-table-menu-settings.mjs` (ROB-724, ROB-220: no setting in the Table or Camera menus but Camera's own; ⚙ reaches Background, seen at once and kept by Save, and the drawer modules)
 - `board-card-no-native-tooltip` — `tests/board-card-no-native-tooltip.mjs` (ROB-202, Luke's playtest of 2026-10-28: no card on the mat carries a native title tooltip (drawn at the pointer, over the card's text); how to reorder and the land stack's counts are an aria-description, and the hover still pops the card up)
 - `board-modal-face` — `tests/board-modal-face.mjs` (ROB-207, Luke's playtest of 2026-10-28: a double-faced land played as its back face is drawn from the back in Focus and 3D; played as its front, or not double-faced, nothing changes)
