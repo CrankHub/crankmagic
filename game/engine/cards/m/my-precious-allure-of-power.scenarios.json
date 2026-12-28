@@ -30,7 +30,7 @@
       "power": 3,
       "toughness": 3
     },
-    "Zap": {
+    "Test Zap": {
       "types": [
         "Instant"
       ],
@@ -681,7 +681,7 @@
           "seat": 1,
           "zone": "hand",
           "cards": [
-            "Zap"
+            "Test Zap"
           ]
         }
       ],
@@ -737,7 +737,7 @@
         {
           "offers": {
             "kind": "cast",
-            "card": "Zap",
+            "card": "Test Zap",
             "seat": 1
           },
           "count": 2,
