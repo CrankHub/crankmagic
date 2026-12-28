@@ -229,7 +229,7 @@ for (const v of VIEWS) {
 {
   const tilt = async (keep) => {
     const b = await board({view: "full", width: 1440, height: 900, keep});
-    await b.page.getByRole("button", {name: "Camera", exact: false}).click();
+    await b.page.getByRole("button", {name: "Camera ▾"}).click();
     return {...b, slider: b.page.getByRole("slider", {name: "Table tilt", exact: true})};
   };
   let b = await tilt({});
@@ -247,7 +247,7 @@ for (const v of VIEWS) {
   eq(await b.page.evaluate(() => [localStorage.getItem("cm-board-tilt-v5"), localStorage.getItem("cm-board-tilt-v4")]), [null, null], "Reset keeps no angle, under either key");
   await b.page.reload();
   await b.page.locator("#cm-board .cm-mat [data-card-section] .cm-bcard").first().waitFor({timeout: 60000});
-  await b.page.getByRole("button", {name: "Camera", exact: false}).click();
+  await b.page.getByRole("button", {name: "Camera ▾"}).click();
   eq(await b.page.getByRole("slider", {name: "Table tilt", exact: true}).inputValue(), "52", "and 3D opens at 52 the next time");
   eq(b.errors, [], "no script error on the way");
   await b.context.close();

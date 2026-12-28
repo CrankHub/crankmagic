@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 SUITES = ['tests/board-land-identity.mjs', 'tests/board-r4-layout.mjs']
 BREAKS = [
- ('camera remains narrow', 'crankmagic-stage.css', 'width:320px;max-width:calc(100vw - 16px)', 'width:220px;max-width:calc(100vw - 16px)'),
+ ('camera remains narrow', 'crankmagic-stage.css', '.cm-stage-camera .cm-drop{width:320px}', '.cm-stage-camera .cm-drop{width:220px}'),
  ('spacing preview never reaches cards', 'crankmagic-board.js', "function applySpacing(host) {if(host)host.style.setProperty('--card-space',String(spacing()/100));}", 'function applySpacing(host) {}'),
  ('tap splits the land stack', 'crankmagic-board.js', "['cardId','tapped','printing'", "['cardId','printing'"),
  ('public permanent differences ignored', 'crankmagic-board.js', "return JSON.stringify(ordered(Object.fromEntries(Object.entries(c).filter(([k])=>!omitted.has(k)))));", 'return c.name;'),

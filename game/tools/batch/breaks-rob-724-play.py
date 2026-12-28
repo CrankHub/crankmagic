@@ -11,7 +11,7 @@ BREAKS = [
     ('the press that brings Settings back lands on what is under it', W,
      'swallow=!!peek;', 'swallow=false;'),
     ('the decision lies over an open Table menu', 'crankmagic-stage.css',
-     '.cm-stage-top:has(#cm-table-menu,.cm-stage-camera>div){z-index:61}', '.cm-stage-top:has(#cm-table-menu,.cm-stage-camera>div){z-index:30}'),
+     '.cm-stage-top:has(.cm-drop){z-index:61}', '.cm-stage-top:has(.cm-drop){z-index:30}'),
     ('Cancel leaves the mat that was tried', P,
      'preview(v){T()?.showMat(v===this.get()?null:v);}', 'preview(v){if(v!==this.get())T()?.showMat(v);}'),
     ('a land is kept as soon as it is tried', B,

@@ -12,6 +12,9 @@
      3. ⚙ is in the header, and Settings holds Side drawer modules.
      4. A Background chosen in Settings is applied at once, and kept by Save.
      5. Neither menu is covered by the decision waiting on you, which lay over nearly all of Table ▾.
+     6. Both are groups under small headings, one level deep: View, This table, Leave; and View, Camera, Sizes, Layout with
+        every slider. End game for everyone asks in place, with the keyboard on the safe answer.
+     7. The app's four pages are in the account menu at the table, and not in it anywhere else.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-table-menu-settings.mjs
@@ -31,8 +34,8 @@ const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
-async function board(mode) {
-  const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
+async function board(mode, viewport = {width: 1440, height: 900}) {
+  const context = await browser.newContext({viewport, reducedMotion: "reduce", serviceWorkers: "block"});
   await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
   const page = await context.newPage();
   if (stub) await stub(page);
@@ -58,6 +61,18 @@ try {
     ok(await page.locator("#cm-table-menu [data-action=board-settings], #cm-table-menu :is(input, select)").count() === 0, `${mode}: Table ▾ holds no setting`);
     ok(await page.locator("#cm-table-menu [data-action=board-vitals]").count() === 1 && await page.locator("#cm-table-menu [data-action=board-coach]").count() === 1, `${mode}: and opens Table vitals and Recommended actions`);
 
+    /* 6. The groups, read from the screen. */
+    const parts = (menu, row) => page.evaluate(([m, q]) => [...document.querySelectorAll(`${m} .cm-menu-part`)].map((p) => [p.getAttribute("aria-label"), p.querySelector("p").textContent, [...p.querySelectorAll(q)].map((x) => x.textContent.trim())]), [menu, row]);
+    const same = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
+    same(await parts("#cm-table-menu", ".cm-menu-row>span:last-child"), [["View", "View", ["Maximize my board", "History"]], ["This table", "This table", ["Table rules", "Table vitals", "Recommended actions", "Keys and help"]],
+      ["Leave", "Leave", ["Concede", "Leave table", "End game for everyone"]]], `${mode}: Table ▾ is View, This table and Leave`);
+    ok(await page.locator("#cm-table-menu [aria-haspopup], #cm-table-menu [aria-expanded], #cm-table-menu [data-action=board-menu]").count() === 0, `${mode}: and nothing in it opens a further menu`);
+    await page.locator("#cm-table-menu [data-action=board-end]").click();
+    ok(await page.evaluate(() => document.activeElement?.dataset.action === "board-end-cancel" && !!document.activeElement.closest("#cm-table-menu .cm-menu-ask")), `${mode}: End game for everyone asks in place, the keyboard on Keep playing`);
+    ok(/The record is kept/.test(await page.locator("#cm-table-menu .cm-menu-ask").innerText()), `${mode}: saying the record is kept`);
+    await page.keyboard.press("Enter");
+    ok(await page.evaluate(() => document.activeElement?.dataset.action === "board-end" && !document.querySelector(".cm-menu-ask")), `${mode}: and Keep playing puts the row back, the keyboard on it`);
+
     /* 5. An open menu is over the decision waiting on you: End game and Leave are in it. */
     const under = (menu) => page.evaluate((m) => {
       const box = document.querySelector(m), edge = box.getBoundingClientRect();
@@ -70,6 +85,15 @@ try {
     await page.locator("[data-action=board-camera]").click();
     ok(await page.locator(".cm-stage-camera :is([data-action=board-settings], select)").count() === 0, `${mode}: Camera ▾ holds neither Settings nor Background`);
     ok(await page.locator(".cm-stage-camera [data-stage-camera=zoom]").count() === 1, `${mode}: Camera keeps its own controls`);
+    same(await parts(".cm-stage-camera", ".cm-camera-row>span:nth-child(2), .cm-camera-seats>span"), [["View", "View", ["View seats"]], ["Camera", "Camera", threeD ? ["Tilt", "Zoom"] : ["Zoom"]], ["Sizes", "Sizes", ["Board cards", "Hand cards", "HUD text"]],
+      ["Layout", "Layout", threeD ? ["My side", "Playable area", "Spacing"] : ["Mat width", "Mat height", "Spacing"]]], `${mode}: Camera ▾ is View, Camera, Sizes and Layout, with every slider`);
+    ok(await page.locator(".cm-stage-camera [data-action=board-view]").count() === 2, `${mode}: its View switches Focus and 3D`);
+    const foot = (await page.locator(".cm-camera-foot").innerText()).replace(/\s+/g, " ");
+    ok(foot === "Live · this device Reset camera", `${mode}: and its foot says what is true of all of them (${foot})`);
+    const zoomed = page.locator(".cm-stage-camera [data-stage-camera=zoom]");
+    await zoomed.fill("120"); await page.locator("[data-action=board-camera-reset]").click();
+    ok(await zoomed.inputValue() === "100", `${mode}: Reset camera puts a slider back`);
+    ok(await page.evaluate(() => [...document.querySelectorAll(".cm-camera-row")].every((r) => {const [g, n, i, o] = [...r.children].map((c) => c.getBoundingClientRect()); return g.right <= n.left && n.right <= i.left && i.right <= o.left && o.right <= r.getBoundingClientRect().right + 1;})), `${mode}: each row reads glyph, name, slider, value, none over another`);
     const overCamera = await under(".cm-stage-camera>div");
     ok(overCamera.decision && overCamera.n > 5 && overCamera.covered.length === 0, `${mode}: and all of Camera ▾ (${JSON.stringify(overCamera)})`);
 
@@ -78,6 +102,14 @@ try {
     await page.locator(".cm-table-vitals").waitFor({timeout: 5000});
     ok(await page.locator("#cm-table-menu").count() === 0, `${mode}: Table vitals opens, and the menu is shut behind it`);
     await page.keyboard.press("Escape");
+
+    /* 7. */
+    await page.locator("#cm-board [data-action=board-profile]").click();
+    await page.locator("#cm-user-menu:popover-open .cm-menu-pages").waitFor({timeout: 5000});
+    same(await page.locator("#cm-user-menu .cm-menu-pages a").evaluateAll((els) => els.map((a) => [a.textContent, a.getAttribute("href")])), [["Decks", "#decks"], ["Library", "#cards"], ["Explore", "#discover"], ["Play lobby", "#game"]], `${mode}: the account menu has the app's four pages`);
+    ok(await page.evaluate(() => {const m = document.getElementById("cm-user-menu"), r = m.getBoundingClientRect(); return m.scrollHeight <= m.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;}), `${mode}: and fits the window with them`);
+    await page.keyboard.press("Escape");
+    ok(await page.locator(".cm-menu-pages").count() === 0, `${mode}: they go as it shuts`);
 
     const land = () => page.evaluate(() => document.querySelector("#cm-board .cm-stage-region")?.dataset.land || null);
     await boardSettings(page, "video");
@@ -96,7 +128,31 @@ try {
     ok(await page.evaluate(() => localStorage.getItem("cm-stage-background")) === "island-land", `${mode}: Save keeps it`);
     await boardSettings(page);
     ok(await page.locator("#cm-set-modules").count() === 1, `${mode}: Settings holds Side drawer modules`);
+    if (await page.locator("#cm-dialog[open]").count()) await closeSettings(page);
+    await page.locator("#cm-board [data-action=board-profile]").click();
+    await page.locator("#cm-user-menu .cm-menu-pages a", {hasText: "Library"}).click();
+    await page.waitForFunction(() => location.hash === "#cards" && !document.querySelector("#cm-user-menu:popover-open"), null, {timeout: 10000});
+    await page.locator("#cm-user-functions").click();
+    await page.locator("#cm-user-menu:popover-open").waitFor({timeout: 5000});
+    ok(await page.locator("#cm-user-menu .cm-menu-pages").count() === 0, `${mode}: a page opens from there, and off the table the menu has no pages`);
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
+    await context.close();
+  }
+  /* Maximized, the same row is the way back. */
+  {
+    const {page, context, errors} = await board("focus"), row = page.locator("#cm-table-menu [data-action=board-max]"), open = () => page.locator("#cm-board [data-action=board-table-menu]").click();
+    await open(); await row.click(); await page.locator("#cm-board[data-max]").waitFor();
+    await open(); const said = (await row.innerText()).trim();
+    await row.click(); await page.locator("#cm-board:not([data-max])").waitFor();
+    ok(/Restore my board$/.test(said) && !errors.length, `focus, maximized: the row says Restore my board, and puts it back (${said.replace(/\s+/g, " ")})`);
+    await context.close();
+  }
+  /* 7. A phone has one board on the screen already, so its Table menu offers no Maximize. */
+  {
+    const {page, context, errors} = await board("focus", {width: 390, height: 844});
+    await page.locator("#cm-board [data-action=board-table-menu]").first().click();
+    const rows = await page.locator("#cm-table-menu .cm-menu-row>span:last-child").allInnerTexts();
+    ok(rows[0] === "History" && !rows.some((r) => /my board/.test(r)) && !errors.length, `390: the Table menu starts at History, with no Maximize (${rows.join(", ")})`);
     await context.close();
   }
   console.log(`board-table-menu-settings: ${checks} checks passed -- no setting in the Table or Camera menus but Camera's own; ⚙ reaches Background and the drawer modules, seen at once and kept by Save.`);
