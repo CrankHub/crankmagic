@@ -2677,7 +2677,8 @@ globalThis.CrankBoard = Object.seal({
   const verbFor = (o) => `${VERB[o.act] || ""} ${o.label}`.trim();
   /* The room's `detail` says which way an offer is -- what it is aimed at, what pays its cost, which mana -- where one
      card can be used more than one way (game/room/room.mjs offerDetails). */
-  const sayFor = (o) => (o.detail ? `${verbFor(o)} ${o.detail}` : verbFor(o));
+  /* A take-back's words are what it gives back, set apart from the name (ROB-736, B15: "Undo Mountain the play and its mana back"). */
+  const sayFor = (o) => (o.detail ? `${verbFor(o)}${["undo-play", "undo-land", "undo-mana"].includes(o.act) ? " ·" : ""} ${o.detail}` : verbFor(o));
   /* A sentence's one end mark: words that already end with one ("pay 2 life?", a label ending "shuffle.") get no second (ROB-736, B15). */
   const sentence = (text) => (/[.?!\u2026]$/.test(String(text)) ? String(text) : `${text}.`);
   /* As HTML, an offer that helps an opponent or is aimed against your own marked where it says so (Rob, 2026-10-12: "some

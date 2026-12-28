@@ -102,6 +102,13 @@ try {
   sock.send(JSON.stringify({type: "view", view: q})); await page.waitForTimeout(500);
   const said = (await page.locator("[aria-live], [role=status]").allInnerTexts()).join(" ");
   eq([said.includes("pay 2 life?"), /[?.]\./.test(said)], [true, false], "one end mark each: " + said.slice(0, 200));
+  /* B15: a take-back says what it is and what it gives back, set apart. */
+  const u = viewOf(table([BEAR], [BEAR]));
+  u.decision = {id: "priority:12", kind: "priority", title: "Your priority", mode: "one", min: 1, max: 1,
+    options: [{index: 0, act: "pass", label: "Pass priority"}, {index: 1, act: "undo-play", label: "Undo Mountain", detail: "the play and its mana back", cardId: u.state.players[0].zones.Battlefield.cards[0].cardId}]};
+  sock.send(JSON.stringify({type: "view", view: u})); await page.waitForTimeout(500);
+  const undo = (await page.locator('#cm-board [data-act="undo-play"], #cm-board [data-action="board-option"][data-index="1"]').first().evaluate((el) => el.getAttribute("aria-label") || el.innerText)).replace(/\s+/g, " ");
+  eq(/Undo Mountain the play/.test(undo), false, "set apart: " + undo);
   eq(errors, [], "no page errors");
   console.log(`board-combat-forecast: ${checks} checks passed -- the playtest's combat cases say what the rules give, or say nothing; keywords a creature has now on its tile; the block panel warns, with trample`);
 } finally {await context.close(); await close();}
