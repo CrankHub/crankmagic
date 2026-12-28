@@ -114,7 +114,7 @@ export function question(view) {
   out.push(`(${kind.replace(/\{"/g, `{"q":${view.revision},"`)})`);
   for (const k of ["instruction", "prompt", "description", "text", "note"]) if (typeof d[k] === "string" && d[k] !== d.title) out.push(d[k]);
   if (d.budget) out.push(`budget: the chosen options' ${d.budget.by} may total at most ${d.budget.most}`);
-  const line = (o) => `${o.index}: ${o.label}${o.act && !["pass", "activate-mana"].includes(o.act) ? ` <${o.act}>` : ""}${o.detail ? ` -- ${o.detail}` : ""}${o.lean ? ` [${o.lean}]` : ""}${o.lethal !== undefined ? ` (lethal ${o.lethal})` : ""}${o.max !== undefined ? ` (at most ${o.max})` : ""}${(o.affected ?? o.cardId) !== undefined && d.kind !== "priority" ? ` (card #${o.affected ?? o.cardId})` : ""}${o.endsTurn ? " (ends your turn)" : ""}`;
+  const line = (o) => `${o.index}: ${o.label}${o.act && !["pass", "activate-mana"].includes(o.act) ? ` <${o.act}>` : ""}${o.detail ? ` -- ${o.detail}` : ""}${o.lean ? ` [${o.lean}]` : ""}${o.lethal !== undefined ? ` (lethal ${o.lethal})` : ""}${o.max !== undefined ? ` (at most ${o.max})` : ""}${(o.affected ?? o.cardId) !== undefined && d.kind !== "priority" ? ` (card #${o.affected ?? o.cardId})` : ""}${o.attackerId !== undefined ? ` (attacker #${o.attackerId})` : ""}${o.endsTurn ? " (ends your turn)" : ""}`;
   /* Tapping for mana by hand is offered beside every cast (a cast pays for itself), so those share one line. */
   const taps = (d.options ?? []).filter((o) => o.act === "activate-mana");
   for (const o of d.options ?? []) if (o.act !== "activate-mana") out.push(`  ${line(o)}`);
