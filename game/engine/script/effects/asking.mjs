@@ -443,6 +443,7 @@ function digMoved(state, awaiting, chosen, events) {
     const where = awaiting.toByType?.find((w) => w.types.some((type) => (state.objects[id].types ?? []).includes(type))) ?? {to: awaiting.to};
     if (where.to === "top") { if (digToTop(state, awaiting.player, id) !== null) found.push(id); continue; }
     const moved = moveOne(state, id, where.to, events, {owner: awaiting.player, ...(where.tapped === true ? {tapped: true} : {}),
+      ...(where.to === "battlefield" && found.length ? {notOnto: found} : {}),
       ...(awaiting.faceDown ? {faceDown: true, lookers: [awaiting.player], ...(awaiting.link !== undefined ? {exiledBy: awaiting.link} : {})} : {})});
     if (moved !== null && state.objects[moved]) found.push(moved);
   }
@@ -2762,6 +2763,8 @@ export const chooseCard = {
         return;
       }
       const moved = moveOne(state, id, where.to, events, {owner: state.objects[id].owner, controller: awaiting.controller, tapped: where.tapped === true,
+        /* Those chosen before it enter at the same time: an Aura among them enchants none of them (CR 303.4f). */
+        ...(where.to === "battlefield" && found.length ? {notOnto: found} : {}),
         /* "Put that card onto the battlefield with an additional +1/+1 counter on it" (Neoform; ROB-589, CR 122.6, 614.1c): a
            replacement on its entering -- the counters are on it as it enters, put there by its controller (moveOne). */
         ...(where.to === "battlefield" && where.withCounters ? {counters: where.withCounters} : {})});
