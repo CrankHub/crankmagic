@@ -552,6 +552,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          `blocksNone`; Rob's one-person, three-AI table, Oct 21) -- most of the AI seats' attacks asked a No blocks of him.
          New matches only, so one launched before is asked as it was. */
       blocksNone: true,
+      /* A question with one answer is not asked: identical triggers to order, nothing in hand to choose, a cost nobody could pay
+         (room.mjs, `oneAnswer`; ROB-734, the playtest of December 28). */
+      oneAnswer: true,
       /* And Rob's fullscreen notes (Oct 21; room.mjs): a person's land in any step of their own turn (`landAnyStep`), a land
          just played put back in the hand while nothing has happened since (`takeBackLand`), and a spell or ability aimed at
          a person asked of them before it resolves (`askAimed`). New matches only, so one launched before plays as it did. */

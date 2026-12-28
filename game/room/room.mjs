@@ -59,6 +59,10 @@
  *   `blocksNone` a person attacked with no creature that could block any attacker on them is not asked to declare
  *                blockers: the declaration is empty (CR 509.1a), so there is no choice to make, and the room makes it, the
  *                history saying why. A person with a block they could make is asked as ever, yielding or not.
+ * And one of the real-board playtest of December 28 (ROB-734), kept the same way:
+ *   `oneAnswer`  a question with one answer is not asked of a person: identical triggers go on the stack without being
+ *                ordered, a choice from a hand with nothing to choose is none, and an optional cost nobody could pay is
+ *                declined (one-answer.mjs, which says why each is no choice). Anything with two answers is asked as ever.
  * And three of Rob's fullscreen notes (Oct 21), kept the same way:
  *   `landAnyStep`  a person plays their land drop in any step of their own turn they hold priority in, the stack empty --
  *                a house rule, not CR 305.1's main phase (rules/actions.mjs); the AI seats play by the book.
@@ -132,6 +136,7 @@ import {addToHistory, pushLine} from "./history.mjs";
 import {tableEvent, eventsFor, keep, EVENTS_SCHEMA} from "./events.mjs";
 import {endingOf} from "./ending.mjs";
 import {describeDecision} from "./decision.mjs";
+import {onlyAnswer} from "./one-answer.mjs";
 
 export const ROOM_PROTOCOL = 1;
 export const ROOM_SCHEMA = "CrankRoom@1";
@@ -663,6 +668,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
   let passStack = false, heldBy = null, yieldable = false, yielding = {};
   /* Oct 21: Declare blockers made for a person with no creature that could block (`blocksNone`). */
   let blocksNone = false;
+  /* Dec 28: a question with one answer given it (`oneAnswer`). */
+  let oneAnswer = false;
   /* Oct 21 (Rob's fullscreen notes): a land in any step of a person's own turn (`landAnyStep`, in the engine's state); a land
      put back in the hand while nothing has happened since (`takeBackLand`), with the game as it was before it (`landBack`:
      {player, objectId, name, before, taken, after}, saved under its own key, LAND_KEY, as it is a whole game); and a person
@@ -884,6 +891,14 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
           step.acted = true;
           continue;
         }
+        /* ONE ANSWER, NO QUESTION (`oneAnswer`; one-answer.mjs says which and why). Not taped: a replay gives it again. The
+           history is not told "nothing in hand": that is the player's to know. */
+        const only = oneAnswer ? onlyAnswer(state, choice) : null;
+        if (only) {
+          write(resolveAwaiting(state, only.indices, undefined, rng, only));
+          step.acted = true;
+          continue;
+        }
         /* In a run they let resolve: the same question as one already answered in it is answered the same way; the
            first of its kind is asked, saying the answer will go for the rest. Refused this time, it is asked. */
         const run = standing[seat];
@@ -1051,6 +1066,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     passAfterCast = record.passAfterCast === true; castBy = record.castBy ?? null;
     passStack = record.passStack === true; heldBy = record.heldBy ?? null; yieldable = record.yieldTurn === true; yielding = record.yielding || {};
     blocksNone = record.blocksNone === true;
+    oneAnswer = record.oneAnswer === true;
     landAnyStep = record.landAnyStep === true; askAimed = record.askAimed === true; takeBackLand = record.takeBackLand === true;
     landBack = takeBackLand && record.landBack === true ? JSON.parse(await storage.get(LAND_KEY) || "null") : null;
     landBackSaved = landBack !== null;
@@ -1264,7 +1280,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     }
     if (pressed.at !== pressedSaved) {await storage.put(PRESSURE_KEY, JSON.stringify(pressed)); pressedSaved = pressed.at;}
     if (behaved.at !== behavedSaved) {await storage.put(BEHAVIOR_KEY, JSON.stringify(behaved)); behavedSaved = behaved.at;}
-    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotRules >= 4 ? {pilotDeeds} : {}), ...(pilotRules ? {pilotRules} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(tapAsked ? {tapAsked} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
+    await storage.put(ROOM_KEY, JSON.stringify({schema: ROOM_SCHEMA, protocol: ROOM_PROTOCOL, matchId, seats, pendingSeat, pendingActions, sequence: point.sequence, controller: controller.checkpoint(), receipts, leaving, departures, ended, ...(outs.length ? {outs} : {}), history, ...(sealed ? {historySealed: sealed} : {}), refusals, ...(pilotProvocation ? {pilotProvocation: true} : {}), ...(pilotPressure ? {pilotPressure: true, pilotPayoffs} : {}), ...(pilotLadder ? {pilotLadder: true} : {}), ...(pilotRules >= 4 ? {pilotDeeds} : {}), ...(pilotRules ? {pilotRules} : {}), ...(pilotCombatMemory?.lastEvent > 0 ? {pilotCombatMemory} : {}), ...(continuing ? {continuing, driven} : {}), ...(endWhenNoPerson ? {endWhenNoPerson} : {}), ...(passEmpty ? {passEmpty, step} : {}), ...(resolveAll ? {resolveAll, standing} : {}), ...(passAfterCast ? {passAfterCast, castBy} : {}), ...(endAsks ? {endAsks} : {}), ...(untapMana ? {untapMana, taken} : {}), ...(tapAsked ? {tapAsked} : {}), ...(undoLastPlay ? {undoLastPlay, playBack: playBack !== null} : {}), ...(resultRecords ? {resultRecords: true} : {}), ...(Object.keys(prefs).length ? {prefs} : {}), ...(turnsOf ? {turnsOf} : {}), ...(passStack ? {passStack, heldBy} : {}), ...(blocksNone ? {blocksNone} : {}), ...(oneAnswer ? {oneAnswer} : {}), ...(landAnyStep ? {landAnyStep} : {}), ...(takeBackLand ? {takeBackLand, landBack: landBack !== null} : {}), ...(askAimed ? {askAimed} : {}), ...(stepBackOn ? {stepBack: true, stepSaved: stepSaved !== null} : {}), ...(backOutHolds ? {backOutHolds: true} : {}), ...(answerBackOn ? {answerBack: true, answerSaved: answerSaved !== null} : {}), ...(yieldable ? {yieldTurn: true, yielding} : {}), ...(tableEvents.length ? {events: tableEvents, eventsMark, eventsFloor} : {}), ...(seated ? {candidates: true} : {}), ...(pilotPicks ? {pilotPicks: true} : {})}));
   }
 
   const api = {
@@ -1349,13 +1365,14 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...(pod?.pilotRules > 0 ? {pilotRules: pod.pilotRules} : {}),
         ...(pod && pod.passStack === true ? {passStack: true} : {}), ...(pod && pod.yieldTurn === true ? {yieldTurn: true} : {}),
         ...(pod && pod.blocksNone === true ? {blocksNone: true} : {}),
+        ...(pod && pod.oneAnswer === true ? {oneAnswer: true} : {}),
         ...(pod && pod.keepStepMana === true ? {keepStepMana: true} : {}),
         ...(pod && pod.landAnyStep === true ? {landAnyStep: true} : {}), ...(pod && pod.takeBackLand === true ? {takeBackLand: true} : {}),
         ...(pod && pod.askAimed === true ? {askAimed: true} : {}),
         ...(pod?.stepBack === true ? {stepBack: true} : {}), ...(pod?.backOutHolds === true ? {backOutHolds: true} : {}),
         ...(pod?.answerBack === true ? {answerBack: true} : {})};
       passEmpty = beats.passEmpty === true; endWhenNoPerson = beats.endWhenNoPerson === true; resolveAll = beats.resolveAll === true; passAfterCast = beats.passAfterCast === true; endAsks = beats.endAsks === true; untapMana = beats.untapMana === true; undoLastPlay = beats.houseRules?.undoLastPlay === true; resultRecords = beats.resultRecords === true;
-      passStack = beats.passStack === true; yieldable = beats.yieldTurn === true; blocksNone = beats.blocksNone === true;
+      passStack = beats.passStack === true; yieldable = beats.yieldTurn === true; blocksNone = beats.blocksNone === true; oneAnswer = beats.oneAnswer === true;
       landAnyStep = beats.landAnyStep === true; takeBackLand = beats.takeBackLand === true; askAimed = beats.askAimed === true;
       stepBackOn = beats.stepBack === true; backOutHolds = beats.backOutHolds === true; answerBackOn = beats.answerBack === true;
       /* The people at the table, by seat, who may play a land in any step of their own turn (`landAnyStep`). */
