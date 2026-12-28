@@ -4,6 +4,7 @@
 import {targetName} from '../engine/script/bind.mjs';
 import {paymentWords} from '../engine/rules/mana.mjs';
 import {castTapPlans, priceWords} from '../engine/rules/actions.mjs';
+import {abilityWords} from './instruction.mjs';
 
 export function decisionPath(state, choice, option, action, script) {
   const path=[];
@@ -13,7 +14,7 @@ export function decisionPath(state, choice, option, action, script) {
   if (action) {
     if(action.objectId!==undefined)card('source',action.objectId,'source');
     add('action',action.kind,({cast:'Cast',activate:'Activate','activate-mana':'Tap for mana','play-land':'Play'})[action.kind] || option.label);
-    if(action.abilityId!==undefined)add('ability',action.abilityId,action.text || option.label);
+    if(action.abilityId!==undefined)add('ability',action.abilityId,abilityWords(state,action) || option.label);
     if(action.kind==='cast'){
       const methods=['convoke','delve'].filter(key=>action[key]);
       add('payment-method',methods,methods.length ? methods.map(key=>({convoke:'Convoke',delve:'Delve'})[key]).join(' / ') : 'Mana cost','casting');
@@ -49,7 +50,11 @@ export function decisionPath(state, choice, option, action, script) {
     if(kind==='counter')add('cost:counter',ids,`${ids} counter`,'cost');
     else [].concat(ids).forEach((id,i)=>card(`cost:${kind}:${i}`,id,kind));
   }
-  if(action?.extraMana)add('extra-mana',action.extraMana,action.extraMana,'mana');
+  /* Kicked or not (CR 702.33a) is said, both ways: its cost alone was a button that read "1" (ROB-734). */
+  const kicks=action?.kind==='cast' && (state.objects[action.objectId]?.spell?.additionalCost ?? []).some(a=>a?.atom==='kicker' || a?.atom==='multikicker');
+  const more=String(action?.extraMana ?? '').replace(/\{-\d+\}/g,'');
+  if(kicks)add('cost:kicked',action.kicked ?? 0,!action.kicked?'Not kicked':`Kicked${action.kicked>1?` ${action.kicked} times`:''}${more?`: pay ${more} more`:''}`,'cost');
+  if(action?.extraMana)add('extra-mana',action.extraMana,more?`Pay ${more} more`:action.extraMana,'mana');
   if(action?.harmonize!==undefined)card('cost:harmonize:0',action.harmonize,'harmonize');
   /* The other facts that make one cast or activation another offer (offerEquals in rules/actions.mjs), each its own node,
      so two legal offers never share a path: beholding (CR 701.4a; Dispelling Exhale) against paying the other choice, life

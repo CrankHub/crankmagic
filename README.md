@@ -1300,6 +1300,8 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `room-why-not` — `tests/room-why-not.mjs` (why a card can't be played now, from the engine's facts; said by the room on a seat's own cards while it holds priority)
 - `room-yield-turn` — `tests/room-yield-turn.mjs`
 - `room-blocks-none` — `tests/room-blocks-none.mjs` (Declare blockers made for a person with no creature that could block, the history saying why; new matches only, `blocksNone`)
+- `room-one-answer` — `tests/room-one-answer.mjs` (a question whose every answer is the same game is answered by the room: triggers alike in everything, nothing in hand to choose, a cost nobody could pay; the same questions still asked where the answers differ; new matches only, `oneAnswer`)
+- `room-question-words` — `tests/room-question-words.mjs` (a question carries the resolving card's own clause as `ask`, an ability is named by what it does, a kicked cast says so; titles and answers unchanged)
 - `room-lands-and-aims` — `tests/room-lands-and-aims.mjs` (Rob's fullscreen notes, new matches only: a person's land in any step of their own turn, `landAnyStep`; a land taken back with nothing since, `takeBackLand`; asked about what is aimed at them, `askAimed`; and Skip my priority if no response possible, the way of playing `askStack`)
 - `room-draw-card` — `tests/room-draw-card.mjs`
 - `room-events` — `tests/room-events.mjs`
@@ -1849,6 +1851,7 @@ The `table-tabletop` suite checks the preview geometry and its browser interacti
 - `choice-flow` — conditional decision paths, exact leaf preservation and stale-context guards.
 - `choice-cards` — representative and seeded random card simulations through the decision adapter.
 - `board-choice-flow` — popup routing, dependent choices, mana, combat and responsive screenshots.
+- `board-question-words` — identical cards as one row, Keep this order, abilities by their effect, permanents told apart by their state, mana heard as colors with the deck's first, combat damage filled in.
 - `board-drag-drop` — `tests/board-drag-drop.mjs` (ROB-689: in Focus, 3D and on a touch screen, an Equipment dropped on a creature opens its equip aimed there, or says why it cannot; a spell on its target, a hand card along the hand, a battlefield card where you want it, attackers and blockers; no drop sends anything; ROB-697: in Focus the Declare attackers pop-up stands under the creatures that may attack at 1280x640, 1280x720, 1440x900 and 1920x1080, ends inside the window, and stays in the middle in 3D and in a window too low)
 - `board-depends` — `tests/board-depends.mjs` (ROB-690: a card that turns on a count shows how many it has of how many it needs, and one that is a creature only part of the time says which it is now, in Focus and 3D)
 - `board-mana-swap` — `tests/board-mana-swap.mjs` (replacing one source's mana on the confirm screen, in Focus and 3D: each source row ends in Replace, which backs the room's payment question out, tucks the Actions drawer away and puts a one-line bar where the pass stands; the Island and a Dimir Signet are tapped by hand, and the bar's button casts Night Bear, or Doom Blade at its same target, paid from the pool with both Swamps untapped)

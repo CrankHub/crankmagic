@@ -1933,6 +1933,9 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-required-popup[data-under]{top:var(--ask-top)!important;transform:translate(-50%,0)!important;max-height:var(--ask-max)!important}
 #matrix-v2 .cm-board #cm-decision-slot.cm-required-popup[data-under]>#cm-board-decision{max-height:var(--ask-max)!important}
 #matrix-v2 .cm-board .cm-choice-flow h2{margin:0 0 12px;font-size:var(--text-hud-heading,20px);line-height:1.25;text-align:center}
+/* What is asked, under the card's name; and what sets a card apart from another of its name (ROB-734). */
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-ask{margin:-4px 0 12px;text-align:center;line-height:1.4}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-option small,#matrix-v2 .cm-board .cm-row-state{margin-left:auto;font-size:13px;opacity:.85;text-align:right}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-card{display:block;width:100px;height:140px;object-fit:contain;align-self:center;margin:0 auto 14px;border-radius:6px}
 #matrix-v2 .cm-board .cm-choice-flow .cm-board-options{display:grid;gap:8px;min-width:0}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-option{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:44px;padding:12px 16px;white-space:normal;text-align:left;line-height:1.4;font-weight:500}
