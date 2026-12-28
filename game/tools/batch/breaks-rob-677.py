@@ -11,7 +11,7 @@ BREAKS = [
      'const kept = known.answers, ask = wanted.filter((n) => !kept.has(n));',
      'const kept = known.answers, ask = wanted;'),
     ('a malformed answer is taken as an answer', TABLE,
-     '        if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when the table can be checked.");\n        const unknown = new Set(answer.unknown);',
+     '        if (!answer || !Array.isArray(answer.unknown)) throw Error("Deck verification is unavailable. Choose its deck when it can be checked.");\n        const unknown = new Set(answer.unknown);',
      '        const unknown = new Set(Array.isArray(answer && answer.unknown) ? answer.unknown : []);'),
     ('the deck counts ask the table again', TABLE,
      '    try {unknown = await tableUnknown(current, names);} catch {return;}',

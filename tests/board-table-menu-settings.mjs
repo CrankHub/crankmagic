@@ -6,13 +6,13 @@
    Luke could not find backgrounds, or the drawer modules, without being walked to them: both were under Camera, which is the
    view's own (seats, tilt, zoom, sizes). They went to Table, and now to the one Settings window, whose ⚙ is in the header.
 
-     1. Table ▾ holds what you do at this table: no Play settings, no Background, and doors to Table vitals and Recommended
+     1. Battlefield ▾ holds what you do at this table: no Play settings, no Background, and doors to Vitals and Recommended
         actions, which the old window held.
      2. Camera ▾ holds none of them.
      3. ⚙ is in the header, and Settings holds Side drawer modules.
      4. A Background chosen in Settings is applied at once, and kept by Save.
-     5. Neither menu is covered by the decision waiting on you, which lay over nearly all of Table ▾.
-     6. Both are groups under small headings, one level deep: View, This table, Leave; and View, Camera, Sizes, Layout with
+     5. Neither menu is covered by the decision waiting on you, which lay over nearly all of Battlefield ▾.
+     6. Both are groups under small headings, one level deep: View, This game, Leave; and View, Camera, Sizes, Layout with
         every slider. End game for everyone asks in place, with the keyboard on the safe answer.
      7. The app's four pages are in the account menu at the table, and not in it anywhere else.
 
@@ -58,14 +58,14 @@ try {
     const threeD = mode === "full";
 
     await page.locator("[data-action=board-table-menu]").click();
-    ok(await page.locator("#cm-table-menu [data-action=board-settings], #cm-table-menu :is(input, select)").count() === 0, `${mode}: Table ▾ holds no setting`);
-    ok(await page.locator("#cm-table-menu [data-action=board-vitals]").count() === 1 && await page.locator("#cm-table-menu [data-action=board-coach]").count() === 1, `${mode}: and opens Table vitals and Recommended actions`);
+    ok(await page.locator("#cm-table-menu [data-action=board-settings], #cm-table-menu :is(input, select)").count() === 0, `${mode}: Battlefield ▾ holds no setting`);
+    ok(await page.locator("#cm-table-menu [data-action=board-vitals]").count() === 1 && await page.locator("#cm-table-menu [data-action=board-coach]").count() === 1, `${mode}: and opens Vitals and Recommended actions`);
 
     /* 6. The groups, read from the screen. */
     const parts = (menu, row) => page.evaluate(([m, q]) => [...document.querySelectorAll(`${m} .cm-menu-part`)].map((p) => [p.getAttribute("aria-label"), p.querySelector("p").textContent, [...p.querySelectorAll(q)].map((x) => x.textContent.trim())]), [menu, row]);
     const same = (a, b, m) => {assert.deepEqual(a, b, m); checks += 1;};
-    same(await parts("#cm-table-menu", ".cm-menu-row>span:last-child"), [["View", "View", ["Maximize my board", "History"]], ["This table", "This table", ["Table rules", "Table vitals", "Recommended actions", "Keys and help"]],
-      ["Leave", "Leave", ["Concede", "Leave table", "End game for everyone"]]], `${mode}: Table ▾ is View, This table and Leave`);
+    same(await parts("#cm-table-menu", ".cm-menu-row>span:last-child"), [["View", "View", ["Maximize my board", "History"]], ["This game", "This game", ["Game rules", "Vitals", "Recommended actions", "Keys and help"]],
+      ["Leave", "Leave", ["Concede", "Leave game", "End game for everyone"]]], `${mode}: Battlefield ▾ is View, This game and Leave`);
     ok(await page.locator("#cm-table-menu [aria-haspopup], #cm-table-menu [aria-expanded], #cm-table-menu [data-action=board-menu]").count() === 0, `${mode}: and nothing in it opens a further menu`);
     await page.locator("#cm-table-menu [data-action=board-end]").click();
     ok(await page.evaluate(() => document.activeElement?.dataset.action === "board-end-cancel" && !!document.activeElement.closest("#cm-table-menu .cm-menu-ask")), `${mode}: End game for everyone asks in place, the keyboard on Keep playing`);
@@ -80,7 +80,7 @@ try {
       return {decision: !!document.querySelector(".cm-decision-slot #cm-board-decision"), n: all.length, covered: all.filter((el) => {const r = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));}).map((el) => el.textContent || el.getAttribute("aria-label"))};
     }, menu);
     const overTable = await under("#cm-table-menu");
-    ok(overTable.decision && overTable.n > 5 && overTable.covered.length === 0, `${mode}: with a decision waiting, all of Table ▾ can be pressed (${JSON.stringify(overTable)})`);
+    ok(overTable.decision && overTable.n > 5 && overTable.covered.length === 0, `${mode}: with a decision waiting, all of Battlefield ▾ can be pressed (${JSON.stringify(overTable)})`);
 
     await page.locator("[data-action=board-camera]").click();
     ok(await page.locator(".cm-stage-camera :is([data-action=board-settings], select)").count() === 0, `${mode}: Camera ▾ holds neither Settings nor Background`);
@@ -100,7 +100,7 @@ try {
     await page.locator("[data-action=board-table-menu]").click();
     await page.locator("#cm-table-menu [data-action=board-vitals]").click();
     await page.locator(".cm-table-vitals").waitFor({timeout: 5000});
-    ok(await page.locator("#cm-table-menu").count() === 0, `${mode}: Table vitals opens, and the menu is shut behind it`);
+    ok(await page.locator("#cm-table-menu").count() === 0, `${mode}: Vitals opens, and the menu is shut behind it`);
     await page.keyboard.press("Escape");
 
     /* 7. */

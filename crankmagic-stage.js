@@ -348,8 +348,8 @@
     if (ready()) return Promise.resolve();
     return new Promise((resolve,reject)=>{
       const el=document.createElement('script');el.src=src;
-      el.onload=()=>ready()?resolve():reject(new Error('Table graphics did not initialize.'));
-      el.onerror=()=>{el.remove();reject(new Error('Table graphics could not load.'));};document.head.append(el);
+      el.onload=()=>ready()?resolve():reject(new Error('The graphics did not initialize.'));
+      el.onerror=()=>{el.remove();reject(new Error('The graphics could not load.'));};document.head.append(el);
     });
   }
   function load() {

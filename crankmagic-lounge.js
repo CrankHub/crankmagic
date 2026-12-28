@@ -14,21 +14,21 @@
  * claims a seat or reads a table on its own.
  */
 (globalThis.CrankFeatures ||= []).push(function (C) {
-  const {esc: e, actions} = C;
+  const {esc: e, actions, PLAY_WORDS: W} = C;
 
   /* THE PERSONALITIES (the design's four seeds, and Rob's three pressure-test seats, ROB-687, which say their blurb and
      no more; the engine's roster, game/engine/pilots/roster.mjs, names the same seven). `summary` is the line on a seat in the lobby; `blurb`, `plays` and `dials` are the pop-up's hover panel. */
   const PERSONAS = {
-    sable: {id: "sable", name: "Sable", tag: "The salty one", summary: "Plays the table like a grudge. Salty, relentless, remembers who hit her last.",
-      blurb: "Plays the table like a grudge. Salty, relentless, remembers who hit her last.", plays: "Brings stax and lock pieces. Whoever hit her last moves up her target list.", dials: "Salt +3 · Friendly −2 · Competitive +2"},
+    sable: {id: "sable", name: "Sable", tag: "The salty one", summary: "Plays every game like a grudge. Salty, relentless, remembers who hit her last.",
+      blurb: "Plays every game like a grudge. Salty, relentless, remembers who hit her last.", plays: "Brings stax and lock pieces. Whoever hit her last moves up her target list.", dials: "Salt +3 · Friendly −2 · Competitive +2"},
     benny: {id: "benny", name: "Benny", tag: "The group hug", summary: "Shares the wealth with symmetrical draw and mana. Removes only real threats.",
-      blurb: "Shares the wealth. Symmetrical draw and mana for the whole table.", plays: "Removes only real threats and attacks only the top threat, when it counts.", dials: "Salt −2 · Friendly +2 · Competitive −1"},
+      blurb: "Shares the wealth. Symmetrical draw and mana for everyone.", plays: "Removes only real threats and attacks only the top threat, when it counts.", dials: "Salt −2 · Friendly +2 · Competitive −1"},
     marcus: {id: "marcus", name: "Marcus", tag: "The competitor", summary: "Plays to win and pushes tempo. Keeps few blockers home and leans on his combo.",
       blurb: "Plays to win and pushes tempo every turn.", plays: "Keeps few blockers home, leans on his combo, mulligans for a combo hand.", dials: "Salt +1 · Friendly 0 · Competitive +2"},
     june: {id: "june", name: "June", tag: "The casual", summary: "Here for a good game. Friendly, theme-first, takes the fun line now and then.",
       blurb: "Here for a good game. Friendly and theme-first.", plays: "Takes the fun line now and then and rarely piles on.", dials: "Salt −1 · Friendly +1 · Competitive −1"},
     vera: {id: "vera", name: "Vera", tag: "The hunter", summary: "Goes after the thing that wins the game for you, before it does.", blurb: "Goes after the thing that wins the game for you, before it does."},
-    dane: {id: "dane", name: "Dane", tag: "The sheriff", summary: "Polices the table. Whoever is ahead hears about it.", blurb: "Polices the table. Whoever is ahead hears about it."},
+    dane: {id: "dane", name: "Dane", tag: "The sheriff", summary: "Polices the game. Whoever is ahead hears about it.", blurb: "Polices the game. Whoever is ahead hears about it."},
     rook: {id: "rook", name: "Rook", tag: "The opportunist", summary: "Hits whoever left the door open.", blurb: "Hits whoever left the door open."},
   };
   const persMore = (p) => (p.plays ? `<p class="cm-ng-muted">${e(p.plays)}</p><p class="cm-ng-dials">${e(p.dials)}</p>` : "");
@@ -72,7 +72,7 @@
     if (bringing) {
       st.bring = {name: bringing.name, drop: false, note: ""};
       tools().readiness(bringing).then((r) => {
-        if (r.count) st.bring = {name: bringing.name, drop: true, note: `cannot be played at the table yet: ${r.count} of its cards ${r.count === 1 ? "is" : "are"} not in the rules engine (${r.unknown.slice(0, 4).join(", ")}${r.unknown.length > 4 ? ", …" : ""}). Choose a deck at the table.`};
+        if (r.count) st.bring = {name: bringing.name, drop: true, note: `cannot be played in a game yet: ${r.count} of its cards ${r.count === 1 ? "is" : "are"} not in the rules engine (${r.unknown.slice(0, 4).join(", ")}${r.unknown.length > 4 ? ", …" : ""}). Choose a deck in the lobby.`};
         else {
           /* Seated before a game that has not begun, the deck can go to that seat instead of a new table (AI-5). */
           const kept = tools().seatKept();
@@ -121,7 +121,7 @@
     const humansNow = () => st.observe ? 0 : st.humans;
     const problems = () => {
       const out = [], humans = humansNow();
-      if (!st.observe && !st.hostName.trim()) out.push("Give your name at the table");
+      if (!st.observe && !st.hostName.trim()) out.push("Give your name in the game");
       for (let i = 0; i < humans - 1; i++) {
         const r = st.hRows[i], seat = i + 2;
         if (r.kind === "cm" && !r.picked) out.push(`Seat ${seat} needs a player`);
@@ -133,7 +133,7 @@
       }
       const life = Number(st.life);
       if (!(Number.isInteger(life) && life >= 1 && life <= 999)) out.push("Starting life must be 1 to 999");
-      if (humans + st.ai < 2 || humans + st.ai > 4) out.push("A table seats two to four");
+      if (humans + st.ai < 2 || humans + st.ai > 4) out.push("A game seats two to four");
       return out;
     };
 
@@ -173,13 +173,13 @@
       const humans = humansNow(), total = humans + st.ai, bad = problems(), valid = bad.length === 0;
       const parts = [st.observe ? "You observe" : humans === 1 ? "You" : `You + ${humans - 1} human`, `${st.ai} AI`];
       const humanRows = Array.from({length: Math.max(0, humans - 1)}, (_, i) => humanRow(st.hRows[i], i)).join("");
-      const host = st.observe ? "" : `<div class="cm-ng-row is-host"><span class="cm-ng-seat">Seat 1</span><span class="cm-ng-you">You, the organizer · ${st.hostEditing ? `<input data-ng-field="host" data-focus="host" maxlength="60" placeholder="Your name at the table" aria-label="Your name at the table" value="${e(st.hostName)}">` : e(st.hostName)}${st.bring ? ` · ${st.bring.drop ? `<span class="cm-ng-warn">${e(st.bring.name)} ${e(st.bring.note)}</span>` : `bringing ${e(st.bring.name)}`}` : ""}</span></div>`;
+      const host = st.observe ? "" : `<div class="cm-ng-row is-host"><span class="cm-ng-seat">Seat 1</span><span class="cm-ng-you">You, the organizer · ${st.hostEditing ? `<input data-ng-field="host" data-focus="host" maxlength="60" placeholder="Your name in the game" aria-label="Your name in the game" value="${e(st.hostName)}">` : e(st.hostName)}${st.bring ? ` · ${st.bring.drop ? `<span class="cm-ng-warn">${e(st.bring.name)} ${e(st.bring.note)}</span>` : `bringing ${e(st.bring.name)}`}` : ""}</span></div>`;
       const aiRows = Array.from({length: st.ai}, (_, i) => aiRow(st.aRows[i], i, humans)).join("");
       return `<div class="cm-ng-dialog" role="dialog" aria-modal="true" aria-labelledby="cm-ng-title">
-        <header class="cm-ng-head"><div><p class="cm-ng-eyebrow">Table rules</p><h2 id="cm-ng-title">New game</h2><p class="cm-ng-sum">${parts.join(" · ")} · ${total} of 4 seats</p></div>
+        <header class="cm-ng-head"><div><p class="cm-ng-eyebrow">Game rules</p><h2 id="cm-ng-title">New game</h2><p class="cm-ng-sum">${parts.join(" · ")} · ${total} of 4 seats</p></div>
           ${admin ? `<div class="cm-ng-observe"><span class="cm-ng-two"><b id="cm-ng-obs">Observe AI game</b><span>Admin only · AI seats play, you watch</span></span><button type="button" role="switch" class="cm-ng-switch${st.observe ? " is-on" : ""}" aria-checked="${st.observe}" aria-labelledby="cm-ng-obs" data-ng="observe"><i aria-hidden="true"></i></button></div>` : ""}</header>
         <div class="cm-ng-body">
-          ${st.bringThere ? `<div class="cm-ng-there"><p>You already have a seat at ${e(st.bringThere.host)} table, and its game has not started.</p><button type="button" class="cm-pl-btn" data-ng="bring-there">Bring ${e(st.bring.name)} there</button></div>` : ""}
+          ${st.bringThere ? `<div class="cm-ng-there"><p>You already have a seat at ${e(st.bringThere.host)} game, and it has not started.</p><button type="button" class="cm-pl-btn" data-ng="bring-there">Bring ${e(st.bring.name)} there</button></div>` : ""}
           <section aria-labelledby="cm-ng-hp" class="cm-ng-sec"><div class="cm-ng-line"><h3 id="cm-ng-hp"${st.observe ? ' class="is-off"' : ""}>Human players</h3><div role="radiogroup" aria-labelledby="cm-ng-hp" class="cm-ng-chips">${[1, 2, 3, 4].map((n) => chip(n, !st.observe && n === st.humans, st.observe, "humans")).join("")}</div><span class="cm-ng-hint">${st.observe ? "Off while you observe" : "Includes you"}</span></div>${host}${humanRows}</section>
           <hr>
           <section aria-labelledby="cm-ng-ai" class="cm-ng-sec"><div class="cm-ng-line"><h3 id="cm-ng-ai">AI players${AI_SUP}</h3><div role="radiogroup" aria-labelledby="cm-ng-ai" class="cm-ng-chips">${[0, 1, 2, 3, 4].map((n) => chip(n, n === st.ai, n < minAi() || n > maxAi(), "ai")).join("")}</div><span class="cm-ng-hint">${st.observe ? "At least 2 to observe" : `Up to ${maxAi()} with this many players`}</span></div>${aiRows}</section>
@@ -188,7 +188,7 @@
             <label class="cm-ng-field">Starting life<input type="number" min="1" max="999" data-ng-field="life" data-focus="life" value="${e(st.life)}"></label>
             <label class="cm-ng-field">Bracket limit<select data-ng-field="bracket"><option value="Any">Any</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${st.bracket === String(n) ? " selected" : ""}>${n} or lower</option>`).join("")}</select></label>
             <div class="cm-ng-field"><span id="cm-ng-house">House rules</span><div class="cm-ng-housebox"><button type="button" role="switch" class="cm-ng-switch${st.house ? " is-on" : ""}" aria-checked="${st.house}" aria-labelledby="cm-ng-house" data-ng="house"><i aria-hidden="true"></i></button><b>${st.house ? "On" : "Off"}</b></div></div>
-            <p class="cm-ng-rulehint">${st.house ? "Your table plays its house rules. Players see them in the lobby before they ready up." : "Off plays official Commander rules."}</p></div></section>
+            <p class="cm-ng-rulehint">${st.house ? "Your game plays its house rules. Players see them in the lobby before they ready up." : "Off plays official Commander rules."}</p></div></section>
           <hr>
           <section aria-labelledby="cm-ng-priv" class="cm-ng-sec is-rules"><h3 id="cm-ng-priv">Game privacy</h3><div role="radiogroup" aria-labelledby="cm-ng-priv" class="cm-ng-privacy">${[["Public", "Listed in Live games. Anyone can watch or take an open seat."], ["Private", "Invitation only. Hidden from Live games."]].map(([label, sub]) => `<button type="button" role="radio" class="cm-ng-radio${st.privacy === label ? " is-on" : ""}" aria-checked="${st.privacy === label}" data-ng="privacy" data-id="${label}"><i aria-hidden="true"></i><span class="cm-ng-two"><b>${label}</b><span>${sub}</span></span></button>`).join("")}</div></section>
         </div>
@@ -327,7 +327,7 @@
         const failed = invitations.filter((x) => x.status !== "sent");
         if (failed.length) C.notice(`${failed.map((x) => `${x.name}'s invitation did not go: ${x.error || "try again"}`).join(" ")} Their seats are held; press Resend on a seat in the lobby.`, true, {undo: false});
       } catch (error) {
-        st.busy = false; st.error = error?.message || "The table could not be made."; if (layer) render();
+        st.busy = false; st.error = error?.message || "The game could not be made."; if (layer) render();
       }
     }
     /* The pop-up lives in its own layer over the page, so a redraw of the page never touches what is typed in it. */
@@ -362,24 +362,24 @@
     const removable = org ? [...seats].reverse().find((s) => s && s.seatId !== 0 && !s.you && (s.occupied || s.invited)) : null;
     const host = seats[0] && seats[0].name ? seats[0].name : "the host";
     const steps = [{key: "welcome", title: "Welcome to the lobby", at: "center",
-      copy: org ? "This is your table. Set up your seat, check the AI seats, then start the game. It takes about a minute." : `You have a seat at ${host}'s table. Set up your seat and ready up; the host starts the game.`}];
+      copy: org ? "This is your game. Set up your seat, check the AI seats, then start the game. It takes about a minute." : `You have a seat at ${host}'s game. Set up your seat and ready up; the host starts the game.`}];
     const me = seats.find((s) => s && s.you);
     if (me) {
-      steps.push({key: "you-deck", title: "Choose your deck", target: '[data-tour="you-deck"]', seat: me.seatId, copy: "Pick the deck you are bringing. Its commander sits on your seat and its colors fill your side of the table."});
+      steps.push({key: "you-deck", title: "Choose your deck", target: '[data-tour="you-deck"]', seat: me.seatId, copy: `Pick the deck you are bringing. Its commander sits on your seat and its colors fill your side of the ${W.field}.`});
       steps.push({key: "you-mat", title: "Choose your mat", target: '[data-tour="you-mat"]', seat: me.seatId, copy: "Pick the playmat your cards sit on. It changes your seat only."});
       steps.push({key: "you-ready", title: "Ready up", target: '[data-tour="you-ready"]', seat: me.seatId, copy: "With your deck set, press Ready. You can step back out until the game starts."});
     }
     if (ai && seated) {
-      steps.push({key: "ai-deck", title: "Assign the AI a deck", target: `[data-tour="ai-deck"]`, seat: ai.seatId, ai: true, copy: "Any player at the table can hand an AI seat a different deck."});
+      steps.push({key: "ai-deck", title: "Assign the AI a deck", target: `[data-tour="ai-deck"]`, seat: ai.seatId, ai: true, copy: "Any player in the game can hand an AI seat a different deck."});
       steps.push({key: "ai-edit", title: "Tune the AI", target: `[data-tour="ai-edit"]`, seat: ai.seatId, ai: true, copy: "Edit AI changes its name, difficulty and personality. The summary and tags on its seat follow."});
     }
     if (org) {
       steps.push({key: "rules", title: "Change the game rules", target: '[data-tour="rules"]', at: "rules", copy: "Starting life, bracket limit, privacy and house rules. Only the organizer can edit them."});
-      if (removable) steps.push({key: "remove", title: "Remove a seat", target: `[data-tour="remove"][data-seat="${removable.seatId}"]`, seat: removable.seatId, header: true, copy: "Clears a seat so you can add an AI or invite someone else. A table needs at least two seats."});
+      if (removable) steps.push({key: "remove", title: "Remove a seat", target: `[data-tour="remove"][data-seat="${removable.seatId}"]`, seat: removable.seatId, header: true, copy: "Clears a seat so you can add an AI or invite someone else. A game needs at least two seats."});
     }
     steps.push({key: "start", title: org ? "Start the game" : "The host starts", target: org ? '[data-tour="start"]' : '[data-tour="launch"]', at: "rules",
       copy: org ? "Start lights up once every seat is ready. The game then begins for everyone." : `When every seat is ready, ${host} starts the game. This line counts the seats still setting up.`});
-    if (org) steps.push({key: "end", title: "End the game", target: '[data-tour="end"]', at: "rules", copy: "Closes the table for everyone and releases the seats. Use it when the game will not happen."});
+    if (org) steps.push({key: "end", title: "End the game", target: '[data-tour="end"]', at: "rules", copy: "Closes the game for everyone and releases the seats. Use it when the game will not happen."});
     return steps;
   }
   /* Where a step's card stands, in the frame's own terms (the design's offsets): by its seat, or beside the middle panel. */

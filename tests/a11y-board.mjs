@@ -750,7 +750,7 @@ try {
       ok(order.filter((r) => !r.startsWith("outside")).join(" → ") === want.join(" → "), `at ${w}, ${v} in Max: Tab walks the board in reading order, each part once (${order.join(" → ")}; wanted ${want.join(" → ")})`);
       const all = await controlsOn(page), missed = all.filter((c) => !stops.some((s) => s.id === c.id));
       ok(all.length >= 10 && !missed.length, `at ${w}, ${v} in Max: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
-      ok(stops.some((s) => /^Table/.test(s.what)), `at ${w}, ${v} in Max: the Table button, whose menu holds Restore, is among them`);
+      ok(stops.some((s) => /^Battlefield/.test(s.what)), `at ${w}, ${v} in Max: the Battlefield button, whose menu holds Restore, is among them`);
       const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer && !s.underHand);
       ok(!ringless.length, `at ${w}, ${v} in Max: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
       ok(!covered.length, `at ${w}, ${v} in Max: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
@@ -791,7 +791,7 @@ try {
     await page.locator('.cm-stage-top .cm-vitals[data-action=board-vitals]').click();
     await page.locator('#cm-dialog[open] .cm-table-vitals').waitFor();
     const [vitalsAx]=await axOf(who,'#cm-dialog');
-    ok(vitalsAx?.role==='dialog'&&vitalsAx.modal&&/^Table vitals$/i.test(vitalsAx.name),`${t}: native persistent SeatHeader life control opens the named modal Table vitals (${JSON.stringify(vitalsAx)})`);
+    ok(vitalsAx?.role==='dialog'&&vitalsAx.modal&&/^Vitals$/i.test(vitalsAx.name),`${t}: native persistent SeatHeader life control opens the named modal Vitals (${JSON.stringify(vitalsAx)})`);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#cm-dialog[open]'));
     await view(page, "focus");
   }
@@ -942,7 +942,7 @@ try {
     await page.locator(".cm-hand-show").waitFor({state: "detached"});
     ok(await page.evaluate(() => document.activeElement === document.body), "and Escape puts it away, a view arriving meanwhile, with the focus back where it was (on the page, nothing lost inside the inert board)");
   }
-  /* THE APP'S DIALOG over the board: Table vitals, opened from a seat's vitals by the keyboard, the board drawn again under
+  /* THE APP'S DIALOG over the board: Vitals, opened from a seat's vitals by the keyboard, the board drawn again under
      it; it is modal and named, and closing it gives the focus back to the vitals it came from. */
   {
     const page = rob.page;
@@ -957,7 +957,7 @@ try {
     await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 5000});
     await page.waitForFunction(() => document.activeElement && document.activeElement.matches(".cm-stage-top .cm-vitals"), null, {timeout: 2000}).catch(() => {});
     const back = await page.evaluate(() => document.activeElement.matches(".cm-stage-top .cm-vitals"));
-    ok(d && d.role === "dialog" && d.modal && /^table vitals$/i.test(d.name) && back, `Table vitals is a modal dialog, named (${JSON.stringify(d)}); Escape gives the focus back to the vitals it came from, the board drawn again meanwhile (${back})`);
+    ok(d && d.role === "dialog" && d.modal && /^vitals$/i.test(d.name) && back, `Vitals is a modal dialog, named (${JSON.stringify(d)}); Escape gives the focus back to the vitals it came from, the board drawn again meanwhile (${back})`);
   }
 
   lap("the focus");
