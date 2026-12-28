@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import {table, moment, spell, on, cards, counted, PASS} from "./helpers/ladder-table.mjs";
 import {scoredPilot} from "../game/engine/pilots/scored-pilot.mjs";
-import {PLAYTEST_RULES} from "../game/engine/pilots/ladder.mjs";
+import {PLAYTEST_RULES, KEPT_RULES} from "../game/engine/pilots/ladder.mjs";
 import {seatPilot} from "../game/room/room.mjs";
 import {dispositionFor} from "../game/engine/pilots/roster.mjs";
 
@@ -63,6 +63,21 @@ const player = (id) => ({kind: "player", id});
   const u = table(), mana = u.lands(3), bauble = u.real(0, "Wayfarer's Bauble");
   const ability = cards("Wayfarer's Bauble").activated[0].id;
   eq(both(u, {}, [{kind: "activate", objectId: bauble, label: "Wayfarer's Bauble", abilityId: ability, targets: []}, ...lands(mana)]), ["pass", "Wayfarer's Bauble"], "Wayfarer's Bauble finds its land");
+}
+
+/* ---- An answer is kept from anything smaller than the best it could take (ROB-741), from `pilotRules` 11 ---- */
+{
+  const t = table(); t.creature(0, 3, 3); t.creature(0, 3, 3); t.hand("Utter End");
+  const wall = t.creature(1, 4, 5), small = t.creature(2, 1, 1), season = t.real(1, "Doubling Season"), pay = lands(t.lands(8, "Plains"));
+  const end = (id) => offer(900, "Utter End", on(id), {hostile: true}), shots = [end(wall), end(season)], five = offer(901, "Dictate of Erebos");
+  const three = (offers, at = {}) => [OLD, NEW, KEPT_RULES].map((rules) => says(rules, t, at, offers));
+  eq(three([...shots, ...pay]), ["Utter End", "Utter End", "pass"], "Utter End is not shot at a blocker while it could take a Doubling Season");
+  eq(pilot(NEW).choose(seen(t, {}, NEW), [PASS, ...shots, ...pay]).targets, on(wall), "as it was, at the blocker");
+  eq(pilot(KEPT_RULES).choose(seen(t, END, KEPT_RULES), [PASS, ...shots]).targets, on(season), "it waits for the end of the turn before its own, and takes the Doubling Season");
+  eq(says(KEPT_RULES, t, {}, [...shots, five, ...pay]), "Dictate of Erebos", "and the seat builds its board meanwhile");
+  eq(pilot(KEPT_RULES).choose(seen(t, {}, KEPT_RULES), [PASS, end(wall), end(small), ...pay]).targets, on(wall), "with nothing better for it to take, a blocker is still cleared for the attack");
+  /* Each card is asked for itself: a better target that only another card has on offer holds nothing back. */
+  eq(says(KEPT_RULES, t, {}, [end(wall), offer(903, "Utter End", on(season), {hostile: true}), ...pay]), "Utter End", "what another card could take does not keep this one");
 }
 
 /* ---- A3: a spell that does nothing, or helps an opponent, is not cast ---- */
@@ -155,6 +170,13 @@ const blocksOf = (rules, t, attacks) => {
   const view = (rules) => {const v = seen(g, {}, rules); v.players[0].zones.Graveyard.cards = v.players[0].zones.Hand.cards; return v;};
   const back = view(NEW).players[0].zones.Graveyard.cards[0].cardId, offers = [PASS, offer(900, "Sevinne's Reclamation", on(back), {hostile: true}), ...pay];
   eq([OLD, NEW].map((rules) => pilot(rules).choose(view(rules), offers).label ?? "pass"), ["pass", "Sevinne's Reclamation"], "Sevinne's Reclamation brings a card back: a spell that copies itself turns nobody else's");
+  /* Reanimate names a card in anybody's graveyard, which the engine's offers call hostile: this seat's gain all the same. */
+  const y = table(), black = lands(y.lands(3, "Swamp")); y.hand("Blood Artist"); y.hand("Serra Angel");
+  const graves = (rules) => {const v = seen(y, {}, rules), [small, large] = v.players[0].zones.Hand.cards; v.players[0].zones.Graveyard.cards = [small]; v.players[1].zones.Graveyard.cards = [large]; return v;};
+  const [artist, angelic] = seen(y, {}, NEW).players[0].zones.Hand.cards.map((c) => c.cardId);
+  const raise = [PASS, offer(900, "Reanimate", on(artist), {hostile: true}), offer(900, "Reanimate", on(angelic), {hostile: true}), ...black];
+  eq([OLD, NEW].map((rules) => pilot(rules).choose(graves(rules), raise).label ?? "pass"), ["pass", "Reanimate"], "Reanimate is cast");
+  eq(pilot(NEW).choose(graves(NEW), raise).targets, on(angelic), "for the better creature, though it lies in an opponent's graveyard");
   const t = table(), w = lands(t.lands(3, "Plains")), rendezvous = (id) => offer(900, "Secret Rendezvous", [player(id)], {hostile: false});
   t.creature(1, 9, 9); t.creature(1, 9, 9);
   eq(both(t, {}, [rendezvous(1), rendezvous(2), ...w]), ["pass", "Secret Rendezvous"], "Secret Rendezvous is cast");
