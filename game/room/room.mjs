@@ -129,6 +129,7 @@ import {flagsOf, commanderClassOf, walkerOf, loyaltyHelpOf, wipeAtOf} from "../e
 import {useOf} from "../engine/pilots/windows.mjs";
 import {agentPilot} from "../engine/pilots/agent-pilot.mjs";
 import {addToHistory, pushLine} from "./history.mjs";
+import {combatHints} from "./combat-hints.mjs";
 import {tableEvent, eventsFor, keep, EVENTS_SCHEMA} from "./events.mjs";
 import {endingOf} from "./ending.mjs";
 import {describeDecision} from "./decision.mjs";
@@ -1402,7 +1403,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
       const mine = pendingSeat === seat && controller.pending;
       const over = ended ? {winner: null, reason: ended.why === "no-person" ? NO_PERSON_REASON : "ended early"} : gameOver(state);
       const canUndo = Boolean(mine && mayUndoPlay(state, playBack, seat, rng.checkpoint()));
-      const projected = whyNotFor(projectFor(state, seat), seat, mine ? controller.pending : null);
+      /* `combat`: a creature also says what it assigns where that is not its power (B10: a 0/6 that hit for six). */
+      const projected = whyNotFor(projectFor(state, seat, {combat: true}), seat, mine ? controller.pending : null);
       if (canUndo) {
         for (const player of projected.players) for (const zone of Object.values(player.zones ?? {}))
           for (const card of zone.cards ?? []) if (card.cardId === playBack.objectId) card.undoable = true;
@@ -1419,7 +1421,7 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         departures: structuredClone(departures),
         seats: api.seats,
         waitingOn: pendingSeat === null ? null : seats[pendingSeat].seatId,
-        decision: mine ? withStepBack(seat, withCancel(describeDecision(state, combatWords(state, structuredClone(controller.pending)), pendingActions, projected), seat)) : null,
+        decision: mine ? withStepBack(seat, withCancel(describeDecision(state, combatHints(state, combatWords(state, structuredClone(controller.pending))), pendingActions, projected), seat)) : null,
         state: projected,
         /* What this seat's permanents could tap for (actions.mjs, manaSources): the board's Mana Pool. */
         manaSources: deriving(state, () => manaSources(state, seat)),
