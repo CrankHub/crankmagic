@@ -4573,10 +4573,6 @@ button.cm-vitals{cursor:pointer}
 /* a message said while the window is open stands clear of the foot's buttons */
 #cm-dialog.cm-set-dialog>.cm-toast{bottom:calc(max(16px,(100dvh - 680px)/2) + 84px)!important}
 @media(max-width:560px){#cm-dialog.cm-set-dialog>.cm-toast{bottom:88px!important}}
-/* the rail's own row, above who you are; on a phone the account menu carries it */
-#matrix-v2 .cm-rail-settings{display:flex;width:100%;justify-content:flex-start;gap:10px;min-height:42px;margin:0 0 8px;padding:0 12px;border:1px solid var(--v-line);border-radius:var(--v-radius);background:none;color:var(--v-ink);font-weight:600}
-#matrix-v2 .cm-rail-settings:hover{background:var(--v-raised)}
-@media(max-width:760px){#matrix-v2 .cm-rail-settings{display:none}}
 /* the account menu's head, and the lock on what only the owner sees */
 #cm-user-menu .cm-account{display:flex;align-items:center;gap:10px;padding:4px 10px 8px}
 #cm-user-menu .cm-account>div{min-width:0;flex:1 1 auto}
