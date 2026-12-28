@@ -152,9 +152,9 @@ export const HISTORY_TAIL = 150;      // lines at least kept in the record (at l
 export const HISTORY_PAGE = 100, HISTORY_PAGE_MAX = 200;
 /* A history line as a view carries it (docs/ui-lane/history-and-targets-contract.md): the sentence, and the same as data when the
    line has it. The room's own working fields (a draw's count, a quiet step's list) stay in the room. */
-const shownLine = ({turn, seq, text, mark, actor, source, targets, modes, cards}) => ({turn, seq, text,
+const shownLine = ({turn, seq, text, mark, actor, source, targets, modes, cards, revealed}) => ({turn, seq, text,
   ...(mark ? {mark} : {}), ...(actor !== undefined ? {actor} : {}), ...(source ? {source} : {}), ...(targets ? {targets} : {}),
-  ...(modes ? {modes} : {}), ...(cards ? {cards} : {})});
+  ...(modes ? {modes} : {}), ...(cards ? {cards} : {}), ...(revealed ? {revealed} : {})});
 const REFUSALS_SAID = 20;
 /** How a game that ended because every person was out says so (`endWhenNoPerson`). */
 export const NO_PERSON_REASON = "every person had left the game, so it ended there";         // refused pilot answers kept in full with the match's tally; the count itself is never trimmed
@@ -1444,6 +1444,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
         ...(holds(seatId) ? {yielding: true} : mayYield(seat) ? {mayYield: true} : {}),
         /* Which of its own turns this is, when the turn is this seat's (the board says "your 2nd"). */
         ...(turnsOf && state.activePlayer === seat && turnsOf[seatId] ? {yourTurn: turnsOf[seatId]} : {}),
+        /* Which of their own turns the turn's player is on, whoever is looking (B14: the header's count is everyone's). */
+        ...(turnsOf && turnsOf[seats[state.activePlayer]?.seatId] ? {activeTurn: turnsOf[seats[state.activePlayer].seatId]} : {}),
       };
     },
 

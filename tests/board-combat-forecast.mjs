@@ -76,6 +76,17 @@ try {
   eq(await tile([BEAR], [TORTOISE]), "Your creature dies", "blocking the Tortoise warns");
   eq(await tile([DANITHA], [BEAR]), "Kills the attacker and survives", "a first striker blocking a 2/2");
   eq(await tile([BEAR], [BEAR]), "Both die", "2/2 into 2/2");
+  /* B14: the turn player's own turn beside the game's, and a run of reveals folded to its count, the cards one press away. */
+  const v = viewOf(table([BEAR], [BEAR]));
+  v.activeTurn = 9; v.state.turn = 33; v.decision = {id: "priority:9", kind: "priority", title: "Priority", mode: "one", min: 1, max: 1, options: [{index: 0, act: "pass", label: "Pass priority"}]};
+  v.history = [{seq: 0, turn: 33, actor: 1, revealed: 3, text: "AI 2 revealed 3 cards: Goblin Chieftain, Goblin King, Siege-Gang Commander",
+    cards: ["Goblin Chieftain", "Goblin King", "Siege-Gang Commander"].map((name) => ({name, ref: null}))}];
+  sock.send(JSON.stringify({type: "view", view: v})); await page.waitForTimeout(300);
+  eq((await page.locator("#cm-board .cm-board-turn").first().innerText()).replace(/\s+/g, " ").includes("TURN 33 \u00b7 your 9th"), true, "the header says your own 9th turn beside the game's 33rd");
+  const line = page.locator("#cm-board .cm-history-whole li").filter({hasText: "revealed"}).first();
+  eq((await line.innerText()).includes("Goblin King"), false, "a run of reveals is one short line with its count");
+  await line.locator("[data-action=board-history-cards]").click(); await page.waitForTimeout(200);
+  eq(await line.locator(".cm-card-ref").allInnerTexts(), ["Goblin Chieftain", "Goblin King", "Siege-Gang Commander"], "and a press shows each card, each one press from reading it");
   eq(errors, [], "no page errors");
   console.log(`board-combat-forecast: ${checks} checks passed -- the playtest's combat cases say what the rules give, or say nothing; keywords a creature has now on its tile; the block panel warns, with trample`);
 } finally {await context.close(); await close();}

@@ -1995,7 +1995,7 @@ globalThis.CrankBoard = Object.seal({
     return `${boardHeader()}
       <div class="cm-full-mine cm-stage-region" aria-label="Tabletop" data-layout="stage">
         ${mode === "focus" ? `${rear}${focusSlot(big)}` : `${rear}<div class="cm-stage-front">${mat(big, {size: "full", head: "none"})}${corner}</div>`}
-        <div class="cm-stage-caption${lifeShut ? ' is-shut' : ''}"><span class="cm-stage-turnrow"><span class="cm-board-turn" title="Turn ${view.state.turn} of the game, counting every player's${view.yourTurn ? `; your ${ordinal(view.yourTurn)} turn` : ''}">TURN ${view.state.turn}</span><button type="button" class="cm-stage-lifetoggle" data-action="board-life-toggle" aria-expanded="${!lifeShut}" aria-controls="cm-stage-life-list" aria-label="${lifeShut ? 'Show' : 'Hide'} the players' life totals" title="${lifeShut ? 'Show' : 'Hide'} the players' life totals"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lifeShut ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'}"/></svg></button></span>${lifeShut ? '' : `<div class="cm-stage-life-list" id="cm-stage-life-list" role="group" aria-label="Player life totals">${lifeList()}</div>`}</div>
+        <div class="cm-stage-caption${lifeShut ? ' is-shut' : ''}"><span class="cm-stage-turnrow"><span class="cm-board-turn" title="Turn ${view.state.turn} of the game, counting every player's${view.activeTurn ? `; ${isYou(view.state.turnPlayerId) ? 'your' : `${e(nameOf(view.state.turnPlayerId))}'s`} ${ordinal(view.activeTurn)} turn` : ''}">TURN ${view.state.turn}${view.activeTurn ? `<small class="cm-turn-own"><span aria-hidden="true"> · ${e(isYou(view.state.turnPlayerId) ? 'your' : 'their')} ${ordinal(view.activeTurn)}</span><span class="cm-sr-only">; ${e(isYou(view.state.turnPlayerId) ? 'your' : `${nameOf(view.state.turnPlayerId)}'s`)} ${ordinal(view.activeTurn)} turn</span></small>` : ''}</span><button type="button" class="cm-stage-lifetoggle" data-action="board-life-toggle" aria-expanded="${!lifeShut}" aria-controls="cm-stage-life-list" aria-label="${lifeShut ? 'Show' : 'Hide'} the players' life totals" title="${lifeShut ? 'Show' : 'Hide'} the players' life totals"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lifeShut ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'}"/></svg></button></span>${lifeShut ? '' : `<div class="cm-stage-life-list" id="cm-stage-life-list" role="group" aria-label="Player life totals">${lifeList()}</div>`}</div>
         ${stageEnabled() ? [0, 1, 2, 3].map((i) => `<span class="cm-stage-corner" data-corner="${i}" aria-hidden="true"></span>`).join("") : ""}
         ${mode === "focus" && !matMax ? `<span class="cm-mat-outline" aria-hidden="true"></span>${MAT_EDGES.map((k) => `<span class="cm-mat-handle" data-edge="${k}" aria-hidden="true"></span>`).join("")}` : ""}
         ${actionBar()}
@@ -2499,8 +2499,16 @@ globalThis.CrankBoard = Object.seal({
     }
     return -1;
   };
+  /* A run of reveals is one line with its count; the cards are one press away (ROB-736, B14: twenty-five lines for Goblin
+     Recruiter). Which lines are open is kept here, so a redraw leaves them as they were. */
+  const revealOpen = new Set();
   function lineHtml(l) {
-    const text = String(l.text ?? "");
+    const all = String(l.text ?? ""), head = l.revealed > 1 ? / cards: /.exec(all) : null;
+    if (!head) return namesHtml(l, all);
+    const open = revealOpen.has(l.seq), cut = head.index + head[0].length - 2;
+    return `${e(all.slice(0, cut))} <button type="button" class="cm-history-more-cards" data-action="board-history-cards" data-seq="${l.seq}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} the ${l.revealed} cards"><span aria-hidden="true">${open ? "▾" : "▸"}</span></button>${open ? ` ${namesHtml(l, all.slice(cut + 2))}` : ""}`;
+  }
+  function namesHtml(l, text) {
     let out = "", at = 0;
     for (const c of Array.isArray(l.cards) ? l.cards : []) {
       if (!c || !c.name) continue;
@@ -4919,6 +4927,7 @@ globalThis.CrankBoard = Object.seal({
   actions["board-zoom-open"] = (el) => inspect(el.dataset.card);
   actions["board-inspect"] = el => inspect(el.dataset.ref, el.dataset.kind || "card");
   actions["board-history-earlier"] = () => loadEarlier();
+  actions["board-history-cards"] = (el) => {const seq = Number(el.dataset.seq); if (!revealOpen.delete(seq)) revealOpen.add(seq); draw(); document.querySelector(`[data-action=board-history-cards][data-seq="${seq}"]`)?.focus({preventScroll: true});};
   /* Scrolling to the end of a History list asks for the lines before it, as a press on "Load earlier" does. */
   document.addEventListener("scroll", (event) => {
     const t = event.target;

@@ -87,7 +87,8 @@ export function historyLines(event, names = []) {
       if (!f.card) return [];
       const spell = f.kind === undefined || f.kind === "spell";
       if (f.hasFizzled) return line(`${mention(f.card)}${spell ? "" : "'s ability"} fizzled: its target is gone`, src(f.card));
-      return line(`${mention(f.card)} resolved`, src(f.card));
+      /* A triggered or activated ability says it is one, so it is not read as the card's spell (ROB-736, B14). */
+      return line(`${mention(f.card)}${spell ? "" : "'s ability"} resolved`, src(f.card));
     }
     case "GameEventCardChangeZone": {
       const from = f.from && f.from.zoneType, to = f.to && f.to.zoneType, owner = f.card ? f.card.owner : undefined;
@@ -122,17 +123,20 @@ export function historyLines(event, names = []) {
       const all = f.attackers || [];
       if (!all.length) return [];
       const defender = (a) => (a.defender && Number.isInteger(a.defender.playerId) ? a.defender.playerId : null);
+      /* The planeswalker or battle attacked, where it was not the player themself (CR 506.3; B14). */
+      const permanent = (a) => a.defender?.planeswalker ?? a.defender?.battle ?? null;
       /* Whom each attacked, said when the event says (Rob, 2026-10-30: "by whom with what and to whom with what"): "Rob attacked
          Maya with Bear, Wolf; Sam with Elf". An attacker whose defender is not said is listed after "with". */
       const groups = [];
       for (const a of all) {
-        const d = defender(a), group = groups.find((g) => g.d === d);
-        if (group) group.cards.push(a.card); else groups.push({d, cards: [a.card]});
+        const d = defender(a), at = permanent(a), group = groups.find((g) => g.d === d && g.at?.cardId === at?.cardId);
+        if (group) group.cards.push(a.card); else groups.push({d, at, cards: [a.card]});
       }
       const said = groups.every((g) => g.d !== null)
-        ? groups.map((g, i) => `${i === 0 ? `${who(f.player.playerId)} attacked ` : ""}${who(g.d)} with ${g.cards.map(mention).join(", ")}`).join("; ")
+        ? groups.map((g, i) => `${i === 0 ? `${who(f.player.playerId)} attacked ` : ""}${g.at ? `${who(g.d)}'s ${mention(g.at)}` : who(g.d)} with ${g.cards.map(mention).join(", ")}`).join("; ")
         : `${who(f.player.playerId)} attacked with ${all.map((a) => mention(a.card)).join(", ")}`;
-      const targets = groups.filter((g) => g.d !== null).map((g) => ({kind: "player", id: g.d, name: who(g.d)}));
+      const targets = groups.filter((g) => g.d !== null).map((g) => (named(g.at)
+        ? {kind: "object", id: g.at.cardId ?? null, name: g.at.name} : {kind: "player", id: g.d, name: who(g.d)}));
       return line(said, {...by(f.player.playerId), ...(targets.length ? {targets} : {})});
     }
     case "GameEventBlockersDeclared": {
@@ -189,6 +193,45 @@ export function pushLine(history, line) {
   return history;
 }
 
+/* CAUSE BEFORE EFFECT (ROB-736, B14). The engine changes a life total and then says the damage that changed it; and lifelink's
+   gain is said with no cause. Damage is put before the life it took, and a lifelink gain names whose lifelink it was. */
+const lostLife = (line, name) => {
+  const m = line?.text.startsWith(`${name}: `) ? /^(-?\d+) → (-?\d+) life$/.exec(line.text.slice(name.length + 2)) : null;
+  return m ? Number(m[1]) - Number(m[2]) : 0;
+};
+function inCauseOrder(history, event, l, names) {
+  const f = event?.data?.fields || {}, last = history[history.length - 1];
+  const who = (id) => names[id] ?? `Seat ${Number(id) + 1}`;
+  if (event.kind === "GameEventPlayerDamaged" && !f.infect && last && last.turn === l.turn && lostLife(last, who(f.target.playerId)) >= f.amount) {
+    history.pop();
+    pushLine(history, l);
+    pushLine(history, last);
+    return true;
+  }
+  if (event.kind === "GameEventPlayerLivesChanged" && f.lifelink) {
+    const dealt = history.slice(-2).reverse().find((x) => x.turn === l.turn && x.source && / dealt \d+ to /.test(x.text));
+    if (!dealt) return false;
+    pushLine(history, {...l, text: `${l.text} · ${dealt.source.name}'s lifelink`, source: dealt.source, cards: [dealt.source]});
+    return true;
+  }
+  return false;
+}
+
+/* CARDS REVEALED ONE AFTER ANOTHER by one player are one line with a count (Goblin Recruiter's twenty-five), every card still
+   named in it and in `cards`; `revealed` is the count, for the board to fold the names away. */
+function revealedTogether(history, event, l) {
+  const last = history[history.length - 1];
+  if (event.kind !== "GameEventCardRevealed" || !last || last.turn !== l.turn || last.actor !== l.actor) return false;
+  const head = /^(.*?) revealed (?:\d+ cards: )?/, was = head.exec(last.text), now = head.exec(l.text);
+  if (!was || !now || was[1] !== now[1]) return false;
+  const names = `${last.text.slice(was[0].length)}, ${l.text.slice(now[0].length)}`;
+  last.revealed = (last.revealed ?? 1) + 1;
+  last.text = `${was[1]} revealed ${last.revealed} cards: ${names}`;
+  last.cards = [...(last.cards ?? []), ...(l.cards ?? [])];
+  delete last.source;
+  return true;
+}
+
 /**
  * Add an event's lines to a history, in place: draws by the same player in a row are counted on one line, every line is
  * numbered (`seq`), and the history keeps its newest `keep` lines (HISTORY_LIMIT unless the room, which keeps the whole game,
@@ -198,6 +241,7 @@ export function addToHistory(history, event, names = [], {keep = HISTORY_LIMIT} 
   for (const l of historyLines(event, names)) {
     const last = history[history.length - 1];
     if (l.draw && last && last.draw && last.who === l.who && last.turn === l.turn) {last.n += 1; last.text = drawText(names, last); continue;}
+    if (!l.draw && (revealedTogether(history, event, l) || inCauseOrder(history, event, l, names))) continue;
     pushLine(history, l.draw ? {...l, text: drawText(names, l)} : l);
   }
   if (history.length > keep) history.splice(0, history.length - keep);
