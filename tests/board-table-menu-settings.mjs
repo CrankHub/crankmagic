@@ -34,8 +34,8 @@ const table = {tableId: TABLE, phase: "playing", matchId: sample.matchId, away: 
 let checks = 0;
 const ok = (c, m) => {assert.ok(c, m); checks += 1;};
 
-async function board(mode) {
-  const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: "reduce", serviceWorkers: "block"});
+async function board(mode, viewport = {width: 1440, height: 900}) {
+  const context = await browser.newContext({viewport, reducedMotion: "reduce", serviceWorkers: "block"});
   await context.addInitScript((m) => {localStorage.setItem("cm-board-view", m); localStorage.setItem("crankmagic-audio-muted", "true");}, mode);
   const page = await context.newPage();
   if (stub) await stub(page);
@@ -136,6 +136,23 @@ try {
     await page.locator("#cm-user-menu:popover-open").waitFor({timeout: 5000});
     ok(await page.locator("#cm-user-menu .cm-menu-pages").count() === 0, `${mode}: a page opens from there, and off the table the menu has no pages`);
     ok(errors.length === 0, `${mode}: no page error (${errors[0] || "none"})`);
+    await context.close();
+  }
+  /* Maximized, the same row is the way back. */
+  {
+    const {page, context, errors} = await board("focus"), row = page.locator("#cm-table-menu [data-action=board-max]"), open = () => page.locator("#cm-board [data-action=board-table-menu]").click();
+    await open(); await row.click(); await page.locator("#cm-board[data-max]").waitFor();
+    await open(); const said = (await row.innerText()).trim();
+    await row.click(); await page.locator("#cm-board:not([data-max])").waitFor();
+    ok(/Restore my board$/.test(said) && !errors.length, `focus, maximized: the row says Restore my board, and puts it back (${said.replace(/\s+/g, " ")})`);
+    await context.close();
+  }
+  /* 7. A phone has one board on the screen already, so its Table menu offers no Maximize. */
+  {
+    const {page, context, errors} = await board("focus", {width: 390, height: 844});
+    await page.locator("#cm-board [data-action=board-table-menu]").first().click();
+    const rows = await page.locator("#cm-table-menu .cm-menu-row>span:last-child").allInnerTexts();
+    ok(rows[0] === "History" && !rows.some((r) => /my board/.test(r)) && !errors.length, `390: the Table menu starts at History, with no Maximize (${rows.join(", ")})`);
     await context.close();
   }
   console.log(`board-table-menu-settings: ${checks} checks passed -- no setting in the Table or Camera menus but Camera's own; ⚙ reaches Background and the drawer modules, seen at once and kept by Save.`);
