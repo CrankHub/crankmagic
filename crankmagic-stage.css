@@ -2302,3 +2302,21 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* A menu you opened is over the decision waiting on you (its slot is at 60), until you shut it: Table ▾ holds End game and
    Leave, and Camera ▾ every slider, and the decision's panel lay over both (ROB-724). */
 #matrix-v2 .cm-board .cm-stage-top:has(#cm-table-menu,.cm-stage-camera>div){z-index:61}
+
+/* THE PHONE'S HEADER, EVERY BUTTON CLEAR OF THE NEXT (Rob's staging board, 2026-12-28). ✉ and ▾ are drawn by the phone's own fonts, so a
+   width taken from the text differs from phone to phone: ✉ 7px wider put Table over a fifth of the account button at 390, and all of it at
+   360. Each width is set here instead: three icons of 44, ✉ at 34, the account at 40, then Table and Camera share what is left. */
+#matrix-v2 .cm-board[data-phone]{--phone-spare:clamp(0px,calc(100vw - 360px),33px);--phone-table:calc(59px + var(--phone-spare)*.36);--phone-camera:calc(76px + var(--phone-spare)*.64)}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail{gap:1px;padding-right:0}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-phone-icon{flex:none;padding:0;overflow:visible}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-stage-profile{gap:1px}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-stage-profile>:is(.cm-feedback-glyph,.cm-profile-avatar){flex:none;box-sizing:border-box;padding:0;overflow:hidden}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-feedback-glyph{width:34px;min-width:34px;height:44px;min-height:44px}
+#matrix-v2 .cm-board[data-phone] .cm-phone-rail .cm-profile-avatar{width:40px;min-width:40px;height:40px;min-height:40px}
+#matrix-v2 .cm-board[data-phone] .cm-phone-badge{right:0}
+#matrix-v2 .cm-board[data-phone]>.cm-stage-camera{right:6px;box-sizing:border-box;width:var(--phone-camera);min-width:0}
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu{right:calc(7px + var(--phone-camera));width:var(--phone-table)}
+#matrix-v2 .cm-board[data-phone]>:is(.cm-stage-camera,.cm-table-menu)>button{box-sizing:border-box;width:100%;min-height:44px;padding-inline:0;white-space:nowrap}
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu>button{min-height:46px}
+/* An open menu is over the question the game is waiting on, as it is on a desktop. */
+#matrix-v2 .cm-board[data-phone]>:is(.cm-table-menu:has(>#cm-table-menu),.cm-stage-camera:has(>div)){z-index:61}
