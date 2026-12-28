@@ -24,6 +24,7 @@
  * asked rarely and a person waits little.
  */
 import {scoredPilot} from "./scored-pilot.mjs";
+import {PLAYTEST_RULES} from "./ladder.mjs";
 
 export const AGENT_PILOT_ID = "agent";
 /* How close two plans must score for the model to be asked about a cast: Hard's plans are worth a few points each. */
@@ -32,7 +33,18 @@ export const CLOSE_HAND = 0.1;
 
 /** @param {{seat: number, cards?: Function, deck?: string[], seed?: string, close?: number, picks?: boolean, disposition?: object, pressured?: boolean}} options */
 export function agentPilot({seat, cards = () => null, deck = [], seed = "", close = CLOSE, picks = false, disposition = null, pressured = true} = {}) {
-  const hard = scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition, pressured});
+  /* HARD AS EVERY OTHER HARD SEAT PLAYS IT, on the ladder (ROB-732), from `pilotRules` 10, which the view says. The Veteran was left off the
+     ladder when it was built (ROB-693), so it never countered a spell and cast its instants whenever it had the mana; a match from before
+     still plays it so. */
+  const before = scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition, pressured}), laddered = new Map();
+  const hardIn = (view) => {
+    const rules = view?.pilotRules ?? 0;
+    if (rules < PLAYTEST_RULES) return before;
+    if (!laddered.has(rules)) laddered.set(rules, scoredPilot({seat, cards, deck, setting: "hard", seed, picks, disposition, pressured, ladder: true, rules}));
+    return laddered.get(rules);
+  };
+  const asked = Object.fromEntries(["choose", "answer", "pressureOf", "behaviorOf", "margin", "explain"].map((name) => [name, (view, ...rest) => hardIn(view)[name](view, ...rest)]));
+  const hard = {...before, ...asked};
   return {
     ...hard,
     id: AGENT_PILOT_ID,

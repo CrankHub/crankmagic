@@ -159,7 +159,8 @@ export function pushSpell(state, objectId, {controller, targets = [], permanent 
  * `sourceId` may be null for an ability whose source has already left the battlefield, which is a
  * legal position (CR 113.7a) rather than a bug.
  */
-/* `name`: what an ability with no source is called -- the game's own triggers', their designation (CR 725.2; rules/trigger.mjs). */
+/* `name`: what an ability whose source is not there is called -- a source gone, as it last was (CR 113.7a), or the game's own
+   triggers', their designation (CR 725.2; rules/trigger.mjs). */
 export function pushAbility(state, {sourceId = null, controller, abilityId, kind = "ability", targets = [], script = null, about = null, x = null, lastKnown = null, spent = null, paidFor = null, offspring = false, squad = 0, kicked = 0, sourceTransforms = undefined, name = null} = {}) {
   if (!abilityId) throw new Error("An ability on the stack needs an abilityId, or nothing can resolve it");
   const source = sourceId === null ? null : state.objects[sourceId];
@@ -461,7 +462,7 @@ function paradigmResolves(state, entry) {
     ...(object.spell ? {spell: structuredClone(object.spell)} : {}), ...(object.subtypes ? {subtypes: [...object.subtypes]} : {}),
     ...(object.supertypes ? {supertypes: [...object.supertypes]} : {}), ...(object.colors ? {colors: [...object.colors]} : {}),
     ...(object.colorIdentity ? {colorIdentity: [...object.colorIdentity]} : {})};
-  const delayed = {at: "precombat main", yourTurn: true, forever: true, controller: entry.playerId, source: null,
+  const delayed = {at: "precombat main", yourTurn: true, forever: true, controller: entry.playerId, source: null, called: object.card,
     text: `Paradigm: you may cast a copy of ${object.card} without paying its mana cost.`,
     effects: [{effect: "play", copyOf, free: true}]};
   (state.delayedTriggers ??= []).push(delayed);
@@ -471,7 +472,7 @@ function paradigmResolves(state, entry) {
 /* The entry's source by name, as the stack showed it to everyone -- or, gone before its trigger reached the stack, as it last was.
    Nothing for one that had no name: face down (CR 708.2a), it is never named. */
 function sourceCalledOf(entry) {
-  if (entry.name) return {sourceCalled: {cardId: entry.cardId ?? null, name: entry.name}};
+  if (entry.name) return {sourceCalled: {cardId: entry.cardId ?? entry.lastKnown?.cardId ?? null, name: entry.name}};
   if (entry.lastKnown?.name) return {sourceCalled: {cardId: entry.lastKnown.cardId ?? null, name: entry.lastKnown.name}};
   return {};
 }
