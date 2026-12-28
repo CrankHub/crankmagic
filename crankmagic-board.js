@@ -453,7 +453,8 @@ globalThis.CrankBoard = Object.seal({
      out a payment. Three questions, one panel: what to tap for a cast or an ability (`cost` "mana", each option a whole way), and
      "Pay {2}: choose the mana" (options that are single mana, `picked` the ones chosen; or whole ways in words). */
   const PAY_UNITS=/^(?:unless-mana|play-mana|attack-tax|block-tax):/, PAY_WAYS=/^(?:unless-plan|play-plan):/;
-  const manaText = mana => ['W','U','B','R','G','C'].map(k=>`{${k}}`.repeat(mana?.[k] || 0)).join('');
+  /* The count is the room's, so it is bounded before it sizes a string: no payment is a hundred of one color. */
+  const manaText = mana => ['W','U','B','R','G','C'].map(k=>`{${k}}`.repeat(Math.min(99,Math.max(0,Math.trunc(Number(mana?.[k]) || 0))))).join('');
   /* One option's sources: each {id, name, mana}, then what comes from the pool, and life. `type` is what makes two alike. */
   function payItems(o) {
     const path=o.decisionPath || [],items=[],made={};
