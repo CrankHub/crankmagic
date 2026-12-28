@@ -19,5 +19,17 @@ synced folder). `CRANKMAGIC_REPO` points at another checkout when needed.
 | `metrics.mjs` | What a game did for one seat, off its journal. |
 | `mana-check.mjs` | Whether an AI seat counts mana from a source with a choice. |
 | `diverge.mjs` | The first journal event where a replay differs from its record. |
+| `batch.mjs`, `batch-game.mjs` | A deck file played many times on several processes, one line a game, with a time limit a game. |
+| `batch-report.mjs` | The reports for each deck from a batch's lines. |
+
+## A batch
+
+    node tools/sim/table/batch.mjs --decks <decks.json> --out <dir> --games 300 --jobs 20 --limit-s 120
+    node tools/sim/table/batch-report.mjs --in <dir> --decks <decks.json> --guides <deck-guides.json> --out <dir>/report
+
+Each deck plays against three of the others, drawn by the seed with their personas and the turn order, every seat at
+Hard. A game that reaches the time limit is stopped, kept with what it had reached, and marked; it is never a win or a
+loss. The same command run again plays only the games not yet in `games.jsonl`. A finished game is the same for the same
+deck file, slot and seed on the same commit; which games the limit stops depends on the machine and its load.
 
 The order of work, and the gates between the steps, are in the program's plan and on ROB-738.
