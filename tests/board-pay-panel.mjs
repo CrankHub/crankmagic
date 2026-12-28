@@ -26,7 +26,7 @@ const sample=JSON.parse(readFileSync(path.join(ROOT,'docs/reference/replit-sampl
 const html=readFileSync(path.join(ROOT,'index.html'),'utf8').replace('</head>','<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
 let checks=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};const ok=(c,m)=>{assert.ok(c,m);checks++;};
 const fixtures={'Heal Three':{types:['Instant'],manaCost:'{W}',colors:['W'],spell:{id:'s',text:'You gain 3 life.',targets:[],effects:[{effect:'gainLife',amount:3}]}}};
-const game=(lands,hand,{theirs=['Forest'],steps=[]}={})=>runScenario({name:'Pay panel',pooledTaps:true,xTaps:true,abilityTaps:true,abilityManaTaps:true,setup:[
+const game=(lands,hand,{theirs=['Forest'],steps=[],more={}}={})=>runScenario({name:'Pay panel',pooledTaps:true,xTaps:true,abilityTaps:true,abilityManaTaps:true,...more,setup:[
  {seat:0,zone:'hand',cards:hand},{seat:0,zone:'battlefield',cards:lands},{seat:1,zone:'battlefield',cards:theirs}],steps},catalog.definition,fixtures).state;
 /* The room's view of this state for seat 0: its offers with the words the room gives them, or the question it is asked. */
 function viewed(state,revision){
@@ -144,5 +144,19 @@ try{
   const state=game(['Forest','Island','Plains','Forest'],['Reclamation Sage']),t=await sit(state),[sage]=named(state,'Reclamation Sage');
   await t.press(offer(sage));await t.press('[data-action=board-flow-cancel]');
   eq([state.awaiting ?? null,state.stack.length,tapped(state),state.objects[sage].zone],[null,0,[],'hand'],'Cancel: nothing cast, nothing tapped');await t.context.close();}
+ {/* A source that asks a price (ROB-730: a pain land, Mana Confluence), in a table's new matches: the price of the way shown is on the
+     panel before Confirm, it changes with the source Replace puts in, and what is paid is what was shown. */
+  const state=game(['Mana Confluence','Caves of Koilos','Forest'],["Night's Whisper"],{more:{pricedTaps:true,xReduced:true}}),t=await sit(state),[whisper]=named(state,"Night's Whisper");
+  const PRICE='#cm-board-decision .cm-choice-review li[data-kind=cost]';
+  await t.press(offer(whisper));
+  eq(await texts(t),['Caves of Koilos','Forest'],'priced: the way shown');
+  eq(await texts(t,PRICE),['1 damage to you'],'priced: its price is named before Confirm');await fits(t,'priced');
+  const sent=t.sent.length;
+  await t.press(swap(t,'Caves of Koilos'));await t.press(t.page.locator('.cm-pay-others [data-action=board-pay-with]').filter({hasText:'Mana Confluence'}));
+  eq(await texts(t),['Mana Confluence','Forest'],'priced: another source put in');
+  eq(await texts(t,PRICE),['Pay 1 life'],'priced: the price is that source\'s now');
+  eq([t.sent.length,state.players[0].life,tapped(state)],[sent,40,[]],'priced: nothing is paid before Confirm');
+  await t.press(CONFIRM);
+  eq([state.stack.length,state.players[0].life,tapped(state)],[1,39,['Forest','Mana Confluence']],'priced: paid as shown');eq(t.errors,[],'no page errors');await t.context.close();}
  console.log(`board-pay-panel: ${checks} checks passed`);
 }finally{await close();}

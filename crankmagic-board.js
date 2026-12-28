@@ -510,6 +510,9 @@ globalThis.CrankBoard = Object.seal({
     /* Fewer picked than are owed (one put back from the table): what may pay the rest. */
     return rows+(p?.left ? `<li class="cm-pay-others" role="group" aria-label="${e(`{${p.left}} left to pay`)}">${p.spare.map(choice).join('')}</li>` : '');
   }
+  /* What the way shown asks beside its mana (ROB-730: a pain land's damage, Mana Confluence's life), in the room's words: shown with the
+     payment, so nothing is paid that the panel did not name. */
+  const payPrice = (d,p) => [...new Set(p.indices.map(i=>d.options.find(o=>o.index===i)?.decisionPath?.find(n=>n.key==='mana-price')?.label).filter(Boolean))];
   function payPanel(d,p) {
     const cast=payCast(d),source=findCard(d.sourceId ?? cast?.cardId ?? (String(d.id).startsWith('choose-cost:')?Number(String(d.id).split(':')[1]):undefined));
     /* What was picked on the way here -- its modes, its targets, its X -- so the one Confirm shows the whole of it. */
@@ -520,7 +523,7 @@ globalThis.CrankBoard = Object.seal({
     /* Many kinds of source, or a list open among them: smaller rows, so the panel stays in the window without scrolling. */
     const listed=review.length+new Set(p.items.map(x=>x.type)).size+(pay.open?p.others(pay.open).length+1:p.left?p.spare.length:0),tight=listed>4;
     return `<section class="cm-board-decision cm-choice-flow cm-flow-pay${tight?' is-tight':''}" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="confirm" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:symbolsIn(d.title)}</h2>${costLine(p)}${forRunNote(d)+rewindNote(d)}
-      <div class="cm-board-options"><ul class="cm-choice-review">${rows}${payRows(d,p.items,p)}${over?`<li data-kind="mana"><span>Pay</span>${symbolsIn(surplus.reviewLabel)}</li>`:''}</ul></div>
+      <div class="cm-board-options"><ul class="cm-choice-review">${rows}${payPrice(d,p).map(w=>`<li data-kind="cost"><span>${symbolsIn(w)}</span></li>`).join('')}${payRows(d,p.items,p)}${over?`<li data-kind="mana"><span>Pay</span>${symbolsIn(surplus.reviewLabel)}</li>`:''}</ul></div>
       <div class="cm-decide-actions">${b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId},true,{disabled:sending || p.left>0}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`)}${back}${stepBackButton()}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
   /* A cast or activation with nothing left to pick but its payment, and more than one way to pay (the offer says so): taken to the
@@ -3995,7 +3998,7 @@ globalThis.CrankBoard = Object.seal({
         const text=current.status==='confirm'?`${chosen.length?`${chosen.join(', ')}. `:''}Confirm`:labels.join(', ')+(current.choices.length>labels.length?`, and ${current.choices.length-labels.length} more`:'');
         return {key:`flow:${d.id}:${flowPaused}:${JSON.stringify(choiceFlow.selections)}`,text:`${sentence(d.title)} ${sentence(text)}`};
       }
-      {const p=payNow(d);if(p)return {key:`pay:${d.id}:${p.indices.join(',')}`,text:`${d.title}. ${p.paying?'Paying':'Cost'} ${p.cost}. ${p.items.map(x=>`${x.name}${x.mana?` ${x.mana}`:''}`).join(', ')}. ${p.left?`{${p.left}} left to pay`:'Confirm'}.`};}
+      {const p=payNow(d);if(p)return {key:`pay:${d.id}:${p.indices.join(',')}`,text:`${d.title}. ${p.paying?'Paying':'Cost'} ${p.cost}. ${p.items.map(x=>`${x.name}${x.mana?` ${x.mana}`:''}`).join(', ')}. ${payPrice(d,p).map(w=>`${w}. `).join('')}${p.left?`{${p.left}} left to pay`:'Confirm'}.`};}
       if (d.kind === "draw") return {key: `ask:${d.id}`, text: `${stepNow()}. Draw card.`};
       if (d.kind === "priority") {const w = waitingText(); return {key: `ask:${d.id}`, text: `${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
       const opts = d.options || [], shown = opts.slice(0, 6).map((o) => o.label);
