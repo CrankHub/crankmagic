@@ -182,7 +182,7 @@ try {
       near(await frontWidth(page), w1, .01, `${name}: at the same size on the screen`);
 
       /* 5. Camera's Zoom slider ends a glide */
-      await page.getByRole("button", {name: "Camera", exact: false}).click();
+      await page.getByRole("button", {name: "Camera ▾"}).click();
       const slider = page.getByRole("slider", {name: "Table zoom", exact: true});
       eq(await slider.inputValue(), want, `${name}: Camera's Zoom slider reads ${want}`);
       await page.mouse.move(at.x, at.y);

@@ -6,7 +6,7 @@
    so nothing points at a mat that is not there, and the life list is as it was.
 
    Proven here, from clean storage, in a real Chromium that goes into full screen and comes out of it:
-     * the Table menu's first item: a real button, the window symbol and the word Maximize, in a mouse's reach, in Focus and in 3D; none on a phone;
+     * the Table menu's first item: a real button, the window symbol and Maximize my board, in a mouse's reach, in Focus and in 3D; none on a phone;
      * pressed in Focus: the browser is in full screen, your mat is its whole room (margin to margin, from under the others' row down to the hand), the other
        three are in their row along the top, small, where they were; no handles, no outline, no Width or Height; the zoom is 100% while it lasts and the kept
        zoom and rectangle are not touched; the item now says Restore, with two windows;
@@ -86,8 +86,8 @@ const bounds=page=>page.evaluate(()=>{const box=sel=>[...document.querySelectorA
 /* the Table menu's item, as a reader and a mouse find it: the menu opened if it is shut */
 const item=async page=>{if(!await page.locator('#cm-table-menu').count()){await page.locator(TABLE).click();await page.locator('#cm-table-menu').waitFor();}
  return page.evaluate(sel=>{const all=document.querySelectorAll('#cm-board [data-action="board-max"]'),el=document.querySelector(sel);if(!el)return {count:all.length};const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,svg=el.querySelector('svg');
-  return {count:all.length,tag:el.tagName,type:el.type,text:el.textContent.trim(),title:el.title,first:el.parentElement.firstElementChild===el,hit:el.contains(document.elementFromPoint(x,y)),x,y,w:r.width,h:r.height,
-   svg:svg?{hidden:svg.getAttribute('aria-hidden'),w:svg.getBoundingClientRect().width,shapes:[...svg.children].map(c=>c.tagName.toLowerCase()),d:svg.innerHTML}:null,left:svg?svg.getBoundingClientRect().right<=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>{const g=document.createRange();g.selectNodeContents(n);return g.getBoundingClientRect().left;})[0]+1:false};},ITEM);};
+  return {count:all.length,tag:el.tagName,type:el.type,text:el.textContent.trim(),title:el.title,first:el.closest('#cm-table-menu').querySelector('button')===el,hit:el.contains(document.elementFromPoint(x,y)),x,y,w:r.width,h:r.height,
+   svg:svg?{hidden:svg.getAttribute('aria-hidden'),w:svg.getBoundingClientRect().width,shapes:[...svg.children].map(c=>c.tagName.toLowerCase()),d:svg.innerHTML}:null,left:svg?svg.getBoundingClientRect().right<=el.lastElementChild.getBoundingClientRect().left+1:false};},ITEM);};
 /* pressed with a real mouse: the full screen is asked for from the press itself */
 const press=async(page,settle,on)=>{const b=await item(page);await page.mouse.click(b.x,b.y);await page.waitForFunction(v=>!!document.fullscreenElement===v && document.getElementById('cm-board').hasAttribute('data-max')===v,on,{timeout:15000});await settle(450);};
 /* the mat is its whole room: margin to margin, from the others' row to the hand */
@@ -103,7 +103,7 @@ try{
   const r0=await rect(page),b0=await bounds(page),life0=await life(page);
   /* ---- the item ---- */
   let b=await item(page);
-  eq([b.count,b.tag,b.type,b.text,b.first],[1,'BUTTON','button','Maximize',true],'the Table menu\'s first item is one real button that says Maximize');
+  eq([b.count,b.tag,b.type,b.text,b.first],[1,'BUTTON','button','Maximize my board',true],'the Table menu\'s first item is one real button that says Maximize my board');
   ok(b.hit,'a mouse at its middle presses it');ok(b.h>=24 && b.w>=80,`it is a menu item's size (${b.w} by ${b.h})`);
   ok(b.svg && b.svg.hidden==='true' && b.svg.w>=12 && b.left,`the window symbol stands before the word, for the eye only (${JSON.stringify(b.svg)})`);
   eq(b.svg.shapes,['rect','path'],'one window: a frame and its title bar');
@@ -128,7 +128,7 @@ try{
   eq([await kept(page,RECT),await kept(page,ZOOM),await kept(page,LIFE)],[null,null,null],'Max keeps nothing of its own');
   /* ---- the item says Restore ---- */
   b=await item(page);
-  eq([b.count,b.text,b.first],[1,'Restore',true],'in Max the item says Restore');
+  eq([b.count,b.text,b.first],[1,'Restore my board',true],'in Max the item says Restore');
   ok(b.hit && b.svg && b.svg.shapes.length===2 && /V/.test(b.svg.d),'with two windows, one behind the other');
   ok(/size you set/.test(b.title),`its tip says what comes back (${b.title})`);
   await shot(page,'max-menu-restore');
@@ -165,14 +165,14 @@ try{
    for(const k of ['x','y','w','h'])near(r[k],r0[k],1,`restored: the mat's ${k} is what it was`);
    eq([bb.rear.length,bb.handles,bb.outline],[3,8,1],'restored: the handles and their outline are back');
    eq([await kept(page,RECT),await kept(page,ZOOM),await kept(page,LIFE)],[null,null,null],'restored: Max kept nothing');}
-  b=await item(page);eq(b.text,'Maximize','and the item says Maximize again');await page.locator(TABLE).click();await settle(120);
+  b=await item(page);eq(b.text,'Maximize my board','and the item says Maximize again');await page.locator(TABLE).click();await settle(120);
   /* ---- the browser leaves the full screen by itself ---- */
   await press(page,settle,true);
   await page.evaluate(()=>document.exitFullscreen());
   await page.waitForFunction(()=>!document.fullscreenElement && !document.getElementById('cm-board').hasAttribute('data-max'),null,{timeout:15000});await settle(450);
   {const r=await rect(page),bb=await bounds(page);
    for(const k of ['x','y','w','h'])near(r[k],r0[k],1,`the full screen left by the browser: Max ends with it, and the mat's ${k} is what it was`);
-   eq([bb.handles,(await item(page)).text],[8,'Maximize'],'the handles are back and the item says Maximize');}
+   eq([bb.handles,(await item(page)).text],[8,'Maximize my board'],'the handles are back and the item says Maximize');}
   eq(errors,[],'Focus: no browser errors');await context.close();
  }
  /* ================================================================== Focus: the zoom and a kept rectangle come back */
@@ -208,13 +208,13 @@ try{
   const {page,context,errors,settle}=await open(v,{noFull:true});
   const r0=await rect(page),b0=await bounds(page);
   let b=await item(page);
-  eq([b.count,b.text,b.hit],[1,'Maximize',true],'no full screen to give: the item is there all the same');
+  eq([b.count,b.text,b.hit],[1,'Maximize my board',true],'no full screen to give: the item is there all the same');
   await page.mouse.click(b.x,b.y);await page.locator('#cm-board[data-max]').waitFor();await settle(450);
   eq(await state(page),{max:true,full:false,any:false},'no full screen to give: the board is in Max in its window, and the browser was not asked for one');
   const m=await rect(page),bm=await bounds(page);
   await isRoom(page,m,bm,'Max in a window');
   ok(m.w>r0.w*1.5 && bm.rear.length===3,'Max in a window: the mat is the whole room and every board is drawn');
-  b=await item(page);eq(b.text,'Restore','Max in a window: the item says Restore');
+  b=await item(page);eq(b.text,'Restore my board','Max in a window: the item says Restore');
   await page.mouse.click(b.x,b.y);await page.waitForFunction(()=>!document.getElementById('cm-board').hasAttribute('data-max'));await settle(450);
   const r2=await rect(page);
   eq(await state(page),{max:false,full:false,any:false},'Max in a window, restored: Standard again');
@@ -226,14 +226,14 @@ try{
   const {page,context,errors,settle}=await open(v,{mode:'full'});
   const f0=await rect(page,FRONT),b0=await bounds(page);
   let b=await item(page);
-  eq([b.count,b.text,b.first],[1,'Maximize',true],'3D: the same item, first in the Table menu');
+  eq([b.count,b.text,b.first],[1,'Maximize my board',true],'3D: the same item, first in the Table menu');
   ok(b.hit,'3D: a mouse at its middle presses it');
   eq(b0.rear.length,3,'3D before: three other boards');
   await press(page,settle,true);await settle(400);
   eq(await state(page),{max:true,full:true,any:true},'3D pressed: Max, in the browser\'s full screen');
   eq((await bounds(page)).rear.length,3,'3D in Max: every board is drawn: the table already fills the screen');
   ok((await handHit(page)).every(Boolean),'3D in Max: every card of the hand is in a mouse\'s reach');
-  eq((await item(page)).text,'Restore','3D in Max: the item says Restore');await shot(page,'max-3d');
+  eq((await item(page)).text,'Restore my board','3D in Max: the item says Restore');await shot(page,'max-3d');
   await press(page,settle,false);await settle(400);
   const f2=await rect(page,FRONT);
   eq([await state(page),(await bounds(page)).rear.length],[{max:false,full:false,any:false},3],'3D restored: a window again, every board drawn');

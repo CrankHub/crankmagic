@@ -405,9 +405,9 @@ try{
   const {page,context,errors,settle}=await open(v,{width:1400,height:900});
   const r0=await rect(page);
   await page.locator('[data-action="board-camera"]').click();await settle();
-  const sliders=await page.locator('#cm-board [data-mat-size]').evaluateAll(els=>els.map(e=>[e.dataset.matSize,e.getAttribute('aria-label'),e.type,Number(e.min),Number(e.max),e.closest('label').textContent.trim().split(' ')[0]]));
+  const sliders=await page.locator('#cm-board [data-mat-size]').evaluateAll(els=>els.map(e=>[e.dataset.matSize,e.getAttribute('aria-label'),e.type,Number(e.min),Number(e.max),e.closest('label').querySelector('span:not([aria-hidden])').textContent]));
   eq(sliders.map(s=>s.slice(0,3)),[['width','Mat width','range'],['height','Mat height','range']],'Camera has a Width and a Height for the mat, each named in whole words');
-  eq(sliders.map(s=>s[5]),['Width','Height'],'and labeled so');
+  eq(sliders.map(s=>s[5]),['Mat width','Mat height'],'and labeled so');
   ok(sliders.every(s=>s[3]>=20 && s[3]<=100 && s[4]===200),`each runs from the smallest mat to twice the room (${JSON.stringify(sliders.map(s=>s.slice(3,5)))})`);
   const set=async(axis,key)=>{const el=page.locator(`#cm-board [data-mat-size="${axis}"]`);await el.focus();await page.keyboard.press(key);await settle(150);return {value:Number(await el.inputValue()),text:await el.getAttribute('aria-valuetext'),out:await el.evaluate(e=>e.parentElement.querySelector('output').textContent)};};
   const wMost=await set('width','End'),a=await rect(page);

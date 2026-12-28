@@ -160,6 +160,7 @@ const view = async (page, v) => {
 async function utilityOpener(page, action) {
   await closeProfile(page);
   if(action==='board-settings') return page.locator('#cm-board [data-action=board-settings]').first();
+  if(action==='pages') return page.locator('#cm-board [data-action=board-profile]').first();
   if(!await page.locator('#cm-table-menu').count()) await page.locator('[data-action=board-table-menu]').click();
   return page.locator(`#cm-table-menu [data-action="${action}"]`);
 }
@@ -755,7 +756,7 @@ try {
       ok(!covered.length, `at ${w}, ${v} in Max: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
       await page.locator('#cm-board [data-action="board-table-menu"]').click();
       const restore = page.locator('#cm-table-menu [data-action="board-max"]');
-      ok((await restore.textContent()).trim() === "Restore", `at ${w}, ${v} in Max: the Table menu's first item says Restore`);
+      ok((await restore.innerText()).trim().endsWith("Restore my board"), `at ${w}, ${v} in Max: the Table menu's first item says Restore my board`);
       await restore.click();
       await page.locator("#cm-board:not([data-max])").waitFor();
     }
@@ -843,7 +844,7 @@ try {
     ok(popup === "dialog" && dialogAx && dialogAx.role === "dialog" && /^settings$/i.test(dialogAx.name) && entered && back,
       `board-settings: says it opens a dialog (${popup}), Enter opens Settings as a named dialog (${JSON.stringify(dialogAx)}), Tab stays inside it (${entered}), Escape closes it with the focus on ⚙, where it was opened (${back})`);
   }
-  /* What each is, said as it is: Settings sections and named groups, ☰ the pages' navigation -- neither an ARIA menu, whose items
+  /* What each is, said as it is: Settings sections and named groups, the app's pages a navigation -- neither an ARIA menu, whose items
      would want the arrow keys they do not take. */
   {
     const page = rob.page;
@@ -851,12 +852,12 @@ try {
     const [toolsAx] = await axOf(rob, "#cm-dialog .cm-set-group");
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
-    await utility(page,"board-menu");
-    const [navAx] = await axOf(rob, "#cm-board-nav");
+    await utility(page,"pages");
+    const [navAx] = await axOf(rob, "#cm-user-menu .cm-menu-pages");
     const menus = await page.evaluate(() => document.querySelectorAll("#cm-board [role=menu], #cm-board [role=menuitem]").length);
     await page.keyboard.press("Escape");
     ok(toolsAx && toolsAx.role === "region" && /^your turn$/i.test(toolsAx.name) && navAx && navAx.role === "navigation" && menus === 0,
-      `Settings' rows are in named regions and ☰ a navigation region, and nothing on the board claims to be an ARIA menu (${JSON.stringify([toolsAx, navAx, menus])})`);
+      `Settings' rows are in named regions and the app's pages a navigation region, and nothing on the board claims to be an ARIA menu (${JSON.stringify([toolsAx, navAx, menus])})`);
     /* Full screen's avatar opens the shared native Account popover. It has named groups,
        native controls and focus return; Settings is the header's own button. */
     await view(page, "full");
@@ -964,8 +965,7 @@ try {
   {
     const source = readFileSync(path.join(ROOT, "crankmagic-board.js"), "utf8"), {keys, handlers} = boundKeys(source);
     const page = rob.page;
-    await utility(page,"board-menu");
-    await page.click("#cm-board-nav [data-action=page-help]");
+    await utility(page,"page-help");
     await page.locator("#cm-dialog [data-action=help-tab][data-tab=keys]").click();
     await page.locator("#cm-dialog[open] .cm-help-keys").waitFor();
     const helpKeys = new Set(await page.locator("#cm-dialog[open] .cm-help-keys kbd").allTextContents());
@@ -974,7 +974,6 @@ try {
     const helpText = (await page.locator("#cm-dialog[open] .cm-help-keys").innerText()).replace(/\s+/g, " ");
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
-    if (await page.locator("#cm-board-nav").count()) await page.keyboard.press("Escape");
     const bound = new Set([...keys].map((k) => KBD[k] || k));
     const undocumented = [...bound].filter((k) => !helpKeys.has(k)), unbound = [...helpKeys].filter((k) => !bound.has(k) && !["Tab", "Alt"].includes(k));
     ok(handlers >= 2 && bound.size >= 15, `the board's key handlers are read (${handlers} handlers, ${bound.size} keys: ${[...bound].join(" ")})`);
