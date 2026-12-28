@@ -4034,7 +4034,7 @@ function performOffered(state, player, action, during) {
       if (rider.whenSpent.gains) { for (const keyword of rider.whenSpent.gains) if (!gains.includes(keyword)) gains.push(keyword); continue; }
       const spellObject = state.objects[entry.objectId];
       (state.pendingTriggers ??= []).push({abilityId: "mana-spent", text: rider.whenSpent.text, controller: player,
-        source: {cardId: rider.source, name: state.objects[rider.source]?.card ?? null}, cause: null, optional: false,
+        source: {cardId: rider.source, name: state.objects[rider.source]?.card ?? rider.called ?? null}, cause: null, optional: false,
         about: {card: entry.objectId, player, ...(spellObject?.commander === true ? {commanderKey: commanderKeyOf(spellObject)} : {})},
         script: {targets: [], effects: structuredClone(rider.whenSpent.effects)}});
     }

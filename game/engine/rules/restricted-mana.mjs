@@ -104,7 +104,7 @@ export function addRider(state, player, mana, whenSpent, source) {
   const list = (state.players[player].manaRiders ??= []);
   for (const [key, n] of Object.entries(mana)) for (let i = 0; i < n; i += 1) {
     state.manaSerial = (state.manaSerial ?? 0) + 1;
-    list.push({id: state.manaSerial, key, source, whenSpent: structuredClone(whenSpent)});
+    list.push({id: state.manaSerial, key, source, called: state.objects[source]?.card ?? null, whenSpent: structuredClone(whenSpent)});
   }
 }
 
