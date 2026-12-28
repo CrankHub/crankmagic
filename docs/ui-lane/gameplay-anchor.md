@@ -510,6 +510,12 @@ cast and resolved between two views (an opponent passed for, `passStack`) arrive
     commander tax, a color nothing untapped makes, or no way to cast it (`rules/actions.mjs`, `whyNot`). It's words for
     a person to read and never a rule: what can be done is still the decision's options. No other seat's view carries
     it.
+  - `assigns` (ROB-736): on a battlefield creature, the combat damage it assigns when that is not its power (CR 510.1a); `swings` as an AI seat is told it.
+- **Attack and block hints** (ROB-736, the shape of ROB-362; `game/room/combat-hints.mjs`): on `declare-attackers` options,
+  `hints: {couldBlock: [{cardId, kills, dies, unknown?}]}`; on `declare-blockers` options, `hints: {kills, dies, through,
+  unknown?}`. `kills` is the blocker destroying the attacker, `dies` the attacker destroying the blocker, first and double
+  strike resolved; `through` is trample past that blocker alone. `unknown`: a combat trigger or menace makes it so, and the
+  board says nothing.
 - **Not in the view today** (ask in your handoff rather than faking one):
   - what an Aura or Equipment is attached to;
   - whether a permanent is a token;
@@ -601,7 +607,7 @@ had left the game". `ending` can:
 ## History
 
 `view.history` is the newest 40 lines, oldest first, each `{turn, seq, text, mark?, actor?, source?, targets?, modes?, cards?}`: the
-sentence, and the same as data. Older lines are asked for over the socket (`{type: "history", before}`); the whole shape, with the
+sentence, and the same as data (and `revealed`, the count, on a run of reveals merged into one line: ROB-736). Older lines are asked for over the socket (`{type: "history", before}`); the whole shape, with the
 stack's `aimed`, is in `docs/ui-lane/history-and-targets-contract.md` (ROB-327, ROB-332). The `mark` is one of:
 - `turn`: a new turn began;
 - `quiet`: steps that passed with nothing to do, merged into one line;
