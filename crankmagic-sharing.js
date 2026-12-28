@@ -141,18 +141,19 @@
     return d;
   }
   C.openAdminWindow=openAdmin;
-  actions['invite-crankmagic']=()=>{openAdmin('share');};
-  C.drawProfile=()=>{const box=document.getElementById('cm-settings-profile');if(!box)return;box.innerHTML=me?`<div class="cm-profile-summary">${me.avatar?`<img src="${e(me.avatar)}" alt="Your profile picture">`:'<span class="cm-profile-placeholder" aria-hidden="true">'+e((me.name||me.email)[0].toUpperCase())+'</span>'}<div><strong>${e(me.name||'Set your name')}</strong><p>${e(me.email)}</p></div></div><div class="cm-settings-row">${b('Edit profile','profile-edit')}${b('Change email address','profile-email')}</div>`:'<p>Sign in to set your name and profile picture.</p>';};
+  /* Invite someone is a pane of Settings › Account, the same form for everyone who may invite; only the owner's has the group. */
+  actions['invite-crankmagic']=()=>{if(me?.canInvite!==true)throw Error('Sign in to invite someone.');C.openSettings({tab:'account'});wireShare(C.modal('Invite someone',shareForm()).querySelector('[data-admin-share]'));};
+  /** Whose profile this is, or null: Settings › Account draws it, and the account menu takes its name. */
+  C.profileState=()=>me;
+  C.drawProfile=()=>{C.drawAccount?.();C.redrawSettings?.('account');};
   actions['profile-edit']=()=>{if(!me)throw Error('Sign in to edit your profile.');let avatar=me.avatar,picture=Promise.resolve(),pictureError=null,generation=0;const form=C.form('Edit profile',C.field('Name','name',me.name,'maxlength="80" required')+'<label class="cm-full">Profile picture<input type="file" accept="image/png,image/jpeg,image/webp" data-profile-file></label><p class="cm-full cm-muted">Choose a photo; it will be cropped to a square.</p><button type="button" class="v-button" data-remove-avatar>Remove picture</button>',async v=>{await picture;if(pictureError)throw pictureError;me=await api('PUT','/profile',{name:v.name,avatar});C.drawProfile();C.notice('Profile saved.');},'Save');form.querySelector('[data-remove-avatar]').onclick=()=>{generation++;pictureError=null;avatar='';form.querySelector('[data-profile-file]').value='';};form.querySelector('[data-profile-file]').onchange=ev=>{const file=ev.target.files[0];if(!file)return;const version=++generation;pictureError=null;picture=(async()=>{try{if(file.size>8*1024*1024)throw Error('Choose an image smaller than 8 MB.');const image=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const side=Math.min(image.width,image.height);canvas.getContext('2d').drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,256,256);if(version===generation)avatar=canvas.toDataURL('image/webp',.8);image.close();}catch(err){if(version===generation){pictureError=err;C.notice(err.message,true);}}})();};};
   actions['profile-email']=()=>C.form('Change email address',C.field('New email address','email','','type="email" required')+'<p class="cm-full">We will send a verification link. Your current sign-in remains active until you verify the new address.</p>',async v=>{await api('POST','/profile/email',v);C.notice('Verification sent to the new address.');},'Send verification');
   views['verify-email']=()=>{const token=C.route().params.get('token')||'';C.main.innerHTML=C.pageHead('Verify email address')+'<p>Confirm this address change for your signed-in account. Your decks, library, sharing permissions and game identity will stay with your account.</p>'+b('Confirm email address','profile-email-confirm',{token});};
   actions['profile-email-confirm']=async el=>{const result=await api('POST','/profile/email/confirm',{token:el.dataset.token});C.modal('Email verified',`<p>Your sign-in is now ${e(result.email)}. Sign out, then sign in with this address.</p><a class="v-button primary" href="/cdn-cgi/access/logout">Sign out</a>`);};
-  // The shared Admin module owns the single menu entry; invitations are its Share section.
-  C.profileMenu=()=>'';
-  actions['open-profile']=()=>{C.go('settings');let tries=0;const reach=()=>{const h=document.getElementById('cm-settings-h-profile');if(h){h.scrollIntoView({block:'start'});h.closest('section')?.querySelector('input,button')?.focus({preventScroll:true});return;}if(tries++<20)setTimeout(reach,50);};reach();};
+  actions['open-profile']=()=>C.openSettings({tab:'account'});
   C.sharingAvailable=()=>!!me;
   C.sharingOwner=()=>me?.email||null;
   C.canInvite=()=>me?.canInvite===true;
   C.inviteAdmin=()=>me?.isAdmin===true;
-  C.sharingReady=document.querySelector('meta[name="crankmagic-accounts"]')?.content==='on'?api('GET','/me').then(v=>{me=v;C.drawProfile();const menu=document.getElementById('cm-user-menu');if(menu){let div=menu.querySelector('[data-profile-menu]');if(!div){div=document.createElement('div');div.dataset.profileMenu='';(menu.querySelector('[aria-label="You"]')||menu).append(div);}div.innerHTML=C.profileMenu();}}).catch(()=>null):Promise.resolve(null);
+  C.sharingReady=document.querySelector('meta[name="crankmagic-accounts"]')?.content==='on'?api('GET','/me').then(v=>{me=v;C.drawProfile();}).catch(()=>null):Promise.resolve(null);
 });
