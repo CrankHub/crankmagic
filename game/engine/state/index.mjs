@@ -157,6 +157,8 @@ export function createState(pod) {
     /* And a draw one effect makes larger replaced by another that looks for two or more (script/effects/zones.mjs, redrawn;
        Thought Reflection beside another player's Alms Collector; ROB-723). Only a pod that asks carries the key, as above. */
     ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}),
+    /* A draw replaced by "you and that player each draw a card" said in the history (script/effects/zones.mjs, sayInstead). */
+    ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
     ...(pod?.hybridTaps === true ? {hybridTaps: true} : {}),
     /* And a flashback cast tapped for, as a cast from the hand is (rules/actions.mjs, `flashbackTaps`; ROB-630). Only a pod that asks carries the key. */

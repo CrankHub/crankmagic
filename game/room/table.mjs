@@ -525,6 +525,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* A draw one effect makes two (Thought Reflection) replaced by another player's Alms Collector, in one of Rob's decks
          (ROB-723): new matches only (script/effects/zones.mjs, redrawn; `enlargedDraws`). */
       enlargedDraws: true,
+      /* And the history says when a draw is replaced so (Alms Collector), as nothing else on the board tells why the drawing
+         player got one card: new matches only, so one launched before keeps the events it had (zones.mjs, sayInstead). */
+      insteadSaid: true,
       /* Monocolored hybrid ({2/W}: one white or two of any kind) tapped for, each way (ROB-354: Spectral Procession, Reigning Victor,
          Temur Tawnyback): new matches only (rules/actions.mjs, `hybridTaps`). */
       hybridTaps: true,
