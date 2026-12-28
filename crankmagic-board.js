@@ -199,6 +199,10 @@ globalThis.CrankBoard = Object.seal({
      again. `manaSwap`, while the player taps the mana they want instead, is what to take again on Cast: {cardId, act, selections,
      match, name, source, mana}. */
   let lastFlow=null, manaSwap=null;
+  /* The payment on screen (payNow): {key, way, open} -- the question, the option shown, the row whose Replace is open. `keepPay`,
+     the sources left alone when one was replaced by hand; `flowReturn`, the picks Back goes back to; `replaying` holds askPayment
+     off while a cast's picks are made again. */
+  let pay=null, keepPay=null, flowReturn=null, replaying=false;
   /* A swap ends (cast, canceled, another card begun): the Actions drawer Replace tucked away comes back. */
   const endSwap = () => {if(manaSwap?.railWas)stageRail=true;manaSwap=null;};
   const flowContext = () => ({match:view.matchId,revision:view.revision,seat:view.seat,choice:view.decision.id});
@@ -241,7 +245,7 @@ globalThis.CrankBoard = Object.seal({
     flowFrom=C.focusKey(from || document.activeElement);actionCard=cardId;draftRevision=view.revision;picked=[];flowPaused=false;alsoOpen=false;
     choiceFlow=CrankChoiceFlow.create(pathOptions(options),flowContext());
     flowAim=aim;aimFlow();
-    showing=null;held=null;peek(null);draw();
+    showing=null;held=null;peek(null);draw();askPayment();
   }
   /* Asked in a run you chose Resolve all for: this answer goes for the same question each time the run asks it (Rob, 2026-10-09:
      "Yes to all"; game/room/room.mjs). Said by the pane and the pop-up alike. */
@@ -334,8 +338,11 @@ globalThis.CrankBoard = Object.seal({
     /* A source's row on the confirm screen ends in Replace (swapSpell): that mana is not spent, and the player taps what they
        want instead (manaSwap). Only where the cast can be taken again: not yet sent, or the room's own payment question for it. */
     const swapKey=`${d.id}:${view.revision}`,swappable=ready && !!swapSpell(d,step);
+    /* Your own cast or activation, not yet sent: its cost, and its sources as the payment's rows (offerPay). */
+    const offered=ready && d.kind==='priority' ? offerPay(d,step) : null;
     for(let i=0;i<review.length;i++){
       const n=review[i];if(n.key==='mana-payment' && n.reviewLabel==='')continue;
+      if(offered && /^mana-(source|color):/.test(n.key))continue;
       const output=n.kind==='mana-source' && review[i+1]?.key.startsWith('mana-color:') ? review[++i] : null;
       const inner=`${visual(n)}<span>${n.key==='mana-payment'?'Pay':label(n)}</span>${output?label(output):n.key==='mana-payment'?label({...n,label:n.reviewLabel ?? n.label}):''}`;
       if(swappable && n.kind==='mana-source'){
@@ -344,6 +351,7 @@ globalThis.CrankBoard = Object.seal({
       }
       else reviewRows.push(`<li data-kind="${e(n.kind)}"${n.automatic?' data-automatic="true"':''}>${inner}</li>`);
     }
+    if(offered)reviewRows.push(payRows(d,offered.items));
     const forRun = forRunNote(d) + rewindNote(d);
     /* "All remaining" chosen (allAt): the review says so, and Confirm asks once more before anything is sent (Rob: "I get a pop-up
        saying, are you sure you want to send all triggers at, and then the card's name ... confirm or cancel"). Cancel goes back to
@@ -359,7 +367,7 @@ globalThis.CrankBoard = Object.seal({
     const slotNote=oneSlot ? `<p class="cm-flow-path-note cm-flow-slot-note" aria-label="${e(`Send all ${multi.count} targets to one recipient`)}"><span aria-hidden="true">⇉</span> All to one <b>×${multi.count}</b></p>`
       : multi ? `<p class="cm-flow-path-note cm-flow-slot-note" aria-label="${e(`Recipient ${multi.at} of ${multi.count}`)}"><span aria-hidden="true">☰</span> Recipient <b>${multi.at}</b> of <b>${multi.count}</b></p>` : '';
     const backPaths=batch && way && !choiceFlow.selections.length ? b('Back','board-flow-paths',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`) : '';
-    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${forRun}${oneNote}${slotNote}
+    return `<section class="cm-board-decision cm-choice-flow" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="${step.status}" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:e((d.kind==='priority' ? d.options.find(o=>o.index===step.index)?.label : d.title) || d.title)}</h2>${offered?costLine(offered):''}${forRun}${oneNote}${slotNote}
       <div class="cm-board-options">${ready?`<ul class="cm-choice-review">${reviewRows.join('')}</ul>`:choices}</div>
       <div class="cm-decide-actions">${ready?b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId,index:String(step.index)},true,{disabled:sending}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`):''}${choiceFlow.selections.length || (asksWays && mway)?b('Back','board-flow-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`):backPaths}${d.kind!=='priority'?stepBackButton():''}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
   }
@@ -367,7 +375,7 @@ globalThis.CrankBoard = Object.seal({
      flow's own; for the room's payment question (`choose-cost:<card>` or `choose-cost:<card>:<ability>`, which may be backed out
      of), the last one this board sent for that card, or the bare card if it was sent before this page loaded. */
   function swapSpell(d,step=choiceFlow?CrankChoiceFlow.step(choiceFlow):null) {
-    if(!d || !step)return null;
+    if(!d || (!step && d.kind==='priority'))return null;
     if(d.kind==='priority'){
       const src=step.trail.find(n=>n.kind==='source')?.value ?? actionCard,act=step.trail.find(n=>n.kind==='action')?.value;
       return src!=null && ['cast','activate'].includes(act) ? {cardId:Number(src),act,selections:choiceFlow.selections.slice()} : null;
@@ -381,6 +389,158 @@ globalThis.CrankBoard = Object.seal({
   /* A pick's layer, from its flow id (crankmagic-choice-flow.js: ["node", "[key,value]"]): the mana layers are not taken again. */
   const pickKey = id => {try{return String(JSON.parse(JSON.parse(id)[1])[0]);}catch{return '';}};
   const symbolsIn = text => e(text).replace(/\{[^}]+\}/g,symbol=>C.mana(symbol));
+  /* PAYING, ON ONE SCREEN (ROB-735; the December 28 playtest: "Paying mana is asked source by source, with no question"). Which mana
+     to spend is the player's (AGENTS.md), so nothing is paid unseen: the room's first way -- the one its unasked casts take, the
+     least flexible sources first (game/engine/rules/mana.mjs, tapPlans; paymentUnits) -- is shown with the cost, Confirm pays it,
+     and Replace on a source changes that source and keeps the rest. Every way shown is one the room offered; nothing here works
+     out a payment. Three questions, one panel: what to tap for a cast or an ability (`cost` "mana", each option a whole way), and
+     "Pay {2}: choose the mana" (options that are single mana, `picked` the ones chosen; or whole ways in words). */
+  const PAY_UNITS=/^(?:unless-mana|play-mana|attack-tax|block-tax):/, PAY_WAYS=/^(?:unless-plan|play-plan):/;
+  const manaText = mana => ['W','U','B','R','G','C'].map(k=>`{${k}}`.repeat(mana?.[k] || 0)).join('');
+  /* One option's sources: each {id, name, mana}, then what comes from the pool, and life. `type` is what makes two alike. */
+  function payItems(o) {
+    const path=o.decisionPath || [],items=[],made={};
+    path.forEach((n,i)=>{if(n.kind!=='mana-source')return;const out=path[i+1];
+      items.push({id:n.value,name:n.label,mana:out?.kind==='mana'?out.label:'',type:`${n.label}|${out?.label || ''}`});
+      for(const [k,v] of Object.entries(out?.mana || {}))made[k]=(made[k] || 0)+v;});
+    const spent=o.payment?.mana || {},pool=manaText(Object.fromEntries(Object.entries(spent).map(([k,v])=>[k,Math.max(0,v-(made[k] || 0))])));
+    if(pool)items.push({id:null,name:'Your pool',mana:pool,type:`pool|${pool}`});
+    if(o.payment?.life>0)items.push({id:null,name:`${o.payment.life} life`,mana:'',type:`life|${o.payment.life}`,life:true});
+    return items;
+  }
+  const countBy = (list,key) => {const m=new Map();for(const x of list)m.set(x[key],(m.get(x[key]) || 0)+1);return m;};
+  /* What `list` has more of than `than`, by that key. */
+  const beyond = (list,than,key) => {const left=countBy(than,key);return list.filter(x=>{const n=left.get(x[key]) || 0;if(n){left.set(x[key],n-1);return false;}return true;});};
+  /* The ways from this one that use one fewer of a source: each {to, items} what comes in instead. For the same newcomers, the way
+     that keeps the most of the rest; and never a way that also changes something else, when a smaller change does. */
+  function payOthers(ways,from,type,loose=false) {
+    const cur=ways[from],best=new Map(),n=cur.filter(x=>x.type===type).length;
+    ways.forEach((w,i)=>{
+      if(i===from || w.filter(x=>x.type===type).length>=n)return;
+      const added=beyond(w,cur,'type'),fresh=beyond(added,beyond(cur,w,'type'),'name'),items=fresh.length?fresh:added;
+      if(!items.length)return;
+      const key=items.map(x=>x.type).sort().join('+'),kept=cur.length-beyond(cur,w,'type').length;
+      if(!best.has(key) || best.get(key).kept<kept)best.set(key,{to:i,items,kept});
+    });
+    const all=[...best.values()];
+    return loose ? all : all.filter(a=>!all.some(b=>b!==a && b.items.length<a.items.length && !beyond(b.items,a.items,'type').length));
+  }
+  /* Every way the room offered can be reached by Replace; where the small changes alone would leave one out, the larger are listed too. */
+  function payReach(ways) {
+    const seen=new Set([0]),todo=[0];
+    while(todo.length){const at=todo.pop();for(const type of new Set(ways[at].map(x=>x.type)))for(const o of payOthers(ways,at,type))if(!seen.has(o.to)){seen.add(o.to);todo.push(o.to);}}
+    return seen.size===ways.length;
+  }
+  /* The payment question on screen, or null for any other: its cost, its rows, what may replace each, what is left, the answer. */
+  function payNow(d) {
+    if(!d || d.kind==='priority' || !d.options?.length)return null;
+    const id=String(d.id),units=d.mode==='many' && d.min===d.max && PAY_UNITS.test(id);
+    const words=!units && d.mode==='one' && PAY_WAYS.test(id);
+    if(!units && !words && !(d.mode==='one' && d.cost==='mana' && d.options.every(o=>o.decisionPath?.length && o.taps)))return null;
+    const key=`${view.matchId}:${view.revision}:${id}`,fresh=pay?.key!==key;
+    if(fresh)pay={key,way:0,open:null};
+    if(units){
+      if(!picked.length)picked=d.options.slice(0,d.min).map(o=>o.index);
+      const item=o=>{const c=findCard(o.cardId),ways=(view.manaSources || []).find(s=>s.cardId===o.cardId)?.ways || [],pool=o.cardId===undefined && /^\{[^}]+\}/.exec(o.label);
+        return {id:o.cardId ?? null,index:o.index,name:c?.name && o.label===`Tap ${c.name}`?c.name:pool?'Your pool':o.label,mana:pool?pool[0]:ways.length===1?manaText(ways[0].mana):'',type:o.label};};
+      const items=picked.map(i=>d.options.find(o=>o.index===i)).filter(Boolean).map(item);
+      const spare=[...new Map(d.options.filter(o=>!picked.includes(o.index)).map(o=>[o.label,o])).values()].map(o=>({to:o.index,items:[item(o)]}));
+      return {units,items,cost:`{${d.min}}`,left:Math.max(0,d.min-items.length),others:type=>spare.filter(o=>o.items[0].type!==type),spare,indices:[...picked]};
+    }
+    const ways=words ? d.options.map(o=>[{id:null,name:o.label,mana:'',type:o.label}]) : d.options.map(payItems);
+    /* A source replaced by hand, and the cast taken again: the sources that were left alone are left alone (board-flow-swap). */
+    if(fresh && keepPay?.match===view.matchId && Number(id.split(':')[1])===keepPay.cardId){
+      const kept=w=>w.filter(x=>keepPay.ids.includes(x.id)).length;
+      pay.way=ways.reduce((at,w,i)=>kept(w)>kept(ways[at])?i:at,0);
+    }
+    const o=d.options[pay.way],loose=!payReach(ways),spent=Object.values(o.payment?.mana || {}).reduce((n,v)=>n+v,0);
+    const known=words ? (/^Pay ((?:\{[^}]+\})+)/.exec(d.title)?.[1] || '') : costNow(payCast(d)?.trail,spent,o.payment?.life || 0);
+    return {ways,items:ways[pay.way],cost:known || manaText(o.payment?.mana),paying:!known,left:0,others:type=>payOthers(ways,pay.way,type,loose),indices:[o.index]};
+  }
+  /* The cast or activation a payment question is for, as this board sent it: its picks are shown with the payment. */
+  const payCast = d => {const [kind,card]=String(d.id).split(':');return kind==='choose-cost' && lastFlow?.match===view.matchId && lastFlow.cardId===Number(card) && lastFlow.trail ? lastFlow : null;};
+  /* The cost as it is paid now: the card's or the ability's own symbols, their generic part what the payment comes to -- so a
+     commander's tax, a reduction and X are in it. '' where the board cannot tell: another way to cast, a half, no record. */
+  function costNow(trail,spent,life=0) {
+    if(!trail)return '';
+    const act=trail.find(n=>n.kind==='action')?.value;
+    if(trail.some(n=>/^(?:cast:|cost:(?!sacrifice|discard|tap|exile)|extra-mana|via$)/.test(n.key)))return '';
+    const own=act==='cast' ? recordOf(findCard(trail.find(n=>n.kind==='source')?.value)?.name || '')?.manaCost
+      : String(trail.find(n=>n.key==='ability')?.label || '').split(':')[0];
+    if(!own || own.includes('//'))return '';
+    const symbols=(own.match(/\{[^}]+\}/g) || []).filter(x=>!['{T}','{Q}'].includes(x)),fixed=symbols.filter(x=>!/^\{(?:\d+|X)\}$/.test(x));
+    if(!symbols.length || fixed.some(x=>!/^\{[WUBRGC](?:\/[WUBRGP])*\}$/.test(x)))return '';
+    const generic=spent+life/2-fixed.length;
+    return generic<0 || !Number.isInteger(generic) ? '' : `${generic || !fixed.length ? `{${generic}}` : ''}${fixed.join('')}`;
+  }
+  /* A cast or activation at its Confirm, not yet sent: the one way there is to pay it, from the offer's own path. */
+  function offerPay(d,step) {
+    const act=step.trail.find(n=>n.kind==='action')?.value;
+    if(!['cast','activate'].includes(act) || step.trail.some(n=>['cast:free','cost:free-equip'].includes(n.key)))return null;
+    const items=payItems({decisionPath:step.trail}),made=items.reduce((n,x)=>n+(x.mana.match(/\{/g) || []).length,0);
+    const floating=(players()[view.seat]?.mana || []).some(m=>m.amount>0);
+    /* What floats may pay part of it, and the offer does not say how much: the pool is then named, and no cost that could be wrong. */
+    const owes=act==='cast' || /\{(?:\d+|[WUBRGCX])/.test(String(step.trail.find(n=>n.key==='ability')?.label || '').split(':')[0]);
+    if(floating && owes && !items.length && !step.trail.some(n=>n.key==='payment'))items.push({id:null,name:'Your pool',mana:'',type:'pool'});
+    const known=items.length && !floating ? costNow(step.trail,made) : '';
+    return {items,cost:known || (floating ? '' : items.map(x=>x.mana).join('')),paying:!known};
+  }
+  /* A row's Replace may also mean tapping by hand (ROB-672): there is an untapped source the room's ways do not use -- a Signet,
+     a land that hurts. A basic they leave out changes nothing. */
+  function handSources(d,items,ways) {
+    if(!swapSpell(d))return [];
+    const used=new Set(ways.flat().map(x=>x.name)),mine=new Set(items.map(x=>x.id));
+    return (view.manaSources || []).filter(s=>s.ready && !s.tapped && !BASIC_MANA[s.name] && !used.has(s.name) && !mine.has(s.cardId));
+  }
+  /* "Paying" where only the mana spent is known, never the cost it may differ from ({G}{R} spent on {1}{G}). */
+  const costLine = ({cost,left=null,paying=false}) => cost ? `<p class="cm-flow-cost" aria-label="${e(`${paying?'Paying':'Cost'} ${cost}${left===null?'':left?`, {${left}} left to pay`:', paid in full'}`)}"><span>${paying?'Paying':'Cost'}</span>${symbolsIn(cost)}${left===null?'':left?`<span class="is-left">${symbolsIn(`{${left}}`)} left</span>`:'<b aria-hidden="true">✓</b>'}</p>` : '';
+  const payThumb = x => {const c=x.id===null?null:findCard(x.id);return c?.name?`<img class="cm-flow-thumb" src="${e(pictureOf(c.name,c))}" alt="" data-fallback-name="${e(c.name)}">`:'';};
+  /* The rows, one a kind of source (×2 for two alike), each ending in Replace only where replacing changes something. */
+  function payRows(d,items,p=null) {
+    const swapKey=`${d.id}:${view.revision}`,hand=handSources(d,items,p?.ways || [items]),kinds=new Map();
+    for(const x of items){if(!kinds.has(x.type))kinds.set(x.type,[]);kinds.get(x.type).push(x);}
+    const words=x=>`${x.name}${x.mana?` ${x.mana}`:''}`;
+    const choice=o=>`<button type="button" class="v-button cm-flow-option" data-action="board-pay-with" data-swap-key="${e(swapKey)}" data-to="${o.to}"${o.items[0].id!==null?` data-peek-card="${o.items[0].id}"`:''}${sending?' disabled':''}>${o.items.map(x=>`${payThumb(x)}<span>${e(x.name)}</span>${symbolsIn(x.mana)}`).join('<span aria-hidden="true">+</span>')}</button>`;
+    const rows=[...kinds.values()].map(list=>{
+      const x=list[0],others=p?.others(x.type) || [],mine=x.id!==null && !!swapSpell(d),byHand=mine && (others.length>0 || hand.some(s=>s.name!==x.name)),open=!!p && pay.open===x.type;
+      const swap=others.length || byHand ? `<button type="button" class="cm-flow-swap" data-action="board-flow-swap" data-swap-key="${e(swapKey)}" data-source="${e(String(x.id))}" data-mana="${e(x.mana)}" data-type="${e(x.type)}"${others.length?` aria-expanded="${open}"`:''} aria-label="${e(`Replace ${words(x)}${others.length?'':': tap other mana instead'}`)}" title="${others.length?'Pay with something else':'Tap other mana instead'}"${sending?' disabled':''}>${SWAP_ICON}<span>Replace</span></button>` : '';
+      return `<li data-kind="${x.id===null?(x.life?'life':'mana'):'mana-source'}"${swap?' class="cm-flow-swappable"':''}${x.id===null?'':` data-peek-card="${x.id}"`}>${payThumb(x)}<span>${e(x.name)}${list.length>1?` ×${list.length}`:''}</span>${symbolsIn(x.mana.repeat(list.length))}${swap}</li>`
+        +(open ? `<li class="cm-pay-others" role="group" aria-label="${e(`Instead of ${words(x)}`)}">${others.map(choice).join('')}${byHand?`<button type="button" class="v-button cm-flow-option" data-action="board-flow-swap" data-hand="true" data-swap-key="${e(swapKey)}" data-source="${e(String(x.id))}" data-mana="${e(x.mana)}" data-type="${e(x.type)}"${sending?' disabled':''}><span aria-hidden="true">↷</span><span>Tap by hand</span></button>`:''}</li>` : '');
+    }).join('');
+    /* Fewer picked than are owed (one put back from the table): what may pay the rest. */
+    return rows+(p?.left ? `<li class="cm-pay-others" role="group" aria-label="${e(`{${p.left}} left to pay`)}">${p.spare.map(choice).join('')}</li>` : '');
+  }
+  function payPanel(d,p) {
+    const cast=payCast(d),source=findCard(d.sourceId ?? cast?.cardId ?? (String(d.id).startsWith('choose-cost:')?Number(String(d.id).split(':')[1]):undefined));
+    /* What was picked on the way here -- its modes, its targets, its X -- so the one Confirm shows the whole of it. */
+    const review=(cast?.trail || []).filter(n=>!['source','action','count'].includes(n.kind) && n.key!=='ability' && !(n.key==='payment-method' && !n.value.length) && !/^(?:mana-|payment$)/.test(n.key));
+    const rows=review.map(n=>`<li data-kind="${e(n.kind)}">${payThumb({id:n.kind==='target'?(n.value?.[0]==='object'?n.value[1]:null):n.kind==='card'?n.value:null})}<span>${symbolsIn(n.label)}</span></li>`).join('');
+    const surplus=d.options.find(o=>o.index===p.indices[0])?.decisionPath?.find(n=>n.key==='mana-payment'),over=!p.units && surplus?.reviewLabel && surplus.reviewLabel===surplus.label && p.items.some(x=>x.id!==null) && !p.items.some(x=>x.name==='Your pool');
+    const back=cast?.selections.length && d.cancel?.way==='back-out' ? b('Back','board-pay-back',{},false,{disabled:sending}).replace('>Back</button>',`>${CHEV_LEFT}<span>Back</span></button>`) : '';
+    /* Many kinds of source, or a list open among them: smaller rows, so the panel stays in the window without scrolling. */
+    const listed=review.length+new Set(p.items.map(x=>x.type)).size+(pay.open?p.others(pay.open).length+1:p.left?p.spare.length:0),tight=listed>4;
+    return `<section class="cm-board-decision cm-choice-flow cm-flow-pay${tight?' is-tight':''}" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}" data-flow-status="confirm" aria-label="${e(d.title)}"><h2>${source?.name?`<button class="cm-flow-inspect cm-flow-name" type="button" data-action="board-combat-inspect" data-card="${source.cardId}" data-peek-card="${source.cardId}" aria-label="Inspect ${e(source.name)}">${e(source.name)}</button>`:symbolsIn(d.title)}</h2>${costLine(p)}${forRunNote(d)+rewindNote(d)}
+      <div class="cm-board-options"><ul class="cm-choice-review">${rows}${payRows(d,p.items,p)}${over?`<li data-kind="mana"><span>Pay</span>${symbolsIn(surplus.reviewLabel)}</li>`:''}</ul></div>
+      <div class="cm-decide-actions">${b('Confirm','board-flow-confirm',{revision:String(view.revision),choice:d.id,match:view.matchId},true,{disabled:sending || p.left>0}).replace('>Confirm</button>',`>${CHEV_PATH('M3 8l3 3 7-7')}<span>Confirm</span></button>`)}${back}${stepBackButton()}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
+  }
+  /* A cast or activation with nothing left to pick but its payment, and more than one way to pay (the offer says so): taken to the
+     room at once, so the panel with the cost, the suggested sources and Confirm is the first the player sees, not an empty Confirm
+     before it. Nothing is tapped or paid by this: the room asks how, and Cancel backs out (`cancel.way` "back-out", CR 601.2). The
+     words are the only place the offer says it has several ways. */
+  function askPayment() {
+    const d=view?.decision;
+    if(replaying || !choiceFlow || sending || d?.kind!=='priority')return;
+    const step=CrankChoiceFlow.step(choiceFlow),o=step.status==='confirm' && d.options.find(o=>o.index===step.index);
+    if(o && ['cast','activate'].includes(o.act) && String(o.detail || '').split(' · ').includes('tapping what you choose'))actions['board-flow-confirm']();
+  }
+  /* A cast's picks made again, as far as they are still offered; the first that is not stops there. */
+  function pickAgain(cardId,act,selections) {
+    replaying=true;
+    try{beginChoice(cardId,act);}finally{replaying=false;}
+    if(!choiceFlow)return false;
+    for(const id of selections){const st=CrankChoiceFlow.step(choiceFlow);if(st.status!=='choose' || !st.choices.some(c=>c.id===id))break;choiceFlow=CrankChoiceFlow.select(choiceFlow,id);}
+    return true;
+  }
   /* While the player taps the mana they want instead (Replace, above): one line where the pass stands at the top of the table
      (actionBar), since passing now would empty the pool -- the source being replaced, the pool as it fills, Cast <card>, and an X.
      Symbols first (AGENTS.md); the words stay whole in the names. A floating selection bar, in the manner of Dropbox Dash's and
@@ -847,7 +1007,7 @@ globalThis.CrankBoard = Object.seal({
     else if (frame.type === "receipt") {sending = false; draw();}
     /* A way of playing the room did not take (the AI seats were playing on) is sent again once the game moves (prefer). */
     else if (frame.type === "refused" && frame.of === "prefer") {if (frame.view) adopt(frame.view, true);}
-    else if (frame.type === "refused") {sending = false;offeredPending=null; if (frame.of === "yield") yieldPending = null; C.notice(frame.error || "The table did not take that.", true); if (frame.view) adopt(frame.view, true); else draw();}
+    else if (frame.type === "refused") {sending = false;flowReturn=null;offeredPending=null; if (frame.of === "yield") yieldPending = null; C.notice(frame.error || "The table did not take that.", true); if (frame.view) adopt(frame.view, true); else draw();}
     else if (frame.type === "away") {const seat = Number(String(frame.seatId).slice(1)); awaySaid.set(seat, {until: frame.until, at: performance.now()}); heard(seat, frame.until); draw();}
   }
   /* Newest wins. The room's revision counts decisions; a game ended between them keeps its revision, so an
@@ -884,6 +1044,8 @@ globalThis.CrankBoard = Object.seal({
     /* The way chosen for a trigger's copies (trigPath, ROB-711) lasts while they are asked; anything else asked forgets it. */
     {let k=trigKey(view.decision); if (trigPath && trigPath.key !== k) trigPath=null; k=groupKey(view.decision); if (trigShut && trigShut.key !== k) trigShut=null;}
     if ((view.decision && view.decision.id) !== before) {choiceFlow=null;allAt=null;allAsk=false;flowPaused=false;actionCard=null;draftRevision=null;picked = []; amounts = []; sending = false; alsoOpen = false; if(view.decision && view.decision.kind !== "priority") {actionsShut = false;}}
+    /* Back from the payment (board-pay-back): the cast's last pick, asked again. */
+    if(flowReturn){const r=flowReturn;flowReturn=null;if(view.decision?.kind==='priority' && r.match===view.matchId)pickAgain(r.cardId,r.act,r.selections);}
     if (priorBlocks !== blockContext()) {blockEpoch++; blockAttacker=null;picked = []; blockSelected = null; blockResult = null; blockListOpen = false;}
     // The popup owns its source image; required choices never open an automatic side inspection.
     checkBlocks();
@@ -2770,6 +2932,7 @@ globalThis.CrankBoard = Object.seal({
     const d = view.decision;
     if (!d || view.status === "finished" || d.kind === "draw") return "";
     if(flowPaused)return flowDecision(d);
+    {const p=payNow(d);if(p)return payPanel(d,p);}
     if (/^mulligan:/.test(d.id) && d.options.some(o => o.label === 'Keep')) {
       return `<section class="cm-board-decision" id="cm-board-decision" data-choice-id="${e(d.id)}" data-match-id="${e(view.matchId)}"><h3>Your opening hand</h3><div class="cm-decide-actions">${d.options.map(o => b(o.label,'board-opening-hand',{index:String(o.index)},o.label==='Keep',{disabled:sending})).join('')}${b('Cancel','board-flow-cancel',{},false,{disabled:sending})}</div></section>`;
     }
@@ -3832,6 +3995,7 @@ globalThis.CrankBoard = Object.seal({
         const text=current.status==='confirm'?`${chosen.length?`${chosen.join(', ')}. `:''}Confirm`:labels.join(', ')+(current.choices.length>labels.length?`, and ${current.choices.length-labels.length} more`:'');
         return {key:`flow:${d.id}:${flowPaused}:${JSON.stringify(choiceFlow.selections)}`,text:`${sentence(d.title)} ${sentence(text)}`};
       }
+      {const p=payNow(d);if(p)return {key:`pay:${d.id}:${p.indices.join(',')}`,text:`${d.title}. ${p.paying?'Paying':'Cost'} ${p.cost}. ${p.items.map(x=>`${x.name}${x.mana?` ${x.mana}`:''}`).join(', ')}. ${p.left?`{${p.left}} left to pay`:'Confirm'}.`};}
       if (d.kind === "draw") return {key: `ask:${d.id}`, text: `${stepNow()}. Draw card.`};
       if (d.kind === "priority") {const w = waitingText(); return {key: `ask:${d.id}`, text: `${stepNow()}. ${w || "Your move"}: ${passLabel()}${alsoCount() ? ", or something else you can do" : ""}.`};}
       const opts = d.options || [], shown = opts.slice(0, 6).map((o) => o.label);
@@ -4434,7 +4598,7 @@ globalThis.CrankBoard = Object.seal({
       if (audio) audio.stopBgm(400);
       disconnect(); globalThis.CrankStage?.unmount(); if (observer) {observer.disconnect(); observer = null;}
       document.getElementById("cm-game-on")?.remove();
-      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
+      choiceFlow=null;flowPaused=false;popupDrawers=null;lastFlow=null;manaSwap=null;pay=null;keepPay=null;flowReturn=null;inspection = null; inspectionFrom = null; stackSelected = null; tableId = null; view = null; table = null; confirmEnd = false; selected = null; hover = null; showing = null; held = null;
       historyOpen = false; historyFilter = ""; menuOpen = false; stepsOpen = false; panelOpen = false; skipping = null; records = null;
       coachInput=null;coachGate={key:null,available:false};coach.open = false; coach.thread = []; coach.typing = false; coach.asked += 1; peek(null); setMatMax(false); leaveFullscreen();
     },
@@ -4500,7 +4664,7 @@ globalThis.CrankBoard = Object.seal({
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
     if(!node)return;
     allAt=null;allAsk=false;
-    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);aimFlow();draw();
+    choiceFlow=CrankChoiceFlow.select(choiceFlow,node.id);aimFlow();draw();askPayment();
   };
   /* "All remaining" on a row (ROB-702): that target picked, as its row would pick it, and remembered as all of them; the review
      says so and Confirm asks once more. */
@@ -4559,7 +4723,7 @@ globalThis.CrankBoard = Object.seal({
       for(;;){const s=CrankChoiceFlow.step(f);if(s.status!=='choose')break;const c=s.choices.find(x=>slotKey(x) && sameValue(x.value,node.value));if(!c)break;f=CrankChoiceFlow.select(f,c.id);}
       choiceFlow={...f,oneAt,oneEnd:f.selections.length};
       draw();document.querySelector('[data-action=board-flow-confirm], #cm-board-decision .cm-flow-option')?.focus({preventScroll:true});
-      return;
+      askPayment();return;
     }
     if(!choiceFlow || sending || Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId || trigWay(view.decision)!=='all')return;
     const node=CrankChoiceFlow.step(choiceFlow).choices[Number(el.dataset.flowChoice)];
@@ -4583,13 +4747,18 @@ globalThis.CrankBoard = Object.seal({
     if(Number.isInteger(choiceFlow.oneAt) && choiceFlow.selections.length===choiceFlow.oneEnd){const {oneAt,oneEnd,...rest}=choiceFlow;choiceFlow={...rest,selections:rest.selections.slice(0,oneAt)};draw();return;}
     choiceFlow=CrankChoiceFlow.back(choiceFlow);draw();}};
   actions['board-flow-confirm'] = el => {
+    const p=!choiceFlow && !sending ? payNow(view?.decision) : null;
+    if(p){
+      if(p.left || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
+      keepPay=null;send({indices:p.indices});return;
+    }
     if(!choiceFlow || sending || (el && (Number(el.dataset.revision)!==view.revision || el.dataset.choice!==view.decision.id || el.dataset.match!==view.matchId)))return;
     const answer=CrankChoiceFlow.answer(choiceFlow,flowContext());
     if(!answer)return;
     /* Send all to one (ROB-711): the way was chosen up front, so Confirm sends them all, with no are-you-sure. */
     if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))?.direct){send(Object.assign({},answer,{allRemaining:true}));return;}
     if(allChosen(view.decision,CrankChoiceFlow.step(choiceFlow))){allAsk=true;draw();document.querySelector('[data-action=board-flow-all-confirm]')?.focus({preventScroll:true});return;}
-    if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId}:null;}
+    if(view.decision.kind==='priority'){const spell=swapSpell(view.decision);lastFlow=spell?{...spell,match:view.matchId,trail:CrankChoiceFlow.step(choiceFlow).trail}:null;}
     endSwap();
     send(answer);
   };
@@ -4597,13 +4766,19 @@ globalThis.CrankBoard = Object.seal({
      (`cancel.way` "back-out": nothing was tapped, the card stays where it was, priority stays yours). Then the player taps what they
      want, and Cast takes the same cast again with its picks (swapBar). */
   actions['board-flow-swap'] = el => {
-    const d=view?.decision;
-    if(!choiceFlow || sending || !d || el.dataset.swapKey!==`${d.id}:${view.revision}`)return;
-    const spell=swapSpell(d);
+    const d=view?.decision,p=choiceFlow?null:payNow(d);
+    if((!choiceFlow && !p) || sending || !d || el.dataset.swapKey!==`${d.id}:${view.revision}`)return;
+    /* What else could pay in its place, listed under its row (payOthers); with nothing to list, or "Tap by hand" chosen, the table. */
+    if(p && !el.dataset.hand && p.others(el.dataset.type).length){
+      pay.open=pay.open===el.dataset.type?null:el.dataset.type;draw();
+      const list=document.querySelector('#cm-board-decision .cm-pay-others');list?.scrollIntoView({block:'nearest'});list?.querySelector('button')?.focus({preventScroll:true});
+      return;
+    }
+    const spell=swapSpell(d),left=(p ? p.items : offerPay(d,CrankChoiceFlow.step(choiceFlow))?.items || []).map(x=>x.id).filter(id=>id!==null && id!==Number(el.dataset.source));
     if(!spell)return;
     if(d.kind!=='priority' && (!socket || socket.readyState!==1)){C.notice("The board is reconnecting; try again in a moment.", true);return;}
     manaSwap={cardId:spell.cardId,act:spell.act,selections:spell.selections.filter(id=>!/^(mana-|payment)/.test(pickKey(id))),match:view.matchId,
-      name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || ''};
+      name:findCard(spell.cardId)?.name || 'your spell',source:findCard(Number(el.dataset.source))?.name || 'that source',mana:el.dataset.mana || '',keep:left};
     /* The battlefield is the player's now: the Actions drawer, open, lies over the left end of their own mat, where the lands are
        (3D and Focus at laptop sizes). Tucked away for the swap -- also in what the pop-up put aside (popupDrawers) -- not remembered
        as shut, and back when it ends (endSwap). */
@@ -4618,11 +4793,11 @@ globalThis.CrankBoard = Object.seal({
     if(!s || sending || choiceFlow || d?.kind!=='priority' || s.match!==view.matchId)return;
     /* The drawer comes back before the flow opens, so the pop-up puts it aside and returns it like any other. */
     const railWas=s.railWas;if(railWas){stageRail=true;s.railWas=false;}
-    beginChoice(s.cardId,s.act);
-    if(!choiceFlow){if(railWas){stageRail=false;s.railWas=true;}C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
-    endSwap();
     /* Its modes and targets, picked again for the player as far as they are still offered; the first that is not stops there. */
-    for(const id of s.selections){const st=CrankChoiceFlow.step(choiceFlow);if(st.status!=='choose' || !st.choices.some(c=>c.id===id))break;choiceFlow=CrankChoiceFlow.select(choiceFlow,id);}
+    if(!pickAgain(s.cardId,s.act,s.selections)){if(railWas){stageRail=false;s.railWas=true;}C.notice(`${s.name} can't be ${s.act==='cast'?'cast':'activated'} with the mana you have now.`,true);return;}
+    endSwap();
+    /* The sources that were not replaced still pay (payNow), if the room asks. */
+    keepPay={match:view.matchId,cardId:s.cardId,ids:s.keep || []};
     /* Nothing left to pick and no source still to tap (the pool pays it all, or the room asks next): sent, as the button says. A
        pick no longer offered, or a source tapped besides, is shown on the confirm screen, where its row can be replaced again. */
     const st=CrankChoiceFlow.step(choiceFlow);
@@ -4634,6 +4809,21 @@ globalThis.CrankBoard = Object.seal({
     historyTextOpen = historyTextOpen === where ? false : where;
     draw();
     document.querySelector(historyTextOpen ? '[data-history-text]' : `.cm-history-aa[data-history-where="${where}"]`)?.focus({preventScroll:true});
+  };
+  /* Replace, answered: that way is the payment now, the rest of it as it was. */
+  actions['board-pay-with'] = el => {
+    const d=view?.decision,p=choiceFlow || sending ? null : payNow(d),to=Number(el.dataset.to);
+    if(!p || el.dataset.swapKey!==`${d.id}:${view.revision}` || !d.options.some(o=>o.index===to))return;
+    if(p.units){const out=p.left ? -1 : picked.findLastIndex(i=>d.options.find(o=>o.index===i)?.label===pay.open);if(!p.left && out<0)return;if(p.left)picked=[...picked,to];else picked=picked.map((i,k)=>k===out?to:i);}
+    else pay.way=to;
+    pay.open=null;draw();document.querySelector('[data-action=board-flow-confirm]')?.focus({preventScroll:true});
+  };
+  /* Back, from the payment to the pick before it: nothing was paid, so the cast is backed out and its last pick asked again. */
+  actions['board-pay-back'] = () => {
+    const d=view?.decision,cast=d && payCast(d);
+    if(sending || !cast?.selections.length || d.cancel?.way!=='back-out')return;
+    flowReturn={match:view.matchId,cardId:cast.cardId,act:cast.act,selections:cast.selections.slice(0,-1)};
+    cancelQuestion();if(!sending)flowReturn=null;
   };
   actions['board-swap-cancel'] = () => {if(manaSwap){endSwap();draw();}};
   actions['board-flow-cancel'] = () => {
@@ -4872,7 +5062,7 @@ globalThis.CrankBoard = Object.seal({
   actions["board-confirm"] = () => {
     const d = view.decision;
     if (!d || sending) return;
-    if(choiceFlow)return actions["board-flow-confirm"]();
+    if(choiceFlow || payNow(d))return actions["board-flow-confirm"]();
     if (String(d.id).startsWith("declare-attackers:") && attackProblem(d)) return;
     /* A single target goes Pick, Next, Review, Confirm. A counted target ("up to one", "any number", mode "many") has no Next
        and no Review: its Confirm is the commit, checked against its own min and max (ROB-204; the footer's count). */
@@ -4880,6 +5070,8 @@ globalThis.CrankBoard = Object.seal({
     if (d.mode === "many" && targetChoice(d) && (picked.length < d.min || picked.length > d.max)) return;
     if (["one","boolean","index"].includes(d.mode)) {
       if (draftRevision !== view.revision || picked.length !== 1 || !d.options.some(o => o.index === picked[0])) return;
+      /* Sent from its row: kept as a cast from the pop-up is, so the payment asked next knows what it is for (payCast). */
+      if (d.kind === "priority") {const o = d.options.find(o => o.index === picked[0]); lastFlow = ["cast", "activate"].includes(o.act) ? {cardId: o.cardId, act: o.act, selections: [], match: view.matchId, trail: o.decisionPath || null} : null;}
       return send({indices:[...picked]});
     }
     if (blocking()) {
