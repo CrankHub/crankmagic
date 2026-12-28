@@ -1,0 +1,239 @@
+{
+  "schema": "CrankCardScenarios@1",
+  "card": "United Front",
+  "fixtures": {
+    "Bear": {
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bear"
+      ],
+      "manaCost": "{1}{G}",
+      "colors": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 2
+    }
+  },
+  "scenarios": [
+    {
+      "name": "X is 3 from five untapped Plains: three Allies, each a 2/2, and Rob's Bear grows; Maya's does not",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "United Front"
+          ]
+        },
+        {
+          "seat": 1,
+          "zone": "battlefield",
+          "cards": [
+            "Bear"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "United Front"
+              },
+              "count": 4
+            }
+          ]
+        },
+        {
+          "cast": "United Front",
+          "x": 3
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "count": 9
+        },
+        {
+          "seat": 0,
+          "stats": {
+            "card": "Ally",
+            "power": 2,
+            "toughness": 2
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Ally",
+            "counter": "+1/+1",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Bear",
+            "counter": "+1/+1",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "keywords": {
+            "card": "Ally",
+            "has": []
+          }
+        },
+        {
+          "seat": 1,
+          "stats": {
+            "card": "Bear",
+            "power": 2,
+            "toughness": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "X is 0 from two Plains: no tokens, and still a counter on each creature",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "United Front"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "expect": [
+            {
+              "offers": {
+                "kind": "cast",
+                "card": "United Front"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "cast": "United Front",
+          "x": 0
+        },
+        {
+          "resolve": true
+        }
+      ],
+      "expect": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Bear",
+            "Plains",
+            "Plains"
+          ]
+        },
+        {
+          "seat": 0,
+          "counters": {
+            "card": "Bear",
+            "counter": "+1/+1",
+            "count": 1
+          }
+        },
+        {
+          "seat": 0,
+          "zone": "graveyard",
+          "cards": [
+            "United Front"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "One Plains is not enough for {W}{W}",
+      "pooledTaps": true,
+      "hybridTaps": true,
+      "xTaps": true,
+      "abilityTaps": true,
+      "abilityManaTaps": true,
+      "manaSplits": true,
+      "countedTaps": true,
+      "setup": [
+        {
+          "seat": 0,
+          "zone": "battlefield",
+          "cards": [
+            "Plains",
+            "Wastes",
+            "Wastes"
+          ]
+        },
+        {
+          "seat": 0,
+          "zone": "hand",
+          "cards": [
+            "United Front"
+          ]
+        }
+      ],
+      "steps": [],
+      "expect": [
+        {
+          "offers": {
+            "kind": "cast",
+            "card": "United Front",
+            "seat": 0
+          },
+          "count": 0
+        }
+      ]
+    }
+  ]
+}
