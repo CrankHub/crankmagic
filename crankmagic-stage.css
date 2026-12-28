@@ -2296,6 +2296,8 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board[data-phone]>.cm-table-menu{right:calc(7px + var(--phone-camera));width:var(--phone-table)}
 #matrix-v2 .cm-board[data-phone]>:is(.cm-stage-camera,.cm-table-menu)>button{box-sizing:border-box;width:100%;min-height:44px;padding-inline:0;white-space:nowrap}
 #matrix-v2 .cm-board[data-phone]>.cm-table-menu>button{min-height:46px}
+/* Table's menu hangs from its button's right edge, and moves right as far as it must to stay on a narrow screen. */
+#matrix-v2 .cm-board[data-phone]>.cm-table-menu>.cm-drop{right:min(0px,calc(100vw - 277px - var(--phone-camera)))}
 /* Narrower than 360 there is no room for all seven: Send feedback leaves the header (Rob, 2026-12-28) and stays in Settings, About. The hand,
    History and Coach give up the last few px, from 326 down. */
 @media (max-width:359.98px){
