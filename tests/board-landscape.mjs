@@ -10,7 +10,7 @@
         your side screen wide and never past the stage's sides or its foot; a zoom or a pan moves none of it.
      3. With nothing kept, 3D opens on Meadow (ROB-682): the land is drawn and the table is not: no table part in the
         scene, no room video, the land within its budget (20 draw calls, 600,000 triangles), and no Table design to
-        choose. Another landscape chosen through the Table menu is drawn and kept: a reload draws it. A room kept from
+        choose. Another landscape chosen in Settings is drawn and kept: a reload draws it. A room kept from
         before ROB-705 is drawn as Meadow.
      4. The land is where the page says it is: the stream as the engine draws it, against the page's own geometry.
      5. It moves only when it may: drawn by its loop while motion is allowed and the page shows, once per change with
@@ -42,7 +42,7 @@ import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import {openBrowser, ROOT} from "./uat/browser-runner.mjs";
+import {openBrowser, boardSettings, saveSettings, closeSettings, ROOT} from "./uat/browser-runner.mjs";
 import {readCatalog} from "../tools/land-still.mjs";
 
 let checks = 0;
@@ -137,6 +137,7 @@ const Stage = sandbox.CrankStage;
 
 /* ------------------------------------------------------------------ the browser */
 const pic = readCatalog(path.join(ROOT, "crankmagic-stage.js")).find((x) => x.id === "meadow");   /* Meadow's still, as the stage's catalog names it */
+const openSettings = (page) => boardSettings(page, "video");
 const {browser, base, stub, close} = await openBrowser({name: "board-landscape", flag: "GEOMETRY_REQUIRED"});
 const sample = JSON.parse(readFileSync(path.join(ROOT, "docs/reference/replit-sample-views.json"), "utf8")).views[30];
 const html = readFileSync(path.join(ROOT, "index.html"), "utf8").replace("</head>", '<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
@@ -182,8 +183,10 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
     return diag();
   };
   const background = async (id) => {
-    if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
-    await page.getByLabel("Background", {exact: true}).selectOption(id);
+    await boardSettings(page, "video");
+    if (await page.locator("#cm-set-background").inputValue() === id) {await closeSettings(page); return;}
+    await page.locator("#cm-set-background").selectOption(id);
+    await saveSettings(page);
   };
   const camera = async () => {if (!await page.locator(".cm-stage-camera [data-stage-camera=tilt]").count()) await page.locator(".cm-stage-camera [data-action=board-camera]").click();};
   /* A Camera slider moved as a person's drag moves it: `input` at each value, `change` when let go. */
@@ -203,29 +206,35 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
   ok(opened.land.trees > 200 && opened.backdrop.id === "meadow", "with nothing kept, 3D opens on the landscape: the land is drawn");
   eq(await page.evaluate(() => [localStorage.getItem("cm-stage-background"), document.querySelector(".cm-stage-region").dataset.land]), [null, "meadow"], "nothing is kept for it: it is the default, not a choice");
   await page.locator("[data-action=board-table-menu]").click();
-  eq(await page.getByLabel("Background", {exact: true}).inputValue(), "meadow", "and the Table menu shows Meadow as the background drawn");
+  await openSettings(page);
+  eq(await page.locator("#cm-set-background").inputValue(), "meadow", "and Settings shows Meadow as the background drawn");
+  await closeSettings(page);
   /* another landscape, through the menu: drawn, and kept */
   const drawnAs = (id) => page.waitForFunction((id) => {const x = CrankStage.diagnostics(); return x.land?.current && x.backdrop.id === id;}, id, {timeout: 30000});
   await b.background("goblin-stronghold-land"); await drawnAs("goblin-stronghold-land");
-  eq(await page.evaluate(() => [localStorage.getItem("cm-stage-background"), document.querySelector(".cm-stage-region").dataset.land]), ["goblin-stronghold-land", "goblin-stronghold"], "Goblin Badlands chosen in the Table menu is drawn and kept on this device");
+  eq(await page.evaluate(() => [localStorage.getItem("cm-stage-background"), document.querySelector(".cm-stage-region").dataset.land]), ["goblin-stronghold-land", "goblin-stronghold"], "Goblin Badlands chosen in Settings is drawn and kept on this device");
   await b.open(); await drawnAs("goblin-stronghold-land");
   ok((await b.diag()).land.trees > 0, "a device that chose another landscape keeps it: a reload draws it");
   /* a filmed room kept from before ROB-705: drawn as Meadow */
   await page.evaluate(() => localStorage.setItem("cm-stage-background", "dwarven-king"));
   await b.open(); await drawnAs("meadow");
-  if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
-  eq([await page.getByLabel("Background", {exact: true}).inputValue(), await page.evaluate(() => document.querySelector(".cm-stage-region").dataset.land)], ["meadow", "meadow"], "a room kept from before the rooms went is drawn as Meadow, and the Table menu shows Meadow");
+  await openSettings(page);
+  eq([await page.locator("#cm-set-background").inputValue(), await page.evaluate(() => document.querySelector(".cm-stage-region").dataset.land)], ["meadow", "meadow"], "a room kept from before the rooms went is drawn as Meadow, and Settings shows Meadow");
+  await closeSettings(page);
+  await b.background("goblin-stronghold-land");   /* another first: Save keeps a change, and Meadow is already what is drawn */
 
-  /* 3. Meadow, through the menu */
+  /* 3. Meadow, through Settings */
   await b.background("meadow");
-  const d = await b.settled("Meadow, chosen in the Table menu");
+  const d = await b.settled("Meadow, chosen in Settings");
   ok(d.land.trees > 200 && d.land.bushes > 20 && d.land.reeds > 100 && d.land.stones > 10, `the land is drawn: ${d.land.trees} trees, ${d.land.bushes} bushes, ${d.land.reeds} reeds, ${d.land.stones} stones`);
   ok(d.land.triangles <= 600000, `within its budget of triangles (${d.land.triangles} of 600,000)`);
   ok(d.land.drawCalls === null || d.land.drawCalls <= 20, `and of draw calls (${d.land.drawCalls} of 20)`);
   eq(d.backdrop, {id: "meadow"}, "the stage reports the landscape as its backdrop");
   eq(await page.evaluate(() => ({land: document.querySelector(".cm-stage-region").dataset.land, video: !!document.querySelector("#cm-board .cm-stage-environment"), hasVideo: document.querySelector(".cm-stage-region").classList.contains("has-video")})),
     {land: "meadow", video: false, hasVideo: false}, "the stage is marked with its landscape, and no room video stands behind it");
-  ok(await page.getByLabel("Table design", {exact: true}).count() === 0 && await page.getByLabel("Background", {exact: true}).inputValue() === "meadow", "the Table menu shows Meadow chosen and offers no Table design: there is no table");
+  await openSettings(page);
+  ok(await page.getByLabel("Table design", {exact: true}).count() === 0 && await page.locator("#cm-set-background").inputValue() === "meadow", "Settings shows Meadow chosen and offers no Table design: there is no table");
+  await closeSettings(page);
   ok(d.center[1] > d.graphics.css[1] * .355 && d.center[1] < d.graphics.css[1] * .43, `the picture sits higher than a table's 43% of the stage's height (${(d.center[1] / d.graphics.css[1] * 100).toFixed(1)}%)`);
   near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), 24, 1, "and the other players' boards begin 24px down the stage, at its top (ROB-700: the action pop-up lies over the stream)");
   eq(await page.evaluate(() => localStorage.getItem("cm-stage-background")), "meadow", "the choice is kept on this device");
@@ -432,31 +441,25 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720]]) {
 }
 
 /* ------------------------------------------------------------------ 11: the motion switch, where the engine draws the land */
-const openSettings = async (page) => {
-  if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
-  await page.locator("#cm-board [data-action=board-tools]").first().click();
-  await page.locator("#cm-dialog[open] #cm-board-tools").waitFor({timeout: 5000});
-  await page.locator("#cm-dialog [role=tab][data-tab=video]").click();
-};
 {
   const b = await board({reduced: false}), {page} = b;
   ok((await b.settled("Meadow by default, with motion allowed")).land.looping, "with nothing kept and motion allowed, the land moves");
-  const sw = page.locator("#cm-dialog [data-stage-land-motion]"), kept = () => page.evaluate(() => localStorage.getItem("cm-stage-land-motion"));
+  const sw = page.locator("#cm-set-land-motion"), kept = () => page.evaluate(() => localStorage.getItem("cm-stage-land-motion"));
   await openSettings(page);
-  eq([await sw.getAttribute("role"), await sw.getAttribute("aria-checked"), (await sw.textContent()).trim()], ["switch", "true", "Landscape motion: On"], "Settings, Video, has the landscape's motion as a switch, on");
+  eq([await page.getByRole("switch", {name: "Landscape motion", exact: true}).count(), await sw.getAttribute("aria-checked")], [1, "true"], "Settings, Video, has the landscape's motion as a switch, on");
   await sw.click();
   const off = await b.diag();
   ok(!off.land.looping && !off.land.moving && off.land.trees > 200, "switched off, the loop stops at once and the land still stands");
-  eq([await sw.getAttribute("aria-checked"), (await sw.textContent()).trim(), await kept()], ["false", "Landscape motion: Off", "off"], "the switch says Off and it is kept on this device");
+  eq([await sw.getAttribute("aria-checked"), await kept()], ["false", null], "the switch says Off, and nothing is kept until Save");
   await page.waitForTimeout(600);
   const rested = await b.diag();
   ok(rested.land.frames === off.land.frames && rested.land.clock === off.land.clock && rested.frame === off.frame, `and nothing more is drawn: the graphics card rests (${rested.frame - off.frame} draws in 600 ms)`);
   /* Cancel puts it back with the rest */
-  await page.locator("#cm-dialog .cm-play-settings-foot [data-action=close]").click();
+  await closeSettings(page);
   await page.waitForFunction(() => CrankStage.diagnostics().land.looping, null, {timeout: 10000});
   eq(await kept(), null, "Cancel puts the switch back: the land moves again and nothing is kept");
   /* Save keeps it; a change of the camera then draws once; a reload honors it */
-  await openSettings(page); await sw.click(); await page.locator("#cm-dialog [data-action=board-settings-save]").click();
+  await openSettings(page); await sw.click(); await saveSettings(page);
   ok(!(await b.diag()).land.looping && await kept() === "off", "Save keeps it off");
   await b.camera();
   const once = await page.evaluate(() => {const el = document.querySelector('[data-stage-camera="zoom"]'), f0 = CrankStage.diagnostics().frame; el.value = "124"; el.dispatchEvent(new Event("input", {bubbles: true})); return CrankStage.diagnostics().frame - f0;});
@@ -467,8 +470,9 @@ const openSettings = async (page) => {
   await openSettings(page);
   eq(await sw.getAttribute("aria-checked"), "false", "and the switch opens Off");
   await sw.click();
-  ok((await b.diag()).land.looping && await kept() === null, "switched on again, the land moves and the key is gone: on is the absence of a choice");
-  await page.locator("#cm-dialog [data-action=board-settings-save]").click();
+  ok((await b.diag()).land.looping, "switched on again, the land moves at once");
+  await saveSettings(page);
+  eq(await kept(), null, "and once saved the key is gone: on is the absence of a choice");
   eq(b.errors, [], "no script error on the way");
   await b.context.close();
 }
@@ -536,15 +540,14 @@ const openSettings = async (page) => {
   await placed("back at Tilt 52");
   eq(await page.evaluate(() => {const board = document.getElementById("cm-board"); return [board.scrollHeight - board.clientHeight <= 1, board.scrollWidth - board.clientWidth <= 1];}), [true, true], "the game fits the window on the still");
 
-  /* the Table menu and Settings on a still */
+  /* Settings on a still */
   await page.evaluate(() => {document.querySelector('.cm-stage-camera [data-action=board-camera][aria-expanded="true"]')?.click();});
-  if (!await page.locator("#cm-table-menu").count()) await page.locator("[data-action=board-table-menu]").click();
-  const option = await page.evaluate(() => {const o = document.querySelector('[data-stage-style="background"] option[value="meadow"]'), sel = o.closest("select"); return {disabled: o.disabled, text: o.textContent, shown: sel.value};});
-  eq(option, {disabled: false, text: "Meadow", shown: "meadow"}, "Meadow is offered and chosen in the Table menu: every device can draw it now");
-  ok(await page.getByLabel("Table design", {exact: true}).count() === 0, "and no Table design is offered: there is no table");
   await openSettings(page);
-  eq([await page.locator("#cm-dialog [data-stage-land-motion]").count(), await page.locator("#cm-dialog [data-tab-panel=video]").getByText("The Meadow is a still picture on this device").count()], [0, 1], "Settings offers no motion switch where nothing moves, and says the Meadow is a still picture here");
-  await page.locator("#cm-dialog .cm-play-settings-foot [data-action=close]").click();
+  const option = await page.evaluate(() => {const o = document.querySelector('#cm-set-background option[value="meadow"]'), sel = o.closest("select"); return {disabled: o.disabled, text: o.textContent, shown: sel.value};});
+  eq(option, {disabled: false, text: "Meadow", shown: "meadow"}, "Meadow is offered and chosen in Settings: every device can draw it now");
+  ok(await page.getByLabel("Table design", {exact: true}).count() === 0, "and no Table design is offered: there is no table");
+  eq([await page.locator("#cm-set-land-motion").count(), await page.locator("#cm-dialog [data-tab-panel=video]").getByText("The land is a still picture on this device").count()], [0, 1], "Settings offers no motion switch where nothing moves, and says the land is a still picture here");
+  await closeSettings(page);
 
   /* another landscape lays its own picture; Meadow again puts Meadow's back */
   await b.background("goblin-stronghold-land");
