@@ -119,7 +119,10 @@ try{
   await page.locator(`[data-action=board-choose][data-card="${bear}"]`).first().click();
   const name=page.locator('.cm-choice-flow h2 .cm-flow-name');await name.waitFor();
   eq(await page.locator('.cm-choice-flow .cm-flow-card').count(),0,`${label}: no picture slot in the pop-up`);
-  const h2=await box(page.locator('.cm-choice-flow h2')),opts=await box(page.locator('.cm-choice-flow .cm-board-options')),acts=await box(page.locator('.cm-choice-flow .cm-decide-actions'));
+  /* A spell with a cost names it under the card (ROB-735, the one-panel payment), so the choices sit under that line; the
+     gap is measured from whatever is right above them. */
+  const costAt=page.locator('.cm-choice-flow .cm-flow-cost');
+  const h2=await box(await costAt.count()?costAt.first():page.locator('.cm-choice-flow h2')),opts=await box(page.locator('.cm-choice-flow .cm-board-options')),acts=await box(page.locator('.cm-choice-flow .cm-decide-actions'));
   ok(near(opts.t-h2.b,acts.t-opts.b,2),`${label}: the gap above the choices is the gap below them (${Math.round(opts.t-h2.b)} and ${Math.round(acts.t-opts.b)})`);
   await shot(page,`tidy-confirm-${mode}-${width}`);
   await name.hover();

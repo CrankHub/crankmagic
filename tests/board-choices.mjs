@@ -446,10 +446,11 @@ try {
   const rows = dbox.locator(".cm-board-amount"), dconfirm = dbox.locator("[data-action=board-confirm]");
   const said = async () => (await dbox.locator(".cm-board-decision-foot .cm-muted").first().innerText()).replace(/\s+/g, " ").trim();
   const rowWords = async () => (await rows.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
-  eq([await rows.count(), await rowWords(), await said(), await dconfirm.isEnabled()], [2, ["Maya Bear lethal 2", "Maya Bear lethal 2"], "0 of 3", false],
-    "the board draws the division as a pop-up of amounts: each Bear with its lethal damage, nothing given yet, Confirm waiting for all 3");
+  eq([await rows.count(), await rowWords(), await said(), await dconfirm.isEnabled()], [2, ["Maya Bear lethal 2", "Maya Bear lethal 2"], "3 of 3", true],
+    "the board draws the division as a pop-up of amounts: each Bear with its lethal damage, and all 3 already given (ROB-734)");
+  eq(await rows.locator("input").evaluateAll((is) => is.map((i) => i.value)), ["2", "1"], "enough for the first Bear, the rest on the last: a start Rob may change, sent only by his Confirm");
   await rows.nth(0).locator("input").fill("1");
-  eq([await said(), await dconfirm.isEnabled()], ["1 of 3", false], "1 to the first Bear: 1 of 3, not yet");
+  eq([await said(), await dconfirm.isEnabled()], ["2 of 3", false], "1 to the first Bear: 2 of 3, not yet");
   await rows.nth(1).locator("input").fill("2");
   eq([await said(), await dconfirm.isEnabled()], ["3 of 3", true], "and 2 to the second: 3 of 3, and Confirm is ready -- though the first Bear is short of lethal");
   if (SHOTS) await page.screenshot({path: path.join(SHOTS, "board-damage-1400.png")});

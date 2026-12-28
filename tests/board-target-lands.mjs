@@ -45,7 +45,8 @@ try{
   eq(r.before,["Thrummingbird","Proft, Consulting Detective","Everflowing Chalice"],"every option that is not a land comes first, in the room's order");
   ok(r.group&&r.last,"then a Lands group, after everything else");
   eq([r.open,r.summary],[false,"Lands 4"],"shut by default, saying how many");
-  eq(r.inside.sort(),["Access Tunnel","Command Tower","Island","Island"],"inside, the lands");
+  eq(r.inside.sort(),["Access Tunnel","Command Tower","Island"],"inside, the lands, the two Islands that are alike one row (ROB-734; Rob, 2026-10-25: identical cards are a stack)");
+  eq(await page.locator(`${D} .cm-board-lands-group .cm-flow-same`).allTextContents(),["×2"],"which says there are two");
   await page.locator(`${D} .cm-board-lands-group > summary`).focus();
   await page.keyboard.press("Enter");
   ok((await read()).open,"the keyboard opens the Lands group");

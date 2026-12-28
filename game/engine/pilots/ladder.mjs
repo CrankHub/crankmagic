@@ -62,6 +62,9 @@ export function playedDials(dials, setting, strong = 0, rules = 0) {
 export const WALKER_RULES = 8;
 /* And a grudge that shows (scored-pilot.mjs, the attack), from the same rules. */
 export const GRUDGE_RULES = 8;
+/* WHAT THE PLAYTESTS OF DECEMBER 28 SHOWED (ROB-732), from `pilotRules` 10: a card read more closely (windows.mjs, `now`), a double-faced card
+   known by its front, a commander and a board that come before mana kept up for later, and a trampler met by all it takes. */
+export const PLAYTEST_RULES = 10;
 const WALKERS = Object.freeze({walkerPressure: 0.6, ultimateWatch: 0.6});
 /** From this much `leaderFocus` as played, a seat polices the table: its counterspells are the leader's, short of what ends the game. */
 export const POLICES = 0.6;

@@ -5,8 +5,8 @@ BREAKS = [
  ('rewind pauses instead', 'crankmagic-board.js',
   "    if(view.decision.kind!=='priority' && view.decision.cancel?.way==='rewind'){cancelQuestion();return;}\n", ''),
  ('no note', 'crankmagic-board.js',
-  "    const forRun = forRunNote(d) + rewindNote(d);\n    /* \"All remaining\" chosen",
-  "    const forRun = forRunNote(d);\n    /* \"All remaining\" chosen"),
+  "    const forRun = askLine + forRunNote(d) + rewindNote(d);\n    /* \"All remaining\" chosen",
+  "    const forRun = askLine + forRunNote(d);\n    /* \"All remaining\" chosen"),
  ('note shown without a way back', 'crankmagic-board.js',
   "const rewindNote = d => d.cancel?.way==='rewind' ?", "const rewindNote = d => d.cancel ?"),
 ]

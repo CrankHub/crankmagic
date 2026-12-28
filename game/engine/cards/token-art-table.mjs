@@ -4,7 +4,7 @@
  *
  * Each token the game can make, by game/engine/cards/token-art.mjs's key (name|types|subtypes|colors|power|toughness|keywords),
  * and the Scryfall printing to draw it with: `scryfallId`, `oracleId` (the Scryfall token it was matched to), `face` ("back" for
- * the second face of a two-sided token). 216 tokens. */
+ * the second face of a two-sided token). 217 tokens. */
 
 export const TOKEN_ART = Object.freeze({
   "Ajani's Pridemate|Creature|Cat Soldier|W|2|2|": {"scryfallId":"7801c326-d740-4cec-9268-05348ace8302","oracleId":"9fcff433-c6f7-44c6-8279-04625703cb3e"},
@@ -223,6 +223,7 @@ export const TOKEN_ART = Object.freeze({
   "Zombie Knight|Creature|Knight Zombie|B|2|2|menace": {"scryfallId":"af43624d-90ae-4350-9fce-ca1c5a4cf4ff","oracleId":"68a1cfb5-89d8-478c-b6e8-0706677f3217"},
   "Zombie|Creature|Zombie|B|2|2|": {"scryfallId":"5e16386a-d478-475b-8e9b-edef62cae02b","oracleId":"ddc8c973-c31e-463f-be45-f3fa7d632362"},
   "Zombie|Creature|Zombie|B|2|2|decayed": {"scryfallId":"b0d6fd21-48f0-4151-9671-762c25d95592","oracleId":"888fef82-b8be-434a-9be2-609e1ded9a5e"},
+  "Zombie|Creature|Zombie|W|1|1|": {"scryfallId":"4d6a4ed0-50ce-4556-a2c3-cbd7501635ec","oracleId":"3b8708c4-9dfb-4567-8a50-cde4e4666047"},
 });
 
 /* Tokens no Scryfall token matches: drawn by name, as before. */

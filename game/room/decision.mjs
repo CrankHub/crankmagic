@@ -7,6 +7,7 @@ import {offerScript} from "../engine/rules/actions.mjs";
 import {modalScript} from "../engine/script/bind.mjs";
 import {effectForTarget, targetFacts, targetGroups} from "../engine/script/decision.mjs";
 import {decisionPath} from "./decision-path.mjs";
+import {abilityWords, instructionFor} from "./instruction.mjs";
 
 function scriptFor(state, action) {
   return offerScript(state, action);
@@ -24,6 +25,21 @@ function visibleSource(state, awaiting, trigger, projected) {
   return visible ? id : null;
 }
 
+/* WHAT A CARD'S FACE DOES NOT SAY OF IT, so the board never draws two permanents as one that are not the same (ROB-734): which
+   lasting effects and waiting triggers name it -- the token to be sacrificed at end of turn, the creature that can't be blocked --
+   and `new`, whether it came under its controller's control this turn (CR 302.6). All of it is public. The words are a key to
+   compare, not to read; a permanent with nothing to say is left out. Over-telling is harmless: two are then listed, not grouped. */
+function apartFrom(state) {
+  const numbers = (list) => (list ?? []).map((x) => new Set(JSON.stringify(x).match(/\d+/g)?.map(Number) ?? []));
+  const lasting = numbers(state.effects), waiting = numbers(state.delayedTriggers), out = {};
+  for (const id of state.zones?.battlefield ?? []) {
+    const said = [...lasting.flatMap((n, i) => (n.has(id) ? [`e${i}`] : [])), ...waiting.flatMap((n, i) => (n.has(id) ? [`d${i}`] : [])),
+      ...(state.objects[id]?.controlledSinceTurn === state.turn ? ["new"] : [])];
+    if (said.length) out[id] = said.join(",");
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export function describeDecision(state, choice, actions = null, projected = null) {
   if (!choice) return choice;
   return deriving(state, () => description(state, choice, actions, projected));
@@ -34,7 +50,11 @@ function description(state, choice, actions, projected) {
   const sourceId = visibleSource(state, awaiting, trigger, projected);
   const base = awaiting?.action ? scriptFor(state, awaiting.action) : trigger?.script;
   const may = awaiting?.optional === true || (awaiting?.effect === "modal" && awaiting.choose === 1 && awaiting.modes.some(m => !(m.effects ?? []).length));
-  return {...choice, ...(sourceId !== null ? {sourceId} : {}), ...(may ? {optional: true} : {}), options: (choice.options ?? []).map((option, index) => {
+  /* What the card says to do, in its own words, where the question's title only names a zone or a price (instruction.mjs). The
+     title stays the engine's: a run's answers, the way back and the AI seats all know the question by it. */
+  const ask = instructionFor(state, awaiting);
+  const apart = (choice.options ?? []).length > 1 ? apartFrom(state) : null;
+  return {...choice, ...(ask ? {ask} : {}), ...(apart ? {apart} : {}), ...(sourceId !== null ? {sourceId} : {}), ...(may ? {optional: true} : {}), options: (choice.options ?? []).map((option, index) => {
     const action = actions?.[index];
     const script = action ? scriptFor(state, action) : trigger?.script?.modal && Array.isArray(option.modes)
       ? {...trigger.script, ...modalScript(trigger.script.modal, option.modes)} : base;
@@ -52,7 +72,9 @@ function description(state, choice, actions, projected) {
     const effect = effectForTarget(effects);
     const preparedFrom = action?.kind === "cast" ? state.objects[action.objectId]?.prepareOf : undefined;
     const decline = may && awaiting?.effect === "modal" && !(awaiting.modes[option.index]?.effects ?? []).length;
-    return {...option, decisionPath: decisionPath(state, choice, option, action, script), ...targetFacts(state, direct), ...(effect ? {effect} : {}), ...aimed,
+    /* An ability is named by what it does (ROB-734: "Goblin Trashmaster" said nothing of it). */
+    const ability = action?.kind === "activate" || action?.kind === "activate-mana" ? abilityWords(state, action) : "";
+    return {...option, ...(ability ? {ability} : {}), decisionPath: decisionPath(state, choice, option, action, script), ...targetFacts(state, direct), ...(effect ? {effect} : {}), ...aimed,
       ...(groups.length ? {targetGroups: groups} : {}), ...(preparedFrom !== undefined ? {preparedFrom} : {}),
       ...(may ? {optional: true} : {}), ...(decline ? {decline: true} : {})};
   })};
