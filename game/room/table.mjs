@@ -541,6 +541,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
          before it is paid (ROB-730, the playtest of 2026-12-28: a pain land, a Talisman, a Treasure, Selvala, Interplanar Beacon), and an
          enchanted land for all it makes (Wild Growth): new matches only (rules/actions.mjs, `pricedTaps`). */
       pricedTaps: true,
+      /* And the damage a land deals its player for becoming tapped (City of Brass) is part of that price: new matches only
+         (rules/actions.mjs, `hurtTaps`). */
+      hurtTaps: true,
       /* And a reduction that reads a spell's mana value reads it with X counted in (ROB-730: The Scarlet Witch beside Comet Storm): new matches
          only (rules/actions.mjs, `xReduced`). */
       xReduced: true,

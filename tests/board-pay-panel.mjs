@@ -158,5 +158,14 @@ try{
   eq([t.sent.length,state.players[0].life,tapped(state)],[sent,40,[]],'priced: nothing is paid before Confirm');
   await t.press(CONFIRM);
   eq([state.stack.length,state.players[0].life,tapped(state)],[1,39,['Forest','Mana Confluence']],'priced: paid as shown');eq(t.errors,[],'no page errors');await t.context.close();}
+ {/* City of Brass (the staging check of 2026-12-28): the damage it deals for being tapped is on the panel as a pain land's is. */
+  const state=game(['City of Brass','Mana Confluence','Forest'],["Night's Whisper"],{more:{pricedTaps:true,hurtTaps:true,xReduced:true}}),t=await sit(state),[whisper]=named(state,"Night's Whisper");
+  const PRICE='#cm-board-decision .cm-choice-review li[data-kind=cost]';
+  await t.press(offer(whisper));
+  if((await texts(t))[0]!=='City of Brass'){await t.press(swap(t,'Mana Confluence'));await t.press(t.page.locator('.cm-pay-others [data-action=board-pay-with]').filter({hasText:'City of Brass'}));}
+  eq(await texts(t),['City of Brass','Forest'],'City of Brass: the way shown');
+  eq(await texts(t,PRICE),['1 damage to you'],'City of Brass: its damage is named before Confirm');
+  await t.press(CONFIRM);
+  eq(tapped(state),['City of Brass','Forest'],'City of Brass: paid as shown');eq(t.errors,[],'no page errors');await t.context.close();}
  console.log(`board-pay-panel: ${checks} checks passed`);
 }finally{await close();}
