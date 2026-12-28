@@ -929,6 +929,11 @@ function checkAbility(ability, path, errors, {permanent = false, manaX = false} 
     if (then !== undefined && ((ability.change.prevent !== true && !besideMove) || !Array.isArray(then) || then.length === 0))
       errors.push({path: `${path}.change.then`, message: "What follows a prevention, or a zone change's new destination, is a list of effects, beside prevent: true or to"});
     if (Array.isArray(then)) then.forEach((effect, index) => checkEffect(effect, `${path}.change.then[${index}]`, errors));
+    /* "Instead all but one of those counters are removed" (Deification; CR 614.1a, 306.8): what damage does to a planeswalker. */
+    if ((ability.change?.allButOne !== undefined || ability.watches?.event === "loyalty-loss")
+      && !(ability.change?.allButOne === true && ability.watches?.event === "loyalty-loss" && ability.watches.filter && typeof ability.watches.filter === "object"))
+      errors.push({path: `${path}.change.allButOne`, message: "\"All but one of those counters are removed\" is allButOne: true over a loyalty-loss, whose filter says which planeswalkers"});
+    if (ability.watches?.event === "loyalty-loss" && ability.watches.filter) checkSelector(ability.watches.filter, `${path}.watches.filter`, errors);
     if (ability.change?.redirect !== undefined && ability.change.redirect !== "enchanted")
       errors.push({path: `${path}.change.redirect`, message: "Damage is redirected to \"enchanted\": what the holder enchants"});
     /* "Prevent 1 of that damage" (Hedron-Field Purists; CR 615.10): all of it (true), or that much of each damage event. */
