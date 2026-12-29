@@ -244,10 +244,10 @@ globalThis.CrankBoard = Object.seal({
       if(at)flowAim=null;
     }
   }
-  function beginChoice(cardId, act = null, group = null, from = null, aim = null) {
+  function beginChoice(cardId, act = null, group = null, from = null, aim = null, only = null) {
     const d=view?.decision;
     if(!d || sending || d.kind!=='priority')return;
-    let options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
+    let options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && (!only || only.has(o.index)) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
     if(!options.length)return;
     /* WHICH OF TWO IDENTICAL CARDS IN YOUR HAND IS NO CHOICE (ROB-734: "Plains 1 / Plains 2" on every land drop): begun from the
        card's name rather than from one card of it, the first of those alike in everything the room says of them stands for the
@@ -1852,7 +1852,7 @@ globalThis.CrankBoard = Object.seal({
   /* The two bars' sliders: one scope each, continuous, the value beside it (AGENTS.md: sizes are sliders). */
   const grip = (kind, label, now, [lo, hi], orient = "horizontal", extra = "") => `<span class="cm-board-grip${orient === "vertical" ? " is-upright" : ""}" role="separator" aria-orientation="${orient}" tabindex="0" data-drag="${kind}"${extra} aria-label="${e(label)}" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${now}" title="${e(label)}"></span>`;
   /* A card-shaped zone: the top card (or the back of the library, its count on it), the name and the count below. */
-  function pile(label, zone, top, {back = false, draw: drawing = false} = {}) {
+  function pile(label, zone, top, {back = false, draw: drawing = false, list = null} = {}) {
     /* Your library, while your draw waits for you (a game launched with the held draw): clicking it draws, as Draw a card
        does (Rob, 2026-10-09: "Clicking the library pile should Draw a Card also on a Draw turn"). */
     /* PARTNERS (ROB-29, Oct 20): the command zone draws every card in it, the second overlapping the first like a small
@@ -1865,7 +1865,7 @@ globalThis.CrankBoard = Object.seal({
       ? `<button type="button" class="cm-bcard ${top?.name ? "is-bright" : "is-back is-bright"}" data-action="board-draw" aria-label="Draw card: your library, ${zone.count}${top?.name ? `, ${e(top.name)} on top` : ""}"${sending ? " disabled" : ""}>${top?.name ? `<img src="${e(pictureOf(top.name, top))}" alt="" referrerpolicy="no-referrer">` : ""}<b class="cm-bcard-count">${zone.count}</b></button>`
       : top ? card(top)
       : `<div class="cm-bcard is-empty${back && zone.count ? " is-back" : ""}" aria-hidden="true">${back && zone.count ? `<b class="cm-bcard-count">${zone.count}</b>` : ""}</div>`;
-    return `<figure class="cm-mat-zone cm-board-pile" data-zone="${e(label.toLowerCase())}" aria-label="${e(label)}, ${zone.count}" title="${e(label)}, ${zone.count}">${face}<figcaption><b>${zone.count}</b></figcaption></figure>`;   /* the count alone: a pile's name never changes with the game, so it is said (the label, the tooltip), not shown (ROB-674) */
+    return `<figure class="cm-mat-zone cm-board-pile" data-zone="${e(label.toLowerCase())}" aria-label="${e(label)}, ${zone.count}" title="${e(label)}, ${zone.count}">${face}${list !== null && zone.count ? pileListButton(list, zone.count) : ""}<figcaption><b>${zone.count}</b></figcaption></figure>`;   /* the count alone: a pile's name never changes with the game, so it is said (the label, the tooltip), not shown (ROB-674) */
   }
   const cardOrders=new Map(), zonePositions=new Map();
   const zoneKey=seat=>`cm-board-zone-split:${mode}:${seat}`;
@@ -2087,7 +2087,7 @@ globalThis.CrankBoard = Object.seal({
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1))}
         ${size === "focus" ? historyBand('mat') : ""}
-        ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1))}
+        ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1), {list: i})}
       </div>`;
     const cls = `cm-mat ${size === "focus" ? "cm-board-mat" : "cm-seatboard"}${you ? " is-you" : ""}${head === "bottom" ? " is-bottom" : ""}${bare ? " is-bare" : ""}${active ? " is-active" : ""}`;
     return `<section class="${cls}" data-seat="${i}" data-fit="${size}" data-mat="${e(matOf(i))}"${markerAttrs(i, backStyle(i))} aria-label="${e(you ? "Your board" : `${p.name}'s board`)}">${head === "bottom" ? body + header : header + body}</section>`;
@@ -3587,12 +3587,19 @@ globalThis.CrankBoard = Object.seal({
      made that large and no larger, its shape kept (the card is a width and an aspect ratio, so only the width is set). With no
      pop-up it stays in the middle. Placed as it is shown and as the board is drawn or fitted. */
   const PEEK_GAP = 12, PEEK_EDGE = 8;
+  /* What a card read by hovering stands beside: the question, the graveyard's list (ROB-771), or both together. */
+  function besideBox() {
+    const all = [...document.querySelectorAll(".cm-required-popup, #cm-pile-list")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    if (!all.length) return null;
+    const left = Math.min(...all.map((r) => r.left)), top = Math.min(...all.map((r) => r.top)), right = Math.max(...all.map((r) => r.right)), bottom = Math.max(...all.map((r) => r.bottom));
+    return {left, top, right, bottom, width: right - left, height: bottom - top};
+  }
   function placePeek(div = document.getElementById("cm-board-peek")) {
     if (!div || div.classList.contains("cm-stack-peek")) return;
     const shown = div.querySelector(".cm-bcard");
     div.classList.remove("is-beside"); div.style.left = ""; div.style.top = ""; delete div.dataset.side;
     shown?.style.removeProperty("--bc");
-    const popup = document.querySelector(".cm-required-popup"), p = popup?.getBoundingClientRect();
+    const p = besideBox();
     if (!shown || !p?.width) return;
     let {width: w, height: h} = shown.getBoundingClientRect();
     const room = {left: [p.left - PEEK_GAP - PEEK_EDGE, innerHeight - 2 * PEEK_EDGE], right: [innerWidth - p.right - PEEK_GAP - PEEK_EDGE, innerHeight - 2 * PEEK_EDGE],
@@ -4359,6 +4366,7 @@ globalThis.CrankBoard = Object.seal({
       if(!popupDrawers)popupDrawers={left:stageRail,right:stageSide};
       if(moduleSide('actions')==='right')stageSide=false;else stageRail=false;
     }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
+    if (pileList) pileList.held = !!document.activeElement?.closest?.("#cm-pile-list");
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
         if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
@@ -4379,6 +4387,7 @@ globalThis.CrankBoard = Object.seal({
     if (nextFight && nextFight.dataset.combatKey === fightPosition?.key) {nextFight.scrollLeft = fightPosition.x; nextFight.scrollTop = fightPosition.y;}
     if (before) motionPlay(host, before);
     motionFor = null;
+    holdPileList();
     holdHand(host);
     handWas = showing;
     announce();
@@ -4411,6 +4420,7 @@ globalThis.CrankBoard = Object.seal({
       delete host.dataset.stage; delete host.dataset.shell; globalThis.CrankStage?.unmount();
       host.dataset.phone = innerHeight > innerWidth ? "portrait" : "landscape"; applyScales(host);
       host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}`;
+      host.insertAdjacentHTML("beforeend", pileListHtml());
       host.insertAdjacentHTML("beforeend", historySizePop());
       placeCardMenu();
       fit();
@@ -4432,6 +4442,7 @@ globalThis.CrankBoard = Object.seal({
     host.dataset.inspecting = inspection && !deskInspection() ? "on" : "off";
     host.innerHTML = `${fullView()}${showHand()}${banner()}`;
     host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", pileListHtml());
     host.insertAdjacentHTML("beforeend", historySizePop());
     placeCardMenu();
     fit();
@@ -4528,6 +4539,7 @@ globalThis.CrankBoard = Object.seal({
       if (ask) ask.style.maxHeight = `${Math.max(160, Math.floor(innerHeight - ask.getBoundingClientRect().top - 12))}px`;
       placeAsk(host);   /* before what stands beside the pop-up is placed */
       placeCallouts();
+      placePileList();
       placePeek();
       placePlays();
       holo(host);
@@ -5169,6 +5181,9 @@ globalThis.CrankBoard = Object.seal({
       if(at && attackKey(at)===attackState(view.decision).target)attackBack(id);else attackSend(id);
       return;
     }
+    /* A GRAVEYARD OPENS AS A LIST (ROB-771): its double click, and one tap where there is no second button and no hover. */
+    const listed=el.closest('.cm-board-pile[data-zone=graveyard]')?.closest('.cm-mat[data-seat]');
+    if(listed && (event?.detail>=2 || lastPress?.type==='touch')) {cardDoubleHandled=event.detail>=2;closeCardMenu(false);openPileList(Number(listed.dataset.seat));return;}
     if(event?.detail>=2) {
       cardDoubleHandled=true;closeCardMenu(false);
       if(!firstCardClick || Object.keys(origin).some(k=>origin[k]!==firstCardClick[k]))return;
@@ -5937,7 +5952,7 @@ globalThis.CrankBoard = Object.seal({
      overlays keep their own gestures. Every motion moves the one camera (CrankStage.geometry), so the cards stay on the
      table. */
   const HOLD_MS = 200;
-  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, .cm-mat-handle, input, select, textarea";
+  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, #cm-pile-list, .cm-mat-handle, input, select, textarea";
   let lastPress = null, hold = null, zoomKeep = null, letGoAt = -Infinity;
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
@@ -6264,12 +6279,15 @@ globalThis.CrankBoard = Object.seal({
     return `<div id="cm-card-menu" class="cm-card-menu" role="menu" aria-label="${e(named)}: ${n ? `${n} ${n === 1 ? "action" : "actions"}` : "no actions now"}" style="left:${cardMenu.x}px;top:${cardMenu.y}px">
       ${c.name ? `<button type="button" role="menuitem" class="cm-card-menu-card" data-action="board-card-menu-view" data-card="${c.cardId}" aria-label="Read ${e(c.name)}" title="Read ${e(c.name)}"><img class="cm-card-menu-art" src="${e(pictureOf(c.name, c))}" alt=""><i aria-hidden="true">🔍</i><span>${e(c.name)}</span></button>` : `<span class="cm-card-menu-card" role="none"><i aria-hidden="true">◐</i><span>${e(named)}</span></span>`}
       ${c.name && c.appearance ? `<button type="button" role="menuitem" class="cm-card-menu-card is-original" data-action="board-card-menu-original" data-card="${c.cardId}" aria-label="Read the original ${e(c.name)}, the card it is under this look" title="Original: ${e(c.name)}"><img class="cm-card-menu-art" src="${e(pictureOf(c.name))}" alt=""><i aria-hidden="true">↺</i><span>Original</span></button>` : ""}
-      ${n ? rows : `<p class="cm-card-menu-none" role="none"><i aria-hidden="true">∅</i> ${e(c.why || "No actions now")}</p>`}</div>`;
+      ${pileListRow(c)}${n ? rows : `<p class="cm-card-menu-none" role="none"><i aria-hidden="true">∅</i> ${e(c.why || "No actions now")}</p>`}</div>`;
   }
   /* Kept inside the window, measured once it is drawn. */
   function placeCardMenu() {
     const m = document.getElementById("cm-card-menu");
     if (!m || !cardMenu) return;
+    /* Measured from the window's left edge, at its full width: at the right edge it was measured squeezed, then grew over the card it
+       is the menu of, so a double click's second press landed on its Cast (ROB-771). */
+    m.style.left = "0px";
     const r = m.getBoundingClientRect(),anchor=cardMenu.anchor;
     let x=cardMenu.x,y=cardMenu.y;
     if(anchor && x+r.width>innerWidth-8) {
@@ -6277,7 +6295,7 @@ globalThis.CrankBoard = Object.seal({
       else {x=anchor.left;y=anchor.bottom+4+r.height<=innerHeight-8?anchor.bottom+4:anchor.top-r.height-4;}
     }
     x=Math.max(8,Math.min(x,innerWidth-r.width-8));y=Math.max(8,Math.min(y,innerHeight-r.height-8));
-    if (x !== cardMenu.x || y !== cardMenu.y) {cardMenu.x = x; cardMenu.y = y; m.style.left = `${x}px`; m.style.top = `${y}px`;}
+    cardMenu.x = x; cardMenu.y = y; m.style.left = `${x}px`; m.style.top = `${y}px`;
   }
   /* Opened at the pointer, or beside the card (the keyboard's way), with the focus on its first offer; closed, the focus
      goes back to the card. */
@@ -6348,6 +6366,138 @@ globalThis.CrankBoard = Object.seal({
     if (!items.length || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (i + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus({preventScroll: true});
+  }, true);
+
+  /* A GRAVEYARD AS A LIST (ROB-771; Rob, December 28, 2026: "I should be able to double-click the stack and see a pop-up list of what's
+     in there. This is the screen where, if a card can be cast from the graveyard, I'd be given the Call-to-Action for that card
+     here"). The pile shows its top card alone, so what lies under it -- Squee, the Immortal, castable from there -- was offered
+     nowhere on the table. The list is every card of it, newest first; those the room offers a use of now come before the rest, each
+     with a button for each way (the room's `use`: "Cast with flashback {2}{R}"), which starts what the hand's own row starts; one that
+     could be used but not now says why, in the room's words (`why`). Any seat's: a graveyard is public (CR 404.2). It is drawn
+     with the board, so it follows the game while it is open. It is no question and holds nothing up: it is not modal. */
+  let pileList = null, pileBack = null;   /* the pile that gets the focus back when a cast begun from its list is canceled, and the card */
+  /* A list: three rows with their marks. Never ☰, which is the menu. */
+  const LIST = `<svg class="cm-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 3.5h2M2 8h2M2 12.5h2M6.5 3.5H14M6.5 8H14M6.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  const listedPile = () => pileList && view && pileList.match === view.matchId ? players().find((p) => p.playerId === pileList.seat)?.zones.Graveyard || null : null;
+  const whosePile = (seat) => isYou(seat) ? "Your graveyard" : `${nameOf(seat)}'s graveyard`;
+  const pileListButton = (seat, n) => `<button type="button" class="cm-pile-open" data-action="board-pile-list" data-seat="${seat}" aria-haspopup="dialog" aria-label="${e(`${whosePile(seat)}: list its ${n === 1 ? "card" : `${n} cards`}`)}">${LIST}</button>`;
+  function pileListRow(c) {
+    const at = whereIs(c.cardId);
+    if (at?.zone !== "Graveyard" || (pileList?.seat === at.p.playerId && listedPile())) return "";
+    const said = `List ${isYou(at.p.playerId) ? "your" : `${at.p.name}'s`} graveyard, ${at.p.zones.Graveyard.count}`;
+    return `<button type="button" role="menuitem" class="cm-card-menu-list" data-action="board-pile-list" data-seat="${Number(at.p.playerId)}" aria-label="${e(said)}" title="${e(said)}"><i>${LIST}</i><span>Graveyard <small>${Number(at.p.zones.Graveyard.count)}</small></span></button>`;
+  }
+  /* The ways to use a card now, as buttons: the offers alike in what they are called and cost are one, however many targets or
+     payments they come in; those are asked by the pop-up, as from the hand. */
+  function pileUses(cardId) {
+    if (view.decision?.kind !== "priority") return [];
+    const ways = new Map();
+    for (const o of optionsFor(cardId)) {
+      if (!["cast", "activate", "play-land"].includes(o.act)) continue;
+      const key = JSON.stringify([o.act, o.use?.way || "", o.use?.cost || "", o.use?.also || ""]);
+      if (!ways.has(key)) ways.set(key, []);
+      ways.get(key).push(o);
+    }
+    return [...ways.values()];
+  }
+  function pileUseButton(offers, c) {
+    const [o] = offers, {way = "", cost = "", also = ""} = o.use || {}, glyph = (MENU[o.act] || ["•"])[0];
+    const verb = o.act === "cast" ? (way ? `Cast with ${way.toLowerCase()}` : "Cast") : o.act === "play-land" ? "Play" : way || "Use";
+    const costSaid = cost.replace(/\}\{/g, "}, {").replace(/\{[^}]+\}/g, (m) => symbolWords(m));
+    const said = `${verb}: ${c.name}${[costSaid, also].filter(Boolean).map((x) => `, ${x}`).join("")}`;
+    return `<button type="button" class="cm-pile-use" data-action="board-pile-use" ${offerAttrs(o)} data-ways="${offers.map((x) => Number(x.index)).join(",")}" aria-label="${e(said)}"${sending ? " disabled" : ""}><i aria-hidden="true">${glyph}</i><span><b>${e(verb)}</b>${cost ? ` ${symbols(cost)}` : ""}${also ? ` <small>${e(also)}</small>` : ""}</span></button>`;
+  }
+  function pileListHtml() {
+    const zone = listedPile();
+    if (!zone) {pileList = null; return "";}
+    const seat = Number(pileList.seat), all = [...zone.cards].reverse().map((c) => ({c, uses: pileUses(c.cardId)}));
+    const row = ({c, uses}) => {
+      const name = c.name || "A face-down card", why = !uses.length && c.why ? `<p class="cm-pile-why">${askHtml(c.why)}</p>` : "";
+      return `<li class="cm-pile-row${uses.length ? " is-usable" : ""}" data-pile-card="${Number(c.cardId)}">
+        <button type="button" class="cm-pile-card" data-action="board-pile-read" data-card="${Number(c.cardId)}"${c.name ? ` data-peek-card="${Number(c.cardId)}"` : ""} aria-label="Read ${e(name)}">${c.name ? `<img src="${e(pictureOf(c.name, c))}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer">` : `<i class="cm-pile-back" aria-hidden="true"></i>`}<span>${e(name)}</span></button>
+        ${uses.length ? `<div class="cm-pile-uses">${uses.map((offers) => pileUseButton(offers, c)).join("")}</div>` : why}</li>`;
+    };
+    const now = all.filter((x) => x.uses.length), rest = all.filter((x) => !x.uses.length);
+    return `<section id="cm-pile-list" class="cm-pile-list" role="dialog" aria-label="${e(`${whosePile(seat)}, ${zone.count}`)}" data-seat="${seat}">
+      <header><h2>${e(whosePile(seat))} <b>${Number(zone.count)}</b></h2>${ib("✕", "board-pile-close", "Close the list")}</header>
+      <ul data-keep-scroll="pile-${seat}" aria-label="Newest first${now.length ? "; cards you can use now are at the top" : ""}">${[...now, ...rest].map(row).join("") || `<li class="cm-pile-row cm-muted">No cards.</li>`}</ul></section>`;
+  }
+  /* WHERE IT STANDS: beside its pile, on the side with the room, inside the window and above the action bar and your hand; beside a
+     question, when one is asked, never over it. Where there is no room beside (a phone), it is over the board. */
+  function placePileList() {
+    const box = document.getElementById("cm-pile-list");
+    if (!box) return;
+    box.style.maxHeight = ""; box.style.width = "";
+    const gap = 8, rect = (sel) => {const r = document.querySelector(sel)?.getBoundingClientRect(); return r?.width && r.height ? r : null;};
+    const pile = rect(`#cm-board .cm-mat[data-seat="${pileList.seat}"] .cm-board-pile[data-zone=graveyard]`), question = rect("#cm-board .cm-required-popup"), bar = rect("#cm-board .cm-stage-actions");
+    const top = gap + Math.max(0, ...["#cm-board .cm-stage-top", "#cm-board .cm-phone-rail", "#cm-board .cm-phone-pill"].map((sel) => rect(sel)?.bottom || 0));
+    /* Beside a question in a window too narrow for both, it is as narrow as the room there, down to 220. */
+    const room = question ? Math.floor(Math.max(question.left, innerWidth - question.right)) - 2 * gap : Infinity;
+    if (room >= 220 && room < box.offsetWidth) box.style.width = `${room}px`;
+    const w = box.offsetWidth;
+    const besides = (r) => r ? [r.left - gap - w, r.right + gap].filter((x) => x >= gap && x + w <= innerWidth - gap) : [];
+    const want = pile ? pile.left - gap - w : (innerWidth - w) / 2, near = (xs) => [...xs].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+    const x = near(besides(question)) ?? near(besides(pile)) ?? Math.max(gap, Math.min(want, innerWidth - gap - w));
+    /* The bar at the window's foot is kept in sight where the list would lie over it. */
+    const over = bar && bar.left < x + w && bar.right > x, foot = over && bar.top > innerHeight / 2 ? bar.top - gap : innerHeight - gap, head = over && bar.bottom < innerHeight / 2 ? Math.max(top, bar.bottom + gap) : top;
+    box.style.maxHeight = `${Math.max(160, Math.floor(foot - head))}px`;
+    const h = box.offsetHeight, y = Math.max(head, Math.min(pile ? pile.top + pile.height / 2 - h / 2 : head, foot - h));
+    box.style.left = `${Math.round(x)}px`; box.style.top = `${Math.round(y)}px`;
+  }
+  function openPileList(seat) {
+    if (!view) return;
+    pileList = {seat, match: view.matchId, held: false};
+    if (inspection) inspection = null;
+    peek(null); draw();
+    const box = document.getElementById("cm-pile-list");
+    if (!box) return;
+    (box.querySelector(".cm-pile-use:not([disabled])") || box.querySelector("[data-action=board-pile-close]")).focus({preventScroll: true});
+    say(box.getAttribute("aria-label"));
+  }
+  /* The pile's own control; on a small mat, which has none, its top card. */
+  const pileButton = (seat) => [`.cm-pile-open[data-seat="${seat}"]`, `.cm-mat[data-seat="${seat}"] .cm-board-pile[data-zone=graveyard] .cm-bcard[data-card]`]
+    .map((sel) => document.querySelector(`#cm-board ${sel}`)).find((el) => el?.getClientRects().length);
+  function closePileList(back = true) {
+    if (!pileList) return;
+    const {seat} = pileList;
+    pileList = null; peek(null); document.getElementById("cm-pile-list")?.remove();
+    if (back) pileButton(seat)?.focus({preventScroll: true});
+  }
+  /* A use taken by the game while its button had the focus: the focus stays in the list. */
+  function holdPileList() {
+    const box = document.getElementById("cm-pile-list");
+    if (box && pileList.held && (!document.activeElement || document.activeElement === document.body)) box.querySelector("[data-action=board-pile-close]")?.focus({preventScroll: true});
+    if (pileList) pileList.held = false;
+    /* And a cast begun from the list and gone back from (the room asks its payment, so Cancel is a round trip): back to the pile. */
+    if (pileBack && whereIs(pileBack.cardId)?.zone !== "Graveyard") pileBack = null;
+    if (!pileBack || !view?.decision || view.decision.kind !== "priority" || choiceFlow || sending || offeredPending?.revision === view.revision) return;
+    if (!document.activeElement || document.activeElement === document.body) pileButton(pileBack.seat)?.focus({preventScroll: true});
+    pileBack = null;
+  }
+  actions["board-pile-list"] = (el, event) => {if (event?.detail >= 2) return;   /* the second press of a double click on the control: it is open already */
+    const seat = Number(el.dataset.seat), open = pileList?.seat === seat; closeCardMenu(false); if (open) closePileList(); else openPileList(seat);};
+  actions["board-pile-close"] = () => closePileList();
+  actions["board-pile-read"] = (el) => inspect(el.dataset.card);
+  actions["board-pile-use"] = (el) => {
+    const o = currentOffer(el.dataset), only = new Set(String(el.dataset.ways || "").split(",").map(Number));
+    if (!o) return;
+    const seat = pileList?.seat;
+    closePileList();pileBack = {seat, cardId: o.cardId};
+    /* As a row of the hand card's menu: one that asks nothing more is sent, any other opens the pop-up (board-card-menu-do). */
+    if (only.size === 1 && selfOnly(o)) commitOffer(o); else beginChoice(o.cardId, o.act, null, pileButton(seat), null, only);
+  };
+  /* A press outside puts it away and still reaches what it was on -- but a question's own pop-up, the card being read and its own pile
+     are not outside it. The focus goes back to the pile, unless what was pressed has taken it. */
+  document.addEventListener("pointerdown", (event) => {
+    if (!pileList || event.target.closest?.("#cm-pile-list, #cm-card-menu, #cm-card-inspector, .cm-required-popup, .cm-board-peek") || event.target.closest?.(".cm-pile-open")?.dataset.seat === String(pileList.seat)) return;
+    const {seat} = pileList;
+    closePileList(false);
+    setTimeout(() => {if (!pileList && (!document.activeElement || document.activeElement === document.body)) pileButton(seat)?.focus({preventScroll: true});}, 0);
+  }, true);
+  /* Escape closes it before anything under it: the question it stands beside is not canceled by it. A card being read closes first. */
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !document.getElementById("cm-pile-list") || cardMenu || inspection || document.querySelector("#cm-dialog[open]")) return;
+    event.preventDefault(); event.stopImmediatePropagation(); closePileList();
   }, true);
 
   /* THE WHEEL OVER YOUR HAND SIZES ITS CARDS (Rob, 2026-10-25: "When cursor is over cards in players hand and they
