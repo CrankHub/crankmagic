@@ -289,8 +289,9 @@
     const fitted={x:Math.round(room.x+(room.width-fw)/2),y:Math.round(room.y+Math.max(0,(room.height-fh)/2)),width:fw,height:fh};
     const least=[Math.min(MAT_MIN[0],room.width),Math.min(MAT_MIN[1],room.height)], most=[Math.round(room.width*MAT_MOST),Math.round(room.height*MAT_MOST)];
     const num=(v,d)=>(Number.isFinite(Number(v))?Number(v):d);
+    if(rect&&scale!==1)rect={...rect,y:num(rect.y,0)*scale,h:num(rect.h,0)>0?rect.h*scale:NaN};
     const big=max?{x:room.x,y:room.y,width:Math.floor(room.width),height:Math.floor(room.height)}
-      :rect?{x:Math.round(w/2+num(rect.x,-fw/2)),y:Math.round(room.y+Math.max(0,num(rect.y,0)*scale)),width:Math.max(1,Math.round(num(rect.w,fw))),height:Math.max(1,Math.round(num(rect.h,fh/scale)*scale))}
+      :rect?{x:Math.round(w/2+num(rect.x,-fw/2)),y:Math.round(room.y+Math.max(0,num(rect.y,0))),width:Math.max(1,Math.round(num(rect.w,fw))),height:Math.max(1,Math.round(num(rect.h,fh)))}
       :fitted;
     const cx=w/2, cy=top+(h-top-reserve)/2;
     const limX=Math.max(w,cx-big.x,big.x+big.width-cx), limY=Math.max(h,cy-big.y,big.y+big.height-cy), at={x:clamp(pan?.x,-limX,limX),y:clamp(pan?.y,-limY,limY)};

@@ -2255,13 +2255,13 @@ globalThis.CrankBoard = Object.seal({
     return [Math.min(100, Math.ceil(g.least[i] / g.room[k] * 100)), most, Math.max(1, Math.min(most, Math.round(g.front[k] / g.room[k] * 100)))];
   }
   /* The mat's rectangle as it is laid out now, in flatGeometry's own terms: none while it is Max, or the stage is not Focus's. */
-  function matRectNow() {
+  function matRectDrawn() {
     const g = stageGeom, f = g?.front;
     if (!g?.flat || !f || !g.room || g.max) return null;
     return {x: f.x - g.width / 2, y: f.y - g.room.y, w: f.width, h: f.height, c: matRect?.c > 0 ? matRect.c : Math.min(f.width, f.height / (g.scale || 1) * 16 / 9)};   /* c: the width its cards are sized from, the fitted mat's, held as the mat is drawn out */
   }
   /* What is kept of a mat is what it is with the opponents' boards at 100: larger ones take from its room, and it keeps its share (CrankStage's `scale`, ROB-777). */
-  const matAtRest = (r) => r && {...r, y: r.y / (stageGeom?.scale || 1), h: r.h / (stageGeom?.scale || 1)};
+  const matAtRest = (r) => r && {...r, y: r.y / (stageGeom?.scale || 1), h: r.h / (stageGeom?.scale || 1)}, matRectNow = () => matAtRest(matRectDrawn());
   function setMatRect(now, {save = true} = {}) {
     const r = matAtRest(now);
     matRect = r ? {x: Math.round(r.x), y: Math.max(0, Math.round(r.y)), w: Math.round(r.w), h: Math.round(r.h), ...(r.c > 0 ? {c: Math.round(r.c)} : {})} : null;
@@ -2270,7 +2270,7 @@ globalThis.CrankBoard = Object.seal({
   }
   /* A slider's percent of the room: wider about the mat's own middle, taller downward (its top stays under the others' row). */
   function setMatSize(axis, percent, {save = true} = {}) {
-    const r = matRectNow(), g = stageGeom; if (!r) return;
+    const r = matRectDrawn(), g = stageGeom; if (!r) return;
     const wide = axis === "width", i = wide ? 0 : 1, want = Math.max(g.least[i], Math.min(g.most[i], (wide ? g.room.width : g.room.height) * percent / 100));
     if (wide) {r.x -= (want - r.w) / 2; r.w = want;} else r.h = want;
     setMatRect(r, {save});
@@ -2516,7 +2516,7 @@ globalThis.CrankBoard = Object.seal({
       const mid = Math.round(Math.max(innerHeight * BAR_AT - at0.top, BAR_PAD + barTall.h / 2));
       region.style.setProperty("--land-bar-y", `${mid}px`); landTop = Math.ceil(mid + barTall.h / 2 + 6);
     } else region.style.removeProperty("--land-bar-y");
-    const opts = {flat, landTop, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), boards: camera.boards, foes: camera.foes, landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    const opts = {flat, landTop, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, boards: camera.boards, foes: camera.foes, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: keptBackground(),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
@@ -2562,7 +2562,7 @@ globalThis.CrankBoard = Object.seal({
     stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     /* Standard, with nothing kept: the fitted mat of this first layout is held, so the window and the drawers size it no more (ROB-697). Not while the full
        screen is still being left: the window is not yet the size it will be. */
-    if (flat && !matMax && !matRect && !document.fullscreenElement && hud() && stageGeom?.flat) matRect = matAtRest(matRectNow());
+    if (flat && !matMax && !matRect && !document.fullscreenElement && hud() && stageGeom?.flat) matRect = matRectNow();
     // A scaled seat label must leave a complete card row on its rear mat. Keep the original
     // projection unless the measured label and raster cannot fit their allocated rear surface.
     // On a landscape it leaves every row (ROB-700): the tallest plate, and the rows at the smallest card a board may draw.
@@ -6116,9 +6116,9 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, AREA_KEY, ...Object.values(OTHERS_KEYS), SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", ...Object.values(OTHERS_KEYS), REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     matRect = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
-    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault(), area: areaRange()[1], boards: 100, foes: 100}); hudPreview = null; handLive = null; spacingPreview = null;
+    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, boards: 100, foes: 100, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* RESTORE PLAY DEFAULTS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
@@ -6148,7 +6148,7 @@ globalThis.CrankBoard = Object.seal({
     const handle = event.target.closest?.("#cm-board .cm-mat-handle");
     if (!handle) {if (event.target.closest?.("#cm-board")) document.body.classList.add("cm-pointer-held"); return;}   /* any other press: the handles stand aside until it is let go, so a card dropped at the mat's edge lands on the mat */
     if (event.button !== 0 || !view || mode !== "focus") return;
-    const from = matRectNow(); if (!from) return;
+    const from = matRectDrawn(); if (!from) return;
     event.preventDefault();
     const region = handle.closest(".cm-stage-region"), edge = handle.dataset.edge, z = stageGeom.sx || 1, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const [leastW, leastH] = stageGeom.least, mostW = Math.max(stageGeom.most[0], from.w), mostH = Math.max(stageGeom.most[1], from.h);   /* a mat already past the most (a smaller window since) is not pulled in by a touch */
