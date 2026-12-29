@@ -97,6 +97,11 @@
   /* REAR_ROWS was measured on cards of 27 to 44 px. At 60 its rows stood 2 px past the board's foot, where a seat's marker outline is (3 px, inside the board):
      a larger card has this many card widths more, and the piles' counts stand clear of the line. */
   const LARGER_PER=.17;
+  /* YOUR ROWS STAND ON YOUR BOARD (ROB-782). The strip of a fight takes the stage's height: at 1366x640 your board was 138 px of the 169 its rows and piles need at
+     their smallest card, and 96 beside the largest opponents, so your library and graveyard hung 10 and 32 px under the window. The host says what your rows need
+     (`frontMin`). Where they have less, the room between the boards gives first: the stream goes toward the width it has at a 200% area, and the bank beside it
+     from BANK[0] to BANK[1]. And the opponents' boards are made larger only from what your rows do not need. */
+  const BANK=Object.freeze([22,10]);
   const larger=o=>o.height>o.rest||o.card>o.cardRest;
   const percent=v=>clamp(Number(v)||OTHERS.least,OTHERS.least,OTHERS.most)/100;
   /* From the height at 100, the most, and the rows' two numbers (`pad` px and `per` card widths high): the boards' height and the cards' width, and their mosts. */
@@ -109,7 +114,7 @@
   const WOOD=Object.freeze([46,70]);
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
-  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, area = 100, landTop = 0, boards = 100, foes = 100, rearLabel = 0, rearCard = 0} = {}) {
+  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, area = 100, landTop = 0, boards = 100, foes = 100, rearLabel = 0, rearCard = 0, frontMin = 0} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
     const sin=Math.sin(angle), cos=Math.cos(angle);
@@ -189,10 +194,12 @@
       return {matrix:[u[0]-o[0],u[1]-o[1],0,u[2]-o[2],v[0]-o[0],v[1]-o[1],0,v[2]-o[2],0,0,1,0,o[0],o[1],0,o[2]],depth:o[2]};
     }
     const quad=[...project(0,0),...project(w,0),...project(w,planeHeight),...project(0,planeHeight)], [ox,oy]=quad;
-    const share=LAND.rear+(LAND.rearLeast-LAND.rear)*wide,stream=LAND.stream+(LAND.streamLeast-LAND.stream)*wide,streamWidth=LAND.streamWidth+(LAND.streamThin-LAND.streamWidth)*wide,drawn=1+(LAND.rearDrawn-1)*wide;
+    const share=LAND.rear+(LAND.rearLeast-LAND.rear)*wide,streamFull=LAND.stream+(LAND.streamLeast-LAND.stream)*wide,streamBroad=LAND.streamWidth+(LAND.streamThin-LAND.streamWidth)*wide,drawn=1+(LAND.rearDrawn-1)*wide;
     /* Under 100 the boards are narrower by `inset` a side, in the middle of the plane. */
     const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,inset=play<100?(1-play/100)*(cx-margin):0;
-    const rearRest=Math.min(Math.max(span*share,(Number(rearMin)||0)*drawn),Math.max(span*share,planeHeight-90-stream));
+    const rearRest=Math.min(Math.max(span*share,(Number(rearMin)||0)*drawn),Math.max(span*share,planeHeight-90-streamFull));
+    const slack=streamFull-LAND.streamLeast+BANK[0]-BANK[1],give=clamp(((Number(frontMin)||0)-(planeHeight-(rearY+rearRest+BANK[0]+streamFull)-18))/slack,0,1);
+    const stream=streamFull-(streamFull-LAND.streamLeast)*give,streamWidth=streamBroad-(streamBroad-LAND.streamThin)*give,bank=BANK[0]-(BANK[0]-BANK[1])*give;
     /* WHAT LIES OVER THE TOP CORNERS IS OVER NO BOARD (ROB-700). The turn box and the Actions drawer's tab lie at the
        top left of the stage (carried in over it by the drawer when it is open), the Stack drawer's tab at the top
        right, and the other players' boards now rise to the top. `land.clear` is how far in from the stage's left they
@@ -216,14 +223,14 @@
     const boardW=([x,end])=>(end-x-gap*(count-1))/count;
     /* How tall the boards are, and how large the cards on them, of what they may be (OTHERS). A board's own layout is 1/drawn of the plane's. A taller row stands
        farther in from the corners: a card is held to the width of the tallest, so neither size moves the other's most. */
-    const frontRest=planeHeight-(rearY+rearRest+22+stream)-18,rearMost=rearRest+Math.max(0,frontRest*(1-OTHERS.keep)),plate=Number(rearLabel)||0,restH=rearRest/drawn;
+    const frontRest=planeHeight-(rearY+rearRest+bank+stream)-18,rearMost=rearRest+Math.max(0,Math.min(frontRest*(1-OTHERS.keep),frontRest-(Number(frontMin)||0))),plate=Number(rearLabel)||0,restH=rearRest/drawn;
     const widest=(boardW(rowEnds(rearMost))/drawn-64)/(OTHERS.across+1.56);
     const others=othersAt({rest:restH,most:rearMost/drawn,card:Math.max(18,Number(rearCard)||0,Math.min((restH-28)/4.8,plate?(restH-plate-REAR_ROWS[0])/REAR_ROWS[1]:Infinity)),
       pad:plate+REAR_ROWS[0],per:REAR_ROWS[1]+LARGER_PER,wide:widest,boards,foes});
     const rearH=others.height>restH?others.height*drawn:rearRest,[rearX,rearEnd]=rowEnds(rearH),rearW=boardW([rearX,rearEnd]);
     const rear=Array.from({length:seats},(_,i)=>shrunk(surface({x:rearX+i*(rearW+gap),y:rearY,width:rearW,height:rearH}),drawn));
-    const frontY=rearY+rearH+22+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});
-    const streamY=rearY+rearH+11+stream/2;
+    const frontY=rearY+rearH+bank+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});
+    const streamY=rearY+rearH+(bank+stream)/2;
     /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
        the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
        the gap between the boards in every window and at every length of your side, and a tree is as round as it was

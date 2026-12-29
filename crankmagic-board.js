@@ -2564,6 +2564,7 @@ globalThis.CrankBoard = Object.seal({
     const plateNow = () => onLand ? Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear")].map((rear) => {const label = rear.querySelector(".cm-stage-seat-label"); return label ? label.offsetHeight + (parseFloat(getComputedStyle(rear).rowGap) || 0) : 0;})) : 0;
     opts.rearLabel = plateNow();
     opts.rearCard = flat ? 0 : Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear .cm-mat")].map((m) => parseFloat(m.style.getPropertyValue("--caption-card-min")) || 0));
+    opts.frontMin = onLand ? frontNeed(region) : 0;
     stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     /* Standard, with nothing kept: the fitted mat of this first layout is held, so the window and the drawers size it no more (ROB-697). Not while the full
        screen is still being left: the window is not yet the size it will be. */
@@ -4572,10 +4573,20 @@ globalThis.CrankBoard = Object.seal({
     const k = fight.k * fight.near, p = camera.pan || {x: 0, y: 0};
     return {...o, tilt: o.tilt + FIGHT.tilt * fight.k * fight.low, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
   };
+  /* How tall your board must be for your two rows of piles, each a card and its count, at the smallest card your board draws (ROB-782): the piles are its tallest
+     column, FRONT_EDGES px of borders, padding and the line between besides them. */
+  const FRONT_EDGES = 22, FRONT_CARD = 25;
+  function frontNeed(region) {
+    const mat = region.querySelector(".cm-stage-front .cm-mat"), piles = [...(mat?.querySelectorAll(".cm-board-pile") || [])];
+    if (!piles.length) return 0;
+    const least = Math.max(FRONT_CARD, parseFloat(mat.style.getPropertyValue("--caption-card-min")) || 0);
+    const words = Math.max(...piles.map((p) => p.offsetHeight - (p.querySelector(".cm-bcard")?.offsetHeight || 0)));
+    return FRONT_EDGES + 2 * (Math.ceil(least * 1.4) + words);
+  }
   function fitFight(box, o) {
     if (!(fight.k > 0)) return;
     /* Found once for a move, at its far end, and again only when the stage, the player's camera or the fight's middle changes: not at every frame. */
-    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.boards, o.foes, o.landTop, o.mats.length, o.background]);
+    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.boards, o.foes, o.frontMin, o.landTop, o.mats.length, o.background]);
     if (key === fight.key) return;
     fight.key = key; fight.near = fight.low = 1;
     const now = fight.k; fight.k = 1;
