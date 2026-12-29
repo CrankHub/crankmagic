@@ -47,6 +47,9 @@ const at = (phase, attacks) => {
   return v;
 };
 
+/* A computer that draws letters on whole px gives a number another width at another zoom of its board (GitHub's: 30px, then 29). Made so here on any computer. */
+const WHOLE = `#cm-board :is(.cm-stage-front,.cm-stage-rear)>*{--drawn-zoom:var(--mat-zoom,1)}
+#matrix-v2 .cm-board .cm-mat .cm-bcard :is(.cm-bcard-pt,.cm-bcard-count){padding-right:calc(5px - 2px * min(1,max(0,var(--drawn-zoom,1) - 1) * 100))!important}`;
 /* `css` is on the page from its start; `late` keeps the page's own fonts back until the board has been drawn without them. */
 async function board({width, height, keep = {}, css = "", late = false}) {
   const context = await browser.newContext({viewport: {width, height}, serviceWorkers: "block"});
@@ -202,8 +205,8 @@ async function again() {
   eq(b.errors, [], "fonts again: no page errors");
   await b.context.close();
 }
-async function steady() {
-  const b = await board({width: 1366, height: 640}), seen = await b.page.evaluate(async () => {
+async function steady(css = "") {
+  const b = await board({width: 1366, height: 640, css}), seen = await b.page.evaluate(async () => {
     const stage = CrankStage, tick = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), style = document.createElement("style"), out = {};
     let need = null;
     globalThis.CrankStage = {...stage, layout: (box, opts) => {if (opts?.frontMin) need = opts.frontMin; return stage.layout(box, opts);}};
@@ -241,7 +244,8 @@ try {
     () => fights("wider numbers, opponents at their most, playable area 200%", {...MOST, "cm-board-area-v1": "200"}, {fonts: WIDER}),
     () => fights("numbers of a fraction of a pixel, from the page's start", MOST, {css: WIDER.replace("1px", ".37px").replace("1.4", "1.27")}),
     async () => {sizes.late = await fights("the font late, opponents at their most", MOST, {late: true});},
-    again, steady,
+    again, steady, () => steady(WHOLE),
+    () => fights("numbers of another width on a zoomed board", MOST, {css: WHOLE}),
     roomy];
   await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every one reports */
   if (sizes.usual && sizes.most) try {ok(sizes.most.others > sizes.usual.others * 1.3 && sizes.most.card > sizes.usual.card * 1.5, `out of the fight the largest opponents are larger (${JSON.stringify([sizes.usual.others, sizes.most.others, sizes.usual.card, sizes.most.card])})`);} catch (e) {failed.push(e);}
