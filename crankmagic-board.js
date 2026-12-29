@@ -4388,7 +4388,8 @@ globalThis.CrankBoard = Object.seal({
       host.dataset.view = "focus";
       delete host.dataset.stage; delete host.dataset.shell; globalThis.CrankStage?.unmount();
       host.dataset.phone = innerHeight > innerWidth ? "portrait" : "landscape"; applyScales(host);
-      host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${pileListHtml()}${cardMenuHtml()}`;
+      host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}`;
+      host.insertAdjacentHTML("beforeend", pileListHtml());
       host.insertAdjacentHTML("beforeend", historySizePop());
       placeCardMenu();
       fit();
@@ -4409,7 +4410,8 @@ globalThis.CrankBoard = Object.seal({
     host.style.setProperty("--stage-left-width", `${paneWidth()}px`); setDrawerK(host, "pane", paneWidth());
     host.dataset.inspecting = inspection && !deskInspection() ? "on" : "off";
     host.innerHTML = `${fullView()}${showHand()}${banner()}`;
-    host.insertAdjacentHTML("beforeend", inspector() + pileListHtml() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", pileListHtml());
     host.insertAdjacentHTML("beforeend", historySizePop());
     placeCardMenu();
     fit();
@@ -5150,7 +5152,7 @@ globalThis.CrankBoard = Object.seal({
     }
     /* A GRAVEYARD OPENS AS A LIST (ROB-771): its double click, and one tap where there is no second button and no hover. */
     const listed=el.closest('.cm-board-pile[data-zone=graveyard]')?.closest('.cm-mat[data-seat]');
-    if(listed && (event?.detail>=2 || event?.pointerType==='touch')) {cardDoubleHandled=event.detail>=2;closeCardMenu(false);openPileList(Number(listed.dataset.seat));return;}
+    if(listed && (event?.detail>=2 || lastPress?.type==='touch')) {cardDoubleHandled=event.detail>=2;closeCardMenu(false);openPileList(Number(listed.dataset.seat));return;}
     if(event?.detail>=2) {
       cardDoubleHandled=true;closeCardMenu(false);
       if(!firstCardClick || Object.keys(origin).some(k=>origin[k]!==firstCardClick[k]))return;
@@ -6342,7 +6344,7 @@ globalThis.CrankBoard = Object.seal({
      with a button for each way (the room's `use`: "Cast with flashback {2}{R}"), which starts what the hand's own row starts; one that
      could be used but not now says why, in the room's words (`why`). Any seat's: a graveyard is public (CR 404.2). It is drawn
      with the board, so it follows the game while it is open. It is no question and holds nothing up: it is not modal. */
-  let pileList = null, pileBack = null;   /* the seat whose pile gets the focus back when a cast begun from its list ends */
+  let pileList = null, pileBack = null;   /* the pile that gets the focus back when a cast begun from its list is canceled, and the card */
   /* A list: three rows with their marks. Never ☰, which is the menu. */
   const LIST = `<svg class="cm-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 3.5h2M2 8h2M2 12.5h2M6.5 3.5H14M6.5 8H14M6.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
   const listedPile = () => pileList && view && pileList.match === view.matchId ? players().find((p) => p.playerId === pileList.seat)?.zones.Graveyard || null : null;
@@ -6350,9 +6352,9 @@ globalThis.CrankBoard = Object.seal({
   const pileListButton = (seat, n) => `<button type="button" class="cm-pile-open" data-action="board-pile-list" data-seat="${seat}" aria-haspopup="dialog" aria-label="${e(`${whosePile(seat)}: list its ${n === 1 ? "card" : `${n} cards`}`)}">${LIST}</button>`;
   function pileListRow(c) {
     const at = whereIs(c.cardId);
-    if (at?.zone !== "Graveyard" || document.getElementById("cm-pile-list")) return "";
+    if (at?.zone !== "Graveyard" || (pileList?.seat === at.p.playerId && listedPile())) return "";
     const said = `List ${isYou(at.p.playerId) ? "your" : `${at.p.name}'s`} graveyard, ${at.p.zones.Graveyard.count}`;
-    return `<button type="button" role="menuitem" class="cm-card-menu-list" data-action="board-pile-list" data-seat="${at.p.playerId}" aria-label="${e(said)}" title="${e(said)}"><i>${LIST}</i><span>Graveyard <small>${at.p.zones.Graveyard.count}</small></span></button>`;
+    return `<button type="button" role="menuitem" class="cm-card-menu-list" data-action="board-pile-list" data-seat="${Number(at.p.playerId)}" aria-label="${e(said)}" title="${e(said)}"><i>${LIST}</i><span>Graveyard <small>${Number(at.p.zones.Graveyard.count)}</small></span></button>`;
   }
   /* The ways to use a card now, as buttons: the offers alike in what they are called and cost are one, however many targets or
      payments they come in; those are asked by the pop-up, as from the hand. */
@@ -6372,21 +6374,21 @@ globalThis.CrankBoard = Object.seal({
     const verb = o.act === "cast" ? (way ? `Cast with ${way.toLowerCase()}` : "Cast") : o.act === "play-land" ? "Play" : way || "Use";
     const costSaid = cost.replace(/\}\{/g, "}, {").replace(/\{[^}]+\}/g, (m) => symbolWords(m));
     const said = `${verb}: ${c.name}${[costSaid, also].filter(Boolean).map((x) => `, ${x}`).join("")}`;
-    return `<button type="button" class="cm-pile-use" data-action="board-pile-use" ${offerAttrs(o)} data-ways="${offers.map((x) => x.index).join(",")}" aria-label="${e(said)}"${sending ? " disabled" : ""}><i aria-hidden="true">${glyph}</i><span><b>${e(verb)}</b>${cost ? ` ${symbols(cost)}` : ""}${also ? ` <small>${e(also)}</small>` : ""}</span></button>`;
+    return `<button type="button" class="cm-pile-use" data-action="board-pile-use" ${offerAttrs(o)} data-ways="${offers.map((x) => Number(x.index)).join(",")}" aria-label="${e(said)}"${sending ? " disabled" : ""}><i aria-hidden="true">${glyph}</i><span><b>${e(verb)}</b>${cost ? ` ${symbols(cost)}` : ""}${also ? ` <small>${e(also)}</small>` : ""}</span></button>`;
   }
   function pileListHtml() {
     const zone = listedPile();
     if (!zone) {pileList = null; return "";}
-    const seat = pileList.seat, all = [...zone.cards].reverse().map((c) => ({c, uses: pileUses(c.cardId)}));
+    const seat = Number(pileList.seat), all = [...zone.cards].reverse().map((c) => ({c, uses: pileUses(c.cardId)}));
     const row = ({c, uses}) => {
       const name = c.name || "A face-down card", why = !uses.length && c.why ? `<p class="cm-pile-why">${askHtml(c.why)}</p>` : "";
-      return `<li class="cm-pile-row${uses.length ? " is-usable" : ""}" data-pile-card="${c.cardId}">
-        <button type="button" class="cm-pile-card" data-action="board-pile-read" data-card="${c.cardId}"${c.name ? ` data-peek-card="${c.cardId}"` : ""} aria-label="Read ${e(name)}">${c.name ? `<img src="${e(pictureOf(c.name, c))}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer">` : `<i class="cm-pile-back" aria-hidden="true"></i>`}<span>${e(name)}</span></button>
+      return `<li class="cm-pile-row${uses.length ? " is-usable" : ""}" data-pile-card="${Number(c.cardId)}">
+        <button type="button" class="cm-pile-card" data-action="board-pile-read" data-card="${Number(c.cardId)}"${c.name ? ` data-peek-card="${Number(c.cardId)}"` : ""} aria-label="Read ${e(name)}">${c.name ? `<img src="${e(pictureOf(c.name, c))}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer">` : `<i class="cm-pile-back" aria-hidden="true"></i>`}<span>${e(name)}</span></button>
         ${uses.length ? `<div class="cm-pile-uses">${uses.map((offers) => pileUseButton(offers, c)).join("")}</div>` : why}</li>`;
     };
     const now = all.filter((x) => x.uses.length), rest = all.filter((x) => !x.uses.length);
     return `<section id="cm-pile-list" class="cm-pile-list" role="dialog" aria-label="${e(`${whosePile(seat)}, ${zone.count}`)}" data-seat="${seat}">
-      <header><h2>${e(whosePile(seat))} <b>${zone.count}</b></h2>${ib("✕", "board-pile-close", "Close the list")}</header>
+      <header><h2>${e(whosePile(seat))} <b>${Number(zone.count)}</b></h2>${ib("✕", "board-pile-close", "Close the list")}</header>
       <ul data-keep-scroll="pile-${seat}" aria-label="Newest first${now.length ? "; cards you can use now are at the top" : ""}">${[...now, ...rest].map(row).join("") || `<li class="cm-pile-row cm-muted">No cards.</li>`}</ul></section>`;
   }
   /* WHERE IT STANDS: beside its pile, on the side with the room, inside the window and above the action bar and your hand; beside a
@@ -6394,10 +6396,14 @@ globalThis.CrankBoard = Object.seal({
   function placePileList() {
     const box = document.getElementById("cm-pile-list");
     if (!box) return;
-    box.style.maxHeight = "";
+    box.style.maxHeight = ""; box.style.width = "";
     const gap = 8, rect = (sel) => {const r = document.querySelector(sel)?.getBoundingClientRect(); return r?.width && r.height ? r : null;};
     const pile = rect(`#cm-board .cm-mat[data-seat="${pileList.seat}"] .cm-board-pile[data-zone=graveyard]`), question = rect("#cm-board .cm-required-popup"), bar = rect("#cm-board .cm-stage-actions");
-    const top = gap + Math.max(0, ...["#cm-board .cm-stage-top", "#cm-board .cm-phone-rail", "#cm-board .cm-phone-pill"].map((sel) => rect(sel)?.bottom || 0)), w = box.offsetWidth;
+    const top = gap + Math.max(0, ...["#cm-board .cm-stage-top", "#cm-board .cm-phone-rail", "#cm-board .cm-phone-pill"].map((sel) => rect(sel)?.bottom || 0));
+    /* Beside a question in a window too narrow for both, it is as narrow as the room there, down to 220. */
+    const room = question ? Math.floor(Math.max(question.left, innerWidth - question.right)) - 2 * gap : Infinity;
+    if (room >= 220 && room < box.offsetWidth) box.style.width = `${room}px`;
+    const w = box.offsetWidth;
     const besides = (r) => r ? [r.left - gap - w, r.right + gap].filter((x) => x >= gap && x + w <= innerWidth - gap) : [];
     const want = pile ? pile.left - gap - w : (innerWidth - w) / 2, near = (xs) => [...xs].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
     const x = near(besides(question)) ?? near(besides(pile)) ?? Math.max(gap, Math.min(want, innerWidth - gap - w));
@@ -6417,7 +6423,9 @@ globalThis.CrankBoard = Object.seal({
     (box.querySelector(".cm-pile-use:not([disabled])") || box.querySelector("[data-action=board-pile-close]")).focus({preventScroll: true});
     say(box.getAttribute("aria-label"));
   }
-  const pileButton = (seat) => document.querySelector(`#cm-board .cm-pile-open[data-seat="${seat}"]`);
+  /* The pile's own control; on a small mat, which has none, its top card. */
+  const pileButton = (seat) => [`.cm-pile-open[data-seat="${seat}"]`, `.cm-mat[data-seat="${seat}"] .cm-board-pile[data-zone=graveyard] .cm-bcard[data-card]`]
+    .map((sel) => document.querySelector(`#cm-board ${sel}`)).find((el) => el?.getClientRects().length);
   function closePileList(back = true) {
     if (!pileList) return;
     const {seat} = pileList;
@@ -6429,19 +6437,21 @@ globalThis.CrankBoard = Object.seal({
     const box = document.getElementById("cm-pile-list");
     if (box && pileList.held && (!document.activeElement || document.activeElement === document.body)) box.querySelector("[data-action=board-pile-close]")?.focus({preventScroll: true});
     if (pileList) pileList.held = false;
-    /* And a cast begun from the list, over or gone back from (the room asks its payment, so Cancel is a round trip): back to the pile. */
-    if (pileBack === null || !view?.decision || view.decision.kind !== "priority" || choiceFlow || sending || offeredPending?.revision === view.revision) return;
-    if (!document.activeElement || document.activeElement === document.body) pileButton(pileBack)?.focus({preventScroll: true});
+    /* And a cast begun from the list and gone back from (the room asks its payment, so Cancel is a round trip): back to the pile. */
+    if (pileBack && whereIs(pileBack.cardId)?.zone !== "Graveyard") pileBack = null;
+    if (!pileBack || !view?.decision || view.decision.kind !== "priority" || choiceFlow || sending || offeredPending?.revision === view.revision) return;
+    if (!document.activeElement || document.activeElement === document.body) pileButton(pileBack.seat)?.focus({preventScroll: true});
     pileBack = null;
   }
-  actions["board-pile-list"] = (el) => {const seat = Number(el.dataset.seat), open = pileList?.seat === seat; closeCardMenu(false); if (open) closePileList(); else openPileList(seat);};
+  actions["board-pile-list"] = (el, event) => {if (event?.detail >= 2) return;   /* the second press of a double click on the control: it is open already */
+    const seat = Number(el.dataset.seat), open = pileList?.seat === seat; closeCardMenu(false); if (open) closePileList(); else openPileList(seat);};
   actions["board-pile-close"] = () => closePileList();
   actions["board-pile-read"] = (el) => inspect(el.dataset.card);
   actions["board-pile-use"] = (el) => {
     const o = currentOffer(el.dataset), only = new Set(String(el.dataset.ways || "").split(",").map(Number));
     if (!o) return;
     const seat = pileList?.seat;
-    closePileList();pileBack = seat ?? null;
+    closePileList();pileBack = {seat, cardId: o.cardId};
     /* As a row of the hand card's menu: one that asks nothing more is sent, any other opens the pop-up (board-card-menu-do). */
     if (only.size === 1 && selfOnly(o)) commitOffer(o); else beginChoice(o.cardId, o.act, null, pileButton(seat), null, only);
   };

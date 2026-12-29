@@ -4638,4 +4638,4 @@ function performOffered(state, player, action, during) {
 }
 
 /** What rules/from-graveyard.mjs reads of the offers' own workings, to say what a graveyard card is called, costs or lacks (ROB-771). */
-export const graveyardFacts = Object.freeze({permission: playPermission, playable: playableElsewhere, landDrops: landDropsLeft, priced: pricedTaps, usable: usableFor, short: shortOf, less: abilityLess});
+export const graveyardFacts = Object.freeze({permission: playPermission, playable: playableElsewhere, landDrops: landDropsLeft, priced: pricedTaps, usable: usableFor, short: shortOf, less: abilityLess, terms: castTerms});

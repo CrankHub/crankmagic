@@ -55,8 +55,9 @@ export function graveyardUse(state, player, action) {
     return {way: way?.sneak ? "Sneak" : way?.graveyardToExile ? "Beam me up" : "", cost: way?.mana ? paid(way.mana) : "", ...(way?.exileOthers ? {also: otherCards(way.exileOthers)} : {})};
   }
   const permit = graveyardFacts.permission(state, player, id, "spell", action.via ?? null)?.ability;
+  const {lifeCost} = graveyardFacts.terms(state, player, action);
+  if (lifeCost !== null) return {way: "", cost: "", also: `pay ${lifeCost} life`};
   if (action.free || permit?.free) return {way: "", cost: "", also: "no mana cost"};
-  if (permit?.payLife === "manaValue") return {way: "", cost: "", also: `pay ${manaValue(parseManaCost(object.manaCost ?? ""))} life`};
   return {way: "", cost: paid(typeof permit?.manaInstead === "string" ? permit.manaInstead : null)};
 }
 

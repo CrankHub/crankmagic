@@ -2362,9 +2362,9 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* A GRAVEYARD AS A LIST (ROB-771): the pile's foot opens it, and the list stands beside the pile, placed by the board (placePileList). Over the table and a
    question's veil, under the card being read (65). It scrolls inside itself. */
 #matrix-v2 .cm-board .cm-board-pile>.cm-pile-open{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;justify-content:flex-end;width:100%;min-width:0;height:24px;min-height:0;padding:0 4px;border:0;border-radius:3px;background:none;color:var(--v-ink)}
-#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open .cm-icon{width:13px;height:13px;color:#fff}
+#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open .cm-icon{width:13px;height:13px;color:var(--table-panel)}
 #matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:hover{background:var(--v-accent)}#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:hover .cm-icon{color:var(--v-on)}
-#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:focus-visible{outline:3px solid #fff;outline-offset:-1px;box-shadow:0 0 0 5px #0b1213}
+#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:focus-visible{outline:3px solid var(--table-panel);outline-offset:-1px;box-shadow:0 0 0 5px var(--table-ink)}
 #matrix-v2 .cm-board .cm-board-pile:not([data-caption-none]):has(>.cm-pile-open)>figcaption{min-height:24px}
 #matrix-v2 .cm-board :is([data-tiny],.cm-stage-mini) .cm-board-pile>.cm-pile-open{display:none}   /* a thumbnail: its card's double click, tap and menu open the list */
 #matrix-v2 .cm-board .cm-pile-list{position:fixed;z-index:61;box-sizing:border-box;display:flex;flex-direction:column;width:min(340px,calc(100vw - 16px));margin:0;padding:0;overflow:hidden;background:var(--v-panel);color:var(--v-ink);border:1px solid var(--v-line-strong);border-radius:var(--v-radius-card);box-shadow:0 14px 40px rgb(0 0 0 / .55);font-size:14px;cursor:default}

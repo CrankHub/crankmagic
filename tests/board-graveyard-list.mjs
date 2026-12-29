@@ -92,6 +92,7 @@ const PARTS=[
   await page.keyboard.press('Escape');eq(await isOpen(t),0,'Escape closes it');eq(await focused(t),'pile 0','and the focus is on the pile');
   await page.keyboard.press('Enter');eq(await isOpen(t),1,'Enter on the pile opens it');eq(await focused(t),'list','and the focus is in it');await page.keyboard.press('Escape');
   await press(OPEN);eq(await isOpen(t),1,'its control opens it');await press(`${LIST} [data-action=board-pile-close]`);eq(await isOpen(t),0,'Close closes it');eq(await focused(t),'pile 0','focus back on the pile');
+  await press(OPEN,{twice:true});eq(await isOpen(t),1,'a double click on its control opens it too');await page.keyboard.press('Escape');
   await press(topOf(0),{twice:true});eq(await isOpen(t),1,'a double click opens it');eq(t.sent.length,0,'and plays nothing');
   eq(await names(t),["Sevinne's Reclamation",'Faithless Looting','Squee, the Immortal','Selfless Spirit','Salvation Colossus'],'cards to use now first, then the rest, each newest first');
   eq(await page.locator(`${LIST} h2 b`).innerText(),'5','the count');
@@ -107,7 +108,7 @@ const PARTS=[
   eq([onStack(state),state.objects[find(state,'Faithless Looting')].zone],[[],'graveyard'],'Cancel leaves it in the graveyard');eq(await focused(t),'pile 0','and gives the focus back to the pile');
   await press(OPEN);await press(useOf('Squee, the Immortal','Cast'));
   const go=page.locator('.cm-required-popup .v-button.primary');if(await go.count())await press(go);
-  eq(onStack(state),['Squee, the Immortal'],'Squee is cast from the graveyard');eq(state.zones.battlefield.filter(id=>state.objects[id].tapped).length,3,'with three lands tapped');
+  eq(onStack(state),['Squee, the Immortal'],'Squee is cast from the graveyard');eq(state.zones.battlefield.filter(id=>state.objects[id].tapped).length,3,'with three lands tapped');ok(await focused(t)!=='pile 0','and a cast that went through leaves the focus off the pile');
   eq(t.errors,[],'no page errors');await t.context.close();
   /* Two ways to use one card are two buttons, and each starts its own. */
   const two=game({lands:['Mountain','Mountain','Mountain','Underworld Breach'],grave:['Squee, the Immortal','Forest','Forest','Forest']}),u=await sit(two);
@@ -125,7 +126,8 @@ const PARTS=[
   eq((await names(t))[0],'Plains','a card that arrives is first');eq(await focused(t),'list','and the focus stays in the list');
   const bar=await t.spot('#cm-board .cm-stage-region');await page.mouse.click(700,Math.round(bar.y));await page.waitForTimeout(150);eq(await isOpen(t),0,'a press outside closes it');
   await press(topOf(1),{twice:true});eq([await isOpen(t),await page.locator(`${LIST} h2`).innerText(),await page.locator(`${LIST} .cm-pile-use`).count()],[1,'Maya\'s graveyard 3',0],"an opponent's pile: the same list, and nothing to press");
-  await page.keyboard.press('Escape');eq(t.errors,[],'no page errors');await t.context.close();
+  await page.keyboard.press('Escape');ok(await page.evaluate(s=>document.activeElement===document.querySelector(s),topOf(1)),'the focus goes back to that pile, whose small mat has no control of its own');
+  eq(t.errors,[],'no page errors');await t.context.close();
   /* A question asks for a card in the graveyard: both can be read and pressed. */
   for(const mode of ['focus','full']){
    const asked=game({lands:['Forest','Forest','Forest'],hand:['Eternal Witness'],grave:PILE});
@@ -133,6 +135,7 @@ const PARTS=[
    if(asked.awaiting?.kind==='may' || asked.awaiting?.optional)resolveAwaiting(asked,[0]);
    const q=await sit(asked,{mode});await q.page.locator('.cm-required-popup').waitFor();
    await q.press(OPEN);eq(await isOpen(q),1,`${mode}: it opens beside a question`);await placed(q,`${mode}, a question`);await shot(q.page,`grave-question-${mode}`);
+   await q.page.setViewportSize({width:1024,height:768});await q.page.waitForTimeout(400);await placed(q,`${mode}, a question at 1024`);await q.page.setViewportSize({width:1440,height:900});await q.page.waitForTimeout(400);
    eq(await q.page.locator(`${LIST} .cm-pile-use`).count(),0,`${mode}: and offers nothing while the question waits`);
    await q.page.keyboard.press('Escape');eq([await isOpen(q),await q.page.locator('.cm-required-popup').count(),q.sent.length],[0,1,0],`${mode}: Escape closes the list alone`);
    await q.press(OPEN);const pick=q.page.locator('.cm-required-popup [data-action^=board]:not([disabled])',{hasText:'Squee'}).first();await q.press(pick);

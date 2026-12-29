@@ -41,6 +41,11 @@ const uses = (s, name) => [...new Set(legalActions(s, 0).filter((a) => a.objectI
   const s = table([M, M, P, P, "Serra Paragon"], [P, "Selfless Spirit"]);
   eq([uses(s, P), uses(s, "Selfless Spirit")], [[{way: "", cost: ""}], [{way: "", cost: "{1}{W}"}]], "a land and a spell Serra Paragon lets be played");
 }
+{ /* a cast paid in life (Nashi, Moon Sage's Scion; CR 118.9): the life, not "no mana cost" */
+  const s = table([P], ["Selfless Spirit"]), id = idOf(s, "Selfless Spirit");
+  s.effects = [...(s.effects ?? []), {id: "life-instead", rule: "may-play", player: 0, affects: {ids: [id]}, payLife: "manaValue"}];
+  eq(uses(s, "Selfless Spirit"), [{way: "", cost: "", also: "pay 2 life"}], "its mana value in life");
+}
 { /* the mana */
   eq(why(table([M, M], [SQUEE]), SQUEE), "It costs {1}{R}{R}, and you can make 2 mana now.", "too little mana");
   eq(why(table([M, M], ["Faithless Looting"]), "Faithless Looting"), "It costs {2}{R}, and you can make 2 mana now.", "the flashback cost is the one named");
