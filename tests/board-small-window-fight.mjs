@@ -208,7 +208,7 @@ async function steady() {
     let need = null;
     globalThis.CrankStage = {...stage, layout: (box, opts) => {if (opts?.frontMin) need = opts.frontMin; return stage.layout(box, opts);}};
     document.head.append(style);
-    for (const h of [24, 24.4, 25.6, 26.25]) {
+    for (const h of [24.4, 30, 32.4, 34.6, 36.25]) {   /* up to about 28px the battlefield's rows need more than the piles do, and the captions do not show */
       const needs = new Set(), drawn = new Set();
       for (let w = 38; w <= 70; w += 1.5) {
         style.textContent = `#matrix-v2 .cm-board .cm-board-pile{--bc:${w}px!important}#matrix-v2 .cm-board .cm-board-pile>figcaption{height:${h}px!important;min-height:0!important}`;
@@ -225,6 +225,7 @@ async function steady() {
     ok(sizes > 10, `captions of ${h}px: cards were drawn at many sizes (${sizes})`);
     ok(needs.length === 1 && needs[0] > 0, `captions of ${h}px: your rows need one height, whatever size the cards were drawn at (${needs.join(", ")})`);
   }
+  ok(seen["36.25"].needs[0] > seen["24.4"].needs[0], `and the tallest captions are what decides it (${seen["36.25"].needs[0]} over ${seen["24.4"].needs[0]})`);
   eq(b.errors, [], "one need: no page errors");
   await b.context.close();
 }
