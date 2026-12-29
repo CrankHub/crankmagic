@@ -3,7 +3,8 @@
 /* WHAT A CARD IN A GRAVEYARD CAN DO, IN WORDS (ROB-771; Rob, December 28, 2026: "if a card can be cast from the graveyard, I'd be
  * given the Call-to-Action for that card here"). The offers are the engine's (rules/actions.mjs, legalActions) and nothing here
  * makes or refuses one. This says of an offer what it is called and what it costs, for the button on the card, and of a card that
- * could be used from its owner's graveyard but isn't offered, why not -- only where that is certain. Words only.
+ * could be used from its owner's graveyard but isn't offered, why not -- only where that is certain. Words only. And of a card in
+ * exile the same (ROB-780): what lets it be played from there, whoever owns it.
  */
 import {cardsIn} from "../state/index.mjs";
 import {parseManaCost, manaValue, poolSize} from "./mana.mjs";
@@ -11,6 +12,7 @@ import {abilitiesOf, deriving} from "./layers.mjs";
 import {hasFlash} from "../keywords/timing.mjs";
 import {castForbidden, flashGranted, sorceryTimeOnly} from "./statics.mjs";
 import {inWords} from "../script/bind.mjs";
+import {mayLookAt} from "../projection.mjs";
 import {mostMana, mostOfEach} from "./priced-taps.mjs";
 import {legalActions, castCost, flashbackCost, escapeWays, alternativeCosts, tapUnits, tappersInWords, graveyardFacts} from "./actions.mjs";
 
@@ -33,11 +35,15 @@ function abilityUse(ability) {
 
 /**
  * What an offered action of a graveyard card is called and costs: `{way, cost, also?}` -- "Flashback", "{2}{R}"; "Escape", "{3}{R}", "exile
- * three other cards"; `way` "" for a card its own words or another card's simply let be cast or played. Null for any other action.
+ * three other cards"; `way` "" for a card its own words or another card's simply let be cast or played. A card in exile is named so too
+ * (ROB-780), one face down as the card it is: only a player who may look at it is ever offered it (CR 406.3b). Null for any other action.
  */
 export function graveyardUse(state, player, action) {
   const id = action?.objectId, object = state.objects[id];
-  if (object?.zone !== "graveyard" || !["cast", "activate", "play-land"].includes(action.kind)) return null;
+  if (!["graveyard", "exile"].includes(object?.zone) || !["cast", "activate", "play-land"].includes(action.kind)) return null;
+  return graveyardFacts.faceUp(state, id, () => useOf(state, player, action, id));
+}
+function useOf(state, player, action, id) {
   if (action.kind === "play-land") return {way: "", cost: ""};
   if (action.kind === "activate") return abilityUse(abilitiesOf(state, id).find((a) => a.id === action.abilityId));
   const paid = (instead) => costText(castCost(state, player, id, 0, false, instead).cost);
@@ -76,6 +82,33 @@ function manaThere(state, player, id, actions) {
   return {mana: poolSize(pool) + [...best.values()].reduce((n, v) => n + Math.max(0, v), 0), colors, units, each};
 }
 
+const later = (verb, mine) => (mine ? `${verb} it in your main phase, with nothing on the stack.` : `${verb} it on your own turn.`);
+/* Why a card that may be cast from where it is, in one of `ways` (each the mana paid; null, its own mana cost), isn't offered: the time,
+   then the mana, then its color. `there` counts the mana. `float`: the engine taps nothing for this cast, so its mana is to be in the pool. */
+function whyNoCast(state, player, id, ways, permit, {mine, mainNow, float = false}, there) {
+  const object = state.objects[id];
+  if (castForbidden(state, player, id)) return "Something in play stops it from being cast.";
+  const holder = mainNow ? null : sorceryTimeOnly(state, player);
+  if (holder !== null) return `${holder} lets you cast spells only in your own main phase, with nothing on the stack.`;
+  const slow = !(object.types ?? []).includes("Instant") && !hasFlash(state, id) && !flashGranted(state, player, id);
+  if ((slow || permit?.ability.sorcery) && !mainNow) return later("Cast", mine);
+  if (!ways.length) return "It can't be cast now: its targets, or another of its costs.";
+  /* The way that asks the least mana: what it lacks is what the card lacks. */
+  const {mana, colors, units, each} = there();
+  const needs = ways.map((instead) => castCost(state, player, id, 0, false, instead).cost).map((cost) => ({cost, need: cost.generic + cost.symbols.filter((s) => !["generic", "variable", "phyrexian"].includes(s.kind)).length}))
+    .sort((a, b) => a.need - b.need)[0];
+  if (needs.need > mana) return `It costs ${costText(needs.cost)}, and you can make ${mana} mana now.`;
+  /* "Mana of any type can be spent to cast it" (Hostage Taker): no color is missing. */
+  if (ways.length === 1 && permit?.ability.anyMana !== true) {
+    const missing = needs.cost.anyColor ? null : needs.cost.symbols.find((s) => s.kind === "colored" && !colors.has(s.color));
+    if (missing) return `It needs {${missing.color}}, and nothing you have untapped makes it.`;
+    const short = graveyardFacts.priced(state) && !needs.cost.symbols.some((s) => s.kind === "variable") ? graveyardFacts.short(state, player, id, needs.cost, units, each) : null;
+    if (short) return short;
+  }
+  if (float && poolSize(state.players[player].manaPool ?? {}) < needs.need) return `It costs ${costText(needs.cost)}: tap your lands for the mana first, then cast it.`;
+  return "It can't be cast now: its targets, or another of its costs.";
+}
+
 /**
  * WHY A CARD IN ITS OWNER'S GRAVEYARD CAN'T BE USED NOW, in a few words -- or null: when it is offered, when nothing would let it be used
  * from there, or when what would is not open (a permission used up, a condition not met) and no reason is certain.
@@ -85,11 +118,10 @@ export function whyNotFromGraveyard(state, player, id, actions = legalActions(st
   if (object?.zone !== "graveyard" || object.owner !== player || object.split || actions.some((a) => a.objectId === id)) return null;
   return deriving(state, () => {
     const mine = player === state.activePlayer, quiet = !state.stack.length, mainNow = mine && quiet && ["MAIN1", "MAIN2"].includes(state.phase);
-    const later = (verb) => (mine ? `${verb} it in your main phase, with nothing on the stack.` : `${verb} it on your own turn.`);
     if ((object.types ?? []).includes("Land") && graveyardFacts.permission(state, player, id, "land", null)) {
-      if (!mine) return later("Play");
+      if (!mine) return later("Play", mine);
       if (graveyardFacts.landDrops(state, player) <= 0) return "You've played your land for this turn.";
-      return mainNow ? null : later("Play");
+      return mainNow ? null : later("Play", mine);
     }
     const abilities = object.abilities ?? [], others = cardsIn(state, "graveyard", player).length - 1;
     const exiles = (cost) => (cost ?? []).filter((a) => a.atom === "exileFromGraveyard").reduce((n, a) => n + (a.count ?? 1), 0);
@@ -101,28 +133,10 @@ export function whyNotFromGraveyard(state, player, id, actions = legalActions(st
     const held = ways.length || !mainNow ? null : abilities.find((a) => a.kind === "static" && (a.rule === "escape" && !a.affects?.zone || a.rule === "alternative-cost" && a.zone === "graveyard") && exiles(a.cost) > others);
     if (held) return `It needs ${inWords(exiles(held.cost))} other cards in your graveyard to exile, and there ${others === 1 ? "is one" : `are ${others ? inWords(others) : "none"}`}.`;
     const there = () => manaThere(state, player, id, actions);
-    if (ways.length) {
-      if (castForbidden(state, player, id)) return "Something in play stops it from being cast.";
-      const holder = mainNow ? null : sorceryTimeOnly(state, player);
-      if (holder !== null) return `${holder} lets you cast spells only in your own main phase, with nothing on the stack.`;
-      const slow = !(object.types ?? []).includes("Instant") && !hasFlash(state, id) && !flashGranted(state, player, id);
-      if ((slow || permit?.ability.sorcery) && !mainNow) return later("Cast");
-      /* The way that asks the least mana: what it lacks is what the card lacks. */
-      const {mana, colors, units, each} = there();
-      const needs = ways.map((instead) => castCost(state, player, id, 0, false, instead).cost).map((cost) => ({cost, need: cost.generic + cost.symbols.filter((s) => !["generic", "variable", "phyrexian"].includes(s.kind)).length}))
-        .sort((a, b) => a.need - b.need)[0];
-      if (needs.need > mana) return `It costs ${costText(needs.cost)}, and you can make ${mana} mana now.`;
-      if (ways.length === 1) {
-        const missing = needs.cost.anyColor ? null : needs.cost.symbols.find((s) => s.kind === "colored" && !colors.has(s.color));
-        if (missing) return `It needs {${missing.color}}, and nothing you have untapped makes it.`;
-        const short = graveyardFacts.priced(state) && !needs.cost.symbols.some((s) => s.kind === "variable") ? graveyardFacts.short(state, player, id, needs.cost, units, each) : null;
-        if (short) return short;
-      }
-      return "It can't be cast now: its targets, or another of its costs.";
-    }
+    if (ways.length) return whyNoCast(state, player, id, ways, permit, {mine, mainNow}, there);
     const ability = abilities.find((a) => a.kind === "activated" && a.zone === "graveyard");
     if (!ability) return null;
-    if (ability.timing === "sorcery" && !mainNow) return later("Use");
+    if (ability.timing === "sorcery" && !mainNow) return later("Use", mine);
     const energy = (ability.cost ?? []).find((a) => a.atom === "payEnergy")?.count, have = state.players[player].counters?.energy ?? 0;
     if (Number.isInteger(energy) && energy > have) return `It costs ${energy} energy, and you have ${have}.`;
     const {cost} = abilityUse(ability), printed = (ability.cost ?? []).find((a) => a.atom === "mana")?.cost;
@@ -138,6 +152,49 @@ export function whyNotFromGraveyard(state, player, id, actions = legalActions(st
 export function explainGraveyard(state, projected, seat, actions = legalActions(state, seat)) {
   for (const card of projected.players[seat]?.zones?.Graveyard?.cards ?? []) {
     const why = whyNotFromGraveyard(state, seat, card.cardId, actions);
+    if (why) card.why = why;
+  }
+  return projected;
+}
+
+/* What would let this player play a card of exile but isn't open yet: "on a later turn" (plotted, CR 702.170d; warp, 702.185a), or on
+   their own turn alone. */
+const notYet = (state, player, id) => graveyardFacts.permissions(state, player).filter(({ability}) => (ability.ids ?? []).includes(id));
+
+/**
+ * WHY A CARD IN EXILE CAN'T BE PLAYED NOW BY THIS PLAYER (ROB-780), whoever owns it, or null, as of a graveyard's: when it is offered, when
+ * nothing lets this player play it, or when no reason is certain. A suspended card is its owner's to wait for (CR 702.62a). One face down
+ * is weighed as the card it is, only for a player who may look at it (CR 406.3b; rules/actions.mjs, permits).
+ */
+export function whyNotFromExile(state, player, id, actions = legalActions(state, player)) {
+  const object = state.objects[id];
+  if (object?.zone !== "exile" || object.split || actions.some(({objectId}) => objectId === id)) return null;
+  if (object.suspended === true && !object.faceDown) {
+    const n = object.counters?.time ?? 0;
+    return object.owner === player && n > 0 ? `Suspended: it can be cast when its last time counter is removed, and it has ${inWords(n)}.` : null;
+  }
+  if (object.faceDown === true && !mayLookAt(state, object, player)) return null;
+  return graveyardFacts.faceUp(state, id, () => deriving(state, () => {
+    const card = state.objects[id], land = (card.types ?? []).includes("Land"), mine = player === state.activePlayer;
+    const mainNow = mine && !state.stack.length && ["MAIN1", "MAIN2"].includes(state.phase);
+    const permit = graveyardFacts.permission(state, player, id, land ? "land" : "spell", null);
+    /* Face down it has no words of its own to be cast by (CR 406.3a): only another card's permission plays it. */
+    if (!permit && (object.faceDown === true || land || !graveyardFacts.playable(state, player, "spell").includes(id)))
+      return notYet(state, player, id).some(({ability}) => ability.afterTurn !== undefined && state.turn <= ability.afterTurn) ? "You can cast it on a later turn." : null;
+    if (land) {
+      if (!mine) return later("Play", mine);
+      if (graveyardFacts.landDrops(state, player) <= 0) return "You've played your land for this turn.";
+      return mainNow ? null : later("Play", mine);
+    }
+    const ability = permit?.ability, priced = ability?.payLife === undefined && ability?.free !== true;
+    return whyNoCast(state, player, id, priced ? [ability?.manaInstead ?? null] : [], permit, {mine, mainNow, float: !graveyardFacts.tapped(state, player, "exile", id, null)}, () => manaThere(state, player, id, actions));
+  }));
+}
+
+/** The view's exiled cards, in every seat's pile, each that this seat could play from there but not now saying why (`why`). */
+export function explainExile(state, projected, seat, actions = legalActions(state, seat)) {
+  for (const {zones} of projected.players) for (const card of zones?.Exile?.cards ?? []) {
+    const why = whyNotFromExile(state, seat, card.cardId, actions);
     if (why) card.why = why;
   }
   return projected;

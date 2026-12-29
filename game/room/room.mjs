@@ -114,7 +114,7 @@
 import {createState, addObject, shownName, shownFaceUp} from "../engine/state/index.mjs";
 import {beginGame, advance, awaitingChoice, resolveAwaiting, cancelWay, cancelAwaiting} from "../engine/rules/turn.mjs";
 import {legalActions, applyAction, nothingToDo, whyNot, explainAbilityless, escapeWays, flashbackCost, tappersInWords, castTapPlans, tapWords, priceWords, manaSources, splitWords} from "../engine/rules/actions.mjs";
-import {explainGraveyard} from "../engine/rules/from-graveyard.mjs";
+import {explainGraveyard, explainExile} from "../engine/rules/from-graveyard.mjs";
 import {paymentWords} from "../engine/rules/mana.mjs";
 import {handTaps, splitAnswer} from "../engine/rules/hand-taps.mjs";
 import {nameFor} from "../engine/pilots/naming.mjs";
@@ -1162,6 +1162,8 @@ function roomOn(storage, matchId, cards, makePilot = seatPilot, slice = Infinity
     explainAbilityless(state, projected, seat, actions);
     /* And a card in its graveyard that could be cast or used from there, but not now (ROB-771). */
     explainGraveyard(state, projected, seat, actions);
+    /* And a card in exile, anyone's, that this seat may play from there, but not now (ROB-780). */
+    explainExile(state, projected, seat, actions);
     return projected;
   }
   /* HOW THE QUESTION MAY BE CANCELED (Linear ROB-205; rules/turn.mjs, cancelWay), on the seat's own decision in its view:
