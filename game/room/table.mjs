@@ -541,6 +541,11 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* And an escape cast, a card's own or one given (ROB-731, playtest December 28, 2026: with Underworld Breach out, no
          graveyard card was lit): new matches only (rules/actions.mjs, `escapeTaps`). */
       escapeTaps: true,
+      /* And a cast for another cost -- evoke, impending, one paid from the graveyard (ROB-762: with three Islands untapped Mulldrifter
+         read "It costs 5 mana", its evoke cost never shown) -- and a convoked or improvised one, the lands counted beside the
+         creatures its caster picks: new matches only (rules/actions.mjs, `alternativeTaps`, `convokeTaps`). */
+      alternativeTaps: true,
+      convokeTaps: true,
       /* A cast or an ability tapped for with every source its player could use, those that ask a price too, the price named or asked
          before it is paid (ROB-730, the playtest of 2026-12-28: a pain land, a Talisman, a Treasure, Selvala, Interplanar Beacon), and an
          enchanted land for all it makes (Wild Growth): new matches only (rules/actions.mjs, `pricedTaps`). */
