@@ -4,7 +4,7 @@
    tests/board-graveyard-list.mjs. Squee, the Immortal: "You may cast this card from your graveyard or from exile." A card in another
    player's exile that is yours to cast (Hostage Taker) is cast from that player's pile; one face down is named only to who may look.
 
-   UAT_SHOTS=<dir> writes the pictures; EXILE_PART=1 to 5 runs one part of five (they share nothing). */
+   UAT_SHOTS=<dir> writes the pictures; EXILE_PART=1 to 6 runs one part of six (they share nothing). */
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -87,6 +87,12 @@ const placed=async(t,what)=>eq(await t.page.evaluate(()=>{const out=[],r=documen
 const fill=n=>[...Array(Math.max(0,n-1)).fill(0).map((_,i)=>['Forest','Selfless Spirit','Island','Swamp'][i%4]),'Squee, the Immortal'].reverse();   /* Squee at the bottom of the pile */
 
 const title=t=>t.page.locator(`${LIST} h2`).innerText(),whyOf=(t,name)=>t.page.locator(`${rowOf(name)} .cm-pile-why`).innerText();
+/* Faithless Looting resolves: "Discard 2 cards". */
+const ASK='#cm-board .cm-required-popup',LOOT=['Faithless Looting','Forest','Island','Swamp','Plains','Selfless Spirit','Lightning Bolt'];
+const discard=state=>{applyAction(state,0,legalActions(state,0).find(a=>a.kind==='cast' && state.objects[a.objectId].zone==='hand' && /Faithless Looting/.test(a.label)));for(let n=0;n<8 && !state.awaiting;n++)passPriority(state,null);return state;};
+/* The list and the question, both whole inside the window and neither over the other (on a short phone the list may lie over the turn's strip). */
+const apart=async(t,at)=>eq(await t.page.evaluate(ask=>{const all=['#cm-pile-list',ask].map(s=>document.querySelector(s).getBoundingClientRect()),[a,b]=all;
+ return [all.every(r=>r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight),Math.min(a.right,b.right)<=Math.max(a.left,b.left) || Math.min(a.bottom,b.bottom)<=Math.max(a.top,b.top)];},ASK),[true,true],`${at}: the list and the question are apart, both inside the window`);
 const PARTS=[
  async()=>{                                                          /* what it shows, every way in, the graveyard's list beside it, and the cast */
   const state=game(),t=await sit(state),{page,press}=t;
@@ -138,7 +144,31 @@ const PARTS=[
  },
  ()=>sized('focus',[[1440,900],[1280,720],[1366,640]]),
  ()=>sized('full',[[1440,900],[1280,720],[1366,640]]),
- async()=>{for(const mode of ['focus','full'])await sized(mode,[[390,844],[844,390]]);}];
+ async()=>{for(const mode of ['focus','full'])await sized(mode,[[390,844],[844,390]]);},
+ async()=>{                                                          /* what stands by it, as by the graveyard's (tests/board-list-room.mjs) */
+  await Promise.all([[390,844],[360,640],[844,390]].map(async([width,height])=>{for(const first of ['the list','the question']){
+   const at=`${width}x${height}, ${first} first`,state=game({lands:['Mountain','Mountain','Mountain'],hand:LOOT,exile:fill(40)});if(first==='the question')discard(state);
+   const t=await sit(state,{width,height}),{page}=t;let alone=null;
+   if(first==='the list'){await t.press(topOf(0),{twice:true});discard(state);t.show();await page.locator(ASK).waitFor();}
+   else{await page.locator(ASK).waitFor();alone=await page.locator(ASK).boundingBox();await page.locator(OPEN).focus();await page.keyboard.press('Enter');}
+   await page.waitForTimeout(400);eq([await isOpen(t),await title(t)],[1,'Your exile 40'],`${at}: exile is open`);await apart(t,at);await shot(page,`exile-room-${width}-${first.replace(' ','-')}`);
+   for(const word of ['Island','Confirm','Cancel']){const b=page.locator(`${ASK} button`,{hasText:word}).first();ok(await b.evaluate(n=>{const list=n.closest('.cm-board-options'),mid=x=>{const r=x.getBoundingClientRect();return r.top+r.height/2;};if(list)list.scrollTop+=mid(n)-mid(list);const r=n.getBoundingClientRect(),on=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return n===on || n.contains(on);}),`${at}: ${word} is within reach`);}
+   if(alone){await t.press(`${LIST} [data-action=board-pile-close]`);await page.waitForTimeout(150);eq(await page.locator(ASK).boundingBox(),alone,`${at}: closed, the question is back where it was`);}
+   eq(t.errors,[],`${at}: no page errors`);await t.context.close();}}));
+  /* Down from a card that can be cast onto the list's button. */
+  for(const [width,height] of [[1440,900],[1920,1080]]){
+   const t=await sit(game({exile:['Selfless Spirit','Squee, the Immortal']}),{width,height}),{page}=t,card=await t.spot(topOf(0)),b=await page.locator(OPEN).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
+   eq(await page.locator(`${pileOf(0)} .cm-card-slot`).count(),1,`${width}: the top card can be cast`);await page.mouse.move(card.x,card.y);await page.waitForTimeout(350);
+   ok(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.cm-pile-open'),[x,y]),`${width}: its button is not under the card pointed at`);
+   await page.mouse.move(x,y,{steps:10});await page.mouse.down();await page.mouse.up();await page.waitForTimeout(200);eq([await isOpen(t),await page.locator('#cm-card-menu').count(),t.sent.length],[1,0,0],`${width}: pressed there, the list opens and no menu`);
+   eq(t.errors,[],`${width}: no page errors`);await t.context.close();}
+  /* A double click with a question up: exile's list, not the graveyard's, and one click the card alone. */
+  const q=await sit(discard(game({lands:['Mountain','Mountain','Mountain'],hand:LOOT}))),{page}=q;await page.locator(ASK).waitFor();
+  const p=await q.spot(topOf(0));ok(p.hit,'exile is beside the question');await page.mouse.click(p.x,p.y);await page.waitForTimeout(700);
+  eq([await isOpen(q),await page.locator('#cm-dialog[open] .cm-board-zoom').count()],[0,1],'one click shows the top card large');await page.keyboard.press('Escape');await page.waitForTimeout(700);
+  await q.press(topOf(0),{twice:true});await page.waitForTimeout(200);eq([await isOpen(q),await title(q),await page.locator('#cm-dialog[open]').count(),q.sent.length],[1,'Your exile 4',0,0],'a double click opens exile, no card over it, and answers nothing');
+  await apart(q,'at 1440');eq(q.errors,[],'no page errors');await q.context.close();
+ }];
 /* With one card and with forty, at each size: opened by the double click (a tap on a phone), and Squee cast from it at the last. */
 async function sized(mode,sizes){
  for(const n of [1,40]){

@@ -43,6 +43,7 @@ eq(made.status, 201, "the owner makes an AI-only table");
 const table = made.json.table;
 eq([table.observe, table.yourSeat, table.youAreHost, table.youAreAdmin, table.privacy, table.seats.map((s) => s.kind)], [true, null, true, true, "private", ["ai", "ai"]],
   "AI seats only, private by default, the owner at none of them (host and owner, not a player)");
+eq(table.spectating, true, "and the table tells the owner's page it is watching, which is how the page knows to connect with watch=1");
 eq((await w.call("GET", "/api/tables/live", {as: EVE})).json.games.length, 0, "a private AI-only table is on no one else's list");
 
 /* 3. RUNS: decks for the AI seats, then the room's own clock; nobody acts for a seat. */

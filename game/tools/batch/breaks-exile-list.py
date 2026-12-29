@@ -4,7 +4,7 @@
     python game/tools/batch/breaks.py game/tools/batch/breaks-exile-list.py
 """
 SUITES = ['tests/engine-exile-why.mjs', 'tests/board-exile-list.mjs']
-BOARD, WORDS = 'crankmagic-board.js', 'game/engine/rules/from-graveyard.mjs'
+BOARD, STAGE, WORDS = 'crankmagic-board.js', 'crankmagic-stage.css', 'game/engine/rules/from-graveyard.mjs'
 BREAKS = [
     ('a card in exile with no words for its button', WORDS, 'if (!["graveyard", "exile"].includes(object?.zone)', 'if (!["graveyard"].includes(object?.zone)'),
     ('a face-down card named to who may not look', WORDS, '  if (object.faceDown === true && !mayLookAt(state, object, player)) return null;\n  return graveyardFacts.faceUp(state, id, () => deriving(', '  if (object.faceDown === true && !mayLookAt(state, object, player)) return "A secret.";\n  return graveyardFacts.faceUp(state, id, () => deriving('),
@@ -24,4 +24,7 @@ BREAKS = [
     ("the other pile's control that only shuts the list", BOARD, 'open = pileList?.seat === seat && pileList.zone === zone;', 'open = pileList?.seat === seat;'),
     ('the focus given to the other pile', BOARD, '`.cm-pile-open[data-seat="${seat}"][data-pile="${ZONE_WORD[zone]}"]`', '`.cm-pile-open[data-seat="${seat}"][data-pile="graveyard"]`'),
     ('a face-down card you may look at not named', BOARD, 'c.name || (c.faceDownName ?', 'c.name || (false ?'),
+    ("a double click under a question that opens the graveyard's", BOARD, 'zone:pileZone(heap.dataset.zone),x:', 'zone:"Graveyard",x:'),
+    ('exile over a question with no room beside it', BOARD, 'const share = question && !besides(question).length ?', 'const share = false ?'),
+    ('the card pointed at over the exile button', STAGE, '.cm-board-pile:has(>.cm-card-slot:is(:hover,:focus-within))>.cm-pile-open{z-index:12}', '.cm-board-pile:has(>.cm-card-slot:is(:hover,:focus-within))>.cm-pile-open{}'),
 ]

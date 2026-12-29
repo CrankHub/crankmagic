@@ -16,6 +16,6 @@ BREAKS = [
      '#matrix-v2 .cm-stage-camera .cm-board-views .v-button{height:38px;color:#edf6ef;background:#1c302e}',
      '#matrix-v2 .cm-stage-camera .cm-board-views .v-button{height:38px;background:#1c302e}'),
     ('Camera slider rows collapse around their output', 'crankmagic-stage.css',
-     'grid-template-columns:18px 88px minmax(0,1fr) 42px;gap:8px;align-items:center;min-height:30px;',
-     'grid-template-columns:18px 88px minmax(0,1fr) 42px;gap:0;align-items:center;height:6px;'),
+     'grid-template-columns:18px 102px minmax(0,1fr) 42px;gap:8px;align-items:center;min-height:30px;',
+     'grid-template-columns:18px 102px minmax(0,1fr) 42px;gap:0;align-items:center;height:6px;'),
 ]
