@@ -121,6 +121,14 @@ export async function openBrowser({name, flag}) {
     server.close();
     skip(`${browserName()} would not launch (${String(error.message).split("\n")[0]})`);
   }
+  /* A page here is a browser that has been to Play since Realm became the default (ROB-725): the view a suite keeps is the person's
+     own choice, and is not moved to Realm. A suite about the move itself opens its pages with `fresh: true`. */
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async ({fresh = false, ...options} = {}) => {
+    const context = await newContext(options);
+    if (!fresh) await context.addInitScript(() => {try {localStorage.setItem("cm-board-view-switched", "1");} catch {}});
+    return context;
+  };
   return {browser, base, stub, close: async () => {await browser.close(); server.close();}};
 }
 

@@ -1999,8 +1999,8 @@ export function tapUnits(state, player, offered = null, bundles = false) {
      no question is open around it, and with lands that each make any color the whole battlefield was derived again for every
      way each could be tapped: six to seventeen seconds a cast on a crowded board (ROB-688). */
   /* With `pricedTaps`, a source whose own mana is not in the pool yet too (a Signet): what taps for it pays that first. */
-  return deriving(state, () => (pricedTaps(state) ? onceAQuestion(state, `tap-units|${player}|${bundles}`, () => unitsAmong(state, manaOffers(state, player, null, true), bundles))
-    : unitsAmong(state, offered ?? manaOffers(state, player), bundles)));
+  /* Read once in a question: the ways to tap for each of forty offers each read every source again (ROB-742). */
+  return deriving(state, () => onceAQuestion(state, `tap-units|${player}|${bundles}`, () => unitsAmong(state, pricedTaps(state) ? manaOffers(state, player, null, true) : offered ?? manaOffers(state, player), bundles)));
 }
 function unitsAmong(state, offered, bundles) {
   const units = new Map();
@@ -2045,13 +2045,21 @@ function unitsAmong(state, offered, bundles) {
    that land makes two, and was counted, and tapped, as one. A source that asks for a choice of its own (which creature it
    sacrifices or taps, which card it discards), or changes more than that, is its player's to tap by hand. */
 const HAND_ONLY = ["sacrifice", "tapCreature", "discardCost", "exileFromGraveyard", "exileSelf", "counterCost", "countersFirst", "millCost", "exertSelf", "untapSelf"];
+/* AND WHAT A SOURCE DOES TO ITS PLAYER BECAUSE IT WAS TAPPED (`hurtTaps`; ROB-726's staging check, 2026-12-28): City of Brass's 1 damage is
+   a triggered ability of its own ("Whenever this land becomes tapped", CR 603.2), not part of its mana ability as a pain land's is,
+   so it was read as asking nothing: taken before a land that hurts, and its damage never said. It changes which ways are asked,
+   so only a match whose pod asks carries the key: every game launched before offers, and replays, what it did. Read once a source
+   in a question, not once for each way it can be tapped (ROB-742). */
+const hurtTaps = (state) => state.hurtTaps === true && pricedTaps(state);
+const tappedHurt = (state, id) => (!hurtTaps(state) ? 0 : onceAQuestion(state, `tapped-hurt|${id}`, () => abilitiesOf(state, id).filter((a) => a.kind === "triggered" && a.trigger?.on === "GameEventCardTapped" && a.trigger.who === "self"
+  && Object.keys(a.trigger).length === 2 && !a.condition && !a.optional).flatMap((a) => a.effects ?? []).filter((e) => selfHurt(e) && Number.isInteger(e.amount)).reduce((n, e) => n + e.amount, 0)));
 function pricedUnit(state, units, offer) {
   if (offer.costChoice || state.objects[offer.objectId].zone !== "battlefield") return;
   const ability = abilitiesOf(state, offer.objectId).find((a) => a.id === offer.abilityId), player = state.objects[offer.objectId].controller;
   if (!ability || !(ability.tapSelf || ability.sacrificeSelf) || HAND_ONLY.some((key) => ability[key] !== undefined && ability[key] !== false)) return;
   const then = ability.then ?? [], hurts = then.filter((e) => selfHurt(e) && Number.isInteger(e.amount));
   if (!then.every((e) => hurts.includes(e) || (e.effect === "gainLife" && e.who === "you"))) return;
-  const life = ability.payLife ?? 0, damage = hurts.reduce((n, e) => n + e.amount, 0);
+  const life = ability.payLife ?? 0, damage = hurts.reduce((n, e) => n + e.amount, 0) + (ability.tapSelf ? tappedHurt(state, offer.objectId) : 0);
   if (!Number.isInteger(life)) return;
   const tapped = (produced) => ({data: {fields: {tapped: true, player: {playerId: player}, produced, source: {cardId: offer.objectId}}}});
   if (offer.split && ability.tapSelf && manaPickable(state, player, offer.objectId, ability, Object.fromEntries(offer.split.colors.map((c) => [c, 1])), manaWatchers(state))[0] !== null) return;
@@ -2088,7 +2096,13 @@ function usableFor(state, player, units, use) {
   return [...kept.filter(only), ...kept.filter((u) => !only(u))];
 }
 /* None of them sacrificed: for a cost whose own permanents are picked with it, one of which could be the very source (CR 601.2b). */
-const noneUsed = (units) => units.map((u) => (u.priced ? {...u, priced: u.priced.filter((p) => !p.used)} : u));
+/* The same source gives the same one each time, so it is known again as what was asked already (fundingPlans). */
+const unused = new WeakMap();
+const noneUsed = (units) => units.map((u) => {
+  if (!u.priced?.some((p) => p.used)) return u;
+  if (!unused.has(u)) unused.set(u, {...u, priced: u.priced.filter((p) => !p.used)});
+  return unused.get(u);
+});
 /* A source of split mana as the planners take one: with an output for each split that could pay this cost. */
 function withSplits(unit, cost) {
   if (!unit.split) return unit;
@@ -2261,7 +2275,18 @@ export const planWords = (state, plan) => [tapWords(state, plan), ...priceWords(
    launched before offers, and replays, what it did. */
 const hybridTaps = (state) => state.hybridTaps === true && pooledTaps(state);
 /* `use`: what the mana is spent on, as rules/restricted-mana.mjs reads the pool -- a cast of the card, unless it is said. */
+/* ASKED ONCE FOR ONE COST IN ONE QUESTION (ROB-742): {X}{R}{R} at X = 9, kicked once at X = 8 and twice at X = 7 all cost {9}{R}{R}, so a
+   Comet Storm's three hundred offers are thirty costs, and each was searched for again. The answer is the same for the same spell, cost,
+   sources, life and number of ways; it is shared, and never to be edited. The generic mana is told by its sum, which is all the planners
+   read of it, however many symbols printed it. */
 function fundingPlans(state, player, id, cost, limit, units = tapUnits(state, player, undefined, pooledTaps(state)), life = 0, use = {spell: id}) {
+  return deriving(state, () => onceAQuestion(state, `funding|${player}|${JSON.stringify([use, {...cost, symbols: cost.symbols.filter((s) => s.kind !== "generic")}, limit, life])}|${units.map(unitName)}`, () => fundingFound(state, player, cost, limit, units, life, use)));
+}
+/* A name for a source as it was read (tapUnits): the same object, the same name, and any other object another. */
+const unitNames = new WeakMap();
+let unitsNamed = 0;
+const unitName = (unit) => { if (!unitNames.has(unit)) unitNames.set(unit, unitsNamed += 1); return unitNames.get(unit); };
+function fundingFound(state, player, cost, limit, units, life, use) {
   if (!pricedTaps(state)) return freeFunding(state, player, use, cost, limit, units, life);
   return deriving(state, () => {
     const usable = usableFor(state, player, units, use), plain = usable.filter((u) => u.colors.length || u.split), pool = poolFor(state, player, use);
@@ -2345,7 +2370,7 @@ function changes(state, unit, output) {
 /* The game as it is once that source is tapped for that: a view read, never written (countersFirstView), its mana and what its
    triggered mana abilities add in the pool. Null when it cannot be tapped for it then -- as the offers it is checked against say. */
 function tappedView(state, player, unit, output) {
-  return derivingAfresh(state, () => deriving(state, () => {
+  return deriving(state, () => {
     const tap = {kind: "activate-mana", objectId: unit.id, ...tapVia(unit, output)};
     const offer = manaOffers(state, player, unit.id).find((o) => sameAction(o, tap) && !o.costChoice && JSON.stringify(o.extra ?? null) === JSON.stringify(tap.extra ?? null));
     if (!offer || (tap.split && !splitFits(offer.split, tap.mana))) return null;
@@ -2354,7 +2379,7 @@ function tappedView(state, player, unit, output) {
     addPoolMana(view, player, made);
     for (const extra of manaTriggered(view, {data: {fields: {tapped: true, player: {playerId: player}, produced: made, source: {cardId: unit.id}}}}, tap.extra ?? [])) addPoolMana(view, extra.player, extra.mana);
     return view;
-  }));
+  });
 }
 /* How many taps are tried at most for one way's order: past it the way is left out, and its player may tap by hand. */
 const ORDER_TRIES = 64;
@@ -2374,7 +2399,9 @@ function inPayingOrder(state, player, use, units, plan) {
     }
     for (const t of left) {
       if ((tries += 1) > ORDER_TRIES) return null;
-      const next = tappedView(view, player, unit.get(t.id), t.color);
+      /* The game after these taps in this order, read once in a question: every {X} of a spell, and every way to pay it, begins with the
+         same few sources that change (ROB-742). */
+      const next = onceAQuestion(state, `tapped|${player}|${JSON.stringify([...order, t].map((o) => [o.id, tapVia(unit.get(o.id), o.color)]))}`, () => tappedView(view, player, unit.get(t.id), t.color));
       const found = next && find(next, left.filter((o) => o !== t), [...order, t]);
       if (found) return found;
     }

@@ -4,7 +4,7 @@
 
    The design once drew a second-currency switch. It is not here and never will be: prices are US dollars, only (AGENTS.md,
    "The United States, always"). Card size is a slider, never S, M or L (R3.9b; AGENTS.md, "Sizes are sliders, never steps"). */
-(globalThis.CrankFeatures ||= []).push(function(C){const {M,esc:e,button:b,actions,notice,commit}=C;
+(globalThis.CrankFeatures ||= []).push(function(C){const {M,esc:e,button:b,actions,notice,commit,PLAY_WORDS:W}=C;
 const prefs=()=>C.state.preferences||{};
 
 /* ---------- Account: who you are, the cloud copy, who you invited ---------- */
@@ -67,7 +67,7 @@ C.settingsTab({id:'ai-coach',icon:'✦',label:'AI Coach',order:60,drawn:readMete
     ai('ai-owned','preferOwned','switch','Prefer what I own first','The bench, then To buy and Watching, before anything else'),
     ai('ai-bracket','inBracket','switch','Stay inside the deck\'s bracket','Keeps to the game changers your deck\'s bracket allows'),
     ai('ai-length','length','seg','Advice length','Short: one line per change. Detailed: the why, with the numbers.',{options:[['short','Short'],['detailed','Detailed']]})]},
-  {title:'At the table',rows:[ai('ai-sees','coachSees','seg','What the Coach may see','',{options:[['hand','My board and hand'],['board','My board only']]})]},
+  {title:`On the ${W.field}`,rows:[ai('ai-sees','coachSees','seg','What the Coach may see','',{options:[['hand','My board and hand'],['board','My board only']]})]},
   {title:'Spending',rows:[
     {id:'ai-meter',kind:'value',title:'Last 24 hours',help:'AI features are invite-only. Nothing here turns one on.',valueId:'cm-ai-meter',value:meter.text},
     {id:'ai-privacy',kind:'html',html:'<div class="cm-set-links"><a href="privacy.html#ai-features">What the AI features send, and what they never do</a></div>'}]}]});

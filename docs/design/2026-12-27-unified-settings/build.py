@@ -39,28 +39,28 @@ SETTINGS = [
    ("Term definitions on hover", "Switch", ACC, BOTH, "Menu › Help"),
   ]),
  ]),
- ("Gameplay", "gameplay", "How a game behaves for you. The same tab at the table and away from it.", [
+ ("Gameplay", "gameplay", "How a game behaves for you. The same tab in a game and away from one.", [
   ("Your turn", [
-   ("Stop at every step of my turn", "Switch", ACC, BOTH, "Settings page › Play only. Missing at the table."),
+   ("Stop at every step of my turn", "Switch", ACC, BOTH, "Settings page › Play only. Missing in a game."),
    ("Hold priority after I cast", "Switch", DEV, BOTH, "Play settings › Gameplay only. Missing in the app."),
    ("Skip my priority if no response is possible", "Switch", DEV, BOTH, "Play settings › Gameplay only. Missing in the app."),
   ]),
-  ("At the table", [
-   ("Callouts over the table", "Slider, 0 is off. In Play a Try button plays one.", ACC, BOTH, "Slider: Settings page › Play. Try button: Play settings › General, which only names the value."),
-   ("Play mat", "Select", DEV, BOTH, "Settings page › Play and Play settings › General"),
+  ("On the battlefield", [
+   ("Callouts over the battlefield", "Slider, 0 is off. In Play a Try button plays one.", ACC, BOTH, "Slider: Settings page › Play. Try button: Play settings › General, which only names the value."),
+   ("Playmat", "Select: Felt, Forge, Cavern, Sea, Night and the art mats", DEV, BOTH, "Settings page › Play and Play settings › General, as Play mat"),
    ("Side drawer modules ›", "Drill-in: each module Left, Right or Hidden", ACC, BOTH, "Settings page › Play, Play settings › General and the drawer's ⚙: three doors to a separate window"),
    ("Confirmations ›", "Drill-in: which steps ask before they act", ACC, BOTH, "Settings page › Appearance › Confirmations… (a separate window)"),
   ]),
  ]),
- ("Video", "video", "What the 3D table draws", [
-  ("3D table", [
+ ("Video", "video", "What the Realm view draws", [
+  ("Realm view", [
    ("Graphics resolution", "Slider", DEV, BOTH, "Settings page › Play and Play settings › Video"),
-   ("Background", "Select: the land around the boards", DEV, BOTH, "Table ▾ in Play only"),
+   ("Battlefield", "Select: the land you play on. Meadow, Goblin Badlands or Island Beach.", DEV, BOTH, "Table ▾ › Background, in Play only"),
    ("Landscape motion", "Switch", DEV, BOTH, "Settings page › Play and Play settings › Video"),
   ]),
   ("Combat", [
-   ("Holograms in combat", "Switch", ACC, BOTH, "Settings page › Play only. Missing at the table."),
-   ("Effects", "Slider, 0 is off", ACC, BOTH, "Settings page › Play only. Missing at the table."),
+   ("Holograms in combat", "Switch", ACC, BOTH, "Settings page › Play only. Missing in a game."),
+   ("Effects", "Slider, 0 is off", ACC, BOTH, "Settings page › Play only. Missing in a game."),
   ]),
  ]),
  ("Audio", "audio", "Sound. Today it can only be set during a game.", [
@@ -77,7 +77,7 @@ SETTINGS = [
    ("Stay inside the deck's bracket", "Switch", ACC, BOTH, "AI Coach window"),
    ("Advice length", "Short · Detailed", ACC, BOTH, "AI Coach window"),
   ]),
-  ("At the table", [
+  ("In a game", [
    ("What the Coach may see", "My board and hand · My board only", ACC, BOTH, "AI Coach window"),
   ]),
   ("Spending", [
@@ -112,7 +112,7 @@ SETTINGS = [
   ]),
   ("Help", [
    ("Help & glossary ›", "Opens the help page", NA, BOTH, "Menu › Help; Table ▾ › Help"),
-   ("Keys and help for the table ›", "Opens the table's help", NA, PLAY, "Table ▾ › CrankMagic Pages flyout"),
+   ("Keys and help for the battlefield ›", "Opens the help for a game", NA, PLAY, "Table ▾ › CrankMagic Pages flyout"),
    ("Send feedback ›", "Opens the feedback form", NA, BOTH, "✉ in each page header"),
   ]),
   ("Legal", [
@@ -147,38 +147,38 @@ ACCOUNT_MENU = [
   ("Send feedback", "Opens the form", NA, BOTH, "✉ in the header"),
  ]),
  ("CrankMagic pages", [
-  ("Decks · Library · Explore · Play lobby", "Four links that leave the table", NA, PLAY, "Table ▾ › CrankMagic Pages, a second menu that flies out sideways"),
+  ("Decks · Library · Explore · Play lobby", "Four links that leave the game", NA, PLAY, "Table ▾ › CrankMagic Pages, a second menu that flies out sideways"),
  ]),
  ("Leave", [
   ("Sign out", "Button", NA, BOTH, "Menu › Sign out"),
  ]),
 ]
 
-TABLE_MENU = [
+BATTLEFIELD_MENU = [
  ("View", [
   ("Maximize my board", "Action", NA, PLAY, "Table ▾"),
   ("History", "Opens the game's history", NA, PLAY, "Table ▾"),
  ]),
- ("This table", [
-  ("Table rules", "Opens the rules for this table", NA, PLAY, "Table ▾"),
-  ("Table vitals", "Opens the vitals panel", NA, PLAY, "Play settings › General"),
+ ("This game", [
+  ("Game rules", "Opens the rules for this game", NA, PLAY, "Table ▾ › Table rules"),
+  ("Vitals", "Opens the vitals panel", NA, PLAY, "Play settings › General"),
   ("Recommended actions", "Opens the recommendations", NA, PLAY, "Play settings › General"),
-  ("Keys and help", "Opens the table's help", NA, PLAY, "Table ▾ › Help and the Pages flyout"),
+  ("Keys and help", "Opens the help for a game", NA, PLAY, "Table ▾ › Help and the Pages flyout"),
  ]),
  ("Leave", [
   ("Concede", "Asks first", NA, PLAY, "Table ▾ and Play settings › Gameplay"),
-  ("Leave table", "Action", NA, PLAY, "Table ▾"),
+  ("Leave game", "Action", NA, PLAY, "Table ▾ › Leave table"),
   ("End game for everyone", "Host only. Asks in place, inside the menu.", NA, PLAY, "Table ▾ and Play settings › Gameplay"),
  ]),
 ]
 
 CAMERA_MENU = [
  ("View", [
-  ("Focus · 3D", "Two-way switch", DEV, PLAY, "Camera ▾"),
+  ("Realm · Playmat", "Two-way switch. Realm is the 3D landscape: first, and the default. Playmat is the flat view of your mats.", DEV, PLAY, "Camera ▾, as Focus · 3D"),
   ("View seats ◀ ▶", "Buttons", NA, PLAY, "Camera ▾"),
  ]),
  ("Camera", [
-  ("Tilt", "Slider. 3D view only.", DEV, PLAY, "Camera ▾"),
+  ("Tilt", "Slider. Realm view only.", DEV, PLAY, "Camera ▾"),
   ("Zoom", "Slider", DEV, PLAY, "Camera ▾"),
  ]),
  ("Sizes", [
@@ -187,9 +187,9 @@ CAMERA_MENU = [
   ("HUD text", "Slider", DEV, PLAY, "Camera ▾ and Settings page › Play"),
  ]),
  ("Layout", [
-  ("My side", "Slider. 3D view only.", DEV, PLAY, "Camera ▾ (Length of your side)"),
-  ("Playable area", "Slider. 3D view only.", DEV, PLAY, "Camera ▾"),
-  ("Mat width · Mat height", "Two sliders. Focus view only.", DEV, PLAY, "Camera ▾"),
+  ("My side", "Slider. Realm view only.", DEV, PLAY, "Camera ▾ (Length of your side)"),
+  ("Playable area", "Slider. Realm view only.", DEV, PLAY, "Camera ▾"),
+  ("Mat width · Mat height", "Two sliders. Playmat view only.", DEV, PLAY, "Camera ▾"),
   ("Spacing", "Slider", DEV, PLAY, "Camera ▾"),
  ]),
  ("Footer", [
@@ -214,40 +214,40 @@ TODAY = [
 ]
 
 DUPES = [
- ("Play mat", "2", "Settings page › Play · Play settings › General", "Settings › Gameplay"),
+ ("Playmat (today: Play mat)", "2", "Settings page › Play · Play settings › General", "Settings › Gameplay"),
  ("Graphics resolution", "2", "Settings page › Play · Play settings › Video", "Settings › Video"),
  ("Landscape motion", "2", "Settings page › Play · Play settings › Video", "Settings › Video"),
  ("HUD text", "2", "Settings page › Play · Camera ▾", "Camera ▾ › Sizes"),
- ("Card size at the table", "2", "Camera ▾ (Cards) · Play settings › Video (Card size)", "Camera ▾ › Sizes"),
+ ("Card size in a game", "2", "Camera ▾ (Cards) · Play settings › Video (Card size)", "Camera ▾ › Sizes"),
  ("Side drawer modules", "3", "Settings page › Play · Play settings › General · drawer ⚙", "Settings › Gameplay (the drawer ⚙ becomes a shortcut to it)"),
  ("AI Coach settings", "2", "Settings page · Play settings › General, both opening a window", "Settings › AI Coach"),
  ("Theme", "2", "Menu › Skin · Settings page › 6 swatch cards", "Settings › Appearance"),
- ("Concede · End game", "2", "Table ▾ · Play settings › Gameplay", "Table ▾ › Leave"),
+ ("Concede · End game", "2", "Table ▾ · Play settings › Gameplay", "Battlefield ▾ › Leave"),
  ("Admin", "2", "Admin window · Admin page", "Settings › Admin"),
  ("Help", "3", "Menu › Help · Table ▾ › Help · Pages flyout › Keys and help", "Account menu, and Settings › About"),
  ("Callouts", "2 halves", "Slider on the Settings page · Try button in Play, which can only name the value", "Settings › Gameplay, slider and Try together"),
 ]
 GAPS = [
- ("Stop at every step, Holograms, Effects", "Only on the Settings page", "Also at the table: same tabs"),
- ("Hold priority, Skip my priority, all sound", "Only at the table", "Also in the app: same tabs"),
+ ("Stop at every step, Holograms, Effects", "Only on the Settings page", "Also in a game: same tabs"),
+ ("Hold priority, Skip my priority, all sound", "Only in a game", "Also in the app: same tabs"),
  ("A way to open Settings", "No row in the Menu", "⚙ in the rail, ⚙ in the Play header, and a row in the account menu"),
- ("Background", "Only inside Table ▾", "Settings › Video, in both places"),
+ ("Battlefield (today: Background)", "Only inside Table ▾", "Settings › Video, in both places"),
 ]
 
 DIFFS = [
  ("Settings window", "9 tabs for you, 8 for everyone else. Opened by ⚙ Settings in the rail.", "The same 9 tabs, the same order, the same rows. Opened by ⚙ in the header."),
- ("Callouts row", "Slider", "Slider and a Try button, because there is a table to play it over"),
- ("About › Help", "Help & glossary, Send feedback", "The same, and Keys and help for the table"),
- ("Play mat help line", "“Goes on your seat at your next table.”", "“Saved for this table and your next ones.”"),
+ ("Callouts row", "Slider", "Slider and a Try button, because there is a battlefield to play it over"),
+ ("About › Help", "Help & glossary, Send feedback", "The same, and Keys and help for the battlefield"),
+ ("Playmat help line", "“Goes on your seat in your next game.”", "“Saved for this game and your next ones.”"),
  ("Account menu", "Settings, Admin, Help, Feedback, Sign out", "The same, and four links back to the app's pages"),
- ("Table ▾", "Does not exist: there is no table", "Game actions only"),
- ("Camera ▾", "Does not exist: there is nothing to look at", "Everything you adjust while looking at the table"),
- ("Saving", "Close, until something changes. Then Cancel and Save.", "The same. A change previews live on the table behind the window."),
+ ("Battlefield ▾", "Does not exist: there is no game", "Game actions only"),
+ ("Camera ▾", "Does not exist: there is nothing to look at", "Everything you adjust while looking at the battlefield"),
+ ("Saving", "Close, until something changes. Then Cancel and Save.", "The same. A change previews live on the battlefield behind the window."),
 ]
 
 DECISIONS = [
  ("D1", "Settings becomes a window everywhere; the Settings page retires",
-  "One component, opened over whatever you were doing, in the app and at the table. The addresses #settings and #admin keep working: they open the window on the right tab.",
+  "One component, opened over whatever you were doing, in the app and in a game. The addresses #settings and #admin keep working: they open the window on the right tab.",
   "Keep the page in the app and use the window only in Play. Costs: two layouts to keep in step, which is how today's drift started."),
  ("D2", "One save rule: Close until something changes, then Cancel and Save",
   "Keeps your Oct 25 decision (Save and Cancel, bottom right). A changed control previews live; the footer says “2 changes not saved” and the changed tab gets a dot. Buttons that do something now (Sync now, Save backup, Delete account…) are not part of Save.",
@@ -258,12 +258,15 @@ DECISIONS = [
  ("D4", "Tab names and order; “General” retires",
   "Account · Appearance · Gameplay · Video · Audio · AI Coach · Library & data · About · Admin. Your Oct 26 names Video, Audio and Gameplay stay. “General” goes, because everything in it has a named home now.",
   "Keep “General” as the first tab in Play. Costs: a second catch-all to maintain."),
- ("D5", "In Play: Background moves to Settings › Video, the Pages flyout moves to the avatar menu, End game and Concede live only in Table ▾",
-  "Table ▾ becomes actions only, one level deep, no side flyout. You moved Background into Table ▾ earlier (ROB-220); this moves it once more, next to the other 3D table settings.",
-  "Leave Background in Table ▾ as the one setting there."),
+ ("D5", "In Play: Background moves to Settings › Video, the Pages flyout moves to the avatar menu, End game and Concede live only in Battlefield ▾",
+  "The menu that was Table ▾ becomes actions only, one level deep, no side flyout. You moved Background into Table ▾ earlier (ROB-220); this moves it once more, next to the other Realm view settings, and names it Battlefield.",
+  "Leave the land's picker in the menu as the one setting there."),
  ("D6", "Card sizes and HUD text live only in Camera ▾",
-  "They are the things you set by eye with the table in view, so they sit with Tilt and Zoom and leave the Settings window. Merging the three card-size sliders into fewer is left to ROB-20.",
+  "They are the things you set by eye with the battlefield in view, so they sit with Tilt and Zoom and leave the Settings window. Merging the three card-size sliders into fewer is left to ROB-20.",
   "Mirror them in Settings › Video as well. Costs: the duplicate this work is removing."),
+ ("D7", "New names: Battlefield for Table, Realm for 3D, Playmat for Focus. Realm is the default; only the landscapes are offered",
+  "Your words, Dec 27: “Table is no longer the right word. Something like battlefield or wargrounds.” The play surface is the battlefield, the word the rules already use for the zone every player shares; the session is the game (Leave game, Game rules). The word is one constant in the code. The 3D view is named Realm: short, and it says you step into a living place. The flat view is named Playmat, your word, because that is where the playmats show. Realm is listed first and is what a device opens in; a device that kept the old Focus view moves to Realm once, which you confirmed. The filmed rooms, their videos and the table designs stay gone: the picker offers Meadow, Goblin Badlands and Island Beach, and a test fails if anything else is ever offered.",
+  "Each name is one constant, so any of them is one word to change: Wargrounds for Battlefield; Vista, Warfront or Overworld for Realm. Playmats are kept, as you confirmed."),
 ]
 
 PHASES = [
@@ -275,10 +278,10 @@ PHASES = [
   "Admin's panes become drill-ins inside the tab. The Admin window and the Admin page retire; #admin opens Settings › Admin. The server rules do not change.",
   "admin-ui, admin-ui-browser, admin-window, admin-ai-ui, admin-ai-model, admin-ai-table"),
  ("3", "Gameplay, Video and Audio, from one source", "Play",
-  "One definition of each row, used by the app and by the table. The board's ⚙ opens the same window with its live preview and restore. The four-tab Play settings window is removed. Restore Play defaults covers every key.",
+  "One definition of each row, used by the app and by Play. The board's ⚙ opens the same window with its live preview and restore. The four-tab Play settings window is removed. Restore Play defaults covers every key.",
   "board-settings-window, settings-play-defaults, board-table-menu-settings, a11y-board"),
- ("4", "Table ▾ and Camera ▾", "Play",
-  "Table ▾ regrouped into View, This table, Leave; the flyout removed; pages move to the avatar menu; Background moves to Video. Camera ▾ regrouped into View, Camera, Sizes, Layout, with every slider kept.",
+ ("4", "Battlefield ▾ and Camera ▾", "Play",
+  "Table ▾ becomes Battlefield ▾, regrouped into View, This game, Leave; the flyout removed; pages move to the avatar menu; Background moves to Video as Battlefield. Camera ▾ regrouped into View, Camera, Sizes, Layout, with every slider kept and Realm first. ROB-725: every “table” a player reads becomes “battlefield” or “game”; 3D becomes Realm and Focus becomes Playmat; Realm is the default; a test keeps rooms, videos and table designs from coming back.",
   "board-table-menu-settings, board-3d-camera, table-camera-layout, board-flat-views, a11y-board"),
  ("5", "Finish", "Both",
   "Help and tour copy that names the old menus, visual acceptance at 390, 1136 and 1400 px in both views, and the old code paths deleted.",
@@ -290,7 +293,7 @@ RISKS = [
  ("Two lanes, one feature", "Phases are split so each pull request stays inside one lane: 1 and 2 in Workshop, 3 and 4 in Play."),
  ("Tests that assert the old menus", "About 16 suites name the old structure. Each is rewritten to assert the new one in the same pull request. None is skipped or weakened."),
  ("Deep links and muscle memory", "#settings, #admin, the budget link and Your Profile all keep working and land on the right tab."),
- ("The table must never scroll", "The window is a dialog over the table; it does not change the board's layout. Camera ▾ stays inside the viewport at every size and scrolls inside itself if it must."),
+ ("The game must never scroll", "The window is a dialog over the battlefield; it does not change the board's layout. Camera ▾ stays inside the viewport at every size and scrolls inside itself if it must."),
  ("Mid-game safety", "Opening Settings does not pause or pass anything. Concede and End game leave the window entirely, so a stray click in Settings cannot end a game."),
 ]
 
@@ -316,8 +319,8 @@ APP_ENTRY = [
 APP_TABS = [
  (A+"app-11-settings-account.webp", "Account", "Sign-in, profile, invitations, and the one destructive action that belongs to the account."),
  (A+"app-12-settings-appearance.webp", "Appearance", "Three skins and a Dark · Light · System mode. Term definitions moved here from the Menu."),
- (A+"app-13-settings-gameplay.webp", "Gameplay", "The rows that were split between the Settings page and the table, together. “This device” marks what does not follow you to another device."),
- (A+"app-16-settings-video.webp", "Video", "Background joins the other 3D table settings. The note at the bottom says where sizes and zoom are: Camera."),
+ (A+"app-13-settings-gameplay.webp", "Gameplay", "The rows that were split between the Settings page and Play, together. “This device” marks what does not follow you to another device."),
+ (A+"app-16-settings-video.webp", "Video", "The land you play on, now called Battlefield, joins the other Realm view settings. The note at the bottom says where sizes and zoom are: Camera."),
  (A+"app-17-settings-audio.webp", "Audio", "Sound can be set before a game for the first time."),
  (A+"app-18-settings-ai-coach-unsaved.webp", "AI Coach, with unsaved changes", "The save rule: the footer turns into “2 changes not saved · Cancel · Save” and the changed tab gets a dot."),
  (A+"app-19-settings-library-data.webp", "Library & data", "Budget, backup, export, history, maintenance, and the danger zone last."),
@@ -332,21 +335,21 @@ NESTED = [
  (A+"app-23-settings-admin-drill-people.webp", "Admin › People and invites", "A table fits the pane; the Invite button is a shortcut to the one invitation form."),
 ]
 PLAY_HEAD = [
- (A+"play-10-header.webp", "The Play header", "Table ▾ · Camera ▾ · ⚙ · ✉ · you. Three places, each with one job."),
- (A+"play-18-account-menu.webp", "Account menu at the table", "The app's menu, plus the four pages that used to hide in a flyout off Table ▾."),
+ (A+"play-10-header.webp", "The Play header", "Battlefield ▾ · Camera ▾ · ⚙ · ✉ · you. Three places, each with one job."),
+ (A+"play-18-account-menu.webp", "Account menu in a game", "The app's menu, plus the four pages that used to hide in a flyout off Table ▾."),
 ]
 PLAY_TABLE = [
- (A+"play-11-table-menu.webp", "Table ▾", "Actions only, in three groups: View, This table, Leave. One level deep. No settings, no flyout."),
- (A+"play-12-table-menu-end-game-asks-in-place.webp", "Table ▾, End game asks in place", "The confirmation opens inside the menu, where the click was."),
+ (A+"play-11-battlefield-menu.webp", "Battlefield ▾", "Actions only, in three groups: View, This game, Leave. One level deep. No settings, no flyout."),
+ (A+"play-12-battlefield-menu-end-game-asks-in-place.webp", "Battlefield ▾, End game asks in place", "The confirmation opens inside the menu, where the click was."),
 ]
 PLAY_CAMERA = [
- (A+"play-13-camera-3d.webp", "Camera ▾, 3D view", "Still a dropdown, still live, every slider kept. Grouped: View, Camera, Sizes, Layout. Icon, name, slider, value on one line. The footer says the two things that are true of all of them."),
- (A+"play-14-camera-focus.webp", "Camera ▾, Focus view", "The same groups. Tilt, My side and Playable area give way to Mat width and Mat height; nothing else moves."),
+ (A+"play-13-camera-realm.webp", "Camera ▾, Realm view", "Still a dropdown, still live, every slider kept. Realm, the 3D view, is first and is the default. Grouped: View, Camera, Sizes, Layout. Icon, name, slider, value on one line. The footer says the two things that are true of all of them."),
+ (A+"play-14-camera-playmat.webp", "Camera ▾, Playmat view", "The same groups. Tilt, My side and Playable area give way to Mat width and Mat height; nothing else moves."),
 ]
 PLAY_SETTINGS = [
- (A+"play-15-settings-gameplay.webp", "Settings at the table: Gameplay", "The same window and tabs as the app. The one difference on this tab: a Try button beside Callouts."),
- (A+"play-16-settings-video.webp", "Settings at the table: Video", "Changes preview on the table behind the window."),
- (A+"play-17-settings-admin.webp", "Settings at the table: Admin", "Your Admin tab is here too, so there is one place to look."),
+ (A+"play-15-settings-gameplay.webp", "Settings in a game: Gameplay", "The same window and tabs as the app. The one difference on this tab: a Try button beside Callouts."),
+ (A+"play-16-settings-video.webp", "Settings in a game: Video", "Changes preview on the battlefield behind the window."),
+ (A+"play-17-settings-admin.webp", "Settings in a game: Admin", "Your Admin tab is here too, so there is one place to look."),
 ]
 PHONE = [
  (A+"phone-10-settings-list.webp", "1. Settings", "On a phone the tabs are the first screen."),
@@ -405,10 +408,10 @@ today_html = "".join(
     for app, menus in TODAY)
 
 tree = """
-<div class="tree" role="img" aria-label="Three places: the Settings window, the Camera dropdown and the Table dropdown, reached from the header; the account menu links to Settings">
-  <div class="place p1"><span class="k">Settings ⚙</span><b>Set once</b><p>Everything you set and leave. One window, the same in the app and at the table. Nine tabs; nested things drill in.</p><span class="w">App + Play</span></div>
-  <div class="place p2"><span class="k">Camera ▾</span><b>Adjust by eye</b><p>What you change while looking at the table: view, tilt, zoom, sizes, layout. A live dropdown.</p><span class="w">Play only</span></div>
-  <div class="place p3"><span class="k">Table ▾</span><b>Do something</b><p>Actions for this game: history, rules, concede, leave. Never a setting.</p><span class="w">Play only</span></div>
+<div class="tree" role="img" aria-label="Three places: the Settings window, the Camera dropdown and the Battlefield dropdown, reached from the header; the account menu links to Settings">
+  <div class="place p1"><span class="k">Settings ⚙</span><b>Set once</b><p>Everything you set and leave. One window, the same in the app and in a game. Nine tabs; nested things drill in.</p><span class="w">App + Play</span></div>
+  <div class="place p2"><span class="k">Camera ▾</span><b>Adjust by eye</b><p>What you change while looking at the battlefield: view, tilt, zoom, sizes, layout. A live dropdown.</p><span class="w">Play only</span></div>
+  <div class="place p3"><span class="k">Battlefield ▾</span><b>Do something</b><p>Actions for this game: history, rules, concede, leave. Never a setting.</p><span class="w">Play only</span></div>
   <div class="place p4"><span class="k">You (avatar)</span><b>Who and where</b><p>Your name and sync state, then shortcuts: Settings, Admin, Help, Feedback, Sign out.</p><span class="w">App + Play</span></div>
 </div>"""
 
@@ -545,7 +548,7 @@ page = f"""<!DOCTYPE html>
 <html lang="en-US">
 <head>
 <meta charset="utf-8">
-<title>CrankMagic unified Settings: proposal for approval</title>
+<title>CrankMagic unified Settings: the approved design</title>
 <meta name="claude:search" content="A design proposal for one Settings window shared by the CrankMagic app and its in-game board, with an owner-only Admin tab. The page holds the hierarchy of every setting in each menu, mockup screenshots of each menu, nested drill-ins, the camera dropdown and phone layouts, six decisions to approve, and a phased execution plan. A long document with tables and an image gallery; also called a settings redesign approval packet or information architecture review.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>{CSS}</style>
@@ -557,12 +560,12 @@ page = f"""<!DOCTYPE html>
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap">
-<div class="eyebrow">CrankMagic · design for approval · Dec 27, 2026</div>
-<h1>One Settings window, the same in the app and at the table</h1>
-<p class="lede">Today a setting can live in any of ten menus, pages and windows, and a dozen live in two or three at once. This proposal gives every setting one home, puts Admin inside Settings as a tab only you see, and leaves Play with three places that each do one job.</p>
-<div class="status"><i></i>Waiting for your approval. Nothing in the product has changed.</div>
+<div class="eyebrow">CrankMagic · approved design · Dec 27, 2026</div>
+<h1>One Settings window, the same in the app and in a game</h1>
+<p class="lede">Today a setting can live in any of ten menus, pages and windows, and a dozen live in two or three at once. This proposal gives every setting one home, puts Admin inside Settings as a tab only you see, and leaves Play with three places that each do one job. The play surface is now called the battlefield; its two views are Realm (3D, the default) and Playmat.</p>
+<div class="status"><i></i>Approved Dec 27, 2026. Being built as ROB-724 and ROB-725.</div>
 <div class="stats">
-<div class="stat"><b>10 → 4</b><span>places to look: Settings, Camera, Table, and your account menu</span></div>
+<div class="stat"><b>10 → 4</b><span>places to look: Settings, Camera, Battlefield, and your account menu</span></div>
 <div class="stat"><b>{len(DUPES)}</b><span>settings that exist in two or three places today, each given one home</span></div>
 <div class="stat"><b>0</b><span>windows that open over another window. Nested things drill in.</span></div>
 <div class="stat"><b>{n_settings}</b><span>rows in the Settings window, across 9 tabs (8 for everyone but you)</span></div>
@@ -577,7 +580,7 @@ page = f"""<!DOCTYPE html>
 <li><b>One home per setting.</b><span>A control exists once. Anywhere else gets, at most, a shortcut that opens its home.</span></li>
 <li><b>Mirrored, not copied.</b><span>The app and Play open the same window, built from the same list of rows. They cannot drift apart again.</span></li>
 <li><b>Nested means drill in.</b><span>A row with › replaces the pane and shows “‹ Back”. Never a window over a window, never a menu that flies out sideways.</span></li>
-<li><b>Dropdowns are one level deep.</b><span>Table ▾ and Camera ▾ group their rows under small headings instead of opening further menus.</span></li>
+<li><b>Dropdowns are one level deep.</b><span>Battlefield ▾ and Camera ▾ group their rows under small headings instead of opening further menus.</span></li>
 <li><b>“This device” is said out loud.</b><span>A setting that does not follow your account to another device carries a small tag saying so.</span></li>
 <li><b>One save rule.</b><span>The footer says Close until something changes, then “N changes not saved · Cancel · Save”. Changes preview live.</span></li>
 </ol>
@@ -587,15 +590,15 @@ page = f"""<!DOCTYPE html>
 </div></section>
 
 <section id="decisions"><div class="wrap">
-<h2>Six decisions I need from you</h2>
-<p class="sub">Each has my recommendation first and the alternative second. D3 and D5 change something you decided before, so they are yours to make, not mine.</p>
+<h2>Seven decisions, as approved</h2>
+<p class="sub">You approved D1 to D6 as recommended on Dec 27. D7 is what you added afterward. Each shows what was chosen first and the alternative second; D3 and D5 replace something you decided before.</p>
 <div class="decs">{decisions_html}</div>
 </div></section>
 
 <section id="hierarchy"><div class="wrap">
 <h2>Hierarchy: what lives in which menu</h2>
 <p class="sub">Every row of every menu as proposed, with the control it uses, where its value is saved, whether Play or the app shows it, and where it lives today. A name ending in › drills in.</p>
-<div class="legend"><span>{tag(ACC,"acc")} follows you to any device</span><span>{tag(DEV,"dev")} stays on this browser</span><span>{tag(BOTH,"both")} identical in both</span><span>{tag(PLAY,"play")} only at the table</span><button type="button" data-open-all style="margin-left:auto;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:600 13px/1.4 var(--font);cursor:pointer">Expand all</button></div>
+<div class="legend"><span>{tag(ACC,"acc")} follows you to any device</span><span>{tag(DEV,"dev")} stays on this browser</span><span>{tag(BOTH,"both")} identical in both</span><span>{tag(PLAY,"play")} only in a game</span><button type="button" data-open-all style="margin-left:auto;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:600 13px/1.4 var(--font);cursor:pointer">Expand all</button></div>
 <h3>Settings ⚙ window</h3>
 <p>Nine tabs, in this order. App and Play.</p>
 {tabs_html}
@@ -603,14 +606,14 @@ page = f"""<!DOCTYPE html>
 <p>Your avatar in the Play header, your name chip in the app's rail. Identity and shortcuts; no settings.</p>
 {other("Account menu", "Who you are, then where to go", ACCOUNT_MENU, "Both")}
 <h3>Play only</h3>
-<p>The two dropdowns in the table's header.</p>
-{other("Table ▾", "Game actions. Never a setting.", TABLE_MENU, "Play")}
-{other("Camera ▾", "What you adjust while looking at the table. Live, no Save.", CAMERA_MENU, "Play")}
+<p>The two dropdowns in the game's header. Battlefield ▾ is the menu that is called Table ▾ today.</p>
+{other("Battlefield ▾", "Game actions. Never a setting.", BATTLEFIELD_MENU, "Play")}
+{other("Camera ▾", "What you adjust while looking at the battlefield. Live, no Save.", CAMERA_MENU, "Play")}
 <h3>What was in two places, and where it lands</h3>
 <p>The reconciliation, row by row.</p>
 {simple_table(["Setting", "Copies today", "Where they are", "One home"], DUPES, "plain")}
 <h3>What was missing on one side</h3>
-<p>Settings you could reach in the app but not at the table, or the other way round.</p>
+<p>Settings you could reach in the app but not in a game, or the other way round.</p>
 {simple_table(["Setting", "Today", "Proposed"], GAPS, "plain")}
 <h3>Today's structure, for reference</h3>
 <p>Ten surfaces across the app and Play.</p>
@@ -638,14 +641,14 @@ page = f"""<!DOCTYPE html>
 
 <section id="play-screens"><div class="wrap">
 <h2>CrankMagic Play: the screens</h2>
-<p class="sub">The header keeps Table ▾ and Camera ▾, gains a ⚙, and each of the three gets one job.</p>
+<p class="sub">The header keeps its two dropdowns, now Battlefield ▾ and Camera ▾, gains a ⚙, and each of the three gets one job.</p>
 <h3>Header and account menu</h3>
-<p>Table for actions, Camera for the view, ⚙ for settings, your avatar for you.</p>
+<p>Battlefield for actions, Camera for the view, ⚙ for settings, your avatar for you.</p>
 {grid(PLAY_HEAD)}
-<h3>Table ▾</h3>
+<h3>Battlefield ▾</h3>
 <p>No settings left in it, and nothing that opens sideways.</p>
 {grid(PLAY_TABLE)}
-<h3>Settings at the table</h3>
+<h3>Settings in a game</h3>
 <p>The same window as the app, over the game.</p>
 {grid(PLAY_SETTINGS)}
 {before_play}
@@ -677,7 +680,7 @@ page = f"""<!DOCTYPE html>
 <li>Every row in the hierarchy above exists exactly once in the product, checked by a test that walks the tab registry.</li>
 <li>The app and Play render the same rows from the same definitions; a test compares them.</li>
 <li>Admin: no tab, no markup and no request for anyone who is not the owner, and the server still refuses every Admin route for them.</li>
-<li>Visual acceptance at 390, 1136 and 1400 px, in the 3D and Focus views, with before and after screens in the pull request.</li>
+<li>Visual acceptance at 390, 1136 and 1400 px, in the Realm and Playmat views, with before and after screens in the pull request.</li>
 <li>Keyboard: every tab, row, drill-in and Back is reachable; focus returns to the row that opened a drill-in.</li>
 </ul>
 <h3>References</h3>

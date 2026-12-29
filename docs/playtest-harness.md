@@ -108,8 +108,8 @@ it, so the board drawn again with every view does not say it twice:
   - Signed in to the library only, the reply is a link to the AI door's sign-in.
 - **`data-action=board-skip`, *Skip to end*.** It passes for you through the rest of the turn and stops on anything on the stack or any other question.
 - **`data-action=board-also`, *You can also ▾*.** What else you can do; each thing is a `data-action=board-option` button with `data-index`.
-- **`data-action=board-view` with `data-view`:** `focus` (Focus) and `full` (3D). There is no Table view (ROB-673); a device that kept `table` opens Focus.
-- **`data-action=board-table-menu`** (Table ▾), **`board-camera`** (Camera ▾) and **`board-settings`** (⚙). A phone has no ⚙: Settings is in the menu `data-action=board-profile` opens.
+- **`data-action=board-view` with `data-view`:** `full` (Realm, the 3D view, where a computer opens) and `focus` (Playmat, one board flat). There is no Table view (ROB-673). A browser that kept another view goes to Realm once (ROB-725).
+- **`data-action=board-table-menu`** (Battlefield ▾), **`board-camera`** (Camera ▾) and **`board-settings`** (⚙). A phone has no ⚙: Settings is in the menu `data-action=board-profile` opens.
 
 A step where you have nothing to do passes by itself, and the history says so (*Upkeep, Draw step: nothing to do*),
 so an agent does not have to click through empty steps.
@@ -136,7 +136,7 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 
 - The count sits beside `data-action=board-show-hand`.
 - The counts by type are `.cm-board-hand-types li[data-type]` (*Land 2/5*: castable now over in hand).
-- Space fans the hand; 1–9 holds a card up; Enter selects its first action for review; Escape puts it back. Table ▾ › *Help* lists every key the board has.
+- Space fans the hand; 1–9 holds a card up; Enter selects its first action for review; Escape puts it back. Battlefield ▾ › *Keys and help* lists every key the board has.
 
 **The playmat** (`section.cm-mat[data-seat][data-fit]`):
 
@@ -145,27 +145,27 @@ few seconds (*The AI players are still taking their turns*); try again when the 
 
 **Every view:**
 
-- Life, names and priority are in the turn box at the top left (`.cm-stage-caption`, one `.cm-stage-life` row per seat). Table vitals open from the Table menu (`data-action=board-vitals`).
+- Life, names and priority are in the turn box at the top left (`.cm-stage-caption`, one `.cm-stage-life` row per seat). Vitals open from Battlefield ▾ (`data-action=board-vitals`).
 - The Table view, the row bar between its boards and its Max button are gone (ROB-673, December 2026).
 - The hand never takes the boards' room: a hand larger than the table's card size runs on below the window, and the
   board scrolls down to it.
 - The card sizes: `[data-board-scale=board|hand]`.
 
-**Focus:**
+**Playmat** (`focus`):
 
 - The seat pane's divider: `[data-drag=pane]`.
 - Tiles: `.cm-board-tile[data-seat]`, and `.cm-board-tile-main` puts that seat's board on the mat. The tile of the
   seat whose turn it is carries `.is-turn` and `.cm-board-turn-mark` (*Your turn*, or *Maya's turn*); Full screen's side
   column marks that seat's vitals the same way.
 
-**Full screen:**
+**Realm** (`full`):
 
 - `data-action=board-rotate` walks the big board round the table. Another seat's hand is drawn as card backs, never faces.
 - The side column's divider: `[data-drag=side]`. The Panel's divider: `[data-drag=panel]`.
 
-**Table ▾** (`#cm-table-menu`), what you do at this table:
+**Battlefield ▾** (`#cm-table-menu`), what you do in this game:
 
-- `data-action=board-history`, `board-vitals`, `board-coach` (*Recommended actions*) and the table's rules;
+- `data-action=board-history`, `board-vitals`, `board-coach` (*Recommended actions*) and *Game rules*;
 - `data-action=board-end`: End game for everyone, which asks a second tap;
 - `data-action=board-concede`.
 

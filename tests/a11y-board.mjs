@@ -160,6 +160,7 @@ const view = async (page, v) => {
 async function utilityOpener(page, action) {
   await closeProfile(page);
   if(action==='board-settings') return page.locator('#cm-board [data-action=board-settings]').first();
+  if(action==='pages') return page.locator('#cm-board [data-action=board-profile]').first();
   if(!await page.locator('#cm-table-menu').count()) await page.locator('[data-action=board-table-menu]').click();
   return page.locator(`#cm-table-menu [data-action="${action}"]`);
 }
@@ -749,13 +750,13 @@ try {
       ok(order.filter((r) => !r.startsWith("outside")).join(" → ") === want.join(" → "), `at ${w}, ${v} in Max: Tab walks the board in reading order, each part once (${order.join(" → ")}; wanted ${want.join(" → ")})`);
       const all = await controlsOn(page), missed = all.filter((c) => !stops.some((s) => s.id === c.id));
       ok(all.length >= 10 && !missed.length, `at ${w}, ${v} in Max: Tab reaches every control on the board (${all.length - missed.length} of ${all.length}${missed.length ? `; not: ${missed.slice(0, 5).map((c) => c.what).join(", ")}` : ""})`);
-      ok(stops.some((s) => /^Table/.test(s.what)), `at ${w}, ${v} in Max: the Table button, whose menu holds Restore, is among them`);
+      ok(stops.some((s) => /^Battlefield/.test(s.what)), `at ${w}, ${v} in Max: the Battlefield button, whose menu holds Restore, is among them`);
       const ringless = stops.filter((s) => s.id && !s.region.startsWith("outside") && !s.ring), covered = stops.filter((s) => s.id && s.covered && !s.underDrawer && !s.underHand);
       ok(!ringless.length, `at ${w}, ${v} in Max: every control shows a focus ring when Tab reaches it (${ringless.slice(0, 5).map((s) => s.what).join(", ") || "all"})`);
       ok(!covered.length, `at ${w}, ${v} in Max: and none is covered by something else while it has the focus (${covered.slice(0, 5).map((s) => `${s.what} (${s.region})`).join(", ") || "none"})`);
       await page.locator('#cm-board [data-action="board-table-menu"]').click();
       const restore = page.locator('#cm-table-menu [data-action="board-max"]');
-      ok((await restore.textContent()).trim() === "Restore", `at ${w}, ${v} in Max: the Table menu's first item says Restore`);
+      ok((await restore.innerText()).trim().endsWith("Restore my board"), `at ${w}, ${v} in Max: the Table menu's first item says Restore my board`);
       await restore.click();
       await page.locator("#cm-board:not([data-max])").waitFor();
     }
@@ -790,7 +791,7 @@ try {
     await page.locator('.cm-stage-top .cm-vitals[data-action=board-vitals]').click();
     await page.locator('#cm-dialog[open] .cm-table-vitals').waitFor();
     const [vitalsAx]=await axOf(who,'#cm-dialog');
-    ok(vitalsAx?.role==='dialog'&&vitalsAx.modal&&/^Table vitals$/i.test(vitalsAx.name),`${t}: native persistent SeatHeader life control opens the named modal Table vitals (${JSON.stringify(vitalsAx)})`);
+    ok(vitalsAx?.role==='dialog'&&vitalsAx.modal&&/^Vitals$/i.test(vitalsAx.name),`${t}: native persistent SeatHeader life control opens the named modal Vitals (${JSON.stringify(vitalsAx)})`);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#cm-dialog[open]'));
     await view(page, "focus");
   }
@@ -843,7 +844,7 @@ try {
     ok(popup === "dialog" && dialogAx && dialogAx.role === "dialog" && /^settings$/i.test(dialogAx.name) && entered && back,
       `board-settings: says it opens a dialog (${popup}), Enter opens Settings as a named dialog (${JSON.stringify(dialogAx)}), Tab stays inside it (${entered}), Escape closes it with the focus on ⚙, where it was opened (${back})`);
   }
-  /* What each is, said as it is: Settings sections and named groups, ☰ the pages' navigation -- neither an ARIA menu, whose items
+  /* What each is, said as it is: Settings sections and named groups, the app's pages a navigation -- neither an ARIA menu, whose items
      would want the arrow keys they do not take. */
   {
     const page = rob.page;
@@ -851,12 +852,12 @@ try {
     const [toolsAx] = await axOf(rob, "#cm-dialog .cm-set-group");
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
-    await utility(page,"board-menu");
-    const [navAx] = await axOf(rob, "#cm-board-nav");
+    await utility(page,"pages");
+    const [navAx] = await axOf(rob, "#cm-user-menu .cm-menu-pages");
     const menus = await page.evaluate(() => document.querySelectorAll("#cm-board [role=menu], #cm-board [role=menuitem]").length);
     await page.keyboard.press("Escape");
     ok(toolsAx && toolsAx.role === "region" && /^your turn$/i.test(toolsAx.name) && navAx && navAx.role === "navigation" && menus === 0,
-      `Settings' rows are in named regions and ☰ a navigation region, and nothing on the board claims to be an ARIA menu (${JSON.stringify([toolsAx, navAx, menus])})`);
+      `Settings' rows are in named regions and the app's pages a navigation region, and nothing on the board claims to be an ARIA menu (${JSON.stringify([toolsAx, navAx, menus])})`);
     /* Full screen's avatar opens the shared native Account popover. It has named groups,
        native controls and focus return; Settings is the header's own button. */
     await view(page, "full");
@@ -941,7 +942,7 @@ try {
     await page.locator(".cm-hand-show").waitFor({state: "detached"});
     ok(await page.evaluate(() => document.activeElement === document.body), "and Escape puts it away, a view arriving meanwhile, with the focus back where it was (on the page, nothing lost inside the inert board)");
   }
-  /* THE APP'S DIALOG over the board: Table vitals, opened from a seat's vitals by the keyboard, the board drawn again under
+  /* THE APP'S DIALOG over the board: Vitals, opened from a seat's vitals by the keyboard, the board drawn again under
      it; it is modal and named, and closing it gives the focus back to the vitals it came from. */
   {
     const page = rob.page;
@@ -956,7 +957,7 @@ try {
     await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"), null, {timeout: 5000});
     await page.waitForFunction(() => document.activeElement && document.activeElement.matches(".cm-stage-top .cm-vitals"), null, {timeout: 2000}).catch(() => {});
     const back = await page.evaluate(() => document.activeElement.matches(".cm-stage-top .cm-vitals"));
-    ok(d && d.role === "dialog" && d.modal && /^table vitals$/i.test(d.name) && back, `Table vitals is a modal dialog, named (${JSON.stringify(d)}); Escape gives the focus back to the vitals it came from, the board drawn again meanwhile (${back})`);
+    ok(d && d.role === "dialog" && d.modal && /^vitals$/i.test(d.name) && back, `Vitals is a modal dialog, named (${JSON.stringify(d)}); Escape gives the focus back to the vitals it came from, the board drawn again meanwhile (${back})`);
   }
 
   lap("the focus");
@@ -964,8 +965,7 @@ try {
   {
     const source = readFileSync(path.join(ROOT, "crankmagic-board.js"), "utf8"), {keys, handlers} = boundKeys(source);
     const page = rob.page;
-    await utility(page,"board-menu");
-    await page.click("#cm-board-nav [data-action=page-help]");
+    await utility(page,"page-help");
     await page.locator("#cm-dialog [data-action=help-tab][data-tab=keys]").click();
     await page.locator("#cm-dialog[open] .cm-help-keys").waitFor();
     const helpKeys = new Set(await page.locator("#cm-dialog[open] .cm-help-keys kbd").allTextContents());
@@ -974,7 +974,6 @@ try {
     const helpText = (await page.locator("#cm-dialog[open] .cm-help-keys").innerText()).replace(/\s+/g, " ");
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#cm-dialog[open]"));
-    if (await page.locator("#cm-board-nav").count()) await page.keyboard.press("Escape");
     const bound = new Set([...keys].map((k) => KBD[k] || k));
     const undocumented = [...bound].filter((k) => !helpKeys.has(k)), unbound = [...helpKeys].filter((k) => !bound.has(k) && !["Tab", "Alt"].includes(k));
     ok(handlers >= 2 && bound.size >= 15, `the board's key handlers are read (${handlers} handlers, ${bound.size} keys: ${[...bound].join(" ")})`);

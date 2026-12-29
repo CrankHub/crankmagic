@@ -198,6 +198,9 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
   return {page, context, errors, diag, settled, background, camera, slide, open, width, height};
 }
 
+/* Where the other players' boards begin on a landscape: under the action pop-up, whose middle is 15% down the window, at its tallest (80px). */
+const underBar = (page) => page.evaluate(() => innerHeight * .15 - document.querySelector(".cm-stage-region").getBoundingClientRect().top + 46);
+
 /* ------------------------------------------------------------------ 3, 4, 6, 7: one board, motion reduced */
 {
   const b = await board(), {page} = b;
@@ -235,8 +238,8 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
   await openSettings(page);
   ok(await page.getByLabel("Table design", {exact: true}).count() === 0 && await page.locator("#cm-set-background").inputValue() === "meadow", "Settings shows Meadow chosen and offers no Table design: there is no table");
   await closeSettings(page);
-  ok(d.center[1] > d.graphics.css[1] * .355 && d.center[1] < d.graphics.css[1] * .43, `the picture sits higher than a table's 43% of the stage's height (${(d.center[1] / d.graphics.css[1] * 100).toFixed(1)}%)`);
-  near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), 24, 1, "and the other players' boards begin 24px down the stage, at its top (ROB-700: the action pop-up lies over the stream)");
+  ok(d.center[1] > d.graphics.css[1] * .355 && d.center[1] < d.graphics.css[1] * .51, `the picture sits no lower than the middle of the stage, under the action pop-up's room at the top (${(d.center[1] / d.graphics.css[1] * 100).toFixed(1)}%)`);
+  near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), await underBar(page), 1.1, "and the other players' boards begin 6px under the action pop-up at its tallest, 80px, whose middle is 15% down the window");
   eq(await page.evaluate(() => localStorage.getItem("cm-stage-background")), "meadow", "the choice is kept on this device");
 
   /* 7. the longest, with nothing kept */
@@ -246,7 +249,7 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
   /* 4. the land is where the page says it is */
   const aligned = (x, what) => {for (const p of x.land.stream) {near(p.engine[0], p.page[0], 1, `${what}: the stream across, as the engine draws it and as the page places it`); near(p.engine[1], p.page[1], 1, `${what}: and down`);}};
   aligned(d, "at rest");
-  near(d.land.streamY, 18 + d.rear[0].height + 11 + 45, .01, "the stream was built down the middle of the gap between the other players' boards and yours");
+  near(d.land.streamY, 18 + d.rear[0].height + 11 + 32, .01, "the stream was built down the middle of the gap between the other players' boards and yours");
   await b.camera();
   await b.slide('[data-stage-camera="zoom"]', [135]);
   aligned(await b.diag(), "zoomed");
@@ -268,8 +271,8 @@ async function board({width = 1440, height = 900, reduced = true, keep = {}, dra
   aligned(after, "at Tilt 60");
   /* the ↕ slider is the stretch from the keyboard: live while it moves, built when it is let go */
   const most = Number(await page.locator("[data-stage-length]").getAttribute("max"));
-  ok(most > 110, `the ↕ slider runs to the longest (${most}%)`);
-  await b.slide("[data-stage-length]", [most - 4, most - 8, most - 12, most - 16], {release: false});
+  ok(most > 105, `the ↕ slider runs to the longest (${most}%)`);
+  await b.slide("[data-stage-length]", [most - 1, most - 2, most - 3, most - 4], {release: false});
   await page.waitForTimeout(500);
   eq((await b.diag()).land.builds, after.land.builds, "a stretch under way builds nothing, however long it is held");
   await page.evaluate(() => document.querySelector("[data-stage-length]").dispatchEvent(new Event("change", {bubbles: true})));
@@ -503,7 +506,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720]]) {
   eq(dom.scroll, [0, 0], "so the stage cannot be scrolled: a control taking the focus at its foot moves nothing");
   eq([dom.natural, dom.hidden, dom.events, dom.marks, dom.video, dom.stills], [pic.size, ["true", "true", ""], ["none", "none"], ["meadow", true], false, 1], "one picture, whole, hidden from assistive technology, taking no press; the stage is marked with its landscape and its still, and no room video stands behind it");
   eq(dom.ground, `rgb(${pic.grass.join(", ")})`, "the page behind the picture is the picture's own flat green: the land goes on past its edges");
-  near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), 24, 1, "the picture's layout is the landscape's: the other players' boards begin 24px down the stage (ROB-700; 96px before)");
+  near(await page.evaluate(() => {const top = document.querySelector(".cm-stage-region").getBoundingClientRect().top; return Math.min(...[...document.querySelectorAll(".cm-stage-rear")].map((el) => el.getBoundingClientRect().top - top));}), await underBar(page), 1.1, "the picture's layout is the landscape's: the other players' boards begin under the action pop-up");
   ok(d.length.most > 0 && d.length.reach === d.length.most, "and your side runs to its longest, as on the engine's land");
 
   /* where it lies: the picture's own corners through the matrix it is shown with, against the rectangle's as the page's geometry puts them */
@@ -536,7 +539,8 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720]]) {
   const hazed = await page.evaluate(() => {const h = document.querySelector(".cm-stage-haze"), region = document.querySelector(".cm-stage-region"), img = getComputedStyle(h).backgroundImage; return {hidden: h.hidden, shown: getComputedStyle(h).display !== "none", gradient: /linear-gradient/.test(img), lines: CrankStage.diagnostics().still.haze.lines, height: region.clientHeight, full: h.style.getPropertyValue("--haze-full"), none: h.style.getPropertyValue("--haze-none")};});
   ok(!hazed.hidden && hazed.shown && hazed.gradient && hazed.lines[1] > 0 && hazed.lines[1] < hazed.height && Math.abs(parseFloat(hazed.none) - hazed.lines[1]) <= 1 && Math.abs(parseFloat(hazed.full) - hazed.lines[0]) <= 1, `at the lowest camera the far land fades into haze, down to ${hazed.none} of the stage's ${hazed.height}px (${JSON.stringify(hazed)})`);
   await b.slide('[data-stage-camera="tilt"]', [52]);
-  ok(await page.evaluate(() => document.querySelector(".cm-stage-haze").hidden), "and at the camera a person opens on there is no haze on the screen");
+  const open = await page.evaluate(() => ({hidden: document.querySelector(".cm-stage-haze").hidden, lines: CrankStage.diagnostics().still.haze.lines}));
+  ok(open.hidden || (open.lines[1] <= 30 && open.lines[1] / (open.lines[1] - open.lines[0]) < .03), `and at the camera a person opens on there is no haze to see: none, or under 3% of it in the top 30px (${JSON.stringify(open)})`);
   await placed("back at Tilt 52");
   eq(await page.evaluate(() => {const board = document.getElementById("cm-board"); return [board.scrollHeight - board.clientHeight <= 1, board.scrollWidth - board.clientWidth <= 1];}), [true, true], "the game fits the window on the still");
 

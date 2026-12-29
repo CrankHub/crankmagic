@@ -11,15 +11,16 @@
 
      1. A board has no shade and no line: your board and each of the others' have no background and no outline, and
         the line between a board's rows is not drawn until the pointer is on it.
-     2. The other players' boards are 1.4 times the 19% of the resting length they were, and their far edge is 24 px
-        from the top of the stage. Every row of theirs, and their piles' counts, end over their name plate; where a
+     2. The other players' boards are 1.4 times the 19% of the resting length they were, and their far edge is
+        just under the action pop-up. Every row of theirs, and their piles' counts, end over their name plate; where a
         window is too low for that at the smallest card (1280x720), the boards are taller by just what it takes.
-     3. The action pop-up lies over the stream: the stream runs through it, and it is over no card and no name plate.
+     3. The action pop-up is centered under the ribbon, its middle 15% down the window (Rob, 2026-12-28: "I'd like it 15%
+        down from the top"; it lay over the stream before), and it is over no card and no name plate.
      4. The turn box is over no board: the first of the other players' boards begins to its right. With the Actions
         drawer open (it carries its tab and the turn box in over the stage) the row begins to the right of all three,
         and with the Stack drawer open it ends to the left of that drawer and its tab: every card of the others is
         still reachable, your own board has not moved, and shut again the row is where it was.
-     5. Camera has a "Playable area" slider, 70 to 130, at 100. At 130 the land beside your board's near corners, beside
+     5. Camera has a "Playable area" slider, 70 to 200, at 100. At 130 the land beside your board's near corners, beside
         the others' far corner and under your board is a third of what it is at 100 (the foot never under its floor),
         at 115 two thirds; at 70 your board and the others' row are 70% as wide, about the middle; every board is on
         the screen at each. The setting is kept on the device, a reload honors it, Camera's Reset forgets it.
@@ -102,13 +103,13 @@ const lastEdge = (page, y) => page.evaluate((y) => {const r = CrankStage.diagnos
 const firstEdge = (page, y) => page.evaluate((y) => {const q = CrankStage.diagnostics().place.rear[0].quad; return q[0] + (q[6] - q[0]) * (y - q[1]) / (q[7] - q[1]);}, y);
 const kept = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
 const slider = (page) => page.locator('#cm-board [data-stage-area]');
-const camera = async (page) => {if (!await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) await page.getByRole("button", {name: "Camera", exact: false}).click();};
+const camera = async (page) => {if (!await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) await page.getByRole("button", {name: "Camera ▾"}).click();};
 const setArea = async (page, settle, v) => {
   await camera(page);
   await slider(page).evaluate((el, v) => {el.value = String(v); el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true}));}, v);
   await settle();
 };
-const shut = async (page) => {if (await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) {await page.getByRole("button", {name: "Camera", exact: false}).click(); await page.waitForTimeout(80);}};
+const shut = async (page) => {if (await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible().catch(() => false)) {await page.getByRole("button", {name: "Camera ▾"}).click(); await page.waitForTimeout(80);}};
 /* Every card of the other players' boards: on the screen, and the browser's own hit at its middle is that card. Camera's
    menu is shut first: open, it lies over the far right of their row, as any open menu lies over what is under it. */
 const rearCards = async (page) => {await shut(page); return page.evaluate(() => {
@@ -174,13 +175,14 @@ try {
       ok(p.rearHeight.every((h) => h / span > .19 * 1.4), `${at}: in a window this low another player's board is taller than 1.4 times what it was (${p.rearHeight.map((h) => (h / span).toFixed(3))})`);
       ok(rows.every((r) => r.need >= r.room - 1.5), `${at}: and no taller than its rows need at the smallest card (${JSON.stringify(rows.map((r) => [r.need, r.room]))})`);
     }
-    near(p.top, 24, .6, `${at}: their far edge is 24 px from the top of the stage`);
+    near(p.top, (p.popup.t + p.popup.b) / 2 + 46, 1.1, `${at}: their far edge is under the action pop-up, 6 px below the tallest one (80 px, with its second line)`);
     ok(p.rears.length === 3 && p.rears.every((r) => r.l >= -.5 && r.t >= -.5 && r.r <= p.W + .5 && r.b <= p.H + .5), `${at}: all three are wholly on the stage (${JSON.stringify(p.rears.map((r) => [Math.round(r.l), Math.round(r.t), Math.round(r.r), Math.round(r.b)]))})`);
 
     /* ---- 3. the action pop-up over the stream ---- */
     ok(p.popup && p.popup.h > 0, `${at}: the action pop-up is shown`);
-    ok(p.popup.t < p.streamScreen && p.streamScreen < p.popup.b, `${at}: the stream runs through it (${p.popup.t.toFixed(1)} to ${p.popup.b.toFixed(1)}, the stream at ${p.streamScreen.toFixed(1)})`);
-    near((p.popup.t + p.popup.b) / 2, p.streamScreen, .6, `${at}: through its middle`);
+    ok(p.popup.t >= 10 && p.popup.b < p.top, `${at}: it is under the ribbon and over the others' boards (${p.popup.t.toFixed(1)} to ${p.popup.b.toFixed(1)}, their far edge at ${p.top.toFixed(1)})`);
+    near((p.popup.t + p.popup.b) / 2 + (p.vh - p.H), p.vh * .15, 1, `${at}: its middle is 15% down the window`);
+    near((p.popup.l + p.popup.r) / 2, p.W / 2, 1, `${at}: and in the middle from left to right`);
     const under = await page.evaluate(() => {
       const pop = document.querySelector("#cm-board .cm-stage-region > .cm-stage-actions").getBoundingClientRect(), hit = [];
       for (const el of document.querySelectorAll("#cm-board .cm-stage-rear .cm-bcard[data-card], #cm-board .cm-stage-front .cm-bcard[data-card], #cm-board .cm-stage-rear .cm-seat-header, #cm-board .cm-stage-seat-label")) {
@@ -189,8 +191,8 @@ try {
       return hit;
     });
     eq(under, [], `${at}: it is over no card and no name plate`);
-    /* A pop-up with a second line is 80 px tall ("Yield this turn" over its note). It keeps the stream through its middle, so it is over none of
-       your cards, whose names are at their tops, and at most the last few pixels of a name plate. */
+    /* A pop-up with a second line is 80 px tall ("Yield this turn" over its note). It keeps its middle, and the others' boards begin
+       under it, so it is over no card and no name plate. */
     const tall = await page.evaluate(() => {
       const el = document.querySelector("#cm-board .cm-stage-region > .cm-stage-actions"), R = document.querySelector("#cm-board .cm-stage-region").getBoundingClientRect();
       el.style.minHeight = "80px"; const pop = el.getBoundingClientRect(), cards = [], plates = [];
@@ -201,15 +203,15 @@ try {
       return {h: pop.height, mid: (pop.top + pop.bottom) / 2 - R.top, cards, plates: Math.max(0, ...plates)};
     });
     near(tall.h, 80, .6, `${at}: (a pop-up with a second line, 80 px tall)`);
-    near(tall.mid, p.streamScreen, .6, `${at}: with a second line the stream still runs through its middle`);
+    near(tall.mid, (p.popup.t + p.popup.b) / 2, .6, `${at}: with a second line its middle is where it was`);
     eq(tall.cards, [], `${at}: and it is over no card, yours or theirs`);
-    ok(tall.plates <= 8, `${at}: and over no more than the last 8 px of a name plate (${tall.plates.toFixed(1)})`);
+    ok(tall.plates === 0, `${at}: and over no name plate (${tall.plates.toFixed(1)})`);
 
     /* ---- 4. the turn box over no board ---- */
     ok(p.caption && p.caption.h > 0, `${at}: the turn box is shown`);
     const edge = await firstEdge(page, Math.min(p.caption.b, p.rears[0].b));
     ok(edge >= p.caption.r, `${at}: the first board's left edge is to the right of the turn box at the box's foot (${edge.toFixed(1)} against ${p.caption.r.toFixed(1)})`);
-    ok(p.rearX > 22.5, `${at}: (the row begins farther in than the plane's own margin: ${p.rearX.toFixed(1)})`);
+    ok(p.rearX > 22.5 || p.caption.b <= p.top, `${at}: (the row begins farther in than the plane's own margin, or under the turn box: ${p.rearX.toFixed(1)}; the box ends at ${p.caption.b.toFixed(1)}, they begin at ${p.top.toFixed(1)})`);
     const cards100 = await rearCards(page);
     ok(cards100.boards === 3 && cards100.cards > 0 && !cards100.off.length && !cards100.covered.length, `${at}: every card of the others' boards is on the screen and reachable (${JSON.stringify(cards100)})`);
 
@@ -247,7 +249,7 @@ try {
 
     /* ---- 5. the slider ---- */
     await camera(page);
-    eq(await slider(page).evaluate((el) => [el.min, el.max, el.value, el.getAttribute("aria-label"), el.closest("label").textContent.replace(/\s+/g, " ").trim()]), ["70", "130", "100", "Playable area", "Playable area 100%"], `${at}: Camera has the Playable area slider, 70 to 130, at 100%`);
+    eq(await slider(page).evaluate((el) => [el.min, el.max, el.value, el.getAttribute("aria-label"), `${el.closest("label").querySelector("span:not([aria-hidden])").textContent} ${el.closest("label").querySelector("output").textContent}`]), ["70", "200", "100", "Playable area", "Playable area 100%"], `${at}: Camera has the Playable area slider, 70 to 200, at 100%`);
     eq([p.area, await kept(page)], [100, null], `${at}: the play area is today's and nothing is kept for it`);
     const floor = 26;
     for (const [v, mu] of [[130, 1 / 3], [115, 2 / 3]]) {
@@ -264,10 +266,10 @@ try {
         near(await lastEdge(page, tab.b + 6), tab.l - 10, 1, `${at}: at ${v} the row ends 10 px short of the Stack tab, at the tab's foot`);
       }
       near(q.foot, Math.max(Math.min(p.foot, floor), p.foot * mu), 1, `${at}: at ${v} the land under your board too, never under its floor of ${floor} px`);
-      near(q.top, Math.max(Math.min(p.top, 24), p.top * mu), 1, `${at}: at ${v} their far edge keeps its 24 px`);
+      near(q.top, p.top, 1, `${at}: at ${v} their far edge keeps its place under the pop-up`);
       ok(q.nearWidth > p.nearWidth && q.rears.every((r) => r.l >= -.5 && r.t >= -.5 && r.r <= q.W + .5 && r.b <= q.H + .5) && q.front.l >= -.5 && q.front.r <= q.W + .5 && q.front.b <= q.H + .5,
         `${at}: at ${v} your board is wider on the screen (${q.nearWidth.toFixed(0)} from ${p.nearWidth.toFixed(0)}) and every board is on the stage`);
-      ok(q.popup.t < q.streamScreen && q.streamScreen < q.popup.b, `${at}: at ${v} the pop-up is over the stream still`);
+      near(q.popup.t, p.popup.t, .6, `${at}: at ${v} the pop-up is where it was`);
       const c = await rearCards(page);
       ok(c.boards === 3 && !c.off.length && !c.covered.length, `${at}: at ${v} every card of the others' boards is on the screen and reachable (${JSON.stringify(c)})`);
     }
@@ -324,7 +326,7 @@ try {
     {
       const q = await places(page);
       eq([q.vw, q.vh], [width, height], `${at}, Max: the browser is full screen, the size the window was`);
-      eq([q.area, await kept(page)], [130, "85"], `${at}, Max: the play area is the largest, and the slider's own 85 is still what is kept`);
+      eq([q.area, await kept(page)], [200, "85"], `${at}, Max: the play area is the largest, and the slider's own 85 is still what is kept`);
       await camera(page);
       ok(await page.locator("#cm-board .cm-stage-camera [data-stage-camera=zoom]").isVisible(), `${at}, Max: Camera opens`);
       eq(await slider(page).count(), 0, `${at}, Max: and it does not offer the slider`);
@@ -333,10 +335,11 @@ try {
       ok(q.rears.every((r) => r.w > 40 && r.h > 20 && r.l >= -.5 && r.t >= -.5 && r.r <= q.vw + .5 && r.b <= q.vh + .5), `${at}, Max: each wholly on the screen (${JSON.stringify(q.rears.map((r) => [Math.round(r.l), Math.round(r.t), Math.round(r.r), Math.round(r.b)]))})`);
       const c = await rearCards(page);
       ok(c.boards === 3 && c.cards === cards100.cards && !c.off.length && !c.covered.length, `${at}, Max: every card of theirs is on the screen and reachable (${JSON.stringify(c)})`);
-      ok(q.nearWidth > own.nearWidth && q.rears[0].h > own.rears[0].h, `${at}, Max: your board and theirs are larger than at the slider's own 85 (${q.nearWidth.toFixed(0)} from ${own.nearWidth.toFixed(0)}; ${q.rears[0].h.toFixed(0)} from ${own.rears[0].h.toFixed(0)})`);
+      ok(q.nearWidth > own.nearWidth && q.front.h > own.front.h && q.rears[0].w > own.rears[0].w && q.rears[0].h >= 100, `${at}, Max: your board is wider and deeper than at the slider's own 85 (${q.nearWidth.toFixed(0)} from ${own.nearWidth.toFixed(0)}; ${q.front.h.toFixed(0)} from ${own.front.h.toFixed(0)}), and theirs are wider and at least 100 px tall (${q.rears[0].w.toFixed(0)} from ${own.rears[0].w.toFixed(0)}; ${q.rears[0].h.toFixed(0)})`);
       const edge = await firstEdge(page, Math.min(q.caption.b, q.rears[0].b));
-      ok(edge >= q.caption.r, `${at}, Max: the turn box is over no board (${edge.toFixed(1)} against ${q.caption.r.toFixed(1)})`);
-      ok(q.popup.t < q.streamScreen && q.streamScreen < q.popup.b, `${at}, Max: the pop-up is over the stream`);
+      ok(edge >= q.caption.r || q.caption.b <= q.top, `${at}, Max: the turn box is over no board (${edge.toFixed(1)} against ${q.caption.r.toFixed(1)})`);
+      ok(q.popup.b < q.top, `${at}, Max: the pop-up is over no board (it ends at ${q.popup.b.toFixed(1)}, theirs begin at ${q.top.toFixed(1)})`);
+      near((q.popup.t + q.popup.b) / 2 + (q.vh - q.H), q.vh * .15, 1, `${at}, Max: and 15% down the window`);
     }
     await page.locator("#cm-board [data-action=board-table-menu]").click();
     await page.locator('#cm-table-menu [data-action="board-max"]').click();
@@ -356,8 +359,8 @@ try {
   /* ---- 7. Focus has no play area: its boards are flat, with no land around them to give way ---- */
   {
     const {page, context, errors} = await board({width: 1600, height: 900, view: "focus", keep: {[KEY]: "130"}});
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
-    ok(await page.getByRole("slider", {name: "Table zoom", exact: true}).isVisible(), "Focus: Camera opens, with its Zoom");
+    await page.getByRole("button", {name: "Camera ▾"}).click();
+    ok(await page.getByRole("slider", {name: "Battlefield zoom", exact: true}).isVisible(), "Focus: Camera opens, with its Zoom");
     eq(await slider(page).count(), 0, "Focus: Camera offers no Playable area slider, whatever is kept");
     ok(!errors.length, `Focus: no page error (${errors.join(" | ")})`);
     await context.close();
@@ -365,8 +368,7 @@ try {
 
   /* ---- 8. the page is rendered again under the open board: the landscape stays, and so does the fit to the window ----
      Choosing a theme renders the page. The table page is left and shown again at once, its board still standing; leaving takes the stage and the watch of
-     the board's size away, and with nothing new to draw they were not put back: no landscape (the mats drawn over nothing), the action pop-up at the top of
-     the stage over the other players' boards, no fit when the window changed, until the game next said something. */
+     the board's size away, and with nothing new to draw they were not put back: no landscape (the mats drawn over nothing), the action pop-up out of its place, no fit when the window changed, until the game next said something. */
   {
     const {page, context, errors, settle} = await board({width: 1440, height: 900});
     const state = () => page.evaluate(() => {
@@ -392,8 +394,8 @@ try {
     near(said.popupTop, before.popup.t, .6, "and the action pop-up has not moved");
     ok(now.land === was.land, `and it stays (${now.land})`);
     eq(now.mat, was.mat, "its mats are still not drawn");
-    near((after.popup.t + after.popup.b) / 2, after.streamScreen, .6, "the action pop-up is still over the stream");
-    ok(after.popup.t > Math.max(...after.rears.map((r) => r.b)) - 12, `and not over the other players' boards (${after.popup.t} under ${Math.max(...after.rears.map((r) => r.b))})`);
+    near(after.popup.t, before.popup.t, .6, "the action pop-up is where it was");
+    ok(after.popup.b < after.top, `and not over the other players' boards (${after.popup.b} above ${after.top})`);
     near(after.top, before.top, .6, "the other players' boards are where they were");
     near(after.nearLeft, before.nearLeft, .6, "and so is yours");
     /* The board made lower with the window as it is (so nothing but the watch of the board's own size can know): it is laid out again in the room it has. */

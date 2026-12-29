@@ -160,7 +160,7 @@ try {
     for(const end=Date.now()+5000;frames.filter(f=>f.type==='check').length<=n&&Date.now()<end;)await pause(page);
     assert.ok(frames.filter(f=>f.type==='check').length>n,'reconnect requests fresh check');
     assert.equal(await page.locator(send).isDisabled(),true,'old socket permission never survives reconnect');
-    emit({type:'refused',of:'check',error:'The table could not check the draft.'});await pause(page);
+    emit({type:'refused',of:'check',error:'The game could not check the draft.'});await pause(page);
     await show(page,72001);assert.match(await page.locator('.cm-block-status').innerText(),/could not check/,'transport refusal shown privately');
     release();await press(page,'[data-action="board-block-retry"]');await pause(page);
   }

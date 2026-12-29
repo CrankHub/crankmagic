@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Rob Minor. All rights reserved. See LICENSE.
 /* THE LOOK OF A BOARD AFTER PIECE B (ROB-674; the plan is docs/play-overhaul/ROB-671-BOARD-UPDATE.md, section 4).
    Rob, 2026-12-21, three of his nine asks: a card on the battlefield "cut just below its type line"; "I want the default
-   angle in the 3D view to be the angle observed in the screenshot provided"; "remove all of the labeling that you put on
+   angle in the Realm view to be the angle observed in the screenshot provided"; "remove all of the labeling that you put on
    the map, such as no permanence yet, your hand, and similar. But just those that are static there". (A fourth, "The
    history font is too big", was answered on main while this was built: the mat's History is now the 3D drawer's box
    with its own text-size slider, Rob, 2026-12-23, and tests/board-history-box.mjs holds it.)
@@ -229,8 +229,8 @@ for (const v of VIEWS) {
 {
   const tilt = async (keep) => {
     const b = await board({view: "full", width: 1440, height: 900, keep});
-    await b.page.getByRole("button", {name: "Camera", exact: false}).click();
-    return {...b, slider: b.page.getByRole("slider", {name: "Table tilt", exact: true})};
+    await b.page.getByRole("button", {name: "Camera ▾"}).click();
+    return {...b, slider: b.page.getByRole("slider", {name: "Battlefield tilt", exact: true})};
   };
   let b = await tilt({});
   eq(await b.slider.inputValue(), "52", "with no angle kept, 3D opens at Tilt 52");
@@ -243,12 +243,12 @@ for (const v of VIEWS) {
   b = await tilt({"cm-board-tilt-v5": "30", "cm-board-tilt-v4": "70"});
   eq(await b.slider.inputValue(), "30", "an angle kept under the new key is the one 3D opens at");
   await b.page.locator('[data-action="board-camera-reset"]').click();
-  eq(await b.page.getByRole("slider", {name: "Table tilt", exact: true}).inputValue(), "52", "Reset returns the angle to 52");
+  eq(await b.page.getByRole("slider", {name: "Battlefield tilt", exact: true}).inputValue(), "52", "Reset returns the angle to 52");
   eq(await b.page.evaluate(() => [localStorage.getItem("cm-board-tilt-v5"), localStorage.getItem("cm-board-tilt-v4")]), [null, null], "Reset keeps no angle, under either key");
   await b.page.reload();
   await b.page.locator("#cm-board .cm-mat [data-card-section] .cm-bcard").first().waitFor({timeout: 60000});
-  await b.page.getByRole("button", {name: "Camera", exact: false}).click();
-  eq(await b.page.getByRole("slider", {name: "Table tilt", exact: true}).inputValue(), "52", "and 3D opens at 52 the next time");
+  await b.page.getByRole("button", {name: "Camera ▾"}).click();
+  eq(await b.page.getByRole("slider", {name: "Battlefield tilt", exact: true}).inputValue(), "52", "and 3D opens at 52 the next time");
   eq(b.errors, [], "no script error on the way");
   await b.context.close();
 }

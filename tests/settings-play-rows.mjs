@@ -69,7 +69,7 @@ try {
   ok(count(inApp) >= 28, `with every row in them (${count(inApp)})`);
   const at = (all, id) => all.gameplay.flatMap((g) => g.rows).find((r) => r.control[0]?.[0] === id);
   eq([at(inApp, "cm-set-callouts").buttons, at(atTable, "cm-set-callouts").buttons], [[], ["Try"]], "Callouts has Try at a table, where there is a table to play it over, and not in the app");
-  eq([at(inApp, "cm-set-mat").help, at(atTable, "cm-set-mat").help], ["Everyone at the table sees it. Goes on your seat at your next table.", "Everyone at the table sees it. Saved for this table and your next ones."], "Play mat says when your choice is seen");
+  eq([at(inApp, "cm-set-mat").help, at(atTable, "cm-set-mat").help], ["Everyone in the game sees it. Goes on your seat in your next game.", "Everyone in the game sees it. Saved for this game and your next ones."], "Play mat says when your choice is seen");
   const plain = (all) => {const copy = structuredClone(all); at(copy, "cm-set-callouts").buttons = []; at(copy, "cm-set-mat").help = ""; return copy;};
   eq(plain(atTable), plain(inApp), "and every other word, control, choice and value is the same in the app and at the table");
   const other = structuredClone(inApp); other.video[0].rows.pop();

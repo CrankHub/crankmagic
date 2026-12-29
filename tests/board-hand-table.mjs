@@ -122,9 +122,9 @@ try {
     /* the size it always had at 100%: the formula this change replaced, over the tray as CSS sizes it */
     const before = await page.evaluate(() => {const t = document.querySelector(".cm-stage-hand"); return Math.round(Math.max(70, Math.min(190, (Math.max(220, Math.min(330, innerHeight * .34)) - 24) * 5 / 7, (t.clientWidth - 110) / 6.1)));});
     eq(at0.width, before, `at 100% the fan's cards are the size they always were (${before}px)`);
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     eq((await slider(page, HAND))?.value, 100, "Camera has ✋ Hand cards at 100%");
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     let spot = await onHand(page, FAN);
     ok(spot, "a point on a card of the fan");
     await wheel(page, FAN, -100);
@@ -138,10 +138,10 @@ try {
     await wheel(page, FAN, -100, 3);
     const up4 = await handNow(page, FAN);
     ok(up4.width > up1.width * 1.2, `more notches, larger again: continuous, not steps (${up1.width} → ${up4.width}px)`);
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     let s = await slider(page, HAND);
     ok(s.value > 130 && s.out === `${s.value}%` && s.said === `${s.value}%`, `✋ in Camera follows (${JSON.stringify(s)})`);
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     if (SHOTS) await page.screenshot({path: path.join(SHOTS, "hand-wheel-3d-larger.png")});
     /* clamped at the slider's ends, the largest inside the window, the smallest legible */
     spot = await onHand(page, FAN);
@@ -165,12 +165,12 @@ try {
     const kept = Number(await stored(page, "cm-board-scale:hand")), keptW = (await handNow(page, FAN)).width;
     await reload();
     eq((await handNow(page, FAN)).width, keptW, `the hand comes back at its size after a reload (${kept}%, ${keptW}px)`);
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     eq((await slider(page, HAND)).value, kept, "and so does ✋");
     /* ✋ moved by hand sizes the fan too: one value */
     await page.locator(HAND).fill("100");
     eq((await handNow(page, FAN)).width, before, "✋ at 100% puts the fan back as it was");
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     /* the wheel elsewhere on the table still zooms */
     const region = await page.locator(".cm-stage-region").boundingBox();
     const bare = await page.evaluate(() => {const r = document.querySelector(".cm-stage-region").getBoundingClientRect(); for (let y = r.top + 20; y < r.bottom - 20; y += 9) for (let x = r.left + r.width * .3; x < r.right - 20; x += 9) if (document.elementFromPoint(x, y)?.matches(".cm-stage-canvas, .cm-stage-region")) return {x, y}; return null;});
@@ -260,7 +260,7 @@ try {
   for (const mode of ["focus"]) {
     const {page, context, errors, reload} = await board(mode, {hand: 4, ready: "#cm-board .cm-stage-fan .cm-bcard"});
     const CARDS = ".cm-stage-fan .cm-stage-fan-slot .cm-bcard", HAND = '.cm-stage-camera [data-board-scale="hand"]';
-    const camera = () => page.getByRole("button", {name: "Camera", exact: false}).click();
+    const camera = () => page.getByRole("button", {name: "Camera ▾"}).click();
     const bar = async () => {await camera(); const s = await slider(page, HAND); await camera(); return s;};
     const MAT = ".cm-stage-slot .cm-bcard", matCard = () => page.evaluate((sel) => document.querySelector(sel)?.offsetWidth, MAT);
     const at0 = await handNow(page, CARDS), mat0 = await matCard();
@@ -356,7 +356,7 @@ try {
     await context.close();
   }
 
-  /* ================= 3. your side of the table, lengthened ================= */
+  /* ================= 3. your side of the battlefield, lengthened ================= */
   {
     /* A landscape opens with your side at its longest (reachDefault); a length of 0 kept is where this starts. */
     const {page, context, errors, acts, reload} = await board("full", {hand: 4, init: {"cm-stage-reach-v1": "0", "cm-stage-land-draw": "engine"}});
@@ -400,7 +400,7 @@ try {
     eq(await page.evaluate(() => document.getElementById("cm-board").dataset.stretch), "on", "while it is dragged the board says so (↕ everywhere on it)");
     ok(mid.length.reach > 30 && mid.land.builds === rest.land.builds, `mid-drag your side is longer, the land not built again while it moves (${JSON.stringify(mid.length)})`);
     ok(misalign(mid) < .05 && mismatrix(mid) < .001, `and the DOM and Babylon tables agree mid-drag (${misalign(mid).toFixed(4)}px)`);
-    await page.mouse.move(spots.mat.x, spots.mat.y + 120, {steps: 6});
+    await page.mouse.move(spots.mat.x, spots.mat.y + 90, {steps: 6});
     await page.mouse.up();
     await page.keyboard.up("Control");
     await page.waitForTimeout(200);
@@ -410,7 +410,7 @@ try {
     ok(frames.length >= 5 && Math.max(...frames.map((f) => f.mis)) < .05 && Math.max(...frames.map((f) => f.mm)) < .001, `through every frame of the drag the DOM cards stay on the Babylon table (${frames.length} frames, ${Math.max(...frames.map((f) => f.mis)).toFixed(4)}px)`);
     ok(longer.length.reach > mid.length.reach && longer.length.built === longer.length.plane && longer.land.builds === rest.land.builds + 1, `let go, it is longer still and the land built once at its length (${JSON.stringify(longer.length)})`);
     /* the pointer crossed about as much table as the table grew: the plane under the pointer, before and after */
-    const crossed = await page.evaluate(([a, b]) => CrankStage.pick(b.x, b.y).y - CrankStage.pick(a.x, a.y).y, [spots.mat, {x: spots.mat.x, y: spots.mat.y + 120}]);
+    const crossed = await page.evaluate(([a, b]) => CrankStage.pick(b.x, b.y).y - CrankStage.pick(a.x, a.y).y, [spots.mat, {x: spots.mat.x, y: spots.mat.y + 90}]);
     near(longer.length.reach, crossed, 1, "it grew by as much table as the pointer crossed");
     near(longer.front.height - rest.front.height, longer.length.reach, .01, "your mat is longer by the same length");
     eq(longer.rear, rest.rear, "the seats across the table keep their size");
@@ -422,10 +422,10 @@ try {
     ok(Number(await stored(page, "cm-stage-reach-v1")) > 0, "the length is kept on this device");
     let length = await slider(page, ".cm-stage-camera [data-stage-length]");
     eq(length, null, "(Camera is shut)");
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     length = await slider(page, ".cm-stage-camera [data-stage-length]");
     eq([length.min, length.value, length.out], [100, 100 + Math.round(longer.length.reach / longer.length.base * 100), `${length.value}%`], `↕ in Camera follows (${JSON.stringify(length)})`);
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     /* down past the screen's foot: it stops with its near edge 8px above it, under the hand's cards */
     await page.mouse.move(spots.mat.x, spots.mat.y);
     await page.keyboard.down("Control");
@@ -471,9 +471,9 @@ try {
     eq(await stored(page, "cm-board-tilt-v5"), "44", "a plain drag on the bare table still tilts it (52 to 44 from the floor)");
     const tilted = await diag(page);
     ok(misalign(tilted) < .03 && mismatrix(tilted) < .001, `tilted, the long table is still aligned (${misalign(tilted)}px)`);
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
-    await page.getByRole("slider", {name: "Table tilt", exact: true}).fill("52");   /* back to the angle the table opened at, where its rest was measured (52 since ROB-674) */
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
+    await page.getByRole("button", {name: "Camera ▾"}).click();
+    await page.getByRole("slider", {name: "Battlefield tilt", exact: true}).fill("52");   /* back to the angle the table opened at, where its rest was measured (52 since ROB-674) */
+    await page.getByRole("button", {name: "Camera ▾"}).click();
     await page.mouse.move(region.x + region.width * .8, region.y + region.height * .55);
     await page.mouse.down({button: "right"});
     ok(await page.waitForFunction(() => CrankStage.diagnostics().look?.t === 1, null, {timeout: 4000, polling: "raf"}).then(() => true, () => false), "a held right button still looks");
@@ -514,8 +514,8 @@ try {
     await page.waitForTimeout(200);
     eq([(await diag(page)).length.reach, await stored(page, "cm-stage-reach-v1")], [0, "0"], "Ctrl + double-click puts the length back");
     /* ↕ in Camera: the same length, by slider or keys, back to 100% */
-    await page.getByRole("button", {name: "Camera", exact: false}).click();
-    const L = page.getByRole("slider", {name: "Length of your side", exact: true});
+    await page.getByRole("button", {name: "Camera ▾"}).click();
+    const L = page.getByRole("slider", {name: "My side", exact: true});
     await L.focus(); for (let i = 0; i < 10; i += 1) await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(150);
     await rested();

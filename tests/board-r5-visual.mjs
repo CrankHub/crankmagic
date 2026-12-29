@@ -1,7 +1,7 @@
 /* THE PLAY SCREEN, MADE CONSISTENT (Rob, 2026-10-27). One browser walk over the 3D table at 1863 x 902 with both drawers open, asserting what he asked for
    and what was found when the screen was measured, so the next restyle cannot undo it unseen:
      1. Both drawers start at the ribbon, not below the Next step row ("Left and right drawers don't go all the way to the top ribbon").
-     2. No poison counter on the ribbon, a table label or a seat card ("a poison counter up in the top left (remove)"); Table vitals keeps it.
+     2. No poison counter on the ribbon, a table label or a seat card ("a poison counter up in the top left (remove)"); Vitals keeps it.
      3. A seat's state is a colored dot with its word on hover, never a row of its own ("Colored dot with the word on hover").
      4. A seat card in Boards is two rows of one height, and its life reads as the words around it, not a large bold number.
      5. The table's corner handles draw nothing and still resize ("I don't want circles on the corners ... I just want the functionality there").
@@ -125,10 +125,10 @@ eq(rb.arrow,0,"the open-drawer arrow is not drawn while the drawer is open");
 await page.locator("[data-action=board-camera]").click();
 await page.waitForTimeout(250);
 const cm=await page.evaluate(()=>{const R=e=>{const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}};const menu=document.querySelector(".cm-stage-camera>div");
-  const seats=[...menu.querySelectorAll(":scope>span")].find(x=>/View seats/.test(x.textContent)),reset=menu.querySelector(".cm-stage-camera-reset"),hud=menu.querySelector(".cm-hud-slider");
-  const labels=[...menu.querySelectorAll(":scope>label:not(.cm-stage-style)")].map(l=>{const range=document.createRange(),node=[...l.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());range.selectNodeContents(node);return {word:node.textContent.trim(),textRight:range.getBoundingClientRect().right,inputLeft:l.querySelector("input").getBoundingClientRect().left};});
+  const seats=menu.querySelector(".cm-camera-seats"),reset=menu.querySelector(".cm-stage-camera-reset"),hud=menu.querySelector("[data-play-hud]");
+  const labels=[...menu.querySelectorAll("label")].map(l=>{const range=document.createRange(),node=l.querySelector("span:not([aria-hidden])");range.selectNodeContents(node);return {word:node.textContent.trim(),textRight:range.getBoundingClientRect().right,inputLeft:l.querySelector("input").getBoundingClientRect().left,bottom:l.getBoundingClientRect().bottom};});
   return {seats:R(seats),reset:R(reset),hud:R(hud),labels};});
-ok(Math.abs(cm.seats.t-cm.reset.t)<10&&cm.hud.t>=cm.seats.b-1&&cm.hud.t>=cm.reset.b-1,"View seats and Reset share the first row; HUD text is under them");
+ok(cm.seats.b<=cm.hud.t+1&&cm.labels.every(x=>x.bottom<=cm.reset.t+1),"View seats is above the sliders, and Reset camera under every one of them");
 ok(cm.labels.length>=6&&cm.labels.every(x=>x.textRight<=x.inputLeft-2),`no slider runs under its word (${cm.labels.map(x=>x.word+":"+Math.round(x.inputLeft-x.textRight)).join(", ")})`);
 await page.locator("[data-action=board-camera]").click();
 /* 13. */

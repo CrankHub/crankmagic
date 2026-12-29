@@ -166,8 +166,9 @@ export function createState(pod) {
     /* And an escape cast tapped for the same way (rules/actions.mjs, `escapeTaps`; ROB-731). Only a pod that asks carries the key. */
     ...(pod?.escapeTaps === true ? {escapeTaps: true} : {}),
     /* And tapped for with sources that ask a price or make more as they are tapped (rules/actions.mjs, `pricedTaps`), and an {X} spell's
-       reduction read with its X counted in (`xReduced`); ROB-730. Only a pod that asks carries either key. */
-    ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {}),
+       reduction read with its X counted in (`xReduced`); ROB-730; and the damage a source deals for being tapped (`hurtTaps`; City of
+       Brass). Only a pod that asks carries each key. */
+    ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.hurtTaps === true ? {hurtTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {}),
     /* And the players who may play their land in any step of their own turn, not only a main phase (rules/actions.mjs,
        `landAnyStep`; Rob, 2026-10-21: "When I am on any step of my turn, I should be able to play a land"): a house rule,
        for the people at a table, never its AI seats. Only a pod that names them carries the key, as above. */

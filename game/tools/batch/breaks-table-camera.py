@@ -8,8 +8,8 @@ BREAKS = [
      # (.cm-board[data-shell="shared"]>.cm-stage-camera) matches nothing on a desktop, so the break was missed. What the
      # life dial showed is in the turn box at the top left (.cm-stage-caption): the break drops the sliders as a band
      # under the header, across it.
-     '#matrix-v2 .cm-board[data-stage=on] .cm-stage-top .cm-stage-camera>div,#matrix-v2 .cm-board[data-stage=on] .cm-stage-top .cm-table-menu>div{top:calc(100% + 6px);bottom:auto}',
-     '#matrix-v2 .cm-board[data-stage=on] .cm-stage-top .cm-stage-camera>div{position:fixed;top:var(--hud-top);left:0;right:0;bottom:auto;width:auto;max-width:none}#matrix-v2 .cm-board[data-stage=on] .cm-stage-top .cm-table-menu>div{top:calc(100% + 6px);bottom:auto}'),
+     '#matrix-v2 .cm-board .cm-stage-camera .cm-drop{width:320px}',
+     '#matrix-v2 .cm-board .cm-stage-camera .cm-drop{position:fixed;top:var(--hud-top);left:0;right:0;width:auto;max-width:none}'),
     # ROB-695: Camera has no place of its own to scroll from any more. It stays at the top of the window because the
     # whole game is pinned to the window (AGENTS.md, "The game fits the window; it never scrolls"), so the break unpins
     # the game: the window then scrolls it, and Camera with it, off the top.

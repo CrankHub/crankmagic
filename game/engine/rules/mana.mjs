@@ -160,9 +160,15 @@ function waysToPay(symbol, available, life) {
   }
 }
 
+/** For the suites: how many steps the planners took to find what pays -- each payment looked for, each generic mana placed, each
+    source weighed (sourceTapPlans) -- since `reset`. Counted, so that what a crowded board costs is held by a number no machine
+    changes (ROB-742). */
+let steps = 0;
+export const payWork = {count() { return steps; }, reset() { steps = 0; }};
 /* Enumerate payments, stopping as soon as `limit` distinct ones are found. Distinct means the
    amounts differ: paying the same two green in a different order is one payment, not two. */
 function payments(pool, cost, {x = 0, life = 0} = {}, limit = 2) {
+  steps += 1;
   const found = new Map();
   const fixed = [];
   let generic = cost.generic + x;
@@ -206,6 +212,7 @@ function payments(pool, cost, {x = 0, life = 0} = {}, limit = 2) {
   };
 
   const spendGeneric = (left, spentMana, spentLife, need, out, cap, from = 0) => {
+    steps += 1;
     if (need === 0) {
       const mana = {...emptyColored()};
       for (const [key, amount] of Object.entries(spentMana)) mana[key] = amount;
@@ -214,6 +221,11 @@ function payments(pool, cost, {x = 0, life = 0} = {}, limit = 2) {
       return;
     }
     if (out.size >= cap) return;
+    /* Less mana from here on than it still takes: no way down this branch, so it is not walked (nothing found is lost). A pool a
+       few short of a large {X} was walked in every way it could be spent, each short: seconds for one payment (ROB-742). */
+    let rest = 0;
+    for (let i = from; i < KEY_ORDER.length; i += 1) rest += Math.max(0, left[KEY_ORDER[i]]);
+    if (rest < need) return;
     /* Choose which color pays the next generic. Only colors with mana left, and only in a
        non-decreasing key order (`from`), so the same multiset is not enumerated many times over: every ordering of
        twelve mana paying {12} was walked, seconds each time a pool held exactly the cost (the plan's X8). */
@@ -236,6 +248,26 @@ function payments(pool, cost, {x = 0, life = 0} = {}, limit = 2) {
  */
 export function canPay(pool, cost, options = {}) {
   return payments(pool, cost, options, 1).length > 0;
+}
+
+/* The same answer for the source planner, which asks it at every step of its search (sourceTapPlans) of a cost with only generic,
+   colored and hybrid symbols: no payment is built, only counted. `asks`: what each of the pool's keys owes the colored symbols, the
+   hybrid symbols as pairs of keys, and all of it together; `made`: how much of each key there is, in KEY_ORDER. */
+const asksOf = (cost) => ({colored: KEY_ORDER.map((k) => cost.symbols.filter((s) => s.kind === "colored" && s.color === k).length),
+  hybrid: cost.symbols.filter((s) => s.kind === "hybrid").map((s) => s.either.map((k) => KEY_ORDER.indexOf(k))),
+  size: cost.generic + cost.symbols.filter((s) => s.kind !== "generic").length});
+function coversAsks(made, {colored, hybrid, size}) {
+  let all = 0;
+  for (let k = 0; k < made.length; k += 1) { if (made[k] < colored[k]) return false; all += made[k]; }
+  if (all < size) return false;
+  if (!hybrid.length) return true;
+  const left = made.map((n, k) => n - colored[k]);
+  const pay = (i) => {
+    if (i === hybrid.length) return true;
+    for (const k of hybrid[i]) if (left[k] > 0) { left[k] -= 1; const paid = pay(i + 1); left[k] += 1; if (paid) return true; }
+    return false;
+  };
+  return pay(0);
 }
 
 /**
@@ -450,45 +482,57 @@ export function splitsFor({total, colors, times}, cost) {
  * for, and its player taps by hand -- an omitted shortcut, never a spell made illegal. */
 export const SEARCH_LIMIT = 4000;
 export function sourceTapPlans(units, pool, cost, limit = 2) {
-  if (cost.variable > 0 || cost.symbols.some((s) => !["generic", "colored", "hybrid"].includes(s.kind))) return [];
-  const size = cost.generic + cost.symbols.filter((s) => s.kind !== "generic").length;
-  const kind = (u) => Object.keys(u.outputs).sort().join("/");
-  const flexibility = (u) => Object.values(u.outputs).some((p) => MANA_KEYS.some((k) => k !== "C" && p[k])) ? Object.keys(u.outputs).length : 0;
-  const ordered = [...units].sort((a, b) => flexibility(a) - flexibility(b) || (kind(a) < kind(b) ? -1 : kind(a) > kind(b) ? 1 : 0));
-  const outputs = ordered.map((u) => Object.entries(u.outputs));
-  const alike = ordered.map((u, i) => i > 0 && kind(u) === kind(ordered[i - 1]));
-  const add = (a, b) => Object.fromEntries(MANA_KEYS.map((k) => [k, (a[k] || 0) + (b[k] || 0)]));
-  const ceiling = Array(ordered.length + 1); ceiling[ordered.length] = {};
-  for (let i = ordered.length - 1; i >= 0; i--) ceiling[i] = add(ceiling[i + 1], Object.fromEntries(MANA_KEYS.map((k) => [k, Math.max(0, ...outputs[i].map(([, p]) => p[k] || 0))])));
+  if (cost.generic < 0 || cost.variable > 0 || cost.symbols.some((s) => !["generic", "colored", "hybrid"].includes(s.kind))) return [];
+  const asks = asksOf(cost), {size} = asks;
+  const ordered = leastFlexible(units);
+  const outputs = ordered.map(({u}) => Object.entries(u.outputs).map(([color, mana]) => [color, KEY_ORDER.map((k) => mana[k] || 0)]));
+  const alike = ordered.map((o, i) => i > 0 && o.kind === ordered[i - 1].kind);
+  /* Mana as a count of each key, in KEY_ORDER. What a step costs is what this search costs -- it makes thousands (SEARCH_LIMIT) --
+     so a step only adds and compares, and a payment is built only once there is one (ROB-742). Which steps it makes, and how many, is
+     what a crowded board's ways are found by: never one more or fewer, or a stored match's answers name other ways. */
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4], a[5] + b[5]];
+  const ceiling = Array(ordered.length + 1); ceiling[ordered.length] = KEY_ORDER.map(() => 0);
+  for (let i = ordered.length - 1; i >= 0; i--) ceiling[i] = add(ceiling[i + 1], KEY_ORDER.map((_, k) => Math.max(0, ...outputs[i].map(([, made]) => made[k]))));
   const result = [], dead = new Set();
-  let steps = 0;
-  /* `last`: the output the source before took, -1 when it was left -- what a source alike to it may still do. */
+  let tried = 0;
+  /* `last`: the output the source before took, -1 when it was left -- what a source alike to it may still do. `taps`: the last one
+     made, each with the one `before` it, and how many. */
   const visit = (i, available, taps, budget, last) => {
-    if (result.length >= limit || ++steps > SEARCH_LIMIT) return;
-    const payments = paymentOptions(available, cost, {life: 0}, limit - result.length);
-    if (payments.length) {
-      for (const payment of payments) result.push({taps, payment, key: `sources:${taps.map((t) => `${t.kind}=${t.color}`).join(";")}|${paymentKey(payment)}`});
+    if (result.length >= limit || ++tried > SEARCH_LIMIT) return;
+    steps += 1;
+    if (coversAsks(available, asks)) {
+      const pool = Object.fromEntries(KEY_ORDER.map((k, n) => [k, available[n]])), made = [];
+      for (let t = taps; t; t = t.before) made.unshift(t);
+      for (const payment of paymentOptions(pool, cost, {life: 0}, limit - result.length)) result.push({taps: made, payment, key: `sources:${made.map((t) => `${t.kind}=${t.color}`).join(";")}|${paymentKey(payment)}`});
       return;
     }
-    if (i === ordered.length || taps.length === budget || !canPay(add(available, ceiling[i]), cost, {life: 0})) return;
-    const key = `${i}|${budget - taps.length}|${alike[i] ? last : "*"}|${MANA_KEYS.map((k) => Math.min(size, available[k] || 0)).join(",")}`;
+    const used = taps ? taps.n : 0;
+    if (i === ordered.length || used === budget || !coversAsks(add(available, ceiling[i]), asks)) return;
+    const key = `${i}|${budget - used}|${alike[i] ? last : "*"}|${Math.min(size, available[0])},${Math.min(size, available[1])},${Math.min(size, available[2])},${Math.min(size, available[3])},${Math.min(size, available[4])},${Math.min(size, available[5])}`;
     if (dead.has(key)) return;
-    const before = result.length, unit = ordered[i];
+    const before = result.length, {u: unit, kind} = ordered[i];
     /* After a source alike that was left, this one is left too; after one tapped for an output, this one for that or a later. */
     if (!alike[i] || last >= 0) for (let j = alike[i] ? last : 0; j < outputs[i].length; j++) {
       const [color, mana] = outputs[i][j];
-      visit(i + 1, add(available, mana), [...taps, {id: unit.id, color, kind: kind(unit)}], budget, j);
-      if (result.length >= limit || steps > SEARCH_LIMIT) return;
+      visit(i + 1, add(available, mana), {id: unit.id, color, kind, before: taps, n: used + 1}, budget, j);
+      if (result.length >= limit || tried > SEARCH_LIMIT) return;
     }
     visit(i + 1, available, taps, budget, -1);
-    if (result.length === before && steps <= SEARCH_LIMIT) dead.add(key);
+    if (result.length === before && tried <= SEARCH_LIMIT) dead.add(key);
   };
   /* No fewer sources than the largest outputs need to make up what the pool lacks. */
-  const most = ordered.map((_, i) => Math.max(...outputs[i].map(([, p]) => poolSize(p)))).sort((a, b) => b - a);
+  const most = outputs.map((made) => Math.max(...made.map(([, p]) => p.reduce((n, v) => n + v, 0)))).sort((a, b) => b - a);
   let least = 0;
   for (let made = poolSize(pool); made < size && least < most.length; least++) made += most[least];
-  for (let budget = least; budget <= Math.min(size, ordered.length) && !result.length && steps <= SEARCH_LIMIT; budget++) visit(0, pool, [], budget, -1);
+  for (let budget = least; budget <= Math.min(size, ordered.length) && !result.length && tried <= SEARCH_LIMIT; budget++) visit(0, KEY_ORDER.map((k) => pool[k] || 0), null, budget, -1);
   return result.map(({taps, payment, key}) => ({taps: taps.map(({id, color}) => ({id, color})), payment, key}));
+}
+/* Sources with their kind (what they can be tapped for), the least flexible first: colorless alone, then the fewest outputs, those alike
+   together, in the order they sit. */
+function leastFlexible(units) {
+  return units.map((u) => { const made = Object.keys(u.outputs);
+    return {u, kind: made.sort().join("/"), flexibility: Object.values(u.outputs).some((p) => MANA_KEYS.some((k) => k !== "C" && p[k])) ? made.length : 0}; })
+    .sort((a, b) => a.flexibility - b.flexibility || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
 }
 
 /** ONE WAY TO TAP, BUILT RATHER THAN SEARCHED (what a cast offered from floating mana taps when nobody is asked; Rob's
@@ -497,12 +541,15 @@ export function sourceTapPlans(units, pool, cost, limit = 2) {
  * and hybrid symbol it leaves from the least flexible source that makes it; then the generic from the rock whose mana
  * fits it exactly or best, then the least flexible source left. Null when that does not pay -- the search decides then. */
 export function quickTapPlan(units, pool, cost) {
-  if (cost.variable > 0 || cost.symbols.some((s) => !["generic", "colored", "hybrid"].includes(s.kind))) return null;
-  const size = cost.generic + cost.symbols.filter((s) => s.kind !== "generic").length;
-  const kind = (u) => Object.keys(u.outputs).sort().join("/");
-  const flexibility = (u) => Object.values(u.outputs).some((p) => MANA_KEYS.some((k) => k !== "C" && p[k])) ? Object.keys(u.outputs).length : 0;
-  const ordered = [...units].sort((a, b) => flexibility(a) - flexibility(b) || (kind(a) < kind(b) ? -1 : kind(a) > kind(b) ? 1 : 0));
-  const single = (u) => Object.values(u.outputs).every((p) => poolSize(p) === 1);
+  if (cost.generic < 0 || cost.variable > 0 || cost.symbols.some((s) => !["generic", "colored", "hybrid"].includes(s.kind))) return null;
+  const asks = asksOf(cost), {size} = asks;
+  const kinds = leastFlexible(units), ordered = kinds.map(({u}) => u);
+  /* The most each makes, the first of its outputs that makes that much, and whether it makes one mana whatever it is tapped for: read
+     once, as the choices below ask it of every source for every other (ROB-742). */
+  const makes = new Map(ordered.map((u) => { let most = -Infinity, best, one = true;
+    for (const [color, mana] of Object.entries(u.outputs)) { const n = poolSize(mana); if (n !== 1) one = false; if (n > most) { most = n; best = color; } }
+    return [u, {most, best, one}]; }));
+  const single = (u) => makes.get(u).one;
   let available = {...pool};
   const taps = [], used = new Set(), held = {};
   const tap = (u, color) => { used.add(u.id); taps.push({id: u.id, color}); for (const k of MANA_KEYS) available[k] = (available[k] || 0) + (u.outputs[color][k] || 0); };
@@ -525,20 +572,17 @@ export function quickTapPlan(units, pool, cost) {
   };
   for (const s of cost.symbols) if (s.kind === "colored" && !cover([s.color])) return null;
   for (const s of cost.symbols) if (s.kind === "hybrid" && !cover(s.either)) return null;
-  const paid = () => paymentOptions(available, cost, {life: 0}, 1)[0];
-  let payment = paid();
-  while (!payment) {
-    const short = size - poolSize(available);
-    const left = ordered.filter((u) => !used.has(u.id));
-    if (!left.length) return null;
-    const out = (u) => Math.max(...Object.values(u.outputs).map(poolSize));
-    const fits = left.filter((u) => out(u) <= Math.max(short, 1)).sort((a, b) => out(b) - out(a));
-    const next = fits[0] ?? left.sort((a, b) => out(a) - out(b))[0];
-    const color = Object.keys(next.outputs).sort((a, b) => poolSize(next.outputs[b]) - poolSize(next.outputs[a]))[0];
-    tap(next, color);
-    payment = paid();
+  while (!coversAsks(MANA_KEYS.map((k) => available[k] || 0), asks)) {
+    const short = Math.max(size - poolSize(available), 1);
+    /* The most that is no more than is short, else the least there is; the least flexible first among those alike. */
+    let next = null;
+    for (const u of ordered) if (!used.has(u.id) && makes.get(u).most <= short && (!next || makes.get(u).most > makes.get(next).most)) next = u;
+    if (!next) for (const u of ordered) if (!used.has(u.id) && (!next || makes.get(u).most < makes.get(next).most)) next = u;
+    if (!next) return null;
+    tap(next, makes.get(next).best);
   }
-  return {taps, payment, key: `sources:${taps.map((t) => `${kind(units.find((u) => u.id === t.id))}=${t.color}`).join(";")}|${paymentKey(payment)}`};
+  const [payment] = paymentOptions(available, cost, {life: 0}, 1);
+  return {taps, payment, key: `sources:${taps.map((t) => `${kinds.find(({u}) => u.id === t.id).kind}=${t.color}`).join(";")}|${paymentKey(payment)}`};
 }
 
 /* ---- convoke (CR 702.51a): creatures help cast a spell ----

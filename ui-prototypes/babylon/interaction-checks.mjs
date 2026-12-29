@@ -52,7 +52,7 @@ try{
   await phone.locator('#reset').tap();await sleep(phone);await phone.screenshot({path:'docs/play-overhaul/screenshots/babylon-mobile.png'});
   await phone.setViewportSize({width:844,height:390});await sleep(phone);check(await phone.evaluate(()=>tabletopLab.focused),'Touch landscape stays Focused');await phone.screenshot({path:'docs/play-overhaul/screenshots/babylon-mobile-landscape.png'});
   check((await fetch(base+'/../../AGENTS.md')).status===404,'Server never exposes repository files');check((await fetch(base+'/view',{method:'POST'})).status===405,'Server refuses all mutations');
-  await phone.emulateMedia({reducedMotion:'reduce'});await phone.waitForFunction(()=>document.querySelector('#environment').paused);check(await phone.locator('#environment').evaluate(v=>v.paused),'Reduced motion pauses the video');
+  await phone.emulateMedia({reducedMotion:'reduce'});check(await phone.locator('video').count()===0,'No room video is behind the prototype (ROB-725)');
   const broken=await browser.newPage({viewport:{width:1440,height:1000}});const script=await readFile(new URL('./table.js',import.meta.url),'utf8');await broken.route('**/table.js',route=>route.fulfill({contentType:'text/javascript',body:script.replace('function moveCard(c,p){','function moveCard(c,p){return;')}));await load(broken);const mutation=await drag(broken,'K545',120);
   let rejected=false;try{assert.ok(mutation.after.position.x>mutation.before.position.x+.5,'movement assertion');}catch{rejected=true;}check(rejected,'Negative proof: disabling movement makes the position assertion fail');
   console.log(`PASS Babylon desktop + touch: ${count} checks; movement mutation rejected.`);

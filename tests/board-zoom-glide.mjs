@@ -115,7 +115,7 @@ const keptIs = (page, v) => page.waitForFunction((want) => localStorage.getItem(
 const ends = {};
 try {
   for (const mode of ["focus", "full"]) {
-    const name = mode === "full" ? "3D" : "Focus";
+    const name = mode === "full" ? "Realm" : "Playmat";
     /* ---------------- motion on: the glide ---------------- */
     {
       const {page, context, errors} = await board(mode);
@@ -182,8 +182,8 @@ try {
       near(await frontWidth(page), w1, .01, `${name}: at the same size on the screen`);
 
       /* 5. Camera's Zoom slider ends a glide */
-      await page.getByRole("button", {name: "Camera", exact: false}).click();
-      const slider = page.getByRole("slider", {name: "Table zoom", exact: true});
+      await page.getByRole("button", {name: "Camera ▾"}).click();
+      const slider = page.getByRole("slider", {name: "Battlefield zoom", exact: true});
       eq(await slider.inputValue(), want, `${name}: Camera's Zoom slider reads ${want}`);
       await page.mouse.move(at.x, at.y);
       await watch(page, at);

@@ -47,14 +47,14 @@ try{
   ok(Number(await page.evaluate(()=>localStorage.getItem('cm-board-tilt-v5')))===44,'vertical ground dragging adjusts and saves tilt (52 to 44 from the floor)');
   await align('ground drag');
   ok(await page.locator('.cm-stage-canvas').getAttribute('tabindex')==='-1','pointer movement does not reintroduce a canvas tab stop');
-  await page.getByRole('button',{name:'Camera',exact:false}).click();
+  await page.getByRole('button',{name: 'Camera ▾'}).click();
   const slide=async(name,value)=>{await page.getByRole('slider',{name,exact:true}).evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));},value);};
   ok(await page.getByRole('slider',{name:'Table rotation',exact:true}).count()===0,'camera has tilt without a rotation control');
-  for(const tilt of [0,20,40,60]){await slide('Table tilt',tilt);await align(`tilt ${tilt}`);}
-  await slide('Table tilt',0);
+  for(const tilt of [0,20,40,60]){await slide('Battlefield tilt',tilt);await align(`tilt ${tilt}`);}
+  await slide('Battlefield tilt',0);
   const flat=await page.evaluate(()=>CrankStage.diagnostics());
   ok(Math.abs(flat.quad[1]-flat.quad[3])<.03&&Math.abs(flat.quad[5]-flat.quad[7])<.03,'a stored rotation from an older session cannot cant the view');
-  await slide('Table tilt',40);
+  await slide('Battlefield tilt',40);
   await align('reset');
   const shots=process.env.UAT_SHOTS;
   if(shots){mkdirSync(shots,{recursive:true});
