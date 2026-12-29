@@ -419,6 +419,13 @@
     s.host.dataset.renderer='fallback';s.canvas?.remove();
     s.opts.onError?.(`${message} Your cards and decisions are still available.`);
   }
+  /* YOUR SIDE IN THE WINDOW (ROB-766): how far inside the stage your board's four corners would be drawn under these options, in px: its least margin
+     at the left, the right and the foot (under 0 is off the stage). Nothing is laid out or drawn. `keep` is the margin the resting camera leaves. */
+  const SIDE_KEEP=Object.freeze([LAND.side,LAND.side,REACH_PAD]);
+  function sideMargins(box,opts={}) {
+    const g=geo({box,opts},{seats:Math.max(0,(opts.mats||[]).length-1)}), q=g.front.quad, xs=[q[0],q[2],q[4],q[6]], ys=[q[1],q[3],q[5],q[7]];
+    return [Math.min(...xs),g.width-Math.max(...xs),g.height-Math.max(...ys)];
+  }
   function mount(host, opts={}) {
     /* A stage that was a canvas and is now flat (or the other way) is a new stage. */
     if (current && !!current.opts.flat !== !!opts.flat) unmount();
@@ -512,7 +519,9 @@
     seat(s);
     if(g.land?.still&&s.still){
       /* The picture at its own pixels, drawn out to its rectangle by the matrix: nothing is laid out again as the camera moves. */
-      const r=g.land.still,kx=r.width/s.still.width,ky=r.height/s.still.height,m=r.matrix.map((v,i)=>i<4?v*kx:i<8?v*ky:v),[full,none]=g.land.haze;
+      const r=g.land.still,kx=r.width/s.still.width,ky=r.height/s.still.height,m=r.matrix.map((v,i)=>i<4?v*kx:i<8?v*ky:v),[full,ends]=g.land.haze;
+      /* Under 3% at the very top of the stage nobody can see it, and it is not drawn: the camera a person opens on has none. */
+      const none=ends>0&&ends/(ends-full)<.03?0:ends;
       s.still.style.transform=`matrix3d(${m.join(',')})`;
       s.haze.hidden=!(none>0);s.haze.style.setProperty('--haze-full',`${Math.round(Math.max(-4000,Math.min(g.height,full)))}px`);s.haze.style.setProperty('--haze-none',`${Math.round(Math.max(-4000,Math.min(g.height*2,none)))}px`);
     }
@@ -840,7 +849,7 @@
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,sideMargins,SIDE_KEEP,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,previewLandMotion,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
