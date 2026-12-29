@@ -325,21 +325,22 @@
      on the near side of the stream. The wood is across the far side, in the far corners and down the strips outside the
      plane's two sides, where the perspective leaves the screen room for it; reeds and stones keep to the banks. The
      same seed every time: the same land for everyone, at every visit. */
-  function layout({w, ph, sw, streamY, rear, front}, theme = THEMES.meadow) {
+  function layout({w, ph, sw, streamY, rear, front, open = 0}, theme = THEMES.meadow) {
     let seed = 20261221; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, R = (a, b) => a + (b - a) * rnd();
     const at = (x) => streamAt(x, w, streamY);
     const inRect = (x, y, r, pad = 0) => x > r[0] - pad && x < r[0] + r[2] + pad && y > r[1] - pad && y < r[1] + r[3] + pad;
     const onBoard = (x, y, pad = 0) => inRect(x, y, front, pad) || rear.some((r) => inRect(x, y, r, pad));
     const nearStream = (x, y, pad) => Math.abs(y - at(x)) < sw / 2 + pad;
     const plants = [], clear = (x, y, r, pack) => plants.every((p) => Math.hypot(p.x - x, p.y - y) > (p.r + r) * pack);
-    const far = rear.length ? rear[0][1] - 46 : -30;
+    /* `open`: how much farther back the wood stands where the playable area is over 130 (crankmagic-stage.js, geometry). */
+    const far = (rear.length ? rear[0][1] - 46 : -30) - open;
     /* The trees stand around the boards, not around the plane (ROB-700): `l` and `rt` are the plane's sides where the
        boards are as wide as it is, and inside them where a smaller playable area has drawn the boards in. */
-    const l = front ? Math.min(w / 2, front[0] - 22) : 0, rt = front ? Math.max(w / 2, front[0] + front[2] + 22) : w;
+    const l = (front ? Math.min(w / 2, front[0] - 22) : 0) - Math.min(90, open), rt = (front ? Math.max(w / 2, front[0] + front[2] + 22) : w) + Math.min(90, open);
     /* [x0, x1, y0, y1, how many, how tightly packed, share that are bushes] */
-    const strips = [[l - 300, l - 42, -260, ph + 260, 84, .52, .18], [rt + 42, rt + 300, -260, ph + 260, 84, .52, .18], [l - 42, rt + 42, -300, far, 120, .5, .1],
+    const strips = [[l - 300, l - 42, -260, ph + 260, 84, .52, .18], [rt + 42, rt + 300, -260, ph + 260, 84, .52, .18], [l - 42, rt + 42, Math.min(-300, far - 270), far, 120, .5, .1],
       [-GX + 30, l - 300, -GYF + 40, ph + GYN - 40, 330, .6, .2], [rt + 300, w + GX - 30, -GYF + 40, ph + GYN - 40, 330, .6, .2],
-      [l - 300, rt + 300, -GYF + 40, -300, 330, .55, .12], [l + 22, rt - 22, ph + 90, ph + GYN - 30, 40, .8, 1]];
+      [l - 300, rt + 300, -GYF + 40, Math.min(-300, far - 270), 330, .55, .12], [l + 22, rt - 22, ph + 90, ph + GYN - 30, 40, .8, 1]];
     /* what a land sets down before its wood: Goblin Stronghold's palisade and braziers */
     theme.before?.({plants, w, ph, sw, far, at, R, rnd, l, rt});
     for (const [x0, x1, y0, y1, count, pack, bushes] of strips) for (let i = 0, tries = 0; i < count && tries < count * 40; tries++) {
@@ -484,12 +485,12 @@
       shadow map. Returns `time(seconds)`, `motion(on)`, `measure()` (the engine's own frame timers, for
       tools/board-shots.mjs), `info()`, `streamAt(x)`, `spec` (the layout it was built for) and `dispose()`, which puts
       the scene's two lights and its fog back as they were for a table. */
-  function build(B, scene, id, {engine, camera, width, length, most = length, cy, streamY, streamWidth, rear = [], front, distance, fog = [distance * 1.09, distance * 1.62], quality = 2} = {}) {
+  function build(B, scene, id, {engine, camera, width, length, most = length, cy, streamY, streamWidth, rear = [], front, open = 0, distance, fog = [distance * 1.09, distance * 1.62], quality = 2} = {}) {
     const w = width, ph = length, sw = streamWidth, owned = [], started = performance.now(), longest = Math.max(ph, most);
     const keep = (x) => {owned.push(x); return x;};
     const X = (x) => (x - w / 2) / U, Z = (y) => -(y - cy) / U;
     const state = {A: [w, cy, streamY, sw], t: 0}, theme = THEMES[id] || THEMES.meadow;
-    const {Ground, Plant} = plugins(B, state, theme), {plants, tufts, stones} = layout({w, ph, sw, streamY, rear, front}, theme);
+    const {Ground, Plant} = plugins(B, state, theme), {plants, tufts, stones} = layout({w, ph, sw, streamY, rear, front, open}, theme);
 
     /* light: a sky fill and a sun from the near left, so shadows fall away to the right */
     const fill = scene.getLightByName("sky"), sun = scene.getLightByName("key"), dir = new B.Vector3(.52, -1, .30).normalize();

@@ -951,7 +951,7 @@ globalThis.CrankBoard = Object.seal({
      device (CrankStage.geometry's `area`, AREA its least, today's and most). In Max it is the most while Max lasts, and what is kept is what Restore gives back
      (Rob, the same day: "Maximize this mat should now, with our changes, go to max playable area ... we should still be able to see the opponent's boards";
      and, asked whether Maximize in 3D does both that and the full screen: "Yes, both"). */
-  const AREA_KEY = "cm-board-area-v1", areaRange = () => globalThis.CrankStage?.AREA || [70, 100, 130];
+  const AREA_KEY = "cm-board-area-v1", areaRange = () => globalThis.CrankStage?.AREA || [70, 100, 200];
   camera.area = (() => {const [lo, at, hi] = areaRange(), kept = stored(AREA_KEY), n = kept === null ? at : Number(kept); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : at;})();
   const areaNow = () => (matMax ? areaRange()[2] : camera.area);
   let stretch = null, stageGeom = null;
@@ -1852,7 +1852,13 @@ globalThis.CrankBoard = Object.seal({
   }
   const cardOrders=new Map(), zonePositions=new Map();
   const zoneKey=seat=>`cm-board-zone-split:${mode}:${seat}`;
-  function zoneShare(seat) {const value=Number(stored(zoneKey(seat)));return value>=.2&&value<=.8?value:.6;}
+  function zoneShare(seat) {const value=Number(stored(zoneKey(seat)));return value>=.2&&value<=ZONE_MOST?value:.6;}
+  /* THE LANDS CAN BE PULLED DOWN TO ONE ROW OF SMALL CARDS (Rob, 2026-12-28: "I should be able to pull the land section much further down, creating a much
+     larger battlefield section"). The divider stopped where the lands had one row at the battlefield's card size. Past that, by the player's own drag alone,
+     the lands' cards are drawn smaller to keep their row whole: down to LAND_LEAST of the battlefield's, never under LAND_CARD px. The mat's foot, and so
+     the room under it, stays where it is. */
+  const ZONE_MOST=.92, LAND_LEAST=.42, LAND_CARD=44;
+  const zoneKept=seat=>stored(zoneKey(seat))!==null;
   function fitCardCaptions(host) {
     for(const mat of host.querySelectorAll('.cm-mat[data-fit]')){
       let minimum=0;
@@ -1892,15 +1898,24 @@ globalThis.CrankBoard = Object.seal({
     // A constrained grid can squeeze the header to its padding before its first fit. Its actual
     // seat facts still need their intrinsic height; a later Hand-size fit must not discover it anew.
     const header=head?Math.max(outer(head),Math.max(0,...[...head.children].map(outer))+padding(head)+number(head,'marginTop')+number(head,'marginBottom')):0;
-    return {fieldMin,landMin,extra,header};
+    const least=mat.dataset.fit==='phone'?bc:Math.min(bc,Math.max(LAND_CARD,bc*LAND_LEAST,number(mat,'--caption-card-min')));
+    const landLow=Math.min(landMin,Math.ceil(least*cardRow(mat)+4)+8);
+    return {fieldMin,landMin,landLow,extra,header};
+  }
+  /* The lands' cards at the size that keeps one row of them whole in `room`, where that is under a row of the battlefield's. */
+  function fitLandCards(grid,room) {
+    const lands=grid.querySelector('.cm-board-lands');if(!lands)return;
+    if(room>=Number(grid.dataset.landRow)-.5){lands.style.removeProperty('--bc');return;}
+    lands.style.setProperty('--bc',`${Math.floor((room-12)/cardRow(lands)*10)/10}px`);
   }
   function fitBoardZones(host) {
     for(const grid of host.querySelectorAll('.cm-mat-grid')) {
-      const mat=grid.closest('.cm-mat'),{fieldMin,landMin,extra,header}=zoneMetrics(mat);
+      grid.querySelector('.cm-board-lands')?.style.removeProperty('--bc');   /* measured at the battlefield's card size */
+      const mat=grid.closest('.cm-mat'),{fieldMin,landMin,landLow,extra,header}=zoneMetrics(mat),low=zoneKept(Number(mat.dataset.seat))?landLow:landMin;
       const total=Math.max((fieldMin+landMin)*(mat.closest('.cm-stage-slot')?1:1.2),mat.dataset.fit==='phone'?innerHeight*.65:mat.clientHeight-header-extra),share=zoneShare(Number(mat.dataset.seat));
-      const field=Math.max(fieldMin,Math.min(total-landMin,total*share));
+      const field=Math.max(fieldMin,Math.min(total-low,total*share));
       grid.style.setProperty('--field-px',`${field}px`);grid.style.setProperty('--lands-px',`${total-field}px`);
-      grid.dataset.zoneTotal=String(total);grid.dataset.fieldMin=String(fieldMin);grid.dataset.landMin=String(landMin);
+      grid.dataset.zoneTotal=String(total);grid.dataset.fieldMin=String(fieldMin);grid.dataset.landMin=String(landLow);grid.dataset.landRow=String(landMin);fitLandCards(grid,total-field);
       grid.querySelector('[data-drag="zones"]')?.setAttribute('aria-valuenow',String(Math.round(field/total*100)));
     }
   }
@@ -1916,7 +1931,7 @@ globalThis.CrankBoard = Object.seal({
   function setZones(seat,field,total,{save=true}={}) {
     const grid=document.querySelector(`#cm-board .cm-mat[data-seat="${seat}"] .cm-mat-grid`);if(!grid)return;
     const bounded=Math.max(Number(grid.dataset.fieldMin),Math.min(total-Number(grid.dataset.landMin),field));
-    grid.style.setProperty('--field-px',`${bounded}px`);grid.style.setProperty('--lands-px',`${total-bounded}px`);
+    grid.style.setProperty('--field-px',`${bounded}px`);grid.style.setProperty('--lands-px',`${total-bounded}px`);fitLandCards(grid,total-bounded);
     grid.querySelector('[data-drag="zones"]')?.setAttribute('aria-valuenow',String(Math.round(bounded/total*100)));
     if(save)keep(zoneKey(seat),bounded/total);fitCardRows(document.getElementById('cm-board'));
   }
@@ -2049,7 +2064,7 @@ globalThis.CrankBoard = Object.seal({
     const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}</header>`;
     const body = `<div class="cm-mat-grid cm-seatboard-body"><i class="cm-zone-origin" data-zone-probe="o" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="x" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="y" aria-hidden="true"></i>
         <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(field.filter(stands),i)}
-        <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,80],'horizontal',` data-zone-seat="${i}"`)}</span>
+        <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,Math.round(ZONE_MOST*100)],'horizontal',` data-zone-seat="${i}"`)}</span>
         ${size === "focus" ? `<span class="cm-side-divider">${grip('matside', 'Piles and History width: drag, arrows, or double click to reset', 0, [0, 50], 'vertical')}</span>` : ""}
         <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
@@ -2415,7 +2430,22 @@ globalThis.CrankBoard = Object.seal({
       }).join("")}</div>${n>limit?arrow(1):""}
       ${n===0?'<span class="cm-stage-hand-empty cm-sr-only">No cards in hand</span>':""}</section></div>`;
   }
+  /* THE ACTION POP-UP UNDER THE RIBBON (Rob, 2026-12-28: "I want that bar to be with some decent padding up centered on the top ribbon ... 15% down from the
+     top"). In 3D its middle is BAR_AT of the window's height from the top, never nearer the ribbon than BAR_PAD at its tallest, and the other players' boards
+     begin under it (CrankStage.geometry's `landTop`): from December 26 until this it lay over the stream. In Focus it was under the ribbon already. */
+  const BAR_AT = .15, BAR_PAD = 10;
+  let barTall = {key: "", h: 0};   /* the pop-up's tallest, held as Focus's top is */
   let flatTop = {key: "", top: 0};   /* where Focus's boards start, held (fitStage) */
+  /* Where the action pop-up stands and how tall it is at its usual tallest (Focus's note in fitStage says what that is), read from one drawn unseen and taken away again. */
+  function barProbe(region) {
+    const probe = document.createElement("div"), both = document.createElement("span"), word = document.createElement("button"), line = document.createElement("small");
+    probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden"; both.className = "cm-board-yield-control";
+    word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = yieldWord(); line.textContent = yieldsRound() ? YIELD_STOPS : "Pass all priority; still choose";
+    both.append(word, line); probe.append(both); region.append(probe);
+    const at = {down: probe.offsetTop, tall: probe.offsetHeight};
+    probe.remove();
+    return at;
+  }
   function fitStage(host) {
     const region = host.querySelector(".cm-stage-region");
     if (!region || !globalThis.CrankStage) {globalThis.CrankStage?.unmount(); return;}
@@ -2431,8 +2461,10 @@ globalThis.CrankBoard = Object.seal({
     const at0 = region.getBoundingClientRect(), covered = [...host.querySelectorAll(":scope > .cm-stage-side.is-open, :scope > #cm-card-inspector")].reduce((n, el) => el.getClientRects().length ? Math.max(n, at0.right - el.getBoundingClientRect().left) : n, 0);
     if (popup) {
       const cap = region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect(), half = popup.offsetWidth / 2;
-      const lo = Math.max(drawerL + half + 8, cap ? cap.right - at0.left + 12 + half : 0), hi = region.clientWidth - covered - half - 8;
-      popup.style.left = `${Math.round(Math.max(lo > hi ? hi : lo, Math.min(hi, (drawerL + region.clientWidth - covered) / 2)))}px`;
+      /* centered on the ribbon, and moved aside only as far as an open drawer, its tab or the turn box needs */
+      const tabAt = (side) => {const b = host.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect(); return b?.width ? b : null;}, tl = tabAt("left"), tr = tabAt("right");
+      const lo = Math.max(drawerL + half + 8, cap ? cap.right - at0.left + 12 + half : 0, tl ? tl.right - at0.left + half + 8 : 0), hi = Math.min(region.clientWidth - covered, tr ? tr.left - at0.left : Infinity) - half - 8;
+      popup.style.left = `${Math.round(Math.max(lo > hi ? hi : lo, Math.min(hi, region.clientWidth / 2)))}px`;
     }
     /* Drawers lie over the stage and the hand and move neither: a flat table keeps its boards clear of where they lie, open or not (the 40px is the tab on each edge). */
     if (flat) {
@@ -2453,9 +2485,21 @@ globalThis.CrankBoard = Object.seal({
     const capBox = flat || !hud() ? null : region.querySelector(":scope > .cm-stage-caption")?.getBoundingClientRect();
     /* The turn box and the Actions tab are both at the left: what is cleared there is the farther right and the lower of the two. A tab's reach is from its own edge of the stage. */
     const tabBox = (side) => {const b = flat ? null : host.querySelector(`.cm-stage-handle.cm-stage-${side}`)?.getBoundingClientRect(); return b?.width ? {x: Math.round((side === "left" ? b.right - at0.left : at0.right - b.left) + 10), y: Math.round(b.bottom - at0.top + 6)} : null;};
+    /* The boards begin under the action pop-up now, below the tabs and in some windows below the turn box: an open drawer is as tall as the stage, so it is
+       what they keep clear of, all the way down. */
+    const drawerFoot = (sel) => flat || !hud() ? 0 : Math.round((host.querySelector(`:scope > ${sel}.is-open`)?.getBoundingClientRect().bottom || at0.top) - at0.top);
+    const footL = drawerFoot(".cm-stage-rail"), footR = drawerFoot(".cm-stage-side"), tabR = tabBox("right");
     const tabL = tabBox("left"), capClear = capBox?.width ? {x: Math.round(capBox.right - at0.left + 10), y: Math.round(capBox.bottom - at0.top + 6)} : null;
-    const landClear = capClear || tabL ? {x: Math.max(capClear?.x || 0, tabL?.x || 0), y: Math.max(capClear?.y || 0, tabL?.y || 0)} : null, landClearRight = tabBox("right");
-    const opts = {flat, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    const landClear = capClear || tabL ? {x: Math.max(capClear?.x || 0, tabL?.x || 0), y: Math.max(capClear?.y || 0, tabL?.y || 0, footL)} : null, landClearRight = tabR ? {x: tabR.x, y: Math.max(tabR.y, footR)} : null;
+    const topKey = `${hudScale()}|${innerWidth <= 1100}`;
+    let landTop = 0;
+    if (!flat) {
+      if (barTall.key !== topKey) {const h = barProbe(region).tall; barTall = h ? {key: topKey, h} : {key: "", h: Math.round(80 * hudScale() / 100)};}
+      if (popup) barTall.h = Math.max(barTall.h, popup.offsetHeight);
+      const mid = Math.round(Math.max(innerHeight * BAR_AT - at0.top, BAR_PAD + barTall.h / 2));
+      region.style.setProperty("--land-bar-y", `${mid}px`); landTop = Math.ceil(mid + barTall.h / 2 + 6);
+    } else region.style.removeProperty("--land-bar-y");
+    const opts = {flat, landTop, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: keptBackground(),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
@@ -2475,14 +2519,8 @@ globalThis.CrankBoard = Object.seal({
          whenever another player has the turn; without this every board dropped 20px then and rose again on your own turn), read once from one that is
          drawn unseen and taken away again, so a board that opens on a prompt is already where it stays; a pop-up taller still moves it down, and it is
          not given back when the pop-up goes or shortens. Read from the pop-up's own box, which its rise does not move. */
-      const topKey = `${hudScale()}|${innerWidth <= 1100}`;
       if (flatTop.key !== topKey) {
-        const probe = document.createElement("div"), both = document.createElement("span"), word = document.createElement("button"), line = document.createElement("small");
-        probe.className = "cm-stage-actions"; probe.setAttribute("aria-hidden", "true"); probe.style.visibility = "hidden"; both.className = "cm-board-yield-control";
-        word.type = "button"; word.className = "v-button"; word.tabIndex = -1; word.textContent = yieldWord(); line.textContent = yieldsRound() ? YIELD_STOPS : "Pass all priority; still choose";
-        both.append(word, line); probe.append(both); region.append(probe);
-        const down = probe.offsetTop, tall = probe.offsetHeight;
-        probe.remove();
+        const {down, tall} = barProbe(region);
         flatTop = tall ? {key: topKey, top: down + tall + region.clientTop + 6} : {key: "", top: Math.round(76 * hudScale() / 100)};
       }
       if (barEl) flatTop.top = Math.max(flatTop.top, barEl.offsetTop + barEl.offsetHeight + region.clientTop + 6);
@@ -2518,8 +2556,6 @@ globalThis.CrankBoard = Object.seal({
     if(!flat&&(plate!==opts.rearLabel||stageGeom?.rear.some(rear=>rear.height<rearMin))){opts.rearLabel=plate;if(stageGeom?.rear.some(rear=>rear.height<rearMin))opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
-    /* On a landscape the action pop-up lies over the stream, where the resting camera draws it (ROB-700). */
-    if (stageGeom?.land) region.style.setProperty("--land-stream-y", `${stageGeom.land.streamScreen.toFixed(1)}px`); else region.style.removeProperty("--land-stream-y");
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / reachUnit(stageGeom) * 100), v = 100 + Math.round(stageGeom.reach / reachUnit(stageGeom) * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
     fitFan(host);
@@ -3545,6 +3581,7 @@ globalThis.CrankBoard = Object.seal({
     div.style.left = `${Math.round(x)}px`; div.style.top = `${Math.round(y)}px`;
   }
   function stillUnder(id) {
+    if (holoOver === id) return true;   /* over a hologram, which is asked again as soon as it is drawn (holoStill) */
     const under = pointerAt && document.elementFromPoint(pointerAt.x, pointerAt.y);
     const el = under && under.closest && under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]");
     return !!el && Number(el.dataset.card ?? el.dataset.peekCard) === id && !el.closest(".cm-board-peek");
@@ -3934,7 +3971,7 @@ globalThis.CrankBoard = Object.seal({
   function placeCallouts() {
     const layer = document.getElementById("cm-board-callouts");
     if (!layer) return;
-    layer.style.top = ""; layer.style.left = ""; layer.style.clipPath = "";
+    layer.style.top = ""; layer.style.left = ""; layer.style.translate = ""; layer.style.clipPath = "";
     layer.classList.remove("is-hidden");
     const popup = document.querySelector(".cm-required-popup");
     if (popup) {
@@ -3950,9 +3987,12 @@ globalThis.CrankBoard = Object.seal({
     if (!ask || !layer.children.length) return;
     const a = ask.getBoundingClientRect(), l = layer.getBoundingClientRect(), gap = 8;
     if (!a.width || l.bottom <= a.top || l.top >= a.bottom || l.right <= a.left || l.left >= a.right) return;
-    const beside = (x) => {layer.style.left = `${Math.round(x + l.width / 2)}px`; layer.style.top = `${Math.round(Math.max(gap, Math.min(a.top, innerHeight - gap - l.height)))}px`;};
+    /* Out of the middle of the window the layer hangs from its top edge, and never over the turn's actions. */
+    layer.style.translate = "0 0";
+    const bar = document.querySelector("#cm-board .cm-stage-actions")?.getBoundingClientRect(), least = Math.max(gap, bar?.height ? bar.bottom + gap : 0);
+    const beside = (x) => {layer.style.left = `${Math.round(x + l.width / 2)}px`; layer.style.top = `${Math.round(Math.max(least, Math.min(a.top, innerHeight - gap - l.height)))}px`;};
     if (a.bottom + gap + l.height <= innerHeight - gap) layer.style.top = `${a.bottom + gap}px`;
-    else if (a.top - gap - l.height >= gap) layer.style.top = `${a.top - gap - l.height}px`;
+    else if (a.top - gap - l.height >= least) layer.style.top = `${a.top - gap - l.height}px`;
     else if (a.right + gap + l.width <= innerWidth - gap) beside(a.right + gap);   /* the layer is centered on its left (translateX(-50%)) */
     else if (a.left - gap - l.width >= gap) beside(a.left - gap - l.width);
     else layer.classList.add("is-hidden");
@@ -3973,7 +4013,8 @@ globalThis.CrankBoard = Object.seal({
     const hold = 900 + level * 10 + (c.line ? 400 : 0);
     setTimeout(() => {
       const out = el.animate([{opacity: 1, transform: "scale(1)"}, {opacity: 0, transform: "scale(1.12)"}], {duration: still ? 0 : 150, fill: "forwards"});
-      out.finished.then(() => el.remove(), () => el.remove());
+      const gone = () => {el.remove(); placeCallouts();};   /* the layer is centered on its own height, so the ones that stay move: its cut and its place are taken again */
+      out.finished.then(gone, gone);
       setTimeout(() => el.remove(), 400);
     }, hold);
     /* the next one a beat later, so two in a row are read one at a time */
@@ -4169,7 +4210,7 @@ globalThis.CrankBoard = Object.seal({
     render();
     if (keptPeek && !document.getElementById("cm-board-peek")) {
       const under = pointerAt && document.elementFromPoint(pointerAt.x, pointerAt.y), host = document.getElementById("cm-board");
-      if (host && under && (under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]") || pictureAt(under, null))) host.append(keptPeek);
+      if (host && under && (under.closest(".cm-board .cm-bcard[data-card], #cm-board [data-peek-card]") || holoOver !== null || pictureAt(under, null))) host.append(keptPeek);
     }
     placePeek();
     if (focusData && Object.keys(focusData).length) {
@@ -4468,6 +4509,7 @@ globalThis.CrankBoard = Object.seal({
   function holo(host) {
     const region = host.querySelector(".cm-stage-region"), p = holoPrefs();
     globalThis.CrankHolo?.update(view, region, {on: !!region && stageEnabled() && p.on, effects: p.effects, reduced: reduced()});
+    holoStill();
     fightCamera(host);
   }
   /* THE CAMERA INTO THE FIGHT (ROB-369; Rob, 2026-11-01: "a tiltable three-dimensional experience"): in the 3D view, while a
@@ -6457,6 +6499,24 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("pointerdown", () => controlPeek(null), {capture: true});
   document.addEventListener("dblclick", (event) => {if (showing === "held" && event.target.closest && event.target.closest(".cm-hand-held")) actions["board-hand-back"]();});
   document.addEventListener("pointermove", (event) => {pointerAt = {x: event.clientX, y: event.clientY};}, {passive: true, capture: true});
+  /* A HOLOGRAM SHOWS ITS CARD (ROB-752; Rob, 2026-12-28: "when I hover my cursor over one of the [holos] that are coming to attack, for example, I'd
+     like to see the card pop up"). The standees take no pointer, so every press still goes to what is under them; the pointer's place is asked of
+     them instead (CrankHolo.at), and only over bare table: a card, a button or a menu under the pointer keeps its own hover. */
+  const HOLO_UNDER = ".cm-bcard, button, a, input, select, summary, [data-peek-card], [data-peek-name], .cm-stage-actions, .cm-stage-caption, .cm-stage-hand";
+  let holoOver = null;
+  function holoHover(target, pressed = false, still = false) {
+    if (holoOver === null && (pressed || !globalThis.CrankHolo)) return;
+    const own = target?.closest?.(HOLO_UNDER), free = !pressed && !showing && !own && target?.closest?.("#cm-board .cm-stage-region");
+    const on = free ? CrankHolo.at(pointerAt.x, pointerAt.y) : null, id = on && findCard(on.id)?.name ? on.id : null;
+    if (id === holoOver) return;
+    holoOver = id;
+    const asks = target?.closest?.(".cm-bcard, [data-peek-card], [data-peek-name]") || pictureAt(target);
+    if (!asks || pressed || still) peek(null);   /* else what is under the pointer has already asked for its own */
+    if (id !== null) peek(on.el);
+  }
+  /* The fight moved or ended under a still pointer: nothing says it was left. */
+  function holoStill() {if (holoOver !== null && pointerAt) holoHover(document.elementFromPoint(pointerAt.x, pointerAt.y), false, true);}
+  document.addEventListener("pointermove", (event) => {if (event.pointerType === "mouse") holoHover(event.target, event.buttons !== 0);}, {passive: true});
   document.addEventListener("pointerdown", () => {if (peekId !== null) peek(null);}, {capture: true});
   /* A press on the monarch's crown (ROB-289) says what the monarch does, as a callout, where a touch has no hover; the seat
      button it sits in is not pressed with it. */
