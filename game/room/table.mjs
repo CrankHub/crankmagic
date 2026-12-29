@@ -525,6 +525,10 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* A draw one effect makes two (Thought Reflection) replaced by another player's Alms Collector, in one of Rob's decks
          (ROB-723): new matches only (script/effects/zones.mjs, redrawn; `enlargedDraws`). */
       enlargedDraws: true,
+      /* Deathtouch damage asked about once (CR 704.5h), so a creature indestructible until end of turn does not die of it in the
+         cleanup step (ROB-753, the playtest of December 28: Atraxa's damage under Frontline Medic): new matches only
+         (rules/sba.mjs, `deathtouchOnce`). */
+      deathtouchOnce: true,
       /* And the history says when a draw is replaced so (Alms Collector), as nothing else on the board tells why the drawing
          player got one card: new matches only, so one launched before keeps the events it had (zones.mjs, sayInstead). */
       insteadSaid: true,
