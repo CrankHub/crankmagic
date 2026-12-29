@@ -1866,9 +1866,13 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-flat-rear .cm-stage-mini>.cm-mat{--bc:var(--rear-card)}
 /* A rear board in Focus is a whole mat in its own 16:9: its two rows share its height, so nothing of it is cut off. */
 #matrix-v2 .cm-board .cm-flat-rear .cm-stage-mini .cm-mat[data-fit]>.cm-mat-grid{grid-template-rows:minmax(0,1fr) 8px minmax(0,1fr);min-height:0}
+#matrix-v2 .cm-board .cm-flat-rear[data-larger] .cm-stage-mini .cm-mat[data-fit]>.cm-mat-grid{grid-row:1 / -1}   /* made larger (ROB-777), its rows share all of it, however few cards are in them */
 #matrix-v2 .cm-board .cm-flat-rear .cm-board-empty{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* read, not seen: a thumbnail has no room for it */
 /* The 3D view's far boards are drawn on the table's plane, small and behind: they keep their edge (the near board and Focus lay their cards over theirs). */
 #matrix-v2 .cm-board .cm-stage-region .cm-stage-rear:not(.cm-flat-rear) .cm-stage-mini{overflow:hidden}
+/* Their cards made larger (ROB-777): a tapped one's corner turns out of its slot by more, and has the room for it inside the board. */
+#matrix-v2 .cm-board .cm-stage-region .cm-stage-rear[data-larger]:not(.cm-flat-rear) .cm-mat-grid{padding-left:calc(var(--bc)*.12)}
+#matrix-v2 .cm-board .cm-stage-region .cm-stage-rear[data-larger]:not(.cm-flat-rear) .cm-board-field{padding-top:calc(var(--bc)*.08)}
 /* LEGIBLE OR ABSENT (Rob, 2026-10-29): a card under 30px wide on the page has no room for a badge at the text floor (15px), so its power/toughness, counts, tax and marks stand down -- the card's label still says them, and Focus, 3D, Max and the zoom pop-up show them. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-stage-rear)[data-tiny] :is(.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax){display:none}
 #matrix-v2 .cm-board .cm-board-pile[data-caption-none] figcaption{display:none}
@@ -1890,7 +1894,8 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* A pile's count is said once, on its caption: the card's own count (a library's back) stands down, so two numbers never lie one over the other. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-board-pile .cm-bcard-count{display:none}
 /* A thumbnail has no room for the land stack's words: read, not seen. */
-#matrix-v2 .cm-board .cm-flat-rear .cm-land-count{position:absolute;width:1px;height:1px;min-width:0;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#matrix-v2 .cm-board .cm-flat-rear:not([data-counts]) .cm-land-count{position:absolute;width:1px;height:1px;min-width:0;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#matrix-v2 .cm-board .cm-flat-rear[data-counts] .cm-land-count{width:100%;overflow:hidden;text-overflow:ellipsis}   /* a larger card (ROB-777) shows how many are in its stack, inside its own edge */
 /* THE PHONE'S ONE FRAME SCROLLS THE WHOLE BOARD: its rows take the room their cards need, and the mat clips nothing of a crowded row. */
 #matrix-v2 .cm-board[data-phone] .cm-phone-battlefield .cm-mat-grid{grid-template-rows:auto auto auto auto!important}
 #matrix-v2 .cm-board[data-phone] .cm-phone-battlefield>.cm-mat{overflow:visible}
@@ -2314,7 +2319,7 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-menu-ask>p{grid-column:1 / -1;margin:0;font-size:13px;line-height:1.35}
 #matrix-v2 .cm-board .cm-drop .cm-menu-ask>button.v-button{height:auto;min-height:36px;padding:6px 4px;font-size:13px;white-space:nowrap}
 #matrix-v2 .cm-board .cm-drop .cm-menu-ask>button[data-confirm]{border-color:var(--color-required);background:var(--color-required);color:var(--color-on-required)}
-#matrix-v2 .cm-board .cm-camera-row{display:grid;grid-template-columns:18px 88px minmax(0,1fr) 42px;gap:8px;align-items:center;min-height:30px;font-size:13px;color:var(--color-ink)}
+#matrix-v2 .cm-board .cm-camera-row{display:grid;grid-template-columns:18px 102px minmax(0,1fr) 42px;gap:8px;align-items:center;min-height:30px;font-size:13px;color:var(--color-ink)}
 #matrix-v2 .cm-board .cm-camera-row>output{text-align:right;color:var(--color-ink);font-variant-numeric:tabular-nums}
 /* The sliders are bare ranges, not fields: the general input rule's padding and height kept each thumb short of both ends (Rob, 2026-10-26). */
 #matrix-v2 .cm-board .cm-camera-row>input[type=range]{width:100%;min-width:0;height:20px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;accent-color:#87c6a1}
