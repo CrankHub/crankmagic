@@ -413,6 +413,42 @@ try {
     ok(!errors.length, `the page rendered again: no page error (${errors.join(" | ")})`);
     await context.close();
   }
+  /* ---- 9. the page is really rendered again under the open board ----
+     Since ROB-724 a setting saved at a table no longer renders the page (crankmagic-settings-window.js, save), so section 8's theme leaves the stage and
+     the watch where they were. The page is still rendered under a live board when the library moves: Undo, and the account's sync as the window is
+     come back to (crankmagic-account.js, bringIn). Here the saved theme is undone, and the first two checks hold that the render happened. */
+  {
+    const {page, context, errors, settle} = await board({width: 1440, height: 900});
+    await openSettings(page, "appearance");
+    await page.locator("#cm-set-skin-chalk-coal").click();
+    await page.evaluate(() => __areaAct("settings-save"));
+    await settle(600);
+    const before = await places(page);
+    const between = await page.evaluate(async () => {
+      const r = document.querySelector("#cm-board .cm-stage-region"), popup = () => r.querySelector(":scope > .cm-stage-actions").getBoundingClientRect().top - r.getBoundingClientRect().top;
+      const was = {land: r.dataset.land || null, popupTop: popup()};
+      globalThis.__areaCanvas = r.querySelector(":scope > canvas");
+      let rendered = 0; document.addEventListener("cm-rendered", () => {rendered += 1;});
+      await __areaAct("undo");
+      /* Read as the render returns: the old stage is gone, the new one is not up yet. */
+      return {was, rendered, stageGone: !!__areaCanvas && !__areaCanvas.isConnected, same: r.isConnected, land: r.dataset.land || null, popupTop: popup()};
+    });
+    ok(between.rendered >= 1 && between.same, `the page is rendered again under the open board, the board still standing (${between.rendered} times)`);
+    ok(between.stageGone, "and its stage is taken away");
+    ok(between.was.land && between.land === between.was.land, `between two stages the place is still the landscape it was (${between.was.land}, then ${between.land})`);
+    near(between.popupTop, between.was.popupTop, .6, "between two stages the action pop-up has not moved");
+    await settle(600);
+    const again = await page.evaluate(() => {const c = document.querySelector("#cm-board .cm-stage-region[data-renderer=webgl] > canvas"); return {place: !!CrankStage.diagnostics()?.place, fresh: !!c && c !== __areaCanvas};});
+    eq(again, {place: true, fresh: true}, "a new stage is up under the board, with nothing new said by the game");
+    const after = await places(page);
+    near(after.top, before.top, .6, "after the render the other players' boards are where they were");
+    await page.evaluate(() => {const b = document.getElementById("cm-board"); b.style.height = `${b.getBoundingClientRect().height - 160}px`; b.style.flex = "none";});
+    await settle(600);
+    const low = await places(page);
+    ok(low.H < before.H - 100 && low.foot >= -.5 && low.front.b <= low.H + .5, `after the render a board made 160px lower is laid out again inside it (its near edge ${low.foot.toFixed(1)}px above the stage's foot)`);
+    ok(!errors.length, `rendered again by an undo: no page error (${errors.join(" | ")})`);
+    await context.close();
+  }
 } finally {
   await close();
 }

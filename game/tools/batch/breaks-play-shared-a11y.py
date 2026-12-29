@@ -11,7 +11,8 @@ more, and its rules are gone with the pages list that hung off Table.
 SUITES = ['tests/a11y-board.mjs']
 BREAKS = [
     ('the shared header uses light-theme ink on its dark ground', 'crankmagic-stage.css',
-     '.cm-stage-top{color:#edf6ef}', '.cm-stage-top{color:var(--v-ink)}'),
+     '#matrix-v2 .cm-board .cm-stage-top,#matrix-v2 .cm-board .cm-stage-top .cm-board-ribbon li{color:var(--color-ink)}',
+     '#matrix-v2 .cm-board .cm-stage-top,#matrix-v2 .cm-board .cm-stage-top .cm-board-ribbon li{color:#11161f}'),
     ('Camera view buttons inherit unreadable theme ink', 'crankmagic-stage.css',
      '#matrix-v2 .cm-stage-camera .cm-board-views .v-button{height:38px;color:#edf6ef;background:#1c302e}',
      '#matrix-v2 .cm-stage-camera .cm-board-views .v-button{height:38px;background:#1c302e}'),
