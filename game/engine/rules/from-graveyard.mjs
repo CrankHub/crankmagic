@@ -157,8 +157,7 @@ export function explainGraveyard(state, projected, seat, actions = legalActions(
   return projected;
 }
 
-/* What would let this player play a card of exile but isn't open yet: "on a later turn" (plotted, CR 702.170d; warp, 702.185a), or on
-   their own turn alone. */
+/* What names a card of exile for this player to play, open now or not: "on a later turn" (plotted, CR 702.170d; warp, 702.185a). */
 const notYet = (state, player, id) => graveyardFacts.permissions(state, player).filter(({ability}) => (ability.ids ?? []).includes(id));
 
 /**
