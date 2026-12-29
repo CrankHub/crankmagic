@@ -4457,7 +4457,12 @@ globalThis.CrankBoard = Object.seal({
      16:9 beside the pane, with the tray's overlap reserved at its foot; Full screen's cards follow the big board's
      width. Then every row of cards that would run past its zone is overlapped, cards fanning before a board ever
      scrolls or grows (the handoff, D2). */
-  let fitting = false, observer = null;
+  let fitting = false, observer = null, fontsAt = "";
+  /* Which of the fonts the board's words are in are there: its own at three weights, and the names'. */
+  const fontsNow = (host) => {
+    const css = getComputedStyle(host), own = css.fontFamily, names = css.getPropertyValue("--font-display").trim();
+    try {return [["400", own], ["700", own], ["900", own], ["600", names || own]].map(([weight, family]) => Number(document.fonts.check(`${weight} 15px ${family}`))).join("");} catch {return "";}
+  };
   /* Synchronous on purpose: a board drawn and then measured in the same instant is already at its size, so nothing
      is ever painted, or read by a test, at the fallback size for a frame. */
   function fit() {
@@ -4470,6 +4475,7 @@ globalThis.CrankBoard = Object.seal({
       if(header){const combat=header.querySelector('.cm-r4-combat')?.offsetHeight || 0;host.style.setProperty('--hud-top',`${Math.ceil(Math.max(28+30*hudScale()/100,header.offsetHeight-combat))}px`);}
       host.style.setProperty('--full-action-h',`${host.querySelector('.cm-stage-actions')?.offsetHeight || 0}px`);
       host.style.setProperty('--full-action-w',`${host.querySelector('.cm-stage-actions')?.offsetWidth || 0}px`);
+      fontsAt = document.fonts?.check ? fontsNow(host) : "";
       fitCardCaptions(host);
       /* The hand's tray as it would be at the table's card size (Tools): the room the boards leave it, whatever size the
          hand is now (Rob, 2026-10-09). A larger hand runs on below; a smaller one leaves the boards where they are. */
@@ -4778,6 +4784,11 @@ globalThis.CrankBoard = Object.seal({
     observer = new ResizeObserver(() => {if (view && document.getElementById("cm-board")) fit();});
     observer.observe(document.getElementById("cm-board"));
   }
+  /* THE BOARD IS FITTED AGAIN WHEN A FONT ARRIVES (ROB-782). Its layout is taken from words it measures (the smallest card holds its numbers), and a board drawn before
+     the page's own font was there kept what the stand-in font measured until something else fitted it: the first fight, after which the table was not as it had been.
+     Only for a font its words are in, and only where it was fitted without it: a browser loads a page's fonts again for a change such as reduced motion, and that
+     draws nothing. A fight's move is left to run: everything is fitted when it stops. */
+  document.fonts?.addEventListener?.("loadingdone", () => {const host = document.getElementById("cm-board"); if (!fight.raf && view && host && fontsNow(host) !== fontsAt) fit();});
 
   /* THE PAGE UNDER THE BOARD (WCAG 2.4.3, 2.4.7): the board covers the whole window, so the rail, the skip link and the
      footer under it are inert while it is up -- else Tab walks into controls nobody can see. ☰ is the way to the pages. */

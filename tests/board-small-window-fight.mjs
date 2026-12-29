@@ -14,7 +14,9 @@
      5. The same at a Playable area of 200%.
      6. The same where the fonts draw the numbers on cards and piles wider and taller, as another computer's may, and with px to spare. Your board is drawn at its
         full size or nearly: the room between the boards gives first.
-     7. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
+     7. The board is the same whatever drew it first: one drawn before the page's font arrived is, once it is there, the board of a page that had it.
+        A font its words are not in, or one loaded again, lays nothing out.
+     8. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-small-window-fight.mjs
@@ -44,22 +46,35 @@ const at = (phase, attacks) => {
   return v;
 };
 
-async function board({width, height, keep = {}}) {
+/* `css` is on the page from its start; `late` keeps the page's own fonts back until the board has been drawn without them. */
+async function board({width, height, keep = {}, css = "", late = false}) {
   const context = await browser.newContext({viewport: {width, height}, serviceWorkers: "block"});
   await context.addInitScript((keep) => {
     for (const [k, v] of Object.entries({"cm-board-view": "full", "crankmagic-audio-muted": "true", "cm-stage-land-draw": "still", ...keep})) localStorage.setItem(k, v);
   }, keep);
+  if (css) await context.addInitScript((css) => {
+    const put = () => {const el = document.createElement("style"); el.textContent = css; document.head.append(el);};
+    if (document.head) put(); else new MutationObserver((_, seen) => {if (document.head) {seen.disconnect(); put();}}).observe(document, {childList: true, subtree: true});
+  }, css);
   const page = await context.newPage(), errors = [];
   let socket = null;
   if (stub) await stub(page);
+  let arrive, held = 0, without = null;
+  const gate = new Promise((done) => {arrive = done;});
+  if (late) await page.route(/\.woff2?(\?|$)/, async (r) => {held += 1; await gate; await r.fallback();});
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`${base}/index.html*`, (r) => r.fulfill({contentType: "text/html", body: html}));
   await page.route(`${base}/api/me`, (r) => r.fulfill({json: {email: "side@example.com"}}));
   await page.route(`${base}/api/library**`, (r) => r.fulfill({json: {head: null}}));
   await page.route(`${base}/api/tables**`, (r) => r.fulfill({json: {table, now: Date.now()}}));
   await page.routeWebSocket(new RegExp(`/api/tables/${TABLE}/connect$`), (ws) => {socket = ws; ws.send(JSON.stringify({type: "view", view: at("MAIN1", null)}));});
-  await page.goto(`${base}/index.html#table?id=${TABLE}`);
+  await page.goto(`${base}/index.html#table?id=${TABLE}`, late ? {waitUntil: "commit"} : {});   /* a page is not loaded until its fonts are */
   await page.locator("#cm-board :is(.cm-stage-front, .cm-stage-big) .cm-bcard").first().waitFor({timeout: 60000});
+  if (late) {
+    await page.waitForFunction(() => parseFloat(document.querySelector("#cm-board .cm-stage-front .cm-mat")?.style.getPropertyValue("--caption-card-min")) > 0 && CrankStage.geometryNow()?.front);
+    without = {held, font: await page.evaluate(() => document.fonts.check('900 15px Lato')), ...await plan(page)};
+    arrive();
+  }
   await page.evaluate(() => document.fonts.ready);
   /* What of your side is outside the window, and the camera. */
   await page.evaluate(() => {
@@ -110,7 +125,7 @@ async function board({width, height, keep = {}}) {
   const strip = (state) => page.locator("#cm-board .cm-combat").first().waitFor({state, timeout: 15000});
   const fight = (phase, attacks) => watch(async () => {send(at(phase, attacks)); await strip("visible");});
   const after = () => watch(async () => {send(at("MAIN2", null)); await strip("detached");});
-  return {context, page, errors, side, fight, after, still};
+  return {context, page, errors, side, fight, after, still, without};
 }
 const MOST = {"cm-board-opponents-v1": "500", "cm-board-opponent-cards-v1": "500"};
 /* The boards on the table's plane, before the camera: what stands where. */
@@ -124,8 +139,12 @@ const plan = (page) => page.evaluate(() => {
 });
 /* The room between their boards and yours, and the water in it, where nothing asks for that room (plane pixels). */
 const WIDE = [86, 54];
-async function fights(name, keep, {width = 1366, height = 640, fonts = ""} = {}) {
-  const b = await board({width, height, keep}), before = (await plan(b.page)).least;
+async function fights(name, keep, {width = 1366, height = 640, fonts = "", css = "", late = false} = {}) {
+  const b = await board({width, height, keep, css, late}), before = (await plan(b.page)).least;
+  if (late) {
+    ok(b.without.held > 0 && !b.without.font, `${name}: the board was drawn without the page's font (${b.without.held} held back)`);
+    ok(b.without.least !== before, `${name}: whose numbers another font draws at another width (cards of at least ${b.without.least}px, then ${before})`);
+  }
   if (fonts) {
     await b.page.addStyleTag({content: fonts});
     for (const w of [width - 6, width]) {await b.page.setViewportSize({width: w, height}); await b.page.waitForTimeout(250);}   /* the board measures its words again */
@@ -166,6 +185,20 @@ async function roomy() {
   eq(b.errors, [], "1440x900: no page errors");
   await b.context.close();
 }
+async function again() {
+  const b = await board({width: 1366, height: 640}), seen = await b.page.evaluate(async () => {
+    const host = document.getElementById("cm-board"), style = host.style.setProperty.bind(host.style);
+    let fits = 0;
+    host.style.setProperty = (...a) => {if (a[0] === "--full-action-h") fits += 1; return style(...a);};   /* the board's own fit sets it, once */
+    const tell = async () => {document.fonts.dispatchEvent(new Event("loadingdone")); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const n = fits; fits = 0; return n;};
+    const out = [await tell()];
+    window.dispatchEvent(new Event("resize")); host.style.width = "1300px"; await new Promise((r) => setTimeout(r, 300)); out.push(fits > 0);
+    return out;
+  });
+  eq(seen, [0, true], "a font that comes again lays the board out not once more, and a change of its size does");
+  eq(b.errors, [], "fonts again: no page errors");
+  await b.context.close();
+}
 try {
   const sizes = {}, failed = [], jobs = [
     async () => {sizes.usual = await fights("opponents at 100%", {});},
@@ -176,9 +209,13 @@ try {
     () => fights("playable area 200%", {"cm-board-area-v1": "200"}),
     () => fights("wider numbers", {}, {fonts: WIDER}),
     () => fights("wider numbers, opponents at their most, playable area 200%", {...MOST, "cm-board-area-v1": "200"}, {fonts: WIDER}),
+    () => fights("numbers of a fraction of a pixel, from the page's start", MOST, {css: WIDER.replace("1px", ".37px").replace("1.4", "1.27")}),
+    async () => {sizes.late = await fights("the font late, opponents at their most", MOST, {late: true});},
+    again,
     roomy];
   await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every one reports */
   if (sizes.usual && sizes.most) try {ok(sizes.most.others > sizes.usual.others * 1.3 && sizes.most.card > sizes.usual.card * 1.5, `out of the fight the largest opponents are larger (${JSON.stringify([sizes.usual.others, sizes.most.others, sizes.usual.card, sizes.most.card])})`);} catch (e) {failed.push(e);}
+  if (sizes.late && sizes.most) try {eq(sizes.late, sizes.most, "a board drawn before its font arrived is laid out as one that had it");} catch (e) {failed.push(e);}
   for (const e of failed) console.error(e.message);
   if (failed.length) process.exitCode = 1;
 } finally {await close();}
