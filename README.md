@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 844 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 847 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1274,6 +1274,9 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `game-export` — `tests/game-export.mjs` (the owner's export of every game that ended in a window, and the deck-tuning report built from it: ROB-668)
 - `game-table` — `tests/game-table.mjs`
 - `lounge-registry` — `tests/lounge-registry.mjs` (the Pre-lobby's lists: `live` and `mine` from the registry object, private tables kept to their seats, the organizer and the owner; the new create fields; `users/search`; `ai-seat`'s levels; no address anywhere)
+- `marker-colors` — `tests/marker-colors.mjs` (the eight marker colors: far enough apart in four kinds of color vision, clear on the dark board, the same eight on the page and the server)
+- `new-game-seats` — `tests/new-game-seats.mjs` (a deck set out for an invited person, theirs once they sit, with nothing of the host's library; marker colors checked, distinct and steady)
+- `new-game-pickers` — `tests/new-game-pickers.mjs` (New game's deck and marker color pickers in a browser at four sizes, the commander beside the list, both carried to the lobby and the board)
 - `lounge-lobby` — `tests/lounge-lobby.mjs` (the Lobby's seat operations, an AI seat's mat chosen for it, AI decks by anyone seated, requests to join seen by the organizer alone, quit, the log)
 - `lounge-watch` — `tests/lounge-watch.mjs` (`connect?watch=1`: a spectator is sent the public view alone, none of a seat's hand, and its action frames are refused)
 - `lag-probe` — `tests/lag-probe.mjs` (ROB-619: `tools/lag-probe.mjs` against a local table in Chromium; every action's receipt, the room's time, the board's draw and its paint, pings, and a Chrome trace per view; eight breaks)

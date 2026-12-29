@@ -3782,7 +3782,7 @@
   {
    "id": "jstep:table.4",
    "kind": "JourneyStep",
-   "name": "Every human seat ready: a ten-second countdown, then the game starts.",
+   "name": "Every human seat ready: a five-second countdown, then the game starts.",
    "journey": "journey:table",
    "order": 4,
    "status": "intent"

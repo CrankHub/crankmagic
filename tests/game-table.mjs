@@ -7,7 +7,7 @@
  *   Join    the invited person lands on that seat and holds only it; a stranger's or a spent code is refused.
  *   Deck    each person brings their own, the host brings the AIs'; an unplayable deck is refused by name;
  *           nobody sees another seat's cards.
- *   Start   only the host; the 10-second countdown waits for every person, a seat unreadying or the host's
+ *   Start   only the host; the 5-second countdown waits for every person, a seat unreadying or the host's
  *           Cancel stops it, and nothing launches early; then the room starts and each person has a seat in it.
  *   Door    the Worker is shut without Play's binding, takes writes only from the app, and a table's socket
  *           only from this site; strangers see no table.
@@ -130,8 +130,8 @@ let now = Date.parse("2026-09-26T20:00:00Z");
   await t.ready(SAM, true, now);
   await refuses(t.start(MAYA, now), 403, /Only the host/, "only the host starts it");
   const at = await t.start(ROB, now);
-  eq(at - now, 10000, "the countdown is ten seconds");
-  eq(await t.tick(now + 9999), null, "nothing starts before it ends");
+  eq(at - now, 5000, "the countdown is five seconds");
+  eq(await t.tick(now + 4999), null, "nothing starts before it ends");
   await t.cancel(ROB, now + 2000);
   eq((await t.view(ROB)).phase, "selecting", "the host's Cancel stops it");
   await refuses(t.cancel(ROB, now + 2000), 409, /No countdown/, "and there is then nothing to cancel");
@@ -184,7 +184,7 @@ function objectCtx() {
   await call("POST", "/table/deck", ROB, {seatId: 0, deck: deckFor("r3")}); await call("POST", "/table/deck", MAYA, {seatId: 1, deck: deckFor("m3")});
   await call("POST", "/table/ready", ROB, {ready: true}); await call("POST", "/table/ready", MAYA, {ready: true});
   const started = await call("POST", "/table/start", ROB);
-  eq([started.status, alarms.at(-1)], [200, now + 10000], "Start sets the object's alarm for the countdown's end");
+  eq([started.status, alarms.at(-1)], [200, now + 5000], "Start sets the object's alarm for the countdown's end");
   await call("POST", "/table/cancel", ROB);
   eq(alarms.at(-1), "deleted", "Cancel clears it");
   await call("POST", "/table/start", ROB);

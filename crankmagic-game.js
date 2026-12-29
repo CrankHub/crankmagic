@@ -1029,7 +1029,7 @@
     return `<div class="cm-lobby-ready">${b(ready ? "Ready" : "Ready Up", "lobby-ready", attrs, !ready, {cls: "compact" + (ready ? " is-on" : "")})}</div>`;
   }
 
-  /* THE COUNTDOWN. Ten seconds, as Rob asked and as the README says. It begins by itself the
+  /* THE COUNTDOWN. Five seconds (Rob, 2026-12-29; it was ten), as the online table counts. It begins by itself the
      moment the table is ready, and Start begins it at any time the host wants. Losing
      readiness -- a seat stands up, a deck stops validating -- stops it, because a table that
      keeps counting toward a game it can no longer start is lying to the room. */
@@ -1070,7 +1070,7 @@
     return hostReachable;
   }
 
-  const COUNTDOWN_SECONDS = 10;
+  const COUNTDOWN_SECONDS = 5;
   let countdownEndsAt = 0, countdownTimer = null;
   /* Stop has to mean stop. cancelCountdown redraws, the redraw asks syncCountdown again, and a
      table that is still ready would have started counting straight back up -- so an explicit

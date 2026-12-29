@@ -38,6 +38,7 @@ import {startRoom, openRoom, RoomError, basicCards, PILOT_RULES} from "./room.mj
 import {createMatchStore} from "../engine/storage.mjs";
 import {resultRecord} from "./result-record.mjs";
 import {loungeOn} from "./lounge.mjs";
+import {markersFor} from "./markers.mjs";
 import {readSeatAi} from "../engine/pilots/roster.mjs";
 
 /* An AI seat's setting (AI-2) and persona (docs/ai-players/PLAN-2026-10-26.html §7), as the roster offers them
@@ -270,7 +271,7 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
     /** A new table, the host in seat 1. Seats after the first are a person to invite or an AI. */
     /* `llmAllowed`: whether this host may seat an AI on Claude (the LLM seat, AI-2), which the table's object works out
        from the AI door's gates (cloud/game-room.mjs); without it, such a seat is refused. */
-    async create({tableId, host, hostName, seats, settings = {}, playtest = false, llmAllowed = false, privacy, observe = false, admin = false, now = Date.now()}) {
+    async create({tableId, host, hostName, hostColor, seats, settings = {}, playtest = false, llmAllowed = false, privacy, observe = false, admin = false, now = Date.now()}) {
       if (!TABLE_ID.test(String(tableId || ""))) throw new TableError(400, "A table needs its id.");
       if (await storage.get(KEY) !== null) throw new TableError(409, "This table already exists.");
       if (observe === true) {
@@ -284,6 +285,7 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* An AI seat plays at a setting (AI-2, Rob, 2026-10-10): "easy" or "normal", normal unless the host chose easy; or
          "llm", an AI on Claude, only where the AI door lets this host seat one. */
       if (others.some((s) => s && s.kind === "ai" && s.level === "llm") && !llmAllowed) throw new TableError(403, "An AI on Claude needs CrankMagic's AI features, switched on here and open to you. Choose a Normal or Easy AI.");
+      const colors = markersFor([hostColor, ...others.map((s) => s && s.color)], (status, message) => {throw new TableError(status, message);});
       const all = [{kind: "human", name: clean(hostName) || "Host"}, ...others.map((s, i) => (s && s.kind === "ai"
         ? {kind: "ai", name: clean(s.name) || `AI ${i + 2}`, level: levelOf(s), ...(personaOf(s) ? {persona: personaOf(s)} : {})}
         : {kind: "human", name: clean(s && s.name) || `Seat ${i + 2}`}))];
@@ -292,6 +294,7 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
         lifecycle: createTable({tableId, seats: all.map((s, seatId) => ({seatId, kind: s.kind, name: s.name, ...(s.level ? {level: s.level} : {}), ...(s.persona ? {persona: s.persona} : {}), occupied: seatId === 0})), settings: {startingLife: 40, bracketLimit: null, ...settings}}),
         members: {0: host}, invites: [], decks: {}, matches: [], away: {}, playtest: playtest === true,
       };
+      if (colors) record.colors = colors;
       lounge.decorate(record, others, {privacy, now});
       await save();
       return api.view(host, {admin});
@@ -314,6 +317,7 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       if (!record.invites.some((i) => i.seatId === seatId)) throw new TableError(404, "That seat has no invitation out.");
       step({type: "uninvited", seatId}, now);
       record.invites = record.invites.filter((i) => i.seatId !== seatId);
+      delete record.decks[seatId];   /* a deck set out for the person who is no longer coming */
       await save();
       return api.view(email);
     },
@@ -347,14 +351,21 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       return [...new Set(names.map((n) => clean(n, 200)).filter(Boolean))].filter((n) => !known(n)).sort();
     },
 
-    /** A seat's deck: the person's own, or, for an AI seat, the host's choice (and an AI with a deck is ready). */
+    /** A seat's deck: the person's own, or, for an AI seat, the host's choice (and an AI with a deck is ready). And, before an
+        invited person arrives, the deck the host sets out for them (Linear ROB-769; Rob, 2026-12-28: "I can essentially
+        pre-assign them a deck. They can change it in the lobby if they want"): only the host, only a seat an invitation holds, and
+        only until they sit down -- from then on it is theirs alone, as any person's. Which deck of the host's library it was is
+        not kept (`readSource`), so nobody but the host ever learns it, and the guest's game is never filed under it. */
     async deck(email, seatId, deck, now) {
       await load();
       const seat = record.lifecycle.seats[seatId];
       if (!seat) throw new TableError(400, "There is no such seat.");
       /* Anyone at the table brings an AI seat's deck (Rob's Lobby, 2026-10-28); a person's own seat stays its sitter's. */
-      if (seat.kind === "ai" ? !(isHost(email) || seatOf(email) !== null) : seatOf(email) !== seatId) throw new TableError(403, "That is not your seat to choose for.");
+      const setOut = seat.kind === "human" && !seat.occupied && seat.invited && isHost(email);
+      if (seat.kind === "human" && !seat.occupied && !seat.invited && isHost(email)) throw new TableError(409, "Nobody is invited to that seat yet, so it can't be given a deck. Invite a player to it first, or make it an AI seat.");
+      if (seat.kind === "ai" ? !(isHost(email) || seatOf(email) !== null) : seatOf(email) !== seatId && !setOut) throw new TableError(403, "That is not your seat to choose for.");
       const read = readDeck(deck, cardsAt(record), {playtest: record.playtest === true}), limit = rulesOf().bracketLimit;
+      if (setOut) delete read.source;
       if (limit !== null && read.bracket !== null && read.bracket > limit)
         throw new TableError(409, `${read.name} is bracket ${read.bracket}, above this table's limit of ${limit}. Choose a deck at bracket ${limit} or lower, or ask the host to raise the limit.`);
       const version = (await sha256(JSON.stringify(read))).slice(0, 16);
@@ -841,7 +852,7 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
         } : null,
         seats: t.seats.map((s) => ({
           seatId: s.seatId, kind: s.kind, name: s.name, ...(s.kind === "ai" ? {level: levelOf(s), ...(personaOf(s) ? {persona: personaOf(s)} : {})} : {}), occupied: s.occupied, connected: s.connected, ready: s.ready,
-          invited: s.invited, you: s.seatId === mine, mat: (record.mats || {})[s.seatId] || "felt",
+          invited: s.invited, you: s.seatId === mine, mat: (record.mats || {})[s.seatId] || "felt", ...((record.colors || {})[s.seatId] ? {color: record.colors[s.seatId]} : {}),
           deck: record.decks[s.seatId] ? {name: record.decks[s.seatId].name, commander: record.decks[s.seatId].commander, bracket: record.decks[s.seatId].bracket ?? null} : null,
           ...(s.seatId === mine && record.decks[s.seatId] ? {cards: record.decks[s.seatId].cards.length, source: record.decks[s.seatId].source || null} : {}),
           ...lounge.seatExtra(s),
