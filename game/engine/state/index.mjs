@@ -165,6 +165,9 @@ export function createState(pod) {
     ...(pod?.flashbackTaps === true ? {flashbackTaps: true} : {}),
     /* And an escape cast tapped for the same way (rules/actions.mjs, `escapeTaps`; ROB-731). Only a pod that asks carries the key. */
     ...(pod?.escapeTaps === true ? {escapeTaps: true} : {}),
+    /* And a cast for an alternative cost, and a convoked one (rules/actions.mjs, `alternativeTaps`, `convokeTaps`; ROB-762). Only a pod that asks
+       carries each key. */
+    ...(pod?.alternativeTaps === true ? {alternativeTaps: true} : {}), ...(pod?.convokeTaps === true ? {convokeTaps: true} : {}),
     /* And tapped for with sources that ask a price or make more as they are tapped (rules/actions.mjs, `pricedTaps`), and an {X} spell's
        reduction read with its X counted in (`xReduced`); ROB-730; and the damage a source deals for being tapped (`hurtTaps`; City of
        Brass). Only a pod that asks carries each key. */
