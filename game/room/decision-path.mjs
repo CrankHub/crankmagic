@@ -18,6 +18,8 @@ export function decisionPath(state, choice, option, action, script) {
     if(action.kind==='cast'){
       const methods=['convoke','delve'].filter(key=>action[key]);
       add('payment-method',methods,methods.length ? methods.map(key=>({convoke:'Convoke',delve:'Delve'})[key]).join(' / ') : 'Mana cost','casting');
+      // What the creatures picked leave is tapped for (rules/actions.mjs, convokeTaps; ROB-762): what is paid in mana is not the printed cost.
+      if(action.convoke && action.autoTap)add('cost:convoke-rest',true,'Tap mana sources for the rest','cost');
     }
     // These facts choose a spell's face or its alternative casting method before its modes.
     // A split card's half (CR 709.3; Expansion // Explosion) is chosen the same way, named by the offer's label.
@@ -25,6 +27,9 @@ export function decisionPath(state, choice, option, action, script) {
       const ability=field==='alternative' ? state.objects[action.objectId]?.abilities?.[action[field]] : null;
       add(`cast:${field}`,action[field],ability?.text || ({adventure:option.label,face:option.label,half:option.label,disguise:'Face down',free:'Without paying its mana cost',flashback:'Flashback',escape:'Escape'})[field] || field,'casting');
     }
+    // Beside an alternative cost that is tapped for too (rules/actions.mjs, alternativeTaps; ROB-762), the printed cost is a pick by its own name.
+    const own=action.kind==='cast' && action.autoTap && state.alternativeTaps===true && !['adventure','half','disguise','alternative','flashback','escape'].some(f=>action[f]!==undefined && action[f]!==false) ? state.objects[action.objectId] : null;
+    if(own?.abilities?.some(a=>a.rule==='alternative-cost'))add('printed-cost',true,`Mana cost ${own.manaCost}`,'casting');
   }
   const modes=action?.modes ?? option.modes;
   if(Array.isArray(modes)) {
