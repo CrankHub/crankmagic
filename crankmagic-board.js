@@ -4778,6 +4778,10 @@ globalThis.CrankBoard = Object.seal({
     observer = new ResizeObserver(() => {if (view && document.getElementById("cm-board")) fit();});
     observer.observe(document.getElementById("cm-board"));
   }
+  /* THE BOARD IS FITTED AGAIN WHEN A FONT ARRIVES (ROB-782). Its layout is taken from words it measures (the smallest card holds its numbers), and a board drawn before
+     the page's own font was there kept what the stand-in font measured until something else fitted it: the first fight, after which the table was not as it had been.
+     A fight's move is left to run: everything is fitted when it stops. */
+  document.fonts?.addEventListener?.("loadingdone", () => {if (!fight.raf && view && document.getElementById("cm-board")) fit();});
 
   /* THE PAGE UNDER THE BOARD (WCAG 2.4.3, 2.4.7): the board covers the whole window, so the rail, the skip link and the
      footer under it are inert while it is up -- else Tab walks into controls nobody can see. ☰ is the way to the pages. */
