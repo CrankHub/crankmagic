@@ -4458,10 +4458,12 @@ globalThis.CrankBoard = Object.seal({
      width. Then every row of cards that would run past its zone is overlapped, cards fanning before a board ever
      scrolls or grows (the handoff, D2). */
   let fitting = false, observer = null, fontsAt = "";
-  /* Which of the fonts the board's words are in are there: its own at three weights, and the names'. */
+  /* Which web fonts of the families the board's words are in are there. Each font's own state is read: document.fonts.check() says yes to one still on its way
+     where the computer has a font of that name installed, though the words are drawn in neither. */
   const fontsNow = (host) => {
-    const css = getComputedStyle(host), own = css.fontFamily, names = css.getPropertyValue("--font-display").trim();
-    try {return [["400", own], ["700", own], ["900", own], ["600", names || own]].map(([weight, family]) => Number(document.fonts.check(`${weight} 15px ${family}`))).join("");} catch {return "";}
+    const css = getComputedStyle(host), family = (f) => f.trim().replace(/^["']|["']$/g, "");
+    const ours = new Set(`${css.fontFamily},${css.getPropertyValue("--font-display")}`.split(",").map(family));
+    return [...document.fonts || []].filter((f) => f.status === "loaded" && ours.has(family(f.family))).map((f) => [f.family, f.weight, f.style, f.unicodeRange].join(" ")).sort().join("; ");
   };
   /* Synchronous on purpose: a board drawn and then measured in the same instant is already at its size, so nothing
      is ever painted, or read by a test, at the fallback size for a frame. */
@@ -4475,7 +4477,7 @@ globalThis.CrankBoard = Object.seal({
       if(header){const combat=header.querySelector('.cm-r4-combat')?.offsetHeight || 0;host.style.setProperty('--hud-top',`${Math.ceil(Math.max(28+30*hudScale()/100,header.offsetHeight-combat))}px`);}
       host.style.setProperty('--full-action-h',`${host.querySelector('.cm-stage-actions')?.offsetHeight || 0}px`);
       host.style.setProperty('--full-action-w',`${host.querySelector('.cm-stage-actions')?.offsetWidth || 0}px`);
-      fontsAt = document.fonts?.check ? fontsNow(host) : "";
+      fontsAt = fontsNow(host);
       fitCardCaptions(host);
       /* The hand's tray as it would be at the table's card size (Tools): the room the boards leave it, whatever size the
          hand is now (Rob, 2026-10-09). A larger hand runs on below; a smaller one leaves the boards where they are. */
@@ -4586,7 +4588,13 @@ globalThis.CrankBoard = Object.seal({
     const mat = region.querySelector(".cm-stage-front .cm-mat"), piles = [...(mat?.querySelectorAll(".cm-board-pile") || [])];
     if (!piles.length || !mat.querySelector(".cm-mat-grid .cm-board-field")) return 0;
     const least = Math.max(FRONT_CARD, parseFloat(mat.style.getPropertyValue("--caption-card-min")) || 0), {extra, header} = zoneMetrics(mat);
-    const words = Math.max(...piles.map((p) => p.offsetHeight - (p.querySelector(".cm-bcard")?.offsetHeight || 0)));
+    /* A caption's own height and its pile's frame, rounded up once. The pile less its card is two rounded heights: with a caption of a part of a px it came to one or
+       the other of two values by the size the cards were last drawn at, and the table to two sizes. */
+    const px = (css, ...keys) => keys.reduce((sum, key) => sum + (parseFloat(css[key]) || 0), 0);
+    const words = Math.ceil(Math.max(...piles.map((p) => {
+      const caption = p.querySelector("figcaption");
+      return px(getComputedStyle(p), "paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth") + (caption ? px(getComputedStyle(caption), "height") : 0);
+    })));
     const zones = 2 * (Math.ceil(least * cardRow(mat) + 4) + 8) * 1.2 + extra + header;
     return Math.ceil(Math.max(zones, 2 * (Math.ceil(least * 1.4) + words) + FRONT_GAP + 4)) + 2;
   }

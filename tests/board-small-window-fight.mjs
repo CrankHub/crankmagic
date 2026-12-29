@@ -16,7 +16,8 @@
         full size or nearly: the room between the boards gives first.
      7. The board is the same whatever drew it first: one drawn before the page's font arrived is, once it is there, the board of a page that had it.
         A font its words are not in, or one loaded again, lays nothing out.
-     8. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
+     8. What your rows need is one figure for one board, whatever size its cards were last drawn at.
+     9. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-small-window-fight.mjs
@@ -56,6 +57,8 @@ async function board({width, height, keep = {}, css = "", late = false}) {
     const put = () => {const el = document.createElement("style"); el.textContent = css; document.head.append(el);};
     if (document.head) put(); else new MutationObserver((_, seen) => {if (document.head) {seen.disconnect(); put();}}).observe(document, {childList: true, subtree: true});
   }, css);
+  /* As on a computer with a font of the same name installed: there the browser says the page's own is ready while it is still on its way. */
+  if (late) await context.addInitScript(() => {document.fonts.check = () => true;});
   const page = await context.newPage(), errors = [];
   let socket = null;
   if (stub) await stub(page);
@@ -72,7 +75,7 @@ async function board({width, height, keep = {}, css = "", late = false}) {
   await page.locator("#cm-board :is(.cm-stage-front, .cm-stage-big) .cm-bcard").first().waitFor({timeout: 60000});
   if (late) {
     await page.waitForFunction(() => parseFloat(document.querySelector("#cm-board .cm-stage-front .cm-mat")?.style.getPropertyValue("--caption-card-min")) > 0 && CrankStage.geometryNow()?.front);
-    without = {held, font: await page.evaluate(() => document.fonts.check('900 15px Lato')), ...await plan(page)};
+    without = {held, font: await page.evaluate(() => [...document.fonts].filter((f) => /Lato/.test(f.family)).map((f) => `${f.weight} ${f.status}`)), ...await plan(page)};
     arrive();
   }
   await page.evaluate(() => document.fonts.ready);
@@ -142,7 +145,7 @@ const WIDE = [86, 54];
 async function fights(name, keep, {width = 1366, height = 640, fonts = "", css = "", late = false} = {}) {
   const b = await board({width, height, keep, css, late}), before = (await plan(b.page)).least;
   if (late) {
-    ok(b.without.held > 0 && !b.without.font, `${name}: the board was drawn without the page's font (${b.without.held} held back)`);
+    ok(b.without.held > 0 && b.without.font.length > 0 && !b.without.font.some((f) => f.endsWith(" loaded")), `${name}: the board was drawn without the page's font (${b.without.held} held back; Lato: ${b.without.font.join(", ")})`);
     ok(b.without.least !== before, `${name}: whose numbers another font draws at another width (cards of at least ${b.without.least}px, then ${before})`);
   }
   if (fonts) {
@@ -199,6 +202,32 @@ async function again() {
   eq(b.errors, [], "fonts again: no page errors");
   await b.context.close();
 }
+async function steady() {
+  const b = await board({width: 1366, height: 640}), seen = await b.page.evaluate(async () => {
+    const stage = CrankStage, tick = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), style = document.createElement("style"), out = {};
+    let need = null;
+    globalThis.CrankStage = {...stage, layout: (box, opts) => {if (opts?.frontMin) need = opts.frontMin; return stage.layout(box, opts);}};
+    document.head.append(style);
+    for (const h of [24, 24.4, 25.6, 26.25]) {
+      const needs = new Set(), drawn = new Set();
+      for (let w = 38; w <= 70; w += 1.5) {
+        style.textContent = `#matrix-v2 .cm-board .cm-board-pile{--bc:${w}px!important}#matrix-v2 .cm-board .cm-board-pile>figcaption{height:${h}px!important;min-height:0!important}`;
+        await tick(); need = null; window.dispatchEvent(new Event("resize")); document.getElementById("cm-board").style.paddingRight = `${w % 2}px`;
+        for (let i = 0; i < 20 && need === null; i += 1) await tick();
+        needs.add(need); drawn.add(document.querySelector("#cm-board .cm-stage-front .cm-board-pile .cm-bcard").offsetWidth);
+      }
+      out[h] = {needs: [...needs], sizes: drawn.size};
+    }
+    globalThis.CrankStage = stage;
+    return out;
+  });
+  for (const [h, {needs, sizes}] of Object.entries(seen)) {
+    ok(sizes > 10, `captions of ${h}px: cards were drawn at many sizes (${sizes})`);
+    ok(needs.length === 1 && needs[0] > 0, `captions of ${h}px: your rows need one height, whatever size the cards were drawn at (${needs.join(", ")})`);
+  }
+  eq(b.errors, [], "one need: no page errors");
+  await b.context.close();
+}
 try {
   const sizes = {}, failed = [], jobs = [
     async () => {sizes.usual = await fights("opponents at 100%", {});},
@@ -211,7 +240,7 @@ try {
     () => fights("wider numbers, opponents at their most, playable area 200%", {...MOST, "cm-board-area-v1": "200"}, {fonts: WIDER}),
     () => fights("numbers of a fraction of a pixel, from the page's start", MOST, {css: WIDER.replace("1px", ".37px").replace("1.4", "1.27")}),
     async () => {sizes.late = await fights("the font late, opponents at their most", MOST, {late: true});},
-    again,
+    again, steady,
     roomy];
   await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every one reports */
   if (sizes.usual && sizes.most) try {ok(sizes.most.others > sizes.usual.others * 1.3 && sizes.most.card > sizes.usual.card * 1.5, `out of the fight the largest opponents are larger (${JSON.stringify([sizes.usual.others, sizes.most.others, sizes.usual.card, sizes.most.card])})`);} catch (e) {failed.push(e);}
