@@ -15,6 +15,7 @@
      6. The same where the fonts draw the numbers on cards and piles wider and taller, as another computer's may, and with px to spare. Your board is drawn at its
         full size or nearly: the room between the boards gives first.
      7. The board is the same whatever drew it first: one drawn before the page's font arrived is, once it is there, the board of a page that had it.
+        A font its words are not in, or one loaded again, lays nothing out.
      8. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
@@ -184,6 +185,20 @@ async function roomy() {
   eq(b.errors, [], "1440x900: no page errors");
   await b.context.close();
 }
+async function again() {
+  const b = await board({width: 1366, height: 640}), seen = await b.page.evaluate(async () => {
+    const host = document.getElementById("cm-board"), style = host.style.setProperty.bind(host.style);
+    let fits = 0;
+    host.style.setProperty = (...a) => {if (a[0] === "--full-action-h") fits += 1; return style(...a);};   /* the board's own fit sets it, once */
+    const tell = async () => {document.fonts.dispatchEvent(new Event("loadingdone")); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const n = fits; fits = 0; return n;};
+    const out = [await tell()];
+    window.dispatchEvent(new Event("resize")); host.style.width = "1300px"; await new Promise((r) => setTimeout(r, 300)); out.push(fits > 0);
+    return out;
+  });
+  eq(seen, [0, true], "a font that comes again lays the board out not once more, and a change of its size does");
+  eq(b.errors, [], "fonts again: no page errors");
+  await b.context.close();
+}
 try {
   const sizes = {}, failed = [], jobs = [
     async () => {sizes.usual = await fights("opponents at 100%", {});},
@@ -196,6 +211,7 @@ try {
     () => fights("wider numbers, opponents at their most, playable area 200%", {...MOST, "cm-board-area-v1": "200"}, {fonts: WIDER}),
     () => fights("numbers of a fraction of a pixel, from the page's start", MOST, {css: WIDER.replace("1px", ".37px").replace("1.4", "1.27")}),
     async () => {sizes.late = await fights("the font late, opponents at their most", MOST, {late: true});},
+    again,
     roomy];
   await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every one reports */
   if (sizes.usual && sizes.most) try {ok(sizes.most.others > sizes.usual.others * 1.3 && sizes.most.card > sizes.usual.card * 1.5, `out of the fight the largest opponents are larger (${JSON.stringify([sizes.usual.others, sizes.most.others, sizes.usual.card, sizes.most.card])})`);} catch (e) {failed.push(e);}
