@@ -4689,13 +4689,14 @@ function performOffered(state, player, action, during) {
   if (action.kind === "turn-face-up") {
     const events = [];
     /* Tapped for (faceUpTapPlans): the way picked, or the one there is -- each source's mana ability activated, as an ability
-       that taps for itself has them (CR 602.2b, 601.2g), before the cost is paid from the pool. */
+       that taps for itself has them (CR 602.2b, 601.2g), before the cost is paid from the pool. By the way's own ability where
+       it names one (tapFor): a Treasure's or a pain land's mana is no plain {T} output of its source (ROB-746). */
     if (action.autoTap === true) {
       const ways = faceUpTapPlans(state, player, action, TAP_CHOICES);
       const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
       if (!tapped) throw new Error(`${state.objects[action.objectId].faceDownCard.card} cannot be tapped for that way now`);
       const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
-      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...tapVia(units.get(tap.id), tap.color)}));
+      for (const tap of tapped.taps) events.push(...tapFor(state, player, tap, units));
     }
     /* Recomputed, as a cast's payment is: what pays it, now. */
     const payment = faceUpCost(state, player, action.objectId, action.disguise === true);

@@ -157,6 +157,9 @@ export function createState(pod) {
     /* And a draw one effect makes larger replaced by another that looks for two or more (script/effects/zones.mjs, redrawn;
        Thought Reflection beside another player's Alms Collector; ROB-723). Only a pod that asks carries the key, as above. */
     ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}),
+    /* And deathtouch damage asked about by one check of state-based actions, its mark then dropped (rules/sba.mjs; ROB-753). Only
+       a pod that asks carries the key, as above. */
+    ...(pod?.deathtouchOnce === true ? {deathtouchOnce: true} : {}),
     /* A draw replaced by "you and that player each draw a card" said in the history (script/effects/zones.mjs, sayInstead). */
     ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
@@ -172,6 +175,9 @@ export function createState(pod) {
        reduction read with its X counted in (`xReduced`); ROB-730; and the damage a source deals for being tapped (`hurtTaps`; City of
        Brass). Only a pod that asks carries each key. */
     ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.hurtTaps === true ? {hurtTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {}),
+    /* And a permanent that came after another left the battlefield not triggering on that (rules/trigger.mjs, cameAfter; ROB-761). Only a
+       pod that asks carries the key. */
+    ...(pod?.leavesLookBack === true ? {leavesLookBack: true} : {}),
     /* And the players who may play their land in any step of their own turn, not only a main phase (rules/actions.mjs,
        `landAnyStep`; Rob, 2026-10-21: "When I am on any step of my turn, I should be able to play a land"): a house rule,
        for the people at a table, never its AI seats. Only a pod that names them carries the key, as above. */

@@ -43,7 +43,13 @@ ok(d6Rows.some((r) => r.id === staff.id) && d6Rows.some((r) => r.id === bombardm
 const opts = {relate: Graph.relate, loops: Loops, strategies: Strategies, commanders: [krenko], mechanics: ["Goblin tribal", "Tokens", "ETB triggers"]};
 
 /* 1. Krenko's hundred: pairs, chains, strategies, timing. */
+/* What the hundred costs is this thread's own CPU, not the clock on the wall: on a busy runner the clock also counts the time
+   spent waiting for a core. The model is synchronous, so on a quiet machine the two agree. The breaks file slows it to prove this. */
+ok(typeof process.threadCpuUsage === "function", "this Node measures a thread's own CPU (process.threadCpuUsage, Node 22.22 and later)");
+const cpuBefore = process.threadCpuUsage();
 const r = Synergies.synergies(d6Rows, {...opts, pool: []});
+const cpuUsed = process.threadCpuUsage(cpuBefore);
+const cpuMs = Math.round((cpuUsed.user + cpuUsed.system) / 1000);
 ok(r.cards === d6Rows.length && r.spells < r.cards, "every row counted; lands set aside for the joins");
 ok(r.strategies.includes("tribal-payoff") && r.strategies.includes("sacrifice-supply"), `Krenko declares tribal payoff and sacrifice supply (${r.strategies.join(", ")})`);
 ok(r.pairs.length >= 20, `a goblin deck has many pairs worth knowing (${r.pairs.length})`);
@@ -71,7 +77,7 @@ const deckNames = new Set(d6Rows.map((x) => x.name));
 ok(r.chains.list.every((c) => c.cards.length === c.length && c.ids.length === c.length && c.cards.every((n) => deckNames.has(n))), "a chain names exactly the cards it walks, all of them in the deck");
 ok(!r.chains.list.some((c) => c.cards.includes("Sol Ring")), "Sol Ring is on no chain");
 ok(!r.unjoined.includes("Krenko, Mob Boss"), "the commander is joined");
-ok(r.ms < 2500, `the hundred in well under the budget here (${r.ms} ms; the issue asks under a second on a desktop browser, measured when the Tune tab lands)`);
+ok(cpuMs < 2500, `the hundred in well under the budget here (${cpuMs} ms of CPU, ${r.ms} ms on the clock; the issue asks under a second on a desktop browser, measured when the Tune tab lands)`);
 
 /* 2. Completions: take the Staff out, offer it back among decoys. */
 const without = d6Rows.filter((x) => x.id !== staff.id);
@@ -102,4 +108,4 @@ eq(e.unjoined, ["Sol Ring"], "the rock is the one unjoined spell");
 const none = Synergies.synergies(d6Rows, {relate: null, loops: Loops});
 eq(none.available, false, "without relate() the model says so instead of guessing");
 
-console.log(`deck-synergies: ${checks} checks passed — Krenko's pairs, the Bombardment-and-Staff engine, the Staff proposed back, the pool in color, honest empties.`);
+console.log(`deck-synergies: ${checks} checks passed — Krenko's pairs, the Bombardment-and-Staff engine, the Staff proposed back, the pool in color, honest empties. The hundred took ${cpuMs} ms of CPU, ${r.ms} ms on the clock.`);

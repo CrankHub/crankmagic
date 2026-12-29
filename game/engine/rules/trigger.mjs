@@ -706,7 +706,7 @@ function matches(state, event, condition, sourceId, controller) {
    each `triggers-again` static of the trigger's controller whose `affects` names the ability's source -- a permanent, or
    one that has just left the battlefield, read as it last was (Teysa's own "when this dies") -- and whose `cause`, when
    it says one, is the event that triggered it. */
-function triggersAgain(state, event, controller, sourceId, lastSeen = null, departed = []) {
+function triggersAgain(state, event, controller, sourceId, lastSeen = null, departed = [], later = null) {
   let times = 0;
   /* And one that left the battlefield in this same action, looking back (CR 603.10a): Teysa dying with the others still
      doubles what their deaths trigger (her ruling). Only for a departure; an arrival does not look back. */
@@ -714,6 +714,8 @@ function triggersAgain(state, event, controller, sourceId, lastSeen = null, depa
   const lookBack = leaving ? departed.filter((gone) => gone?.controller === controller)
     .flatMap((gone) => (gone.abilities ?? []).filter((a) => a.kind === "static" && a.rule === "triggers-again").map((ability) => ({ability, source: gone.cardId}))) : [];
   for (const {ability, source: holder} of [...playerStatics(state, "triggers-again", controller), ...lookBack]) {
+    /* A static that came after this departure was not there to do it (cameAfter; CR 603.10a). */
+    if (later?.has(holder)) continue;
     const context = {controller, source: holder};
     /* "Mardu -- If a creature attacking causes a triggered ability ... to trigger" (Windcrag Siege): its condition. */
     if (!conditionHolds(state, ability.condition, context)) continue;
@@ -965,6 +967,20 @@ function notThereBefore(events, event) {
     ...events.filter((e) => e.kind === "GameEventCardChangeZone" && (e.data?.fields?.enteredWith ?? []).includes(own)).map((e) => e.data.fields.enteredAs)]);
 }
 
+/* THE PERMANENTS THAT CAME AFTER THIS ONE LEFT THE BATTLEFIELD (ROB-761: Victimize sacrificed a token and then returned Blood
+   Artist, which triggered on the token's death). One action's events are read together once it is done, against the board as it
+   then is, and an ability that triggers when something leaves the battlefield uses "the existence of those abilities ...
+   immediately prior to the event" (CR 603.10a): one whose arrival these events tell after the departure had none then, nor made
+   another trigger again (triggersAgain). What left in the same event was there before it (`departed`), and has not arrived since.
+   Read by a match launched with `leavesLookBack` (state/index.mjs); null when nothing came after. */
+const arrivalOf = (event) => (event.kind === "GameEventCardChangeZone" && event.data?.fields?.to?.zoneType === "Battlefield"
+  ? event.data.fields.enteredAs ?? event.data.fields.becomes ?? event.data.fields.card?.cardId : undefined);
+function cameAfter(state, events, event) {
+  if (state.leavesLookBack !== true || event.kind !== "GameEventCardChangeZone" || event.data?.fields?.from?.zoneType !== "Battlefield") return null;
+  const later = events.slice(events.indexOf(event) + 1).map(arrivalOf).filter((id) => id !== undefined);
+  return later.length ? new Set(later) : null;
+}
+
 function collectFrom(state, events) {
   /* Triggers that trigger again (triggersAgain): copied once this action is read, so a "one or more" trigger is copied
      with everything it came to be about. */
@@ -1017,6 +1033,7 @@ function collectFrom(state, events) {
     /* An arrival waiting to be told what it is a copy of triggers once it is (rules/entering.mjs). */
     if (event.data?.fields?.awaitingCopy === true) continue;
     const newcomers = notThereBefore(events, event);
+    const later = cameAfter(state, events, event);
     /* And a card just cycled, in the graveyard it went to: its own "when you cycle this card" alone, which works from the
        zone the card went to (CR 702.29c). */
     const cycled = event.kind === "GameEventCardChangeZone" && event.data?.fields?.cycled === true ? event.data.fields.becomes : undefined;
@@ -1035,6 +1052,8 @@ function collectFrom(state, events) {
     for (const zone of [...WATCHING_ZONES, "graveyard", "cycled", "discarded", "cast", "drawn", "emblem", "eminence"]) {
       for (const id of zone === "cycled" ? wentTo : zone === "discarded" ? discardedTo : zone === "cast" ? justCast : zone === "drawn" ? justDrawn : zone === "graveyard" ? inGraveyards()
         : zone === "emblem" ? emblems : zone === "eminence" ? eminent : state.zones[zone]) {
+        /* Not there yet as this left the battlefield (cameAfter). */
+        if (zone === "battlefield" && later?.has(id)) continue;
         const object = state.objects[id];
         /* A permanent's abilities now, the ones given it included (layers.mjs); a card's elsewhere. */
         for (const own of abilitiesNow(id)) {
@@ -1122,7 +1141,7 @@ function collectFrom(state, events) {
             /* What it does, from the card script (phase 2.4), carried to the stack with it. */
             ...scriptOf(ability),
           });
-          const times = triggersAgain(state, event, object.controller, id, null, departed);
+          const times = triggersAgain(state, event, object.controller, id, null, departed, later);
           if (times) again.push({at: state.pendingTriggers.length - 1, times});
           if (oneOrMore(ability.trigger)) opened(once, about);
           }
@@ -1248,6 +1267,8 @@ function collectFrom(state, events) {
        whose object is already gone from the battlefield by the time this runs. The event's snapshot
        is the look-back (CR 603.10a), and `cause` carries the ability it belonged to. */
     if (event.kind === "GameEventCardChangeZone" && event.data?.fields?.from?.zoneType === "Battlefield") for (const gone of departed) {
+      /* One that came after this left, and has left since, was not there for it either (cameAfter). */
+      if (later?.has(gone.cardId)) continue;
       for (const own of gone?.abilities ?? []) {
         const ability = chosenFor(own, gone);
         if (ability.kind !== "triggered" || !ability.trigger) continue;
@@ -1278,7 +1299,7 @@ function collectFrom(state, events) {
           about,
           ...scriptOf(ability),
         });
-        const times = triggersAgain(state, event, gone.controller, gone.cardId, gone, departed);
+        const times = triggersAgain(state, event, gone.controller, gone.cardId, gone, departed, later);
         if (times) again.push({at: state.pendingTriggers.length - 1, times});
         if (ability.trigger.batch) opened(`${gone.cardId}:${ability.id}`, about);
       }
