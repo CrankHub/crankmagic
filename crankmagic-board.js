@@ -244,10 +244,10 @@ globalThis.CrankBoard = Object.seal({
       if(at)flowAim=null;
     }
   }
-  function beginChoice(cardId, act = null, group = null, from = null, aim = null) {
+  function beginChoice(cardId, act = null, group = null, from = null, aim = null, only = null) {
     const d=view?.decision;
     if(!d || sending || d.kind!=='priority')return;
-    let options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
+    let options=d.options.filter(o=>(group!==null ? o.label===group : o.cardId===cardId || o.preparedFrom===cardId) && (!act || o.act===act) && (!only || only.has(o.index)) && !['pass','resolve-all','undo-land','undo-mana','undo-play'].includes(o.act));
     if(!options.length)return;
     /* WHICH OF TWO IDENTICAL CARDS IN YOUR HAND IS NO CHOICE (ROB-734: "Plains 1 / Plains 2" on every land drop): begun from the
        card's name rather than from one card of it, the first of those alike in everything the room says of them stands for the
@@ -953,6 +953,18 @@ globalThis.CrankBoard = Object.seal({
      and, asked whether Maximize in 3D does both that and the full screen: "Yes, both"). */
   const AREA_KEY = "cm-board-area-v1", areaRange = () => globalThis.CrankStage?.AREA || [70, 100, 200];
   camera.area = (() => {const [lo, at, hi] = areaRange(), kept = stored(AREA_KEY), n = kept === null ? at : Number(kept); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : at;})();
+  /* THE OPPONENTS' BOARDS AND THE CARDS ON THEM (ROB-777; Rob, 2026-12-29: "Need an option in Camera to 'Increase Opponent Boards' and Increase Opponent Cards
+     sizes"): two percents of today's, in 3D and in Focus, kept on this device. CrankStage says how large each may be in this window (`others`); what is kept
+     is what was asked for, so a larger window gives it back. */
+  const FOE_BOARDS_KEY = "cm-board-opponents-v1", FOE_CARDS_KEY = "cm-board-opponent-cards-v1", OTHERS_KEYS = {boards: FOE_BOARDS_KEY, foes: FOE_CARDS_KEY}, othersRange = () => {const o = globalThis.CrankStage?.OTHERS; return [o?.least || 100, o?.most || 500];};
+  for (const k of Object.keys(OTHERS_KEYS)) {const [lo, hi] = othersRange(); camera[k] = Math.max(lo, Math.min(hi, Number(stored(OTHERS_KEYS[k])) || lo));}
+  /* A slider's least, most and value: what the stage gives. A larger card asks for a board its rows stand in, so the boards' least rises with it. */
+  function othersOf(k) {
+    const o = stageGeom?.others, share = (n, of) => Math.max(100, Math.floor(n / of * 100 + .01));
+    if (!o) return [100, 100, 100];
+    const most = Math.min(othersRange()[1], k === "boards" ? share(o.most, o.rest) : share(o.cardMost, o.cardRest));
+    return k === "boards" ? [Math.min(most, share(o.least, o.rest)), most, Math.min(most, Math.round(o.height / o.rest * 100))] : [100, most, Math.min(most, Math.round(o.card / o.cardRest * 100))];
+  }
   const areaNow = () => (matMax ? areaRange()[2] : camera.area);
   let stretch = null, stageGeom = null;
   /* What the four corner handles hold: the table's corners, or on a landscape (no table: the plane's corners are open
@@ -1840,7 +1852,7 @@ globalThis.CrankBoard = Object.seal({
   /* The two bars' sliders: one scope each, continuous, the value beside it (AGENTS.md: sizes are sliders). */
   const grip = (kind, label, now, [lo, hi], orient = "horizontal", extra = "") => `<span class="cm-board-grip${orient === "vertical" ? " is-upright" : ""}" role="separator" aria-orientation="${orient}" tabindex="0" data-drag="${kind}"${extra} aria-label="${e(label)}" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${now}" title="${e(label)}"></span>`;
   /* A card-shaped zone: the top card (or the back of the library, its count on it), the name and the count below. */
-  function pile(label, zone, top, {back = false, draw: drawing = false} = {}) {
+  function pile(label, zone, top, {back = false, draw: drawing = false, list = null} = {}) {
     /* Your library, while your draw waits for you (a game launched with the held draw): clicking it draws, as Draw a card
        does (Rob, 2026-10-09: "Clicking the library pile should Draw a Card also on a Draw turn"). */
     /* PARTNERS (ROB-29, Oct 20): the command zone draws every card in it, the second overlapping the first like a small
@@ -1853,7 +1865,7 @@ globalThis.CrankBoard = Object.seal({
       ? `<button type="button" class="cm-bcard ${top?.name ? "is-bright" : "is-back is-bright"}" data-action="board-draw" aria-label="Draw card: your library, ${zone.count}${top?.name ? `, ${e(top.name)} on top` : ""}"${sending ? " disabled" : ""}>${top?.name ? `<img src="${e(pictureOf(top.name, top))}" alt="" referrerpolicy="no-referrer">` : ""}<b class="cm-bcard-count">${zone.count}</b></button>`
       : top ? card(top)
       : `<div class="cm-bcard is-empty${back && zone.count ? " is-back" : ""}" aria-hidden="true">${back && zone.count ? `<b class="cm-bcard-count">${zone.count}</b>` : ""}</div>`;
-    return `<figure class="cm-mat-zone cm-board-pile" data-zone="${e(label.toLowerCase())}" aria-label="${e(label)}, ${zone.count}" title="${e(label)}, ${zone.count}">${face}<figcaption><b>${zone.count}</b></figcaption></figure>`;   /* the count alone: a pile's name never changes with the game, so it is said (the label, the tooltip), not shown (ROB-674) */
+    return `<figure class="cm-mat-zone cm-board-pile" data-zone="${e(label.toLowerCase())}" aria-label="${e(label)}, ${zone.count}" title="${e(label)}, ${zone.count}">${face}${list !== null && zone.count ? pileListButton(list, zone.count) : ""}<figcaption><b>${zone.count}</b></figcaption></figure>`;   /* the count alone: a pile's name never changes with the game, so it is said (the label, the tooltip), not shown (ROB-674) */
   }
   const cardOrders=new Map(), zonePositions=new Map();
   const zoneKey=seat=>`cm-board-zone-split:${mode}:${seat}`;
@@ -2075,7 +2087,7 @@ globalThis.CrankBoard = Object.seal({
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1))}
         ${size === "focus" ? historyBand('mat') : ""}
-        ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1))}
+        ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1), {list: i})}
       </div>`;
     const cls = `cm-mat ${size === "focus" ? "cm-board-mat" : "cm-seatboard"}${you ? " is-you" : ""}${head === "bottom" ? " is-bottom" : ""}${bare ? " is-bare" : ""}${active ? " is-active" : ""}`;
     return `<section class="${cls}" data-seat="${i}" data-fit="${size}" data-mat="${e(matOf(i))}"${markerAttrs(i, backStyle(i))} aria-label="${e(you ? "Your board" : `${p.name}'s board`)}">${head === "bottom" ? body + header : header + body}</section>`;
@@ -2234,7 +2246,7 @@ globalThis.CrankBoard = Object.seal({
     return `${tableMenu()}<div class="cm-stage-camera"><button type="button" data-action="board-camera" aria-expanded="${cameraOpen}">Camera ▾</button>${cameraOpen ? `<div class="cm-drop" role="group" aria-label="Camera">
       ${menuPart("View", `${phone() ? "" : switcher()}<div class="cm-camera-seats"><span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}</div>`)}
       ${menuPart("Camera", `${stageEnabled() ? cameraRow("◢", "Tilt", Math.round(camera.tilt), {min: 0, max: TILT_MAX, data: 'data-stage-camera="tilt"', name: `${W.Field} tilt`, unit: "°"}) : ""}${cameraRow("⌕", "Zoom", Math.round(zoom), {min: zoomLeast(), max: CAMERA_MAX, data: 'data-stage-camera="zoom"', name: `${W.Field} zoom`})}`)}
-      ${menuPart("Sizes", `${cameraRow("▭", "Board cards", camera.cards, {min: 70, max: CAMERA_MAX, data: 'data-stage-camera="cards"'})}${parts.hand}${hudSlider()}`)}
+      ${menuPart("Sizes", `${cameraRow("▭", "Board cards", camera.cards, {min: 70, max: CAMERA_MAX, data: 'data-stage-camera="cards"'})}${parts.others}${parts.hand}${hudSlider()}`)}
       ${menuPart("Layout", `${parts.layout}${cameraRow("⋯", "Spacing", spacing(), {min: -70, max: 20, data: "data-board-spacing", name: "Card spacing"})}`)}
       <div class="cm-camera-foot"><span>Live · this device</span><button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset camera</button></div></div>` : ""}</div>`;
   }
@@ -2248,19 +2260,22 @@ globalThis.CrankBoard = Object.seal({
     return [Math.min(100, Math.ceil(g.least[i] / g.room[k] * 100)), most, Math.max(1, Math.min(most, Math.round(g.front[k] / g.room[k] * 100)))];
   }
   /* The mat's rectangle as it is laid out now, in flatGeometry's own terms: none while it is Max, or the stage is not Focus's. */
-  function matRectNow() {
+  function matRectDrawn() {
     const g = stageGeom, f = g?.front;
     if (!g?.flat || !f || !g.room || g.max) return null;
-    return {x: f.x - g.width / 2, y: f.y - g.room.y, w: f.width, h: f.height, c: matRect?.c > 0 ? matRect.c : g.fit};   /* c: the width its cards are sized from, the fitted mat's, held as the mat is drawn out */
+    return {x: f.x - g.width / 2, y: f.y - g.room.y, w: f.width, h: f.height, c: matRect?.c > 0 ? matRect.c : Math.min(f.width, f.height / (g.scale || 1) * 16 / 9)};   /* c: the width its cards are sized from, the fitted mat's, held as the mat is drawn out */
   }
-  function setMatRect(r, {save = true} = {}) {
+  /* What is kept of a mat is what it is with the opponents' boards at 100: larger ones take from its room, and it keeps its share (CrankStage's `scale`, ROB-777). */
+  const matAtRest = (r) => r && {...r, y: r.y / (stageGeom?.scale || 1), h: r.h / (stageGeom?.scale || 1)}, matRectNow = () => matAtRest(matRectDrawn());
+  function setMatRect(now, {save = true} = {}) {
+    const r = matAtRest(now);
     matRect = r ? {x: Math.round(r.x), y: Math.max(0, Math.round(r.y)), w: Math.round(r.w), h: Math.round(r.h), ...(r.c > 0 ? {c: Math.round(r.c)} : {})} : null;
     if (save) {if (matRect) keep(MAT_RECT_KEY, JSON.stringify(matRect)); else {try {localStorage.removeItem(MAT_RECT_KEY);} catch {/* nothing kept */}}}
     fit();
   }
   /* A slider's percent of the room: wider about the mat's own middle, taller downward (its top stays under the others' row). */
   function setMatSize(axis, percent, {save = true} = {}) {
-    const r = matRectNow(), g = stageGeom; if (!r) return;
+    const r = matRectDrawn(), g = stageGeom; if (!r) return;
     const wide = axis === "width", i = wide ? 0 : 1, want = Math.max(g.least[i], Math.min(g.most[i], (wide ? g.room.width : g.room.height) * percent / 100));
     if (wide) {r.x -= (want - r.w) / 2; r.w = want;} else r.h = want;
     setMatRect(r, {save});
@@ -2269,7 +2284,9 @@ globalThis.CrankBoard = Object.seal({
     const [lo, hi] = C.cardScaleRange(), hand = scaleOf("hand"), g = stageGeom;
     const most = g ? 100 + Math.floor(g.reachMost / reachUnit(g) * 100) : 100 + Math.round(camera.reach * 100), long = g ? 100 + Math.round(g.reach / reachUnit(g) * 100) : 100 + Math.round(camera.reach * 100);
     const area = Math.round(camera.area);
+    const othersRow = (k, glyph, label, title) => {const [least, most_, v] = othersOf(k); return cameraRow(glyph, label, v, {min: least, max: most_, data: `data-stage-others="${k}"`, title});};
     return {
+      others: g?.others && !phone() ? `${othersRow("boards", "▤", "Opponent boards", "How much of the screen the other players' boards take from yours")}${othersRow("foes", "▯", "Opponent cards", "The size of the cards on the other players' boards")}` : "",
       hand: cameraRow("✋", "Hand cards", hand, {min: lo, max: hi, data: 'data-board-scale="hand"'}),
       layout: `${stageEnabled() ? cameraRow("↕", "My side", long, {min: 100, max: most, data: "data-stage-length", title: `The length of your side of the ${W.field}`}) : ""}${landDrawn() && !matMax ? cameraRow("▣", "Playable area", area, {min: areaRange()[0], max: areaRange()[2], data: "data-stage-area", title: "How much of the screen the boards take from the land around them"}) : ""}${mode === "focus" && !matMax ? ["width", "height"].map((axis) => {const [least, most_, v] = matSizeOf(axis);
         return cameraRow(axis === "width" ? "↔" : "↕", `Mat ${axis}`, v, {min: least, max: most_, data: `data-mat-size="${axis}"`, title: `Mat ${axis}, as a share of the room this window gives it`});}).join("") : ""}`,
@@ -2504,7 +2521,7 @@ globalThis.CrankBoard = Object.seal({
       const mid = Math.round(Math.max(innerHeight * BAR_AT - at0.top, BAR_PAD + barTall.h / 2));
       region.style.setProperty("--land-bar-y", `${mid}px`); landTop = Math.ceil(mid + barTall.h / 2 + 6);
     } else region.style.removeProperty("--land-bar-y");
-    const opts = {flat, landTop, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
+    const opts = {flat, landTop, reserve: flat ? Math.round((tray?.classList.contains("is-hidden") ? (tray.getBoundingClientRect().height || 0) : Math.min(tray?.getBoundingClientRect().height || 0, Number(tray?.dataset.base) || Infinity)) + 14) : 0, tilt: cameraTilt(), zoom: camera.zoom, pan: camera.pan, reach: camera.reach, boards: camera.boards, foes: camera.foes, area: areaNow(), landClear, landClearRight, rearMin:0, live: !!stretch, rotation: 0, cards: camera.cards, reduced: globalThis.CrankMotion?.reduced() ?? false,
       background: keptBackground(),
       mats: [big, ...players().filter((p) => p.playerId !== big.playerId)].map((p) => matOf(p.playerId)),
       rect: flat && hud() && !matMax ? matRect : null, max: flat && hud() && matMax,
@@ -2533,6 +2550,9 @@ globalThis.CrankBoard = Object.seal({
       opts.padL = caption ? Math.ceil(caption.getBoundingClientRect().width + 54) : 0;
       const nameEl = region.querySelector(".cm-stage-boardname");
       opts.labelH = Math.ceil((nameEl?.offsetHeight || Math.round(22 * hudScale() / 100)) + 4);
+      const drawer = (sel) => host.querySelector(`:scope > ${sel}.is-open`)?.getBoundingClientRect(), rail = drawer(".cm-stage-rail"), sideAt = drawer(".cm-stage-side");
+      opts.clearL = Math.ceil(Math.max(caption ? caption.getBoundingClientRect().right - at.left + 8 : 0, rail?.width ? rail.right - at.left + 8 : 0));
+      opts.clearR = sideAt?.width ? Math.ceil(at.right - sideAt.left + 8) : 0;
       opts.capB = caption ? Math.ceil(caption.getBoundingClientRect().bottom - at.top + 6) : 0;
     }
     host.toggleAttribute("data-max", matMax);
@@ -2543,6 +2563,7 @@ globalThis.CrankBoard = Object.seal({
     const onLand = !flat && region.hasAttribute("data-land");
     const plateNow = () => onLand ? Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear")].map((rear) => {const label = rear.querySelector(".cm-stage-seat-label"); return label ? label.offsetHeight + (parseFloat(getComputedStyle(rear).rowGap) || 0) : 0;})) : 0;
     opts.rearLabel = plateNow();
+    opts.rearCard = flat ? 0 : Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear .cm-mat")].map((m) => parseFloat(m.style.getPropertyValue("--caption-card-min")) || 0));
     stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     /* Standard, with nothing kept: the fitted mat of this first layout is held, so the window and the drawers size it no more (ROB-697). Not while the full
        screen is still being left: the window is not yet the size it will be. */
@@ -2559,11 +2580,16 @@ globalThis.CrankBoard = Object.seal({
       const raster=Math.max(0,...[...grid.querySelectorAll('.cm-bcard')].map(card=>card.offsetHeight));
       return (label?.offsetHeight||0)+gap+raster+(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0)+4;
     }));
-    if(!flat&&(plate!==opts.rearLabel||stageGeom?.rear.some(rear=>rear.height<rearMin))){opts.rearLabel=plate;if(stageGeom?.rear.some(rear=>rear.height<rearMin))opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
+    const low=stageGeom?.others?.rest<rearMin;   /* what they are at 100: a board made larger stands on what its rows need, not in its place */
+    if(!flat&&region.querySelector('.cm-stage-rear')&&(plate!==opts.rearLabel||low)){opts.rearLabel=plate;if(low)opts.rearMin=rearMin;stageGeom=CrankStage.layout(region.getBoundingClientRect(),opts)||stageGeom;}
     for (const h of region.querySelectorAll(".cm-stage-corner")) {const i = Number(h.dataset.corner), q = cornerQuad(); h.hidden = !q; if (q) {h.style.left = `${q[i * 2].toFixed(1)}px`; h.style.top = `${q[i * 2 + 1].toFixed(1)}px`;}}
     placeMatControls(host, region);
     const length = host.querySelector("[data-stage-length]");
     if (stageGeom && length) {const most = 100 + Math.floor(stageGeom.reachMost / reachUnit(stageGeom) * 100), v = 100 + Math.round(stageGeom.reach / reachUnit(stageGeom) * 100); length.max = String(most); length.value = String(v); length.setAttribute("aria-valuetext", `${v}%`); length.parentElement.querySelector("output").textContent = `${v}%`;}
+    if (stageGeom) for (const el of host.querySelectorAll("[data-stage-others]")) {
+      const [least, most, v] = othersOf(el.dataset.stageOthers); el.min = String(least); el.max = String(most); el.value = String(v);
+      el.setAttribute("aria-valuetext", `${v}%`); el.parentElement.querySelector("output").textContent = `${v}%`;
+    }
     fitFan(host);
   }
   /* Focus's eight handles on the mat's corners and along its sides, set from the geometry as the 3D corners are; and Camera's two sliders of its size. */
@@ -3561,12 +3587,19 @@ globalThis.CrankBoard = Object.seal({
      made that large and no larger, its shape kept (the card is a width and an aspect ratio, so only the width is set). With no
      pop-up it stays in the middle. Placed as it is shown and as the board is drawn or fitted. */
   const PEEK_GAP = 12, PEEK_EDGE = 8;
+  /* What a card read by hovering stands beside: the question, the graveyard's list (ROB-771), or both together. */
+  function besideBox() {
+    const all = [...document.querySelectorAll(".cm-required-popup, #cm-pile-list")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    if (!all.length) return null;
+    const left = Math.min(...all.map((r) => r.left)), top = Math.min(...all.map((r) => r.top)), right = Math.max(...all.map((r) => r.right)), bottom = Math.max(...all.map((r) => r.bottom));
+    return {left, top, right, bottom, width: right - left, height: bottom - top};
+  }
   function placePeek(div = document.getElementById("cm-board-peek")) {
     if (!div || div.classList.contains("cm-stack-peek")) return;
     const shown = div.querySelector(".cm-bcard");
     div.classList.remove("is-beside"); div.style.left = ""; div.style.top = ""; delete div.dataset.side;
     shown?.style.removeProperty("--bc");
-    const popup = document.querySelector(".cm-required-popup"), p = popup?.getBoundingClientRect();
+    const p = besideBox();
     if (!shown || !p?.width) return;
     let {width: w, height: h} = shown.getBoundingClientRect();
     const room = {left: [p.left - PEEK_GAP - PEEK_EDGE, innerHeight - 2 * PEEK_EDGE], right: [innerWidth - p.right - PEEK_GAP - PEEK_EDGE, innerHeight - 2 * PEEK_EDGE],
@@ -4333,6 +4366,7 @@ globalThis.CrankBoard = Object.seal({
       if(!popupDrawers)popupDrawers={left:stageRail,right:stageSide};
       if(moduleSide('actions')==='right')stageSide=false;else stageRail=false;
     }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
+    if (pileList) pileList.held = !!document.activeElement?.closest?.("#cm-pile-list");
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
         if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
@@ -4353,6 +4387,7 @@ globalThis.CrankBoard = Object.seal({
     if (nextFight && nextFight.dataset.combatKey === fightPosition?.key) {nextFight.scrollLeft = fightPosition.x; nextFight.scrollTop = fightPosition.y;}
     if (before) motionPlay(host, before);
     motionFor = null;
+    holdPileList();
     holdHand(host);
     handWas = showing;
     announce();
@@ -4385,6 +4420,7 @@ globalThis.CrankBoard = Object.seal({
       delete host.dataset.stage; delete host.dataset.shell; globalThis.CrankStage?.unmount();
       host.dataset.phone = innerHeight > innerWidth ? "portrait" : "landscape"; applyScales(host);
       host.innerHTML = `${phoneView()}${showHand()}${banner()}${inspector()}${cardMenuHtml()}`;
+      host.insertAdjacentHTML("beforeend", pileListHtml());
       host.insertAdjacentHTML("beforeend", historySizePop());
       placeCardMenu();
       fit();
@@ -4406,6 +4442,7 @@ globalThis.CrankBoard = Object.seal({
     host.dataset.inspecting = inspection && !deskInspection() ? "on" : "off";
     host.innerHTML = `${fullView()}${showHand()}${banner()}`;
     host.insertAdjacentHTML("beforeend", inspector() + cardMenuHtml());
+    host.insertAdjacentHTML("beforeend", pileListHtml());
     host.insertAdjacentHTML("beforeend", historySizePop());
     placeCardMenu();
     fit();
@@ -4502,6 +4539,7 @@ globalThis.CrankBoard = Object.seal({
       if (ask) ask.style.maxHeight = `${Math.max(160, Math.floor(innerHeight - ask.getBoundingClientRect().top - 12))}px`;
       placeAsk(host);   /* before what stands beside the pop-up is placed */
       placeCallouts();
+      placePileList();
       placePeek();
       placePlays();
       holo(host);
@@ -4537,7 +4575,7 @@ globalThis.CrankBoard = Object.seal({
   function fitFight(box, o) {
     if (!(fight.k > 0)) return;
     /* Found once for a move, at its far end, and again only when the stage, the player's camera or the fight's middle changes: not at every frame. */
-    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.landTop, o.mats.length, o.background]);
+    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.boards, o.foes, o.landTop, o.mats.length, o.background]);
     if (key === fight.key) return;
     fight.key = key; fight.near = fight.low = 1;
     const now = fight.k; fight.k = 1;
@@ -5123,6 +5161,17 @@ globalThis.CrankBoard = Object.seal({
     const r = d.getBoundingClientRect();
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) d.close();
   });
+  /* WHILE A QUESTION IS UP one click on a graveyard's top card shows it large, over the pile, so the second press of a double click lands on
+     that: it is the pile's all the same, and opens its list (ROB-771). */
+  let pileRead = null;
+  document.addEventListener("click", (event) => {
+    const from = pileRead; pileRead = null;
+    if (!from || !(event.timeStamp - from.at < 500) || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6) return;
+    const d = document.getElementById("cm-dialog");
+    if (!d?.open || !d.querySelector(".cm-board-zoom")) return;
+    event.preventDefault(); event.stopImmediatePropagation(); cardDoubleHandled = true;
+    d.close(); openPileList(from.seat);
+  }, true);
   /* The first click is read-only, so a native second click never waits on a timer. */
   let firstCardClick = null,cardDoubleHandled=false;
   document.addEventListener("pointerdown",()=>{cardDoubleHandled=false;},true);
@@ -5143,6 +5192,9 @@ globalThis.CrankBoard = Object.seal({
       if(at && attackKey(at)===attackState(view.decision).target)attackBack(id);else attackSend(id);
       return;
     }
+    /* A GRAVEYARD OPENS AS A LIST (ROB-771): its double click, and one tap where there is no second button and no hover. */
+    const listed=el.closest('.cm-board-pile[data-zone=graveyard]')?.closest('.cm-mat[data-seat]');
+    if(listed && (event?.detail>=2 || lastPress?.type==='touch')) {cardDoubleHandled=event.detail>=2;closeCardMenu(false);openPileList(Number(listed.dataset.seat));return;}
     if(event?.detail>=2) {
       cardDoubleHandled=true;closeCardMenu(false);
       if(!firstCardClick || Object.keys(origin).some(k=>origin[k]!==firstCardClick[k]))return;
@@ -5156,6 +5208,7 @@ globalThis.CrankBoard = Object.seal({
       if(!c.tapped && mana.length===1)return bindOffer(offerData(mana[0]));
       return useCard(activeId);
     }
+    if(listed && decisionPopup())pileRead={seat:Number(listed.dataset.seat),x:event?.clientX,y:event?.clientY,at:event?.timeStamp};
     firstCardClick=origin;
     openCardMenu(id,el,el,String(el.dataset.landMembers || '').split(',').filter(Boolean).map(Number));
   };
@@ -5911,7 +5964,7 @@ globalThis.CrankBoard = Object.seal({
      overlays keep their own gestures. Every motion moves the one camera (CrankStage.geometry), so the cards stay on the
      table. */
   const HOLD_MS = 200;
-  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, .cm-mat-handle, input, select, textarea";
+  const OVERLAYS = ".cm-stage-camera, .cm-board-ask, .cm-stage-actions, #cm-card-menu, #cm-pile-list, .cm-mat-handle, input, select, textarea";
   let lastPress = null, hold = null, zoomKeep = null, letGoAt = -Infinity;
   document.addEventListener("pointerdown", (event) => {lastPress = {at: performance.now(), button: event.button, type: event.pointerType};}, true);
   /* Plane pixels moved, the view kept over the table. */
@@ -6095,9 +6148,9 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", ...Object.values(OTHERS_KEYS), REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     matRect = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
-    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
+    reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, boards: 100, foes: 100, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
   };
   /* RESTORE PLAY DEFAULTS (ROB-699; Rob, 2026-12-25: "This resets all Play settings, not decks or data."). Settings' Play
@@ -6127,7 +6180,7 @@ globalThis.CrankBoard = Object.seal({
     const handle = event.target.closest?.("#cm-board .cm-mat-handle");
     if (!handle) {if (event.target.closest?.("#cm-board")) document.body.classList.add("cm-pointer-held"); return;}   /* any other press: the handles stand aside until it is let go, so a card dropped at the mat's edge lands on the mat */
     if (event.button !== 0 || !view || mode !== "focus") return;
-    const from = matRectNow(); if (!from) return;
+    const from = matRectDrawn(); if (!from) return;
     event.preventDefault();
     const region = handle.closest(".cm-stage-region"), edge = handle.dataset.edge, z = stageGeom.sx || 1, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const [leastW, leastH] = stageGeom.least, mostW = Math.max(stageGeom.most[0], from.w), mostH = Math.max(stageGeom.most[1], from.h);   /* a mat already past the most (a smaller window since) is not pulled in by a touch */
@@ -6238,12 +6291,15 @@ globalThis.CrankBoard = Object.seal({
     return `<div id="cm-card-menu" class="cm-card-menu" role="menu" aria-label="${e(named)}: ${n ? `${n} ${n === 1 ? "action" : "actions"}` : "no actions now"}" style="left:${cardMenu.x}px;top:${cardMenu.y}px">
       ${c.name ? `<button type="button" role="menuitem" class="cm-card-menu-card" data-action="board-card-menu-view" data-card="${c.cardId}" aria-label="Read ${e(c.name)}" title="Read ${e(c.name)}"><img class="cm-card-menu-art" src="${e(pictureOf(c.name, c))}" alt=""><i aria-hidden="true">🔍</i><span>${e(c.name)}</span></button>` : `<span class="cm-card-menu-card" role="none"><i aria-hidden="true">◐</i><span>${e(named)}</span></span>`}
       ${c.name && c.appearance ? `<button type="button" role="menuitem" class="cm-card-menu-card is-original" data-action="board-card-menu-original" data-card="${c.cardId}" aria-label="Read the original ${e(c.name)}, the card it is under this look" title="Original: ${e(c.name)}"><img class="cm-card-menu-art" src="${e(pictureOf(c.name))}" alt=""><i aria-hidden="true">↺</i><span>Original</span></button>` : ""}
-      ${n ? rows : `<p class="cm-card-menu-none" role="none"><i aria-hidden="true">∅</i> ${e(c.why || "No actions now")}</p>`}</div>`;
+      ${pileListRow(c)}${n ? rows : `<p class="cm-card-menu-none" role="none"><i aria-hidden="true">∅</i> ${e(c.why || "No actions now")}</p>`}</div>`;
   }
   /* Kept inside the window, measured once it is drawn. */
   function placeCardMenu() {
     const m = document.getElementById("cm-card-menu");
     if (!m || !cardMenu) return;
+    /* Measured from the window's left edge, at its full width: at the right edge it was measured squeezed, then grew over the card it
+       is the menu of, so a double click's second press landed on its Cast (ROB-771). */
+    m.style.left = "0px";
     const r = m.getBoundingClientRect(),anchor=cardMenu.anchor;
     let x=cardMenu.x,y=cardMenu.y;
     if(anchor && x+r.width>innerWidth-8) {
@@ -6251,7 +6307,7 @@ globalThis.CrankBoard = Object.seal({
       else {x=anchor.left;y=anchor.bottom+4+r.height<=innerHeight-8?anchor.bottom+4:anchor.top-r.height-4;}
     }
     x=Math.max(8,Math.min(x,innerWidth-r.width-8));y=Math.max(8,Math.min(y,innerHeight-r.height-8));
-    if (x !== cardMenu.x || y !== cardMenu.y) {cardMenu.x = x; cardMenu.y = y; m.style.left = `${x}px`; m.style.top = `${y}px`;}
+    cardMenu.x = x; cardMenu.y = y; m.style.left = `${x}px`; m.style.top = `${y}px`;
   }
   /* Opened at the pointer, or beside the card (the keyboard's way), with the focus on its first offer; closed, the focus
      goes back to the card. */
@@ -6322,6 +6378,178 @@ globalThis.CrankBoard = Object.seal({
     if (!items.length || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (i + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus({preventScroll: true});
+  }, true);
+
+  /* A GRAVEYARD AS A LIST (ROB-771; Rob, December 28, 2026: "I should be able to double-click the stack and see a pop-up list of what's
+     in there. This is the screen where, if a card can be cast from the graveyard, I'd be given the Call-to-Action for that card
+     here"). The pile shows its top card alone, so what lies under it -- Squee, the Immortal, castable from there -- was offered
+     nowhere on the table. The list is every card of it, newest first; those the room offers a use of now come before the rest, each
+     with a button for each way (the room's `use`: "Cast with flashback {2}{R}"), which starts what the hand's own row starts; one that
+     could be used but not now says why, in the room's words (`why`). Any seat's: a graveyard is public (CR 404.2). It is drawn
+     with the board, so it follows the game while it is open. It is no question and holds nothing up: it is not modal. */
+  let pileList = null, pileBack = null;   /* the pile that gets the focus back when a cast begun from its list is canceled, and the card */
+  /* A list: three rows with their marks. Never ☰, which is the menu. */
+  const LIST = `<svg class="cm-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 3.5h2M2 8h2M2 12.5h2M6.5 3.5H14M6.5 8H14M6.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  const listedPile = () => pileList && view && pileList.match === view.matchId ? players().find((p) => p.playerId === pileList.seat)?.zones.Graveyard || null : null;
+  const whosePile = (seat) => isYou(seat) ? "Your graveyard" : `${nameOf(seat)}'s graveyard`;
+  const pileListButton = (seat, n) => `<button type="button" class="cm-pile-open" data-action="board-pile-list" data-seat="${seat}" aria-haspopup="dialog" aria-label="${e(`${whosePile(seat)}: list its ${n === 1 ? "card" : `${n} cards`}`)}">${LIST}</button>`;
+  function pileListRow(c) {
+    const at = whereIs(c.cardId);
+    if (at?.zone !== "Graveyard" || (pileList?.seat === at.p.playerId && listedPile())) return "";
+    const said = `List ${isYou(at.p.playerId) ? "your" : `${at.p.name}'s`} graveyard, ${at.p.zones.Graveyard.count}`;
+    return `<button type="button" role="menuitem" class="cm-card-menu-list" data-action="board-pile-list" data-seat="${Number(at.p.playerId)}" aria-label="${e(said)}" title="${e(said)}"><i>${LIST}</i><span>Graveyard <small>${Number(at.p.zones.Graveyard.count)}</small></span></button>`;
+  }
+  /* The ways to use a card now, as buttons: the offers alike in what they are called and cost are one, however many targets or
+     payments they come in; those are asked by the pop-up, as from the hand. */
+  function pileUses(cardId) {
+    if (view.decision?.kind !== "priority") return [];
+    const ways = new Map();
+    for (const o of optionsFor(cardId)) {
+      if (!["cast", "activate", "play-land"].includes(o.act)) continue;
+      const key = JSON.stringify([o.act, o.use?.way || "", o.use?.cost || "", o.use?.also || ""]);
+      if (!ways.has(key)) ways.set(key, []);
+      ways.get(key).push(o);
+    }
+    return [...ways.values()];
+  }
+  function pileUseButton(offers, c) {
+    const [o] = offers, {way = "", cost = "", also = ""} = o.use || {}, glyph = (MENU[o.act] || ["•"])[0];
+    const verb = o.act === "cast" ? (way ? `Cast with ${way.toLowerCase()}` : "Cast") : o.act === "play-land" ? "Play" : way || "Use";
+    const costSaid = cost.replace(/\}\{/g, "}, {").replace(/\{[^}]+\}/g, (m) => symbolWords(m));
+    const said = `${verb}: ${c.name}${[costSaid, also].filter(Boolean).map((x) => `, ${x}`).join("")}`;
+    return `<button type="button" class="cm-pile-use" data-action="board-pile-use" ${offerAttrs(o)} data-ways="${offers.map((x) => Number(x.index)).join(",")}" aria-label="${e(said)}"${sending ? " disabled" : ""}><i aria-hidden="true">${glyph}</i><span><b>${e(verb)}</b>${cost ? ` ${symbols(cost)}` : ""}${also ? ` <small>${e(also)}</small>` : ""}</span></button>`;
+  }
+  function pileListHtml() {
+    const zone = listedPile();
+    if (!zone) {pileList = null; return "";}
+    const seat = Number(pileList.seat), all = [...zone.cards].reverse().map((c) => ({c, uses: pileUses(c.cardId)}));
+    const row = ({c, uses}) => {
+      const name = c.name || "A face-down card", why = !uses.length && c.why ? `<p class="cm-pile-why">${askHtml(c.why)}</p>` : "";
+      return `<li class="cm-pile-row${uses.length ? " is-usable" : ""}" data-pile-card="${Number(c.cardId)}">
+        <button type="button" class="cm-pile-card" data-action="board-pile-read" data-card="${Number(c.cardId)}"${c.name ? ` data-peek-card="${Number(c.cardId)}"` : ""} aria-label="Read ${e(name)}">${c.name ? `<img src="${e(pictureOf(c.name, c))}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer">` : `<i class="cm-pile-back" aria-hidden="true"></i>`}<span>${e(name)}</span></button>
+        ${uses.length ? `<div class="cm-pile-uses">${uses.map((offers) => pileUseButton(offers, c)).join("")}</div>` : why}</li>`;
+    };
+    const now = all.filter((x) => x.uses.length), rest = all.filter((x) => !x.uses.length);
+    return `<section id="cm-pile-list" class="cm-pile-list" role="dialog" aria-label="${e(`${whosePile(seat)}, ${zone.count}`)}" data-seat="${seat}">
+      <header><h2>${e(whosePile(seat))} <b>${Number(zone.count)}</b></h2>${ib("✕", "board-pile-close", "Close the list")}</header>
+      <ul data-keep-scroll="pile-${seat}" aria-label="Newest first${now.length ? "; cards you can use now are at the top" : ""}">${[...now, ...rest].map(row).join("") || `<li class="cm-pile-row cm-muted">No cards.</li>`}</ul></section>`;
+  }
+  /* WHERE IT STANDS: beside its pile, on the side with the room, inside the window and above the action bar and your hand; beside a
+     question, when one is asked, never over it. Where there is no room beside a question, the two share the window (shareWithQuestion). */
+  const PILE_LEAST = {w: 220, h: 160, ask: 320};   /* the narrowest and the shortest the list is, and the narrowest it makes a question */
+  /* The question back where it stands without the list. */
+  function freeQuestion() {
+    const ask = document.querySelector("#cm-board .cm-required-popup[data-list]");
+    if (!ask) return;
+    ask.removeAttribute("data-list"); for (const k of ["left", "top", "w", "max"]) ask.style.removeProperty(`--list-ask-${k}`);
+  }
+  /* A question in the middle of a window with no room beside it: side by side where the window is wide enough for the two, the question made
+     no narrower than it must be; on an upright phone the list above and the question under it, each scrolling in itself. So a player can look
+     through a pile and answer (Rob, December 29, 2026). A paused question stays where it is, at the foot, and the list ends above it.
+     Returns where the list goes: its left edge, and the lines it stands between. */
+  function shareWithQuestion(ask, box, pile, top, gap) {
+    const set = (how, at) => {ask.dataset.list = how; for (const [k, v] of Object.entries(at)) ask.style.setProperty(`--list-ask-${k}`, `${Math.round(v)}px`);};
+    const q = ask.getBoundingClientRect(), beside = innerWidth - 3 * gap - PILE_LEAST.w, middle = (innerWidth - box.offsetWidth) / 2;
+    if (ask.classList.contains("is-paused")) return {x: middle, foot: q.top - gap};
+    if (beside >= Math.min(q.width, PILE_LEAST.ask)) {
+      const w = Math.min(q.width, beside), right = !pile || pile.left + pile.width / 2 > innerWidth / 2;
+      box.style.width = `${Math.min(box.offsetWidth, innerWidth - 3 * gap - w)}px`;
+      const left = right ? gap : innerWidth - gap - w;
+      set("beside", {left, top: q.top, w});
+      if (!ask.hasAttribute("data-under")) set("beside", {top: Math.max(gap, (innerHeight - ask.offsetHeight) / 2)});   /* narrower is taller: in the middle again */
+      return {x: right ? innerWidth - gap - box.offsetWidth : gap, foot: innerHeight - gap};
+    }
+    /* The phone's Stack tab stands over a question at the window's foot: this one ends above it. */
+    const tab = document.querySelector("#cm-board[data-phone] .cm-stage-handle.cm-stage-right")?.getBoundingClientRect(), end = (tab?.height && tab.top > innerHeight / 2 ? tab.top : innerHeight) - gap;
+    /* On a short phone the list starts at the window's top, over the header, sooner than leave the question no room for its answers. */
+    const start = end - gap - top >= q.height + PILE_LEAST.h ? top : gap, room = end - gap - start, list = Math.min(box.offsetHeight, Math.max(PILE_LEAST.h, room - q.height)), max = room - list, h = Math.min(q.height, max);
+    set("under", {left: q.left, top: end - h, w: q.width, max});
+    return {x: middle, head: start, foot: end - h - gap};
+  }
+  /* The action bar where it comes to rest: it drops in from a little higher up, and measured on the way it left the list over its foot. */
+  function atRest(el, read) {
+    const moving = (el?.getAnimations?.() || []).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)), at = moving.map((a) => a.currentTime);
+    moving.forEach((a) => {a.currentTime = a.effect.getComputedTiming().endTime;});
+    const out = read();
+    moving.forEach((a, i) => {a.currentTime = at[i];});
+    return out;
+  }
+  function placePileList() {
+    const box = document.getElementById("cm-pile-list");
+    freeQuestion();
+    if (!box) return;
+    box.style.maxHeight = ""; box.style.width = "";
+    const gap = 8, rect = (sel) => {const r = document.querySelector(sel)?.getBoundingClientRect(); return r?.width && r.height ? r : null;};
+    const pile = rect(`#cm-board .cm-mat[data-seat="${pileList.seat}"] .cm-board-pile[data-zone=graveyard]`), question = rect("#cm-board .cm-required-popup"), bar = atRest(document.querySelector("#cm-board .cm-stage-actions"), () => rect("#cm-board .cm-stage-actions"));
+    const top = gap + Math.max(0, ...["#cm-board .cm-stage-top", "#cm-board .cm-phone-rail", "#cm-board .cm-phone-pill"].map((sel) => rect(sel)?.bottom || 0));
+    /* Beside a question in a window too narrow for both, it is as narrow as the room there, down to 220. */
+    const room = question ? Math.floor(Math.max(question.left, innerWidth - question.right)) - 2 * gap : Infinity;
+    if (room >= 220 && room < box.offsetWidth) box.style.width = `${room}px`;
+    const w = box.offsetWidth;
+    const besides = (r) => r ? [r.left - gap - w, r.right + gap].filter((x) => x >= gap && x + w <= innerWidth - gap) : [];
+    const want = pile ? pile.left - gap - w : (innerWidth - w) / 2, near = (xs) => [...xs].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+    const share = question && !besides(question).length ? shareWithQuestion(document.querySelector("#cm-board .cm-required-popup"), box, pile, top, gap) : null;
+    const x = share?.x ?? near(besides(question)) ?? near(besides(pile)) ?? Math.max(gap, Math.min(want, innerWidth - gap - w));
+    /* The bar at the window's foot is kept in sight where the list would lie over it. */
+    const over = bar && bar.left < x + w && bar.right > x, foot = share?.foot ?? (over && bar.top > innerHeight / 2 ? bar.top - gap : innerHeight - gap), head = share?.head ?? (over && bar.bottom < innerHeight / 2 ? Math.max(top, bar.bottom + gap) : top);
+    box.style.maxHeight = `${Math.max(160, Math.floor(foot - head))}px`;
+    const h = box.offsetHeight, y = Math.max(head, Math.min(pile ? pile.top + pile.height / 2 - h / 2 : head, foot - h));
+    box.style.left = `${Math.round(x)}px`; box.style.top = `${Math.round(y)}px`;
+  }
+  function openPileList(seat) {
+    if (!view) return;
+    pileList = {seat, match: view.matchId, held: false};
+    if (inspection) inspection = null;
+    peek(null); draw();
+    const box = document.getElementById("cm-pile-list");
+    if (!box) return;
+    (box.querySelector(".cm-pile-use:not([disabled])") || box.querySelector("[data-action=board-pile-close]")).focus({preventScroll: true});
+    say(box.getAttribute("aria-label"));
+  }
+  /* The pile's own control; on a small mat, which has none, its top card. */
+  const pileButton = (seat) => [`.cm-pile-open[data-seat="${seat}"]`, `.cm-mat[data-seat="${seat}"] .cm-board-pile[data-zone=graveyard] .cm-bcard[data-card]`]
+    .map((sel) => document.querySelector(`#cm-board ${sel}`)).find((el) => el?.getClientRects().length);
+  function closePileList(back = true) {
+    if (!pileList) return;
+    const {seat} = pileList;
+    pileList = null; peek(null); document.getElementById("cm-pile-list")?.remove(); freeQuestion();
+    if (back) pileButton(seat)?.focus({preventScroll: true});
+  }
+  /* A use taken by the game while its button had the focus: the focus stays in the list. */
+  function holdPileList() {
+    const box = document.getElementById("cm-pile-list");
+    if (box && pileList.held && (!document.activeElement || document.activeElement === document.body)) box.querySelector("[data-action=board-pile-close]")?.focus({preventScroll: true});
+    if (pileList) pileList.held = false;
+    /* And a cast begun from the list and gone back from (the room asks its payment, so Cancel is a round trip): back to the pile. */
+    if (pileBack && whereIs(pileBack.cardId)?.zone !== "Graveyard") pileBack = null;
+    if (!pileBack || !view?.decision || view.decision.kind !== "priority" || choiceFlow || sending || offeredPending?.revision === view.revision) return;
+    if (!document.activeElement || document.activeElement === document.body) pileButton(pileBack.seat)?.focus({preventScroll: true});
+    pileBack = null;
+  }
+  actions["board-pile-list"] = (el, event) => {if (event?.detail >= 2) return;   /* the second press of a double click on the control: it is open already */
+    const seat = Number(el.dataset.seat), open = pileList?.seat === seat; closeCardMenu(false); if (open) closePileList(); else openPileList(seat);};
+  actions["board-pile-close"] = () => closePileList();
+  actions["board-pile-read"] = (el) => inspect(el.dataset.card);
+  actions["board-pile-use"] = (el) => {
+    const o = currentOffer(el.dataset), only = new Set(String(el.dataset.ways || "").split(",").map(Number));
+    if (!o) return;
+    const seat = pileList?.seat;
+    closePileList();pileBack = {seat, cardId: o.cardId};
+    /* As a row of the hand card's menu: one that asks nothing more is sent, any other opens the pop-up (board-card-menu-do). */
+    if (only.size === 1 && selfOnly(o)) commitOffer(o); else beginChoice(o.cardId, o.act, null, pileButton(seat), null, only);
+  };
+  /* A press outside puts it away and still reaches what it was on -- but a question's own pop-up, the card being read and its own pile
+     are not outside it. The focus goes back to the pile, unless what was pressed has taken it. */
+  document.addEventListener("pointerdown", (event) => {
+    if (!pileList || event.target.closest?.("#cm-pile-list, #cm-card-menu, #cm-card-inspector, .cm-required-popup, .cm-board-peek") || event.target.closest?.(".cm-pile-open")?.dataset.seat === String(pileList.seat)) return;
+    const {seat} = pileList;
+    closePileList(false);
+    setTimeout(() => {if (!pileList && (!document.activeElement || document.activeElement === document.body)) pileButton(seat)?.focus({preventScroll: true});}, 0);
+  }, true);
+  /* Escape closes it before anything under it: the question it stands beside is not canceled by it. A card being read closes first. */
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !document.getElementById("cm-pile-list") || cardMenu || inspection || document.querySelector("#cm-dialog[open]")) return;
+    event.preventDefault(); event.stopImmediatePropagation(); closePileList();
   }, true);
 
   /* THE WHEEL OVER YOUR HAND SIZES ITS CARDS (Rob, 2026-10-25: "When cursor is over cards in players hand and they
@@ -6462,6 +6690,15 @@ globalThis.CrankBoard = Object.seal({
   document.addEventListener("change", (event) => {
     const el = event.target.closest?.("#cm-board [data-stage-area]"); if (!el) return;
     keep(AREA_KEY, String(Math.round(camera.area))); fitStage(document.getElementById("cm-board"));
+  });
+  /* The opponents' boards and cards in Camera (ROB-777), as Playable area: they follow the slider, and are kept when it is let go. */
+  document.addEventListener("input", (event) => {
+    const el = event.target.closest?.("#cm-board [data-stage-others]"); if (!el) return;
+    camera[el.dataset.stageOthers] = Number(el.value) || 100; fit();   /* the whole fit: rows that scroll, and a hologram on its card, go by the size */
+  });
+  document.addEventListener("change", (event) => {
+    const el = event.target.closest?.("#cm-board [data-stage-others]"); if (!el) return;
+    keep(OTHERS_KEYS[el.dataset.stageOthers], String(Math.round(camera[el.dataset.stageOthers]))); fit();
   });
   actions["board-pane"] = () => {paneShut = !paneShut; draw();};
   /* The button a menu was opened from, for Escape to give the focus back to. */
