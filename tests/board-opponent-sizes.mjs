@@ -168,7 +168,8 @@ async function sliders(view) {
   await page.keyboard.press("End"); await b.slider("boards").focus(); await page.keyboard.press("End"); await b.settle();
   const most = await b.read(), top = await b.rows();
   if (view === "focus") {
-    ok(most.rears.every((o) => o.lands && inside(o.lands, o.box)), `${name}: a larger card shows its land stack's count`);
+    ok(most.rears.every((o) => o.lands && inside(o.lands, o.box) && tall(o.lands) >= 10 && o.lands[2] - o.lands[0] >= 24), `${name}: a larger card shows its land stack's count (${JSON.stringify(most.rears.map((o) => o.lands && o.lands.map(Math.round)))})`);
+    ok(most.rears.every((o) => Math.abs(o.box[3] - Math.max(...o.piles.map((p) => p[3]))) <= 10), `${name}: a larger board is used to its foot, however few cards are on it (${most.rears.map((o) => Math.round(o.box[3] - Math.max(...o.piles.map((p) => p[3]))))}px under the lower piles)`);
     ok(rest.rears.every((o) => !o.lands || tall(o.lands) <= 1.5), `${name}: which today's thumbnail has no room for`);
   }
   /* 6. a reload, a smaller window and back */
@@ -254,6 +255,11 @@ async function combat() {
   await b.menu(); await b.slider("foes").focus(); await page.keyboard.press("Home"); await b.slider("boards").focus(); await page.keyboard.press("Home"); await b.settle(300);
   const small = await holo();
   ok(small.wide < large.wide * .8 && small.off < 4, `combat: the size changed in the fight, the hologram is on its card still (${small.off.toFixed(1)}px off, the card ${Math.round(large.wide)} to ${Math.round(small.wide)}px)`);
+  /* the slider held, not let go: letting go fits the board again, and would hide a hologram left behind */
+  const bar = await b.slider("foes").boundingBox();
+  await page.mouse.move(bar.x + bar.width * .85, bar.y + bar.height / 2); await page.mouse.down(); await b.settle(300);
+  const held = await holo(); await page.mouse.up();
+  ok(held.wide > small.wide * 1.3 && held.off < 4, `combat: and with the slider still held (${held.off.toFixed(1)}px off, the card ${Math.round(held.wide)}px)`);
   eq(b.errors, [], "combat: no page errors");
   await b.context.close();
 }
