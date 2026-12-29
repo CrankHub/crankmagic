@@ -76,8 +76,9 @@ export function transitionTable(previous,event,{now,launchId}={}) {
     case 'invited':if(!seat||seat.kind!=='human')throw Error('Only a human seat is invited');seat.invited=true;seat.released=false;cancel();break;
     /* Withdrawing is the host acting on the seat -- "start without them" -- so it releases the
        table as it always has, and the never-invited block above does not then re-catch it. */
-    case 'uninvited':if(!seat)throw Error('No such seat');seat.invited=false;seat.released=true;break;
-    case 'deck':editable();member();if(!event.deckVersion)throw Error('Validated deck version required');seat.deckVersion=event.deckVersion;seat.ready=false;cancel();break;
+    case 'uninvited':if(!seat)throw Error('No such seat');seat.invited=false;seat.released=true;if(!seat.occupied)seat.deckVersion=null;break;
+    /* An invited seat may have a deck set out for it before its person arrives (ROB-769); `join` keeps it, and they are still not ready. */
+    case 'deck':editable();if(!(seat?.kind==='human'&&seat.invited))member();if(!event.deckVersion)throw Error('Validated deck version required');seat.deckVersion=event.deckVersion;seat.ready=false;cancel();break;
     case 'ready':editable();member();if(!seat.deckVersion||!seat.connected)throw Error('Connected seat and validated deck required');seat.ready=!!event.ready;cancel();break;
     case 'disconnect':member();seat.connected=false;seat.ready=false;seat.disconnectedAt=now;cancel();break;
     case 'reconnect':member();seat.connected=true;seat.disconnectedAt=null;break;
@@ -102,7 +103,7 @@ export function transitionTable(previous,event,{now,launchId}={}) {
         .join('. ')+'. Remove the seat assignment or change it to AI to start the game');
       const blockers=countdownBlockers(t);
       if(blockers.length)throw Error('Every seat must be ready');
-      t.phase='countdown';t.countdownAt=now+10000;break;
+      t.phase='countdown';t.countdownAt=now+5000;break;
     }
     /* The host's Cancel under the countdown (the approved journeys, 2026-09-26: "The host can cancel").
        Only a running countdown can be canceled; nobody's readiness changes. */

@@ -399,7 +399,7 @@ export class GameTable extends GameRoom {
         if (closed) return reply(422, {error: `${ROSTER_LEVELS.find((l) => l.id === closed.level).label} is not open yet. Choose Normal or Easy.`});
         /* An AI on Claude is seated only where the AI door would let this host spend on it (AI-2). */
         const llm = Array.isArray(b.seats) && b.seats.some((s) => s && s.kind === "ai" && s.level === "llm");
-        return reply(201, {table: await t.create({tableId: b.tableId, host: email, hostName: b.hostName, seats: b.seats, playtest: this.env?.PLAYTEST_TABLES === "on",
+        return reply(201, {table: await t.create({tableId: b.tableId, host: email, hostName: b.hostName, hostColor: b.hostColor, seats: b.seats, playtest: this.env?.PLAYTEST_TABLES === "on",
           llmAllowed: llm && (await this.pilotOpen(email)) === null, privacy: b.privacy, observe: b.observe === true, admin: who.admin, now})});
       }
       /* With the table, the object's own time: a countdown is read against the clock that set it, not the device's. */
