@@ -1883,10 +1883,11 @@ globalThis.CrankBoard = Object.seal({
   function badgeWidth(mat,badge,css,fonts) {
     const key=[badge.className,badge.textContent,css.font,css.letterSpacing,css.paddingLeft,css.paddingRight,css.minWidth,fonts].join('|');
     if(!badgeWidths.has(key)){
-      const own=mat.style.getPropertyValue('--mat-zoom');mat.style.setProperty('--mat-zoom','2');
+      const zoomed=mat.closest('.cm-stage-front>*,.cm-stage-rear>*,.cm-stage-slot>*')||mat;   /* what the stage zooms: your mat, or what holds an opponent's */
+      const own=zoomed.style.getPropertyValue('--mat-zoom');zoomed.style.setProperty('--mat-zoom','2');
       const px=name=>parseFloat(css[name])||0;
       const width=px('width')+(css.boxSizing==='border-box'?0:px('paddingLeft')+px('paddingRight')+px('borderLeftWidth')+px('borderRightWidth'));
-      if(own)mat.style.setProperty('--mat-zoom',own);else mat.style.removeProperty('--mat-zoom');
+      if(own)zoomed.style.setProperty('--mat-zoom',own);else zoomed.style.removeProperty('--mat-zoom');
       if(badgeWidths.size>2000)badgeWidths.clear();
       badgeWidths.set(key,Math.round(width));
     }

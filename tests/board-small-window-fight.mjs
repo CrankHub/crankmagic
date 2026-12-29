@@ -48,7 +48,8 @@ const at = (phase, attacks) => {
 };
 
 /* A computer that draws letters on whole px gives a number another width at another zoom of its board (GitHub's: 30px, then 29). Made so here on any computer. */
-const WHOLE = "#matrix-v2 .cm-board .cm-mat .cm-bcard :is(.cm-bcard-pt,.cm-bcard-count){padding-right:calc(5px - 2px * min(1,max(0,var(--mat-zoom,1) - 1) * 100))!important}";
+const WHOLE = `#cm-board :is(.cm-stage-front,.cm-stage-rear)>*{--drawn-zoom:var(--mat-zoom,1)}
+#matrix-v2 .cm-board .cm-mat .cm-bcard :is(.cm-bcard-pt,.cm-bcard-count){padding-right:calc(5px - 2px * min(1,max(0,var(--drawn-zoom,1) - 1) * 100))!important}`;
 /* `css` is on the page from its start; `late` keeps the page's own fonts back until the board has been drawn without them. */
 async function board({width, height, keep = {}, css = "", late = false}) {
   const context = await browser.newContext({viewport: {width, height}, serviceWorkers: "block"});
