@@ -5161,6 +5161,17 @@ globalThis.CrankBoard = Object.seal({
     const r = d.getBoundingClientRect();
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) d.close();
   });
+  /* WHILE A QUESTION IS UP one click on a graveyard's top card shows it large, over the pile, so the second press of a double click lands on
+     that: it is the pile's all the same, and opens its list (ROB-771). */
+  let pileRead = null;
+  document.addEventListener("click", (event) => {
+    const from = pileRead; pileRead = null;
+    if (!from || !(event.timeStamp - from.at < 500) || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6) return;
+    const d = document.getElementById("cm-dialog");
+    if (!d?.open || !d.querySelector(".cm-board-zoom")) return;
+    event.preventDefault(); event.stopImmediatePropagation(); cardDoubleHandled = true;
+    d.close(); openPileList(from.seat);
+  }, true);
   /* The first click is read-only, so a native second click never waits on a timer. */
   let firstCardClick = null,cardDoubleHandled=false;
   document.addEventListener("pointerdown",()=>{cardDoubleHandled=false;},true);
@@ -5197,6 +5208,7 @@ globalThis.CrankBoard = Object.seal({
       if(!c.tapped && mana.length===1)return bindOffer(offerData(mana[0]));
       return useCard(activeId);
     }
+    if(listed && decisionPopup())pileRead={seat:Number(listed.dataset.seat),x:event?.clientX,y:event?.clientY,at:event?.timeStamp};
     firstCardClick=origin;
     openCardMenu(id,el,el,String(el.dataset.landMembers || '').split(',').filter(Boolean).map(Number));
   };
@@ -6423,13 +6435,52 @@ globalThis.CrankBoard = Object.seal({
       <ul data-keep-scroll="pile-${seat}" aria-label="Newest first${now.length ? "; cards you can use now are at the top" : ""}">${[...now, ...rest].map(row).join("") || `<li class="cm-pile-row cm-muted">No cards.</li>`}</ul></section>`;
   }
   /* WHERE IT STANDS: beside its pile, on the side with the room, inside the window and above the action bar and your hand; beside a
-     question, when one is asked, never over it. Where there is no room beside (a phone), it is over the board. */
+     question, when one is asked, never over it. Where there is no room beside a question, the two share the window (shareWithQuestion). */
+  const PILE_LEAST = {w: 220, h: 160, ask: 320};   /* the narrowest and the shortest the list is, and the narrowest it makes a question */
+  /* The question back where it stands without the list. */
+  function freeQuestion() {
+    const ask = document.querySelector("#cm-board .cm-required-popup[data-list]");
+    if (!ask) return;
+    ask.removeAttribute("data-list"); for (const k of ["left", "top", "w", "max"]) ask.style.removeProperty(`--list-ask-${k}`);
+  }
+  /* A question in the middle of a window with no room beside it: side by side where the window is wide enough for the two, the question made
+     no narrower than it must be; on an upright phone the list above and the question under it, each scrolling in itself. So a player can look
+     through a pile and answer (Rob, December 29, 2026). A paused question stays where it is, at the foot, and the list ends above it.
+     Returns where the list goes: its left edge, and the lines it stands between. */
+  function shareWithQuestion(ask, box, pile, top, gap) {
+    const set = (how, at) => {ask.dataset.list = how; for (const [k, v] of Object.entries(at)) ask.style.setProperty(`--list-ask-${k}`, `${Math.round(v)}px`);};
+    const q = ask.getBoundingClientRect(), beside = innerWidth - 3 * gap - PILE_LEAST.w, middle = (innerWidth - box.offsetWidth) / 2;
+    if (ask.classList.contains("is-paused")) return {x: middle, foot: q.top - gap};
+    if (beside >= Math.min(q.width, PILE_LEAST.ask)) {
+      const w = Math.min(q.width, beside), right = !pile || pile.left + pile.width / 2 > innerWidth / 2;
+      box.style.width = `${Math.min(box.offsetWidth, innerWidth - 3 * gap - w)}px`;
+      const left = right ? gap : innerWidth - gap - w;
+      set("beside", {left, top: q.top, w});
+      if (!ask.hasAttribute("data-under")) set("beside", {top: Math.max(gap, (innerHeight - ask.offsetHeight) / 2)});   /* narrower is taller: in the middle again */
+      return {x: right ? innerWidth - gap - box.offsetWidth : gap, foot: innerHeight - gap};
+    }
+    /* The phone's Stack tab stands over a question at the window's foot: this one ends above it. */
+    const tab = document.querySelector("#cm-board[data-phone] .cm-stage-handle.cm-stage-right")?.getBoundingClientRect(), end = (tab?.height && tab.top > innerHeight / 2 ? tab.top : innerHeight) - gap;
+    /* On a short phone the list starts at the window's top, over the header, sooner than leave the question no room for its answers. */
+    const start = end - gap - top >= q.height + PILE_LEAST.h ? top : gap, room = end - gap - start, list = Math.min(box.offsetHeight, Math.max(PILE_LEAST.h, room - q.height)), max = room - list, h = Math.min(q.height, max);
+    set("under", {left: q.left, top: end - h, w: q.width, max});
+    return {x: middle, head: start, foot: end - h - gap};
+  }
+  /* The action bar where it comes to rest: it drops in from a little higher up, and measured on the way it left the list over its foot. */
+  function atRest(el, read) {
+    const moving = (el?.getAnimations?.() || []).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)), at = moving.map((a) => a.currentTime);
+    moving.forEach((a) => {a.currentTime = a.effect.getComputedTiming().endTime;});
+    const out = read();
+    moving.forEach((a, i) => {a.currentTime = at[i];});
+    return out;
+  }
   function placePileList() {
     const box = document.getElementById("cm-pile-list");
+    freeQuestion();
     if (!box) return;
     box.style.maxHeight = ""; box.style.width = "";
     const gap = 8, rect = (sel) => {const r = document.querySelector(sel)?.getBoundingClientRect(); return r?.width && r.height ? r : null;};
-    const pile = rect(`#cm-board .cm-mat[data-seat="${pileList.seat}"] .cm-board-pile[data-zone=graveyard]`), question = rect("#cm-board .cm-required-popup"), bar = rect("#cm-board .cm-stage-actions");
+    const pile = rect(`#cm-board .cm-mat[data-seat="${pileList.seat}"] .cm-board-pile[data-zone=graveyard]`), question = rect("#cm-board .cm-required-popup"), bar = atRest(document.querySelector("#cm-board .cm-stage-actions"), () => rect("#cm-board .cm-stage-actions"));
     const top = gap + Math.max(0, ...["#cm-board .cm-stage-top", "#cm-board .cm-phone-rail", "#cm-board .cm-phone-pill"].map((sel) => rect(sel)?.bottom || 0));
     /* Beside a question in a window too narrow for both, it is as narrow as the room there, down to 220. */
     const room = question ? Math.floor(Math.max(question.left, innerWidth - question.right)) - 2 * gap : Infinity;
@@ -6437,9 +6488,10 @@ globalThis.CrankBoard = Object.seal({
     const w = box.offsetWidth;
     const besides = (r) => r ? [r.left - gap - w, r.right + gap].filter((x) => x >= gap && x + w <= innerWidth - gap) : [];
     const want = pile ? pile.left - gap - w : (innerWidth - w) / 2, near = (xs) => [...xs].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
-    const x = near(besides(question)) ?? near(besides(pile)) ?? Math.max(gap, Math.min(want, innerWidth - gap - w));
+    const share = question && !besides(question).length ? shareWithQuestion(document.querySelector("#cm-board .cm-required-popup"), box, pile, top, gap) : null;
+    const x = share?.x ?? near(besides(question)) ?? near(besides(pile)) ?? Math.max(gap, Math.min(want, innerWidth - gap - w));
     /* The bar at the window's foot is kept in sight where the list would lie over it. */
-    const over = bar && bar.left < x + w && bar.right > x, foot = over && bar.top > innerHeight / 2 ? bar.top - gap : innerHeight - gap, head = over && bar.bottom < innerHeight / 2 ? Math.max(top, bar.bottom + gap) : top;
+    const over = bar && bar.left < x + w && bar.right > x, foot = share?.foot ?? (over && bar.top > innerHeight / 2 ? bar.top - gap : innerHeight - gap), head = share?.head ?? (over && bar.bottom < innerHeight / 2 ? Math.max(top, bar.bottom + gap) : top);
     box.style.maxHeight = `${Math.max(160, Math.floor(foot - head))}px`;
     const h = box.offsetHeight, y = Math.max(head, Math.min(pile ? pile.top + pile.height / 2 - h / 2 : head, foot - h));
     box.style.left = `${Math.round(x)}px`; box.style.top = `${Math.round(y)}px`;
@@ -6460,7 +6512,7 @@ globalThis.CrankBoard = Object.seal({
   function closePileList(back = true) {
     if (!pileList) return;
     const {seat} = pileList;
-    pileList = null; peek(null); document.getElementById("cm-pile-list")?.remove();
+    pileList = null; peek(null); document.getElementById("cm-pile-list")?.remove(); freeQuestion();
     if (back) pileButton(seat)?.focus({preventScroll: true});
   }
   /* A use taken by the game while its button had the focus: the focus stays in the list. */
