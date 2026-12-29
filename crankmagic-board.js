@@ -1876,14 +1876,14 @@ globalThis.CrankBoard = Object.seal({
      the room under it, stays where it is. */
   const ZONE_MOST=.92, LAND_LEAST=.42, LAND_CARD=44;
   const zoneKept=seat=>stored(zoneKey(seat))!==null;
-  /* A number's width on a card, always as an unzoomed board draws it (ROB-782). A 3D board's content is zoomed to stay sharp (--mat-zoom), by the size it is drawn at,
+  /* A number's width on a card, always as a board zoomed twice draws it (ROB-782), as sharp as most are. A 3D board's content is zoomed to stay sharp (--mat-zoom), by the size it is drawn at,
      and a computer that draws letters on whole px gives the same number another width at another zoom: the smallest card, and the table with it, then had two sizes for
-     one board. Kept by all that decides it, so a board is laid out unzoomed only for a number not seen before. */
+     one board. Kept by all that decides it, so a board is laid out again only for a number not seen before. */
   const badgeWidths=new Map();
   function badgeWidth(mat,badge,css,fonts) {
     const key=[badge.className,badge.textContent,css.font,css.letterSpacing,css.paddingLeft,css.paddingRight,css.minWidth,fonts].join('|');
     if(!badgeWidths.has(key)){
-      const own=mat.style.getPropertyValue('--mat-zoom');mat.style.setProperty('--mat-zoom','1');
+      const own=mat.style.getPropertyValue('--mat-zoom');mat.style.setProperty('--mat-zoom','2');
       const px=name=>parseFloat(css[name])||0;
       const width=px('width')+(css.boxSizing==='border-box'?0:px('paddingLeft')+px('paddingRight')+px('borderLeftWidth')+px('borderRightWidth'));
       if(own)mat.style.setProperty('--mat-zoom',own);else mat.style.removeProperty('--mat-zoom');
