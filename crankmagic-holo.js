@@ -264,6 +264,7 @@
       if (top < TOP && footY - top > 1) {const k = Math.max(.2, (footY - TOP) / (footY - top)); h *= k; w *= k; m = geom.stand(p.x, p.y, w, h * rise, lift, LEAN);}
       Object.assign(st.el.style, {width: `${w * K}px`, height: `${h * K}px`, opacity: String(fade), zIndex: String(Math.round(5000 - m.depth * 2000)),
         transform: `matrix3d(${m.matrix.map((v, i) => i < 4 ? v / K : i < 8 ? v / K * rise || 0 : v).join(",")})`});
+      st.drawn = {m: m.matrix, w, h: h * rise};
       /* The glow on the ground under it: Effects' alone. */
       st.glow.hidden = !(opts.effects > 0);
       const gw = w * 1.25, gh = w * .55, q = geom.lay({x: p.x - gw / 2, y: p.y - gh / 2, width: gw, height: gh});
@@ -292,6 +293,22 @@
     layer?.remove();
     step = null;
   }
+  /** The card whose standee is drawn at a point of the window, the nearest one where two overlap; null with none. Read from the matrices they
+      were last set by, so asking lays nothing out: the standees themselves take no pointer, and a press goes to what is under them. */
+  function at(x, y) {
+    if (!standees.size || !layer?.isConnected) return null;
+    const r = host.getBoundingClientRect(), px = x - r.left, py = y - r.top;
+    if (px < 0 || py < 0 || px > r.width || py > r.height) return null;
+    let best = null, near = Infinity;
+    for (const st of standees.values()) {
+      if (st.gone || !st.drawn) continue;
+      const {m, w, h} = st.drawn, on = (u, v) => {const k = m[3] * u + m[7] * v + m[15]; return [(m[0] * u + m[4] * v + m[12]) / k, (m[1] * u + m[5] * v + m[13]) / k];};
+      const q = [on(0, 0), on(w, 0), on(w, h), on(0, h)];
+      const inside = q.every(([ax, ay], i) => {const [bx, by] = q[(i + 1) % 4]; return (bx - ax) * (py - ay) - (by - ay) * (px - ax) >= 0;});
+      if (inside && m[15] < near) {near = m[15]; best = st;}
+    }
+    return best ? {id: best.id, el: best.el} : null;
+  }
   /** The middle of the fight on the table, in plane pixels: where the fighters stand and where they are going; null with none. */
   function center() {
     const pts = [...standees.values()].filter((st) => !st.gone).flatMap((st) => [st.home, st.at]);
@@ -304,5 +321,5 @@
       standees: [...standees.values()].map((st) => {const p = where(st, now); return {card: st.id, role: st.role, back: !st.src, flying: st.flying, gone: st.gone, moving: !!st.move, life: st.life?.kind || null, home: {x: Math.round(st.home.x), y: Math.round(st.home.y)}, at: {x: Math.round(p.x), y: Math.round(p.y)}};}),
       puffs: puffs.size, glows: layer ? layer.querySelectorAll(".cm-holo-glow").length : 0};
   }
-  root.CrankHolo = Object.freeze({update, place, clear, center, diagnostics, MS, CROP, MAX});
+  root.CrankHolo = Object.freeze({update, place, clear, at, center, diagnostics, MS, CROP, MAX});
 })(globalThis);
