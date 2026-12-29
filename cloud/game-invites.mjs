@@ -38,7 +38,7 @@ export function gameInvitations(env, who, {now, fetchImpl, origin}) {
       }
       const name = clean(seat.name || seat.user, 80), group = seat.group;
       people.push({seatId: i + 1, to, name, group});
-      out[i] = {kind: 'human', name, email: to, ...(group ? {group} : {})};
+      out[i] = {kind: 'human', name, email: to, ...(group ? {group} : {}), ...(seat.color !== undefined ? {color: seat.color} : {})};
     }
     if (!people.length) return null;
     await service.planGuests(await person(), people.map(({to, group}) => ({to, group})));

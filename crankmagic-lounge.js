@@ -48,7 +48,11 @@
   const tools = () => C.tableTools;
   const avatar = (p, cls = "") => `<span class="cm-ng-face ${cls}" aria-hidden="true">${e(p.name.charAt(0))}</span>`;
 
-  C.lounge = {PERSONAS, PERSONA_ORDER, DIFFICULTY, levelWord, AI_SUP};
+  /* MARKER COLORS (ROB-769): the ids the table keeps (game/room/markers.mjs, the same list), and the names a person reads; each is
+     drawn from its token, `--marker-<id>` (crankmagic-design.css). */
+  const MARKERS = {blue: "Blue", yellow: "Yellow", red: "Red", white: "White", green: "Green", purple: "Purple", orange: "Orange", pink: "Pink"};
+  const markerDot = (id, cls = "") => `<i class="cm-marker-dot${id ? "" : " is-none"}${cls}"${id ? ` style="--marker:var(--marker-${id})"` : ""} aria-hidden="true"></i>`;
+  C.lounge = {PERSONAS, PERSONA_ORDER, DIFFICULTY, levelWord, AI_SUP, MARKERS, markerDot};
 
   /* ---- the New game pop-up ---- */
   const HOST_KEY = "cm-table-setup";
@@ -63,32 +67,38 @@
     const st = {
       observe: false, humans: 1, ai: ai ? 1 : 3, privacy: "Private", life: "40", bracket: "Any", house: false, hostName: savedHost(), hostEditing: !savedHost(), busy: false, error: "",
       canVeteran: false, levels: ["easy", "normal"], searchKnown: true,
-      hRows: [0, 1, 2].map(() => ({kind: "cm", query: "", picked: "", open: false, name: "", email: "", group: "insider", results: []})),
-      aRows: PERSONA_ORDER.map((p) => ({persona: p, difficulty: "Normal", name: "", touched: false, menu: null, hover: null})),
+      hRows: [0, 1, 2].map(() => ({kind: "cm", query: "", picked: "", open: false, name: "", email: "", group: "insider", results: [], deck: "", color: ""})),
+      aRows: PERSONA_ORDER.map((p) => ({persona: p, difficulty: "Normal", name: "", touched: false, menu: null, hover: null, deck: ""})),
+      /* The seat pickers (ROB-769): your own deck and color; `menu` the one list open, {kind: "deck" | "color", who}; `decks` what
+         the deck lists hold, read the first time one is opened; `peek` the deck whose commander is shown; `tapped` the one a finger
+         has shown and not yet chosen. */
+      host: {deck: "", color: ""}, menu: null, decks: null, peek: null, tapped: null,
     };
     if (ai) st.aRows[0].persona = "sable";
     /* PLAY THIS DECK (AI-5): the deck you came with goes to your seat once the table is made, only if the table can play every card of it. */
     const bringing = deckId ? tools().libraryDecks().find((d) => d.id === deckId) : null;
     if (bringing) {
       st.bring = {name: bringing.name, drop: false, note: ""};
+      st.host.deck = `mine:${bringing.id}`;
       tools().readiness(bringing).then((r) => {
+        if (r.count && st.host.deck === `mine:${bringing.id}`) st.host.deck = "";
         if (r.count) st.bring = {name: bringing.name, drop: true, note: `cannot be played in a game yet: ${r.count} of its cards ${r.count === 1 ? "is" : "are"} not in the rules engine (${r.unknown.slice(0, 4).join(", ")}${r.unknown.length > 4 ? ", …" : ""}). Choose a deck in the lobby.`};
         else {
           /* Seated before a game that has not begun, the deck can go to that seat instead of a new table (AI-5). */
           const kept = tools().seatKept();
           if (kept) tools().api("GET", `/api/tables/${encodeURIComponent(kept)}`).then(({table}) => {
             const mine = table.seats.find((x) => x && x.you);
-            if (mine && ["selecting", "countdown"].includes(table.phase)) {st.bringThere = {tableId: table.tableId, seatId: mine.seatId, host: table.youAreHost ? "your" : `${(table.seats[0] || {}).name || "the host"}'s`}; if (layer) render();}
+            if (mine && ["selecting", "countdown"].includes(table.phase)) {st.bringThere = {tableId: table.tableId, seatId: mine.seatId, host: table.youAreHost ? "your" : `${(table.seats[0] || {}).name || "the host"}'s`}; redraw();}
           }).catch(() => {});
         }
-        if (layer) render();
+        redraw();
       }).catch(() => {});
     }
     /* Who may seat a Veteran, and which levels this server plays, are asked once (GET /api/ai-seat). */
     tools().api("GET", "/api/ai-seat").then((answer) => {
       st.canVeteran = answer?.open === true;
       if (Array.isArray(answer?.levels)) st.levels = answer.levels;
-      if (layer) render();
+      redraw();
     }).catch(() => {});
 
     let layer = null, searchTimer = null;
@@ -98,8 +108,91 @@
       if (opener && opener !== document.body && document.contains(opener)) opener.focus?.({preventScroll: true});
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("hashchange", close);
+      window.removeEventListener("resize", placeCard);
+      window.removeEventListener("pointerup", lift); window.removeEventListener("pointercancel", lift);
+    };
+    /* ---- the deck and marker color pickers (ROB-769) ---- */
+    const seatOf = (who) => who === "host" ? st.host : who[0] === "h" ? st.hRows[Number(who.slice(1))] : st.aRows[Number(who.slice(1))];
+    /* The rows shown now, in seat order: a row taken away by a smaller count holds no color and gives no deck. */
+    const rowsNow = () => {const humans = humansNow();
+      return [...(st.observe ? [] : ["host"]), ...Array.from({length: Math.max(0, humans - 1)}, (_, i) => `h${i}`), ...Array.from({length: st.ai}, (_, i) => `a${i}`)];};
+    const bracketNow = () => st.bracket === "Any" ? null : Number(st.bracket);
+    const deckBy = (key) => !key ? null : (st.decks?.groups || []).flatMap((g) => g.decks).find((d) => d.key === key)
+      || (key.startsWith("mine:") ? tools().ownChoice(key.slice(5)) : null);
+    const noDeck = (who) => who[0] === "a" ? "Random precon" : "Choose in the lobby";
+    const takenBy = (id, who) => {const rows = rowsNow(), n = rows.findIndex((w) => w !== who && w[0] !== "a" && seatOf(w).color === id); return n < 0 ? 0 : n + 1;};
+    /* A person's row that comes back holding a color an earlier seat has taken since gives it up. */
+    const ownColors = () => {const held = new Set(); for (const who of rowsNow()) {const r = seatOf(who); if (r.color && held.has(r.color)) r.color = ""; else if (r.color) held.add(r.color);}};
+    const anyMenu = () => st.menu || st.aRows.some((r) => r.menu) || st.hRows.some((r) => r.open);
+    const closeMenus = () => {st.aRows.forEach((r) => {r.menu = null; r.hover = null;}); st.hRows.forEach((r) => {r.open = false;}); st.menu = null; st.peek = null; st.tapped = null;};
+    const isMenu = (kind, who) => st.menu !== null && st.menu.kind === kind && st.menu.who === who;
+    const loadDecks = () => {if (!st.decks) {st.decks = {groups: [], loading: true, error: ""}; tools().deckChoices((d) => {st.decks = d; if (press.down) press.owed = true; else decksIn();});}};
+    /* More decks, or the server's word on their cards, can arrive while a finger or the mouse is down on one: redrawn then, the list would
+       swap the button from under the press and lose it. The redraw waits until the press is over. */
+    const press = {down: false, owed: false, touch: false};
+    /* After a tap, and whenever the list moves, the browser still reports a mouse over whatever is at the pointer's last spot. While a
+       finger is what is used, those reports, and the focus a tap gives, say nothing about which commander to show. */
+    const realPointer = (event) => {if (event.pointerType !== "touch") press.touch = false;};
+    const realKey = () => {press.touch = false;};
+    const decksIn = () => {if (!layer) return; if (st.menu?.kind === "deck") render(); else refreshFooter();};
+    const redraw = () => {if (press.down) press.owed = true; else if (layer) render();};
+    const pressOver = () => {press.down = false; if (press.owed) {press.owed = false; redraw();}};
+    const lift = () => setTimeout(pressOver, 50);   /* the click comes after the finger lifts */
+    const deckDrop = (who, seat) => {
+      const r = seatOf(who), on = isMenu("deck", who), now = deckBy(r.deck), label = now ? now.name : noDeck(who);
+      const option = (key, name, why = "") => {const sel = r.deck === key;
+        return `<button type="button" role="option" tabindex="-1" aria-selected="${sel}" class="cm-ng-opt${sel ? " is-sel" : ""}" data-ng="pick-deck" data-who="${who}" data-key="${e(key)}" data-peek="${e(key)}" data-focus="opt-${e(key)}"${why ? ` aria-disabled="true" aria-label="${e(name)}. ${e(why)}"` : ""}><span>${e(name)}</span>${sel ? CHECK : ""}</button>`;};
+      const groups = on ? st.decks.groups.filter((g) => g.decks.length).map((g) => `<div role="group" aria-label="${e(g.label)}"><p class="cm-ng-grouphead" aria-hidden="true">${e(g.label)}</p>${g.decks.map((d) => option(d.key, d.name, tools().deckRefusal(d, bracketNow()))).join("")}</div>`).join("") : "";
+      const pop = on ? `<div class="cm-ng-pop is-deck"><div role="listbox" aria-label="Seat ${seat} deck" class="cm-ng-poplist">${option("", noDeck(who))}${groups}${st.decks.loading ? '<p class="cm-ng-note" role="status">Loading decks…</p>' : st.decks.error ? `<p class="cm-ng-note" role="status">${e(st.decks.error)}</p>` : ""}</div></div>` : "";
+      return `<div class="cm-ng-drop is-deck${on ? " is-open" : ""}"><button type="button" class="cm-ng-btn" aria-haspopup="listbox" aria-expanded="${on}" aria-label="Seat ${seat} deck: ${e(label)}" title="${e(label)}" data-ng="toggle-deck" data-who="${who}" data-focus="deck-${who}"><span class="cm-ng-clip${now ? "" : " is-none"}">${e(label)}</span>${CARET}</button>${pop}</div>`;
+    };
+    const colorDrop = (who, seat) => {
+      const r = seatOf(who), on = isMenu("color", who), label = MARKERS[r.color] || "Not chosen";
+      const pop = on ? `<div class="cm-ng-pop is-color"><p aria-hidden="true">Marker color</p><div role="listbox" aria-label="Seat ${seat} marker color" class="cm-ng-dots">${Object.entries(MARKERS).map(([id, name]) => {
+        const by = takenBy(id, who), sel = r.color === id, says = by ? `${name}, taken by seat ${by}` : name;
+        return `<button type="button" role="option" tabindex="-1" aria-selected="${sel}" class="cm-ng-dot${sel ? " is-sel" : ""}" data-ng="pick-color" data-who="${who}" data-id="${id}" data-focus="dot-${id}" aria-label="${says}" title="${says}"${by ? " disabled" : ""}>${markerDot(id)}</button>`;}).join("")}</div>
+        <button type="button" class="cm-ng-opt" tabindex="-1" data-ng="pick-color" data-who="${who}" data-id="" data-focus="dot-none"><span>No choice</span>${r.color ? "" : CHECK}</button></div>` : "";
+      return `<div class="cm-ng-drop is-color${on ? " is-open" : ""}"><button type="button" class="cm-ng-btn" aria-haspopup="listbox" aria-expanded="${on}" aria-label="Seat ${seat} marker color: ${label}" title="Marker color" data-ng="toggle-color" data-who="${who}" data-focus="color-${who}">${markerDot(r.color)}<span class="cm-ng-clip${r.color ? "" : " is-none"}">${r.color ? label : "Marker color"}</span>${CARET}</button>${pop}</div>`;
+    };
+    /* THE COMMANDER BESIDE THE LIST: the card (both, for a pair) of the deck under the pointer or the focus, in a layer of its own so
+       the window's scrolling body cannot cut it; to the list's right, else its left, always inside the page and never over the list.
+       A deck that cannot be seated says why here. A finger cannot hover, so its first tap shows the card with Use this deck. */
+    const placeCard = () => {
+      const card = layer?.querySelector(".cm-ng-card"), list = layer?.querySelector(".cm-ng-pop.is-deck");
+      if (!card || !list) return;
+      const at = list.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, gap = 10, edge = 8, wide = document.documentElement.clientWidth, tall = innerHeight;
+      card.style.left = `${at.right + gap + w <= wide - edge ? at.right + gap : Math.max(edge, at.left - gap - w)}px`;
+      card.style.top = `${Math.max(edge, Math.min(at.top, tall - edge - h))}px`;
+    };
+    const dropCard = () => {st.peek = null; st.tapped = null; layer?.querySelector(".cm-ng-card")?.remove();};
+    const showCard = (key) => {
+      const d = deckBy(key);
+      if (!d || st.menu?.kind !== "deck") return dropCard();
+      const touch = st.tapped === key, why = tools().deckRefusal(d, bracketNow()), names = d.commander.slice(0, 2);
+      st.peek = key; layer.querySelector(".cm-ng-card")?.remove();
+      const card = document.createElement("div");
+      card.className = `cm-ng-card${names.length > 1 ? " is-pair" : ""}${touch ? " is-touch" : ""}`;
+      card.dataset.peekOf = key;
+      card.innerHTML = `${names.map((n) => `<span class="cm-ng-cardface"><span>${e(n)}</span><img src="${e(C.board?.pictureOf?.(n) || "")}" alt="${e(n)}" referrerpolicy="no-referrer"></span>`).join("")}${why ? `<p>${e(why)}</p>` : touch ? `<button type="button" class="cm-pl-btn is-primary" data-ng="pick-deck" data-who="${st.menu.who}" data-key="${e(key)}" data-use="1">Use this deck</button>` : ""}`;
+      for (const img of card.querySelectorAll("img")) img.addEventListener("error", () => {if (!globalThis.CrankPictures?.askAgain(img)) img.remove();});
+      layer.append(card); placeCard();
     };
     const onKey = (event) => {
+      /* A picker's list is one stop: the arrows walk it, Tab leaves it for the next control. */
+      if (st.menu && layer) {
+        const step = {ArrowDown: st.menu.kind === "color" ? 4 : 1, ArrowUp: st.menu.kind === "color" ? -4 : -1, ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity}[event.key];
+        const all = [...layer.querySelectorAll(".cm-ng-drop.is-open .cm-ng-pop button:not([disabled])")], toggle = layer.querySelector(".cm-ng-drop.is-open>.cm-ng-btn");
+        if (step !== undefined && all.length && (st.menu.kind === "color" || !/Left|Right/.test(event.key))) {
+          event.preventDefault();
+          const at = all.indexOf(document.activeElement), sel = all.findIndex((x) => x.getAttribute("aria-selected") === "true");
+          all[at < 0 ? Math.max(0, sel) : Math.min(all.length - 1, Math.max(0, at + step))].focus();
+          return;
+        }
+        if (event.key === "Tab" || event.key === "Escape") {
+          toggle?.focus({preventScroll: true}); closeMenus(); render();
+          if (event.key === "Escape") {event.stopPropagation(); return;}
+        }
+      }
       /* aria-modal says the page behind is out of reach, so Tab stays inside the window. */
       if (event.key === "Tab" && layer) {
         const live = [...layer.querySelectorAll("button:not([disabled]),input,select,[tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent !== null);
@@ -112,7 +205,7 @@
       }
       if (event.key !== "Escape" || !layer) return;
       event.stopPropagation();
-      if (st.aRows.some((r) => r.menu) || st.hRows.some((r) => r.open)) {st.aRows.forEach((r) => {r.menu = null; r.hover = null;}); st.hRows.forEach((r) => {r.open = false;}); render(); return;}
+      if (anyMenu()) {closeMenus(); render(); return;}
       close();
     };
     const levelOpen = (d) => !d.gated ? st.levels.includes(d.level) : st.canVeteran;
@@ -131,6 +224,11 @@
         const r = st.aRows[i], seat = humans + i + 1;
         if (!(r.touched ? r.name : PERSONAS[r.persona].name).trim()) out.push(`Seat ${seat} AI needs a name`);
       }
+      rowsNow().forEach((who, n) => {
+        const d = deckBy(seatOf(who).deck), limit = bracketNow();
+        if (d && limit && d.bracket > limit) out.push(`Seat ${n + 1}'s deck is above the bracket limit (${limit}). Choose another deck or raise the limit`);
+        else if (d && d.missing) out.push(`Seat ${n + 1}'s deck can't be played on this server yet. Choose another deck`);
+      });
       const life = Number(st.life);
       if (!(Number.isInteger(life) && life >= 1 && life <= 999)) out.push("Starting life must be 1 to 999");
       if (humans + st.ai < 2 || humans + st.ai > 4) out.push("A game seats two to four");
@@ -141,14 +239,15 @@
     const humanRow = (r, i) => {
       const seat = i + 2;
       const kind = `<label class="cm-ng-cell"><span class="cm-pl-sr">Seat ${seat} player type</span><select data-ng-field="kind" data-row="${i}"><option value="cm"${r.kind === "cm" ? " selected" : ""}>CrankMagic user</option><option value="new"${r.kind === "new" ? " selected" : ""}>New user</option></select></label>`;
+      const picks = `${colorDrop(`h${i}`, seat)}${deckDrop(`h${i}`, seat)}`;
       let rest;
       if (r.kind === "cm") {
         const list = r.open && !r.picked ? `<div class="cm-ng-list" role="listbox">${r.results.map((m, k) => `<button type="button" role="option" class="cm-ng-opt" data-ng="pick-user" data-row="${i}" data-k="${k}"><span class="cm-ng-face is-user" aria-hidden="true">${e(m.name.charAt(0))}</span><span class="cm-ng-two"><b>${e(m.name)}</b><span>${e(m.handle || "")}</span></span></button>`).join("")}${r.results.length ? "" : `<p class="cm-ng-note">${st.searchKnown ? "No registered player by that name. Choose New user to invite them by email." : "User search is not open on this server yet; the name is used as you type it."}</p>`}</div>` : "";
-        rest = `<div class="cm-ng-combo"><label class="cm-ng-cell"><span class="cm-pl-sr">Find a CrankMagic user for seat ${seat}</span><input role="combobox" aria-expanded="${r.open}" aria-autocomplete="list" data-ng-field="query" data-row="${i}" data-focus="q${i}" autocomplete="off" value="${e(r.query)}" placeholder="Search registered players" class="${r.picked ? "is-picked" : ""}"></label><span class="cm-ng-mag">${SEARCH}</span>${list}</div>`;
+        rest = `<div class="cm-ng-combo"><label class="cm-ng-cell"><span class="cm-pl-sr">Find a CrankMagic user for seat ${seat}</span><input role="combobox" aria-expanded="${r.open}" aria-autocomplete="list" data-ng-field="query" data-row="${i}" data-focus="q${i}" autocomplete="off" value="${e(r.query)}" placeholder="Search players" class="${r.picked ? "is-picked" : ""}"></label><span class="cm-ng-mag">${SEARCH}</span>${list}</div>${picks}`;
       } else {
-        rest = `<label class="cm-ng-cell"><span class="cm-pl-sr">Seat ${seat} name</span><input data-ng-field="name" data-row="${i}" data-focus="n${i}" value="${e(r.name)}" placeholder="Their name" maxlength="60"></label>
-          <label class="cm-ng-cell"><span class="cm-pl-sr">Seat ${seat} email</span><input type="email" data-ng-field="email" data-row="${i}" data-focus="e${i}" value="${e(r.email)}" placeholder="Their email, for the invitation"></label>
-          ${C.inviteAdmin?.() === true ? `<label class="cm-ng-cell cm-ng-group" style="grid-column:2 / -1"><span class="cm-pl-sr">Seat ${seat} group</span><select data-ng-field="group" data-row="${i}"><option value="insider"${r.group === "insider" ? " selected" : ""}>Game Theory Insider · AI</option><option value="general"${r.group === "general" ? " selected" : ""}>General · no AI</option></select></label>` : ""}`;
+        rest = `<label class="cm-ng-cell"><span class="cm-pl-sr">Seat ${seat} name</span><input data-ng-field="name" data-row="${i}" data-focus="n${i}" value="${e(r.name)}" placeholder="Their name" maxlength="60"></label>${picks}
+          <label class="cm-ng-cell cm-ng-email"><span class="cm-pl-sr">Seat ${seat} email</span><input type="email" data-ng-field="email" data-row="${i}" data-focus="e${i}" value="${e(r.email)}" placeholder="Their email, for the invitation"></label>
+          ${C.inviteAdmin?.() === true ? `<label class="cm-ng-cell cm-ng-group" ><span class="cm-pl-sr">Seat ${seat} group</span><select data-ng-field="group" data-row="${i}"><option value="insider"${r.group === "insider" ? " selected" : ""}>Game Theory Insider · AI</option><option value="general"${r.group === "general" ? " selected" : ""}>General · no AI</option></select></label>` : ""}`;
       }
       return `<div class="cm-ng-row is-human"><span class="cm-ng-seat">Seat ${seat}</span>${kind}${rest}</div>`;
     };
@@ -167,13 +266,14 @@
       return `<div class="cm-ng-row is-ai"><span class="cm-ng-seat">Seat ${seat}</span>
         <label class="cm-ng-cell cm-ng-ainame"><span class="cm-pl-sr">Seat ${seat} AI name</span><input data-ng-field="ainame" data-row="${i}" data-focus="a${i}" value="${e(r.touched ? r.name : p.name)}" maxlength="40">${AI_SUP}</label>
         <div class="cm-ng-drop${r.menu === "diff" ? " is-open" : ""}"><button type="button" class="cm-ng-btn" aria-haspopup="listbox" aria-expanded="${r.menu === "diff"}" aria-label="Seat ${seat} difficulty: ${r.difficulty}" data-ng="toggle-diff" data-row="${i}"><b>${r.difficulty}</b>${CARET}</button>${diffMenu}</div>
-        <div class="cm-ng-drop${r.menu === "pers" ? " is-open" : ""}"><button type="button" class="cm-ng-btn is-pers" aria-haspopup="listbox" aria-expanded="${r.menu === "pers"}" aria-label="Seat ${seat} personality: ${p.name}" data-ng="toggle-pers" data-row="${i}">${avatar(p)}<span class="cm-ng-clip"><b>${p.name}</b> <span>· ${p.tag}</span></span>${CARET}</button>${persMenu}</div></div>`;
+        <div class="cm-ng-drop${r.menu === "pers" ? " is-open" : ""}"><button type="button" class="cm-ng-btn is-pers" aria-haspopup="listbox" aria-expanded="${r.menu === "pers"}" aria-label="Seat ${seat} personality: ${p.name}" data-ng="toggle-pers" data-row="${i}">${avatar(p)}<span class="cm-ng-clip"><b>${p.name}</b> <span>· ${p.tag}</span></span>${CARET}</button>${persMenu}</div>
+        ${deckDrop(`a${i}`, seat)}</div>`;
     };
     const html = () => {
       const humans = humansNow(), total = humans + st.ai, bad = problems(), valid = bad.length === 0;
       const parts = [st.observe ? "You observe" : humans === 1 ? "You" : `You + ${humans - 1} human`, `${st.ai} AI`];
       const humanRows = Array.from({length: Math.max(0, humans - 1)}, (_, i) => humanRow(st.hRows[i], i)).join("");
-      const host = st.observe ? "" : `<div class="cm-ng-row is-host"><span class="cm-ng-seat">Seat 1</span><span class="cm-ng-you">You, the organizer · ${st.hostEditing ? `<input data-ng-field="host" data-focus="host" maxlength="60" placeholder="Your name in the game" aria-label="Your name in the game" value="${e(st.hostName)}">` : e(st.hostName)}${st.bring ? ` · ${st.bring.drop ? `<span class="cm-ng-warn">${e(st.bring.name)} ${e(st.bring.note)}</span>` : `bringing ${e(st.bring.name)}`}` : ""}</span></div>`;
+      const host = st.observe ? "" : `<div class="cm-ng-row is-host"><span class="cm-ng-seat">Seat 1</span><span class="cm-ng-you"><span class="cm-ng-youname"><span>You<span class="cm-pl-sr">, the organizer</span> ·</span> ${st.hostEditing ? `<input data-ng-field="host" data-focus="host" maxlength="60" placeholder="Your name in the game" aria-label="Your name in the game" value="${e(st.hostName)}">` : `<b class="cm-ng-clip">${e(st.hostName)}</b>`}</span>${st.host.deck ? `<span class="cm-pl-sr"> · bringing ${e(deckBy(st.host.deck)?.name || "")}</span>` : st.bring?.drop ? `<span class="cm-ng-warn">${e(st.bring.name)} ${e(st.bring.note)}</span>` : ""}</span>${colorDrop("host", 1)}${deckDrop("host", 1)}</div>`;
       const aiRows = Array.from({length: st.ai}, (_, i) => aiRow(st.aRows[i], i, humans)).join("");
       return `<div class="cm-ng-dialog" role="dialog" aria-modal="true" aria-labelledby="cm-ng-title">
         <header class="cm-ng-head"><div><p class="cm-ng-eyebrow">Game rules</p><h2 id="cm-ng-title">New game</h2><p class="cm-ng-sum">${parts.join(" · ")} · ${total} of 4 seats</p></div>
@@ -202,16 +302,19 @@
       const active = document.activeElement, key = active && layer.contains(active) ? active.dataset.focus || active.dataset.ng || "" : "";
       const caret = active && "selectionStart" in active ? [active.selectionStart, active.selectionEnd] : null;
       /* The window's body is what scrolls now (ROB-384), the layer only on a window too short for even the title and Submit. */
-      const body = () => layer.querySelector(".cm-ng-body"), scroll = [layer.scrollTop, body()?.scrollTop || 0];
+      const body = () => layer.querySelector(".cm-ng-body"), scroll = [layer.scrollTop, body()?.scrollTop || 0], listAt = layer.querySelector(".cm-ng-pop.is-deck .cm-ng-poplist")?.scrollTop || 0;
       layer.innerHTML = html();
       layer.scrollTop = scroll[0];
       if (body()) body().scrollTop = scroll[1];
       /* A menu opened on a lower row is scrolled into the body's view, not left below its edge. */
       layer.querySelector(".cm-ng-drop.is-open .cm-ng-pop, .cm-ng-list")?.scrollIntoView({block: "nearest"});
+      const decks = layer.querySelector(".cm-ng-pop.is-deck .cm-ng-poplist");
+      if (decks) decks.scrollTop = listAt;
       if (key) {
         const again = layer.querySelector(`[data-focus="${key}"]`) || layer.querySelector(`[data-ng="${key}"]${active?.dataset.row ? `[data-row="${active.dataset.row}"]` : ""}${active?.dataset.n ? `[data-n="${active.dataset.n}"]` : ""}`);
         if (again) {again.focus({preventScroll: true}); if (caret && again.setSelectionRange && /^(text|search|email)$/.test(again.type || "")) try {again.setSelectionRange(...caret);} catch {/* a type without a caret */}}
       }
+      if (st.peek) showCard(st.peek);
     }
     const search = (i) => {
       const r = st.hRows[i], q = r.query.trim();
@@ -231,25 +334,42 @@
       const el = event.target.closest("[data-ng]");
       if (!el || !layer.contains(el)) {
         if (event.target === layer) close();
-        else if (!event.target.closest(".cm-ng-drop,.cm-ng-combo") && (st.aRows.some((r) => r.menu) || st.hRows.some((r) => r.open))) {st.aRows.forEach((r) => {r.menu = null; r.hover = null;}); st.hRows.forEach((r) => {r.open = false;}); render();}
+        else if (!event.target.closest(".cm-ng-drop,.cm-ng-combo,.cm-ng-card") && anyMenu()) {closeMenus(); render();}
         return;
       }
       const i = Number(el.dataset.row), act = el.dataset.ng;
       switch (act) {
         case "cancel": close(); break;
-        case "observe": st.observe = !st.observe; if (st.observe) st.ai = Math.max(st.ai, 2); else {st.humans = 1; st.ai = Math.min(Math.max(st.ai, 1), 3);} render(); break;
+        case "observe": closeMenus(); st.observe = !st.observe; if (st.observe) st.ai = Math.max(st.ai, 2); else {st.humans = 1; st.ai = Math.min(Math.max(st.ai, 1), 3);} render(); break;
         case "humans": {
           const h = Number(el.dataset.n); st.humans = h;
-          let a = Math.min(st.ai, 4 - h); if (h + a < 2) a = 2 - h; st.ai = a; render(); break;
+          let a = Math.min(st.ai, 4 - h); if (h + a < 2) a = 2 - h; st.ai = a; closeMenus(); ownColors(); render(); break;
         }
-        case "ai": st.ai = Number(el.dataset.n); render(); break;
+        case "ai": st.ai = Number(el.dataset.n); closeMenus(); render(); break;
         case "toggle-diff": case "toggle-pers": {
-          const which = act === "toggle-diff" ? "diff" : "pers";
+          const which = act === "toggle-diff" ? "diff" : "pers"; st.menu = null; st.peek = null;
           st.aRows.forEach((r, k) => {r.menu = k === i && r.menu !== which ? which : null; r.hover = null;}); render(); break;
         }
         case "pick-diff": st.aRows[i].difficulty = el.dataset.id; st.aRows[i].menu = null; st.aRows[i].hover = null; render(); break;
         case "pick-pers": st.aRows[i].persona = el.dataset.id; st.aRows[i].menu = null; st.aRows[i].hover = null; render(); break;
         case "pick-user": {const r = st.hRows[i], m = r.results[Number(el.dataset.k)]; if (m) {r.picked = m.name; r.query = m.name; r.open = false; r.results = [];} render(); break;}
+        case "toggle-deck": case "toggle-color": {
+          const kind = act === "toggle-deck" ? "deck" : "color", who = el.dataset.who, was = isMenu(kind, who);
+          closeMenus(); if (!was) {st.menu = {kind, who}; if (kind === "deck") loadDecks();}
+          render();
+          const list = layer.querySelector(".cm-ng-pop.is-deck .cm-ng-poplist"), sel = list?.querySelector(".is-sel");
+          if (sel) list.scrollTop = Math.max(0, sel.offsetTop - list.clientHeight / 2);
+          break;
+        }
+        case "pick-deck": {
+          const {who, key} = el.dataset, d = deckBy(key);
+          if (d && event.pointerType === "touch" && !el.dataset.use && st.tapped !== key) {st.tapped = key; showCard(key); break;}
+          if (d && tools().deckRefusal(d, bracketNow())) {showCard(key); break;}
+          seatOf(who).deck = key; st.error = ""; closeMenus(); render(); layer.querySelector(`[data-focus="deck-${who}"]`)?.focus({preventScroll: true}); break;
+        }
+        case "pick-color": {
+          const {who, id} = el.dataset; seatOf(who).color = id; st.error = ""; closeMenus(); render(); layer.querySelector(`[data-focus="color-${who}"]`)?.focus({preventScroll: true}); break;
+        }
         case "house": st.house = !st.house; render(); break;
         case "privacy": st.privacy = el.dataset.id; render(); break;
         case "submit": await submit(); break;
@@ -287,9 +407,14 @@
     };
     const onFocusIn = (event) => {
       const el = event.target.closest("[data-ng-field=query]"); if (!el) return;
-      const i = Number(el.dataset.row), r = st.hRows[i]; if (!r.open) {r.open = true; if (!r.results.length) search(i); render();}
+      const i = Number(el.dataset.row), r = st.hRows[i]; if (!r.open) {st.menu = null; st.peek = null; r.open = true; if (!r.results.length) search(i); render();}
     };
     const onOver = (event) => {
+      if (st.menu?.kind === "deck" && !press.touch) {
+        const row = event.target.closest("[data-peek]");
+        if (row) {if (st.peek !== row.dataset.peek) {st.tapped = null; showCard(row.dataset.peek);}}
+        else if (st.peek) dropCard();
+      }
       const el = event.target.closest("[data-hover]"); if (!el) return;
       const i = Number(el.dataset.row), r = st.aRows[i];
       if (r.hover !== el.dataset.hover) {r.hover = el.dataset.hover; renderPeekOnly(i);}
@@ -315,10 +440,16 @@
         const r = st.aRows[i], p = PERSONAS[r.persona], d = DIFFICULTY.find((x) => x.id === r.difficulty);
         seats.push({kind: "ai", level: d.level, name: (r.touched ? r.name : p.name).trim(), persona: p.id});
       }
-      st.busy = true; st.error = ""; render();
-      const form = {hostName: name || "Host", startingLife: st.life, bracketLimit: st.bracket === "Any" ? "" : st.bracket, deck: deckId && !(st.bring && st.bring.drop) ? deckId : "", privacy: st.privacy.toLowerCase(), houseRules: st.house, observe: st.observe};
+      const rows = rowsNow(), decks = [];
+      rows.forEach((who, seatId) => {
+        const r = seatOf(who), d = deckBy(r.deck), guest = /^h[0-9]/.test(who);
+        if (d) decks.push({seatId, key: d.key, name: d.name, yours: who === "host", invited: guest});
+        if (guest && r.color) seats[seatId - 1].color = r.color;
+      });
+      st.busy = true; st.error = ""; closeMenus(); render();
+      const form = {hostName: name || "Host", startingLife: st.life, bracketLimit: st.bracket === "Any" ? "" : st.bracket, decks, privacy: st.privacy.toLowerCase(), houseRules: st.house, observe: st.observe};
       try {
-        const {table, invitations = []} = await tools().api("POST", "/api/tables", {hostName: form.hostName, seats, privacy: form.privacy, ...(st.observe ? {observe: true} : {})});
+        const {table, invitations = []} = await tools().api("POST", "/api/tables", {hostName: form.hostName, seats, privacy: form.privacy, ...(!st.observe && st.host.color ? {hostColor: st.host.color} : {}), ...(st.observe ? {observe: true} : {})});
         try {localStorage.setItem(HOST_KEY, JSON.stringify({owner: C.signedInAs?.() || null, hostName: form.hostName}));} catch {/* not kept */}
         tools().keepSeat(table.tableId);
         close();
@@ -333,12 +464,19 @@
     /* The pop-up lives in its own layer over the page, so a redraw of the page never touches what is typed in it. */
     layer = document.createElement("div");
     layer.className = "cm-pl cm-pl-scrim cm-ng-scrim";
+    layer.addEventListener("pointerdown", (event) => {press.down = true; press.touch = event.pointerType === "touch";}, true);
+    layer.addEventListener("pointermove", realPointer); layer.addEventListener("keydown", realKey, true);
+    window.addEventListener("pointerup", lift); window.addEventListener("pointercancel", lift);
     layer.addEventListener("click", onClick);
     layer.addEventListener("input", onInput);
     layer.addEventListener("change", onChange);
     layer.addEventListener("focusin", onFocusIn);
     layer.addEventListener("mouseover", onOver);
     layer.addEventListener("focusin", (event) => {const el = event.target.closest("[data-hover]"); if (el) onOver(event);});
+    layer.addEventListener("focusin", (event) => {if (press.touch) return; const el = event.target.closest("[data-peek]"); if (el) {if (st.peek !== el.dataset.peek) {st.tapped = null; showCard(el.dataset.peek);}} else if (st.peek && !st.tapped && !event.target.closest(".cm-ng-card")) dropCard();});
+    layer.addEventListener("mouseleave", () => {if (st.peek && !press.touch) dropCard();});
+    layer.addEventListener("scroll", placeCard, true);
+    window.addEventListener("resize", placeCard);
     document.getElementById("matrix-v2").append(layer);
     document.addEventListener("keydown", onKey, true);
     /* Going anywhere else puts the pop-up away: it belongs to the page it was opened over. */

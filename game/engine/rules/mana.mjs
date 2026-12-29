@@ -645,6 +645,21 @@ export function convokePayments(pool, cost, creatures, options = {}, limit = PAY
   return [...found.values()];
 }
 
+/** What is left of `cost` once each of these creatures has paid one symbol of it: every remainder there can be, each once. None when
+ * they are more than it takes. The rest is tapped for (rules/actions.mjs, convokePlans). */
+export function convokeLeft(cost, creatures) {
+  let left = [leftOf(cost, [], 0)];
+  for (const creature of creatures) {
+    const next = new Map(), add = (b) => next.set(JSON.stringify(b.symbols), b), colors = creature.colors.filter((c) => c !== "C");
+    for (const b of left) {
+      b.symbols.forEach((s, i) => { if (convokable(s) && paysSymbol(colors, s)) add(leftOf(b, [i], 0)); });
+      if (b.generic > 0) add(leftOf(b, [], 1));
+    }
+    left = [...next.values()];
+  }
+  return left;
+}
+
 /* ---- delve (CR 702.66a): cards of the graveyard help cast a spell ----
  *
  * Each card its caster exiles from their graveyard while casting it pays for {1} of the spell's total cost -- generic mana
