@@ -2423,6 +2423,9 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-stage-region .cm-board-pile:has(>.cm-pile-open):has(>.cm-card-slot:is(:hover,:focus-within))>figcaption{z-index:11}
 #matrix-v2 .cm-board .cm-stage-region .cm-board-pile:has(>.cm-card-slot:is(:hover,:focus-within))>.cm-pile-open{z-index:12}
 #matrix-v2 .cm-board :is([data-tiny],.cm-stage-mini) .cm-board-pile>.cm-pile-open{display:none}   /* a thumbnail: its card's double click, tap and menu open the list */
+/* Nor its card's quick button: larger than the pile, it lay over the card, and a double click on the pile cast it instead of opening the list. The card's menu and the
+   list both have the cast. So wherever a listed pile shows its quick button, it shows its list's button too. */
+#matrix-v2 .cm-board :is([data-tiny],.cm-stage-mini) .cm-board-pile:is([data-zone=graveyard],[data-zone=exile]) .cm-undo-drawer{display:none}
 #matrix-v2 .cm-board .cm-pile-list{position:fixed;z-index:61;box-sizing:border-box;display:flex;flex-direction:column;width:min(340px,calc(100vw - 16px));margin:0;padding:0;overflow:hidden;background:var(--v-panel);color:var(--v-ink);border:1px solid var(--v-line-strong);border-radius:var(--v-radius-card);box-shadow:0 14px 40px rgb(0 0 0 / .55);font-size:14px;cursor:default}
 /* A question that shares the window with the list (shareWithQuestion): beside it, or under it and no taller than what the list leaves. */
 #matrix-v2 .cm-board .cm-required-popup[data-list]{left:var(--list-ask-left)!important;top:var(--list-ask-top)!important;transform:none!important;width:var(--list-ask-w)!important}
