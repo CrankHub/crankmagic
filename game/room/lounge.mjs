@@ -439,7 +439,8 @@ export function loungeOn(h) {
         watching: h.watching(), chat: store.messages.slice(-CHAT_VIEW),
         ...(requests ? {requests} : {}),
         ...(rec.quit ? {phase: "over", quit: {at: rec.quit.at, by: rec.quit.by}} : {}),
-        ...(mine === null && !h.isHost(who.email) ? {spectating: true} : {}),
+        /* An AI-only game's host holds no seat either, and watches it (contract §1): unsaid, their page asks for a seat and is refused (ROB-338). */
+        ...(mine === null && (rec.observe === true || !h.isHost(who.email)) ? {spectating: true} : {}),
       };
     },
     seatExtra(s) {
