@@ -23,7 +23,7 @@ const catalog=loadCardIndex();
 const sample=JSON.parse(readFileSync(path.join(ROOT,'docs/reference/replit-sample-views.json'),'utf8')).views[13];
 const html=readFileSync(path.join(ROOT,'index.html'),'utf8').replace('</head>','<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
 let checks=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};const ok=(c,m)=>{assert.ok(c,m);checks++;};
-const fixtures={'Big Bear':{types:['Creature'],power:6,toughness:6,manaCost:'{4}{G}{G}'},'Sea Bear':{types:['Creature'],power:3,toughness:3,manaCost:'{2}{U}'},'Huge Bear':{types:['Creature'],power:9,toughness:9,manaCost:'{8}{G}{G}'}};
+const fixtures={'Big Bear':{types:['Creature'],power:6,toughness:6,manaCost:'{4}{G}{G}'},'Grove Bear':{types:['Creature'],power:4,toughness:4,manaCost:'{2}{G}{G}'},'Sea Bear':{types:['Creature'],power:3,toughness:3,manaCost:'{2}{U}'},'Huge Bear':{types:['Creature'],power:9,toughness:9,manaCost:'{8}{G}{G}'}};
 const game=(lands,hand,{theirs=['Forest'],steps=[],command=[],more={}}={})=>runScenario({name:'Replace fits',pooledTaps:true,xTaps:true,abilityTaps:true,abilityManaTaps:true,...more,setup:[
  {seat:0,zone:'hand',cards:hand},{seat:0,zone:'battlefield',cards:lands},{seat:1,zone:'battlefield',cards:theirs},...(command.length?[{seat:0,zone:'command',cards:command}]:[])],steps},catalog.definition,fixtures).state;
 /* The room's view of this state for seat 0: its offers with the words the room gives them, or the question it is asked. */
@@ -92,6 +92,7 @@ const SOURCES=[
  ['alike',1,['Forest','Forest','Forest','Forest','Forest','Forest','Island'],'Big Bear',{}],
  ['mixed',2,['Forest','Forest','Forest','Forest','Island','Island','Plains'],'Big Bear',{}],
  ['long',3,['Mana Confluence','Caves of Koilos','Llanowar Wastes','Forest','Swamp'],'Reclamation Sage',{more:{pricedTaps:true,xReduced:true}}],
+ ['words',3,['Transformative Commons','Transformative Commons','Wastes','Swamp','Yavimaya Coast','Llanowar Wastes'],'Grove Bear',{more:{pricedTaps:true,xReduced:true}}],
  ['ten',1,[...Array(10).fill('Forest'),'Island'],'Huge Bear',{}]];
 /* What stands in for one source may be two or three lands together (ROB-768): phones, and a desktop, where it was as bad. */
 const SEVERAL=[
@@ -104,7 +105,7 @@ const SEVERAL=[
  ['together',['Island','Island','Wastes','Class-F Shuttlecraft','Sharlayan, Nation of Scholars','Temple of Enlightenment'],'Sea Bear',{more:{pricedTaps:true,xReduced:true}}]];
 try{
  const only=Number(process.env.PAY_WIDTH) || 0;
- for(const [width,height] of [[320,568],[390,844],[1440,900]])if(!only || only===width)for(const [name,swaps,lands,spell,how] of SOURCES)if((width<500 || name==='ten') && (!process.env.PAY_CASE || process.env.PAY_CASE===name)){
+ for(const [width,height] of [[320,568],[390,844],[1440,900]])if(!only || only===width)for(const [name,swaps,lands,spell,how] of SOURCES)if((width<500 || ['ten','words'].includes(name)) && (!process.env.PAY_CASE || process.env.PAY_CASE===name)){
   const state=game(lands,[spell],how),t=await sit(state,{width,height}),[card]=named(state,spell),at=`${width}, ${name}`;
   await t.press(offer(card));const rows=t.page.locator(`${ROWS} .cm-flow-swap`),n=await rows.count();eq(n,swaps,`${at}: the sources with Replace`);
   await shot(t.page,`pay-rows-${name}-${width}`);await fits(t,`${at}, the payment`);

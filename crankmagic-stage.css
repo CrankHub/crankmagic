@@ -2147,6 +2147,10 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
    goes on to a second line when it must; the narrowest get the small picture. */
 #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana){flex-wrap:wrap}
 #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana)>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
+@media(max-width:500px){   /* and a row of two, where a name has a word as long as Transformative */
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana){flex-wrap:wrap}
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana)>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
+}
 @media(max-width:360px){
   #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:not(.cm-pay-others){flex-wrap:wrap;gap:6px}
   #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li>.cm-flow-thumb{width:28px;height:39px}
