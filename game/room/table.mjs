@@ -547,6 +547,9 @@ export function tableOn(storage, {cards = basicCards, candidates = () => null, r
       /* And a reduction that reads a spell's mana value reads it with X counted in (ROB-730: The Scarlet Witch beside Comet Storm): new matches
          only (rules/actions.mjs, `xReduced`). */
       xReduced: true,
+      /* A permanent returned or made after another left the battlefield, in one spell, does not trigger on that (ROB-761: Victimize's
+         Blood Artist drained for the creature sacrificed to return it): new matches only (rules/trigger.mjs, `leavesLookBack`). */
+      leavesLookBack: true,
       /* A person may yield the rest of an opponent's turn (Linear ROB-13, the Oct 16 handoff): new matches only, so one
          launched before is asked as it was (room.mjs, `yieldTurn`). */
       yieldTurn: true,
