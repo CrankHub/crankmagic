@@ -519,7 +519,9 @@
     seat(s);
     if(g.land?.still&&s.still){
       /* The picture at its own pixels, drawn out to its rectangle by the matrix: nothing is laid out again as the camera moves. */
-      const r=g.land.still,kx=r.width/s.still.width,ky=r.height/s.still.height,m=r.matrix.map((v,i)=>i<4?v*kx:i<8?v*ky:v),[full,none]=g.land.haze;
+      const r=g.land.still,kx=r.width/s.still.width,ky=r.height/s.still.height,m=r.matrix.map((v,i)=>i<4?v*kx:i<8?v*ky:v),[full,ends]=g.land.haze;
+      /* Under 3% at the very top of the stage nobody can see it, and it is not drawn: the camera a person opens on has none. */
+      const none=ends>0&&ends/(ends-full)<.03?0:ends;
       s.still.style.transform=`matrix3d(${m.join(',')})`;
       s.haze.hidden=!(none>0);s.haze.style.setProperty('--haze-full',`${Math.round(Math.max(-4000,Math.min(g.height,full)))}px`);s.haze.style.setProperty('--haze-none',`${Math.round(Math.max(-4000,Math.min(g.height*2,none)))}px`);
     }
