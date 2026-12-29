@@ -5946,15 +5946,16 @@ globalThis.CrankBoard = Object.seal({
   addEventListener("keydown", event => {
     if (!view || event.ctrlKey || event.metaKey || event.altKey) return;
     const active = document.activeElement, step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+    const letterM = event.key === "M" || event.key.toUpperCase() === "M";   /* M as Help writes it, with or without Shift */
     if (carry) {
       const el = carriedEl();
       if (!el || active !== el && active !== document.body) return letCarryGo();   /* the focus went elsewhere: it stays where it is */
-      if (!step && !["Enter", " ", "Escape", "m", "M"].includes(event.key)) return;
+      if (!step && !letterM && !["Enter", " ", "Escape"].includes(event.key)) return;
       event.preventDefault(); event.stopImmediatePropagation();
       if (!step) return endCarry(event.key === "Escape");
       stepPlaced(el, step); carriedEl()?.focus({preventScroll: true}); return;
     }
-    if (event.key !== "m" && event.key !== "M" || !canPlace() || view.spectator === true || !active?.matches?.(FIELD_CARD) || !active.hasAttribute("data-arrange-card")) return;
+    if (!letterM || !canPlace() || view.spectator === true || !active?.matches?.(FIELD_CARD) || !active.hasAttribute("data-arrange-card")) return;
     const c = findCard(Number(active.dataset.card)), grid = active.closest(".cm-mat.is-you .cm-mat-grid"); if (!c || !grid || c.controller !== view.seat) return;
     event.preventDefault(); event.stopImmediatePropagation(); peek(null);
     const lands = c.types.includes("Land"), zone = placeZone(grid, lands, active.offsetWidth, active.offsetHeight), box = boxIn(grid, active), ids = membersOf(active);
