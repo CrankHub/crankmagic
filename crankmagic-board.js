@@ -956,7 +956,7 @@ globalThis.CrankBoard = Object.seal({
   /* THE OPPONENTS' BOARDS AND THE CARDS ON THEM (ROB-777; Rob, 2026-12-29: "Need an option in Camera to 'Increase Opponent Boards' and Increase Opponent Cards
      sizes"): two percents of today's, in 3D and in Focus, kept on this device. CrankStage says how large each may be in this window (`others`); what is kept
      is what was asked for, so a larger window gives it back. */
-  const OTHERS_KEYS = {boards: "cm-board-opponents-v1", foes: "cm-board-opponent-cards-v1"}, othersRange = () => {const o = globalThis.CrankStage?.OTHERS; return [o?.least || 100, o?.most || 500];};
+  const FOE_BOARDS_KEY = "cm-board-opponents-v1", FOE_CARDS_KEY = "cm-board-opponent-cards-v1", OTHERS_KEYS = {boards: FOE_BOARDS_KEY, foes: FOE_CARDS_KEY}, othersRange = () => {const o = globalThis.CrankStage?.OTHERS; return [o?.least || 100, o?.most || 500];};
   for (const k of Object.keys(OTHERS_KEYS)) {const [lo, hi] = othersRange(); camera[k] = Math.max(lo, Math.min(hi, Number(stored(OTHERS_KEYS[k])) || lo));}
   /* A slider's least, most and value: what the stage gives. A larger card asks for a board its rows stand in, so the boards' least rises with it. */
   function othersOf(k) {
