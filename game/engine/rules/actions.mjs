@@ -55,7 +55,7 @@
 import {cardsIn, moveObject, usesThisTurn, recordUse, showFace, showAdventure, showHalf, shownFaceDown, shownFaceUp, turnFaceUp, eventCard, commanderKeyOf, recordDiscard, activationsForbidden, valueCostOf} from "../state/index.mjs";
 import {mayLookAt} from "../projection.mjs";
 import {pushSpell, pushAbility, becameTarget, crimeCommitted, dilemmaFaced} from "./stack.mjs";
-import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOptions, paymentKey, paymentWords, PAY_CHOICES, manaValue, poolSize, tapPlans, sourceTapPlans, quickTapPlan, phyrexianVariants, monohybridVariants, convokeCanPay, convokePayments, lessGeneric, splitsFor} from "./mana.mjs";
+import {spend, parseManaCost, automaticPayment, canPay, chosenPayment, paymentOptions, paymentKey, paymentWords, PAY_CHOICES, manaValue, poolSize, tapPlans, sourceTapPlans, quickTapPlan, phyrexianVariants, monohybridVariants, convokeCanPay, convokePayments, convokeLeft, lessGeneric, splitsFor} from "./mana.mjs";
 import {commanderTax, recordCommanderCast, commanderIdentity} from "./commander.mjs";
 import {COLORS, MANA_KEYS, manaAbilityNow} from "./mana.mjs";
 import {sickForAbilities, hasFlash, splitSecondOnStack} from "../keywords/timing.mjs";
@@ -272,13 +272,19 @@ const asCast = (state, action, fn) => withFaceUp(state, action?.objectId, () => 
    convokePayments): each untapped and the caster's, none twice -- refused otherwise, before anything is tapped, saying what
    to do instead. `cost` is the total cost, as the payment reckons it; the question reckons it as convokeCost does. */
 function convokeWays(state, player, action, cost = convokeCost(state, player, action)) {
+  return convokePayments(poolFor(state, player, {spell: action.objectId}), cost, convokePicked(state, player, action), {life: payableLife(state, player)});
+}
+/* The creatures picked, each with its colors as it is now; refused as above. */
+function convokePicked(state, player, action) {
   const name = state.objects[action.objectId]?.card ?? "That spell";
   const list = action.convokeTap;
   const fitting = new Map(convokers(state, player, action.objectId).map((c) => [c.id, c]));
   if (!Array.isArray(list) || new Set(list).size !== list.length || !list.every((id) => fitting.has(id)))
     throw new Error(`Those are not untapped creatures you control: pick the creatures to tap for ${name} again`);
-  return convokePayments(poolFor(state, player, {spell: action.objectId}), cost, list.map((id) => fitting.get(id)), {life: payableLife(state, player)});
+  return list.map((id) => fitting.get(id));
 }
+/* Whether the pool pays the rest of a convoked cast, its creatures picked: then nothing is tapped for it (convokeTaps). */
+const poolConvokes = (state, player, action) => action.convoke === true && (action.payWith !== undefined || convokeWays(state, player, action).length > 0);
 /* The creatures a convoke picked, and what the pool pays besides: the one way there is, or -- the pool paying the rest
    more than one way -- the way its caster chose (`payWith`, X8b; asked once the creatures are picked, performOffered),
    still a way now. Refused before anything is tapped, saying what to do instead. */
@@ -508,14 +514,19 @@ function costChoice(state, awaiting) {
       options: numbered(flashbackTappers(state, player, tap).map((cardId, index) => ({index, label: state.objects[cardId].card, cardId})))};
   }
   /* Tapped for it (castTapPlans), with more than one way: which sources. An escape's other cards are asked before (below), as
-     performOffered stops for them first. */
-  if (action.autoTap === true && !(action.escape !== undefined && !Array.isArray(action.escapeExile))) {
+     performOffered stops for them first -- and a graveyard alternative cost's (Squee, Dubious Monarch), and a convoked cast's
+     creatures and which floating mana pays the rest (ROB-762). */
+  const asksFirst = (action.escape !== undefined && !Array.isArray(action.escapeExile))
+    || (action.convoke === true && (!Array.isArray(action.convokeTap) || poolConvokes(state, player, action)))
+    || (action.alternative !== undefined && !Array.isArray(action.othersExiled) && alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative)?.exileOthers > 0);
+  if (action.autoTap === true && !asksFirst) {
     const options = castTapPlans(state, player, action, TAP_CHOICES).map((plan, index) => ({index, label: planWords(state, plan), taps: plan.taps, payment: plan.payment, ...(plan.price ? {price: plan.price} : {})}));
     for (const option of options) {
       const alike = options.filter((o) => o.label === option.label);
       if (alike.length > 1) alike.forEach((o, k) => { o.label = `${o.label} (${k + 1})`; });
     }
-    return {id: `choose-cost:${action.objectId}`, title: `${name}: what to tap for it`, mode: "one", min: 1, max: 1, cost: "mana", options};
+    /* Asked after another question of the same cast (its creatures, its other cards): its own id, as convoke's "pool" has. */
+    return {id: `choose-cost:${action.objectId}${action.convoke === true || Array.isArray(action.othersExiled) ? ":mana" : ""}`, title: `${name}: what to tap for it`, mode: "one", min: 1, max: 1, cost: "mana", options};
   }
   const named = (ids) => {
     const options = ids.map((cardId, index) => ({index, label: state.objects[cardId].card, cardId}));
@@ -756,6 +767,9 @@ export function alternativeCosts(state, player, id) {
         effects: [{effect: "mergePermanent", targets: {target: 0}}]}} : {}),
       ...(ability.zone === "graveyard" ? {fromGraveyard: true, exileOthers: others} : {}),
       ...(tap ? {tap} : {}),
+      /* Tapped for as it is cast (alternativeTaps) -- not one that taps creatures: they are picked once it is taken, and could be the
+         very sources tapped, as a flashback cost's could (backTapped). */
+      ...(!tap && alternativeTaps(state) ? {tapped: true} : {}),
       /* Prowl (CR 702.76a): the permanent it becomes was cast for it (rules/stack.mjs). */
       ...(ability.prowl === true ? {prowl: true} : {}),
       /* Beam me up (Federation Resupply, card load 1128 W2-S07): "then exile this spell" -- cast from the graveyard this way, it is
@@ -2192,7 +2206,13 @@ function abilityTapPlans(state, player, action, limit = 2) {
 /* And disguise's (CR 702.168a, 601.2g-h; ROB-636, found loading Shady Informant): face down for {3}, which its caster's untapped
    sources are tapped for as the cast is made, as for its mana cost -- it was offered only once the pool held {3}, so a player with
    the lands untapped and an empty pool was offered the card's own cast alone. */
-const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true || w.disguise === true;
+/* AND EVERY OTHER ALTERNATIVE COST'S MANA (`alternativeTaps`; ROB-762): evoke, impending, overload, surge and the rest, and one paid
+   from the graveyard (Squee, Dubious Monarch), were offered only once floating mana paid them, so with three Islands untapped
+   Mulldrifter read "It costs 5 mana" and its evoke cost was never shown (CR 118.9, 601.2b, 601.2g). Now its mana is tapped for as a
+   mana cost's is, an offer beside the printed cost's: which cost is paid is its caster's to say. Only a match whose pod asks carries
+   the key, so every game launched before offers, and replays, what it did. */
+const alternativeTaps = (state) => state.alternativeTaps === true && pooledTaps(state);
+const tappedWay = (w) => w.sneak === true || w.graveyardToExile === true || w.disguise === true || w.tapped === true;
 const sneakWay = (state, player, action) => (action.alternative === undefined ? null
   : alternativeCosts(state, player, action.objectId).find((w) => w.index === action.alternative && tappedWay(w)) ?? null);
 /* And a graveyard card cast by a sneak way there (Ninja Teen's level 3; alternativeCosts, `fromGraveyard`): tapped for as a card a
@@ -2220,6 +2240,49 @@ const tapCastable = (state, player, action) => (tapZone(state, player, action.fr
   || flashbackAutoTap(state, player, action) || escapeAutoTap(state, action)) && !action.free && (!action.flashback || flashbackAutoTap(state, player, action))
   && (action.escape === undefined || escapeAutoTap(state, action)) && (action.alternative === undefined || sneakWay(state, player, action) !== null) && (action.x === undefined || action.payLifeX === true || xTaps(state))
   && (pooledTaps(state) || poolSize(poolFor(state, player, {spell: action.objectId})) === 0);
+
+/* A CONVOKED CAST TAPPED FOR TOO (`convokeTaps`; ROB-762): convoke, and improvise, were offered only when floating mana and the
+   helpers paid it all, so Winnowing with four Plains and four creatures untapped read "It costs 6 mana, and you can make 4". Now
+   the caster's untapped sources count beside them (CR 601.2g, 702.51a), and nothing is decided for the caster: which creatures
+   help is asked first, as ever, then what to tap for what they leave when there is more than one way (costChoice). Only a match
+   whose pod asks carries the key, so every game launched before offers, and replays, what it did. */
+const convokeTaps = (state) => state.convokeTaps === true && pooledTaps(state);
+/* The ways to tap for what these creatures leave of the cost, none of them tapped for mana besides. */
+function convokePlans(state, player, id, cost, picked, limit, units, life) {
+  const ids = new Set(picked.map((c) => c.id)), free = units.filter((u) => !ids.has(u.id)), ways = new Map();
+  for (const left of convokeLeft(cost, picked)) {
+    if (ways.size >= limit) break;
+    for (const plan of fundingPlans(state, player, id, left, limit, free, life)) if (ways.size < limit) ways.set(plan.key, plan);
+  }
+  return [...ways.values()];
+}
+/* Whether some of these helpers, the pool and the other sources pay it together: a few likely picks, each held to the very ways it
+   would be paid (convokePlans), so what is offered can be paid. A creature that taps for mana is one or the other. */
+function convokeFunds(state, player, id, cost, helpers, units, life) {
+  return deriving(state, () => onceAQuestion(state, `convoke-funds|${player}|${JSON.stringify([id, cost.symbols.filter((s) => s.kind !== "generic"), cost.generic, life, helpers.map((c) => c.id)])}|${units.map(unitName)}`, () => {
+    const pool = poolFor(state, player, {spell: id}), pays = (picked) => picked.length > 0 && convokePlans(state, player, id, cost, picked, 1, units, life).length > 0;
+    const usable = pricedTaps(state) ? usableFor(state, player, units, {spell: id}) : units, sources = new Set(usable.map((u) => u.id));
+    if (poolSize(pool) + mostMana(usable) + helpers.length < costSize(cost) - cost.symbols.filter((s) => s.kind === "phyrexian").length) return false;
+    /* As many as the cost takes of those that make no mana, the ones of its colors first. */
+    const asked = (c) => cost.symbols.some((s) => (s.kind === "colored" && c.colors.includes(s.color)) || (s.kind === "hybrid" && s.either.some((k) => c.colors.includes(k))));
+    const most = (list) => list.reduce((picked, c) => (convokeLeft(cost, [...picked, c]).length ? [...picked, c] : picked), []);
+    const idle = helpers.filter((c) => !sources.has(c.id)), first = most([...idle.filter(asked), ...idle.filter((c) => !asked(c))]);
+    if (pays(first)) return true;
+    /* Then with those that do make mana: planned as sources that may be tapped for either. */
+    const both = new Map(usable.map((u) => [u.id, {id: u.id, outputs: {...withSplits(u, cost).outputs}}]));
+    for (const u of usable) for (const c of u.priced ?? []) if (!c.cost) for (const w of c.ways) both.get(u.id).outputs[outputKey(w.mana)] ??= w.mana;
+    for (const c of helpers) {
+      if (!both.has(c.id)) both.set(c.id, {id: c.id, outputs: {}});
+      for (const k of c.colors.length ? c.colors : ["C"]) both.get(c.id).outputs[`convoke:${k}`] = {[k]: 1};
+    }
+    const all = [...both.values()].filter((u) => Object.keys(u.outputs).length), plan = quickTapPlan(all, pool, cost) ?? sourceTapPlans(all, pool, cost, 1)[0];
+    const helping = new Set((plan?.taps ?? []).filter((t) => t.color.startsWith("convoke:")).map((t) => t.id));
+    if (pays(helpers.filter((c) => helping.has(c.id)))) return true;
+    /* And one alone, where the sources all but pay it: one of each kind. */
+    const kinds = new Map(helpers.filter((c) => sources.has(c.id)).map((c) => [`${c.colors}|${Object.keys(both.get(c.id).outputs)}`, c]));
+    return [...kinds.values()].some((c) => pays([c]));
+  }));
+}
 
 /* FLOATING MANA AND A SOURCE'S WHOLE OUTPUT TOGETHER (`pooledTaps`, game/room/table.mjs): a cast tapped for tops up what is
    already in the pool, and a source making more than one mana (a two-mana rock) is tapped for all of it, the surplus left in
@@ -2444,6 +2507,8 @@ function plansRead(state, player, use, cost, limit, units) {
 /** The ways to tap for this cast (`action.autoTap`), up to `limit`, as `tapPlans` says them. */
 export function castTapPlans(state, player, action, limit = 2) {
   if (!tapCastable(state, player, action)) return [];
+  /* A convoked cast's, once its creatures are picked: what they leave is what is tapped for (`convokeTaps`). */
+  if (action.convoke === true && (!convokeTaps(state) || !Array.isArray(action.convokeTap))) return [];
   const tax = action.from === "command" ? commanderTax(state, player, action.objectId) : 0;
   /* An Adventure's cost, cast as one (CR 715.3a); a sneak cast's, its sneak cost's mana (CR 702.190a, 118.9). */
   /* A flashback cast's, its flashback cost's mana instead of the mana cost (CR 702.34a; `flashbackTaps`, ROB-630). */
@@ -2461,7 +2526,10 @@ export function castTapPlans(state, player, action, limit = 2) {
   const units = Array.isArray(action.teamwork) ? (own ?? tapUnits(state, player, undefined, pooledTaps(state))).filter((u) => !action.teamwork.includes(u.id)) : own;
   /* Nor the one a harmonize cast taps (CR 702.180). */
   const free = action.harmonize === undefined ? units : (units ?? tapUnits(state, player, undefined, pooledTaps(state))).filter((u) => u.id !== action.harmonize);
-  return fundingPlans(state, player, action.objectId, {...paying, generic: paying.generic + x}, limit, free, payableLife(state, player) - lifeOwed(state, player, action));
+  /* The life its alternative cost pays is not there to pay for mana (castOffers, `lifeLeft`). */
+  const life = payableLife(state, player) - lifeOwed(state, player, action) - (sneakWay(state, player, action)?.life ?? 0), total = {...paying, generic: paying.generic + x};
+  if (action.convoke === true) return convokePlans(state, player, action.objectId, total, convokePicked(state, player, action), limit, free ?? tapUnits(state, player, undefined, pooledTaps(state)), life);
+  return fundingPlans(state, player, action.objectId, total, limit, free, life);
 }
 
 /* AN ADVENTURER CARD WEIGHED AS ITS ADVENTURE (CR 715.3a): shown as one for the length of `fn` -- its cost, its timing, its
@@ -2785,7 +2853,11 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
        convoke asking for one creature of none could not be answered. */
     const helpers = (X === null || !lifeX) && !freely && !back && !fled && !way && !variant.escalateTap && helpsCast(state, player, id) ? convokers(state, player, id) : [];
     const convoking = X === null ? cost : xCounted(cost, X);
-    const convokes = helpers.length > 0 && convokeCanPay(pool, {...convoking, generic: convoking.generic + x}, helpers);
+    const poolHelps = helpers.length > 0 && convokeCanPay(pool, {...convoking, generic: convoking.generic + x}, helpers);
+    /* And its caster's untapped sources beside them (`convokeTaps`; ROB-762), tapped for what the creatures picked leave. */
+    const convokeAuto = helpers.length > 0 && convokeTaps(state) && (X === null || xTaps(state)) && !tapsAny && tapZone(state, player, from, id, via) && tappable().length > 0
+      && (poolHelps || convokeFunds(state, player, id, {...convoking, generic: convoking.generic + x}, helpers, tappable(), lifeLeft));
+    const convokes = poolHelps || convokeAuto;
     /* DELVE (CR 702.66a): cards of its caster's graveyard help pay its generic mana, and the pool the rest -- one offer
        (`convoke` "delve" here, `delve` on the offer), beside any the pool or its sources pay alone, when the pool could pay
        what the most cards it may exile leave; which cards, picked once it is taken (castCostChoice). With flashback or an
@@ -2806,7 +2878,7 @@ function castOffers(state, player, {id, from, flashback, escape, via = null, asT
       /* Face down, it has no name (CR 708.2a): the offer, its caster's alone, names the card they cast so. */
       /* X paid in life (`payLifeX`, Toxic Deluge): said on the offer, for whoever weighs what it costs (pilots/house-pilot.mjs). */
       const base = {kind: "cast", objectId: id, label: way?.disguise ? object.faceDownCard.card : object.card, payment: convoke || payWays ? null : payment, from, tax, ...(X !== null ? {x: X} : {}),
-        ...(lifeX ? {payLifeX: true} : {}), ...(autoTap && !convoke ? {autoTap: true, ...(price ? {price} : {})} : {}),
+        ...(lifeX ? {payLifeX: true} : {}), ...(autoTap && !convoke ? {autoTap: true, ...(price ? {price} : {})} : {}), ...(convoke === true && convokeAuto ? {autoTap: true} : {}),
         ...(payWays && !convoke ? {payWays: true} : {}),
         ...(convoke === true ? {convoke: true} : {}), ...(convoke === "delve" ? {delve: true} : {}), ...(variant.mana ? {extraMana: variant.mana} : {}), ...(extraLife ? {extraLife} : {}), ...(variant.kicked ? {kicked: variant.kicked} : {}),
         ...(variant.replicated ? {replicated: variant.replicated} : {}), ...(gift !== undefined ? {gift} : {}), ...(variant.offspring ? {offspring: true} : {}),
@@ -3853,7 +3925,7 @@ function performOffered(state, player, action, during) {
       return [];
     }
     /* A CAST THAT TAPS FOR ITSELF, more than one way (castTapPlans): which sources, asked before anything is tapped. */
-    if (action.kind === "cast" && action.autoTap === true && action.tapPlan === undefined && castTapPlans(state, player, action, 2).length > 1) {
+    if (action.kind === "cast" && action.autoTap === true && action.tapPlan === undefined && !poolConvokes(state, player, action) && castTapPlans(state, player, action, 2).length > 1) {
       state.awaiting = {kind: "choose-cost", player, action: structuredClone(action)};
       return [];
     }
@@ -4057,9 +4129,11 @@ function performOffered(state, player, action, during) {
        caster would (CR 601.2g), before the cost is paid from the pool. */
     let tappedFor = null, locked = null;
     const totalCost = () => castCost(state, player, action.objectId, tax, Boolean(free), lifeCost !== null ? "" : back ? back.mana : fled ? fled.mana : way ? way.mana : manaInstead, action.extraMana ?? "", action.targets, action.x);
-    if (action.autoTap === true && !during) {
+    if (action.autoTap === true && !during && !poolConvokes(state, player, action)) {
       const ways = castTapPlans(state, player, action, TAP_CHOICES);
       const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
+      if (action.convoke === true && !ways.length)
+        throw new Error(`What you picked and the mana you can make cannot pay for ${object.card}: each creature tapped to convoke pays {1} or one mana of its color, each artifact tapped to improvise pays {1}. Pick more creatures or artifacts, or other ones`);
       if (!tapped) throw new Error(`${object.card} cannot be tapped for that way now`);
       const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
       /* The total cost is determined, and locked in, before any mana ability is activated (CR 601.2f-g): a Treasure sacrificed for it
@@ -4083,7 +4157,8 @@ function performOffered(state, player, action, during) {
     const covered = (pool, mana) => MANA_KEYS.every((k) => (pool[k] ?? 0) >= (mana[k] ?? 0));
     const spending = during ? null : poolFor(state, player, {spell: action.objectId});
     /* Convoked (CR 702.51a): the creatures picked, and what the pool pays besides -- refused before anything is tapped. */
-    const convoke = action.convoke === true && !during ? convoked(state, player, action, {...xCounted(cost, action.x ?? 0), generic: xCounted(cost, action.x ?? 0).generic + x}) : null;
+    /* What its sources were tapped for pays the rest, when they were (`convokeTaps`). */
+    const convoke = action.convoke !== true || during ? null : tappedFor ? {ids: [...action.convokeTap], payment: covered(spending, tappedFor.mana) ? tappedFor : null} : convoked(state, player, action, {...xCounted(cost, action.x ?? 0), generic: xCounted(cost, action.x ?? 0).generic + x});
     /* Delved (CR 702.66a): the cards picked, and what the pool pays besides -- refused before anything is paid. */
     const delve = action.delve === true && !during ? delved(state, player, action) : null;
     /* The pool's one way to pay, or the way its caster chose (`payWith`, X8b) -- still a way now, or refused. */
@@ -4614,13 +4689,14 @@ function performOffered(state, player, action, during) {
   if (action.kind === "turn-face-up") {
     const events = [];
     /* Tapped for (faceUpTapPlans): the way picked, or the one there is -- each source's mana ability activated, as an ability
-       that taps for itself has them (CR 602.2b, 601.2g), before the cost is paid from the pool. */
+       that taps for itself has them (CR 602.2b, 601.2g), before the cost is paid from the pool. By the way's own ability where
+       it names one (tapFor): a Treasure's or a pain land's mana is no plain {T} output of its source (ROB-746). */
     if (action.autoTap === true) {
       const ways = faceUpTapPlans(state, player, action, TAP_CHOICES);
       const tapped = action.tapPlan !== undefined ? ways.find((w) => w.key === action.tapPlan) : ways.length === 1 ? ways[0] : null;
       if (!tapped) throw new Error(`${state.objects[action.objectId].faceDownCard.card} cannot be tapped for that way now`);
       const units = new Map(tapUnits(state, player, undefined, pooledTaps(state)).map((u) => [u.id, u]));
-      for (const tap of tapped.taps) events.push(...perform(state, player, {kind: "activate-mana", objectId: tap.id, label: state.objects[tap.id].card, ...tapVia(units.get(tap.id), tap.color)}));
+      for (const tap of tapped.taps) events.push(...tapFor(state, player, tap, units));
     }
     /* Recomputed, as a cast's payment is: what pays it, now. */
     const payment = faceUpCost(state, player, action.objectId, action.disguise === true);
