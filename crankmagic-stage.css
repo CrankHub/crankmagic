@@ -336,6 +336,10 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 #matrix-v2 .cm-board .cm-board-placed[data-card-section]{grid-column:1;grid-row:1;position:relative;display:block;width:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;z-index:6}
 #matrix-v2 .cm-board .cm-board-placed.is-lands,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here.is-lands{grid-row:3 / 4}
 #matrix-v2 .cm-board .cm-board-placed>*{pointer-events:auto}
+#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-marks{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.cm-spot-marks>i{position:absolute;width:1px;height:1px}
+/* Each placed card is one layer with its badges: a power and toughness under another card stays under it. */
+#matrix-v2 .cm-board .cm-board-placed>.cm-placed{isolation:isolate}
 #matrix-v2 .cm-board .cm-placed.is-carried .cm-bcard{outline:3px dashed var(--color-aether);outline-offset:3px}
 #matrix-v2 .cm-board .cm-board-placed>.cm-placed,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{position:absolute;left:clamp(0px,calc(var(--fx)*100% - var(--bc)/2),calc(100% - var(--bc)));top:clamp(0px,calc(var(--fy)*100% - var(--bc)*var(--card-tall)/2),calc(100% - var(--bc)*var(--card-tall)));line-height:0}
 #matrix-v2 .cm-board .cm-board-placed>:is(.cm-placed,.cm-placed-reset):is(:hover,:focus-within){z-index:9;position:absolute}

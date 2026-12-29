@@ -3,7 +3,8 @@
 reload, with a way back. tests/board-place-cards.mjs catches each of these.
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree. Every
-break but the last two is caught by its Playmat walk alone (PLACE_PART=focus); those two need PLACE_PART=touch.
+break but the last three is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
+need PLACE_PART=touch, and "a snapped card settling under the hand" PLACE_PART=sizes. With no PLACE_PART all of it runs.
 
     GEOMETRY_REQUIRED=1 PLACE_PART=focus python3 -u game/tools/batch/breaks.py game/tools/batch/breaks-place-cards.py
 """
@@ -17,11 +18,14 @@ BREAKS = [
      'if (!snapping()) return {x: x / zone.W',
      'if (false) return {x: x / zone.W'),
     ('a free card let go over a snapped one pushing it away', BOARD,
-     'freeOf(boxes.filter(b=>b.snap))',
-     'freeOf(boxes)'),
+     'for(const p of all) {\n      const x=p.x*zone.W,y=p.y*zone.H,cell=p.snap?nearest(zone.cells.filter(freeOf(boxes.filter(b=>b.snap))),x,y)',
+     'for(const p of [...all.filter(p=>!p.snap),...all.filter(p=>p.snap)]) {\n      const x=p.x*zone.W,y=p.y*zone.H,cell=p.snap?nearest(zone.cells.filter(freeOf(boxes)),x,y)'),
     ('the last card moved lying under the others', BOARD,
      "saveSpots([...spots().filter(p=>!moved.has(p[0]) && !(land && was.has(`${p[1]}:${p[2]}`) && cardIs(p[0],\"Land\"))),...ids.map(id=>[String(id),share(x),share(y),...(snap?[1]:[])])]);draw();",
      "saveSpots([...ids.map(id=>[String(id),share(x),share(y),...(snap?[1]:[])]),...spots().filter(p=>!moved.has(p[0]))]);draw();"),
+    ("a covered card's power and toughness showing through the card on it", 'crankmagic-stage.css',
+     '#matrix-v2 .cm-board .cm-board-placed>.cm-placed{isolation:isolate}\n',
+     ''),
     ('a land that joins a placed stack taking it nowhere: the split loses its place', BOARD,
      ".sort((a,b)=>b.cards.length-a.cards.length).filter(({cards,last:{p}})=>",
      ".sort((a,b)=>a.cards.length-b.cards.length).filter(({cards,last:{p}})=>"),
@@ -56,12 +60,15 @@ BREAKS = [
      'MAT_RECT_KEY, MAT_SIDE_KEY, SNAP_KEY]) {try',
      'MAT_RECT_KEY, MAT_SIDE_KEY]) {try'),
     ('the large card popping up while a card is held', BOARD,
-     'clearTimeout(d.hold); d.lifted = true; peek(null); closeCardMenu(false);',
-     'clearTimeout(d.hold); d.lifted = true; closeCardMenu(false);'),
+     'if (el && handDrag?.lifted) return;',
+     ''),
     ('a finger held on a card moving nothing', BOARD,
      'if (handDrag.touch) handDrag.hold = setTimeout(',
      'if (false) handDrag.hold = setTimeout('),
     ('a phone offered the switch its rows cannot use', BOARD,
      '${phone() || view.spectator === true ? "" : `<div class="cm-camera-row cm-camera-snap">',
      '${view.spectator === true ? "" : `<div class="cm-camera-row cm-camera-snap">'),
+    ('a snapped card settling under the hand', BOARD,
+     'return (c) => seen.has(c);',
+     'return () => true;'),
 ]

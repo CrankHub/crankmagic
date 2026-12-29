@@ -118,7 +118,8 @@ async function board(mode, {width = 1440, height = 900, keep = {}, touch = false
     menu: async () => {if (!await page.locator("#cm-board .cm-stage-camera .cm-drop").count()) await page.locator("#cm-board .cm-stage-camera>button").first().click(); await page.locator("#cm-board .cm-stage-camera .cm-drop").waitFor();},
     shut: async () => {await page.keyboard.press("Escape"); await page.locator("#cm-board .cm-stage-camera .cm-drop").waitFor({state: "detached"}); await settle();},
     snap: async (on) => {await b.menu(); const s = page.locator("#cm-board [data-action=board-snap]"); if (await s.getAttribute("aria-checked") !== String(on)) await s.click(); eq(await s.getAttribute("aria-checked"), String(on), `Snap to grid reads ${on ? "On" : "Off"}`); await b.shut();},
-    away: async () => {await page.mouse.move(700, 20); await page.waitForTimeout(60);},
+    /* Off the card, and the focus with it: a card pointed at or with the focus is raised over the others. */
+    away: async () => {await page.mouse.move(700, 20); await page.evaluate(() => document.activeElement?.blur()); await page.waitForTimeout(60);},
     shot: async (n) => {if (process.env.UAT_SHOTS) await page.screenshot({path: path.join(process.env.UAT_SHOTS, `place-${mode}-${n}.png`)});},
   };
   return b;
@@ -143,6 +144,8 @@ async function walk(mode) {
 
   /* 2. snapped */
   await page.evaluate(() => {globalThis.__clicks = 0;}); const opened = await ask("open");
+  const still = await card(PROFT); await b.hold(PROFT, still.x + 20, still.y); await page.mouse.move(still.x, still.y, {steps: 3}); eq((await ask("held")).landing, "stay", `${at}: taken and brought back to its own place`);
+  await b.up(); eq([await page.evaluate(() => globalThis.__clicks), await ask("open"), (await card(PROFT)).section], [0, opened, "creatures"], `${at}: it is not pressed, nor moved`); await b.away();
   let [x, y] = await spot(false, .5, .5), held = await b.hold(PROFT, x, y); await b.shot("held");
   eq([held.landing, held.large], ["spot", false], `${at}: held over bare battlefield, it would stand there, and no large card pops up`);
   ok(held.place && Math.abs(held.place.x - x) <= held.place.w * .62 && Math.abs(held.place.y - y) <= held.place.h * .75, `${at}: the place drawn is the nearest one (${JSON.stringify([held.place, x, y])})`);
@@ -151,7 +154,8 @@ async function walk(mode) {
   eq([proft.section, proft.snapped, proft.top, proft.inside], ["placed", true, true, true], `${at}: placed, snapped, and on top where a mouse presses it`);
   ok(await ask("covered", PROFT) < .1, `${at}: clear of every other card`);
   await b.hold(EYE, proft.x + 3, proft.y + 2); await page.waitForTimeout(650); eq((await ask("held")).large, false, `${at}: a card held still over another does not show that one large`);
-  await b.up(); await b.away();
+  const drawn = (await ask("held")).place; await b.up(); await b.away();
+  near(await card(EYE), drawn, 1.5, `${at}: the next one goes to the place that was drawn`);
   ok(await ask("covered", EYE) < .1 && await ask("covered", PROFT) < .1, `${at}: let go on a placed card, the next one takes the nearest free place instead`);
   near(await card(PROFT), proft, .6, `${at}: and the card it was let go on has not moved`);
   eq([await page.evaluate(() => globalThis.__clicks), await ask("open")], [0, opened], `${at}: letting go pressed nothing`);
@@ -182,7 +186,9 @@ async function walk(mode) {
   const over = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".cm-bcard")?.dataset.card, [chalice.x - 8, chalice.y - 4]);
   eq(over, String(PROFT), `${at}: moved again, that one is on top`);
 
+  await page.evaluate(() => {globalThis.__clicks = 0;});
   proft = await card(PROFT); await b.drag(PROFT, proft.x + 9, proft.y - 7, [-.2, -.2]); await b.away(); near(await card(PROFT), {x: proft.x + 9, y: proft.y - 7}, 1.5, `${at}: and it can be moved by a few pixels, over its own place`);
+  eq([await page.evaluate(() => globalThis.__clicks), await ask("open")], [0, opened], `${at}: and a drag that ends on the card itself does not press it`);
 
   /* 4b. what is attached moves with its card */
   await b.send(game((v, field) => {field.push(copyOf("Eye of", 99010)); field.find((c) => c.cardId === PROFT).attachments = [99010];}));
@@ -255,6 +261,11 @@ async function walk(mode) {
     await b.send(game()); near(await card(PROFT), home, .6, `${at}: and after it`);
   }
 
+  /* 5b. a card arriving, where a placed one stands in the very place it would have taken */
+  const arrives = () => game((v, field) => field.push(copyOf("Proft", 99020))); await b.send(arrives()); const natural = await card(99020); await b.send(game());
+  await b.snap(false); await b.drag(CHALICE, natural.x, natural.y); await b.away(); near(await card(CHALICE), natural, 1.5, `${at}: a card placed where the next creature would go`);
+  await b.send(arrives()); eq([(await card(99020)).section, await ask("covered", 99020) < .4], ["creatures", true], `${at}: the next creature steps past it`); await b.send(game());
+
   /* 8. tidy, and the camera's reset */
   await b.menu(); eq(await tidy.isDisabled(), false, `${at}: there is something to tidy`); await tidy.click(); await b.shut();
   eq(await page.locator("#cm-board .cm-placed, #cm-board [data-stepped]").count(), 0, `${at}: Tidy my cards leaves nothing placed`);
@@ -269,6 +280,18 @@ async function walk(mode) {
 /* 10. */
 async function sized(mode, width, height, area) {
   const at = `${mode === "full" ? "Realm" : "Playmat"} ${width}x${height} at ${area}%`, b = await board(mode, {width, height, keep: {"cm-board-area-v1": String(area)}}), {card, spot} = b;
+  /* Let go right beside the hand, a snapped land keeps its middle in reach. */
+  if (mode === "full" && area === 100) {
+    await b.snap(true);
+    const edge = await b.page.evaluate(() => {
+      const z = globalThis.__p.zone(true), y = z.t + z.h * .7, mat = document.querySelector("#cm-board .cm-mat.is-you .cm-mat-grid");
+      for (let x = z.l + z.w * .3; x < z.l + z.w; x += 3) if (!mat.contains(document.elementFromPoint(x, y))) return document.elementFromPoint(x, y)?.closest(".cm-hand-slot, .cm-stage-fan-slot, .cm-stage-fan") ? [x - 4, y] : null;
+      return null;
+    });
+    ok(edge, `${at}: the hand lies over part of the lands`);
+    const held = await b.drag(ISLANDS[0], ...edge); await b.away(); const c = await card(ISLANDS[0]);
+    eq([held.landing, c.placed, c.top], ["spot", true, true], `${at}: a land let go beside the hand settles where a mouse still reaches it (${JSON.stringify([edge, held, c])})`);
+  }
   for (const snap of [true, false]) {
     await b.snap(snap);
     for (const [id, lands, fx, fy] of [[PROFT, false, snap ? .8 : .65, snap ? .3 : .35], [ISLANDS[0], true, .3, snap ? .8 : .65]]) {

@@ -5703,6 +5703,14 @@ globalThis.CrankBoard = Object.seal({
     if (!p || !zone || p.x < zone.l || p.y < zone.t || p.x > zone.l + zone.W || p.y > zone.t + zone.H) return null;
     return {lands, ids: membersOf(el), ...spotIn(zone, el, grid, lands, p.x - zone.l, p.y - zone.t, d)};
   }
+  /* Whether a cell's middle is where a pointer reaches the mat: a mark is laid at each middle and read back, whatever the table's tilt. */
+  function inSight(grid, zone) {
+    const marks = document.createElement("div"); marks.className = "cm-spot-marks"; marks.setAttribute("aria-hidden", "true");
+    marks.innerHTML = zone.cells.map((c) => `<i style="left:${zone.l + c.l + c.w / 2}px;top:${zone.t + c.t + c.h / 2}px"></i>`).join(""); grid.append(marks);
+    const at = [...marks.children].map((i) => i.getBoundingClientRect()); marks.remove();
+    const seen = new Set(zone.cells.filter((c, i) => grid.contains(document.elementFromPoint(at[i].x, at[i].y))));
+    return (c) => seen.has(c);
+  }
   function spotIn(zone, el, grid, lands, x, y, memo = {}) {
     const w = el.offsetWidth, h = el.offsetHeight, box = {l: Math.max(0, Math.min(zone.W - w, x - w / 2)), t: Math.max(0, Math.min(zone.H - h, y - h / 2)), w, h};
     if (!snapping()) return {x: x / zone.W, y: y / zone.H, box, snap: false};
@@ -5710,9 +5718,11 @@ globalThis.CrankBoard = Object.seal({
       const own = el.closest(".cm-placed") || el, others = (part) => [...grid.querySelectorAll(`:scope>${part}`)].filter((o) => !o.contains(own) && !own.contains(o)).map((o) => {const b = boxIn(grid, o); return {...b, l: b.l - zone.l, t: b.t - zone.t};});
       const placed = others(`.cm-board-placed${lands ? ".is-lands" : ":not(.is-lands)"}>.cm-placed`), rows = others(`${lands ? ".cm-board-lands" : ".cm-board-field"} [data-card-section]>*`);
       const open = zone.cells.filter(freeOf(placed));
-      memo.near = {el, open: open.filter(freeOf(rows)), spare: open.length ? open : zone.cells};
+      /* A place whose middle is under the hand, or off the window, is taken only where there is no other. */
+      const seen = inSight(grid, zone), clear = open.filter(freeOf(rows)), some = (...lists) => lists.find((list) => list.length) || zone.cells;
+      memo.near = {el, open: some(clear.filter(seen), open.filter(seen), clear, open)};
     }
-    const cell = nearest(memo.near.open, x, y) || nearest(memo.near.spare, x, y);
+    const cell = nearest(memo.near.open, x, y);
     return {x: (cell.l + w / 2) / zone.W, y: (cell.t + h / 2) / zone.H, box: cell, snap: true};
   }
   /* WHAT LETTING GO HERE DOES. `kind` says it; `tag` is what the held card wears; `say` is a refusal worth a notice on release. */

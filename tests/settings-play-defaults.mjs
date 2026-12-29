@@ -39,7 +39,6 @@ const PLAY = {
   "cm-board-skip-empty": "off", "cm-play-left-drawer": "shut", "cm-board-pane": "300", "cm-board-panel-w": "400",
   "cm-board-module-h": JSON.stringify({history: 300}), "cm-board-desk-card": "200", "cm-board-split:panel": "0.4",
   "cm-board-split:side": "0.3", "cm-board-life-shut": "1",
-  "cm-board-snap-v1": "off",   /* ROB-770: Camera's Snap to grid */
   "cm-stage-background": null, "cm-stage-table": null, "cm-stage-resolution": "80", "cm-stage-land-motion": "off",
   "cm-mat": null, "cm-table-deck-playable": "off",
   "crankmagic-audio-sfx": "0.9", "crankmagic-audio-bgm": "0.7", "crankmagic-audio-muted": "true",
