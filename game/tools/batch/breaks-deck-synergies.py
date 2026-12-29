@@ -2,7 +2,8 @@
 """The synergies model (2026-10-18, Linear ROB-115): tests/deck-synergies.mjs holds deck-synergies.js on Krenko's
 hundred. These breaks prove the checks can fail: the "fires" edge dropped from the chain reading (the known engine is
 lost), a completion that never walks back through the deck, a pool that forgets the color fence, a pair floor that
-admits every pair, and the same answers at five times the work (only the CPU budget sees that one). From the repository root:
+admits every pair, and the same answers at twenty times the work: only the CPU budget
+sees that one, and twenty is enough on a fast machine (400 ms unbroken) too. From the repository root:
 
     python3 game/tools/batch/breaks.py game/tools/batch/breaks-deck-synergies.py
 """
@@ -20,7 +21,7 @@ BREAKS = [
     ('the Staff kept on a chain it is not in', 'deck-synergies.js',
      "          cards: loop.steps.map((s) => s.name),",
      "          cards: loop.steps.map((s) => s.name).concat(['Thornbite Staff']),"),
-    ('the chains found five times over', 'deck-synergies.js',
+    ('the chains found twenty times over', 'deck-synergies.js',
      '    const chains = chainsOf(spells, relate, loops, cfg);',
-     '    let chains; for (let n = 0; n < 5; n += 1) chains = chainsOf(spells, relate, loops, cfg);'),
+     '    let chains; for (let n = 0; n < 20; n += 1) chains = chainsOf(spells, relate, loops, cfg);'),
 ]
