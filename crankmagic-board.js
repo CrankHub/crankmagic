@@ -4522,15 +4522,22 @@ globalThis.CrankBoard = Object.seal({
      and across by the share `near` of it, lower by the share `low`, each the most that fits. Where the player's own view
      already leaves part of your board off the stage, that is the view they chose, and the camera moves as it always did. */
   const FIGHT = {tilt: 8, zoom: .1, pan: .3, ms: 700};
-  const fight = {k: 0, to: 0, from: 0, t0: 0, raf: 0, pan: {x: 0, y: 0}, folded: false, near: 1, low: 1};
+  const fight = {k: 0, to: 0, from: 0, t0: 0, raf: 0, pan: {x: 0, y: 0}, folded: false, near: 1, low: 1, key: ""};
   const fightOpts = (o) => {
     if (!(fight.k > 0)) return o;
     const k = fight.k * fight.near, p = camera.pan || {x: 0, y: 0};
     return {...o, tilt: o.tilt + FIGHT.tilt * fight.k * fight.low, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
   };
   function fitFight(box, o) {
-    fight.near = fight.low = 1;
     if (!(fight.k > 0)) return;
+    /* Found once for a move, at its far end, and again only when the stage, the player's camera or the fight's middle changes: not at every frame. */
+    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.landTop, o.mats.length, o.background]);
+    if (key === fight.key) return;
+    fight.key = key; fight.near = fight.low = 1;
+    const now = fight.k; fight.k = 1;
+    try {limitFight(box, o);} finally {fight.k = now;}
+  }
+  function limitFight(box, o) {
     const S = globalThis.CrankStage, rest = S.sideMargins(box, o);
     if (Math.min(...rest) < 0) return;
     const keep = S.SIDE_KEEP.map((n, i) => Math.min(n, rest[i]) - .01), fits = () => S.sideMargins(box, fightOpts(o)).every((n, i) => n >= keep[i]);
@@ -4551,14 +4558,13 @@ globalThis.CrankBoard = Object.seal({
     if (want === fight.to) return;
     fight.to = want; fight.from = fight.k; fight.t0 = performance.now();
     cancelAnimationFrame(fight.raf);
+    /* YOUR ROWS GO BACK FIRST (ROB-766). The move makes your board longer or shorter, and its rows are sized from its length: they kept the fight's size and hung
+       your piles under the window once the camera was back. So on the way back they are sized for where the camera ends before it sets off; frames move the camera alone. */
+    if (!want) {const k = fight.k; fight.k = 0; fitStage(host); fitBoardZones(host); fitCardRows(host); markScrollingZones(host); fight.k = k; fitStage(host);}
     const step = (now) => {
-      const t = Math.min(1, (now - fight.t0) / FIGHT.ms), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const t = Math.max(0, Math.min(1, (now - fight.t0) / FIGHT.ms)) /* a frame may be stamped before the move began: under 0 it would overshoot */, e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       fight.k = fight.from + (fight.to - fight.from) * e;
-      const h = document.getElementById("cm-board"); if (h && stageEnabled()) {
-        /* The move makes your board longer or shorter, and its rows are sized from its length: sized only when the board was drawn, they kept the fight's and hung
-           your piles under the window once the camera was back (ROB-766). Fitted as it goes, and everything on the stage once it has stopped. */
-        if (t < 1) {fitStage(h); fitBoardZones(h); fitCardRows(h); markScrollingZones(h);} else fit();
-      }
+      const h = document.getElementById("cm-board"); if (h && stageEnabled()) {if (t < 1) fitStage(h); else fit();}   /* everything on the stage is fitted once it has stopped */
       fight.raf = t < 1 ? requestAnimationFrame(step) : 0;
     };
     fight.raf = requestAnimationFrame(step);

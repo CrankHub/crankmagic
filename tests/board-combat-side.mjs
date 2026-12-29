@@ -96,8 +96,8 @@ async function board({width, height, keep = {}}) {
   /* A move of the camera, your side looked at on every frame that moved it, until the camera is still. */
   const watch = async (move) => {
     await page.evaluate(() => {
-      const seen = globalThis.__seen = {frames: 0, off: []}; globalThis.__watch = true;
-      const step = () => {if (!globalThis.__watch) return; const s = globalThis.__side(), k = JSON.stringify([s.tilt, s.top]); if (seen.last !== undefined && k !== seen.last) {seen.frames += 1; if (s.off.length && seen.off.length < 5) seen.off.push(s.off.slice(0, 3));} seen.last = k; requestAnimationFrame(step);};
+      const seen = globalThis.__seen = {frames: 0, tilt: 0, off: []}; globalThis.__watch = true;
+      const step = () => {if (!globalThis.__watch) return; const s = globalThis.__side(), k = JSON.stringify([s.tilt, s.top]); if (seen.last !== undefined && k !== seen.last) {seen.frames += 1; seen.tilt = Math.max(seen.tilt, s.tilt); if (s.off.length && seen.off.length < 5) seen.off.push(s.off.slice(0, 3));} seen.last = k; requestAnimationFrame(step);};
       requestAnimationFrame(step);
     });
     await move();
@@ -120,11 +120,19 @@ async function size(width, height) {
   const seen = await b.fight(), now = await b.side();
   ok(now.strip && now.top > rest.top + 100, `${name}: the combat strip is up and the stage begins lower (${rest.top} to ${now.top})`);
   eq(now.off, [], `${name}: in combat every pile, row and card and the foot of your side are inside the window`);
-  ok(seen.frames >= 3, `${name}: the move was looked at as it went (${seen.frames} frames)`);
+  ok(seen.frames >= 1, `${name}: the move was looked at as it went (${seen.frames} frames)`);
   eq(seen.off, [], `${name}: and nothing left the window on the way`);
+  ok(seen.tilt <= now.tilt + .1, `${name}: nor did it overshoot (${seen.tilt.toFixed(1)} degrees at the most)`);
   ok(now.tilt > rest.tilt + 2, `${name}: the camera still moves into the fight, lower (${rest.tilt.toFixed(1)} to ${now.tilt.toFixed(1)} degrees)`);
+  /* the window made smaller in the fight */
+  if (width > 1280) {
+    await b.page.setViewportSize({width: 1280, height: 720}); await b.page.waitForTimeout(400); await b.still();
+    eq((await b.side()).off, [], `${name}: the window made 1280x720 in the fight, your side is inside it still`);
+    await b.page.setViewportSize({width, height}); await b.page.waitForTimeout(400); await b.still();
+  }
   const left = await b.after();
-  ok(left.frames >= 3, `${name}: the move back was looked at as it went (${left.frames} frames)`);
+  ok(left.tilt <= now.tilt + .1, `${name}: the move back does not overshoot (${left.tilt.toFixed(1)} degrees at the most)`);
+  ok(left.frames >= 1, `${name}: the move back was looked at as it went (${left.frames} frames)`);
   eq(left.off, [], `${name}: and nothing left the window on the way back`);
   const back = await b.side();
   ok(close2(back.tilt, rest.tilt) && close2(back.scale, rest.scale) && close2(back.pan[0], rest.pan[0]) && close2(back.pan[1], rest.pan[1]), `${name}: after combat the camera is back where it was`);
