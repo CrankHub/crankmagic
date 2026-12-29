@@ -2132,6 +2132,18 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-flow-thumb{width:28px;height:39px}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review li.cm-pay-others{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-flow-option{padding:3px 8px;gap:8px}
+/* On a phone the rows never outgrow the list: a source's name, its mana and Replace ran past it, 30px at 320 wide. A row of three mana
+   or more, and every row on the narrowest phones, goes on to a second line when it must; the narrowest get the small picture. */
+@media(max-width:500px){
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review{grid-template-columns:minmax(0,1fr)}
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana){flex-wrap:wrap}
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana)>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
+}
+@media(max-width:360px){
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:not(.cm-pay-others){flex-wrap:wrap;gap:6px}
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li>.cm-flow-thumb{width:28px;height:39px}
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
+}
 
 /* THE HISTORY BOX, one in Focus's mat and 3D's drawer (crankmagic-board.js, historyBand): no heading, the lines from its top left
    corner with the same padding all around, newest first, at the size AA sets (--history-text); AA in the corner, over the lines. */
