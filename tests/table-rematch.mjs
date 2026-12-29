@@ -102,13 +102,13 @@ eq(REMATCH_WINDOW, 2 * 60 * 1000, "a finished game's players have two minutes to
     "an answer is true or false, and anything else is refused, saying how to answer");
   await refuses(t.rematch(EVE, true, endedAt + 1000), 403, /^You do not have a seat at this table\.$/, "someone with no seat has no answer to give");
   const again = await t.rematch(ROB, true, endedAt + 5000);
-  eq([again.phase, again.rematch, again.countdownAt, again.seats.map((s) => s.ready)], ["countdown", null, endedAt + 15000, [true, true, true, true]],
-    "Rob's Yes is the last answer: the next game's ten-second countdown starts, every seat ready -- his Yes is his Ready");
+  eq([again.phase, again.rematch, again.countdownAt, again.seats.map((s) => s.ready)], ["countdown", null, endedAt + 10000, [true, true, true, true]],
+    "Rob's Yes is the last answer: the next game's five-second countdown starts, every seat ready -- his Yes is his Ready");
   eq(again.seats.map((s) => s.deck), during.seats.map((s) => s.deck), "every seat keeps the deck it brought");
-  eq(await t.nextAlarm(endedAt + 5000), endedAt + 15000, "the table's next alarm is the countdown's end");
+  eq(await t.nextAlarm(endedAt + 5000), endedAt + 10000, "the table's next alarm is the countdown's end");
   await refuses(t.rematch(ROB, false, endedAt + 6000), 409, /^There is no Play again to answer: this table's next game is already being set up\. Use Ready in the lobby instead\.$/,
     "once decided there is no Play again to answer, and the refusal says what to use instead");
-  eq(await t.tick(endedAt + 14999), null, "nothing launches before the countdown ends");
+  eq(await t.tick(endedAt + 9999), null, "nothing launches before the countdown ends");
   const second = await t.tick(endedAt + 15000);
   const live = await t.view(ROB);
   eq([second, live.phase, live.matchId], ["againsolo1g2", "playing", "againsolo1g2"], "then the next game launches as the table's next match, a fresh match id");
@@ -178,7 +178,7 @@ eq(REMATCH_WINDOW, 2 * 60 * 1000, "a finished game's players have two minutes to
   eq(votes((await call("GET", "/table", ROB)).json.table), ["yes", "pending", "yes"], "a moment short of two minutes nothing is decided");
   clock = endedAt + REMATCH_WINDOW; await object.alarm();
   const after = (await call("GET", "/table", ROB)).json.table;
-  eq([after.phase, after.seats[1].occupied, ctx.alarms.at(-1)], ["countdown", false, clock + 10000],
+  eq([after.phase, after.seats[1].occupied, ctx.alarms.at(-1)], ["countdown", false, clock + 5000],
     "at two minutes Maya's silence is a No: her seat is released, and the next game counts down on the alarm");
   eq((await call("GET", "/table", MAYA)).status, 403, "Maya, who never answered, is no longer at the table");
   clock += 10000; await object.alarm();

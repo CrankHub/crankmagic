@@ -103,7 +103,7 @@ export function transitionTable(previous,event,{now,launchId}={}) {
         .join('. ')+'. Remove the seat assignment or change it to AI to start the game');
       const blockers=countdownBlockers(t);
       if(blockers.length)throw Error('Every seat must be ready');
-      t.phase='countdown';t.countdownAt=now+10000;break;
+      t.phase='countdown';t.countdownAt=now+5000;break;
     }
     /* The host's Cancel under the countdown (the approved journeys, 2026-09-26: "The host can cancel").
        Only a running countdown can be canceled; nobody's readiness changes. */

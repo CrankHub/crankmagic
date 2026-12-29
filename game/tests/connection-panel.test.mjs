@@ -150,7 +150,7 @@ test('the countdown counts, the launch stage is named, and a failed launch says 
   t = step(t, {type: 'uninvited', seatId: 2});
   t = step(t, {type: 'countdown'}, 1000);
   const counting = describeReadiness(readinessOf(t), {now: 4200, countdownAt: t.countdownAt});
-  assert.equal(counting.headline, 'Starting in 7');
+  assert.equal(counting.headline, 'Starting in 2');
   assert.equal(counting.tone, 'starting');
   t = step(t, {type: 'tick'}, 11000);
   const spawning = describeReadiness({...readinessOf(t), launch: {stage: 'engine-spawning'}});

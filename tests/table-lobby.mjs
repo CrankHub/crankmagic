@@ -804,7 +804,7 @@ try {
   await rob.page.click("[data-action=table-start]");
   await rob.page.locator("#cm-table-seconds").waitFor({timeout: 15000});
   const countdown = Number(await rob.page.innerText("#cm-table-seconds"));
-  ok(countdown >= 1 && countdown <= 10, `Start shows the countdown's number (${countdown})`);
+  ok(countdown >= 1 && countdown <= 5, `Start shows the countdown's number (${countdown})`);
   const cancel = await rob.page.evaluate(() => {const go = document.querySelector("[data-action=table-cancel]").getBoundingClientRect(), box = document.querySelector(".cm-table-count").getBoundingClientRect(); return go.top >= box.bottom - 1;});
   ok(cancel, "and Cancel stands where Start stood, under the countdown");
   await rob.page.click("[data-action=table-cancel]");

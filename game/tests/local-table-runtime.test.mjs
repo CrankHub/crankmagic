@@ -18,7 +18,7 @@ test('mixed lobby joins, validates its own deck, counts down once and routes its
   assert.equal(runtime.view().seats[0].ready,false);assert.equal(runtime.view().seats[2].ready,true);
   const invite=runtime.invite(1),session=await runtime.guest.join(invite),member=await runtime.guest.authenticate(session.capability);
   await runtime.guest.deck(member,{source:'upload'});await runtime.ready(true);await runtime.guest.ready(member,{ready:true});
-  assert.equal(runtime.view().phase,'countdown');assert.equal(runtime.view().countdownAt,10100);
+  assert.equal(runtime.view().phase,'countdown');assert.equal(runtime.view().countdownAt,5100);
   now=10100;await runtime.poll();await runtime.poll();assert.equal(runtime.view().phase,'playing');assert.equal(launches,1);assert.equal(launchedPod.seats.length,3);assert.equal(launchedPod.seats[1].seatId,1);
   assert.equal((await runtime.guest.view(member)).viewerSeatId,1);
   // Remaining on /play is presence even after the lobby heartbeat stops.
@@ -139,14 +139,14 @@ test('the engine boots during the countdown, not after it',async t=>{
 
   const table=runtime.view();
   assert.equal(table.phase,'countdown');
-  assert.equal(table.countdownAt,10000,'ten seconds, as specified');
+  assert.equal(table.countdownAt,5000,'five seconds, as specified');
   await new Promise(r=>setImmediate(r));   // the spawn is deliberately not awaited by start()
   assert.equal(spawnedAt.length,1,'Forge was asked to start while the countdown was still running');
   assert.equal(spawnedAt[0],0,'at countdown entry, not at its end');
 
   // Forge comes up mid-countdown; the table still waits for the clock before anyone is seated.
   engine={status:'ready',matchId:spawnedMatches[0]};
-  now=5000;await runtime.poll();
+  now=4999;await runtime.poll();
   assert.equal(runtime.view().phase,'countdown','a fast engine does not cut the countdown short');
 
   now=10000;await runtime.poll();await runtime.poll();

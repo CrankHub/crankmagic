@@ -33,7 +33,7 @@
       <h3>In the lobby</h3>
       <p>Each person chooses a deck (their own, a shared one or a public precon) and a mat, then presses <strong>Ready</strong>. Anyone in the game can hand an AI seat a different deck or tune it with <strong>Edit AI</strong>. The organizer can edit the rules until a seat is ready, invite a person by link, QR code or email, add an AI to an open seat, remove a seat, or end the game. <strong>Lobby tour</strong> walks through all of it.</p>
       <h3>Starting a game</h3>
-      <p>When every seat is ready the organizer presses <strong>Start</strong>, and a ten-second countdown begins; <strong>Cancel</strong> stops it. Then the board opens with your opening hand: keep it or take a mulligan. A step in which you have nothing to do passes by itself, and the history says so.</p>
+      <p>When every seat is ready the organizer presses <strong>Start</strong>, and a five-second countdown begins; <strong>Cancel</strong> stops it. Then the board opens with your opening hand: keep it or take a mulligan. A step in which you have nothing to do passes by itself, and the history says so.</p>
       <h3>Joining and watching</h3>
       <p>Open the link a host sent you, or choose <strong>Join existing game</strong> in Play to take a seat at a public lobby at once, or paste the invitation. <strong>Watch</strong>, in the menu beside any game in Live games, lets you follow a game from any seat's side without seeing anyone's hand or library. <strong>Resume game</strong> returns you to a game you left.</p></div>`},
     {id: "cards", label: "Cards", body: `<div class="cm-help">
@@ -318,7 +318,7 @@
       button = t.youAreHost ? b("Cancel", "table-cancel", {}, false, {cls: "compact"}) : "";
     } else if (t.phase === "selecting") {
       /* "n to Ready Up" (Rob, 2026-10-28; was "Launches when all are ready · n to go"): the count of seats still to go, else the one
-         reason that is not a seat's. The host's Start begins the ten-second countdown; it never launches outright. */
+         reason that is not a seat's. The host's Start begins the five-second countdown; it never launches outright. */
       const why = t.blockers.length ? (waiting ? `${waiting} to Ready Up` : `${t.blockers[0].reason}.`) : t.youAreHost ? "Everyone is ready. Start when you like." : "Everyone is ready. Waiting on the host.";
       launch = `<p class="cm-table-launch${t.launchError ? " is-error" : ""}" data-tour="launch">${e(t.launchError || why)}</p>`;
       button = t.youAreHost ? `<button type="button" class="v-button compact${t.blockers.length ? "" : " primary"}" data-action="table-start" data-tour="start"${t.blockers.length ? ' aria-disabled="true"' : ""}>Start</button>` : "";

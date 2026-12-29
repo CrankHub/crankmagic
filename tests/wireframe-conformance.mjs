@@ -480,7 +480,7 @@ check("the launch row is a text box and a Start button", () => {
 });
 
 check("a countdown exists and launches when it reaches zero", () => {
-  assert.match(game, /COUNTDOWN_SECONDS\s*=\s*10/, "ten seconds, as Rob asked and the README says");
+  assert.match(game, /COUNTDOWN_SECONDS\s*=\s*5\b/, "five seconds, as Rob asked");
   assert.match(game, /beginCountdown/, "something has to start it");
   assert.match(game, /cancelCountdown/, "and losing readiness has to stop it");
 });

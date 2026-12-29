@@ -1278,7 +1278,7 @@ journeys:
       - { text: "The host creates a table and picks a mat.", touches: ["route:POST:/api/tables", d1:tables, do:game-room], flows: [], final: [M5-front-door] }
       - { text: "Invites a guest by email, link or QR.", touches: [d1:seats], flows: [], final: [M5-lobby] }
       - { text: "The guest signs in and takes the seat.", touches: [net:access, "route:POST:/api/tables/:id/seats"], flows: [], final: [M5-front-door] }
-      - { text: "Every human seat ready: a ten-second countdown, then the game starts.", touches: [do:game-room], flows: [dflow:game], final: [M5-lobby] }
+      - { text: "Every human seat ready: a five-second countdown, then the game starts.", touches: [do:game-room], flows: [dflow:game], final: [M5-lobby] }
       - { text: "They play over the table's WebSocket; a dropped phone reconnects to a fresh view.", touches: ["route:GET:/api/tables/:id/socket", rec:room.seats], flows: [dflow:game], final: [M5-reconnect] }
       - { text: "The result files itself under each player's deck.", touches: [rec:library.games], flows: [dflow:game, dflow:library-sync], final: [M5-results] }
       - { text: "Today: the host starts the Windows host with remote guests on, and the guest joins through a trycloudflare address.", touches: [net:local-host, net:tunnel], flows: [dflow:local-game], current: { file: game/server/guest-gateway.mjs, match: 'guest' } }
