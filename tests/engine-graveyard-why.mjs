@@ -13,7 +13,7 @@ import {projectFor} from "../game/engine/projection.mjs";
 let checks = 0;
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks += 1; };
 const index = loadCardIndex();
-const TAPS = {pooledTaps: true, xTaps: true, abilityTaps: true, abilityManaTaps: true, permittedTaps: true, flashbackTaps: true, escapeTaps: true, pricedTaps: true, hybridTaps: true, phyrexianTaps: true};
+const TAPS = {pooledTaps: true, xTaps: true, abilityTaps: true, abilityManaTaps: true, permittedTaps: true, flashbackTaps: true, escapeTaps: true, pricedTaps: true, hybridTaps: true, phyrexianTaps: true, alternativeTaps: true, convokeTaps: true};
 const M = "Mountain", P = "Plains", B = "Swamp", SQUEE = "Squee, the Immortal";
 const table = (field, grave, more = {}) => runScenario({name: "graveyard-why", ...TAPS, setup: [{seat: 0, zone: "battlefield", cards: field},
   {seat: 0, zone: "graveyard", cards: grave}, {seat: 1, zone: "battlefield", cards: ["Forest"]}, {seat: 1, zone: "graveyard", cards: [SQUEE]}], steps: [], ...more}, index.definition, {}).state;
@@ -54,7 +54,10 @@ const uses = (s, name) => [...new Set(legalActions(s, 0).filter((a) => a.objectI
   eq(why(table([P, P, M], [SQUEE]), SQUEE), "It needs {R}{R}, and you can make only {R} now.", "too little red");
   eq(why(table([M], ["Salvation Colossus"]), "Salvation Colossus"), "It costs 8 energy, and you have 0.", "an unearth paid with energy");
 }
-{ /* the cards to exile */
+{ /* the cards to exile, and the way itself, paid from untapped lands (ROB-762) */
+  const MONARCH = "Squee, Dubious Monarch", four = [P, P, P, P], s = table([M, M, M, M], [MONARCH, ...four]);
+  eq([uses(s, MONARCH), why(s, MONARCH)], [[{way: "", cost: "{3}{R}", also: "exile four other cards"}], null], "its other cost, for its button");
+  eq(why(table([M, M, M], [MONARCH, ...four]), MONARCH), "It costs {3}{R}, and you can make 3 mana now.", "and a Mountain short of it");
   eq(why(table([M, M, M, M], ["Squee, Dubious Monarch", P]), "Squee, Dubious Monarch"), "It needs four other cards in your graveyard to exile, and there is one.", "one other");
   eq(why(table([M, M, M, M], ["Squee, Dubious Monarch", P, P]), "Squee, Dubious Monarch"), "It needs four other cards in your graveyard to exile, and there are two.", "two others");
 }

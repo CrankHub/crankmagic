@@ -26,7 +26,7 @@ const sample=JSON.parse(readFileSync(path.join(ROOT,'docs/reference/replit-sampl
 const html=readFileSync(path.join(ROOT,'index.html'),'utf8').replace('</head>','<meta name="crankmagic-accounts" content="on"><meta name="crankmagic-play" content="cloud"></head>');
 let checks=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};const ok=(c,m)=>{assert.ok(c,m);checks++;};
 /* What a new match turns on (game/room/table.mjs), so untapped lands pay for a cast from the graveyard. */
-const NEW_MATCH={pooledTaps:true,xTaps:true,abilityTaps:true,abilityManaTaps:true,permittedTaps:true,flashbackTaps:true,escapeTaps:true,pricedTaps:true,hybridTaps:true,phyrexianTaps:true};
+const NEW_MATCH={pooledTaps:true,xTaps:true,abilityTaps:true,abilityManaTaps:true,permittedTaps:true,flashbackTaps:true,escapeTaps:true,pricedTaps:true,hybridTaps:true,phyrexianTaps:true,alternativeTaps:true,convokeTaps:true};
 const RW=['Mountain','Mountain','Mountain','Plains','Plains','Plains'],PILE=['Squee, the Immortal','Faithless Looting',"Sevinne's Reclamation",'Salvation Colossus','Selfless Spirit'];
 const game=({lands=RW,grave=PILE,theirs=['Lightning Bolt','Forest'],hand=[],steps=[],more={}}={})=>runScenario({name:'Graveyard list',...NEW_MATCH,...more,setup:[
  {seat:0,zone:'battlefield',cards:lands},{seat:0,zone:'graveyard',cards:grave},{seat:0,zone:'hand',cards:hand},{seat:1,zone:'battlefield',cards:['Forest']},{seat:1,zone:'graveyard',cards:theirs}],steps},catalog.definition,{}).state;
