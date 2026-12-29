@@ -85,7 +85,7 @@ try {
     await page.locator("[data-action=board-camera]").click();
     ok(await page.locator(".cm-stage-camera :is([data-action=board-settings], select)").count() === 0, `${mode}: Camera ▾ holds neither Settings nor Background`);
     ok(await page.locator(".cm-stage-camera [data-stage-camera=zoom]").count() === 1, `${mode}: Camera keeps its own controls`);
-    same(await parts(".cm-stage-camera", ".cm-camera-row>span:nth-child(2), .cm-camera-seats>span"), [["View", "View", ["View seats"]], ["Camera", "Camera", threeD ? ["Tilt", "Zoom"] : ["Zoom"]], ["Sizes", "Sizes", ["Board cards", "Hand cards", "HUD text"]],
+    same(await parts(".cm-stage-camera", ".cm-camera-row>span:nth-child(2), .cm-camera-seats>span"), [["View", "View", ["View seats"]], ["Camera", "Camera", threeD ? ["Tilt", "Zoom"] : ["Zoom"]], ["Sizes", "Sizes", ["Board cards", "Opponent boards", "Opponent cards", "Hand cards", "HUD text"]],
       ["Layout", "Layout", threeD ? ["My side", "Playable area", "Spacing"] : ["Mat width", "Mat height", "Spacing"]]], `${mode}: Camera ▾ is View, Camera, Sizes and Layout, with every slider`);
     ok(await page.locator(".cm-stage-camera [data-action=board-view]").count() === 2, `${mode}: its View switches Focus and 3D`);
     const foot = (await page.locator(".cm-camera-foot").innerText()).replace(/\s+/g, " ");
