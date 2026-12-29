@@ -25,6 +25,7 @@ BREAKS = [
     ('a row that comes back shares a color', LOUNGE, 'closeMenus(); ownColors(); render();', 'closeMenus(); render();'),
     ('the rows are too narrow for their fields', STAGE, '52px 150px minmax(0,1fr) 150px 206px', '52px 250px minmax(0,1fr) 250px 306px'),
     ('other players\' boards have no outline', STAGE, 'outline:3px solid var(--marker)!important', 'outline:0!important'),
-    ('your own board is outlined too', STAGE, '.cm-mat[data-marker]:not(.is-you){outline:3px', '.cm-mat[data-marker]{outline:3px'),
+    ('your own board is outlined too', STAGE, '.cm-mat[data-marker]:not(.is-you,.is-hand-drop-ok,.is-hand-drop-no){outline:3px', '.cm-mat[data-marker]{outline:3px'),
+    ('the outline hides where a dragged card may go', STAGE, ':not(.is-you,.is-hand-drop-ok,.is-hand-drop-no){outline:3px', ':not(.is-you){outline:3px'),
     ('the pictures have no ring', BOARD, 'data-seat-header="${p.playerId}"${markerAttrs(p.playerId)}>', 'data-seat-header="${p.playerId}">'),
 ]

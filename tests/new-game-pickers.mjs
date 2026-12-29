@@ -281,6 +281,8 @@ w.unknown.clear();
     ok(got.heads.every((h) => h[2] && Object.values(TOKEN).includes(h[1])) && new Set(got.heads.map((h) => h[1])).size === 4, `${at}: each picture is ringed in its seat's color (${JSON.stringify(got.heads)})`);
     const others = got.mats.filter((x) => !x[0]);
     ok(others.length >= (width < 500 ? 1 : 3) && others.every((x) => x[1]) && !others.some((x) => x[2] === "orange"), `${at}: other players' boards are outlined in theirs (${JSON.stringify(got.mats)})`);
+    const drop = await p.locator(".cm-mat[data-marker]:not(.is-you)").first().evaluate((x) => {x.classList.add("is-hand-drop-no"); const o = getComputedStyle(x).outlineStyle; x.classList.remove("is-hand-drop-no"); return o;});
+    eq(drop, "dashed", `${at}: a card dragged over their board still sees whether it may go there`);
     ok(got.mats.filter((x) => x[0]).every((x) => !x[1]), `${at}: your own board is not`);
     await shot(p, `board-${view}-${width}`);
     eq(m.errors, [], `${at}: no page errors`);
