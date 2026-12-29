@@ -364,11 +364,17 @@ export function checkStateBasedActions(state) {
        damage is read once for the whole board, every object derived once (rules/layers.mjs, deriving) -- asking it again
        for each creature derived the board once per creature. Each one found is asked again below as it is acted on; one
        that only a death in this pass brings down dies in the next check. */
+    /* DEATHTOUCH DAMAGE IS ASKED ABOUT BY ONE CHECK (CR 704.5h: dealt "since the last time state-based actions were checked";
+       ROB-753): `touched` is what this check destroys for it, and every mark is then dropped, below. A creature that was
+       indestructible as the check was made keeps nothing to die of later -- in the cleanup step, as "until end of turn" ends.
+       A match launched before `deathtouchOnce` (state/index.mjs) keeps the mark, and replays so. */
+    const once = state.deathtouchOnce === true, touched = new Set();
     const {lethal, spent, asks} = deriving(state, () => {
       const lethal = new Set(state.zones.battlefield.filter((id) => {
         const object = state.objects[id];
         if (!typesOf(state, id).includes("Creature")) return false;
         const toughness = toughnessOf(state, id);
+        if (once && object.deathtouched === true && !keywordsOf(state, id).includes("Indestructible")) touched.add(id);
         return toughness <= 0 || (object.deathtouched === true && toughness > 0) || (object.damage > 0 && object.damage >= toughness);
       }));
       return {lethal,
@@ -388,6 +394,11 @@ export function checkStateBasedActions(state) {
        creature waits for the next check, which asks. */
     if (asks.length && !state.awaiting) { state.awaiting = {kind: "destruction-replacement", ...asks[0]}; break; }
     const undecided = new Set(asks.map((ask) => ask.objectId));
+    /* The mark dropped from every permanent -- a planeswalker's too, and one phased out since the damage -- but a creature whose
+       controller has yet to choose what replaces its destruction: the check is made for that one when they have. */
+    if (once) for (const id of [...state.zones.battlefield, ...(state.phasedOut ?? [])]) {
+      if (state.objects[id].deathtouched === true && !undecided.has(id)) state.objects[id].deathtouched = false;
+    }
     for (const id of [...state.zones.battlefield]) {
       if (!lethal.has(id) || !state.objects[id]) continue;
       const object = state.objects[id];
@@ -401,7 +412,7 @@ export function checkStateBasedActions(state) {
       /* CR 704.5h: damage from a source with deathtouch destroys whatever the toughness. That is a
          state-based action and not the assignment rule -- the assignment rule only decides how much
          has to be put on a blocker before damage may move past it. */
-      const deathtouched = object.deathtouched === true && toughness > 0;
+      const deathtouched = (once ? touched.has(id) : object.deathtouched === true) && toughness > 0;
       /* CR 702.12b: lethal damage and deathtouch DESTROY, and an indestructible permanent is not destroyed -- it stays,
          damage and all. Toughness zero or less is not destruction (704.5f), so indestructible does not save it. */
       const destroyed = !(toughness <= 0) && (deathtouched || (object.damage > 0 && object.damage >= toughness));

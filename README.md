@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 839 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 842 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1460,6 +1460,8 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-permitted-taps` — `tests/engine-permitted-taps.mjs` (a card cast through a permission, from exile, a graveyard or the top of a library, is tapped for as from the hand in a table's new matches: Rob's Purphoros exiled by Valakut Exploration and the card after it, an instant in response to Valakut's end step, Conspicuous Snoop and Muldrotha; the cost still counts; Bolas's Citadel still costs life; a match launched before offers what it did (ROB-226))
 - `engine-sacrifice-noun` — `tests/engine-sacrifice-noun.mjs` (a sacrifice question says what may be sacrificed: Winter, Tormented Loner asks for "a creature or planeswalker", its options unchanged; a question with one kind reads as it did (ROB-323))
 - `engine-counted-taps` — `tests/engine-counted-taps.mjs` (a way to tap that is offered pays, in a table's new matches: Loot, the Nexus is tapped before the Forests whose mana would change Omnath's power and leave it one short, for a cast, an ability and a permanent turned face up; two such sources are tapped in the order that pays, and a way with none is not offered; a match launched before offers what it did (ROB-722))
+- `engine-face-up-priced-taps` — `tests/engine-face-up-priced-taps.mjs` (a manifested card turned face up with a source that asks a price: a Treasure, a pain land, a Signet, a filter land, Selvala; more than one way is asked and the one picked is tapped; ROB-746)
+- `engine-deathtouch-mark` — `tests/engine-deathtouch-mark.mjs` (deathtouch damage is asked about by one check of state-based actions, in a table's new matches: a creature indestructible until end of turn, by Frontline Medic, lives past the cleanup step after Atraxa's damage, and a printed indestructible one lives when it loses that on a later turn; a plain one dies at once; a match launched before plays and replays as it did (ROB-753))
 - `engine-land-type-loss` — `tests/engine-land-type-loss.mjs` (a permanent made a basic land type, by Song of the Dryads, loses its own abilities as its type changes, in a table's new matches: it keeps what other effects give it, its own land-type changes stop, and it taps for {G} once; a Saga without chapters gets no lore counters and is not sacrificed; a match launched before plays and replays as it did)
 - `engine-mana-splits` — `tests/engine-mana-splits.mjs` (mana in any combination of colors, past fifteen ways, is one offer that asks how much of each color, in a table's new matches: Selvala, Heart of the Wilds beside an 81-power creature lists quickly and the game goes on; a person makes any split, before anything is paid, or backs out, and may untap it; Vivi Ornitier's two colors, Mana Reflection, Damping Sphere and Heartbeat of Spring's pick; casts tap Axebane Guardian for the split they need; an AI seat splits for the spell it holds; a match launched before lists what it did)
 - `engine-ability-mana` — `tests/engine-ability-mana.mjs` (an ability tapped for counts the floating mana it may spend, in a table's new matches: Sage of Fables never offered on mana only for Wizard creature spells, and offered with the lands that pay it; Hydraulic Helper's, equip and creature-ability mana counted; a permanent turned face up counts none kept for spells; a match launched before offers what it did; an AI seat's refused cost answer leaves the game as it was, and the least one is taken (ROB-706))
@@ -1490,6 +1492,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-cost-exile-counter` — `tests/engine-cost-exile-counter.mjs`
 - `engine-spend-only-effect` — `tests/engine-spend-only-effect.mjs`
 - `engine-graveyard-triggers` — `tests/engine-graveyard-triggers.mjs`
+- `engine-dies-from-graveyard` - `tests/engine-dies-from-graveyard.mjs`: what came after a permanent left the battlefield does not trigger on that, nor double it (CR 603.10a; Victimize, Living Death, a return, a token made), and what left in the same event sees the rest go; a match launched before plays on as it did (`leavesLookBack`)
 - `engine-cleanup-step` — `tests/engine-cleanup-step.mjs`
 - `engine-animate-colors` — `tests/engine-animate-colors.mjs`
 - `engine-blight-cost` — `tests/engine-blight-cost.mjs`
