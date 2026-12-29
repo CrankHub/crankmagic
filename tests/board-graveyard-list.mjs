@@ -110,6 +110,9 @@ const PARTS=[
   const go=page.locator('.cm-required-popup .v-button.primary');if(await go.count())await press(go);
   eq(onStack(state),['Squee, the Immortal'],'Squee is cast from the graveyard');eq(state.zones.battlefield.filter(id=>state.objects[id].tapped).length,3,'with three lands tapped');ok(await focused(t)!=='pile 0','and a cast that went through leaves the focus off the pile');
   eq(t.errors,[],'no page errors');await t.context.close();
+  /* Realm, where the pile is near the window's right edge: its menu stands beside it, so a second press lands on the pile and not on the menu's Cast. */
+  const far=await sit(game({grave:['Squee, the Immortal']}),{mode:'full'});await far.press(topOf(0));await far.page.locator('#cm-card-menu').waitFor();
+  ok((await far.spot(topOf(0))).hit,'in Realm the menu is not over the card it is of');eq(far.errors,[],'no page errors');await far.context.close();
   /* Two ways to use one card are two buttons, and each starts its own. */
   const two=game({lands:['Mountain','Mountain','Mountain','Underworld Breach'],grave:['Squee, the Immortal','Forest','Forest','Forest']}),u=await sit(two);
   await u.press(OPEN);eq(await uses(u),['Cast: Squee, the Immortal, 1 mana, red mana, red mana','Cast with escape: Squee, the Immortal, 1 mana, red mana, red mana, exile three other cards'],'the plain cast and escape');

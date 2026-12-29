@@ -30,8 +30,9 @@ const uses = (s, name) => [...new Set(legalActions(s, 0).filter((a) => a.objectI
   eq(why(s, SQUEE), null, "one that is offered needs no reason");
   eq([uses(s, "Selfless Spirit"), why(s, "Selfless Spirit")], [[], null], "nothing lets this one be cast from there: no button, no reason");
   eq(graveyardUse(s, 0, legalActions(s, 0).find((a) => a.kind === "activate-mana")), null, "a land's tap is no use of a graveyard card");
-  const theirs = s.zones.graveyard[1][0];
-  eq(whyNotFromGraveyard(s, 0, theirs, legalActions(s, 0)), null, "nor is Maya's Squee ours to explain");
+  /* Hers has an ability of the graveyard that would have a reason, were it ours. */
+  const hers = table([M], [SQUEE], {setup: [{seat: 0, zone: "battlefield", cards: [M]}, {seat: 1, zone: "graveyard", cards: ["Salvation Colossus"]}]});
+  eq(whyNotFromGraveyard(hers, 0, hers.zones.graveyard[1][0], legalActions(hers, 0)), null, "nor is Maya's Colossus ours to explain");
 }
 {
   const s = table([M, M, M, "Underworld Breach"], [SQUEE, P, P, P]);
