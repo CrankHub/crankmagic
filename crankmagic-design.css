@@ -100,7 +100,11 @@
   --table-shade:rgb(12 6 2 / .88);
   --table-felt:#292724;
   --table-felt-nap:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27240%27 height=%27240%27%3E%3Cfilter id=%27n%27 x=%270%27 y=%270%27 width=%27100%25%27 height=%27100%25%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.85%27 numOctaves=%272%27 seed=%273%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .08 0%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E");
-  --table-brass:#b8925a;}
+  --table-brass:#b8925a;
+  /* The marker colors (ROB-769): eight chosen as a set, so any two stay apart in normal sight and with protanopia, deuteranopia
+     and tritanopia (tests/marker-colors.mjs measures it), and each reads on the dark board; the edge keeps a dot seen on any page. */
+  --marker-blue:#4c72f8;--marker-yellow:#e3e225;--marker-red:#d94147;--marker-white:#fbfefe;
+  --marker-green:#55bd85;--marker-purple:#8960ad;--marker-orange:#fa840a;--marker-pink:#f89edc;--marker-edge:#05080cb3;}
 #matrix-v2 .v-showcase .v-primary{box-shadow:0 5px 18px light-dark(color-mix(in srgb,var(--v-accent) 16%,transparent),#00000020)}
 #matrix-v2 .v-cardfan:before{background:light-dark(#b9d8f5,#244c72)}
 #matrix-v2 .v-meter{background:#bcdcff33}#matrix-v2 .v-meter span{background:var(--v-accent)}
