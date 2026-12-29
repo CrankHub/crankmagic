@@ -1321,7 +1321,12 @@ globalThis.CrankBoard = Object.seal({
   const identityOf = (p) => {const c = commanderOf(p), r = c && recordOf(c.name); return WUBRG.filter((x) => ((r && r.colorIdentity) || []).includes(x));};
   /* Seats apart at a glance (the life counter's slices, the tiles, the damage bars): a seat whose commander's first
      color an earlier seat already wears takes its next, and failing all of them a status color no one has. */
-  const seatColor = (i) => {
+  /* A MARKER COLOR CHOSEN WHEN THE GAME WAS MADE (ROB-769) comes first: the table keeps its id for the seat, and it is the seat's color
+     everywhere one is drawn. A table where nobody chose sends none, and every seat keeps its commander's color, as before. */
+  const markerOf = (i) => {const at = Number(String(view?.seats?.[i]?.seatId ?? `s${i}`).slice(1)), id = (table?.seats || []).find((x) => x && x.seatId === at)?.color; return id && /^[a-z]+$/.test(id) ? id : "";};
+  const markerAttrs = (i, style = "") => {const id = markerOf(i); return `${id ? ` data-marker="${id}"` : ""}${id || style ? ` style="${style}${id ? `${style ? ";" : ""}--marker:var(--marker-${id})` : ""}"` : ""}`;};
+  const seatColor = (i) => {const id = markerOf(i); return id ? `var(--marker-${id})` : identityColor(i);};
+  const identityColor = (i) => {
     const taken = new Set();
     for (const p of players()) {
       const own = identityOf(p).map((x) => `var(--mana-${x})`);
@@ -1333,7 +1338,7 @@ globalThis.CrankBoard = Object.seal({
   };
   /* THE CARD BACKS (item 20): Rob's five, tan the universal one, a seat's following its color. */
   const BACKS = {W: "tan", U: "blue", B: "black", R: "red", G: "green"};
-  const backOf = (i) => {const m = /--mana-([WUBRG])/.exec(seatColor(i)); return m ? BACKS[m[1]] : "tan";};
+  const backOf = (i) => {const m = /--mana-([WUBRG])/.exec(identityColor(i)); return m ? BACKS[m[1]] : "tan";};
   const backStyle = (i) => `--back-img:url(assets/crankmagic/card-back-${backOf(i)}.webp)`;
   function vitals(p, {big = false, button = true} = {}) {
     const h = p.health, from = Object.entries(h.commanderDamage || {}).map(([id, n]) => ({seat: commanderSeat(id), n}));
@@ -1359,7 +1364,7 @@ globalThis.CrankBoard = Object.seal({
     const commander = commanderOf(p), label = seatLabel(p), active = view.state.turnPlayerId === p.playerId;
     const state=seatState(p);
     const initial = (p.name || 'Player').trim()[0] || '?';
-    return `<div class="cm-seat-header${active ? ' is-turn' : ''}${p.health.life <= 10 ? ' is-danger' : ''}" data-seat-header="${p.playerId}">
+    return `<div class="cm-seat-header${active ? ' is-turn' : ''}${p.health.life <= 10 ? ' is-danger' : ''}" data-seat-header="${p.playerId}"${markerAttrs(p.playerId)}>
       <span class="cm-seat-portrait" aria-hidden="true"><span class="cm-seat-initial">${e(initial)}</span>${commander?.name ? `<img src="${e(pictureOf(commander.name))}" alt="" referrerpolicy="no-referrer">` : ""}</span>
       <span class="cm-seat-identity"><strong class="cm-mat-name">${monarchMark(p)}${e(label)}</strong><span class="cm-seat-commander">${e(commander?.name || 'Command zone')}</span></span>
       ${vitals(p, {button:interactive})}${resources?`<span class="cm-seat-resources">${p.mana.reduce((n,m)=>n+m.amount,0)} mana open · land drop ${p.landsPlayed?'used':'available'}</span>`:''}<span class="cm-seat-hand">${p.zones.Hand.count} in hand</span>
@@ -2073,7 +2078,7 @@ globalThis.CrankBoard = Object.seal({
         ${pile("Library", z.Library, z.Library.cards?.[0] || null, {back: true, draw: you && !!view.decision && view.decision.kind === "draw" && view.status !== "finished"})}${pile("Graveyard", z.Graveyard, z.Graveyard.cards.at(-1))}
       </div>`;
     const cls = `cm-mat ${size === "focus" ? "cm-board-mat" : "cm-seatboard"}${you ? " is-you" : ""}${head === "bottom" ? " is-bottom" : ""}${bare ? " is-bare" : ""}${active ? " is-active" : ""}`;
-    return `<section class="${cls}" data-seat="${i}" data-fit="${size}" data-mat="${e(matOf(i))}" style="${backStyle(i)}" aria-label="${e(you ? "Your board" : `${p.name}'s board`)}">${head === "bottom" ? body + header : header + body}</section>`;
+    return `<section class="${cls}" data-seat="${i}" data-fit="${size}" data-mat="${e(matOf(i))}"${markerAttrs(i, backStyle(i))} aria-label="${e(you ? "Your board" : `${p.name}'s board`)}">${head === "bottom" ? body + header : header + body}</section>`;
   }
   /* A tile past MINI_AT wide is a miniature of that seat's board (item 15): the same playmat at its smallest, only to
      look at (inert), the tile's own button over it. */
@@ -4747,7 +4752,7 @@ globalThis.CrankBoard = Object.seal({
       attached = true;
       /* The table's list of who is away is the truth; the room's "away" frames only say it sooner. What it says
          of each seat (away, its mat) is redrawn when it changes. */
-      const said = () => JSON.stringify([[...away], (table && table.seats || []).map((x) => x.mat)]);
+      const said = () => JSON.stringify([[...away], (table && table.seats || []).map((x) => [x.mat, x.color])]);
       const before = said();
       table = t;
       away.clear();

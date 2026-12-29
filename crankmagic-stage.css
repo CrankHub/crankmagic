@@ -1519,13 +1519,17 @@ body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
 #matrix-v2 .cm-ng-chip.is-on{background:var(--color-ink);color:var(--color-bg);border-color:var(--color-ink)}
 #matrix-v2 .cm-ng-chip[disabled]{background:var(--color-bg);color:var(--color-faint);border-color:var(--color-line);cursor:not-allowed}
 #matrix-v2 .cm-ng-hint{font-size:13px;color:var(--color-muted)}
-#matrix-v2 .cm-ng-row{display:grid;grid-template-columns:76px 170px 260px minmax(0,1fr);gap:10px;align-items:center}
-#matrix-v2 .cm-ng-row.is-ai{grid-template-columns:76px 260px 170px minmax(0,1fr)}
+#matrix-v2 .cm-ng-row{display:grid;grid-template-columns:52px 150px minmax(0,1fr) 150px 206px;gap:8px;align-items:center}
+#matrix-v2 .cm-ng-row.is-ai{grid-template-columns:52px 132px 104px minmax(0,1fr) 206px}
 #matrix-v2 .cm-ng-seat{font-weight:700;color:var(--color-muted)}
-#matrix-v2 .cm-ng-you{grid-column:span 3;display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:8px;background:var(--color-bg);border:1px solid var(--color-line-strong);color:var(--color-muted)}
-#matrix-v2 .cm-ng-you input{height:30px;flex:1 1 auto;min-width:0}
-#matrix-v2 .cm-ng-warn{color:var(--color-required);font-size:13px}
-#matrix-v2 .cm-ng-cell{display:block;position:relative}
+#matrix-v2 .cm-ng-you{display:contents}
+#matrix-v2 .cm-ng-youname{grid-column:span 2;min-width:0;white-space:nowrap;display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:8px;background:var(--color-bg);border:1px solid var(--color-line-strong);color:var(--color-muted)}
+#matrix-v2 .cm-ng-youname .cm-ng-clip{color:var(--color-ink)}
+#matrix-v2 .cm-ng-youname input{height:30px;flex:1 1 auto;min-width:0}
+#matrix-v2 .cm-ng-warn{grid-row:2;grid-column:2/-1;color:var(--color-required);font-size:13px}
+#matrix-v2 .cm-ng-cell{display:block;position:relative;min-width:0}
+#matrix-v2 .cm-ng-email{grid-row:2;grid-column:2/4}
+#matrix-v2 .cm-ng-group{grid-row:2;grid-column:4/-1}
 #matrix-v2 .cm-ng-dialog input:not([type=checkbox]),#matrix-v2 .cm-ng-dialog select{width:100%;height:42px;border-radius:8px;border:1px solid var(--color-field-line);background:var(--color-raised);color:var(--color-ink);padding:0 12px;font:400 14px Lato,system-ui,sans-serif;margin:0}
 #matrix-v2 .cm-ng-dialog select{padding:0 10px;cursor:pointer}
 #matrix-v2 .cm-ng-combo{position:relative}
@@ -1562,6 +1566,32 @@ body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
 #matrix-v2 .cm-ng-pop{position:absolute;top:46px;z-index:30;background:var(--color-raised);border-radius:12px;box-shadow:var(--pl-pop);display:grid}
 #matrix-v2 .cm-ng-pop.is-diff{left:0;width:440px;grid-template-columns:150px minmax(0,1fr)}
 #matrix-v2 .cm-ng-pop.is-pers{right:0;width:480px;grid-template-columns:190px minmax(0,1fr)}
+#matrix-v2 .cm-ng-clip.is-none{color:var(--color-muted)}
+/* The deck and marker color pickers (ROB-769), in the difficulty drop-down's own shape. */
+#matrix-v2 .cm-ng-pop.is-deck{right:0;width:max(100%,264px)}
+#matrix-v2 .cm-ng-pop.is-deck .cm-ng-poplist{max-height:min(272px,46vh);overflow:auto;overscroll-behavior:contain;border-right:0;position:relative}
+#matrix-v2 .cm-ng-pop.is-deck .cm-ng-poplist>div{display:flex;flex-direction:column}
+#matrix-v2 .cm-ng-pop.is-deck .cm-ng-opt{flex:none;min-height:34px;overflow-wrap:anywhere}
+#matrix-v2 .cm-ng-pop.is-deck .cm-ng-opt[aria-disabled]{color:var(--color-faint);cursor:not-allowed}
+#matrix-v2 .cm-ng-dialog .cm-ng-grouphead{margin:8px 10px 2px;font-size:12px;font-weight:700;color:var(--color-muted)}
+#matrix-v2 .cm-ng-pop.is-color{left:0;width:188px;padding:8px}
+#matrix-v2 .cm-ng-dialog .cm-ng-pop.is-color>p{margin:0 4px 4px;font-size:12px;font-weight:700;color:var(--color-muted)}
+#matrix-v2 .cm-ng-dots{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+#matrix-v2 .cm-ng-dot{height:40px;padding:0;border:0;border-radius:8px;background:transparent;display:grid;place-items:center;cursor:pointer}
+#matrix-v2 .cm-ng-dot:hover,#matrix-v2 .cm-ng-dot:focus-visible{background:var(--color-hover)}
+#matrix-v2 .cm-ng-dot.is-sel{box-shadow:inset 0 0 0 2px var(--color-ink)}
+#matrix-v2 .cm-ng-dot[disabled]{cursor:not-allowed}
+#matrix-v2 .cm-ng-dot[disabled] .cm-marker-dot{opacity:.35;width:10px;height:10px}
+#matrix-v2 .cm-ng-drop.is-color .cm-ng-btn{gap:8px}
+#matrix-v2 .cm-ng-dot .cm-marker-dot{width:20px;height:20px}
+#matrix-v2 .cm-marker-dot{display:inline-block;flex:0 0 auto;box-sizing:border-box;width:14px;height:14px;border-radius:50%;background:var(--marker);border:1px solid var(--marker-edge)}
+#matrix-v2 .cm-marker-dot.is-none{background:transparent;border:2px dashed var(--color-field-line)}
+#matrix-v2 .cm-ng-card{position:fixed;z-index:40;width:220px;display:grid;gap:8px;pointer-events:none;font:400 13px/1.4 Lato,system-ui,sans-serif}
+#matrix-v2 .cm-ng-card.is-pair{width:158px}
+#matrix-v2 .cm-ng-card.is-touch{pointer-events:auto}
+#matrix-v2 .cm-ng-cardface{position:relative;display:grid;place-items:center;aspect-ratio:5/7;border-radius:4.75%/3.5%;overflow:hidden;background:var(--color-raised);color:var(--color-ink);padding:10px;text-align:center;box-shadow:var(--pl-pop)}
+#matrix-v2 .cm-ng-cardface img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#matrix-v2 .cm-ng-card p{margin:0;padding:8px 10px;border-radius:8px;background:var(--color-raised);color:var(--color-ink);box-shadow:var(--pl-pop)}
 #matrix-v2 .cm-ng-poplist{padding:6px;display:flex;flex-direction:column;border-right:1px solid var(--pl-hair)}
 #matrix-v2 .cm-ng-peek{padding:12px 14px;display:flex;flex-direction:column;gap:4px}
 #matrix-v2 .cm-ng-peek p{font-size:13px;color:var(--color-muted)}
@@ -1597,7 +1627,12 @@ body.cm-pointer-held #matrix-v2 .cm-board .cm-mat-handle{pointer-events:none}
   #matrix-v2 .cm-ng-head{flex-wrap:wrap}
   #matrix-v2 .cm-ng-sec h3{width:100%}
   #matrix-v2 .cm-ng-row,#matrix-v2 .cm-ng-row.is-ai{grid-template-columns:1fr}
-  #matrix-v2 .cm-ng-you{grid-column:auto}
+  #matrix-v2 .cm-ng-youname,#matrix-v2 .cm-ng-email,#matrix-v2 .cm-ng-group,#matrix-v2 .cm-ng-warn{grid-column:auto;grid-row:auto}
+  /* The list keeps to the left of the field, so the commander fits beside it. */
+  #matrix-v2 .cm-ng-pop.is-deck{left:0;right:auto;width:calc(100% - 142px)}
+  #matrix-v2 .cm-ng-card,#matrix-v2 .cm-ng-card.is-pair{width:132px}
+  #matrix-v2 .cm-ng-pop.is-deck .cm-ng-opt{min-height:44px}
+  #matrix-v2 .cm-ng-dot{height:44px}
   #matrix-v2 .cm-ng-pop.is-diff,#matrix-v2 .cm-ng-pop.is-pers{left:0;right:auto;width:min(100%,440px);grid-template-columns:120px minmax(0,1fr)}
 }
 #matrix-v2 .cm-ai{line-height:1.5}
@@ -2358,3 +2393,11 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 }
 /* An open menu is over the question the game is waiting on, as it is on a desktop. */
 #matrix-v2 .cm-board[data-phone]>:is(.cm-table-menu:has(>#cm-table-menu),.cm-stage-camera:has(>div)){z-index:61}
+
+/* A SEAT'S MARKER COLOR (ROB-769): the ring of its picture, and the outline of its board as the others see it -- never your own mat --
+   in Focus, 3D and on a phone, with a dark edge either side so it reads on any mat or land. The turn's ring stays outside it. */
+#matrix-v2 .cm-board .cm-seat-header[data-marker] .cm-seat-portrait{box-shadow:0 0 0 3px var(--marker),0 0 0 4px var(--marker-edge)}
+#matrix-v2 .cm-board .cm-seat-header.is-turn[data-marker] .cm-seat-portrait{box-shadow:0 0 0 3px var(--marker),0 0 0 4px var(--marker-edge),0 0 0 7px var(--color-aether)}
+#matrix-v2 .cm-board .cm-mat[data-marker]:not(.is-you){outline:3px solid var(--marker)!important;outline-offset:-3px;box-shadow:inset 0 0 0 4px var(--marker-edge)!important}   /* drawn inside the mat: the 3D tiles cut what is outside it */
+#matrix-v2 .cm-lb-grid .cm-lobby-seat[data-marker]::after{content:"";position:absolute;inset:3px;z-index:4;border-radius:12px;pointer-events:none;box-shadow:inset 0 0 0 3px var(--marker),inset 0 0 0 4px var(--marker-edge),0 0 0 1px var(--marker-edge)}
+#matrix-v2 .cm-marker-tag{display:inline-flex;margin-right:6px;vertical-align:-2px}
