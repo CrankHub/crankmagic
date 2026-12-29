@@ -1902,9 +1902,13 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-flat-rear .cm-stage-mini>.cm-mat{--bc:var(--rear-card)}
 /* A rear board in Focus is a whole mat in its own 16:9: its two rows share its height, so nothing of it is cut off. */
 #matrix-v2 .cm-board .cm-flat-rear .cm-stage-mini .cm-mat[data-fit]>.cm-mat-grid{grid-template-rows:minmax(0,1fr) 8px minmax(0,1fr);min-height:0}
+#matrix-v2 .cm-board .cm-flat-rear[data-larger] .cm-stage-mini .cm-mat[data-fit]>.cm-mat-grid{grid-row:1 / -1}   /* made larger (ROB-777), its rows share all of it, however few cards are in them */
 #matrix-v2 .cm-board .cm-flat-rear .cm-board-empty{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* read, not seen: a thumbnail has no room for it */
 /* The 3D view's far boards are drawn on the table's plane, small and behind: they keep their edge (the near board and Focus lay their cards over theirs). */
 #matrix-v2 .cm-board .cm-stage-region .cm-stage-rear:not(.cm-flat-rear) .cm-stage-mini{overflow:hidden}
+/* Their cards made larger (ROB-777): a tapped one's corner turns out of its slot by more, and has the room for it inside the board. */
+#matrix-v2 .cm-board .cm-stage-region .cm-stage-rear[data-larger]:not(.cm-flat-rear) .cm-mat-grid{padding-left:calc(var(--bc)*.12)}
+#matrix-v2 .cm-board .cm-stage-region .cm-stage-rear[data-larger]:not(.cm-flat-rear) .cm-board-field{padding-top:calc(var(--bc)*.08)}
 /* LEGIBLE OR ABSENT (Rob, 2026-10-29): a card under 30px wide on the page has no room for a badge at the text floor (15px), so its power/toughness, counts, tax and marks stand down -- the card's label still says them, and Focus, 3D, Max and the zoom pop-up show them. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-stage-rear)[data-tiny] :is(.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax){display:none}
 #matrix-v2 .cm-board .cm-board-pile[data-caption-none] figcaption{display:none}
@@ -1926,7 +1930,8 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* A pile's count is said once, on its caption: the card's own count (a library's back) stands down, so two numbers never lie one over the other. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-board-pile .cm-bcard-count{display:none}
 /* A thumbnail has no room for the land stack's words: read, not seen. */
-#matrix-v2 .cm-board .cm-flat-rear .cm-land-count{position:absolute;width:1px;height:1px;min-width:0;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#matrix-v2 .cm-board .cm-flat-rear:not([data-counts]) .cm-land-count{position:absolute;width:1px;height:1px;min-width:0;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#matrix-v2 .cm-board .cm-flat-rear[data-counts] .cm-land-count{width:100%;overflow:hidden;text-overflow:ellipsis}   /* a larger card (ROB-777) shows how many are in its stack, inside its own edge */
 /* THE PHONE'S ONE FRAME SCROLLS THE WHOLE BOARD: its rows take the room their cards need, and the mat clips nothing of a crowded row. */
 #matrix-v2 .cm-board[data-phone] .cm-phone-battlefield .cm-mat-grid{grid-template-rows:auto auto auto auto!important}
 #matrix-v2 .cm-board[data-phone] .cm-phone-battlefield>.cm-mat{overflow:visible}
@@ -2362,7 +2367,7 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-menu-ask>p{grid-column:1 / -1;margin:0;font-size:13px;line-height:1.35}
 #matrix-v2 .cm-board .cm-drop .cm-menu-ask>button.v-button{height:auto;min-height:36px;padding:6px 4px;font-size:13px;white-space:nowrap}
 #matrix-v2 .cm-board .cm-drop .cm-menu-ask>button[data-confirm]{border-color:var(--color-required);background:var(--color-required);color:var(--color-on-required)}
-#matrix-v2 .cm-board .cm-camera-row{display:grid;grid-template-columns:18px 88px minmax(0,1fr) 42px;gap:8px;align-items:center;min-height:30px;font-size:13px;color:var(--color-ink)}
+#matrix-v2 .cm-board .cm-camera-row{display:grid;grid-template-columns:18px 102px minmax(0,1fr) 42px;gap:8px;align-items:center;min-height:30px;font-size:13px;color:var(--color-ink)}
 #matrix-v2 .cm-board .cm-camera-row>output{text-align:right;color:var(--color-ink);font-variant-numeric:tabular-nums}
 /* The sliders are bare ranges, not fields: the general input rule's padding and height kept each thumb short of both ends (Rob, 2026-10-26). */
 #matrix-v2 .cm-board .cm-camera-row>input[type=range]{width:100%;min-width:0;height:20px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;accent-color:#87c6a1}
@@ -2407,6 +2412,34 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 /* An open menu is over the question the game is waiting on, as it is on a desktop. */
 #matrix-v2 .cm-board[data-phone]>:is(.cm-table-menu:has(>#cm-table-menu),.cm-stage-camera:has(>div)){z-index:61}
 
+/* A GRAVEYARD AS A LIST (ROB-771): the pile's foot opens it, and the list stands beside the pile, placed by the board (placePileList). Over the table and a
+   question's veil, under the card being read (65). It scrolls inside itself. */
+#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;justify-content:flex-end;width:100%;min-width:0;height:24px;min-height:0;padding:0 4px;border:0;border-radius:3px;background:none;color:var(--v-ink)}
+#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open .cm-icon{width:13px;height:13px;color:var(--table-panel)}
+#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:hover{background:var(--v-accent)}#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:hover .cm-icon{color:var(--v-on)}
+#matrix-v2 .cm-board .cm-board-pile>.cm-pile-open:focus-visible{outline:3px solid var(--table-panel);outline-offset:-1px;box-shadow:0 0 0 5px var(--table-ink)}
+#matrix-v2 .cm-board .cm-board-pile:not([data-caption-none]):has(>.cm-pile-open)>figcaption{min-height:24px}
+#matrix-v2 .cm-board :is([data-tiny],.cm-stage-mini) .cm-board-pile>.cm-pile-open{display:none}   /* a thumbnail: its card's double click, tap and menu open the list */
+#matrix-v2 .cm-board .cm-pile-list{position:fixed;z-index:61;box-sizing:border-box;display:flex;flex-direction:column;width:min(340px,calc(100vw - 16px));margin:0;padding:0;overflow:hidden;background:var(--v-panel);color:var(--v-ink);border:1px solid var(--v-line-strong);border-radius:var(--v-radius-card);box-shadow:0 14px 40px rgb(0 0 0 / .55);font-size:14px;cursor:default}
+#matrix-v2 .cm-board .cm-pile-list>header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--v-line)}
+#matrix-v2 .cm-board .cm-pile-list h2{margin:0;font-family:var(--v-body);font-size:15px;font-weight:700;line-height:1.3;color:var(--v-ink)}
+#matrix-v2 .cm-board .cm-pile-list h2 b{margin-left:4px;color:var(--v-muted)}
+#matrix-v2 .cm-board .cm-pile-list>header>button{flex:none;width:32px;min-width:32px;height:32px;min-height:32px;padding:0}
+#matrix-v2 .cm-board .cm-pile-list>ul{flex:1 1 auto;min-height:0;margin:0;padding:6px;overflow-y:auto;overscroll-behavior:contain;list-style:none}
+#matrix-v2 .cm-board .cm-pile-row{margin:0;padding:4px;border-radius:var(--v-radius)}
+#matrix-v2 .cm-board .cm-pile-row.is-usable{margin-bottom:6px;background:var(--v-soft);box-shadow:inset 0 0 0 1px var(--v-accent)}
+#matrix-v2 .cm-board .cm-pile-card{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:2px;border:0;border-radius:var(--v-radius);background:none;color:inherit;font-size:14px;text-align:left;overflow-wrap:anywhere}
+#matrix-v2 .cm-board .cm-pile-card:hover{background:var(--v-raised)}
+#matrix-v2 .cm-board .cm-pile-card :is(img,.cm-pile-back){flex:none;width:40px;height:56px;border-radius:3px;object-fit:cover;background:var(--v-raised)}
+#matrix-v2 .cm-board .cm-pile-row.is-usable .cm-pile-card{font-weight:700}
+#matrix-v2 .cm-board .cm-pile-why{margin:0;padding:0 4px 4px 52px;color:var(--v-muted);font-size:13px;line-height:1.4}
+#matrix-v2 .cm-board .cm-pile-uses{display:flex;flex-direction:column;gap:4px;padding:2px 2px 2px 52px}
+#matrix-v2 .cm-board .cm-pile-use{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 12px;border:0;border-radius:var(--v-radius);background:var(--v-accent);color:var(--v-on);font-size:14px;line-height:1.3;text-align:left}
+#matrix-v2 .cm-board .cm-pile-use i{font-style:normal}#matrix-v2 .cm-board .cm-pile-use small{font-size:12px}
+#matrix-v2 .cm-board .cm-pile-list .cm-mana{display:inline-flex;gap:1px;vertical-align:middle}#matrix-v2 .cm-board .cm-pile-list .cm-mana :is(img,svg){width:16px;height:16px}
+#matrix-v2 .cm-board .cm-pile-list button:focus-visible{outline:2px solid var(--v-ink);outline-offset:1px}
+#matrix-v2 .cm-board[data-phone] .cm-pile-list :is(.cm-pile-use,.cm-pile-card),#matrix-v2 .cm-board[data-phone] .cm-pile-list>header>button{min-height:44px}
+#matrix-v2 .cm-board[data-phone] .cm-pile-list>header>button{width:44px;min-width:44px;height:44px}
 /* A SEAT'S MARKER COLOR (ROB-769): the ring of its picture, and the outline of its board as the others see it -- never your own mat --
    in Focus, 3D and on a phone, with a dark edge either side so it reads on any mat or land. The turn's ring stays outside it. */
 #matrix-v2 .cm-board .cm-seat-header[data-marker] .cm-seat-portrait{box-shadow:0 0 0 3px var(--marker),0 0 0 4px var(--marker-edge)}
