@@ -96,6 +96,7 @@ const PARTS=[
   await page.keyboard.press('Enter');eq([await isOpen(t),await focused(t)],[1,'list'],'Enter on the pile opens it, and the focus is in it');
   await press(GRAVE);eq([await isOpen(t),await title(t)],[1,'Your graveyard 2'],"the graveyard's control changes the list to the graveyard's");
   await press(OPEN);eq([await isOpen(t),await title(t)],[1,'Your exile 4'],'and back');await press(OPEN);eq([await isOpen(t),await focused(t)],[0,'exile 0'],'its own control closes it');
+  await press(OPEN);await page.locator(GRAVE).focus();await page.keyboard.press('Enter');eq([await isOpen(t),await title(t)],[1,'Your graveyard 2'],"and from the keyboard the other pile's control changes the list too");await page.keyboard.press('Escape');
   await press(topOf(0),{twice:true});eq([await isOpen(t),t.sent.length],[1,0],'a double click opens it, and plays nothing');
   eq(await names(t),['Squee, the Immortal','Faithless Looting','Heroes Remembered','Selfless Spirit'],'the card to play now first, then the rest, newest first');
   eq(await uses(t),['Cast: Squee, the Immortal, 1 mana, red mana, red mana'],'one button, that says what it does and costs: flashback is no way out of exile');
