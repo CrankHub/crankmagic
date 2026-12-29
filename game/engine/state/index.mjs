@@ -157,6 +157,9 @@ export function createState(pod) {
     /* And a draw one effect makes larger replaced by another that looks for two or more (script/effects/zones.mjs, redrawn;
        Thought Reflection beside another player's Alms Collector; ROB-723). Only a pod that asks carries the key, as above. */
     ...(pod?.enlargedDraws === true ? {enlargedDraws: true} : {}),
+    /* And deathtouch damage asked about by one check of state-based actions, its mark then dropped (rules/sba.mjs; ROB-753). Only
+       a pod that asks carries the key, as above. */
+    ...(pod?.deathtouchOnce === true ? {deathtouchOnce: true} : {}),
     /* A draw replaced by "you and that player each draw a card" said in the history (script/effects/zones.mjs, sayInstead). */
     ...(pod?.insteadSaid === true ? {insteadSaid: true} : {}),
     /* And monocolored hybrid ({2/W}) tapped for, each way (rules/actions.mjs, `hybridTaps`; ROB-354). Only a pod that asks carries the key. */
