@@ -75,7 +75,7 @@ function description(state, choice, actions, projected) {
     const decline = may && awaiting?.effect === "modal" && !(awaiting.modes[option.index]?.effects ?? []).length;
     /* An ability is named by what it does (ROB-734: "Goblin Trashmaster" said nothing of it). */
     const ability = action?.kind === "activate" || action?.kind === "activate-mana" ? abilityWords(state, action) : "";
-    /* What using a card of a graveyard is called and costs, for its button in the graveyard's list (ROB-771). */
+    /* What using a card of a graveyard or of exile is called and costs, for its button in that pile's list (ROB-771, ROB-780). */
     const use = action ? graveyardUse(state, state.priorityPlayer, action) : null;
     return {...option, ...(ability ? {ability} : {}), ...(use ? {use} : {}), decisionPath: decisionPath(state, choice, option, action, script), ...targetFacts(state, direct), ...(effect ? {effect} : {}), ...aimed,
       ...(groups.length ? {targetGroups: groups} : {}), ...(preparedFrom !== undefined ? {preparedFrom} : {}),
