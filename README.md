@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 840 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 841 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1492,6 +1492,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `engine-cost-exile-counter` — `tests/engine-cost-exile-counter.mjs`
 - `engine-spend-only-effect` — `tests/engine-spend-only-effect.mjs`
 - `engine-graveyard-triggers` — `tests/engine-graveyard-triggers.mjs`
+- `engine-dies-from-graveyard` - `tests/engine-dies-from-graveyard.mjs`: what came after a permanent left the battlefield does not trigger on that, nor double it (CR 603.10a; Victimize, Living Death, a return, a token made), and what left in the same event sees the rest go; a match launched before plays on as it did (`leavesLookBack`)
 - `engine-cleanup-step` — `tests/engine-cleanup-step.mjs`
 - `engine-animate-colors` — `tests/engine-animate-colors.mjs`
 - `engine-blight-cost` — `tests/engine-blight-cost.mjs`

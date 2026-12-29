@@ -172,6 +172,9 @@ export function createState(pod) {
        reduction read with its X counted in (`xReduced`); ROB-730; and the damage a source deals for being tapped (`hurtTaps`; City of
        Brass). Only a pod that asks carries each key. */
     ...(pod?.pricedTaps === true ? {pricedTaps: true} : {}), ...(pod?.hurtTaps === true ? {hurtTaps: true} : {}), ...(pod?.xReduced === true ? {xReduced: true} : {}),
+    /* And a permanent that came after another left the battlefield not triggering on that (rules/trigger.mjs, cameAfter; ROB-761). Only a
+       pod that asks carries the key. */
+    ...(pod?.leavesLookBack === true ? {leavesLookBack: true} : {}),
     /* And the players who may play their land in any step of their own turn, not only a main phase (rules/actions.mjs,
        `landAnyStep`; Rob, 2026-10-21: "When I am on any step of my turn, I should be able to play a land"): a house rule,
        for the people at a table, never its AI seats. Only a pod that names them carries the key, as above. */
