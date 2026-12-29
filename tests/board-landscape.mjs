@@ -539,8 +539,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720]]) {
   const hazed = await page.evaluate(() => {const h = document.querySelector(".cm-stage-haze"), region = document.querySelector(".cm-stage-region"), img = getComputedStyle(h).backgroundImage; return {hidden: h.hidden, shown: getComputedStyle(h).display !== "none", gradient: /linear-gradient/.test(img), lines: CrankStage.diagnostics().still.haze.lines, height: region.clientHeight, full: h.style.getPropertyValue("--haze-full"), none: h.style.getPropertyValue("--haze-none")};});
   ok(!hazed.hidden && hazed.shown && hazed.gradient && hazed.lines[1] > 0 && hazed.lines[1] < hazed.height && Math.abs(parseFloat(hazed.none) - hazed.lines[1]) <= 1 && Math.abs(parseFloat(hazed.full) - hazed.lines[0]) <= 1, `at the lowest camera the far land fades into haze, down to ${hazed.none} of the stage's ${hazed.height}px (${JSON.stringify(hazed)})`);
   await b.slide('[data-stage-camera="tilt"]', [52]);
-  const open = await page.evaluate(() => ({hidden: document.querySelector(".cm-stage-haze").hidden, lines: CrankStage.diagnostics().still.haze.lines}));
-  ok(open.hidden || (open.lines[1] <= 30 && open.lines[1] / (open.lines[1] - open.lines[0]) < .03), `and at the camera a person opens on there is no haze to see: none, or under 3% of it in the top 30px (${JSON.stringify(open)})`);
+  ok(await page.evaluate(() => document.querySelector(".cm-stage-haze").hidden), "and at the camera a person opens on there is no haze on the screen");
   await placed("back at Tilt 52");
   eq(await page.evaluate(() => {const board = document.getElementById("cm-board"); return [board.scrollHeight - board.clientHeight <= 1, board.scrollWidth - board.clientWidth <= 1];}), [true, true], "the game fits the window on the still");
 
