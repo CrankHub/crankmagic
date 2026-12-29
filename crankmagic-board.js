@@ -1876,12 +1876,30 @@ globalThis.CrankBoard = Object.seal({
      the room under it, stays where it is. */
   const ZONE_MOST=.92, LAND_LEAST=.42, LAND_CARD=44;
   const zoneKept=seat=>stored(zoneKey(seat))!==null;
-  function fitCardCaptions(host) {
+  /* A number's width on a card, always as a board zoomed twice draws it (ROB-782), as sharp as most are. A 3D board's content is zoomed to stay sharp (--mat-zoom), by the size it is drawn at,
+     and a computer that draws letters on whole px gives the same number another width at another zoom: the smallest card, and the table with it, then had two sizes for
+     one board. Kept by all that decides it, so a board is laid out again only for a number not seen before. */
+  const badgeWidths=new Map();
+  function badgeWidth(mat,badge,css,fonts) {
+    const key=[badge.className,badge.textContent,css.font,css.letterSpacing,css.paddingLeft,css.paddingRight,css.minWidth,fonts].join('|');
+    if(!badgeWidths.has(key)){
+      const zoomed=mat.closest('.cm-stage-front>*,.cm-stage-rear>*,.cm-stage-slot>*')||mat;   /* what the stage zooms: your mat, or what holds an opponent's */
+      const own=zoomed.style.getPropertyValue('--mat-zoom');zoomed.style.setProperty('--mat-zoom','2');
+      const px=name=>parseFloat(css[name])||0;
+      const width=px('width')+(css.boxSizing==='border-box'?0:px('paddingLeft')+px('paddingRight')+px('borderLeftWidth')+px('borderRightWidth'));
+      if(own)zoomed.style.setProperty('--mat-zoom',own);else zoomed.style.removeProperty('--mat-zoom');
+      if(badgeWidths.size>2000)badgeWidths.clear();
+      badgeWidths.set(key,Math.round(width));
+    }
+    return badgeWidths.get(key);
+  }
+  function fitCardCaptions(host,fonts='') {
     for(const mat of host.querySelectorAll('.cm-mat[data-fit]')){
       let minimum=0;
       for(const badge of mat.querySelectorAll('.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax')){
-        if(!badge.getClientRects().length || getComputedStyle(badge).visibility==='hidden')continue;
-        minimum=Math.max(minimum,badge.offsetWidth/(badge.matches('.cm-bcard-count')?1:.95)+4);
+        if(!badge.getClientRects().length)continue;
+        const css=getComputedStyle(badge);if(css.visibility==='hidden')continue;
+        minimum=Math.max(minimum,badgeWidth(mat,badge,css,fonts)/(badge.matches('.cm-bcard-count')?1:.95)+4);
       }
       mat.style.setProperty('--caption-card-min',`${Math.ceil(minimum)}px`);
     }
@@ -2564,6 +2582,7 @@ globalThis.CrankBoard = Object.seal({
     const plateNow = () => onLand ? Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear")].map((rear) => {const label = rear.querySelector(".cm-stage-seat-label"); return label ? label.offsetHeight + (parseFloat(getComputedStyle(rear).rowGap) || 0) : 0;})) : 0;
     opts.rearLabel = plateNow();
     opts.rearCard = flat ? 0 : Math.max(0, ...[...region.querySelectorAll(".cm-stage-rear .cm-mat")].map((m) => parseFloat(m.style.getPropertyValue("--caption-card-min")) || 0));
+    opts.frontMin = onLand ? frontNeed(region) : 0;
     stageGeom = CrankStage.layout(region.getBoundingClientRect(), opts) || null;
     /* Standard, with nothing kept: the fitted mat of this first layout is held, so the window and the drawers size it no more (ROB-697). Not while the full
        screen is still being left: the window is not yet the size it will be. */
@@ -4456,7 +4475,14 @@ globalThis.CrankBoard = Object.seal({
      16:9 beside the pane, with the tray's overlap reserved at its foot; Full screen's cards follow the big board's
      width. Then every row of cards that would run past its zone is overlapped, cards fanning before a board ever
      scrolls or grows (the handoff, D2). */
-  let fitting = false, observer = null;
+  let fitting = false, observer = null, fontsAt = "";
+  /* Which web fonts of the families the board's words are in are there. Each font's own state is read: document.fonts.check() says yes to one still on its way
+     where the computer has a font of that name installed, though the words are drawn in neither. */
+  const fontsNow = (host) => {
+    const css = getComputedStyle(host), family = (f) => f.trim().replace(/^["']|["']$/g, "");
+    const ours = new Set(`${css.fontFamily},${css.getPropertyValue("--font-display")}`.split(",").map(family));
+    return [...document.fonts || []].filter((f) => f.status === "loaded" && ours.has(family(f.family))).map((f) => [f.family, f.weight, f.style, f.unicodeRange].join(" ")).sort().join("; ");
+  };
   /* Synchronous on purpose: a board drawn and then measured in the same instant is already at its size, so nothing
      is ever painted, or read by a test, at the fallback size for a frame. */
   function fit() {
@@ -4469,7 +4495,8 @@ globalThis.CrankBoard = Object.seal({
       if(header){const combat=header.querySelector('.cm-r4-combat')?.offsetHeight || 0;host.style.setProperty('--hud-top',`${Math.ceil(Math.max(28+30*hudScale()/100,header.offsetHeight-combat))}px`);}
       host.style.setProperty('--full-action-h',`${host.querySelector('.cm-stage-actions')?.offsetHeight || 0}px`);
       host.style.setProperty('--full-action-w',`${host.querySelector('.cm-stage-actions')?.offsetWidth || 0}px`);
-      fitCardCaptions(host);
+      fontsAt = fontsNow(host);
+      fitCardCaptions(host,fontsAt);
       /* The hand's tray as it would be at the table's card size (Tools): the room the boards leave it, whatever size the
          hand is now (Rob, 2026-10-09). A larger hand runs on below; a smaller one leaves the boards where they are. */
       const atTableSize = (el, measure) => {
@@ -4572,10 +4599,27 @@ globalThis.CrankBoard = Object.seal({
     const k = fight.k * fight.near, p = camera.pan || {x: 0, y: 0};
     return {...o, tilt: o.tilt + FIGHT.tilt * fight.k * fight.low, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
   };
+  /* How tall your board must be for what stands on it, at the smallest card it draws (ROB-782): the taller of its two rows of piles, each a card and its count,
+     and its battlefield and lands (fitBoardZones). Both follow the widest number a card must hold, which another computer's fonts draw wider. */
+  const FRONT_CARD = 32, FRONT_GAP = 6;
+  function frontNeed(region) {
+    const mat = region.querySelector(".cm-stage-front .cm-mat"), piles = [...(mat?.querySelectorAll(".cm-board-pile") || [])];
+    if (!piles.length || !mat.querySelector(".cm-mat-grid .cm-board-field")) return 0;
+    const least = Math.max(FRONT_CARD, parseFloat(mat.style.getPropertyValue("--caption-card-min")) || 0), {extra, header} = zoneMetrics(mat);
+    /* A caption's own height and its pile's frame, rounded up once. The pile less its card is two rounded heights: with a caption of a part of a px it came to one or
+       the other of two values by the size the cards were last drawn at, and the table to two sizes. */
+    const px = (css, ...keys) => keys.reduce((sum, key) => sum + (parseFloat(css[key]) || 0), 0);
+    const words = Math.ceil(Math.max(...piles.map((p) => {
+      const caption = p.querySelector("figcaption");
+      return px(getComputedStyle(p), "paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth") + (caption ? px(getComputedStyle(caption), "height") : 0);
+    })));
+    const zones = 2 * (Math.ceil(least * cardRow(mat) + 4) + 8) * 1.2 + extra + header;
+    return Math.ceil(Math.max(zones, 2 * (Math.ceil(least * 1.4) + words) + FRONT_GAP + 4)) + 2;
+  }
   function fitFight(box, o) {
     if (!(fight.k > 0)) return;
     /* Found once for a move, at its far end, and again only when the stage, the player's camera or the fight's middle changes: not at every frame. */
-    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.boards, o.foes, o.landTop, o.mats.length, o.background]);
+    const key = JSON.stringify([box.width, box.height, fight.pan, o.tilt, o.zoom, o.pan, o.reach, o.area, o.boards, o.foes, o.frontMin, o.landTop, o.mats.length, o.background]);
     if (key === fight.key) return;
     fight.key = key; fight.near = fight.low = 1;
     const now = fight.k; fight.k = 1;
@@ -4766,6 +4810,11 @@ globalThis.CrankBoard = Object.seal({
     observer = new ResizeObserver(() => {if (view && document.getElementById("cm-board")) fit();});
     observer.observe(document.getElementById("cm-board"));
   }
+  /* THE BOARD IS FITTED AGAIN WHEN A FONT ARRIVES (ROB-782). Its layout is taken from words it measures (the smallest card holds its numbers), and a board drawn before
+     the page's own font was there kept what the stand-in font measured until something else fitted it: the first fight, after which the table was not as it had been.
+     Only for a font its words are in, and only where it was fitted without it: a browser loads a page's fonts again for a change such as reduced motion, and that
+     draws nothing. A fight's move is left to run: everything is fitted when it stops. */
+  document.fonts?.addEventListener?.("loadingdone", () => {const host = document.getElementById("cm-board"); if (!fight.raf && view && host && fontsNow(host) !== fontsAt) fit();});
 
   /* THE PAGE UNDER THE BOARD (WCAG 2.4.3, 2.4.7): the board covers the whole window, so the rail, the skip link and the
      footer under it are inert while it is up -- else Tab walks into controls nobody can see. ☰ is the way to the pages. */
