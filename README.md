@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 842 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 844 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1469,6 +1469,8 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `live-deck-cards` — `tests/live-deck-cards.mjs` (the 537 cards of Rob's eight live decks D1-D8, by name only: each defined and playable at the table, every scenario of theirs passing, the interaction census finding nothing about them outside its baseline; the games from the private lists run locally with `tools/fuzz-live.mjs --backup` (ROB-94))
 - `engine-hybrid-taps` — `tests/engine-hybrid-taps.mjs` (monocolored hybrid ({2/W}) tapped for each way in a table's new matches: Spectral Procession from three Plains, from two Plains and two Wastes, from six Wastes, not from three; Temur Tawnyback; a match launched before offers what it did (ROB-354))
 - `engine-flashback-taps` — `tests/engine-flashback-taps.mjs` (a flashback cast is tapped for from untapped lands in a table's new matches: Faithless Looting (D6) and Sevinne's Reclamation (D8); the cost still counts; a flashback cost that taps creatures is paid as before; a match launched before offers what it did (ROB-630))
+- `engine-alternative-taps` — `tests/engine-alternative-taps.mjs` (a cast for an alternative cost, and a convoked or improvised one, is tapped for from untapped lands in a table's new matches: Mulldrifter evoked from three Islands, beside its printed cost with five; Overlord of the Mistmoors impending; Squee, Dubious Monarch from the graveyard; Winnowing convoked, which creatures and which sources asked; an AI seat evokes only what it cannot cast outright; a match launched before offers what it did (ROB-762))
+- `room-alternative-taps` — `tests/room-alternative-taps.mjs` (the same through the room: the options and their words, the creatures' question, a refused pick with nothing tapped, and each match replayed, with the keys and without (ROB-762))
 - `engine-pay-choice` — `tests/engine-pay-choice.mjs`
 - `staging-check` — `tests/staging-check.mjs`
 - `engine-cards-pb1` — `tests/engine-cards-pb1.mjs`
