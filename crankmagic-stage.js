@@ -100,8 +100,10 @@
   /* YOUR ROWS STAND ON YOUR BOARD (ROB-782). The strip of a fight takes the stage's height: at 1366x640 your board was 138 px of the 169 its rows and piles need at
      their smallest card, and 96 beside the largest opponents, so your library and graveyard hung 10 and 32 px under the window. The host says what your rows need
      (`frontMin`). Where they have less, the room between the boards gives first: the stream goes toward the width it has at a 200% area, and the bank beside it
-     from BANK[0] to BANK[1]. And the opponents' boards are made larger only from what your rows do not need. */
-  const BANK=Object.freeze([22,10]);
+     from BANK[0] to BANK[1]. And the opponents' boards are made larger only from what your rows do not need. Where that is not enough (as the move into the fight
+     begins, and at a 200% area) your board is laid out as tall as its rows need and drawn that much smaller, as the others' boards are, down to FRONT_LEAST: so the
+     rows end on the board, and the board in the window, however wide a computer's fonts draw the numbers the cards must hold. */
+  const BANK=Object.freeze([22,10]), FRONT_LEAST=.6;
   const larger=o=>o.height>o.rest||o.card>o.cardRest;
   const percent=v=>clamp(Number(v)||OTHERS.least,OTHERS.least,OTHERS.most)/100;
   /* From the height at 100, the most, and the rows' two numbers (`pad` px and `per` card widths high): the boards' height and the cards' width, and their mosts. */
@@ -229,7 +231,8 @@
       pad:plate+REAR_ROWS[0],per:REAR_ROWS[1]+LARGER_PER,wide:widest,boards,foes});
     const rearH=others.height>restH?others.height*drawn:rearRest,[rearX,rearEnd]=rowEnds(rearH),rearW=boardW([rearX,rearEnd]);
     const rear=Array.from({length:seats},(_,i)=>shrunk(surface({x:rearX+i*(rearW+gap),y:rearY,width:rearW,height:rearH}),drawn));
-    const frontY=rearY+rearH+bank+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});
+    const frontY=rearY+rearH+bank+stream,frontH=planeHeight-frontY-18,frontAt=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:frontH});
+    const short=frontH>0&&Number(frontMin)>frontH?Math.max(FRONT_LEAST,frontH/frontMin):1,front=short<1?shrunk(frontAt,short):frontAt;
     const streamY=rearY+rearH+(bank+stream)/2;
     /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
        the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
@@ -649,7 +652,7 @@
       return;
     }
     const rect=r=>[r.x,r.y,r.width,r.height].map(Math.round);
-    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:Math.round(g.cy*100)/100,streamY:g.land.streamY,streamWidth:g.land.streamWidth,open:Math.round(g.land.open/10)*10,rear:g.rear.map(r=>rect(r.plane||r)),front:rect(g.front),fog:g.land.fog.map(Math.round),quality:q};
+    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:Math.round(g.cy*100)/100,streamY:g.land.streamY,streamWidth:g.land.streamWidth,open:Math.round(g.land.open/10)*10,rear:g.rear.map(r=>rect(r.plane||r)),front:rect(g.front.plane||g.front),fog:g.land.fog.map(Math.round),quality:q};
     const key=s.landWant=JSON.stringify(spec);
     if(!s.land||(s.landKey!==key&&s.landRested&&!s.opts.live)){
       const at=landClock(s);

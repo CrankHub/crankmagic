@@ -12,7 +12,9 @@
      3. The opponents' boards, the stream and your board do not run into each other, and the stream is still there.
      4. Out of the fight the opponents are as large as was chosen again: the fight takes nothing from the setting.
      5. The same at a Playable area of 200%.
-     6. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
+     6. The same where the fonts draw the numbers on cards and piles wider and taller, as another computer's may, and with px to spare. Your board is drawn at its
+        full size or nearly: the room between the boards gives first.
+     7. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-small-window-fight.mjs
@@ -112,16 +114,26 @@ async function board({width, height, keep = {}}) {
 }
 const MOST = {"cm-board-opponents-v1": "500", "cm-board-opponent-cards-v1": "500"};
 /* The boards on the table's plane, before the camera: what stands where. */
+const WIDER = "#matrix-v2 .cm-board .cm-board-pile figcaption{line-height:1.4!important}#matrix-v2 .cm-board :is(.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax){letter-spacing:1px!important}";
 const plan = (page) => page.evaluate(() => {
   const g = CrankStage.geometryNow(), front = document.querySelector("#cm-board .cm-stage-front"), foot = front.getBoundingClientRect().bottom;
   const y = (r) => (r.plane || r), rear = Math.max(...g.rear.map((r) => y(r).y + y(r).height));
   return {others: Math.round(g.others.height), card: Math.round(g.others.card * 10) / 10, bank: g.front.y - rear, water: g.land.streamWidth, streamY: g.land.streamY, rear, front: g.front.y,
+    drawn: g.front.drawn || 1, least: parseFloat(front.querySelector(".cm-mat").style.getPropertyValue("--caption-card-min")), room: innerHeight - Math.max(...[...front.querySelectorAll(".cm-board-pile, .cm-board-cards, .cm-bcard")].map((el) => el.getBoundingClientRect().bottom)),
     over: Math.round(Math.max(...[...front.querySelectorAll(".cm-board-pile, .cm-board-cards")].map((el) => el.getBoundingClientRect().bottom)) - foot)};
 });
 /* The room between their boards and yours, and the water in it, where nothing asks for that room (plane pixels). */
 const WIDE = [86, 54];
-async function fights(name, keep, {width = 1366, height = 640} = {}) {
-  const b = await board({width, height, keep}), rest = await b.side(), was = await plan(b.page);
+async function fights(name, keep, {width = 1366, height = 640, fonts = ""} = {}) {
+  const b = await board({width, height, keep}), before = (await plan(b.page)).least;
+  if (fonts) {
+    await b.page.addStyleTag({content: fonts});
+    for (const w of [width - 6, width]) {await b.page.setViewportSize({width: w, height}); await b.page.waitForTimeout(250);}   /* the board measures its words again */
+    await b.still();
+    const now = (await plan(b.page)).least;
+    ok(now >= before + 1, `${name}: a card must be wider to hold its numbers (${before} to ${now}px)`);
+  }
+  const rest = await b.side(), was = await plan(b.page);
   ok(rest.n.piles === 4 && rest.n.cards >= 8 && rest.zones.includes("library") && rest.zones.includes("graveyard"), `${name}: your side has its four piles and its cards to look at (${JSON.stringify(rest.n)})`);
   eq(rest.off, [], `${name}: out of the fight your whole side is inside the window`);
   if (!keep["cm-board-area-v1"]) eq([Math.round(was.bank), Math.round(was.water)], WIDE, `${name}: out of the fight the stream has its whole width`);
@@ -133,6 +145,8 @@ async function fights(name, keep, {width = 1366, height = 640} = {}) {
     eq(seen.off, [], `${at}: and nothing left the window on the way`);
     ok(p.over <= 1, `${at}: your rows and piles stand on your board (the lowest ends ${p.over}px past its foot)`);
     ok(p.streamY - p.rear >= 20 && p.front - p.streamY >= 20 && p.water >= 34, `${at}: the stream runs between their boards and yours (${Math.round(p.bank)}px between, ${Math.round(p.water)}px of water)`);
+    ok(p.room >= 6, `${at}: with px to spare under them (${p.room.toFixed(1)}px)`);
+    ok(p.drawn >= .88, `${at}: your board is drawn at its full size or nearly (${Math.round(p.drawn * 100)}%)`);
     const left = await b.after(), back = await plan(b.page);
     eq(left.off, [], `${at}: and nothing left the window on the way back`);
     eq((await b.side()).off, [], `${at}: nor after it`);
@@ -160,6 +174,8 @@ try {
     () => fights("their cards at their most", {"cm-board-opponent-cards-v1": "500"}),
     () => fights("opponents at their most, playable area 200%", {...MOST, "cm-board-area-v1": "200"}),
     () => fights("playable area 200%", {"cm-board-area-v1": "200"}),
+    () => fights("wider numbers", {}, {fonts: WIDER}),
+    () => fights("wider numbers, opponents at their most, playable area 200%", {...MOST, "cm-board-area-v1": "200"}, {fonts: WIDER}),
     roomy];
   await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every one reports */
   if (sizes.usual && sizes.most) try {ok(sizes.most.others > sizes.usual.others * 1.3 && sizes.most.card > sizes.usual.card * 1.5, `out of the fight the largest opponents are larger (${JSON.stringify([sizes.usual.others, sizes.most.others, sizes.usual.card, sizes.most.card])})`);} catch (e) {failed.push(e);}

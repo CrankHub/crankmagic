@@ -4573,15 +4573,16 @@ globalThis.CrankBoard = Object.seal({
     const k = fight.k * fight.near, p = camera.pan || {x: 0, y: 0};
     return {...o, tilt: o.tilt + FIGHT.tilt * fight.k * fight.low, zoom: Math.min(CAMERA_MAX, o.zoom * (1 + FIGHT.zoom * k)), pan: {x: p.x + (fight.pan.x - p.x) * FIGHT.pan * k, y: p.y + (fight.pan.y - p.y) * FIGHT.pan * k}};
   };
-  /* How tall your board must be for your two rows of piles, each a card and its count, at the smallest card your board draws (ROB-782): the piles are its tallest
-     column, FRONT_EDGES px of borders, padding and the line between besides them. */
-  const FRONT_EDGES = 22, FRONT_CARD = 25;
+  /* How tall your board must be for what stands on it, at the smallest card it draws (ROB-782): the taller of its two rows of piles, each a card and its count,
+     and its battlefield and lands (fitBoardZones). Both follow the widest number a card must hold, which another computer's fonts draw wider. */
+  const FRONT_CARD = 32, FRONT_GAP = 6;
   function frontNeed(region) {
     const mat = region.querySelector(".cm-stage-front .cm-mat"), piles = [...(mat?.querySelectorAll(".cm-board-pile") || [])];
-    if (!piles.length) return 0;
-    const least = Math.max(FRONT_CARD, parseFloat(mat.style.getPropertyValue("--caption-card-min")) || 0);
+    if (!piles.length || !mat.querySelector(".cm-mat-grid .cm-board-field")) return 0;
+    const least = Math.max(FRONT_CARD, parseFloat(mat.style.getPropertyValue("--caption-card-min")) || 0), {extra, header} = zoneMetrics(mat);
     const words = Math.max(...piles.map((p) => p.offsetHeight - (p.querySelector(".cm-bcard")?.offsetHeight || 0)));
-    return FRONT_EDGES + 2 * (Math.ceil(least * 1.4) + words);
+    const zones = 2 * (Math.ceil(least * cardRow(mat) + 4) + 8) * 1.2 + extra + header;
+    return Math.ceil(Math.max(zones, 2 * (Math.ceil(least * 1.4) + words) + FRONT_GAP + 4)) + 2;
   }
   function fitFight(box, o) {
     if (!(fight.k > 0)) return;
