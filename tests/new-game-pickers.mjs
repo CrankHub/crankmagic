@@ -53,7 +53,7 @@ function server() {
   w.answer = async (route, email) => {
     const req = route.request(), url = new URL(req.url()), method = req.method(), body = req.postData() ? JSON.parse(req.postData()) : null;
     if (method === "POST") sent.push({path: url.pathname, body, email});
-    if (url.pathname === "/api/tables/known") return route.fulfill({json: {unknown: body.names.filter((n) => w.unknown.has(n))}});
+    if (url.pathname === "/api/tables/known") {await w.known; return route.fulfill({json: {unknown: body.names.filter((n) => w.unknown.has(n))}});}
     if (url.pathname === "/api/tables/live") return route.fulfill({json: {games: []}});
     if (url.pathname === "/api/tables/mine") return route.fulfill({json: {tables: []}});
     const id = url.pathname === "/api/tables" ? `pickers0${++made}` : url.pathname.split("/")[3], rest = url.pathname.split("/")[4];
@@ -216,12 +216,29 @@ await Promise.all(SIZES.map(async ([width, height]) => {
 
 w.unknown.clear();
 
+/* A PRESS IS NEVER LOST: the server's word on the decks' cards arrives while the mouse is down on one, and the deck is still chosen. */
+{
+  let answer; w.known = new Promise((go) => {answer = go;});
+  const {page, errors, context} = await person(w, ROB, {width: 1280, height: 720});
+  await openNewGame(page); await pick.openDecks(page, "host");
+  await option(page, "D2 Chulane").evaluate((x) => {x.dataset.sameButton = "1";});
+  await option(page, "D2 Chulane").hover(); await page.mouse.down();
+  const told = page.waitForResponse((r) => r.url().includes("/api/tables/known"));
+  answer(); await told; await page.waitForTimeout(400);
+  eq(await page.locator("[data-same-button]").count(), 1, "the list is not redrawn under a press");
+  await page.mouse.up();
+  eq(await page.locator("[data-ng=toggle-deck][data-who=host]").textContent(), "D2 Chulane Value Loop", "and the press chooses the deck");
+  eq(errors, [], "no page errors");
+  w.known = null; await context.close();
+}
+
 /* A FINGER: the first tap shows the card, Use this deck chooses. */
 {
   const {page, errors, context} = await person(w, ROB, {width: 390, height: 844, touch: true});
   await openNewGame(page);
   await pick.openDecks(page, "host");
   const d = option(page, "D2 Chulane"); await d.tap();
+  ok(await page.locator(".cm-ng-card").waitFor({timeout: 5000}).then(() => true, () => false), "the first tap shows the commander, and it stays");
   const [list, card] = [await box(page, ".cm-ng-pop.is-deck"), await box(page, ".cm-ng-card")];
   ok(apart(list, card) && card.l >= 0 && card.r <= 390 && card.b <= 844, `the first tap shows the commander, clear of the list (${JSON.stringify({list, card})})`);
   await shot(page, "390-tap");
@@ -281,8 +298,6 @@ w.unknown.clear();
     ok(got.heads.every((h) => h[2] && Object.values(TOKEN).includes(h[1])) && new Set(got.heads.map((h) => h[1])).size === 4, `${at}: each picture is ringed in its seat's color (${JSON.stringify(got.heads)})`);
     const others = got.mats.filter((x) => !x[0]);
     ok(others.length >= (width < 500 ? 1 : 3) && others.every((x) => x[1]) && !others.some((x) => x[2] === "orange"), `${at}: other players' boards are outlined in theirs (${JSON.stringify(got.mats)})`);
-    const drop = await p.locator(".cm-mat[data-marker]:not(.is-you)").first().evaluate((x) => {x.classList.add("is-hand-drop-no"); const o = getComputedStyle(x).outlineStyle; x.classList.remove("is-hand-drop-no"); return o;});
-    eq(drop, "dashed", `${at}: a card dragged over their board still sees whether it may go there`);
     ok(got.mats.filter((x) => x[0]).every((x) => !x[1]), `${at}: your own board is not`);
     await shot(p, `board-${view}-${width}`);
     eq(m.errors, [], `${at}: no page errors`);

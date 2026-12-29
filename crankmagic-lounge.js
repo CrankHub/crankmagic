@@ -109,6 +109,7 @@
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("hashchange", close);
       window.removeEventListener("resize", placeCard);
+      window.removeEventListener("pointerup", lift); window.removeEventListener("pointercancel", lift);
     };
     /* ---- the deck and marker color pickers (ROB-769) ---- */
     const seatOf = (who) => who === "host" ? st.host : who[0] === "h" ? st.hRows[Number(who.slice(1))] : st.aRows[Number(who.slice(1))];
@@ -125,7 +126,13 @@
     const anyMenu = () => st.menu || st.aRows.some((r) => r.menu) || st.hRows.some((r) => r.open);
     const closeMenus = () => {st.aRows.forEach((r) => {r.menu = null; r.hover = null;}); st.hRows.forEach((r) => {r.open = false;}); st.menu = null; st.peek = null; st.tapped = null;};
     const isMenu = (kind, who) => st.menu !== null && st.menu.kind === kind && st.menu.who === who;
-    const loadDecks = () => {if (!st.decks) {st.decks = {groups: [], loading: true, error: ""}; tools().deckChoices((d) => {st.decks = d; if (layer) {if (st.menu?.kind === "deck") render(); else refreshFooter();}});}};
+    const loadDecks = () => {if (!st.decks) {st.decks = {groups: [], loading: true, error: ""}; tools().deckChoices((d) => {st.decks = d; if (press.down) press.owed = true; else decksIn();});}};
+    /* More decks, or the server's word on their cards, can arrive while a finger or the mouse is down on one: redrawn then, the list would
+       swap the button from under the press and lose it. The redraw waits until the press is over. */
+    const press = {down: false, owed: false};
+    const decksIn = () => {if (!layer) return; if (st.menu?.kind === "deck") render(); else refreshFooter();};
+    const pressOver = () => {press.down = false; if (press.owed) {press.owed = false; decksIn();}};
+    const lift = () => setTimeout(pressOver, 50);   /* the click comes after the finger lifts */
     const deckDrop = (who, seat) => {
       const r = seatOf(who), on = isMenu("deck", who), now = deckBy(r.deck), label = now ? now.name : noDeck(who);
       const option = (key, name, why = "") => {const sel = r.deck === key;
@@ -452,13 +459,15 @@
     /* The pop-up lives in its own layer over the page, so a redraw of the page never touches what is typed in it. */
     layer = document.createElement("div");
     layer.className = "cm-pl cm-pl-scrim cm-ng-scrim";
+    layer.addEventListener("pointerdown", () => {press.down = true;});
+    window.addEventListener("pointerup", lift); window.addEventListener("pointercancel", lift);
     layer.addEventListener("click", onClick);
     layer.addEventListener("input", onInput);
     layer.addEventListener("change", onChange);
     layer.addEventListener("focusin", onFocusIn);
     layer.addEventListener("mouseover", onOver);
     layer.addEventListener("focusin", (event) => {const el = event.target.closest("[data-hover]"); if (el) onOver(event);});
-    layer.addEventListener("focusin", (event) => {const el = event.target.closest("[data-peek]"); if (el) {if (st.peek !== el.dataset.peek) {st.tapped = null; showCard(el.dataset.peek);}} else if (st.peek && !event.target.closest(".cm-ng-card")) dropCard();});
+    layer.addEventListener("focusin", (event) => {const el = event.target.closest("[data-peek]"); if (el) {if (st.peek !== el.dataset.peek) {st.tapped = null; showCard(el.dataset.peek);}} else if (st.peek && !st.tapped && !event.target.closest(".cm-ng-card")) dropCard();});
     layer.addEventListener("mouseleave", () => {if (st.peek && !st.tapped) dropCard();});
     layer.addEventListener("scroll", placeCard, true);
     window.addEventListener("resize", placeCard);

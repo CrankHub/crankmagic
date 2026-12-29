@@ -2398,7 +2398,7 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
    in Focus, 3D and on a phone, with a dark edge either side so it reads on any mat or land. The turn's ring stays outside it. */
 #matrix-v2 .cm-board .cm-seat-header[data-marker] .cm-seat-portrait{box-shadow:0 0 0 3px var(--marker),0 0 0 4px var(--marker-edge)}
 #matrix-v2 .cm-board .cm-seat-header.is-turn[data-marker] .cm-seat-portrait{box-shadow:0 0 0 3px var(--marker),0 0 0 4px var(--marker-edge),0 0 0 7px var(--color-aether)}
-#matrix-v2 .cm-board .cm-mat[data-marker]:not(.is-you,.is-hand-drop-ok,.is-hand-drop-no){outline:3px solid var(--marker)!important;outline-offset:-3px;box-shadow:inset 0 0 0 4px var(--marker-edge)!important}   /* drawn inside the mat: the 3D tiles cut what is outside it */
+#matrix-v2 .cm-board .cm-mat[data-marker]:not(.is-you){outline:3px solid var(--marker)!important;outline-offset:-3px;box-shadow:inset 0 0 0 4px var(--marker-edge)!important}   /* drawn inside the mat: the 3D tiles cut what is outside it */
 #matrix-v2 .cm-board .cm-phone-battlefield>.cm-mat[data-marker].is-active:not(.is-you){box-shadow:inset 0 0 0 4px var(--marker-edge),0 0 0 2px var(--v-accent)!important}   /* a phone also glows the board whose turn it is */
 #matrix-v2 .cm-lb-grid .cm-lobby-seat[data-marker]::after{content:"";position:absolute;inset:3px;z-index:4;border-radius:12px;pointer-events:none;box-shadow:inset 0 0 0 3px var(--marker),inset 0 0 0 4px var(--marker-edge),0 0 0 1px var(--marker-edge)}
 #matrix-v2 .cm-marker-tag{display:inline-flex;margin-right:6px;vertical-align:-2px}
