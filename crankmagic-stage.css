@@ -2124,21 +2124,33 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-flow-swap:focus-visible{outline:var(--focus-width) solid var(--color-accent);outline-offset:var(--focus-offset)}
 
 /* The payment (crankmagic-board.js, payPanel): the cost under the card's name, and what may pay in a source's place under its row. */
-#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost{display:flex;align-items:center;justify-content:center;gap:4px;margin:-6px 0 12px;font-weight:700}
+#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;margin:-6px 0 12px;font-weight:700}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost>span:first-child{margin-right:4px;color:var(--color-muted);font-size:var(--text-small)}
 #matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost>b,#matrix-v2 .cm-board .cm-choice-flow .cm-flow-cost>.is-left{margin-left:6px}
-#matrix-v2 .cm-board .cm-choice-flow .cm-choice-review li.cm-pay-others{display:grid;gap:8px;padding:0 0 0 20px;background:none;border-left-color:var(--color-aether)}
+#matrix-v2 .cm-board .cm-choice-flow .cm-choice-review li.cm-pay-others{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 0 20px;background:none;border-left-color:var(--color-aether)}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review{gap:4px}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review li:not(.cm-pay-others){padding-block:3px;min-height:44px}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-flow-thumb{width:28px;height:39px}
-#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review li.cm-pay-others{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-choice-review li.cm-pay-others{gap:4px}
 #matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-flow-option{padding:3px 8px;gap:8px}
-/* On a phone the rows never outgrow the list: a source's name, its mana and Replace ran past it, 30px at 320 wide. A row of three mana
-   or more, and every row on the narrowest phones, goes on to a second line when it must; the narrowest get the small picture. */
-@media(max-width:500px){
-  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review{grid-template-columns:minmax(0,1fr)}
-  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana){flex-wrap:wrap}
-  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana)>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
+/* THE LIST NEVER OUTGROWS ITS PANEL, AND A NAME BREAKS ONLY BETWEEN ITS WORDS (ROB-768). Names could break at any letter, so a full row squeezed them to
+   one letter a line. Now a choice is never narrower than its longest word: choices stand beside each other while they fit, and go under each other when
+   they do not. A choice of several sources has a line of its own and wraps between them, each source (picture, name, mana) in one piece. */
+#matrix-v2 .cm-board .cm-flow-pay .cm-choice-review{grid-template-columns:minmax(0,1fr)}
+#matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li>span,#matrix-v2 .cm-board .cm-flow-pay .cm-flow-option span{overflow-wrap:normal;word-break:normal}
+#matrix-v2 .cm-board .cm-flow-pay .cm-pay-others .cm-flow-option{flex:1 1 100%;width:auto;min-width:min-content;max-width:100%}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-pay-others .cm-flow-option{flex-basis:130px}
+#matrix-v2 .cm-board .cm-flow-pay.is-tight .cm-pay-others .cm-flow-option.is-several{flex-basis:100%}
+#matrix-v2 .cm-board .cm-flow-pay .cm-flow-option.is-several{flex-wrap:wrap;row-gap:4px}
+#matrix-v2 .cm-board .cm-flow-pay .cm-pay-part{display:inline-flex;align-items:center;gap:8px;max-width:100%}
+#matrix-v2 .cm-board .cm-flow-pay .is-several .cm-flow-thumb{width:28px;height:39px}
+/* A source's name, its mana and Replace ran past the list too, 30px at 320 wide. A row of three mana or more, and every row on the narrowest phones,
+   goes on to a second line when it must; the narrowest get the small picture. */
+#matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana){flex-wrap:wrap}
+#matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana~.cm-mana)>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
+@media(max-width:500px){   /* and a row of two, where a name has a word as long as Transformative */
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana){flex-wrap:wrap}
+  #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:has(>.cm-mana~.cm-mana)>.cm-flow-thumb+span{flex:1 1 0;min-width:min-content}
 }
 @media(max-width:360px){
   #matrix-v2 .cm-board .cm-flow-pay .cm-choice-review li:not(.cm-pay-others){flex-wrap:wrap;gap:6px}
