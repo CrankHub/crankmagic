@@ -1876,12 +1876,29 @@ globalThis.CrankBoard = Object.seal({
      the room under it, stays where it is. */
   const ZONE_MOST=.92, LAND_LEAST=.42, LAND_CARD=44;
   const zoneKept=seat=>stored(zoneKey(seat))!==null;
-  function fitCardCaptions(host) {
+  /* A number's width on a card, always as an unzoomed board draws it (ROB-782). A 3D board's content is zoomed to stay sharp (--mat-zoom), by the size it is drawn at,
+     and a computer that draws letters on whole px gives the same number another width at another zoom: the smallest card, and the table with it, then had two sizes for
+     one board. Kept by all that decides it, so a board is laid out unzoomed only for a number not seen before. */
+  const badgeWidths=new Map();
+  function badgeWidth(mat,badge,css,fonts) {
+    const key=[badge.className,badge.textContent,css.font,css.letterSpacing,css.paddingLeft,css.paddingRight,css.minWidth,fonts].join('|');
+    if(!badgeWidths.has(key)){
+      const own=mat.style.getPropertyValue('--mat-zoom');mat.style.setProperty('--mat-zoom','1');
+      const px=name=>parseFloat(css[name])||0;
+      const width=px('width')+(css.boxSizing==='border-box'?0:px('paddingLeft')+px('paddingRight')+px('borderLeftWidth')+px('borderRightWidth'));
+      if(own)mat.style.setProperty('--mat-zoom',own);else mat.style.removeProperty('--mat-zoom');
+      if(badgeWidths.size>2000)badgeWidths.clear();
+      badgeWidths.set(key,Math.round(width));
+    }
+    return badgeWidths.get(key);
+  }
+  function fitCardCaptions(host,fonts='') {
     for(const mat of host.querySelectorAll('.cm-mat[data-fit]')){
       let minimum=0;
       for(const badge of mat.querySelectorAll('.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax')){
-        if(!badge.getClientRects().length || getComputedStyle(badge).visibility==='hidden')continue;
-        minimum=Math.max(minimum,badge.offsetWidth/(badge.matches('.cm-bcard-count')?1:.95)+4);
+        if(!badge.getClientRects().length)continue;
+        const css=getComputedStyle(badge);if(css.visibility==='hidden')continue;
+        minimum=Math.max(minimum,badgeWidth(mat,badge,css,fonts)/(badge.matches('.cm-bcard-count')?1:.95)+4);
       }
       mat.style.setProperty('--caption-card-min',`${Math.ceil(minimum)}px`);
     }
@@ -4478,7 +4495,7 @@ globalThis.CrankBoard = Object.seal({
       host.style.setProperty('--full-action-h',`${host.querySelector('.cm-stage-actions')?.offsetHeight || 0}px`);
       host.style.setProperty('--full-action-w',`${host.querySelector('.cm-stage-actions')?.offsetWidth || 0}px`);
       fontsAt = fontsNow(host);
-      fitCardCaptions(host);
+      fitCardCaptions(host,fontsAt);
       /* The hand's tray as it would be at the table's card size (Tools): the room the boards leave it, whatever size the
          hand is now (Rob, 2026-10-09). A larger hand runs on below; a smaller one leaves the boards where they are. */
       const atTableSize = (el, measure) => {
