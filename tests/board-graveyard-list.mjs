@@ -110,6 +110,12 @@ const PARTS=[
   const go=page.locator('.cm-required-popup .v-button.primary');if(await go.count())await press(go);
   eq(onStack(state),['Squee, the Immortal'],'Squee is cast from the graveyard');eq(state.zones.battlefield.filter(id=>state.objects[id].tapped).length,3,'with three lands tapped');ok(await focused(t)!=='pile 0','and a cast that went through leaves the focus off the pile');
   eq(t.errors,[],'no page errors');await t.context.close();
+  /* One whose other cost exiles four cards (ROB-762): its button asks which, then casts it. */
+  const mstate=game({lands:Array(4).fill('Mountain'),grave:['Squee, Dubious Monarch','Forest','Island','Swamp','Plains','Forest']}),q=await sit(mstate);
+  await q.press(OPEN);eq(await uses(q),['Cast: Squee, Dubious Monarch, 3 mana, red mana, exile four other cards'],'its other cost is on its button');
+  await q.press(useOf('Squee, Dubious Monarch','Cast'));for(const name of ['Forest (1)','Island','Swamp','Plains'])await q.press(q.page.locator('.cm-required-popup button',{hasText:name}));
+  await q.press(q.page.locator('.cm-required-popup .v-button.primary'));
+  eq([onStack(mstate),mstate.zones.graveyard[0].map(id=>mstate.objects[id].card),mstate.zones.exile.length],[['Squee, Dubious Monarch'],['Forest'],4],'cast, with the four chosen exiled');eq(q.errors,[],'no page errors');await q.context.close();
   /* Realm, where the pile is near the window's right edge: its menu stands beside it, so a second press lands on the pile and not on the menu's Cast. */
   const far=await sit(game({grave:['Squee, the Immortal']}),{mode:'full'});await far.press(topOf(0));await far.page.locator('#cm-card-menu').waitFor();
   ok((await far.spot(topOf(0))).hit,'in Realm the menu is not over the card it is of');eq(far.errors,[],'no page errors');await far.context.close();
