@@ -33,7 +33,7 @@
       <h3>In the lobby</h3>
       <p>Each person chooses a deck (their own, a shared one or a public precon) and a mat, then presses <strong>Ready</strong>. Anyone in the game can hand an AI seat a different deck or tune it with <strong>Edit AI</strong>. The organizer can edit the rules until a seat is ready, invite a person by link, QR code or email, add an AI to an open seat, remove a seat, or end the game. <strong>Lobby tour</strong> walks through all of it.</p>
       <h3>Starting a game</h3>
-      <p>When every seat is ready the organizer presses <strong>Start</strong>, and a ten-second countdown begins; <strong>Cancel</strong> stops it. Then the board opens with your opening hand: keep it or take a mulligan. A step in which you have nothing to do passes by itself, and the history says so.</p>
+      <p>When every seat is ready the organizer presses <strong>Start</strong>, and a five-second countdown begins; <strong>Cancel</strong> stops it. Then the board opens with your opening hand: keep it or take a mulligan. A step in which you have nothing to do passes by itself, and the history says so.</p>
       <h3>Joining and watching</h3>
       <p>Open the link a host sent you, or choose <strong>Join existing game</strong> in Play to take a seat at a public lobby at once, or paste the invitation. <strong>Watch</strong>, in the menu beside any game in Live games, lets you follow a game from any seat's side without seeing anyone's hand or library. <strong>Resume game</strong> returns you to a game you left.</p></div>`},
     {id: "cards", label: "Cards", body: `<div class="cm-help">
@@ -269,6 +269,7 @@
     const away = (t.away || []).find((a) => a.seatId === s.seatId);
     const line = away ? `Dropped · back by ${new Date(away.until).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"})}`
       /* The table sends a card count for your own seat only; nobody sees another seat's cards. */
+      : s.deck && s.kind === "human" && !s.occupied ? `${s.deck.name} is set out for ${s.name} · they can change it here`
       : s.deck ? `${s.deck.name}${s.cards !== undefined ? ` · ${s.cards + (s.deck.commander || []).length} cards` : ""}`
       : open ? (named ? (t.youAreHost ? `Invite ${s.name}, or fill the seat with an AI.` : `The host is inviting ${s.name}.`) : t.youAreHost ? "Open seat. Fill it or leave it empty." : "Open seat. The host fills it.")
       : s.held && !s.occupied ? `${s.name} is invited · takes the seat on arrival`
@@ -300,8 +301,11 @@
       : `${pseudo ? `<p class="cm-seat-name"><span>${e((s.deck.commander || [])[0] || s.deck.name)}</span></p>` : ""}<p class="cm-seat-line"><span>${e(line)}</span></p>${summary}${tags}${controls.length ? `<div class="cm-actions cm-seat-controls">${controls.join("")}</div>` : ""}`;
     const remove = t.youAreHost && editable && s.seatId !== 0 && (s.occupied || s.invited) && !s.you
       ? `<button type="button" class="cm-seat-remove" data-action="table-seat-remove" data-seat="${s.seatId}" data-tour="remove" aria-label="Remove ${e(s.name || `seat ${s.seatId + 1}`)}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8"></path></svg>Remove seat</button>` : "";
-    const inner = `<article class="cm-lobby-seat${ai ? " is-ai" : " is-human"}${s.ready ? " is-ready" : ""}" data-seat="${s.seatId}" data-pos="${POS[s.seatId]}" data-mat="${e(s.mat || "felt")}">
-      <header><h3>${e(title)}${ai ? lg.AI_SUP : ""}</h3>${art.statusPill(state, s.ready)}${remove}</header>
+    /* The marker color chosen for this seat (ROB-769), said by name beside whose seat it is, and drawn around its picture. */
+    const color = lg.MARKERS && lg.MARKERS[s.color] ? s.color : "";
+    const marker = color ? `<span class="cm-marker-tag" role="img" aria-label="Marker color: ${lg.MARKERS[color]}" title="Marker color: ${lg.MARKERS[color]}">${lg.markerDot(color)}</span>` : "";
+    const inner = `<article class="cm-lobby-seat${ai ? " is-ai" : " is-human"}${s.ready ? " is-ready" : ""}" data-seat="${s.seatId}" data-pos="${POS[s.seatId]}" data-mat="${e(s.mat || "felt")}"${color ? ` data-marker="${color}" style="--marker:var(--marker-${color})"` : ""}>
+      <header><h3>${marker}${e(title)}${ai ? lg.AI_SUP : ""}</h3>${art.statusPill(state, s.ready)}${remove}</header>
       ${art.seatFigure(pseudo, `<div class="cm-seat-info">${detail}</div>`, "")}
     </article>`;
     return {state, inner};
@@ -314,7 +318,7 @@
       button = t.youAreHost ? b("Cancel", "table-cancel", {}, false, {cls: "compact"}) : "";
     } else if (t.phase === "selecting") {
       /* "n to Ready Up" (Rob, 2026-10-28; was "Launches when all are ready · n to go"): the count of seats still to go, else the one
-         reason that is not a seat's. The host's Start begins the ten-second countdown; it never launches outright. */
+         reason that is not a seat's. The host's Start begins the five-second countdown; it never launches outright. */
       const why = t.blockers.length ? (waiting ? `${waiting} to Ready Up` : `${t.blockers[0].reason}.`) : t.youAreHost ? "Everyone is ready. Start when you like." : "Everyone is ready. Waiting on the host.";
       launch = `<p class="cm-table-launch${t.launchError ? " is-error" : ""}" data-tour="launch">${e(t.launchError || why)}</p>`;
       button = t.youAreHost ? `<button type="button" class="v-button compact${t.blockers.length ? "" : " primary"}" data-action="table-start" data-tour="start"${t.blockers.length ? ' aria-disabled="true"' : ""}>Start</button>` : "";
@@ -772,10 +776,15 @@
   async function finishTableSetup(table,v){if(settingUp.has(table.tableId))return;settingUp.add(table.tableId);
     try{await api('POST',`${tableUrl(table.tableId)}/rules`,{startingLife:Number(v.startingLife),bracketLimit:v.bracketLimit?Number(v.bracketLimit):null,...(v.houseRules!==undefined?{houseRules:v.houseRules===true}:{}),...(v.privacy?{privacy:v.privacy}:{})});}
     catch(error){C.go('table',{id:table.tableId});C.notice('Your game was created, but its rules were not saved. '+error.message,true,{action:{label:'Retry rules',run:()=>finishTableSetup(table,v)}});settingUp.delete(table.tableId);return;}
-    try{const bring=v.deck?libraryDecks().find(d=>d.id===v.deck):null;
-      if(bring){try{await api('POST',`${tableUrl(table.tableId)}/deck`,{seatId:0,deck:deckForTable(bring)});}catch(error){C.notice(`${bring.name} did not take your seat: ${error.message}`,true);}}
-      const autoFailures=await autoDeckAI(table);C.go('table',{id:table.tableId});
-      if(autoFailures.length)C.notice(autoFailures.join(' '),true,{undo:false});else C.notice('Game setup saved.',false,{undo:false});
+    /* The decks New game chose (ROB-769), each to its seat, yours, an invited person's or an AI's; then a random precon to every AI
+       seat still without one. One that did not go is said, and its seat waits in the lobby as a seat with no deck does. */
+    try{const failures=[],own=v.deck?ownChoice(v.deck):null;let seated=table;
+      for(const x of v.decks||(own?[{...own,seatId:0,yours:true}]:[])){
+        try{seated=(await api('POST',`${tableUrl(table.tableId)}/deck`,{seatId:x.seatId,deck:await deckToSend(x)})).table||seated;}
+        catch(error){failures.push(`${x.name} did not ${x.yours?'take your seat':`go to seat ${x.seatId+1}`}: ${error.message}`);}
+      }
+      failures.push(...await autoDeckAI(seated));C.go('table',{id:table.tableId});
+      if(failures.length)C.notice(failures.join(' '),true,{undo:false});else C.notice('Game setup saved.',false,{undo:false});
     }finally{settingUp.delete(table.tableId);}
   }
 
@@ -1100,6 +1109,48 @@
       el.closest(".cm-table-deck")?.classList.toggle("is-unknown", missing > 0 || all.length !== 100 || !!above);
     }
   }
+  /* THE DECKS NEW GAME OFFERS A SEAT (ROB-769; crankmagic-lounge.js): the lobby's own lists before there is a table -- yours, the
+     ones shared with the game, and every public precon, newest first -- and the lobby's own words for one that cannot be seated.
+     `onChange` is called as the slower lists and the server's word on their cards arrive; your own decks are there at once. */
+  const choiceOf = (key, list, more = {}) => ({key, name: String(list.name || "").trim() || list.commander.join(" + ") || "A deck", commander: list.commander,
+    bracket: Number(list.bracket) || null, list, total: list.commander.length + list.cards.length, missing: null, unchecked: false, ...more});
+  function ownChoice(id) {const d = libraryDecks().find((x) => x.id === id); return d ? choiceOf(`mine:${d.id}`, deckForTable(d), {own: true}) : null;}
+  async function deckChoices(onChange) {
+    const own = libraryDecks(), out = {groups: [{label: "Your decks", decks: own.map((d) => ownChoice(d.id))}], loading: true, error: ""};
+    onChange(out);
+    try {
+      await C.sharingReady;
+      const shared = tableOnlyShared(C.sharingAvailable?.() && C.sharedDecks ? await C.sharedDecks() : [], own);
+      out.groups.push({label: "Shared with the game", decks: shared.map((d) => choiceOf(`shared:${d.id}`, {...seatDeck(d), bracket: d.bracket}))});
+    } catch {/* the lobby can still offer them */}
+    try {out.groups.push({label: "Public precons", decks: (await tablePrecons()).map((d) => choiceOf(`precon:${d.id}`, seatDeck(d)))});}
+    catch (error) {out.error = error.message;}
+    out.loading = false;
+    onChange(out);
+    const all = out.groups.flatMap((g) => g.decks), names = (d) => [...d.list.commander, ...d.list.cards];
+    try {const unknown = new Set(await unknownOf([...new Set(all.flatMap(names))])); for (const d of all) d.missing = names(d).filter((n) => unknown.has(n)).length;}
+    catch {for (const d of all) d.unchecked = !d.own;}
+    onChange(out);
+  }
+  /* Why a deck cannot be seated under this bracket limit, in the lobby's words (`checkSharedDecks`, `knownCounts`), or "". */
+  const deckRefusal = (d, limit) => d.total !== 100 ? `Needs 100 cards · ${d.total} listed`
+    : limit && d.bracket > limit ? `Above this game's bracket limit (${limit})`
+    : d.missing ? (d.own ? `${d.total - d.missing} of ${d.total} known · ${d.missing} to learn` : "Not available on this server yet")
+    : d.unchecked ? "Could not check this deck. Close and reopen to retry." : "";
+  /* What a seat is sent for a choice. Which deck of your library it is goes with your own seat and an AI's, as from the lobby, and
+     never with an invited person's; a shared deck is read again, in case it is no longer shared with you. */
+  async function deckToSend({key, invited}) {
+    const id = key.slice(key.indexOf(":") + 1), kind = key.slice(0, key.indexOf(":"));
+    if (kind === "mine") {
+      const d = libraryDecks().find((x) => x.id === id);
+      if (!d) throw Error("It is no longer in your library. Choose another deck.");
+      const {source, ...list} = deckForTable(d);
+      return invited ? list : {...list, source};
+    }
+    const d = kind === "shared" ? (await C.sharedDecks()).find((x) => x.id === id) : (await tablePrecons()).find((x) => x.id === id);
+    if (!d) throw Error(kind === "shared" ? "This deck is no longer shared with you. Choose another deck." : "That precon is not available. Choose another deck.");
+    return kind === "shared" ? {...seatDeck(d), bracket: d.bracket} : seatDeck(d);
+  }
   actions["table-use-test-deck"] = async (el) => {
     try {
       await api("POST", `${tableUrl(current.tableId)}/deck`, {seatId: Number(el.dataset.seat), deck: {name: TEST_DECK.name, commander: [...TEST_DECK.commander], cards: [...TEST_DECK.cards]}});
@@ -1171,5 +1222,5 @@
     await api("POST", `${tableUrl(current.tableId)}/start`); await refresh(current.tableId);};
   actions["table-cancel"] = async () => {await api("POST", `${tableUrl(current.tableId)}/cancel`); await refresh(current.tableId);};
   /* What the lounge's pieces (crankmagic-lounge.js: the New game pop-up, the lobby's tour) need of this page. */
-  C.tableTools = {MATS, rememberMat: (m) => {try {localStorage.setItem(MAT_KEY, m);} catch {/* this page only */}}, rememberedMat, api, tableUrl, libraryDecks, deckForTable, keepSeat, seatKept, autoDeckAI, finishTableSetup, refresh, readiness, identityOf, rulesOf, current: () => current, cloudPlay};
+  C.tableTools = {MATS, rememberMat: (m) => {try {localStorage.setItem(MAT_KEY, m);} catch {/* this page only */}}, rememberedMat, api, tableUrl, libraryDecks, deckForTable, keepSeat, seatKept, autoDeckAI, finishTableSetup, refresh, readiness, identityOf, rulesOf, deckChoices, ownChoice, deckRefusal, current: () => current, cloudPlay};
 });

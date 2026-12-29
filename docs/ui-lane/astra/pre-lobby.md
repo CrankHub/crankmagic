@@ -11,7 +11,7 @@ Play (`crankmagic-table.js`) opens to the **New table** form: *Your name at the 
 (*A person I will invite* · *An AI · Normal* · *An AI · Easy* · *Nobody*) and a name field; **Create the table**. Under
 it, since pass 1, **Recent games** from the library's filed results. Creating lands in the lobby: four quadrants,
 the center panel with the table's rules (starting life, bracket limit, seats, invitations last a day, a dropped player
-has five minutes), the host's **Edit** while no seat is ready, the host's **Start** that begins the ten-second
+has five minutes), the host's **Edit** while no seat is ready, the host's **Start** that begins the five-second
 countdown, Cancel during it. The client keeps the seat it holds in `localStorage` (`SEAT_KEY`) and reopens the table
 from it. The table's API is `/api/tables/<id>` and its sub-paths (`rules`, invitations, `known`).
 

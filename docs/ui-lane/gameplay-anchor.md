@@ -149,7 +149,7 @@ so a concept mocks this part.
 - **Mats:** each seat plays on a mat it chooses, any time, the game included, and everyone sees it. There are 30 today:
   five drawn by the app and 25 of Rob's own artwork. Every seat starts on felt.
 - **Starting:**
-  - A 10-second countdown runs once there are at least two seats and at least one person, and every seat is
+  - A 5-second countdown runs once there are at least two seats and at least one person, and every seat is
     connected, has a deck and is ready. An invited person who has not joined yet holds it.
   - Pressing start with a person's seat that nobody was invited to is refused, with what to do: invite someone, or
     make the seat an AI.
@@ -181,7 +181,7 @@ Requests row 12, Linear ROB-167.
     never blocks the next start (U-09). Its person is no longer at the table, and their `GET` answers 403. The host may
     invite someone else to the chair.
   - Everyone staying keeps their seat, deck and mat, and is ready: the yes is the Ready. The table's rules stay the same.
-  - The ten-second countdown starts at once (`phase: "countdown"`). The host can cancel it, as any countdown.
+  - The five-second countdown starts at once (`phase: "countdown"`). The host can cancel it, as any countdown.
   - Then the game launches as the table's next match, with a new `matchId`: `<tableId>g2`, then `g3`. A socket still
     open from the last game is sent the new game's views. A new `matchId` is a new game.
 - **No next game:** when the host says no, does not answer, or left the game before it ended, or when fewer than two
@@ -216,7 +216,7 @@ Requests row 12, Linear ROB-167.
   ```
 
   He presses Play again: `POST /api/tables/7f3c…/rematch {"accept": true}` answers `{"table": {"phase": "countdown",
-  "countdownAt": …, "rematch": null, …}}`, every seat `ready: true` with its deck. Ten seconds on, the table reads
+  "countdownAt": …, "rematch": null, …}}`, every seat `ready: true` with its deck. Five seconds on, the table reads
   `"phase": "playing", "matchId": "7f3c…g2"`. Had he pressed Leave (`{"accept": false}`) or waited two minutes, it would
   read `"outcome": "closed"` and `"reason": "The host is not staying for another game, so this table's games are over.
   Start a new table to play again."`

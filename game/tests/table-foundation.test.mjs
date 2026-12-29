@@ -6,7 +6,7 @@ const initial=()=>createTable({tableId:'table-a',seats:[{seatId:0,kind:'human',o
 test('ready countdown is invalidated by edits; one launch; unanimous rematch retains seats and reselects decks',()=>{
   let t=initial();const go=(event,now=0)=>t=transitionTable(t,{...event,revision:t.revision},{now,launchId:'launch-1'});
   go({type:'join',seatId:1});for(let seatId=0;seatId<3;seatId++){go({type:'deck',seatId,deckVersion:'deck-'+seatId});go({type:'ready',seatId,ready:true});}
-  go({type:'countdown'});assert.equal(t.countdownAt,10000);assert.throws(()=>go({type:'tick'},9999));
+  go({type:'countdown'});assert.equal(t.countdownAt,5000);assert.throws(()=>go({type:'tick'},4999));
   go({type:'deck',seatId:1,deckVersion:'new-deck'});assert.equal(t.phase,'selecting');assert.throws(()=>go({type:'countdown'}));
   go({type:'ready',seatId:1,ready:true});go({type:'countdown'});go({type:'tick'},10000);assert.throws(()=>go({type:'tick'},10001));
   assert.throws(()=>go({type:'engine-started',launchId:'other',matchId:'match'}));go({type:'engine-started',launchId:'launch-1',matchId:'match'});

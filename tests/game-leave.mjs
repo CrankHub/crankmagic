@@ -256,7 +256,7 @@ async function playingTable(storage = memoryStorage()) {
   await call("/table/deck", ROB, {seatId: 0, deck: deck("oa")}); await call("/table/deck", MAYA, {seatId: 1, deck: deck("ob")});
   await call("/table/ready", ROB, {ready: true}); await call("/table/ready", MAYA, {ready: true});
   await call("/table/start", ROB, {});
-  eq(alarmsSet.at(-1), clock + 10000, "the alarm is set for the countdown");
+  eq(alarmsSet.at(-1), clock + 5000, "the alarm is set for the countdown");
   clock += 10000; await object.alarm();
   eq(alarmsSet.at(-1), null, "the game started, and with no clock running the alarm is cleared");
   const sock = () => ({tags: null, frames: [], closed: false, send(f) {this.frames.push(JSON.parse(f));}, close() {this.closed = true;}});
