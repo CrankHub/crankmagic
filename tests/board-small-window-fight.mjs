@@ -12,7 +12,7 @@
      3. The opponents' boards, the stream and your board do not run into each other, and the stream is still there.
      4. Out of the fight the opponents are as large as was chosen again: the fight takes nothing from the setting.
      5. The same at a Playable area of 200%.
-     6. Where the window has the room (1440x900), a fight leaves the stream as wide as it is at rest.
+     6. The stream has its whole width out of a fight, and in one where the window has the room (1440x900).
 
    GEOMETRY_REQUIRED=1 refuses a missing browser.
      node tests/board-small-window-fight.mjs
@@ -118,10 +118,13 @@ const plan = (page) => page.evaluate(() => {
   return {others: Math.round(g.others.height), card: Math.round(g.others.card * 10) / 10, bank: g.front.y - rear, water: g.land.streamWidth, streamY: g.land.streamY, rear, front: g.front.y,
     over: Math.round(Math.max(...[...front.querySelectorAll(".cm-board-pile, .cm-board-cards")].map((el) => el.getBoundingClientRect().bottom)) - foot)};
 });
+/* The room between their boards and yours, and the water in it, where nothing asks for that room (plane pixels). */
+const WIDE = [86, 54];
 async function fights(name, keep, {width = 1366, height = 640} = {}) {
   const b = await board({width, height, keep}), rest = await b.side(), was = await plan(b.page);
   ok(rest.n.piles === 4 && rest.n.cards >= 8 && rest.zones.includes("library") && rest.zones.includes("graveyard"), `${name}: your side has its four piles and its cards to look at (${JSON.stringify(rest.n)})`);
   eq(rest.off, [], `${name}: out of the fight your whole side is inside the window`);
+  if (!keep["cm-board-area-v1"]) eq([Math.round(was.bank), Math.round(was.water)], WIDE, `${name}: out of the fight the stream has its whole width`);
   for (const [who, phase, attacks] of [["their attack", "COMBAT_DECLARE_BLOCKERS", ATTACKS], ["your attack", "COMBAT_DECLARE_ATTACKERS", MINE]]) {
     const at = `${name}, ${who}`, seen = await b.fight(phase, attacks), now = await b.side(), p = await plan(b.page);
     ok(now.strip && now.top > rest.top + 100 && now.zones.includes("library") && now.zones.includes("graveyard"), `${at}: the strip is up and the stage begins lower (${rest.top} to ${now.top})`);
@@ -141,6 +144,7 @@ async function fights(name, keep, {width = 1366, height = 640} = {}) {
 }
 async function roomy() {
   const b = await board({width: 1440, height: 900}), was = await plan(b.page);
+  eq([Math.round(was.bank), Math.round(was.water)], WIDE, "1440x900: at rest the stream has its whole width");
   await b.fight("COMBAT_DECLARE_BLOCKERS", ATTACKS);
   const now = await plan(b.page);
   ok(Math.abs(now.bank - was.bank) < .5 && Math.abs(now.water - was.water) < .5, `1440x900: a fight leaves the stream as it is at rest (${was.bank.toFixed(0)} to ${now.bank.toFixed(0)}px between, ${was.water.toFixed(0)} to ${now.water.toFixed(0)}px of water)`);
