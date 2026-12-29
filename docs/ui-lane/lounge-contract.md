@@ -57,6 +57,13 @@ Needs a D1 table (`migrations/`, the next free number; Rob applies migrations): 
            {"kind": "ai", "level": "easy|normal|hard|llm", "name": "Sable", "persona": "sable"}]}
 ```
 
+* `hostColor` and a human seat's `color` (both optional; ROB-769): a marker color's id, one of `blue yellow red white green purple orange pink`
+  (`game/room/markers.mjs`). An unknown id is refused (400) and so are two seats with one color (409). Where anyone chose, every seat
+  position gets its own when the table is made, the AI seats too, and `seats[].color` carries it to everyone. Where nobody chose, no
+  seat has a `color` and the board draws the look it always had. The table record keeps them as `colors`, an optional field.
+* `POST /api/tables/:id/deck` also takes the **organizer's** choice for a human seat that is invited and empty (ROB-769): the deck waits
+  there, not ready, its `source` never kept. Once the person sits, the seat's deck is theirs alone to change; a withdrawn or removed
+  guest's deck goes with them; a seat nobody is invited to answers 409.
 * `privacy` defaults to `"private"`. A public table is listed in `live` to everyone.
 * `observe: true` is the admin's **Observe AI game**: only the admin may ask (403 otherwise); there is no human player
   at seat 1 (the admin watches, as a spectator, from the start); at least two AI seats. The room runs with AI seats only.
