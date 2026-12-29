@@ -166,8 +166,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 860,
-      "sha": "3cb746dfa440beca"
+      "version": 861,
+      "sha": "d7f1952dddc2783c"
     },
     "crankmagic-assets.js": {
       "version": 50,
@@ -398,16 +398,16 @@
       "sha": "4dc3338ef99f1a59"
     },
     "crankmagic-stage.js": {
-      "version": 69,
-      "sha": "3e3a88f3000c0157"
+      "version": 70,
+      "sha": "340edff465fa971b"
     },
     "crankmagic-strategies.js": {
       "version": 4,
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 844,
-      "sha": "f63ee1951bc46772"
+      "version": 845,
+      "sha": "91564fc604b96ae9"
     },
     "crankmagic-table.js": {
       "version": 68,
