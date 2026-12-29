@@ -11,6 +11,7 @@
      4. The colors: eight named dots; one another seat holds cannot be picked.
      5. What was chosen reaches the lobby: your deck, an AI's, an invited person's, who sees it, can change it, and is told nothing of
         whose library it came from; and in the game each person's picture, and their board as others see it, wear their color.
+     6. Observe an AI game: the owner, at no seat, is taken from the lobby to the board and watches it, and still does after a reload.
 
    Visual: `UAT_SHOTS=<dir> node tests/new-game-pickers.mjs` writes the screens it checks. */
 import assert from "node:assert/strict";
@@ -43,7 +44,7 @@ function server() {
       const ctx = {storage: {get: async (k) => map.get(k), put: async (k, v) => {map.set(k, v);}, delete: async (k) => map.delete(k),
         list: async ({prefix}) => new Map([...map].filter(([k]) => k.startsWith(prefix)).sort()), setAlarm: async () => {}, deleteAlarm: async () => {}},
       acceptWebSocket: (s, tags) => {s.tags = tags; open.push(s);}, getWebSockets: () => open.filter((s) => !s.closed), getTags: (s) => s.tags};
-      tables.set(id, new GameTable(ctx, {}, {cards, now: () => w.clock}));
+      tables.set(id, new GameTable(ctx, {OWNER_EMAIL: ROB}, {cards, now: () => w.clock}));
     }
     return tables.get(id);
   };
@@ -65,7 +66,7 @@ function server() {
     const line = {tags: null, closed: false, send(f) {if (!this.closed) ws.send(f);}, close() {this.closed = true;}};
     serial(async () => {
       const o = object(id); o.socketPair = () => [{}, line]; o.upgraded = () => ({status: 101});
-      const r = await o.fetch(new Request("https://table.internal/connect", {headers: {upgrade: "websocket", "x-crankmagic-email": email}}));
+      const r = await o.fetch(new Request(`https://table.internal/connect${new URL(ws.url()).search}`, {headers: {upgrade: "websocket", "x-crankmagic-email": email}}));
       if (r.status !== 101) {line.closed = true; ws.close({code: 1008, reason: "refused"});} else w.sockets += 1;
     });
     ws.onMessage((m) => serial(() => object(id).webSocketMessage(line, m)));
@@ -314,6 +315,29 @@ w.unknown.clear();
   }));
 }
 
+/* 6. OBSERVE AN AI GAME (ROB-338): its host holds no seat, so the page must connect as a spectator. It asked for a seat, was refused, and stayed on
+   "Reconnecting to the game". The page is opened as New game leaves it, `#table?id=` with no `watch`, and the lobby's own Start is pressed. */
+{
+  const w = server(), id = "observed1", {page, errors, context} = await person(w, ROB, {library: false});
+  const made = await w.call(id, "/table/create", ROB, {tableId: id, hostName: "Rob", observe: true, seats: [{kind: "ai", name: "Sable"}, {kind: "ai", name: "Birch"}]});
+  eq([made.table?.observe, made.table?.yourSeat], [true, null], "an AI-only game, its owner at no seat");
+  for (const seatId of [0, 1]) await w.call(id, "/table/deck", ROB, {seatId, deck: {name: `Deck ${seatId}`, commander: [`General ${seatId}`], cards: Array(40).fill("Forest")}});
+  await page.goto(`${base}/index.html#table?id=${id}`);
+  await page.locator(".cm-lb-sub").waitFor();
+  ok(/^Your game\./.test(await page.locator(".cm-lb-sub").innerText()), "in the lobby it is still the owner's own game to start");
+  await page.locator("[data-action=table-start]").click();
+  await page.locator("#cm-table-seconds").waitFor();
+  w.clock += 11000; await w.alarm(id);
+  for (const when of ["when it starts", "after a reload"]) {
+    if (when === "after a reload") await page.reload();
+    await page.locator(".cm-stage-watching").waitFor({timeout: 30000}).catch(() => {});
+    eq([await page.locator(".cm-stage-watching").count(), await page.locator(".cm-board-conn").count(), await page.locator(".cm-stage-actions button").count()], [1, 0, 0], `${when} the owner is on the board, connected and watching, with nothing to answer`);
+  }
+  await shot(page, "observe");
+  eq(errors, [], "no page errors");
+  await context.close();
+}
+
 /* NOBODY CHOSE A COLOR: the lobby and the board are as they were. */
 {
   const made = await w.call("plain01", "/table/create", ROB, {tableId: "plaintable1", hostName: "Rob", seats: [{kind: "ai", name: "Sable"}]});
@@ -327,4 +351,4 @@ w.unknown.clear();
 }
 
 await close();
-console.log(`new-game-pickers: ${checks} checks passed — a deck for every seat and a marker color for every person in New game's own width, the commander beside the list by pointer, key and finger, and both carried to the lobby and the board`);
+console.log(`new-game-pickers: ${checks} checks passed — a deck for every seat and a marker color for every person in New game's own width, the commander beside the list by pointer, key and finger, both carried to the lobby and the board, and the owner watching an AI-only game`);
