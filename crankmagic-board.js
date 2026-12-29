@@ -2531,7 +2531,8 @@ globalThis.CrankBoard = Object.seal({
       opts.capB = caption ? Math.ceil(caption.getBoundingClientRect().bottom - at.top + 6) : 0;
     }
     host.toggleAttribute("data-max", matMax);
-    if (!flat) {fitFight(region.getBoundingClientRect(), opts); Object.assign(opts, fightOpts(opts));}   /* the camera into the fight (ROB-369) */
+    if (!flat) fitFight(region.getBoundingClientRect(), opts);
+    if (!flat) Object.assign(opts, fightOpts(opts));   /* the camera into the fight (ROB-369) */
     CrankStage.mount(region, opts);
     /* On a landscape the other players' cards are sized to stand over their name plate (ROB-700; REAR_ROWS, crankmagic-stage.js): what the plate and the gap over it take. */
     const onLand = !flat && region.hasAttribute("data-land");
