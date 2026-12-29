@@ -3,6 +3,9 @@
 B, S, C, P = "crankmagic-board.js", "crankmagic-stage.js", "crankmagic-stage.css", "crankmagic-settings-play.js"
 SUITES = ["tests/board-opponent-sizes.mjs"]
 BREAKS = [
+    ("the piles' counts run over a seat's outline", S,
+     'per:REAR_ROWS[1]+LARGER_PER,wide',
+     'per:REAR_ROWS[1],wide'),
     ('the boards slider moves nothing', S,
      'Math.max(rest*percent(boards),need)',
      'Math.max(rest,need)'),

@@ -94,6 +94,9 @@
   const OTHERS=Object.freeze({least:100,most:500,keep:.7,across:4});
   /* A Focus thumbnail reads its land stack's count aloud and does not show it; a card made at least this wide (px, times the text size chosen) has the room, and does. */
   const COUNT_CARD=40;
+  /* REAR_ROWS was measured on cards of 27 to 44 px. At 60 its rows stood 2 px past the board's foot, where a seat's marker outline is (3 px, inside the board):
+     a larger card has this many card widths more, and the piles' counts stand clear of the line. */
+  const LARGER_PER=.17;
   const larger=o=>o.height>o.rest||o.card>o.cardRest;
   const percent=v=>clamp(Number(v)||OTHERS.least,OTHERS.least,OTHERS.most)/100;
   /* From the height at 100, the most, and the rows' two numbers (`pad` px and `per` card widths high): the boards' height and the cards' width, and their mosts. */
@@ -216,7 +219,7 @@
     const frontRest=planeHeight-(rearY+rearRest+22+stream)-18,rearMost=rearRest+Math.max(0,frontRest*(1-OTHERS.keep)),plate=Number(rearLabel)||0,restH=rearRest/drawn;
     const widest=(boardW(rowEnds(rearMost))/drawn-64)/(OTHERS.across+1.56);
     const others=othersAt({rest:restH,most:rearMost/drawn,card:Math.max(18,Number(rearCard)||0,Math.min((restH-28)/4.8,plate?(restH-plate-REAR_ROWS[0])/REAR_ROWS[1]:Infinity)),
-      pad:plate+REAR_ROWS[0],per:REAR_ROWS[1],wide:widest,boards,foes});
+      pad:plate+REAR_ROWS[0],per:REAR_ROWS[1]+LARGER_PER,wide:widest,boards,foes});
     const rearH=others.height>restH?others.height*drawn:rearRest,[rearX,rearEnd]=rowEnds(rearH),rearW=boardW([rearX,rearEnd]);
     const rear=Array.from({length:seats},(_,i)=>shrunk(surface({x:rearX+i*(rearW+gap),y:rearY,width:rearW,height:rearH}),drawn));
     const frontY=rearY+rearH+22+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});

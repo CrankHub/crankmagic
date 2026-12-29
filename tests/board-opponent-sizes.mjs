@@ -87,7 +87,7 @@ async function board({view = "full", width = 1440, height = 900, n = 3, keep = {
     const foot = (c) => {const b = c.getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight; return c.classList.contains("is-tapped") ? (b.top + b.bottom) / 2 + b.height / 2 * h / (w * .5 + h * .866) : b.bottom;};
     return {
       rears: all(".cm-stage-rear").map((el) => ({beside: beside(el), seat: el.dataset.seat, box: box(el), name: box($(".cm-stage-seat-label, .cm-stage-boardname", el)), card: $(".cm-board-cards .cm-bcard[data-card]", el).offsetWidth, tall: el.offsetHeight,
-        firsts: all(".cm-board-cards", el).map((row) => box($(".cm-bcard[data-card]", row))).filter(Boolean), piles: all(".cm-board-pile", el).map(box), lands: box($(".cm-land-count", el)),
+        firsts: all(".cm-board-cards", el).map((row) => box($(".cm-bcard[data-card]", row))).filter(Boolean), piles: all(".cm-board-pile", el).map(box), mat: box($(".cm-mat", el)), lands: box($(".cm-land-count", el)),
         cut: [".cm-board-field", ".cm-board-lands"].map((z) => {const zone = $(z, el), c = $(".cm-bcard[data-card]", zone); return c ? {by: Math.round(foot(c) - zone.getBoundingClientRect().bottom), cue: zone.scrollHeight > zone.clientHeight + 1 ? 10 : 1} : {by: 0, cue: 1};})})),
       mine: box(mine), mineName: box($(".cm-stage-slot .cm-stage-boardname")), minePiles: all(".cm-board-pile", mine).map((el) => [el.dataset.zone, box(el)]), mineCard: $(".cm-bcard[data-card]", mine).offsetWidth,
       action: box($(".cm-stage-actions")), caption: box($(".cm-stage-caption")), window: [innerWidth, innerHeight], hand: $(".cm-stage-hand").getBoundingClientRect().top, top: at.top};
@@ -129,6 +129,7 @@ async function largest(view, width, height, n, area) {
   const most = await b.read();
   ok(at100.boards.max >= 130 && at100.foes.max >= 140, `${name}: there is room to grow (${at100.boards.max}% and ${at100.foes.max}%)`);
   whole(most, n, name);
+  ok(most.rears.every((o) => o.piles.every((p) => o.mat[3] - p[3] >= 3)), `${name}: every pile and its count stand inside the outline a seat's marker color draws (${most.rears.map((o) => (o.mat[3] - Math.max(...o.piles.map((p) => p[3]))).toFixed(1))}px over the foot)`);
   ok(most.rears.every((o, i) => o.tall > rest.rears[i].tall * 1.25 && o.card > rest.rears[i].card * 1.35), `${name}: and both are larger (${rest.rears[0].tall} to ${most.rears[0].tall}px, cards ${rest.rears[0].card} to ${most.rears[0].card}px)`);
   eq(b.errors, [], `${name}: no page errors`);
   if (process.env.SIZES_SAY) console.log(`${name}: boards to ${at100.boards.max}%, cards to ${at100.foes.max}%`);
@@ -277,7 +278,7 @@ async function phone() {
 try {
   const jobs = [() => sliders("full"), () => sliders("focus"), ownMat, () => targets("full"), () => targets("focus"), () => drawers("full"), () => drawers("focus"), combat, phone,
     ...[[1440, 900], [1366, 640], [1280, 720]].flatMap(([w, h]) => [1, 2, 3].flatMap((n) => [() => largest("full", w, h, n, 100), () => largest("full", w, h, n, 200), () => largest("focus", w, h, n, 100)]))], failed = [];
-  await Promise.all([0, 1, 2].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* three boards at a time; every one reports */
+  await Promise.all([0, 1].map(async () => {while (jobs.length) await jobs.shift()().catch((e) => failed.push(e));}));   /* two boards at a time; every one reports */
   for (const e of failed) console.error(e.message.split("\n").slice(0, 6).join("\n"));
   if (failed.length) process.exitCode = 1;
 } finally {await close();}
