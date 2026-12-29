@@ -232,12 +232,21 @@ w.unknown.clear();
   w.known = null; await context.close();
 }
 
-/* A FINGER: the first tap shows the card, Use this deck chooses. */
+/* A FINGER: the first tap shows the card, Use this deck chooses. The browser goes on reporting a mouse at its last spot, here another
+   deck, after the tap, after the list is redrawn and after it is scrolled: the tapped deck's card stays through all three. */
 {
+  let answer; w.known = new Promise((go) => {answer = go;});
   const {page, errors, context} = await person(w, ROB, {width: 390, height: 844, touch: true});
   await openNewGame(page);
   await pick.openDecks(page, "host");
-  const d = option(page, "D2 Chulane"); await d.tap();
+  const other = await option(page, "D1").boundingBox(); await page.mouse.move(other.x + 30, other.y + 12);
+  const d = option(page, "D2 Chulane"), shown = () => page.evaluate(() => {const c = document.querySelector(".cm-ng-card"); return c && [c.dataset.peekOf, Boolean(c.querySelector("[data-use]"))];}), D2 = ["mine:deck:live:D2", true];
+  await d.tap(); await page.waitForTimeout(300);
+  eq(await shown(), D2, "a mouse left on another deck does not take the tapped deck's card");
+  const told = page.waitForResponse((r) => r.url().includes("/api/tables/known")); answer(); await told; await page.waitForTimeout(400);
+  eq(await shown(), D2, "nor does the list redrawn");
+  for (const by of [60, -60]) {await page.locator(".cm-ng-pop.is-deck .cm-ng-poplist").evaluate((x, n) => {x.scrollTop += n;}, by); await page.waitForTimeout(300); eq(await shown(), D2, "nor the list scrolled under it");}
+  w.known = null;
   ok(await page.locator(".cm-ng-card").waitFor({timeout: 5000}).then(() => true, () => false), "the first tap shows the commander, and it stays");
   const [list, card] = [await box(page, ".cm-ng-pop.is-deck"), await box(page, ".cm-ng-card")];
   ok(apart(list, card) && card.l >= 0 && card.r <= 390 && card.b <= 844, `the first tap shows the commander, clear of the list (${JSON.stringify({list, card})})`);

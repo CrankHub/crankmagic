@@ -88,17 +88,17 @@
           const kept = tools().seatKept();
           if (kept) tools().api("GET", `/api/tables/${encodeURIComponent(kept)}`).then(({table}) => {
             const mine = table.seats.find((x) => x && x.you);
-            if (mine && ["selecting", "countdown"].includes(table.phase)) {st.bringThere = {tableId: table.tableId, seatId: mine.seatId, host: table.youAreHost ? "your" : `${(table.seats[0] || {}).name || "the host"}'s`}; if (layer) render();}
+            if (mine && ["selecting", "countdown"].includes(table.phase)) {st.bringThere = {tableId: table.tableId, seatId: mine.seatId, host: table.youAreHost ? "your" : `${(table.seats[0] || {}).name || "the host"}'s`}; redraw();}
           }).catch(() => {});
         }
-        if (layer) render();
+        redraw();
       }).catch(() => {});
     }
     /* Who may seat a Veteran, and which levels this server plays, are asked once (GET /api/ai-seat). */
     tools().api("GET", "/api/ai-seat").then((answer) => {
       st.canVeteran = answer?.open === true;
       if (Array.isArray(answer?.levels)) st.levels = answer.levels;
-      if (layer) render();
+      redraw();
     }).catch(() => {});
 
     let layer = null, searchTimer = null;
@@ -129,9 +129,14 @@
     const loadDecks = () => {if (!st.decks) {st.decks = {groups: [], loading: true, error: ""}; tools().deckChoices((d) => {st.decks = d; if (press.down) press.owed = true; else decksIn();});}};
     /* More decks, or the server's word on their cards, can arrive while a finger or the mouse is down on one: redrawn then, the list would
        swap the button from under the press and lose it. The redraw waits until the press is over. */
-    const press = {down: false, owed: false};
+    const press = {down: false, owed: false, touch: false};
+    /* After a tap, and whenever the list moves, the browser still reports a mouse over whatever is at the pointer's last spot. While a
+       finger is what is used, those reports, and the focus a tap gives, say nothing about which commander to show. */
+    const realPointer = (event) => {if (event.pointerType !== "touch") press.touch = false;};
+    const realKey = () => {press.touch = false;};
     const decksIn = () => {if (!layer) return; if (st.menu?.kind === "deck") render(); else refreshFooter();};
-    const pressOver = () => {press.down = false; if (press.owed) {press.owed = false; decksIn();}};
+    const redraw = () => {if (press.down) press.owed = true; else if (layer) render();};
+    const pressOver = () => {press.down = false; if (press.owed) {press.owed = false; redraw();}};
     const lift = () => setTimeout(pressOver, 50);   /* the click comes after the finger lifts */
     const deckDrop = (who, seat) => {
       const r = seatOf(who), on = isMenu("deck", who), now = deckBy(r.deck), label = now ? now.name : noDeck(who);
@@ -405,10 +410,10 @@
       const i = Number(el.dataset.row), r = st.hRows[i]; if (!r.open) {st.menu = null; st.peek = null; r.open = true; if (!r.results.length) search(i); render();}
     };
     const onOver = (event) => {
-      if (st.menu?.kind === "deck") {
+      if (st.menu?.kind === "deck" && !press.touch) {
         const row = event.target.closest("[data-peek]");
         if (row) {if (st.peek !== row.dataset.peek) {st.tapped = null; showCard(row.dataset.peek);}}
-        else if (st.peek && !st.tapped) dropCard();   /* a tap is followed by a mouseover of its own, which must not take its card away */
+        else if (st.peek) dropCard();
       }
       const el = event.target.closest("[data-hover]"); if (!el) return;
       const i = Number(el.dataset.row), r = st.aRows[i];
@@ -459,7 +464,8 @@
     /* The pop-up lives in its own layer over the page, so a redraw of the page never touches what is typed in it. */
     layer = document.createElement("div");
     layer.className = "cm-pl cm-pl-scrim cm-ng-scrim";
-    layer.addEventListener("pointerdown", () => {press.down = true;});
+    layer.addEventListener("pointerdown", (event) => {press.down = true; press.touch = event.pointerType === "touch";}, true);
+    layer.addEventListener("pointermove", realPointer); layer.addEventListener("keydown", realKey, true);
     window.addEventListener("pointerup", lift); window.addEventListener("pointercancel", lift);
     layer.addEventListener("click", onClick);
     layer.addEventListener("input", onInput);
@@ -467,8 +473,8 @@
     layer.addEventListener("focusin", onFocusIn);
     layer.addEventListener("mouseover", onOver);
     layer.addEventListener("focusin", (event) => {const el = event.target.closest("[data-hover]"); if (el) onOver(event);});
-    layer.addEventListener("focusin", (event) => {const el = event.target.closest("[data-peek]"); if (el) {if (st.peek !== el.dataset.peek) {st.tapped = null; showCard(el.dataset.peek);}} else if (st.peek && !st.tapped && !event.target.closest(".cm-ng-card")) dropCard();});
-    layer.addEventListener("mouseleave", () => {if (st.peek && !st.tapped) dropCard();});
+    layer.addEventListener("focusin", (event) => {if (press.touch) return; const el = event.target.closest("[data-peek]"); if (el) {if (st.peek !== el.dataset.peek) {st.tapped = null; showCard(el.dataset.peek);}} else if (st.peek && !st.tapped && !event.target.closest(".cm-ng-card")) dropCard();});
+    layer.addEventListener("mouseleave", () => {if (st.peek && !press.touch) dropCard();});
     layer.addEventListener("scroll", placeCard, true);
     window.addEventListener("resize", placeCard);
     document.getElementById("matrix-v2").append(layer);
