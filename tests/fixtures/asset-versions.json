@@ -166,8 +166,8 @@
       "sha": "5dd742bd996b24a6"
     },
     "crankmagic-app.js": {
-      "version": 868,
-      "sha": "b70cf883488d9f2e"
+      "version": 869,
+      "sha": "1ff4b074cb3aa2c2"
     },
     "crankmagic-assets.js": {
       "version": 50,
@@ -178,8 +178,8 @@
       "sha": "ba2ca59f6500af95"
     },
     "crankmagic-board.js": {
-      "version": 244,
-      "sha": "725af6b5d6bb193c"
+      "version": 245,
+      "sha": "f167ce814d16bd01"
     },
     "crankmagic-brand.js": {
       "version": 6,
@@ -406,8 +406,8 @@
       "sha": "07440b83396bb9e2"
     },
     "crankmagic-sw.js": {
-      "version": 852,
-      "sha": "0c6d0167398503e6"
+      "version": 853,
+      "sha": "ffc175330d30f69d"
     },
     "crankmagic-table.js": {
       "version": 70,

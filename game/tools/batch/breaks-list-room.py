@@ -12,7 +12,7 @@ BREAKS = [
     ('the question left aside when the list closes', BOARD, 'document.getElementById("cm-pile-list")?.remove(); freeQuestion();', 'document.getElementById("cm-pile-list")?.remove();'),
     ('the card pointed at over the list button', STAGE, '.cm-board-pile:has(>.cm-card-slot:is(:hover,:focus-within))>.cm-pile-open{z-index:12}', '.cm-board-pile:has(>.cm-card-slot:is(:hover,:focus-within))>.cm-pile-open{}'),
     ('the card pointed at over the count', STAGE, ':has(>.cm-card-slot:is(:hover,:focus-within))>figcaption{z-index:11}', ':has(>.cm-card-slot:is(:hover,:focus-within))>figcaption{}'),
-    ('a double click under a question that shows the card alone', BOARD, 'd.close(); openPileList(from.seat);', 'd.close();'),
+    ('a double click under a question that shows the card alone', BOARD, 'd.close(); openPileList(from.seat, from.zone);', 'd.close();'),
     ('a click long after taken for the second of two', BOARD, '!(event.timeStamp - from.at < 500)', '!(event.timeStamp - from.at < 50000)'),
     ('the bar measured as it drops in', BOARD, 'moving.forEach((a) => {a.currentTime = a.effect.getComputedTiming().endTime;});', ''),
 ]
