@@ -715,7 +715,7 @@ globalThis.CrankBoard = Object.seal({
      answers in a sentence or three. `shown` is the cards an answer's Show me lights on the board for a few seconds. */
   let coachShown = new Set(), coachShownTimer = null;
 
-  let spectating = false, chatLog = [], chatDraft = "", chatSending = false, chatUnread = 0, chatStick = true;
+  let spectating = false, chatOpen = false, chatUnread = 0, chatStick = true;
   let tableId = null, table = null, view = null, socket = null, status = "idle", retry = 0, retryTimer = null;
   let focus = null, picked = [], amounts = [], sending = false, confirmEnd = false, closedByUs = false;
   const away = new Map();   /* seat number -> until, from the table and from the room's "away" frames */
@@ -976,7 +976,7 @@ globalThis.CrankBoard = Object.seal({
   const hud = () => !phone();
   const stageEnabled = () => mode === "full" && !phone();
   const moduleSide = id => !phone() ? ["left","right"].find(side => paneModules(side).includes(id)) : undefined;
-  const openModuleDrawer = id => {const side=moduleSide(id); if(side === "left") stageRail=true; if(side === "right") stageSide=true;};
+  const openModuleDrawer = id => {const side=moduleSide(id); if(side === "left") stageRail=true; if(side === "right") {stageSide=true;chatOpen=false;}};
   const handStarts = new Map();
   /* How many hand cards the fan shows before it pages (fitFan measures it; 7 at the least, as it always was). */
   let handFit = 7;
@@ -1082,7 +1082,7 @@ globalThis.CrankBoard = Object.seal({
     let frame;
     try {frame = JSON.parse(data);} catch {return;}
     if (frame.type === "view") adopt(frame.view);
-    else if (frame.type === "chat") heardChat(frame.message);
+    else if (frame.type === "chat" || frame.type === "typing") chatHeard(frame);
     else if (frame.type === "history") heardHistory(frame);
     else if (frame.type === "quit") {C.notice(frame.by ? `${frame.by} ended the game.` : "The game was ended.", false);}
     else if (frame.type === "checked" || (frame.type === "refused" && frame.of === "check")) checkedBlocks(frame);
@@ -1682,7 +1682,7 @@ globalThis.CrankBoard = Object.seal({
     /* NO NATIVE `title` ON A CARD (ROB-202, Luke's playtest): the browser draws it at the pointer, over the card's type line and
        rules text, and the page cannot move it. What it said is kept: "targeted by" is in the label above, and how to reorder is
        the card's aria-description. The hover pops the card up large, away from the pointer. */
-    const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; Shift + Alt + arrow keys work with a keyboard"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
+    const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; with a keyboard, M picks it up to move, and Shift + Alt + arrow keys reorder it"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
       ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}${c.assigns === undefined ? "" : ` <i class="cm-assigns" aria-hidden="true">⚔${c.assigns}</i>`}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
       ${c.name ? `<img src="${e(pictureOf(c.name, c))}"${c.appearance ? ` data-look-fallback="${e(pictureOf(c.name))}"` : ""} alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">` : ""}${controlled ? `<span class="cm-control-label">Owner: ${e(nameOf(c.owner))}</span>` : ""}${marks ? `<span class="cm-bcard-marks">${marks}</span>` : ""}</button>`;
     return cardUndo(c,html,where);
@@ -1983,11 +1983,12 @@ globalThis.CrankBoard = Object.seal({
      battlefield stays there: [id, x, y], the card's middle as a share of the battlefield, so it holds at every card size and in
      every view. Kept for this game on this device, as the rows are; the last one moved lies on top. A phone's battlefield is a
      scrolling column with no room to place cards in, so it draws them in their rows. */
+  let carry=null;   /* the placed card the keyboard is moving */
   const cardSpots=new Map(), spotKey=()=>rowKey().replace('cm-card-rows','cm-card-spots'), canPlace=()=>!phone();
   function spots() {
     const key=spotKey();let list=cardSpots.get(key);
     if(!list){
-      try{const parsed=JSON.parse(stored(key) || '[]');list=Array.isArray(parsed)?parsed.filter(p=>Array.isArray(p) && p.length===3 && Number.isFinite(p[1]) && Number.isFinite(p[2])).map(([id,x,y])=>[String(id),x,y]):[];}catch{list=[];}
+      try{const parsed=JSON.parse(stored(key) || '[]');list=Array.isArray(parsed)?parsed.filter(p=>Array.isArray(p) && (p.length===3 || p.length===4) && Number.isFinite(p[1]) && Number.isFinite(p[2])).map(([id,x,y,snap])=>[String(id),x,y,...(snap?[1]:[])]):[];}catch{list=[];}
       cardSpots.set(key,list);
     }
     return list;
@@ -1997,28 +1998,90 @@ globalThis.CrankBoard = Object.seal({
     cardSpots.set(spotKey(),kept);keep(spotKey(),JSON.stringify(kept));
   }
   const share=n=>Math.round(Math.max(0,Math.min(1,n))*1e4)/1e4;
-  function placeCard(id,x,y) {saveSpots([...spots().filter(p=>p[0]!==String(id)),[String(id),share(x),share(y)]]);draw();}
-  function unplace(id) {if(spots().some(p=>p[0]===String(id)))saveSpots(spots().filter(p=>p[0]!==String(id)));}
-  /* The placed cards, over the battlefield's own cell and never scrolled with its rows, and the one control that puts them all back. */
-  function placedLayer(cards,seat) {
-    const at=new Map(spots().map(p=>[p[0],p])),list=cards.filter(c=>at.has(String(c.cardId))).sort((a,b)=>spots().indexOf(at.get(String(a.cardId)))-spots().indexOf(at.get(String(b.cardId))));
-    if(!list.length)return '';
-    return `<div class="cm-board-placed" data-card-section="${seat}:placed" role="group" aria-label="Cards you placed, ${list.length}">${list.map(c=>{const [,x,y]=at.get(String(c.cardId));return `<span class="cm-placed" style="--fx:${x};--fy:${y}">${withRiders(c,card(c,{arrange:true}))}</span>`;}).join('')}<button type="button" class="cm-placed-reset" data-action="board-line-up" aria-label="Line up: put the cards you placed back in rows" title="Line up">⟲</button></div>`;
+  /* SNAP TO GRID (ROB-770; Rob, 2026-12-28: "I'd like to have the option in Camera to Snap to Grid On/Off, to enable free form placement and movement or a
+     controlled placement"). On: a card let go settles in the nearest free cell of a grid laid as the rows are, and keeps to a cell at every size ([id, x, y, 1]).
+     Off: it stays exactly where it is let go, over another card too. The switch rules the next card moved; it moves none itself. */
+  const SNAP_KEY="cm-board-snap-v1", snapping=()=>stored(SNAP_KEY)!=="off";
+  const cardIs=(id,type)=>!!battlefieldCards().find(c=>String(c.cardId)===String(id))?.types.includes(type);
+  /* `ids`: one card, or every land of a stack, which stands as one. A land that left the stack since it was placed still has the stack's place: it is let go. */
+  function placeCards(ids,x,y,snap=false) {
+    const moved=new Set(ids.map(String)),was=new Set(spots().filter(p=>moved.has(p[0])).map(p=>`${p[1]}:${p[2]}`)),land=cardIs(ids[0],"Land");
+    saveSpots([...spots().filter(p=>!moved.has(p[0]) && !(land && was.has(`${p[1]}:${p[2]}`) && cardIs(p[0],"Land"))),...ids.map(id=>[String(id),share(x),share(y),...(snap?[1]:[])])]);draw();
   }
-  /* A card of a row is not left lying under a placed one: where the row has cells to spare, its cards step past the covered ones. */
+  function unplace(...ids) {const gone=new Set(ids.map(String));if(spots().some(p=>gone.has(p[0])))saveSpots(spots().filter(p=>!gone.has(p[0])));}
+  /* A card that left the battlefield is a new card when it comes back, and goes where a new card goes. A land that joined a placed stack stands with it, whichever of them leaves first. */
+  function keepSpots() {
+    if(view.spectator===true || !spots().length)return;
+    const here=new Set(battlefieldCards().map(c=>String(c.cardId))),known=new Set(spots().map(p=>p[0])),joined=[];
+    for(const {cards,at} of placedLands(controlledCards(view.seat).filter(c=>c.types.includes("Land"))))for(const c of cards)if(!known.has(String(c.cardId)))joined.push([at[0],[String(c.cardId),...at.slice(1)]]);
+    if(!joined.length && spots().every(p=>here.has(p[0])))return;
+    saveSpots(spots().flatMap(p=>[...joined.filter(([by])=>by===p[0]).map(([,spot])=>spot),p]));
+  }
+  /* The stacks of your lands that stand where you put them. A stack that splits (one land gets a counter, or an Aura) keeps its place with the larger part; the other goes back to the row. */
+  function placedLands(lands) {
+    const at=new Map(spots().map((p,i)=>[p[0],{p,i}])),taken=new Set();if(!at.size)return [];
+    return landGroups(arrangedCards(lands,`${view.seat}:lands`)).map(cards=>({cards,last:cards.map(c=>at.get(String(c.cardId))).filter(Boolean).sort((a,b)=>b.i-a.i)[0]})).filter(g=>g.last)
+      .sort((a,b)=>b.cards.length-a.cards.length).filter(({cards,last:{p}})=>{const key=`${cards[0].name}:${p[1]}:${p[2]}`;return !taken.has(key) && taken.add(key);})
+      .sort((a,b)=>a.last.i-b.last.i).map(({cards,last})=>({cards,at:last.p}));
+  }
+  /* The placed cards, over their zone's own cell and never scrolled with its rows, and the one control that puts them all back. */
+  function placedLayer(list,seat,{lands=false,control=true}={}) {
+    if(!list.length)return '';
+    return `<div class="cm-board-placed${lands?' is-lands':''}" data-card-section="${seat}:placed${lands?'-lands':''}" role="group" aria-label="${lands?'Lands':'Cards'} you placed, ${list.length}">${list.map(({html,at:[id,x,y,snap]})=>`<span class="cm-placed${carry?.id===id?' is-carried':''}"${snap?' data-snap':''} style="--fx:${x};--fy:${y}">${html}</span>`).join('')}${control?`<button type="button" class="cm-placed-reset" data-action="board-line-up" aria-label="Line up: every card of yours back in its row" title="Line up">⟲</button>`:''}</div>`;
+  }
+  const overlapArea=(a,b)=>Math.max(0,Math.min(a.l+a.w,b.l+b.w)-Math.max(a.l,b.l))*Math.max(0,Math.min(a.t+a.h,b.t+b.h)-Math.max(a.t,b.t));
+  /* A zone of your mat in the mat's own pixels, and the cells a card `w` by `h` takes in it: the rows' own columns, a row's height apart. */
+  function placeZone(grid,lands,w,h) {
+    const zone=grid.querySelector(lands?':scope>.cm-board-lands':':scope>.cm-board-field');if(!zone || !zone.offsetWidth || !w || !h)return null;
+    const W=zone.offsetWidth,H=parseFloat(grid.style.getPropertyValue(lands?'--lands-px':'--field-px')) || zone.offsetHeight,gap=Math.max(0,w*spacing()/100);
+    const row=lands?zone.querySelector('[data-card-section]'):null,x0=zone.clientLeft+(row?row.offsetLeft+4:8),y0=zone.clientTop+(lands?5:8),dx=Math.ceil(w)+gap,dy=Math.ceil(h)+gap;
+    const columns=Math.max(1,Math.floor((W-x0-w)/dx)+1),rows=Math.max(1,Math.floor((H-y0-h)/dy+.08)+1),cells=[];   /* a last row a hair too tall for the zone stands against its foot */
+    for(let r=0;r<rows;r++)for(let c=0;c<columns;c++)cells.push({c,r,l:x0+c*dx,t:Math.min(y0+r*dy,Math.max(0,H-h)),w,h});
+    return {l:zone.offsetLeft,t:zone.offsetTop,W,H,columns,rows,cells};
+  }
+  const nearest=(cells,x,y)=>cells.reduce((best,cell)=>{const far=Math.hypot(cell.l+cell.w/2-x,cell.t+cell.h/2-y);return !best || far<best.far-.01?{cell,far}:best;},null)?.cell ?? null;
+  const freeOf=(boxes,least=.1)=>cell=>boxes.every(b=>overlapArea(cell,b)<=cell.w*cell.h*least);
+  const boxIn=(grid,el)=>{let l=0,t=0,at=el;while(at && at!==grid){l+=at.offsetLeft-(at===el?0:at.scrollLeft);t+=at.offsetTop-(at===el?0:at.scrollTop);at=at.offsetParent;}return {l,t,w:el.offsetWidth,h:el.offsetHeight};};
+  /* Each placed card where it stands at this size: a free one with its middle at its share of the zone, a snapped one in the nearest cell no snapped card before it has; always whole inside the zone. */
+  function settlePlaced(layer) {
+    const grid=layer.parentElement,lands=layer.classList.contains('is-lands'),zoneBc=lands?grid.querySelector(':scope>.cm-board-lands')?.style.getPropertyValue('--bc'):'';
+    if(zoneBc)layer.style.setProperty('--bc',zoneBc);else layer.style.removeProperty('--bc');
+    const all=[...layer.querySelectorAll(':scope>.cm-placed')].map(el=>{const face=el.querySelector('.cm-bcard');return {el,snap:el.hasAttribute('data-snap'),x:Number(el.style.getPropertyValue('--fx')),y:Number(el.style.getPropertyValue('--fy')),w:face.offsetWidth,h:face.offsetHeight,W:el.offsetWidth,H:el.offsetHeight};});
+    const first=all[0],zone=first && placeZone(grid,lands,first.w,first.h),boxes=[];if(!zone)return [];
+    for(const p of all) {
+      const x=p.x*zone.W,y=p.y*zone.H,cell=p.snap?nearest(zone.cells.filter(freeOf(boxes.filter(b=>b.snap))),x,y) || nearest(zone.cells,x,y):{l:x-p.w/2,t:y-p.h/2};
+      /* what is attached to it rises behind it: the card itself is at the foot of its group */
+      const l=Math.max(0,Math.min(zone.W-p.W,cell.l)),t=Math.max(0,Math.min(zone.H-p.H,cell.t+p.h-p.H));
+      p.el.style.left=`${l}px`;p.el.style.top=`${t}px`;boxes.push({l,t,w:p.W,h:p.H,snap:p.snap});
+    }
+    clearTidy(layer,zone,boxes);
+    return boxes.map(b=>({...b,l:b.l+zone.l,t:b.t+zone.t}));
+  }
+  /* The Line up control keeps the zone's lower right corner, or the first other corner a pointer reaches, not under the hand, with no placed card in it: on a small mat it is larger than a card, and one under it could not be taken again. */
+  function clearTidy(layer,zone,boxes) {
+    const tidy=layer.querySelector(':scope>.cm-placed-reset');if(!tidy)return;
+    const w=tidy.offsetWidth,h=tidy.offsetHeight,left=zone.W-w-4,top=zone.H-h-4,covers=at=>boxes.reduce((sum,b)=>sum+overlapArea({...at,w,h},b),0);
+    const cells=[{l:left,t:top},{l:left,t:4},{l:4,t:top},{l:4,t:4}].map(c=>({...c,w,h})),seen=inSight(layer.parentElement,{...zone,cells});
+    const at=cells.map(c=>({c,n:covers(c)+(seen(c)?0:zone.W*zone.H)})).reduce((a,b)=>b.n<a.n?b:a).c;
+    Object.assign(tidy.style,at.l===left && at.t===top?{left:'',top:'',right:'',bottom:''}:{left:`${at.l}px`,top:`${at.t}px`,right:'auto',bottom:'auto'});
+  }
+  /* A card of a row is not left lying under a placed one: its cards step past the covered cells, onto a further row where this one has none to spare. */
   function clearOfPlaced(host) {
     for(const kid of host.querySelectorAll('[data-stepped]')){kid.style.removeProperty('grid-column-start');kid.style.removeProperty('grid-row-start');delete kid.dataset.stepped;}
     for(const layer of host.querySelectorAll('.cm-board-placed')){
-      const field=layer.parentElement.querySelector(':scope>.cm-board-field');if(!field)continue;
-      const placed=[...layer.querySelectorAll('.cm-placed')].map(el=>({l:layer.offsetLeft+el.offsetLeft,t:layer.offsetTop+el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}));
+      const lands=layer.classList.contains('is-lands'),field=layer.parentElement.querySelector(lands?':scope>.cm-board-lands':':scope>.cm-board-field');if(!field)continue;
+      const placed=settlePlaced(layer);
       for(const section of field.querySelectorAll('[data-card-section]')){
         const kids=[...section.children],css=getComputedStyle(section),tracks=css.gridTemplateColumns.split(' ').map(parseFloat).filter(Number.isFinite),columns=tracks.length;
         if(!kids.length || !columns)continue;
         const w=kids[0].offsetWidth,h=kids[0].offsetHeight,left=field.offsetLeft+section.offsetLeft+(parseFloat(css.paddingLeft)||0),top=field.offsetTop+section.offsetTop+(parseFloat(css.paddingTop)||0)-field.scrollTop;
-        const across=tracks[0]+(parseFloat(css.columnGap)||0),down=(parseFloat(css.gridAutoRows)||h)+(parseFloat(css.rowGap)||0),cells=columns*Math.ceil(kids.length/columns);
-        const covered=i=>{const x=left+i%columns*across,y=top+Math.floor(i/columns)*down;return placed.some(p=>Math.max(0,Math.min(x+w,p.l+p.w)-Math.max(x,p.l))*Math.max(0,Math.min(y+h,p.t+p.h)-Math.max(y,p.t))>w*h*.4);};
-        const free=[...Array(cells).keys()].filter(i=>!covered(i));
-        if(free.length===cells || free.length<kids.length)continue;
+        const across=tracks[0]+(parseFloat(css.columnGap)||0),down=(parseFloat(css.gridAutoRows)||h)+(parseFloat(css.rowGap)||0);
+        const covered=i=>{const cell={l:left+i%columns*across,t:top+Math.floor(i/columns)*down,w,h};return placed.some(p=>overlapArea(cell,p)>w*h*(p.snap?.1:.4));};
+        /* The lands do not grow past their zone: with every cell of it taken, the rest stand where they would. */
+        const most=lands?columns*Math.max(Math.ceil(kids.length/columns),Math.floor((field.offsetHeight-8)/down)):Infinity,free=[];
+        for(let i=0;i<most && free.length<kids.length;i++)if(!covered(i))free.push(i);
+        for(let i=0;free.length<kids.length;i++)if(!free.includes(i))free.push(i);
+        if(free.every((at,i)=>at===i))continue;
         kids.forEach((kid,i)=>{kid.style.gridColumnStart=String(free[i]%columns+1);kid.style.gridRowStart=String(Math.floor(free[i]/columns)+1);kid.dataset.stepped='';});
       }
     }
@@ -2037,11 +2100,19 @@ globalThis.CrankBoard = Object.seal({
     const near=groups.map(g=>{const r=g.getBoundingClientRect();return [Math.abs(y-(r.top+r.bottom)/2),g];}).sort((a,b)=>a[0]-b[0])[0][1];
     return {name:`${seat}:${near.dataset.cardGroup}`,el:near.querySelector('[data-card-section]')};
   }
-  function moveToRow(id,row,targetId,after) {
-    unplace(id);
-    const moves=rowMoves();moves[id]=row.name.split(':')[1];keep(rowKey(),JSON.stringify(moves));
+  function moveToRow(id,row,targetId,after,ids=[id]) {
+    unplace(...ids);
+    if(BATTLE_ROW.test(row.name)){const moves=rowMoves();moves[id]=row.name.split(':')[1];keep(rowKey(),JSON.stringify(moves));}
     const key=cardOrderKey(row.name),order=(row.el?[...row.el.querySelectorAll('[data-arrange-card]')].map(el=>el.dataset.card):[]).filter(x=>x!==id),at=targetId?order.indexOf(targetId):-1;
     order.splice(at<0?order.length:at+(after?1:0),0,id);cardOrders.set(key,order);keep(key,JSON.stringify(order));
+    draw();
+  }
+  /* TIDY: every card of yours back where the board lays it by itself: no place, no row and no order of the player's own. */
+  const ownRows=()=>["creatures","others","lands"].map(row=>`${view.seat}:${row}`);
+  const arranged=()=>spots().length>0 || Object.keys(rowMoves()).length>0 || ownRows().some(row=>{arrangedCards([],row);return cardOrders.get(cardOrderKey(row)).length>0;});
+  function lineUp() {
+    saveSpots([]);cardRows.set(rowKey(),{});keep(rowKey(),"{}");
+    for(const row of ownRows()){const key=cardOrderKey(row);cardOrders.set(key,[]);keep(key,"[]");}
     draw();
   }
   function arrangedCards(cards,section) {
@@ -2083,6 +2154,8 @@ globalThis.CrankBoard = Object.seal({
     const leadsBattlefield = c => c.types.includes("Creature") || c.types.includes("Planeswalker");
     const moves = you ? rowMoves() : {}, inCreatures = c => (moves[String(c.cardId)] ?? (leadsBattlefield(c) ? "creatures" : "others")) === "creatures";
     const placed = you && canPlace() && size !== "phone" ? new Set(spots().map(p => p[0])) : new Set(), stands = c => !c.types.includes("Land") && placed.has(String(c.cardId));
+    const landsPlaced = you && canPlace() && size !== "phone" ? placedLands(lands) : [], landsStand = new Set(landsPlaced.flatMap((g) => g.cards.map((c) => c.cardId)));
+    const fieldPlaced = spots().flatMap((at) => {const c = placed.has(at[0]) && field.find((c) => String(c.cardId) === at[0]); return c && stands(c) ? [{html: withRiders(c, card(c, {arrange: true})), at}] : [];});
     const creatures = field.filter((c) => !c.types.includes("Land") && !stands(c) && inCreatures(c));
     const other = field.filter((c) => !c.types.includes("Land") && !stands(c) && !inCreatures(c));
     const group = (label, cards) => {
@@ -2098,10 +2171,10 @@ globalThis.CrankBoard = Object.seal({
     const active = view.state.turnPlayerId === i;
     const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}</header>`;
     const body = `<div class="cm-mat-grid cm-seatboard-body"><i class="cm-zone-origin" data-zone-probe="o" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="x" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="y" aria-hidden="true"></i>
-        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(field.filter(stands),i)}
+        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(fieldPlaced, i)}
         <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,Math.round(ZONE_MOST*100)],'horizontal',` data-zone-seat="${i}"`)}</span>
         ${size === "focus" ? `<span class="cm-side-divider">${grip('matside', 'Piles and History width: drag, arrows, or double click to reset', 0, [0, 50], 'vertical')}</span>` : ""}
-        <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>
+        <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands.filter((c) => !landsStand.has(c.cardId)),`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>${placedLayer(landsPlaced.map(({cards, at}) => ({html: landStack(cards), at})), i, {lands: true, control: !fieldPlaced.length})}
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1), {list: i})}
         ${size === "focus" ? historyBand('mat') : ""}
@@ -2228,14 +2301,14 @@ globalThis.CrankBoard = Object.seal({
       ${conn}${alsoButton()}${decisionPopup() || stageRail && !actionsShut ? "" : opens(ib("▸", "board-actions-open", "Open decision drawer", {}, {cls:"compact"}), false)}${cameraMenu()}${stageProfile(me)}${blocking() ? "" : combatStrip()}</header>`;
   }
   function boardDrawers() {
-    const pending = view.decision && view.decision.kind !== 'draw' ? 1 : 0, count = view.state.stack.length;
+    const pending = view.decision && view.decision.kind !== 'draw' ? 1 : 0;
     return `<aside class="cm-stage-rail cm-drawer${stageRail ? ' is-open' : ''}" id="cm-actions-drawer" aria-label="Left drawer" ${stageRail ? '' : 'inert'}>${stageModules('left')}${boardsPane()}</aside>
       ${stageRail && !phone() ? `<span class="cm-board-panegrip">${grip('pane', 'Actions and boards width: drag, or use the arrow keys', paneWidth(), PANE, 'vertical')}</span>` : ''}
       <button type="button" class="cm-stage-handle cm-stage-left cm-drawer-tab${pending ? ' has-decision' : ''}" data-action="board-stage-rail"${decisionPopup() ? ' style="visibility:hidden" disabled' : ''} aria-expanded="${stageRail}" aria-controls="cm-actions-drawer" aria-label="${stageRail ? 'Collapse' : 'Expand'} Actions${pending ? ', a decision is waiting' : ''}"><span class="cm-tab-label">Actions</span>${pending ? '<i class="cm-tab-count" aria-hidden="true">1</i>' : ''}</button>
-      <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}" id="cm-stack-drawer" aria-label="The game" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
+      <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}${chatOpen ? ' is-chat' : ''}" id="cm-stack-drawer" aria-label="The game" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
       ${stageSide && !phone() ? `<span class="cm-board-panelgrip">${grip('panelw', 'The drawer width: drag, or use the arrow keys', panelWidth(), PANELW, 'vertical')}</span>` : ''}
-      <header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close game panel')}</header>${stageModules('right')}</aside>
-      <button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${stageSide}" aria-controls="cm-stack-drawer" aria-label="${stageSide ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${chatUnread && !stageSide ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${chatUnread && !stageSide ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>${!phone()&&historyOpen?historyMenu():''}`;
+      ${chatOpen ? '</aside>' : `<header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close game panel')}</header>${stageModules('right')}</aside>`}
+      ${stackTab()}${chatTab()}${!phone()&&historyOpen?historyMenu():''}`;
   }
   /* A GROUP OF ROWS UNDER A SMALL HEADING, in Table ▾ and Camera ▾ alike: one level deep, nothing opens sideways (ROB-724, D5). */
   const menuPart = (title, rows) => `<div class="cm-menu-part" role="group" aria-label="${title}"><p aria-hidden="true">${title}</p>${rows}</div>`;
@@ -2265,7 +2338,7 @@ globalThis.CrankBoard = Object.seal({
       ${menuPart("View", `${phone() ? "" : switcher()}<div class="cm-camera-seats"><span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}</div>`)}
       ${menuPart("Camera", `${stageEnabled() ? cameraRow("◢", "Tilt", Math.round(camera.tilt), {min: 0, max: TILT_MAX, data: 'data-stage-camera="tilt"', name: `${W.Field} tilt`, unit: "°"}) : ""}${cameraRow("⌕", "Zoom", Math.round(zoom), {min: zoomLeast(), max: CAMERA_MAX, data: 'data-stage-camera="zoom"', name: `${W.Field} zoom`})}`)}
       ${menuPart("Sizes", `${cameraRow("▭", "Board cards", camera.cards, {min: 70, max: CAMERA_MAX, data: 'data-stage-camera="cards"'})}${parts.others}${parts.hand}${hudSlider()}`)}
-      ${menuPart("Layout", `${parts.layout}${cameraRow("⋯", "Spacing", spacing(), {min: -70, max: 20, data: "data-board-spacing", name: "Card spacing"})}`)}
+      ${menuPart("Layout", `${parts.layout}${cameraRow("⋯", "Spacing", spacing(), {min: -70, max: 20, data: "data-board-spacing", name: "Card spacing"})}${phone() || view.spectator === true ? "" : `<div class="cm-camera-row cm-camera-snap"><span class="cm-menu-glyph" aria-hidden="true">⌗</span><span id="cm-camera-snap">Snap to grid</span><button type="button" role="switch" class="cm-set-switch" data-action="board-snap" aria-checked="${snapping()}" aria-labelledby="cm-camera-snap" title="On: a card you move settles in the nearest free place. Off: it stays exactly where you let go."><i></i></button><output>${snapping() ? "On" : "Off"}</output></div>${dropRow("⟲", "Tidy my cards", "board-line-up", {}, {disabled: !arranged()})}`}`)}
       <div class="cm-camera-foot"><span>Live · this device</span><button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset camera</button></div></div>` : ""}</div>`;
   }
   /* ✋ the hand's cards (the wheel over the hand moves it too); in 3D ↕ the length of your
@@ -2392,50 +2465,129 @@ globalThis.CrankBoard = Object.seal({
       <div class="cm-mana-colors" role="group" aria-label="Available by color">${MANA_SIX.map(cell).join("")}</div>
       ${known ? "" : `<p class="cm-muted">From your basic lands only: this game does not say what your other cards tap for.</p>`}</section>`;
   }
-  /* THE TABLE'S CHAT (Rob, 2026-10-28; docs/ui-lane/lounge-contract.md §5): what the table said, newest at the bottom, and a line to
-     say something. The server keeps it with the game's log; a reconnect reads the last 50 from the table. A spectator's lines
-     carry "Watching: <name>". Text only; voice is a later piece. */
-  function heardChat(message) {
-    if (!message || typeof message.text !== "string") return;
-    if (chatLog.some((m) => m.id === message.id)) return;
-    chatLog = [...chatLog, message].slice(-200);
-    /* What the others say while the drawer is shut is counted on its tab. */
-    const mine = message.seatId !== null && message.seatId === table?.yourSeat;
-    if (!mine && !stageSide) chatUnread += 1;
-    if (document.getElementById("cm-board")) {draw(); if (!mine) say(`${message.name || "A player"} says: ${message.text}`);}   /* said by the board's one polite region, not a live region of the chat's own */
+  /* THE TABLE'S CHAT (Rob, 2026-10-28 and 2026-12-29; docs/ui-lane/lounge-contract.md §5) is crankmagic-chat.js's: what was said, the
+     line being written, who is typing. The board gives it two places. Its own tab, under Stack, opens it at the drawer's
+     place, the whole drawer long: the drawer is drawn empty there (`is-chat`), so the table makes the same room for it, and
+     the panel, which no redraw touches, is laid over it (placeChat). And the Chat module, among the drawer's others. */
+  function chatHeard(frame) {
+    if (frame.type === "chat" && frame.message && !C.chat.isMine(frame.message)) {
+      /* What the others say while the drawer is shut is counted on its tab. */
+      if (!stageSide) chatUnread += 1;
+      if (document.getElementById("cm-board") && typeof frame.message.text === "string") say(`${frame.message.name || "A player"} says: ${frame.message.text}`);   /* said by the board's one polite region, not a live region of the chat's own */
+    }
+    C.chat.heard(frame);
   }
-  const chatToBottom = () => {const list = document.querySelector(".cm-chat-list"); if (list && chatStick) list.scrollTop = list.scrollHeight;};
-  document.addEventListener("scroll", (event) => {const t = event.target; if (t?.classList?.contains("cm-chat-list")) chatStick = t.scrollHeight - t.scrollTop - t.clientHeight < 40;}, true);
-  const chatSaid = (m) => `<li class="cm-chat-line${m.seatId !== null && m.seatId === table?.yourSeat ? " is-mine" : ""}"><b>${e(m.name || "A player")}</b> <span>${e(m.text)}</span></li>`;
-  function chatBody() {
-    const may = !(view?.spectator === true && table?.youAreAdmin !== true), can = may && status === "open" && !chatSending;
-    return `<section class="cm-chat" aria-label="Game chat"><ol class="cm-chat-list" aria-label="Messages">${chatLog.length ? chatLog.map(chatSaid).join("") : `<li class="cm-chat-empty cm-muted">No messages yet.</li>`}</ol>
-      <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone" placeholder="${may ? "Message everyone" : "Only the players chat"}" value="${e(chatDraft)}"${may ? "" : " disabled"}><button type="submit" class="v-button compact"${can ? "" : " disabled"}>Send</button></form></section>`;
+  const chatToBottom = () => {const list = document.querySelector("#cm-board .cm-chat-list"); if (list && chatStick) list.scrollTop = list.scrollHeight; chatSeen();};
+  document.addEventListener("scroll", (event) => {const t = event.target; if (t?.matches?.("#cm-board .cm-chat-list")) chatStick = t.scrollHeight - t.scrollTop - t.clientHeight < 40; if (t?.closest?.("#cm-board .cm-drawer")) chatSeen();}, true);
+  /* The module counts as read only when its newest line is in sight: it may lie below the drawer's fold. */
+  function chatSeen() {
+    const line = document.querySelector("#cm-board .cm-drawer.is-open .cm-chat-line:last-child"), drawer = line?.closest(".cm-drawer");
+    if (!line || !chatStick || !C.chat.unread()) return;
+    const l = line.getBoundingClientRect(), d = drawer.getBoundingClientRect();
+    if (l.height && l.top >= d.top && l.bottom <= Math.min(d.bottom, innerHeight)) C.chat.markRead();
   }
-  document.addEventListener("input", (event) => {if (event.target?.matches?.(".cm-chat-input")) chatDraft = event.target.value;});
-  document.addEventListener("submit", async (event) => {
-    if (!event.target.matches || !event.target.matches("[data-chat-form]")) return;
-    event.preventDefault();
-    const text = chatDraft.trim();
-    if (!text || chatSending || !tableId) return;
-    chatSending = true;
-    try {
-      const T = tableApi();
-      const answer = await T.api("POST", `${T.tableUrl(tableId)}/chat`, {text});
-      chatDraft = "";
-      if (answer && answer.message) heardChat(answer.message);
-    } catch (error) {C.notice(error.message || "The chat did not take that.", true);}
-    chatSending = false;
-    if (document.getElementById("cm-board")) draw();
-    document.querySelector(".cm-chat-input")?.focus({preventScroll: true});
-  });
+  /* A tab brought up to date as it stands, never replaced: the keyboard may be on it. */
+  const drawnAs = new WeakMap();   /* a tab -> what it was last drawn from: the same again leaves it alone */
+  function freshen(el, html) {
+    if (drawnAs.get(el) === html) return;
+    drawnAs.set(el, html);
+    const made = document.createElement("template"); made.innerHTML = html;
+    const now = made.content.firstElementChild;
+    for (const {name, value} of now.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+    if (el.innerHTML !== now.innerHTML) el.innerHTML = now.innerHTML;
+  }
+  /* The chat changed: the module and the tab's count are drawn again where they are, not the whole board. */
+  function chatChanged() {
+    const host = document.getElementById("cm-board"); if (!host || !view || C.chat.where !== "board") return;   /* a closed board stays on the page until the lobby is drawn over it */
+    for (const was of host.querySelectorAll(".cm-module-body .cm-chat")) {
+      const box = was.querySelector(".cm-chat-input"), caret = box === document.activeElement ? [box.selectionStart, box.selectionEnd] : null;
+      was.outerHTML = C.chat.module();
+      if (caret) {const now = host.querySelector(".cm-module-body .cm-chat-input"); now?.focus({preventScroll: true}); now?.setSelectionRange(...caret);}
+    }
+    const tabs = host.querySelector(".cm-stage-chat"); if (tabs) {freshen(tabs, chatTab()); placeChat();}
+    const stack = host.querySelector(".cm-stage-right"); if (stack) freshen(stack, stackTab());
+    chatToBottom();
+  }
+  C.chat?.on(chatChanged);
+  if (C.chat) C.chat.sayOnBoard = (words) => say(words);
+  globalThis.visualViewport?.addEventListener("resize", () => {if (chatOpen) placeChat();});
+  /** The panel stands beside the board, and says who is typing over the board's socket. */
+  function chatHere(written) {
+    if (C.chat.where === "board") return;
+    /* Someone writing in the lobby as the game took the page goes on writing: the chat stays open. */
+    if (C.chat.mount("board") && written) {chatOpen = true; stageSide = true; if (phone()) stageRail = false;}
+    C.chat.onClose = () => {actions["board-chat"](); document.querySelector("#cm-board .cm-stage-chat")?.focus({preventScroll: true});};
+    C.chat.linkBy((frame) => {if (socket?.readyState === 1) socket.send(JSON.stringify(frame));});
+  }
+  const stackTab = () => {
+    const count = view.state.stack.length, on = stageSide && !chatOpen, fresh = chatUnread && !stageSide;
+    return `<button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${on}" aria-controls="cm-stack-drawer" aria-label="${on ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${fresh ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${fresh ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>`;
+  };
+  const chatTab = () => {
+    const n = C.chat.unread();
+    return `<button type="button" class="cm-stage-handle cm-stage-chat cm-drawer-tab${n ? " has-new" : ""}" data-action="board-chat" aria-expanded="${chatOpen}" aria-controls="cm-chat-panel" aria-label="${chatOpen ? "Close" : "Open"} chat${n ? `, ${n} new message${n === 1 ? "" : "s"}` : ""}"><span class="cm-tab-label">Chat</span>${n ? `<i class="cm-tab-count cm-chat-count" aria-hidden="true">${n > 99 ? "99+" : n}</i>` : ""}</button>`;
+  };
+  /* The Chat tab under Stack's (beside it on a phone), and the panel over the drawer's empty place. A question is never covered: the panel stands
+     below it, beside it or above it, and where none of those has room only the row a line is written in is left, at the window's foot (`slim`), so
+     the line and its caret stay. */
+  const CHAT_LEAST = 190, CHAT_NARROW = 180, CHAT_SLIM = 48;
+  let chatSize = "", askSeen = null;   /* the question measured, watched for a change of its size */
+  const askWatch = globalThis.ResizeObserver ? new ResizeObserver(() => {if (chatOpen) placeChat();}) : null;
+  /* WHAT OPENS OVER THE CHAT (2026-12-30: Camera's switches could not be pressed under it). The panel stands beside the board on the page, so it would lie
+     over the board's own menus: their shape is cut out of it instead, where they are seen and pressed, and the rest of it stays. A menu shut is a
+     size of nothing, which the one watcher hears; one put on the board itself, the other. */
+  const OVER_CHAT = ".cm-drop, #cm-board-history, #cm-card-menu, #cm-pile-list, #cm-board-peek";
+  const overWatch = globalThis.ResizeObserver ? new ResizeObserver(() => underMenus()) : null, boardWatch = globalThis.MutationObserver ? new MutationObserver(() => underMenus()) : null;
+  let overSeen = [], boardSeen = null;
+  function underMenus() {
+    const host = document.getElementById("cm-board"), panel = C.chat?.panel; if (!host || !panel || C.chat.where !== "board") return;
+    if (host !== boardSeen) {boardWatch?.disconnect(); boardSeen = host; boardWatch?.observe(host, {childList: true});}
+    const menus = panel.hidden ? [] : [...host.querySelectorAll(OVER_CHAT)], p = panel.getBoundingClientRect(), holes = [];
+    if (overWatch && (menus.length !== overSeen.length || menus.some((m, i) => m !== overSeen[i]))) {overWatch.disconnect(); overSeen = menus; for (const m of menus) overWatch.observe(m);}
+    for (const m of menus) {
+      const r = m.getBoundingClientRect(); let h = {l: Math.max(0, r.left - p.left), t: Math.max(0, r.top - p.top), r: Math.min(p.width, r.right - p.left), b: Math.min(p.height, r.bottom - p.top)};
+      if (h.r <= h.l || h.b <= h.t) continue;
+      /* Two that lie over each other are one hole: cut twice, the place they share would be filled again. */
+      for (let i = holes.length; i--;) {const o = holes[i]; if (o.l < h.r && o.r > h.l && o.t < h.b && o.b > h.t) {holes.splice(i, 1); h = {l: Math.min(o.l, h.l), t: Math.min(o.t, h.t), r: Math.max(o.r, h.r), b: Math.max(o.b, h.b)}; i = holes.length;}}
+      holes.push(h);
+    }
+    panel.style.clipPath = holes.length ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${holes.map((h) => `M${h.l} ${h.t}H${h.r}V${h.b}H${h.l}Z`).join("")}")` : "";
+  }
+  function placeChat() {
+    const host = document.getElementById("cm-board"), panel = C.chat.panel, tab = host?.querySelector(".cm-stage-chat"), stack = host?.querySelector(".cm-stage-right");
+    if (tab && stack && !phone()) {tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`; tab.style.right = getComputedStyle(stack).right;}
+    if (tab && !drawnAs.has(tab)) drawnAs.set(tab, chatTab());
+    if (stack && !drawnAs.has(stack)) drawnAs.set(stack, stackTab());
+    if (!panel || C.chat.where !== "board") return;
+    const slot = chatOpen && host?.querySelector(".cm-stage-side.is-open.is-chat");
+    if (!slot) {if (C.chat.open) C.chat.show(false); return;}
+    if (!C.chat.open) C.chat.show(true);
+    const s = slot.getBoundingClientRect(), question = host.querySelector(".cm-required-popup:not(.is-paused)"), ask = question?.getBoundingClientRect(), grip = phone() ? 0 : 12, seen = phone() && globalThis.visualViewport;
+    /* A phone's keyboard lies over the page without shortening it: the panel ends at the keyboard's top, and starts higher for it. */
+    let top = s.top, bottom = Math.min(s.bottom, innerHeight, seen ? seen.offsetTop + seen.height : Infinity), left = s.left + grip, slim = false;
+    if (askWatch && question !== askSeen) {askWatch.disconnect(); askSeen = question; if (question) askWatch.observe(question);}
+    if (bottom - top < CHAT_LEAST) top = Math.max(seen ? seen.offsetTop : 0, bottom - CHAT_LEAST * 1.5);
+    if (ask?.height && ask.right > s.left && ask.left < s.right && ask.bottom > top && ask.top < bottom) {
+      const under = bottom - ask.bottom - 8, over = ask.top - 8 - top;
+      if (under >= CHAT_LEAST) top = ask.bottom + 8;
+      else if (s.right - ask.right - 8 >= CHAT_NARROW) left = ask.right + 8;
+      else if (over >= CHAT_LEAST) bottom = ask.top - 8;
+      else {slim = true; if (bottom - ask.bottom < CHAT_SLIM && ask.top > bottom - ask.bottom) bottom = ask.top; top = bottom - CHAT_SLIM;}
+    }
+    Object.assign(panel.style, {left: `${left}px`, top: `${top}px`, width: `${s.right - left}px`, height: `${bottom - top}px`, bottom: "auto"});
+    if (slim) panel.dataset.slim = "1"; else delete panel.dataset.slim;
+    underMenus();
+    /* Another height, or the messages back: the newest stay in sight. Last, and once: settling draws the tab, which comes here again. */
+    const size = `${slim}|${Math.round(bottom - top)}`;
+    if (size !== chatSize) {chatSize = size; C.chat.settle();}
+  }
   function stageModules(side="right") {
     const ids = paneModules(side).filter(id=>id!=="actions" || !decisionPopup());
     if(side === "left" && !ids.length) return "";
     const bodies = {
       coach: () => coach.open ? `<div class="cm-module-coach-host"></div>` : `<p class="cm-muted">Ask about your board, hand, or the ${W.field}.</p>${b("Open AI Coach", "board-coach", {}, false, {cls:"compact"})}`,
       recommended: () => `<p class="cm-muted">Recommendations use your AI Coach conversation and its privacy settings.</p>${b("Recommend actions", "board-recommend", {}, false, {cls:"compact"})}`,
-      chat: () => chatBody(),
+      chat: () => C.chat.module(),
       actions: () => !stageRail || actionsShut || /^mulligan:/.test(view.decision?.id || "") ? "" : actionsBody(),
       table: () => `<div class="cm-full-vitals">${players().map(p => `<div class="${view.state.turnPlayerId === p.playerId ? "is-turn" : ""}" data-seat="${p.playerId}" style="--seat:${seatColor(p.playerId)}"><span>${monarchMark(p)}${e(seatLabel(p))}${turnMark(p.playerId)}</span>${vitals(p, {big:true})}</div>`).join("")}</div>`,
       inspect: () => `<div id="cm-full-pick">${pickPanel()}</div>`,
@@ -2636,30 +2788,44 @@ globalThis.CrankBoard = Object.seal({
      (.cm-bcard-name is 12% of the card), its largest no taller than 60% of the table's height. A fan too wide for the
      window closes up, each card still showing 40% of its width (its name), rather than running off the screen. The cards
      stand on the tray's foot, so the tray grows upward with them. */
+  /* In 3D, what the drawers take of the hand's width while the chat is open: it lies over the board, so a card under it could not be reached. */
+  function handClear(host) {
+    const chat = phone() ? null : host.querySelector(":scope > .cm-stage-side.is-open.is-chat"); if (!chat) return null;
+    return {left: host.querySelector(":scope > .cm-stage-rail.is-open")?.offsetWidth || 0, right: chat.offsetWidth};
+  }
   function fitFan(host) {
     const tray = host.querySelector(".cm-stage-hand"), fan = tray?.querySelector(".cm-stage-fan");
     if (!tray || !fan) return;
     /* Put away, the hand is its tab alone. */
-    if (tray.classList.contains("is-hidden")) {tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
+    if (tray.classList.contains("is-hidden")) {tray.style.left = tray.style.right = ""; tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
     /* Focus keeps its boards above the hand, so its hand is the smaller (the Hand cards slider makes it larger). */
-    const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), wide = tray.clientWidth - (flatHand ? gutter.left + gutter.right : 0);
+    const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), over = flatHand ? null : handClear(host), whole = (over ? host.clientWidth : tray.clientWidth) - (flatHand ? gutter.left + gutter.right : 0), between = over ? whole - over.left - over.right : whole;
     const room = host.clientHeight - (host.querySelector(".cm-stage-top")?.offsetHeight || 58), count = Math.max(1, Number(fan.style.getPropertyValue("--fan-count")) || 1);
-    const rest = Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2;
-    const tallest = (room * .6 - 24) * 5 / 7, widest = (wide / 2 - 60) / (spread * .4 + .77);
+    const restAt = (wide) => Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2, tallest = (room * .6 - 24) * 5 / 7;
     /* THE HAND SHOWS WHAT FITS (Rob, 2026-10-26: "Increase cards in hand dynamically based on zoom ... I should be able
        to see at least 9"): at the hand's own card size, as many cards as the tray holds with a little more overlap than
        seven take, never fewer than the seven it always showed. The window, the browser's zoom and Hand cards all change it; a change draws
        the hand again once. */
-    const natural = Math.max(84, Math.min(rest * k, tallest)), fits = Math.max(7, Math.floor(2 * (wide / 2 - 60 - natural * .77) / (natural * .62)) + 1);
+    const natural = Math.max(84, Math.min(restAt(between) * k, tallest)), fits = Math.max(7, Math.floor(2 * (between / 2 - 60 - natural * .77) / (natural * .62)) + 1);
     /* Drawn again only when that changes what is shown: a hand longer than the fewer of the two. */
     if (fits !== handFit) {const n = players()[view.seat]?.zones.Hand.count || 0, was = handFit; handFit = fits; if (n > Math.min(was, fits)) requestAnimationFrame(() => {if (view) draw();});}
-    const hc = Math.round(Math.max(84, Math.min(rest * k, tallest, widest)));
-    const step = spread ? Math.min(hc * .76, (wide / 2 - 60 - hc * .77) / spread) : hc * .76;
+    const sized = (wide) => {
+      const hc = Math.round(Math.max(84, Math.min(restAt(wide) * k, tallest, (wide / 2 - 60) / (spread * .4 + .77)))), step = spread ? Math.min(hc * .76, (wide / 2 - 60 - hc * .77) / spread) : hc * .76;
+      return {hc, step, half: spread * step + hc * .77};
+    };
+    /* Beside the open chat the hand moves only as far as its cards need, and is made smaller only where they do not fit between the drawers: what it does not have to cover stays free to place a card on. */
+    let {hc, step, half} = sized(whole);
+    if (over) {
+      const edge = fan.parentElement.querySelector(".cm-stage-hand-arrow") ? 60 : 8;
+      if (2 * (half + edge) > between) ({hc, step, half} = sized(between));
+      const low = over.left + half + edge, high = whole - over.right - half - edge, middle = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, whole / 2));
+      tray.style.left = `${Math.max(0, 2 * middle - whole)}px`; tray.style.right = `${Math.max(0, whole - 2 * middle)}px`;
+    } else {tray.style.left = ""; tray.style.right = "";}
     tray.dataset.base = String(Math.round(base));   /* the boards are laid out above the hand's own height, so a larger Hand cards setting never shrinks them */
     tray.style.height = `${Math.round(Math.max(base, hc * 1.4 + 24))}px`;
     tray.style.setProperty("--hc", `${hc}px`);
     fan.style.setProperty("--fan-step", `${step.toFixed(1)}px`);
-    fan.style.setProperty("--fan-half", `${(spread * step + hc * .77).toFixed(1)}px`);
+    fan.style.setProperty("--fan-half", `${half.toFixed(1)}px`);
   }
   function pickPanel() {
     const id = hover ?? selected, pick = id === null ? null : findCard(id);
@@ -4383,12 +4549,12 @@ globalThis.CrankBoard = Object.seal({
     else for (const el of host.querySelectorAll('[data-zone-scroll]')) zonePositions.set(`${host.dataset.view}:${el.dataset.zoneScroll}`, [el.scrollLeft,el.scrollTop]);
     if(decisionPopup()){
       if(!popupDrawers)popupDrawers={left:stageRail,right:stageSide};
-      if(moduleSide('actions')==='right')stageSide=false;else stageRail=false;
-    }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
+      if(moduleSide('actions')==='right'){if(!chatOpen)stageSide=false;}else stageRail=false;
+    }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=chatOpen||popupDrawers.right;popupDrawers=null;}
     if (pileList) pileList.held = !!document.activeElement?.closest?.("#cm-pile-list");
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
-        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
+        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement) && !document.activeElement?.closest?.('[data-chat]'))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
     for(const saved of drawerPositions)if(saved.view===host.dataset.view){const drawer=document.getElementById(saved.id);if(drawer&&host.contains(drawer))drawer.scrollTop=saved.top;}
     const nextMain=host.querySelector('.cm-board-main');if(focusPosition&&nextMain?.querySelector('.cm-board-stage>.cm-mat')?.dataset.seat===focusPosition.seat)nextMain.scrollTop=focusPosition.y;
     host.dataset.rowScrollMatch = rowKey;
@@ -4417,6 +4583,7 @@ globalThis.CrankBoard = Object.seal({
     const fan = host.querySelector(":scope > .cm-hand-show"), coachEl = document.getElementById("cm-board-coach");
     for (const el of host.children) if (el !== fan) el.inert = !!fan || (el.matches(".cm-stage-rail, .cm-stage-side") && !el.classList.contains("is-open"));
     if (coachEl) coachEl.inert = !!fan;
+    if (C.chat.panel) C.chat.panel.inert = !!fan;
     if (fan) {
       if (!fan.contains(document.activeElement)) (fan.querySelector("[data-action=board-hand-do]:not([disabled])") || fan.querySelector(".cm-hand-held .cm-bcard, .cm-hand-fan .cm-bcard") || fan.querySelector(".cm-hand-close")).focus({preventScroll: true});
     } else if (handWas) {
@@ -4431,6 +4598,7 @@ globalThis.CrankBoard = Object.seal({
     if(liveCoach && host.contains(liveCoach)) host.after(liveCoach);
     if (!view) {host.innerHTML = `<p class="cm-board-loading">${status === "reconnecting" ? "Reconnecting to the game…" : "Opening the board…"}</p>`; return;}
     host.classList.add('cm-study');
+    keepSpots();
     applyHud(host);
     applyHistoryText(host);
     host.toggleAttribute("data-combat", !blocking() && combatAttacks().length > 0);
@@ -4555,7 +4723,7 @@ globalThis.CrankBoard = Object.seal({
       fitZoneNavigation(host);
       fitCombatStrip(host);
       fitSwapBar(host);
-      dock();
+      dock(); placeChat();
       /* THE QUESTION HELD TO THE WINDOW in Focus (ROB-26's blocking, Oct 20): it floats into a board that
          scrolls, so a long draft or an open "All block options" pushed No blocks and Confirm below the window. It is as
          tall as the window leaves below its top, and its middle scrolls (crankmagic-stage.css). Focus starts it lower
@@ -4831,11 +4999,11 @@ globalThis.CrankBoard = Object.seal({
     /** The table is playing (or just finished): draw the board in the page, and keep the socket open. `asked` is
         when the page asked for this read of the table (performance.now()). */
     show(t, asked) {
-      if (tableId !== t.tableId) {C.board.close(); tableId = t.tableId; view = null; focus = null; away.clear(); chatLog = []; chatDraft = "";}
+      if (tableId !== t.tableId) {C.board.close(); tableId = t.tableId; view = null; focus = null; away.clear(); chatOpen = false; chatUnread = 0;}
       if (spectating !== (t.spectating === true)) {spectating = t.spectating === true; if (socket) {disconnect(); view = null;}}
       /* What the table has said so far: the last 50 come with the table; the room's chat frames add to them. */
-      for (const m of t.chat || []) if (!chatLog.some((x) => x.id === m.id)) chatLog.push(m);
-      chatLog.sort((a, b) => a.id - b.id);
+      const written = C.chat.writing();
+      C.chat.table(t);
       attached = true;
       /* The table's list of who is away is the truth; the room's "away" frames only say it sooner. What it says
          of each seat (away, its mat) is redrawn when it changes. */
@@ -4851,9 +5019,11 @@ globalThis.CrankBoard = Object.seal({
       if (!document.getElementById("cm-board")) {
         records = null; saidKey = null;
         C.main.innerHTML = `<div class="cm-board" id="cm-board" data-view="${mode}"></div><div class="cm-board-callouts" id="cm-board-callouts" aria-hidden="true"></div><div class="cm-board-plays" id="cm-board-plays" aria-hidden="true"></div><aside class="cm-board-coach" id="cm-board-coach" aria-label="CrankMagic Coach" hidden></aside><p class="cm-sr-only" id="cm-board-said" role="status" aria-live="polite" aria-atomic="true"></p>`;
+        chatHere(written);
         draw();
         watch();
       } else {
+        chatHere(written);
         /* THE PAGE UNDER AN OPEN BOARD IS RENDERED AGAIN (ROB-700). Choosing a theme, say, renders the page: the table page is left (detach, which takes the
            stage and the watch of the board's size away) and shown again at once, its board still standing. With nothing new to draw the board stayed as it
            stood, without its stage: no landscape under it, its mats drawn over nothing, the action pop-up back at the top of the stage over the other
@@ -4880,6 +5050,7 @@ globalThis.CrankBoard = Object.seal({
       confirmEnd = false; historyOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
       coach.open = false; coach.asked += 1; coach.typing = false;
       calloutQueue = []; clearTimeout(calloutTimer); calloutTimer = null;
+      C.chat.away();
       gameChip();
     },
     /** A game of yours that is on: {tableId, turn}, or null. Play opens it. */
@@ -5484,7 +5655,8 @@ globalThis.CrankBoard = Object.seal({
       if(!globalThis.CrankMotion?.reduced()) document.querySelector(".cm-stage-fan-cards")?.animate([{transform:`translateX(${direction*28}px)`,opacity:.75},{transform:"translateX(0)",opacity:1}],{duration:180,easing:"ease-out"});
     }
   }
-  actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
+  actions["board-stage-side"] = () => {stageSide = chatOpen || !stageSide; chatOpen = false; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
+  actions["board-chat"] = () => {chatOpen = !chatOpen; stageSide = chatOpen; if (popupDrawers) popupDrawers.right = false; if (chatOpen) {chatUnread = 0; if (phone()) stageRail = false;} draw(); if (chatOpen) C.chat.show(true, {focus: true});};
   let modulePress = null;
   document.addEventListener('pointerdown', event => {
     const header = event.target.closest?.('.cm-stage-module>header');
@@ -5708,8 +5880,8 @@ globalThis.CrankBoard = Object.seal({
     if (optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return {ok: true, place: cardPlace(c)};
     return {ok: false, why: c.why || "Nothing to do with it now."};
   }
-  const handMatUnder = (x, y) => {
-    const mat = document.elementFromPoint(x, y)?.closest?.("#cm-board .cm-mat[data-seat]");
+  const handMatUnder = (x, y, hit = document.elementFromPoint(x, y)) => {
+    const mat = hit?.closest?.("#cm-board .cm-mat[data-seat]");
     return mat ? {mat, own: Number(mat.dataset.seat) === view?.seat} : null;
   };
   /* What the card can target now: "object:12" or "player:1" -> the offers that name it. */
@@ -5740,21 +5912,40 @@ globalThis.CrankBoard = Object.seal({
     return el && el.closest("#cm-board") ? el : null;
   };
   const membersOf = el => el.dataset.landMembers ? el.dataset.landMembers.split(",").map(Number) : [Number(el.dataset.card)];
-  /* Beside a card of your battlefield rows, within a little more than half a card: that card, and which side of it. */
-  function besideCard(mat, id, x, y) {
-    let best = null;
-    for (const el of mat.querySelectorAll(".cm-board-field [data-arrange-card]")) {
-      if (el.dataset.card === String(id)) continue;
-      const r = el.getBoundingClientRect();
-      if (y < r.top - r.height * .1 || y > r.bottom + r.height * .1) continue;
-      const gap = Math.max(r.left - x, x - r.right, 0);
-      if (gap <= r.width * .6 && (!best || gap < best.gap)) best = {el, gap, after: x > r.left + r.width / 2};
+  /* Where a card of yours held at (x, y) would stand: the middle as shares of its zone, and the box to draw. Null outside its zone (a land's is the lands', any
+     other card's the battlefield: the divider between them holds). Snapped, the nearest cell with no card in it, else the nearest with none placed in it. */
+  function spotAt(d, grid, x, y) {
+    const lands = /:(placed-)?lands$/.test(d.section), el = draggedEl(d), p = matPoint(grid, x, y), zone = el && placeZone(grid, lands, el.offsetWidth, el.offsetHeight);
+    if (!p || !zone || p.x < zone.l || p.y < zone.t || p.x > zone.l + zone.W || p.y > zone.t + zone.H) return null;
+    return {lands, ids: membersOf(el), ...spotIn(zone, el, grid, lands, p.x - zone.l, p.y - zone.t, d)};
+  }
+  /* Whether a cell's middle is where a pointer reaches the mat: a mark is laid at each middle and read back, whatever the table's tilt. */
+  function inSight(grid, zone) {
+    const marks = document.createElement("div"); marks.className = "cm-spot-marks"; marks.setAttribute("aria-hidden", "true");
+    marks.innerHTML = zone.cells.map((c) => `<i style="left:${zone.l + c.l + c.w / 2}px;top:${zone.t + c.t + c.h / 2}px"></i>`).join(""); grid.append(marks);
+    const at = [...marks.children].map((i) => i.getBoundingClientRect()); marks.remove();
+    const seen = new Set(zone.cells.filter((c, i) => grid.contains(document.elementFromPoint(at[i].x, at[i].y))));
+    return (c) => seen.has(c);
+  }
+  function spotIn(zone, el, grid, lands, x, y, memo = {}) {
+    const w = el.offsetWidth, h = el.offsetHeight, box = {l: Math.max(0, Math.min(zone.W - w, x - w / 2)), t: Math.max(0, Math.min(zone.H - h, y - h / 2)), w, h};
+    if (!snapping()) return {x: x / zone.W, y: y / zone.H, box, snap: false};
+    /* Measured once, and again when the board was drawn anew, or its size or the camera changed under the card: a fight that begins while it is held does both. */
+    const g = mode === "full" ? globalThis.CrankStage?.geometryNow?.() : null, laid = JSON.stringify([zone.W, zone.H, w, h, innerWidth, innerHeight, g && [g.angle, g.sx, g.pan, g.height]]);
+    if (memo.near?.el !== el || memo.near.laid !== laid) {
+      const own = el.closest(".cm-placed") || el, others = (part) => [...grid.querySelectorAll(`:scope>${part}`)].filter((o) => !o.contains(own) && !own.contains(o)).map((o) => {const b = boxIn(grid, o); return {...b, l: b.l - zone.l, t: b.t - zone.t};});
+      const placed = others(`.cm-board-placed${lands ? ".is-lands" : ":not(.is-lands)"}>.cm-placed`), rows = others(`${lands ? ".cm-board-lands" : ".cm-board-field"} [data-card-section]>*`);
+      const open = zone.cells.filter(freeOf(placed));
+      /* A place whose middle is under the hand, or off the window, is taken only where there is no other. */
+      const seen = inSight(grid, zone), clear = open.filter(freeOf(rows)), some = (...lists) => lists.find((list) => list.length) || zone.cells;
+      memo.near = {el, laid, open: some(clear.filter(seen), open.filter(seen), clear, open)};
     }
-    return best;
+    const cell = nearest(memo.near.open, x, y);
+    return {x: (cell.l + w / 2) / zone.W, y: (cell.t + h / 2) / zone.H, box: cell, snap: true};
   }
   /* WHAT LETTING GO HERE DOES. `kind` says it; `tag` is what the held card wears; `say` is a refusal worth a notice on release. */
   function dropAt(x, y) {
-    const d = handDrag, id = d.id, c = findCard(id), hit = document.elementFromPoint(x, y), over = handMatUnder(x, y);
+    const d = handDrag, id = d.id, c = findCard(id), hit = document.elementFromPoint(x, y), over = handMatUnder(x, y, hit);
     const off = (tag = "✗") => ({kind: "off", landing: "off", tag}), refused = why => ({kind: "refused", landing: "refused", tag: `✗ ${why}`, say: why});
     const stay = {kind: "stay", landing: "stay", tag: ""};
     if (!c || !view) return off();
@@ -5762,7 +5953,7 @@ globalThis.CrankBoard = Object.seal({
     const seatEl = hit?.closest?.("#cm-board :is(.cm-mat,.cm-stage-slot,.cm-flat-rear)[data-seat]"), seat = seatEl ? Number(seatEl.dataset.seat) : null;
     const box = target?.getBoundingClientRect(), side = box ? (x - box.left) / box.width : 0;
     const aimed = () => {
-      const aims = dropAims(id), key = target && !onSelf ? ids.map(i => `object:${i}`).find(k => aims.has(k)) : null;
+      const aims = heldAims(d), key = target && !onSelf ? ids.map(i => `object:${i}`).find(k => aims.has(k)) : null;
       const at = key ? aims.get(key) : !target && seat !== null && seat !== view.seat ? aims.get(`player:${seat}`) : null;
       if (!at) return null;
       const name = key ? findCard(at.to[1])?.name || "that card" : nameOf(seat), verb = d.from !== "field" ? "Cast" : isEquipment(c) ? "Equip" : "Use";
@@ -5800,10 +5991,11 @@ globalThis.CrankBoard = Object.seal({
       if (o) return picked.includes(o.index) ? {...stay, tag: "✓"} : {kind: "block", landing: "block", tag: `⛨ ${findCard(o.attackerId)?.name || "attacker"}`, index: o.index, el: target};
       if (over?.own && !target && pairs.some(o => picked.includes(o.index))) return {kind: "unblock", landing: "home", tag: "✗ Not blocking", mat: over.mat, indices: pairs.map(o => o.index).filter(i => picked.includes(i))};
     }
-    if (onSelf) return stay;
+    /* Let go over its own place: a card of a row has not moved, snapped; a placed one, or a free one, moves by as little as it was taken. */
+    if (onSelf && !(mine && d.section && canPlace() && (!snapping() || d.section.includes(":placed")))) return stay;
     /* The middle of a card is what the drop is for; its sides are a place beside it. */
-    const middle = target && side > .2 && side < .8;
-    if (mine && (middle || !target)) {
+    const middle = target && !onSelf && side > .2 && side < .8;
+    if (mine && (middle || !target || onSelf)) {
       const aim = aimed(); if (aim) return aim;
       const under = middle ? findCard(ids[0]) : null;
       if (under && isEquipment(c) && !(under.attachments || []).includes(id) && !under.types.includes("Land") && target.closest(".cm-mat")) return refused(equipWhy(c, under));
@@ -5811,39 +6003,65 @@ globalThis.CrankBoard = Object.seal({
     if (!d.section) return off(mine && isEquipment(c) ? "→ A creature" : "✗");
     const place = (row, to, after) => ({kind: "row", landing: "row", tag: "⇆", row, target: to?.dataset.card, after, el: to});
     const section = hit?.closest?.("[data-card-section]");
-    /* A land, and any card on another player's mat, keeps to its own row. */
-    if (!mine || !BATTLE_ROW.test(d.section) && !d.section.endsWith(":placed")) return section?.dataset.cardSection === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
-    if (!over?.own || !(section && !section.dataset.cardSection.endsWith(":lands") || hit.closest(".cm-board-field"))) return off("→ Battlefield");
-    if (!canPlace()) {const row = rowUnder(hit, y, view.seat); return row ? place(row, target, side > .5) : off();}
-    const beside = target && BATTLE_ROW.test(section?.dataset.cardSection) ? {el: target, after: side > .5} : target ? null : besideCard(over.mat, id, x, y);
-    if (beside) {const row = beside.el.closest("[data-card-section]"); return place({name: row.dataset.cardSection, el: row}, beside.el, beside.after);}
-    const grid = over.mat.querySelector(".cm-mat-grid"), field = grid.querySelector(".cm-board-field"), p = matPoint(grid, x, y);
-    if (!p || !field.offsetWidth || !field.offsetHeight) return off();
-    return {kind: "spot", landing: "spot", tag: "⤓", x: share((p.x - field.offsetLeft) / field.offsetWidth), y: share((p.y - field.offsetTop) / field.offsetHeight), grid};
+    const rowName = section?.dataset.cardSection || "", land = /:(placed-)?lands$/.test(d.section), ownRow = land ? rowName.endsWith(":lands") : BATTLE_ROW.test(rowName);
+    /* A card on another player's mat keeps to its own row. */
+    if (!mine) return rowName === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
+    if (!canPlace()) {
+      if (land) return rowName === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
+      if (!over?.own || !(section && !rowName.endsWith(":lands") || hit.closest(".cm-board-field"))) return off("→ Battlefield");
+      const row = rowUnder(hit, y, view.seat); return row ? place(row, target, side > .5) : off();
+    }
+    const grid = over?.own ? over.mat.querySelector(".cm-mat-grid") : null, spot = grid && spotAt(d, grid, x, y);
+    if (!spot) return off(land ? "→ Lands" : "→ Battlefield");
+    /* Snapped, over a card of a row it joins that row there. Free, it stands where it is, over that card. */
+    if (target && ownRow && snapping()) return place({name: rowName, el: section}, target, side > .5);
+    return {kind: "spot", landing: "spot", tag: spot.ids.length > 1 ? `⤓ ×${spot.ids.length}` : "⤓", grid, ...spot};
   }
   /* Bare table or mat under the pointer, not the hand's own tray. */
   const handBare = hit => !!hit?.closest?.(".cm-mat") && !hit.closest(".cm-stage-hand");
   const HAND_MARKS = ["is-hand-drop-ok", "is-hand-drop-no", "is-hand-drop-row", "is-hand-lifted", "is-drop-target", "is-drop-on", "is-drop-before", "is-drop-after"];
   const clearHandMarks = () => {document.querySelectorAll(HAND_MARKS.map(m => `.${m}`).join(",")).forEach(el => el.classList.remove(...HAND_MARKS)); document.querySelectorAll(".cm-spot-here").forEach(el => el.remove());};
+  /* What the held card can target, read once for a view: a board of thirty cards is not searched again at every move of the pointer. */
+  function heldAims(d) {
+    if (d.aimed?.view !== view || d.aimed.sending !== sending || d.aimed.el !== d.el) d.aimed = {view, sending, el: d.el, aims: dropAims(d.id)};
+    return d.aimed.aims;
+  }
   function handDragPaint(x, y) {
     const d = handDrag; if (!d?.ghost) return;
     d.x = x; d.y = y;
     d.ghost.style.transform = `translate(${Math.round(x - d.w / 2)}px,${Math.round(y - d.h * .4)}px)`;
-    clearHandMarks(); draggedEl(d)?.classList.add("is-hand-lifted");
-    /* Everything it can target now, lit while it is held. */
-    const aims = dropAims(d.id);
-    if (aims.size) for (const el of document.querySelectorAll("#cm-board .cm-mat .cm-bcard[data-card]")) if (membersOf(el).some(i => i !== d.id && aims.has(`object:${i}`))) el.classList.add("is-drop-target");
-    const at = dropAt(x, y), tag = d.ghost.querySelector(".cm-hand-ghost-tag"), no = at.kind === "refused";
+    /* The marks of a drag are set once, and again only when the board was drawn anew under it. */
+    if (!d.marked || !d.el.isConnected) {
+      d.el = draggedEl(d) || d.el; d.marked = []; d.near = null; clearHandMarks(); d.el.classList.add("is-hand-lifted");
+      /* Everything it can target now, lit while it is held. */
+      const aims = heldAims(d);
+      if (aims.size) for (const el of document.querySelectorAll("#cm-board .cm-mat .cm-bcard[data-card]")) if (membersOf(el).some(i => i !== d.id && aims.has(`object:${i}`))) el.classList.add("is-drop-target");
+    }
+    const at = dropAt(x, y), tag = d.ghost.querySelector(".cm-hand-ghost-tag"), no = at.kind === "refused", marks = [], mark = (el, name) => {if (el) marks.push([el, name]);};
     d.ghost.classList.toggle("is-refused", no); d.ghost.dataset.landing = at.landing;
-    tag.textContent = at.tag; tag.hidden = !at.tag;
-    if (no) handMatUnder(x, y)?.own && handMatUnder(x, y).mat.classList.add("is-hand-drop-no");
-    else if (at.kind === "play" || at.kind === "home" || at.kind === "unblock") at.mat.classList.add("is-hand-drop-ok");
+    if (tag.textContent !== at.tag) tag.textContent = at.tag;
+    tag.hidden = !at.tag;
+    if (no) {const mat = handMatUnder(x, y); if (mat?.own) mark(mat.mat, "is-hand-drop-no");}
+    else if (at.kind === "play" || at.kind === "home" || at.kind === "unblock") mark(at.mat, "is-hand-drop-ok");
     if (at.kind === "play") {
       const own = at.mat.dataset.seat, row = at.landing === "lands" ? at.mat.querySelector(`[data-card-section="${own}:lands"]`) : at.landing === "battlefield" ? at.mat.querySelector(".cm-board-field") : null;
-      row?.classList.add("is-hand-drop-row");
-    } else if (at.kind === "hand" || at.kind === "row") at.el?.classList.add(at.after ? "is-drop-after" : "is-drop-before");
-    else if (["aim", "attack", "block"].includes(at.kind)) at.el?.classList.add("is-drop-on");
-    else if (at.kind === "spot") at.grid.insertAdjacentHTML("beforeend", `<i class="cm-spot-here" aria-hidden="true" style="--fx:${at.x};--fy:${at.y}"></i>`);
+      mark(row, "is-hand-drop-row");
+    } else if (at.kind === "hand" || at.kind === "row") mark(at.el, at.after ? "is-drop-after" : "is-drop-before");
+    else if (["aim", "attack", "block"].includes(at.kind)) mark(at.el, "is-drop-on");
+    if (marks.length !== d.marked.length || marks.some(([el, name], i) => d.marked[i][0] !== el || d.marked[i][1] !== name)) {
+      for (const [el, name] of d.marked) el.classList.remove(name);
+      for (const [el, name] of marks) el.classList.add(name);
+      d.marked = marks;
+    }
+    paintSpot(at.kind === "spot" ? at : null);
+  }
+  /* The place a held card would take, drawn where it would stand. */
+  function paintSpot(at) {
+    let here = document.querySelector(".cm-spot-here");
+    if (!at) {here?.remove(); return;}
+    if (here?.parentElement !== at.grid) {here?.remove(); here = Object.assign(document.createElement("i"), {className: "cm-spot-here"}); here.setAttribute("aria-hidden", "true"); at.grid.append(here);}
+    here.classList.toggle("is-lands", at.lands);
+    Object.assign(here.style, {left: `${at.box.l}px`, top: `${at.box.t}px`, width: `${at.box.w}px`, height: `${at.box.h}px`});
   }
   function handDragLift(x, y) {
     const d = handDrag, c = d && findCard(d.id); if (!c || d.lifted) return;
@@ -5868,6 +6086,7 @@ globalThis.CrankBoard = Object.seal({
   }
   function handDragMove(event) {
     const d = handDrag; if (!d || event.pointerId !== d.pointerId) return;
+    if (!d.touch && event.buttons === 0) return handDragEnd();   /* let go where the page could not hear it: the card goes back */
     if (d.lifted) return handDragPaint(event.clientX, event.clientY);
     const far = Math.hypot(event.clientX - d.x, event.clientY - d.y);
     if (d.touch) {if (far > 10) handDragEnd(); return;}           /* a finger that moved before the hold is a swipe */
@@ -5887,10 +6106,10 @@ globalThis.CrankBoard = Object.seal({
     if (at.kind === "home") return attackBack(id);
     if (at.kind === "block") return draftBlock(at.index);
     if (at.kind === "unblock") {for (const i of at.indices) draftBlock(i); return;}
-    if (at.kind === "spot") return placeCard(key, at.x, at.y);
+    if (at.kind === "spot") return placeCards(at.ids, at.x, at.y, at.snap);
     if (at.kind === "row") {
       if (at.row.el && at.row.name === d.section) return reorderCard(at.row.el, key, at.target, at.after);
-      moveToRow(key, at.row, at.target, at.after);
+      moveToRow(key, at.row, at.target, at.after, membersOf(draggedEl(d) || d.el));
     }
   }
   function handDragCancel(event) {if (handDrag && event.pointerId === handDrag.pointerId) handDragEnd();}
@@ -5898,7 +6117,8 @@ globalThis.CrankBoard = Object.seal({
     handClickGuard = false;
     /* Ctrl, Alt and Cmd with a drag stretch the table and size its cards. */
     if (handDrag || event.button !== 0 || !view || event.isPrimary === false || event.ctrlKey || event.altKey || event.metaKey) return;
-    const at = event.target.closest?.(".cm-bcard[data-card]"); if (!at) return;
+    /* The quick tab of a small card covers its middle: a mouse that moves off a press there takes the card. A finger held on it presses it, as ever. */
+    const at = event.target.closest?.(".cm-bcard[data-card]") || (event.pointerType === "touch" ? null : cardUnder(event.target.closest?.(".cm-undo-drawer"))); if (!at) return;
     const from = at.matches(HAND_CARD) ? "hand" : at.matches(FIELD_CARD) ? "field" : at.matches(PILE_CARD) ? "pile" : null, id = Number(at.dataset.card);
     if (!from || from === "pile" && at.closest("[data-zone]")?.dataset.zone !== "command" && !optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return;
     /* An attached card is dragged to move it to another; a card that is no longer attached has a place of its own. */
@@ -5917,7 +6137,58 @@ globalThis.CrankBoard = Object.seal({
     if (event.key !== "Escape" || !handDrag?.lifted) return;
     event.preventDefault(); event.stopImmediatePropagation(); handDragEnd();
   }, true);
-  actions["board-line-up"] = () => {saveSpots([]); draw();};
+  addEventListener("blur", () => {if (handDrag?.lifted) handDragEnd();});
+  actions["board-line-up"] = () => lineUp();
+  actions["board-snap"] = () => {keep(SNAP_KEY, snapping() ? "off" : "on"); draw();};
+  /* A placed card moved a step by the keyboard: snapped, to the next cell that way with no card placed in it; free, a little. Either way only where a
+     pointer reaches it: past the hand, never under it, and not at all where there is no such place that way. */
+  function stepPlaced(el, step) {
+    const lands = !!el.closest(".cm-board-placed.is-lands"), own = el.closest(".cm-placed"), grid = el.closest(".cm-mat-grid"), ids = membersOf(el);
+    const w = el.offsetWidth, h = el.offsetHeight, zone = placeZone(grid, lands, w, h), snap = snapping(), stands = {l: own.offsetLeft, t: own.offsetTop + own.offsetHeight - h};
+    let way;
+    if (snap) {
+      const others = [...own.parentElement.querySelectorAll(":scope>.cm-placed")].filter(o => o !== own).map(o => ({l: o.offsetLeft, t: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight}));
+      const at = nearest(zone.cells, stands.l + w / 2, stands.t + h / 2), far = cell => Math.abs(cell.c - at.c) + Math.abs(cell.r - at.r);
+      way = zone.cells.filter(cell => step[0] ? cell.r === at.r && (cell.c - at.c) * step[0] > 0 : cell.c === at.c && (cell.r - at.r) * step[1] > 0).filter(freeOf(others)).sort((a, b) => far(a) - far(b));
+    } else {
+      const inside = (n, most) => Math.max(0, Math.min(most, n));
+      way = Array.from({length: 25}, (_, i) => ({l: inside(stands.l + step[0] * .04 * zone.W * (i + 1), zone.W - w), t: inside(stands.t + step[1] * .08 * zone.H * (i + 1), zone.H - h), w, h}));
+    }
+    const to = way.find(inSight(grid, {...zone, cells: way}));
+    if (to) placeCards(ids, (to.l + w / 2) / zone.W, (to.t + h / 2) / zone.H, snap);
+  }
+  /* M PICKS UP THE CARD WITH THE FOCUS (ROB-770): it stands on its own where it is, the arrows move it, Enter leaves it there and Escape puts it back as it was. */
+  const carriedEl = () => carry && [...document.querySelectorAll("#cm-board .cm-placed .cm-bcard[data-card]")].find(el => membersOf(el).some(id => String(id) === carry.id));
+  const letCarryGo = () => {carry = null; document.querySelectorAll("#cm-board .is-carried").forEach(el => el.classList.remove("is-carried"));};
+  function endCarry(back) {
+    const was = carry; if (!was) return;
+    carry = null; if (back) saveSpots(was.was);
+    draw(); [...document.querySelectorAll(FIELD_CARD)].find(el => membersOf(el).some(id => String(id) === was.id))?.focus({preventScroll: true});
+    say(back ? `${was.name} is back where it was.` : `${was.name} stays there.`);
+  }
+  addEventListener("keydown", event => {
+    if (!view || event.ctrlKey || event.metaKey || event.altKey) return;
+    const active = document.activeElement, step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+    const letterM = event.key === "M" || event.key.toUpperCase() === "M";   /* M as Help writes it, with or without Shift */
+    if (carry) {
+      const el = carriedEl();
+      if (!el || active !== el && active !== document.body) return letCarryGo();   /* the focus went elsewhere: it stays where it is */
+      if (!step && !letterM && !["Enter", " ", "Escape"].includes(event.key)) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (!step) return endCarry(event.key === "Escape");
+      stepPlaced(el, step); carriedEl()?.focus({preventScroll: true}); return;
+    }
+    if (!letterM || !canPlace() || view.spectator === true || !active?.matches?.(FIELD_CARD) || !active.hasAttribute("data-arrange-card")) return;
+    const c = findCard(Number(active.dataset.card)), grid = active.closest(".cm-mat.is-you .cm-mat-grid"); if (!c || !grid || c.controller !== view.seat) return;
+    event.preventDefault(); event.stopImmediatePropagation(); peek(null);
+    const lands = c.types.includes("Land"), zone = placeZone(grid, lands, active.offsetWidth, active.offsetHeight), box = boxIn(grid, active), ids = membersOf(active);
+    carry = {id: String(ids[0]), name: c.name || "The card", was: spots().map(p => [...p])};
+    if (active.closest(".cm-board-placed")) draw();
+    else {const at = spotIn(zone, active, grid, lands, box.l - zone.l + box.w / 2, box.t - zone.t + box.h / 2); placeCards(ids, at.x, at.y, at.snap);}
+    carriedEl()?.focus({preventScroll: true});
+    say(`Moving ${carry.name}. Arrow keys move it, Enter leaves it there, Escape puts it back.`);
+  }, true);
+  addEventListener("pointerdown", () => {if (carry) letCarryGo();}, true);
   /* THE KEYBOARD'S WAY (Shift + Alt: Alt + Left alone is the browser's Back; Rob, 2026-10-27): along a row or the hand; up and down
      between the battlefield's rows; a card that stands on its own moves a step any way. */
   document.addEventListener("keydown", event => {
@@ -5932,11 +6203,7 @@ globalThis.CrankBoard = Object.seal({
       return;
     }
     const section = el.closest("[data-card-section]"), name = section.dataset.cardSection, [seat, area] = name.split(":");
-    if (area === "placed") {
-      event.preventDefault();
-      const [, x, y] = spots().find(p => p[0] === id) || [id, .5, .5];
-      placeCard(id, x + step[0] * .04, y + step[1] * .08); refocus(FIELD_CARD); return;
-    }
+    if (area.startsWith("placed")) {event.preventDefault(); stepPlaced(el, step); refocus(FIELD_CARD); return;}
     if (step[1]) {
       const other = step[1] < 0 ? "creatures" : "others";
       if (!BATTLE_ROW.test(name) || area === other || !isYou(Number(seat))) return;
@@ -5966,7 +6233,7 @@ globalThis.CrankBoard = Object.seal({
     ids.splice(ids.indexOf(target.dataset.module) + Number(after), 0, id);
     savePaneModules(ids,side);
   });
-  actions["board-stage-rail"] = () => {stageRail = !stageRail; keep(RAIL_KEY, stageRail ? "open" : "shut"); if (phone() && stageRail) stageSide = false; draw();};
+  actions["board-stage-rail"] = () => {stageRail = !stageRail; keep(RAIL_KEY, stageRail ? "open" : "shut"); if (phone() && stageRail) {stageSide = false; chatOpen = false;} draw();};
   actions["board-camera"] = () => {cameraOpen = !cameraOpen; tableMenuOpen = false; draw();};
   /* CAMERA ▾ CLOSES ON A PRESS ANYWHERE OUTSIDE IT (Rob, 2026-10-25), as Profile and History do. Taken out where it is,
      not by a redraw, so the press still reaches what it was on; caught on the way down, so a card's own handler that
@@ -6199,7 +6466,7 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", ...Object.values(OTHERS_KEYS), REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", ...Object.values(OTHERS_KEYS), REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY, SNAP_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     matRect = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, boards: 100, foes: 100, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();
@@ -7066,13 +7333,13 @@ globalThis.CrankBoard = Object.seal({
     const fromMenu=!!el?.closest?.('#cm-table-menu');if(fromMenu)tableMenuOpen=false;
     coach.open=!coach.open;historyOpen=false;
     const request=coachFocusRequest=coach.open?{key:coachKey(),matchId:view?.matchId,armed:false,from:null}:null;
-    if(coach.open){if(!moduleSide("coach"))inspection=null;panelOpen=false;openModuleDrawer("coach");if(phone()){stageSide=true;stageRail=false;}}
+    if(coach.open){if(!moduleSide("coach"))inspection=null;panelOpen=false;openModuleDrawer("coach");if(phone()){stageSide=true;chatOpen=false;stageRail=false;}}
     draw();drawCoach();if(fromMenu)document.querySelector('#cm-board [data-action=board-table-menu]')?.focus({preventScroll:true});
     if(request){request.from=C.focusKey(document.activeElement);request.armed=true;focusRequestedCoach(document.getElementById('cm-board-coach'));}
   };
   document.addEventListener('pointerdown',event=>{if(coachFocusRequest?.armed&&!event.target.closest?.('#cm-board-coach'))coachFocusRequest=null;},true);
   document.addEventListener('keydown',event=>{if(coachFocusRequest?.armed&&!['Shift','Control','Alt','Meta'].includes(event.key))coachFocusRequest=null;},true);
-  actions["board-recommend"] = () => {coach.open=true;if (!moduleSide("coach")) inspection = null;openModuleDrawer("coach");if(phone()){stageSide=true;stageRail=false;}draw();drawCoach();ask_("What are my best actions right now?");};
+  actions["board-recommend"] = () => {coach.open=true;if (!moduleSide("coach")) inspection = null;openModuleDrawer("coach");if(phone()){stageSide=true;chatOpen=false;stageRail=false;}draw();drawCoach();ask_("What are my best actions right now?");};
   actions["board-coach-ask"] = (el) => ask_(el.dataset.q);
   /* Show me: the cards an answer names, lit on the board for four seconds. Why?: each play's reason, one sentence. */
   actions["board-coach-show"] = (el) => {

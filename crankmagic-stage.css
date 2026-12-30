@@ -321,6 +321,9 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 .cm-hand-ghost-tag[hidden]{display:none}
 .cm-hand-ghost:is([data-landing=target],[data-landing=attack],[data-landing=block],[data-landing=spot],[data-landing=row],[data-landing=hand])>:not(.cm-hand-ghost-tag){opacity:.55}
 .cm-hand-ghost:is([data-landing=target],[data-landing=attack],[data-landing=block],[data-landing=spot],[data-landing=row],[data-landing=hand]){background:#1c222780}
+/* The place it would take is read through the held card, which can lie right over it. */
+.cm-hand-ghost[data-landing=spot]{background:none;border-color:transparent}
+.cm-hand-ghost[data-landing=spot]>:not(.cm-hand-ghost-tag){opacity:.4}
 .cm-bcard[data-arrange-card]{touch-action:manipulation}
 #matrix-v2 .cm-board .cm-bcard.is-drop-target{outline:3px dashed #a8dfbf;outline-offset:2px}
 #matrix-v2 .cm-board .is-drop-on{outline:4px solid #a8dfbf;outline-offset:2px;filter:brightness(1.15)}
@@ -331,7 +334,13 @@ body.cm-hand-dragging,body.cm-hand-dragging *{cursor:grabbing!important;user-sel
 #matrix-v2 .cm-board .cm-stage-fan-slot.is-drop-after .cm-bcard,#matrix-v2 .cm-board .cm-hand-slot.is-drop-after .cm-bcard{box-shadow:6px 0 0 #a8dfbf}
 /* A card that stands where the player put it: its middle at --fx, --fy of the battlefield, kept whole inside it. The layer covers the battlefield's cell and lets every press through but the cards'. */
 #matrix-v2 .cm-board .cm-board-placed[data-card-section]{grid-column:1;grid-row:1;position:relative;display:block;width:auto;height:auto;max-height:none;padding:0;overflow:visible;pointer-events:none;z-index:6}
+#matrix-v2 .cm-board .cm-board-placed.is-lands,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here.is-lands{grid-row:3 / 4}
 #matrix-v2 .cm-board .cm-board-placed>*{pointer-events:auto}
+#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-marks{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.cm-spot-marks>i{position:absolute;width:1px;height:1px}
+/* Each placed card is one layer with its badges: a power and toughness under another card stays under it. */
+#matrix-v2 .cm-board .cm-board-placed>.cm-placed{isolation:isolate}
+#matrix-v2 .cm-board .cm-placed.is-carried .cm-bcard{outline:3px dashed var(--color-aether);outline-offset:3px}
 #matrix-v2 .cm-board .cm-board-placed>.cm-placed,#matrix-v2 .cm-board .cm-mat-grid>.cm-spot-here{position:absolute;left:clamp(0px,calc(var(--fx)*100% - var(--bc)/2),calc(100% - var(--bc)));top:clamp(0px,calc(var(--fy)*100% - var(--bc)*var(--card-tall)/2),calc(100% - var(--bc)*var(--card-tall)));line-height:0}
 #matrix-v2 .cm-board .cm-board-placed>:is(.cm-placed,.cm-placed-reset):is(:hover,:focus-within){z-index:9;position:absolute}
 #matrix-v2 .cm-board .cm-placed>.cm-bcard,#matrix-v2 .cm-board .cm-placed>.cm-card-slot>.cm-bcard{margin:0}
@@ -1805,17 +1814,80 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 .cm-chat-list{list-style:none;margin:0;padding:0;max-height:min(40vh,320px);min-height:96px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .cm-chat-line b{color:var(--color-ink);font-weight:700;margin-right:4px}
 .cm-chat-line span{color:var(--color-ink)}
-.cm-chat-line.is-mine b{color:var(--v-accent,var(--color-aether))}
+.cm-chat-line.is-mine b{color:var(--color-muted)}
 .cm-chat-empty{margin:auto 0}
 .cm-chat-form{display:flex;gap:6px}
 .cm-chat-input{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--color-field-line,var(--color-line-strong));border-radius:var(--radius-control);background:var(--color-bg);color:var(--color-ink);font:inherit;font-size:13px}
 .cm-chat-input:disabled{opacity:.6}
+.cm-chat-line time{color:var(--color-muted);font-size:11px}
+.cm-chat-line.is-first:not(:first-child){margin-top:6px}
+.cm-chat-line span{white-space:pre-wrap}
+.cm-chat-error{margin:0;color:var(--color-ink);font-size:13px;font-weight:700;border-left:3px solid var(--color-danger,currentColor);padding-left:8px}
+/* WHO IS TYPING (Rob, 2026-12-29): the name, the words, and three dots that dim out and fill again one after another. The line keeps its
+   height when nobody is, so the messages never jump. */
+.cm-chat-typing{display:flex;align-items:center;gap:6px;min-height:18px;margin:0;font-size:13px;line-height:18px;color:var(--color-muted)}
+.cm-chat-typing>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-chat-dots{display:inline-flex;gap:4px;flex:none}
+.cm-chat-dots i{width:6px;height:6px;border-radius:50%;background:var(--color-ink);animation:cm-chat-dot 1.2s ease-in-out var(--dots-at,0ms) infinite}
+.cm-chat-dots i:nth-child(2){animation-delay:calc(var(--dots-at,0ms) + .2s)}
+.cm-chat-dots i:nth-child(3){animation-delay:calc(var(--dots-at,0ms) + .4s)}
+@keyframes cm-chat-dot{0%,70%,100%{opacity:.2}30%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.cm-chat-dots i{animation:none;opacity:.7}}
+html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
+/* The one panel the lobby and the board show (crankmagic-chat.js). */
+#matrix-v2 .cm-chat-panel{position:fixed;z-index:40;box-sizing:border-box;padding:12px;background:var(--color-panel);color:var(--color-ink);border-left:1px solid var(--color-line-strong)}
+#matrix-v2 .cm-chat-panel[hidden],#matrix-v2 .cm-chat-tab[hidden]{display:none}
+#matrix-v2 .cm-chat-panel>header{display:flex;align-items:center;justify-content:space-between;flex:none}
+#matrix-v2 .cm-chat-panel h2{margin:0;font:700 17px/1.4 var(--font-body);letter-spacing:0;text-transform:none;color:var(--color-ink)}
+#matrix-v2 .cm-chat-close{width:36px;height:36px;padding:0;border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised);color:var(--color-ink);font-size:16px;cursor:pointer}
+.cm-chat-scroll{position:relative;flex:1 1 auto;min-height:0;display:flex}
+#matrix-v2 .cm-chat-panel .cm-chat-list{flex:1;max-height:none;min-height:0;font-size:15px;line-height:1.4;overscroll-behavior:contain}
+#matrix-v2 .cm-chat-panel :is(.cm-chat-typing,.cm-chat-form,.cm-chat-error){flex:none}
+#matrix-v2 .cm-chat-panel .cm-chat-line time{font-size:12px}
+#matrix-v2 .cm-chat-panel .cm-chat-line.is-first>span{display:block}
+#matrix-v2 .cm-chat-panel .cm-chat-input{height:40px;margin:0;font-size:16px}   /* under 16px an iPhone zooms the page into the box */
+#matrix-v2 .cm-chat-panel .cm-chat-form .v-button{height:40px;min-height:40px}
+#matrix-v2 .cm-chat-panel :is(.cm-chat-list,button,input):focus-visible{outline:2px solid var(--color-focus,var(--color-ink));outline-offset:-2px}
+#matrix-v2 .cm-chat-newer{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:6px 12px;border:1px solid var(--color-line-strong);border-radius:999px;background:var(--color-raised);color:var(--color-ink);font:700 13px/1 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-chat-newer[hidden]{display:none}
+.cm-chat-left{margin:0;font-size:12px;color:var(--color-muted);text-align:right}
+/* In the lobby: a column down the right side, with the page moved over for it; narrower, over the page; on a phone, a sheet at its foot.
+   Shut, it is a tab on the edge, as the game's own drawers have. */
+#matrix-v2 .cm-chat-panel[data-where=lobby]{top:0;right:0;bottom:0;width:320px}
+#matrix-v2 .cm-chat-tab{position:fixed;right:0;top:140px;z-index:39;display:flex;align-items:center;gap:6px;writing-mode:vertical-rl;padding:14px 6px;border:1px solid var(--color-line-strong);border-right:0;border-radius:10px 0 0 10px;background:var(--color-raised);color:var(--color-ink);font:700 14px/1 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-chat-tab:is(:hover,:focus-visible){background:var(--color-line)}
+#matrix-v2 .cm-chat-count{writing-mode:horizontal-tb;min-width:20px;padding:4px 5px;box-sizing:border-box;border-radius:999px;background:var(--color-money,#2f8f6b);color:#fff;font:700 12px/1 var(--font-body);text-align:center}
+@media(min-width:1360px){#matrix-v2 #cm-main[data-chat-beside=open]{padding-right:344px}}
+@media(max-width:900px){
+  #matrix-v2 .cm-chat-panel[data-where=lobby]{top:auto;left:0;width:auto;height:min(60dvh,460px);bottom:var(--keyboard,0px);border-left:0;border-top:1px solid var(--color-line-strong);border-radius:14px 14px 0 0}
+  #matrix-v2 .cm-chat-tab{top:auto;bottom:0;right:16px;writing-mode:horizontal-tb;padding:14px 18px;border-right:1px solid var(--color-line-strong);border-bottom:0;border-radius:10px 10px 0 0}
+}
+/* At the table: a tab under Stack's (beside it on a phone), and the panel over the drawer's place, which is drawn empty for it. */
+#matrix-v2 .cm-chat-panel[data-where=board]{border-left:0;z-index:56}   /* over the board (50), under its plays and callouts (57, 58) and the Coach (75) */
+#matrix-v2 .cm-board[data-phone]~.cm-chat-panel{z-index:61;border-top:1px solid var(--color-line-strong);border-radius:14px 14px 0 0}   /* a phone's board is 60 */
+#matrix-v2 .cm-board .cm-stage-side.is-chat{overflow:hidden}
+#matrix-v2 .cm-board:not([data-phone]) .cm-stage-chat::before,#matrix-v2 .cm-board:not([data-phone]) .cm-stage-chat::after{clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - var(--tab-cut)))}
+#matrix-v2 .cm-board[data-shell=shared]:not([data-phone])>.cm-stage-chat::before{right:max(0px - 1px,0px - var(--play-inspector,0px) - var(--stage-side-offset,0px))}   /* its rim stops at the edge too, as the Stack tab's does */
+#matrix-v2 .cm-board[data-phone] .cm-stage-chat{left:50%;right:auto;transform:translateX(-50%)}
+#matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal}
+/* A line on its way says so once that takes a moment; one the table refused can be sent again. */
+.cm-chat-line.is-sending>span{opacity:.75}
+.cm-chat-state{color:var(--color-muted);font-size:12px;font-style:normal}
+.cm-chat-line.is-sending .cm-chat-state{animation:cm-chat-late .01s .6s both}
+@keyframes cm-chat-late{from{opacity:0}to{opacity:1}}
+#matrix-v2 .cm-chat-again{padding:4px 8px;border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised);color:var(--color-ink);font:700 12px/1.3 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-chat-form .v-button[aria-disabled=true]{opacity:.55;cursor:default}
+/* Beside a question with no room for the messages: the row a line is written in, and the way out. */
+#matrix-v2 .cm-chat-panel[data-slim]{flex-direction:row;align-items:center;padding:4px 8px;border-radius:0}
+#matrix-v2 .cm-chat-panel[data-slim]>:not(.cm-chat-form,header),#matrix-v2 .cm-chat-panel[data-slim]>header>h2{display:none}
+#matrix-v2 .cm-chat-panel[data-slim]>.cm-chat-form{flex:1;min-width:0}
+#matrix-v2 .cm-chat-panel[data-slim]>header{order:1}
 .cm-stage-watching{gap:8px}
 .cm-stage-watching small{color:var(--color-muted);font-size:11px}
 
 /* The lobby, as Rob asked (2026-10-28): an AI seat's editor is in front of the table's rules, not behind them; a focus ring in two tones
    stands out on any sea, mat or panel; the Pre-lobby's links read on the dark themes. */
-#matrix-v2 .cm-lb-grid .cm-seat-q:has(.cm-lb-edit){z-index:8}
+#matrix-v2 .cm-lb-grid .cm-seat-q:has(.cm-lb-edit){z-index:8;overflow:visible}   /* a seat narrower than its editor (the chat open beside the lobby) lets it out */
 #matrix-v2 .cm-lb .cm-lb-grid :is(button,a,input,select):focus-visible{outline:2px solid #11161f;outline-offset:2px;box-shadow:0 0 0 2px #ffffff}
 #matrix-v2 .cm-lb .cm-lb-leave{color:var(--color-ink);text-decoration:underline;text-underline-offset:3px}
 
@@ -2376,6 +2448,9 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board .cm-camera-row>output{text-align:right;color:var(--color-ink);font-variant-numeric:tabular-nums}
 /* The sliders are bare ranges, not fields: the general input rule's padding and height kept each thumb short of both ends (Rob, 2026-10-26). */
 #matrix-v2 .cm-board .cm-camera-row>input[type=range]{width:100%;min-width:0;height:20px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;accent-color:#87c6a1}
+/* Snap to grid (ROB-770): the Settings window's own switch, at the slider's place. */
+#matrix-v2 .cm-board .cm-camera-snap>.cm-set-switch{justify-self:end}
+.cm-camera-snap>.cm-set-switch::after{inset:-2px}
 #matrix-v2 .cm-board .cm-drop .cm-board-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #matrix-v2 .cm-board .cm-drop .cm-board-views .v-button{width:100%;min-width:0;padding:0 4px;font-size:13px}
 #matrix-v2 .cm-board .cm-camera-seats{display:flex;align-items:center;gap:8px;font-size:13px}

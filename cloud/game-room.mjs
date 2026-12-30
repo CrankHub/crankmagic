@@ -51,6 +51,20 @@ export const tableCards = (name) => tableDefinition(name) ?? basicCards(name);
    directory has no definition. No other table seats one (game/room/table.mjs, `candidates`). */
 export const tableCandidates = (name) => candidateDefinition(name);
 
+/* WHO A SOCKET WITH NO SEAT BELONGS TO: the lobby's chat keeps it in its tags, a spectator (tagged "watch" alone) in its attachment. Both
+   outlive the object's sleep, stay inside it, and are never sent to anyone. A tag is 256 characters at most, so a longer address is left out, and hears nothing. */
+const LOBBY_SOCKETS = 4;   /* one person's lobby sockets at a table: a fifth closes the oldest */
+const personTags = (who) => [`mail:${who.email}`, `name:${who.name}`, ...(who.admin ? ["owner"] : [])].filter((tag) => tag.length <= 256);
+const personOf = (tags) => {
+  const of = (key) => (tags.find((tag) => tag.startsWith(`${key}:`)) ?? "").slice(key.length + 1);
+  return {email: of("mail"), name: of("name"), admin: tags.includes("owner")};
+};
+/* A `{type:"typing"}` frame, or null: looked for in a short message only, so a game's own frames are read once, by the room. */
+const typingFrame = (message) => {
+  if (typeof message !== "string" || message.length > 64 || !message.includes('"typing"')) return null;
+  try {const frame = JSON.parse(message); return frame?.type === "typing" ? frame : null;} catch {return null;}
+};
+
 /* A Durable Object's storage, as the M4 storage contract (game/engine/storage.mjs): strings in, strings out. */
 export function objectStorage(storage) {
   return {
@@ -310,6 +324,8 @@ export class GameRoom {
  *   GET  /table/brief    the Coach's brief for your seat (X13), asked for by the Worker's AI door alone
  *   GET  /connect (websocket), once the game is on: the seat this address holds
  *   GET  /connect?watch=1  a spectator (lounge-contract §4): the public view alone, no action taken
+ *   GET  /connect?lobby=1  the lobby's chat (§5): what is said and who is typing, whether or not a game is on; never a view
+ *   ws   {type:"typing", on}  who is typing, passed to the others and kept nowhere (§5)
  *   POST /table/seat {op, seatId, ...}   remove | add-ai | edit-ai          POST /table/request-join, POST /table/request {requestId, accept}
  *   POST /table/quit     the host or the admin ends the table for everyone  GET /table/log[?match&before&limit] POST /table/chat {text}
  *   /lounge/report|live|mine   when this object is the registry (REGISTRY, cloud/lounge.mjs): the lounge's list of live tables
@@ -436,7 +452,7 @@ export class GameTable extends GameRoom {
       }
       if (route === "POST /table/chat") {
         const message = await t.lounge.chat(who, (await body()).text, now);
-        this.announce({type: "chat", message});
+        await this.toChat({type: "chat", message});
         return reply(201, {message});
       }
       if (route === "GET /table/record") return reply(200, {record: await t.record(email, url.searchParams.get("match") || undefined)});
@@ -465,11 +481,22 @@ export class GameTable extends GameRoom {
       if (route === "GET /connect") {
         if (request.headers.get("upgrade") !== "websocket") return reply(426, {error: "Connect with a WebSocket."});
         /* A SPECTATOR (lounge-contract §4): tagged "watch", sent the public view alone, and read no further than asking for it. */
+        /* THE LOBBY'S CHAT (§5): tagged "lobby". It holds no seat's place: no view is sent on it, and closing it drops nobody. */
+        if (url.searchParams.get("lobby") === "1") {
+          if (!(await t.lounge.mayHear(who))) throw new TableError(403, "Only the people at this table can read its chat.");
+          const mine = this.ctx.getWebSockets().filter((s) => {const g = this.ctx.getTags(s); return g[0] === "lobby" && g.includes(`mail:${email}`);});
+          for (const old of mine.slice(0, Math.max(0, mine.length - LOBBY_SOCKETS + 1))) {try {old.close(1000, "opened again");} catch {}}
+          const pair = this.socketPair();
+          this.ctx.acceptWebSocket(pair[1], ["lobby", ...personTags(who)]);
+          pair[1].send(JSON.stringify({type: "chat-open"}));
+          return this.upgraded(pair[0]);
+        }
         if (url.searchParams.get("watch") === "1") {
           const watched = await t.watchRoom(who);
           this.room = watched;
           const pair = this.socketPair();
           this.ctx.acceptWebSocket(pair[1], ["watch"]);
+          pair[1].serializeAttachment?.({email: who.email, name: who.name, admin: who.admin === true});
           pair[1].send(JSON.stringify({type: "view", view: watched.watch()}));
           return this.upgraded(pair[0]);
         }
@@ -492,10 +519,31 @@ export class GameTable extends GameRoom {
     for (const socket of this.ctx.getWebSockets()) {try {socket.send(JSON.stringify(frame));} catch {}}
   }
 
+  /** A frame of the chat: to the game's sockets, and to the lobby's whose person may still read this table (someone removed
+      from a private one hears no more: their socket is closed). `not`: the socket it came from. */
+  async toChat(frame, not = null) {
+    const text = JSON.stringify(frame);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket === not) continue;
+      const tags = this.ctx.getTags(socket);
+      if (tags[0] === "lobby" && !(await this.table.lounge.mayHear(personOf(tags)))) {try {socket.close(1008, "no longer at this table");} catch {} continue;}
+      try {socket.send(text);} catch {}
+    }
+  }
+  /** `{type:"typing", on}` from any socket: a seat's is that seat's, another's is the person it was opened for. */
+  async heardTyping(socket, on) {
+    const tags = this.ctx.getTags(socket), seat = /^s([0-3])$/.exec(tags[0]);
+    const who = seat ? {seatId: Number(seat[1])} : tags[0] === "watch" ? socket.deserializeAttachment?.() : personOf(tags);
+    if (!who) return;
+    const said = await this.table.lounge.typing(who, on, this.now());
+    if (said) await this.toChat({type: "typing", ...said}, socket);
+  }
+
   /** Every connected seat gets its own view, a spectator the public one -- never a hand, whatever sockets are open. */
   broadcast(w) {
     for (const socket of this.ctx.getWebSockets()) {
       const [seatId] = this.ctx.getTags(socket);
+      if (seatId === "lobby") continue;
       try {socket.send(JSON.stringify({type: "view", view: seatId === "watch" ? this.room.watch() : this.room.view(seatId), t: this.stamp(w)}));} catch {}
     }
     /* The turn the registry shows moves with the game: told at most every fifteen seconds. */
@@ -504,7 +552,12 @@ export class GameTable extends GameRoom {
 
   /** A spectator sends nothing: it may ask for the view again, and any other frame is refused and not applied. */
   async webSocketMessage(socket, message) {
-    if (this.ctx.getTags(socket)[0] !== "watch") return super.webSocketMessage(socket, message);
+    const typing = typingFrame(message);
+    if (typing) return this.heardTyping(socket, typing.on === true);
+    const [kind] = this.ctx.getTags(socket);
+    /* The lobby's socket says who is typing, and nothing else: a message is sent through the front door, with its limits. */
+    if (kind === "lobby") return socket.send(JSON.stringify({type: "refused", status: 400, error: "This connection carries the chat only."}));
+    if (kind !== "watch") return super.webSocketMessage(socket, message);
     const w = this.wake("message");
     const send = (frame) => socket.send(JSON.stringify({...frame, t: this.stamp(w)}));
     let frame = null;
@@ -671,7 +724,7 @@ export class GameTable extends GameRoom {
   async webSocketClose(socket, code) {
     try {socket.close(code, "closing");} catch {}
     const [seatId] = this.ctx.getTags(socket);
-    if (seatId === "watch") return;
+    if (seatId === "watch" || seatId === "lobby") return;
     const open = this.ctx.getWebSockets().filter((s) => s !== socket && this.ctx.getTags(s)[0] === seatId);
     if (open.length) return;
     const seat = Number(seatId.slice(1)), now = this.now();
