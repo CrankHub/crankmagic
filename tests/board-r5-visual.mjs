@@ -53,7 +53,7 @@ const m=await page.evaluate(()=>{
   const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],cs=(e,p)=>getComputedStyle(e)[p];
   const top=q(".cm-stage-top"),rail=q(".cm-stage-rail"),side=q(".cm-stage-side");
   const seatCards=qa(".cm-stage-rail .cm-seat-header").map(h=>{const st=h.querySelector(".cm-seat-state"),hand=h.querySelector(".cm-seat-hand"),v=h.querySelector(".cm-vitals"),w=h.querySelector(".cm-state-word");return {h:R(h),dot:R(st),word:{text:w.textContent.trim(),box:R(w)},dotAfter:getComputedStyle(st,"::before").backgroundColor,hand:R(hand),handFs:cs(hand,"fontSize"),lifeFs:cs(v.querySelector("b"),"fontSize"),lifeW:cs(v.querySelector("b"),"fontWeight"),handW:cs(hand,"fontWeight"),vit:R(v)}});
-  const tabs=qa(".cm-drawer-tab").map(t=>{const lab=t.querySelector(".cm-tab-label"),cnt=t.querySelector(".cm-tab-count");return {box:R(t),label:R(lab),count:cnt&&R(cnt),side:t.classList.contains("cm-stage-right")?"right":"left"}});
+  const tabs=qa(".cm-drawer-tab:not(.cm-stage-chat)").map(t=>{const lab=t.querySelector(".cm-tab-label"),cnt=t.querySelector(".cm-tab-count");return {box:R(t),label:R(lab),count:cnt&&R(cnt),side:t.classList.contains("cm-stage-right")?"right":"left"}});
   const ctl=qa(".cm-stage-top .cm-table-menu>button,.cm-stage-top .cm-stage-camera>button,.cm-stage-top .v-button").map(e=>({t:(e.textContent.trim()||e.getAttribute("aria-label")||"").slice(0,10),h:R(e).h}));
   const dec=q("#cm-board-decision");
   return {

@@ -123,6 +123,19 @@ actions (any action frame answers `{type: "refused"}` and is not applied). Spect
   {id, seatId|null, name, text, at}}`. Works in the lobby and in the game.
 * The view carries the last 50 as `chat` so a reconnect shows them. A watcher's name is "Watching: <name>".
 * The chat is part of `GET /api/tables/:id/log` and of the finished game's record.
+* **The lobby's connection** (2026-12-29): `GET /api/tables/:id/connect?lobby=1` (websocket), for anyone who may read the
+  table, before a game is on. It is sent `{type: "chat-open"}`, then the `chat` and `typing` frames, never a view; it is no seat's
+  place, so its closing drops nobody. Whether its person may still read the table is asked at every frame, and a person
+  removed from a private one has it closed. One person holds four at most. Lost or refused, the lobby's own two-second read
+  still brings what was said.
+* **Who is typing** (Rob, 2026-12-29): any of a table's sockets may send `{type: "typing", on}`. From a person who may write,
+  it goes to the others as `{type: "typing", seatId|null, name, on}`, at most once a second a person, and is kept nowhere. A page says it
+  again every 2.5 seconds while its person writes, takes it back when the line is sent, emptied or left for 4 seconds, and
+  forgets another's after 6 with nothing heard.
+* **One conversation** from the lobby through the table's games, its reloads and reconnects: nothing is cleared as a game
+  starts, and a line half written in the lobby goes on in the game. What was read last is kept on the device.
+* **On the page** (`crankmagic-chat.js`): one panel for the lobby and the board, never drawn again by either. No key pressed in it
+  reaches the game, no redraw or question takes its caret, and it never lies over an open question.
 
 ## 6. Results
 
