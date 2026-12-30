@@ -118,6 +118,10 @@ try {
       return {n: all.length, meets: r > l && d > t, at: [(l + r) / 2, (t + d) / 2], under: all.filter((k) => over(k.left + 2, k.top + k.height / 2) || over(k.left + k.width / 2, k.top + k.height / 2) || over(k.right - 2, k.top + k.height / 2)).length + [[l, t], [r, t], [l, d], [r, d]].filter(([x, y]) => r > l && d > t && over(x, y)).length};}, sel);
     for (const [v, w, h] of [["focus", 1440, 900], ["full", 1440, 900], ["full", 1366, 640], ["focus", 390, 844]]) {
       await setView(maya, v, w, h); await openChat(maya);
+      if (v === "full") {
+        if (!await maya.page.locator("#cm-actions-drawer.is-open").count()) await press(maya, "#cm-board .cm-stage-left"); await maya.page.waitForTimeout(400);
+        eq(await reach(maya), [0, 1, 2, 3, 4, 5, 6], `3D ${w}x${h}: with Actions open on the other side too, every card can be pressed`);
+      }
       for (const [name, button, menu] of [["Camera", "[data-action=board-camera]", ".cm-stage-camera .cm-drop"], ["Battlefield", "[data-action=board-table-menu]", "#cm-table-menu"], ["History", null, "#cm-board-history"]]) {
         if (button) await press(maya, `#cm-board ${button}`); else {await press(maya, "#cm-board [data-action=board-table-menu]"); await press(maya, "#cm-table-menu [data-action=board-history]");}
         await maya.page.locator(`#cm-board ${menu}`).waitFor({timeout: 5000}); await maya.page.waitForTimeout(200);

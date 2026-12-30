@@ -1875,6 +1875,7 @@ html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
 #matrix-v2 .cm-chat-panel[data-slim]>header{order:1}
 /* In 3D your hand is laid out beside the open chat, not under it, so its last cards can be reached. */
 #matrix-v2 .cm-board[data-shell=shared][data-view=full]:not([data-phone]):has(>.cm-stage-side.is-open.is-chat)>.cm-stage-hand{right:calc(var(--play-inspector,0px) + var(--stage-side-offset,0px))}
+#matrix-v2 .cm-board[data-shell=shared][data-view=full]:not([data-phone]):has(>.cm-stage-side.is-open.is-chat):has(>.cm-stage-rail.is-open)>.cm-stage-hand{left:var(--stage-left-width)}   /* and between the two, with Actions open as well */
 .cm-stage-watching{gap:8px}
 .cm-stage-watching small{color:var(--color-muted);font-size:11px}
 

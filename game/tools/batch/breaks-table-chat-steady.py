@@ -23,6 +23,8 @@ BREAKS = [
      'if (draft === text) outbox =', 'outbox ='),
     ('your hand laid out under the open chat in 3D', STYLE,
      ':has(>.cm-stage-side.is-open.is-chat)>.cm-stage-hand{', ':has(>.cm-stage-side.is-never)>.cm-stage-hand{'),
+    ('your hand under the Actions drawer when the chat is open too', STYLE,
+     ':has(>.cm-stage-rail.is-open)>.cm-stage-hand{left:var(--stage-left-width)}', ':has(>.cm-stage-rail.is-open)>.cm-stage-hand{left:0}'),
     ("the chat over a question's corner", BOARD,
      'else if (s.right - ask.right - 8 >= CHAT_NARROW) left = ask.right + 8;', 'else if (s.right - ask.right - 8 >= CHAT_NARROW) top = bottom - CHAT_LEAST;'),
     ('the chat over a question that fills the window', BOARD,
