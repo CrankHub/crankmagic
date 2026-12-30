@@ -557,7 +557,7 @@ export function opsLine(request, status, error = null) {
     ...(error ? {error: error.name || typeof error, at: String(error.stack || "").split("\n").slice(1, 4).map((l) => l.trim()).join(" | ")} : {})};
 }
 
-/* A SLOW ANSWER NAMES THE STEP THAT WAITED (ROB-785): on December 30, 2026 requests waited 15 to 40 seconds and then
+/* A SLOW ANSWER NAMES THE STEP THAT WAITED (ROB-785): on December 30, 2026 requests waited 15 to 60 seconds and then
    succeeded, which left no line to trace them by. `step(name)` closes the step before it, so each line carries the time every
    step took: limits (the rate limits), signin (Access's signing keys), identity, library and name (the database), group
    (Access's groups), table (the table's object), route (the rest). One line is written while the request still waits, since

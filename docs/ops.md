@@ -35,7 +35,7 @@ gave up on.
 | `identity`, `library`, `name`, `demand` | The account database (D1) |
 | `group` | Access's groups |
 | `table` | The table's object, or the lounge's |
-| `route` | Everything else the route does |
+| `route` | Everything else the route does, its own database reads among them |
 
 An AI route (`/api/ai`) can be slow because the model is; its time is under `route`. If several routes are slow at the
 same moment, the step they share is the cause. If the page stalls and there's no `slow` line, the request never

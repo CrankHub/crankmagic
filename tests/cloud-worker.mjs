@@ -379,6 +379,20 @@ eq(me.headers.get("x-content-type-options") + " " + me.headers.get("cache-contro
   eq(opsLine(new Request("https://crankmagic.test/api/library"), 404), null, "nor is any other answer under 500");
 }
 
+/* READING WRITES NOTHING (ROB-785): D1 holds every later answer until a write is safe, so a write in each request makes one slow
+   write everyone's wait. The account's "last seen" is hourly; SQLite's own AUTOINCREMENT counter moved on every request with it. */
+{
+  const {createLibrary} = await import("../cloud/library.mjs");
+  const at = (iso) => createLibrary(env.DB, {now: () => iso}), one = (sql) => env.DB.raw.prepare(sql).get();
+  const counter = () => one("SELECT seq FROM sqlite_sequence WHERE name = 'users'").seq, seen = () => one("SELECT seen_at AS at FROM users WHERE email = 'reader@example.com'").at;
+  const made = await at("2026-12-30T10:00:00.000Z").user("reader@example.com"), before = counter();
+  eq(Object.keys(made).sort(), ["createdAt", "email", "id"], "a first visit makes the person's row");
+  for (const m of ["01", "30", "59"]) eq(await at(`2026-12-30T10:${m}:00.000Z`).user("reader@example.com"), {...made}, "a later visit finds the same person");
+  eq([counter(), seen()], [before, "2026-12-30T10:00:00.000Z"], "and within the hour it writes nothing, not even SQLite's counter");
+  await at("2026-12-30T11:00:01.000Z").user("reader@example.com");
+  eq(seen(), "2026-12-30T11:00:01.000Z", "after an hour, last seen moves");
+}
+
 /* A SLOW ANSWER NAMES THE STEP THAT WAITED: a request that waits and then succeeds left no line, so a 30-second stall could
    not be traced afterward. One line while it still waits (the person may close the page first), one when it ends, each with
    the time every step took -- and still never the person, the table or the invitation. */
@@ -397,7 +411,7 @@ eq(me.headers.get("x-content-type-options") + " " + me.headers.get("cache-contro
   eq((await timed("/api/me", env, {slowMs: 5000})).lines, [], "a quick answer leaves no line");
 
   const slowDb = {...env, DB: {prepare: (sql) => {const real = env.DB.prepare(sql); return {bind: (...a) => {const b = real.bind(...a);
-    return {run: async () => {await wait(120); return b.run();}, first: () => b.first(), all: () => b.all()};}};}}};
+    return {run: () => b.run(), first: async () => {await wait(120); return b.first();}, all: () => b.all()};}};}}};
   const db = await timed("/api/me", slowDb);
   eq([db.status, db.lines.map((l) => [l.level, l.ops, l.status, l.route])], [200, [["log", "slow", 0, "/api/me"], ["log", "slow", 200, "/api/me"]]],
     "a slow answer that succeeds: a line while it waits (status 0, no answer yet) and one when it ends");
