@@ -43,8 +43,9 @@ const tabClear = async (x, at, unread) => {
   ok(apart(m.tab, m.stack), `${at}: the tab is clear of Stack's (${JSON.stringify(m)})`);
   const clip = {x: Math.ceil(m.label.l), y: Math.ceil(m.label.t), width: Math.floor(m.label.r - m.label.l) - 1, height: Math.floor(m.label.b - m.label.t) - 1};
   ok(clip.width > 8 && clip.height > 8 && await colorsAt(x, clip) > 1, `${at}: the picture of Chat holds the word`);
-  const ink = (c) => x.page.evaluate((c) => {document.querySelector("#cm-board .cm-stage-chat .cm-tab-label").style.color = c;}, c);
-  await ink("transparent"); eq(await colorsAt(x, clip), 1, `${at}: nothing but Chat is drawn where Chat stands`); await ink("");
+  /* Hidden by a rule of the page's, not on the word itself: the tab brought up to date in between (a line read, typing ended) would draw it again. */
+  const rule = await x.page.addStyleTag({content: "#matrix-v2 #cm-board .cm-stage-chat .cm-tab-label{color:transparent!important;transition:none!important}"});
+  eq(await colorsAt(x, clip), 1, `${at}: nothing but Chat is drawn where Chat stands`); await rule.evaluate((el) => el.remove());
 };
 
 async function inLobby() {
