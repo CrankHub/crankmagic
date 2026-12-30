@@ -3,8 +3,9 @@
 reload, with a way back. tests/board-place-cards.mjs catches each of these.
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree. Every
-break but the last three is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
-need PLACE_PART=touch, and "a snapped card settling under the hand" PLACE_PART=sizes. With no PLACE_PART all of it runs.
+break but the last seven is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
+need PLACE_PART=touch, and "a snapped card settling under the hand" PLACE_PART=sizes.
+The four after it need PLACE_PART=fight (the first and the last) or PLACE_PART=pile. With no PLACE_PART all of it runs.
 
     GEOMETRY_REQUIRED=1 PLACE_PART=focus python3 -u game/tools/batch/breaks.py game/tools/batch/breaks-place-cards.py
 """
@@ -71,4 +72,16 @@ BREAKS = [
     ('a snapped card settling under the hand', BOARD,
      'return (c) => seen.has(c);',
      'return () => true;'),
+    ('a card held as a fight begins taking a place the hand has come to cover', BOARD,
+     "if (memo.near?.el !== el || memo.near.laid !== laid) {",
+     "if (memo.near?.el !== el) {"),
+    ('a card let go on a pile standing beside it', BOARD,
+     'if (!p || !zone || p.x < zone.l || p.y < zone.t || p.x > zone.l + zone.W || p.y > zone.t + zone.H) return null;',
+     'if (!p || !zone) return null;'),
+    ('a small card lost under the Line up control', BOARD,
+     "    clearTidy(layer,zone,boxes);\n",
+     ""),
+    ('the place a held card would take drawn at the size of a board that is not in a fight', BOARD,
+     "width: `${at.box.w}px`, height:",
+     "width: `${at.box.w * (globalThis.CrankStage?.geometryNow?.()?.front?.drawn || 1)}px`, height:"),
 ]

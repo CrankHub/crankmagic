@@ -18,8 +18,12 @@
      9. In a fight, a blocker's hologram stands from where its card is.
     10. 1440x900, 1280x720 and 1366x640 at a Playable area of 100% and 200%, both views: a placed card is inside its zone and a mouse can press it.
     11. A finger held on a tablet moves a card; a phone, whose rows scroll, has neither the switch nor placed cards.
+    12. In a fight in a small window (1366x640), where your board is drawn smaller, the place drawn is under the pointer and the card settles there, in
+        the window; a fight that begins while a card is held changes the size of the place with the board; and after the fight each keeps its place.
+    13. Beside a pile: a card let go on a pile goes back, and opens no list; a card placed against one leaves the pile's double click, its count's and
+        its list's button to the pile, and keeps its own.
 
-   GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch runs one part. UAT_SHOTS=<folder> keeps pictures. */
+   GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch|fight|pile runs one part. UAT_SHOTS=<folder> keeps pictures. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
@@ -50,8 +54,8 @@ const game = (change = () => {}) => {
 };
 const copyOf = (name, id) => ({...structuredClone(fieldOf(sample).find((c) => c.name.startsWith(name))), cardId: id, tapped: false});
 
-async function board(mode, {width = 1440, height = 900, keep = {}, touch = false} = {}) {
-  const context = await browser.newContext({viewport: {width, height}, reducedMotion: "reduce", serviceWorkers: "block", hasTouch: touch});
+async function board(mode, {width = 1440, height = 900, keep = {}, touch = false, motion = false} = {}) {
+  const context = await browser.newContext({viewport: {width, height}, reducedMotion: motion ? "no-preference" : "reduce", serviceWorkers: "block", hasTouch: touch});
   await context.addInitScript((keep) => {
     if (localStorage.getItem("cm-board-view")) return;   /* a reload keeps what the player chose */
     for (const [k, v] of Object.entries(keep)) localStorage.setItem(k, v);
@@ -107,7 +111,8 @@ async function board(mode, {width = 1440, height = 900, keep = {}, touch = false
   const ask = (fn, ...args) => page.evaluate(([fn, args]) => globalThis.__p[fn](...args), [fn, args]);
   const b = {
     context, page, errors, sent, settle, ask, card: (id) => ask("card", id),
-    send: async (v) => {now = v; socket.send(JSON.stringify({type: "view", view: v})); await page.waitForTimeout(60); await settle();},
+    push: async (v) => {now = v; socket.send(JSON.stringify({type: "view", view: v}));},
+    send: async (v) => {await b.push(v); await page.waitForTimeout(60); await settle();},
     reload: async () => {await page.reload(); await ready();},
     /* Hold a card and take it to (x, y); `up` lets it go. */
     hold: async (id, x, y, by = [0, 0]) => {const c = await b.card(id), px = c.x + c.w * by[0], py = c.y + c.h * by[1]; await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move(px + 8, py - 4, {steps: 2}); await page.mouse.move(x, y, {steps: 5}); return ask("held");},
@@ -277,17 +282,19 @@ async function walk(mode) {
   await b.context.close();
 }
 
+/* The lands' own ground right beside the hand. */
+const handEdge = (page) => page.evaluate(() => {
+  const z = globalThis.__p.zone(true), y = z.t + z.h * .7, mat = document.querySelector("#cm-board .cm-mat.is-you .cm-mat-grid"), hand = (x) => document.elementFromPoint(x, y)?.closest(".cm-hand-slot, .cm-stage-fan-slot, .cm-stage-fan");
+  for (let x = z.l + z.w * .3; x < z.l + z.w; x += 3) if (!mat.contains(document.elementFromPoint(x, y))) return hand(x) ? [x - 4, y] : null;
+  return null;
+});
 /* 10. */
 async function sized(mode, width, height, area) {
   const at = `${mode === "full" ? "Realm" : "Playmat"} ${width}x${height} at ${area}%`, b = await board(mode, {width, height, keep: {"cm-board-area-v1": String(area)}}), {card, spot} = b;
   /* Let go right beside the hand, a snapped land keeps its middle in reach. */
   if (mode === "full" && area === 100) {
     await b.snap(true);
-    const edge = await b.page.evaluate(() => {
-      const z = globalThis.__p.zone(true), y = z.t + z.h * .7, mat = document.querySelector("#cm-board .cm-mat.is-you .cm-mat-grid");
-      for (let x = z.l + z.w * .3; x < z.l + z.w; x += 3) if (!mat.contains(document.elementFromPoint(x, y))) return document.elementFromPoint(x, y)?.closest(".cm-hand-slot, .cm-stage-fan-slot, .cm-stage-fan") ? [x - 4, y] : null;
-      return null;
-    });
+    const edge = await handEdge(b.page);
     ok(edge, `${at}: the hand lies over part of the lands`);
     const held = await b.drag(ISLANDS[0], ...edge); await b.away(); const c = await card(ISLANDS[0]);
     eq([held.landing, c.placed, c.top], ["spot", true, true], `${at}: a land let go beside the hand settles where a mouse still reaches it (${JSON.stringify([edge, held, c])})`);
@@ -321,11 +328,101 @@ async function touched() {
   eq(await phone.page.locator("#cm-board [data-action=board-snap]").count(), 0, "phone: and its Camera menu has no switch for one"); eq([...tablet.errors, ...phone.errors], [], "touch: no page errors"); await phone.context.close();
 }
 
+/* 12. The camera moves in for a fight here, so a drag is begun once it has stopped, or held through all of it. */
+const FIGHTS = [["their attack", "COMBAT_DECLARE_BLOCKERS", [{attacker: 549, defender: 0, blocked: true, blockers: [PROFT]}, {attacker: 642, defender: 3, blocked: false, blockers: []}]],
+  ["your attack", "COMBAT_DECLARE_ATTACKERS", [{attacker: PROFT, defender: 1, blocked: false, blockers: []}]]];
+/* A computer whose fonts draw the numbers and captions wider and taller: there your board has not the room it needs in a fight, and is drawn smaller. */
+const WIDER = "#matrix-v2 .cm-board .cm-board-pile figcaption{line-height:1.8!important}#matrix-v2 .cm-board :is(.cm-bcard-pt,.cm-bcard-count,.cm-bcard-tax){letter-spacing:3px!important}";
+async function fought(foes, wider = false) {
+  const at = `Realm 1366x640 in a fight, opponents at ${foes}%${wider ? ", wider fonts" : ""}`, b = await board("full", {width: 1366, height: 640, motion: true, keep: {"cm-board-opponents-v1": String(foes), "cm-board-opponent-cards-v1": String(foes)}}), {page, card, spot} = b;
+  if (wider) {await page.addStyleTag({content: WIDER}); for (const width of [1360, 1366]) {await page.setViewportSize({width, height: 640}); await page.waitForTimeout(250);} await b.settle();}
+  const camera = () => page.evaluate(() => new Promise((done, fail) => {
+    let was = "", same = 0; const t0 = performance.now();
+    const step = () => {const g = CrankStage.geometryNow(), now = JSON.stringify([g.angle, g.sx, g.pan, g.height, g.front.drawn]); same = now === was ? same + 1 : 0; was = now; if (same >= 12) done(g.front.drawn || 1); else if (performance.now() - t0 > 20000) fail(new Error("the camera never stopped")); else requestAnimationFrame(step);};
+    requestAnimationFrame(step);
+  }));
+  const fight = async ([, phase, attacks], during = async () => {}) => {await b.push(game((v) => {v.state.phase = phase; v.state.combat = {attacks};})); await page.locator("#cm-board .cm-combat").first().waitFor(); await during(); await page.waitForTimeout(150); const drawn = await camera(); await b.settle(); return drawn;};
+  const peace = async () => {await b.send(game()); await page.locator("#cm-board .cm-combat").first().waitFor({state: "detached"}); await page.waitForTimeout(150); await camera(); await b.settle();};
+  const stood = (c, held, what) => {
+    near(c, held.place, 1.5, `${what}: it settles in the place that was drawn`);
+    ok(Math.abs(c.w - held.place.w) <= 1.5 && Math.abs(c.h - held.place.h) <= 1.5, `${what}: which was as large as the card (${JSON.stringify([held.place, c])})`);
+    ok(c.placed && c.inside && c.top && c.l >= 0 && c.t >= 0 && c.l + c.w <= 1366 && c.t + c.h <= 640, `${what}: inside its zone and the window, where a mouse can press it (${JSON.stringify(c)})`);
+  };
+  for (const snap of [true, false]) {
+    await b.snap(snap); const size = (await card(EYE)).w;
+    for (const f of FIGHTS) {
+      const said = `${at}, ${f[0]}, snap ${snap ? "On" : "Off"}`; await fight(f); const placed = [];
+      for (const [id, lands, fx, fy] of [[EYE, false, .3, .3], [ISLANDS[0], true, .25, .6]]) {
+        const [x, y] = await spot(lands, fx, fy), held = await b.drag(id, x, y); await b.away();
+        eq(held.landing, "spot", `${said}: card ${id} held over its zone would stand there`);
+        ok(held.place && Math.abs(held.place.x - x) <= held.place.w * (snap ? .75 : .05) + 1 && Math.abs(held.place.y - y) <= held.place.h * (snap ? .9 : .05) + 1, `${said}: the place is under the pointer (${JSON.stringify([held.place, x, y])})`);
+        const c = await card(id); stood(c, held, `${said}: card ${id}`); placed.push([id, c]);
+      }
+      await peace();
+      for (const [id, a] of placed) {const c = await card(id); ok(c.placed && c.inside && c.top && Math.abs(c.share.x - a.share.x) <= c.cell.x * (snap ? 1.05 : .3) && Math.abs(c.share.y - a.share.y) <= c.cell.y * (snap ? 1.05 : .3), `${said}: after the fight card ${id} keeps its place (${JSON.stringify([a, c])})`);}
+      /* held while the fight begins: the board under it changes size */
+      const [x, y] = await spot(false, .15, .5); await b.hold(CHALICE, x, y); const early = [];
+      /* the pointer goes on moving while the camera does, so a place is looked for before the board has its size for the fight */
+      const drawn = await fight(f, async () => {const [x, y] = await spot(false, .15, .5); for (let i = 0; i < 4; i += 1) {await page.mouse.move(x + i, y); early.push((await b.ask("held")).place);}}), [x2, y2] = await spot(false, .15, .5);
+      await page.mouse.move(x2, y2, {steps: 3}); const held = await b.ask("held"); await b.up(); await b.away();
+      if (process.env.UAT_TRACE) console.log("  early", JSON.stringify([early, held.place, [x2, y2]]));
+      if (wider) ok(drawn < .9, `${said}: your board is drawn smaller (${Math.round(drawn * 100)}%)`);
+      eq(held.landing, "spot", `${said}: a card held since before the fight would stand where it is held`);
+      ok(Math.abs(held.place.x - x2) <= held.place.w * (snap ? .75 : .05) + 1 && Math.abs(held.place.y - y2) <= held.place.h * (snap ? .9 : .05) + 1, `${said}: and the place is under the pointer once the camera has stopped (${JSON.stringify([early, held.place, x2, y2])})`);
+      stood(await card(CHALICE), held, `${said}: held since before it (your board at ${Math.round(drawn * 100)}%)`);
+      await peace();
+      if (snap) {   /* what the hand covers is asked again when the camera has moved */
+        const [x, y] = await spot(true, .5, .5); await b.hold(ISLANDS[0], x, y);
+        await fight(f, async () => {const [x, y] = await spot(true, .2, .5); for (let i = 0; i < 4; i += 1) await page.mouse.move(x + i, y);});
+        const edge = await handEdge(page); ok(edge, `${said}: the hand lies over part of the lands`);
+        await page.mouse.move(...edge, {steps: 3}); const held = await b.ask("held"); await b.up(); await b.away();
+        stood(await card(ISLANDS[0]), held, `${said}: a land held since before it, let go beside the hand`); await peace();
+      }
+      await b.menu(); await page.locator("#cm-board .cm-stage-camera [data-action=board-line-up]").click(); await b.shut();
+      ok(Math.abs((await card(EYE)).w - size) < 1, `${said}: and tidied after it, the cards are as large as before it`);
+    }
+  }
+  eq(b.errors, [], `${at}: no page errors`); await b.shot(`fight-${foes}`); await b.context.close();
+}
+
+/* 13. */
+async function piled(mode, width, height) {
+  const at = `${mode === "full" ? "Realm" : "Playmat"} ${width}x${height} beside a pile`, b = await board(mode, {width, height}), {page, card} = b;
+  const PILE = "#cm-board .cm-mat.is-you .cm-board-pile[data-zone=graveyard]", LIST = "#cm-pile-list", listed = () => page.locator(LIST).count();
+  const where = (sel) => page.locator(sel).first().evaluate((el) => {const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return {x, y, l: r.x, hit: el.contains(document.elementFromPoint(x, y))};});
+  const twice = async (x, y) => {await page.mouse.move(x, y, {steps: 3}); await page.waitForTimeout(250); for (const clickCount of [1, 2]) {await page.mouse.down({clickCount}); await page.mouse.up({clickCount}); await page.waitForTimeout(60);} await page.waitForTimeout(250);};
+  const shut = async () => {await page.keyboard.press("Escape"); await page.locator(LIST).waitFor({state: "detached"}); await b.away();};
+  for (const snap of [true, false]) {
+    await b.snap(snap); const said = `${at}, snap ${snap ? "On" : "Off"}`;
+    for (const id of [EYE, ISLANDS[0]]) {
+      const home = await card(id), pile = await where(PILE), held = await b.drag(id, pile.x, pile.y); await page.waitForTimeout(250); await b.away();
+      eq([held.landing, held.place, await listed()], ["off", null, 0], `${said}: card ${id} let go on the graveyard would stand nowhere, and opens no list`);
+      near(await card(id), home, .6, `${said}: and goes back`);
+    }
+    /* as near the piles as the lands go */
+    const edge = await page.evaluate((id) => {const z = globalThis.__p.zone(true), c = globalThis.__p.card(id), mat = document.querySelector("#cm-board .cm-mat.is-you .cm-mat-grid"); for (let x = z.l + z.w - 3; x > z.l + c.w; x -= 3) if (mat.contains(document.elementFromPoint(x, z.t + z.h * .5)?.closest(".cm-board-lands, .is-lands") || document)) return [x, z.t + z.h * .5]; return null;}, ISLANDS[0]);
+    const held = await b.drag(ISLANDS[0], ...edge); await b.away(); await b.shot(`pile-${width}-${snap ? "snap" : "free"}`);
+    let c = await card(ISLANDS[0]); eq([held.landing, c.placed, c.inside, c.top], ["spot", true, true, true], `${said}: a land let go at the lands' edge stands there, inside its zone (${JSON.stringify([edge, c])})`);
+    for (const [what, sel] of [["card", `${PILE} .cm-bcard[data-card]`], ["count", `${PILE} figcaption b`]]) {
+      const p = await where(sel); await twice(p.x, p.y); eq(await listed(), 1, `${said}: a double click on the pile's ${what} opens its list`); await shut();
+    }
+    near(await card(ISLANDS[0]), c, .6, `${said}: and moves no card`);
+    await twice(c.x, c.y); eq(await listed(), 0, `${said}: a double click on the card beside it opens no list`); await page.keyboard.press("Escape"); await page.waitForTimeout(150); await page.keyboard.press("Escape"); await b.away();
+    if (await page.locator("#cm-board .cm-stage-rail.is-open").count()) await page.locator("#cm-board [data-action=board-stage-rail]").first().click();
+    /* and from beside the pile, dragged across it and back out */
+    c = await card(ISLANDS[0]); const pile = await where(PILE), [x, y] = await b.spot(true, .3, .5); await b.hold(ISLANDS[0], pile.x, pile.y); await page.mouse.move(x, y, {steps: 4}); const back = await b.ask("held"); await b.up(); await b.away();
+    near(await card(ISLANDS[0]), back.place, 1.5, `${said}: taken across the pile and back over the lands, it settles in the place drawn`); eq(await listed(), 0, `${said}: with no list opened`);
+  }
+  eq([b.errors, b.sent.filter((f) => !["check", "hello", "ping"].includes(f.type))], [[], []], `${at}: no page error, and nothing sent to the game`); await b.context.close();
+}
+
 const part = (name) => !process.env.PLACE_PART || process.env.PLACE_PART === name;
 const jobs = [];
 if (part("full")) jobs.push(() => walk("full"));
 if (part("focus")) jobs.push(() => walk("focus"));
 if (part("touch")) jobs.push(touched);
+if (part("fight")) for (const [foes, wider] of [[500, false], [100, true]]) jobs.push(() => fought(foes, wider));
+if (part("pile")) for (const mode of ["full", "focus"]) for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => piled(mode, w, h));
 if (part("sizes")) for (const [w, h] of [[1440, 900], [1280, 720], [1366, 640]]) for (const area of [100, 200]) for (const mode of ["full", "focus"]) jobs.push(() => sized(mode, w, h, area));
 try {await Promise.all(Array.from({length: 4}, async () => {while (jobs.length) await jobs.shift()();}));}
 finally {await close();}

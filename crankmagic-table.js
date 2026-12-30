@@ -481,7 +481,7 @@
         <button type="button" class="cm-pl-btn" data-action="lobby-tour"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14V2.5"></path><path d="M3.5 3h8l-1.6 2.75L11.5 8.5h-8"></path></svg>Lobby tour</button>
         ${t.youAreHost && (t.phase === "selecting" || t.phase === "countdown") && !lobbyUi.confirmEnd ? `<button type="button" class="cm-lb-end cm-lb-end-top" data-action="table-end-ask" data-tour="end">End game</button>` : ""}
         <a class="cm-lb-leave" href="#game" data-lobby-leave>Leave lobby</a></header>
-        <p class="cm-lb-sub">${t.spectating ? "You are watching this lobby; the game opens here when it starts." : t.youAreHost ? "Your game." : "You were invited to this game."} Four seats at most; it starts when everyone is ready.</p>
+        <p class="cm-lb-sub">${t.youAreHost ? "Your game." : t.spectating ? "You are watching this lobby; the game opens here when it starts." : "You were invited to this game."} Four seats at most; it starts when everyone is ready.</p>
         ${t.phase === "rematch" ? gamePanel(t) : ""}
         <div class="cm-lb-frame"><div class="cm-cloud-table cm-lb-grid" data-phase="${e(t.phase)}">${seats}${centerPanel(t)}</div></div></div>`;
     });

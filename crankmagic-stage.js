@@ -85,11 +85,38 @@
      at 27, 35 and 44 px cards: 137, 161 and 187). Where the smallest card a board may draw still does not fit, the
      host asks for a taller board (`rearMin`), as it always has for one row. */
   const REAR_ROWS=Object.freeze([58,2.95]);
+  /* THE OPPONENTS' BOARDS AND CARDS, LARGER (ROB-777; Rob, 2026-12-29: "Need an option in Camera to 'Increase Opponent Boards' and Increase Opponent Cards
+     sizes"). Two percents of today's, `boards` and `foes`, and 100 of each lays the game out as it was. The boards take their room from your side alone, whose
+     cards are sized from what is left: your side keeps `keep` of the length it has at 100 in 3D, and in Focus of the height of its room. That is how large the
+     boards may be (`others.most`). `boards` is a board's height (and in Focus its width, 16:9 until the row is full); a taller board stands more rows of the
+     same cards. `foes` is the size of the cards on it: where the rows would no longer stand in the board, the board is made as tall as they need, up to the
+     same most. A card is no wider than leaves `across` of them side by side beside the piles. */
+  const OTHERS=Object.freeze({least:100,most:500,keep:.7,across:4});
+  /* A Focus thumbnail reads its land stack's count aloud and does not show it; a card made at least this wide (px, times the text size chosen) has the room, and does. */
+  const COUNT_CARD=40;
+  /* REAR_ROWS was measured on cards of 27 to 44 px. At 60 its rows stood 2 px past the board's foot, where a seat's marker outline is (3 px, inside the board):
+     a larger card has this many card widths more, and the piles' counts stand clear of the line. */
+  const LARGER_PER=.17;
+  /* YOUR ROWS STAND ON YOUR BOARD (ROB-782). The strip of a fight takes the stage's height: at 1366x640 your board was 138 px of the 169 its rows and piles need at
+     their smallest card, and 96 beside the largest opponents, so your library and graveyard hung 10 and 32 px under the window. The host says what your rows need
+     (`frontMin`). Where they have less, the room between the boards gives first: the stream goes toward the width it has at a 200% area, and the bank beside it
+     from BANK[0] to BANK[1]. And the opponents' boards are made larger only from what your rows do not need. Where that is not enough (as the move into the fight
+     begins, and at a 200% area) your board is laid out as tall as its rows need and drawn that much smaller, as the others' boards are, down to FRONT_LEAST: so the
+     rows end on the board, and the board in the window, however wide a computer's fonts draw the numbers the cards must hold. */
+  const BANK=Object.freeze([22,10]), FRONT_LEAST=.6;
+  const larger=o=>o.height>o.rest||o.card>o.cardRest;
+  const percent=v=>clamp(Number(v)||OTHERS.least,OTHERS.least,OTHERS.most)/100;
+  /* From the height at 100, the most, and the rows' two numbers (`pad` px and `per` card widths high): the boards' height and the cards' width, and their mosts. */
+  function othersAt({rest,most,card,pad,per,wide,boards,foes}) {
+    const cardMost=Math.max(card,Math.min((most-pad)/per,wide)), want=Math.min(card*percent(foes),cardMost);
+    const need=want>card?Math.min(most,pad+want*per):rest, height=Math.max(rest,Math.min(most,Math.max(rest*percent(boards),need)));
+    return {rest,most,height,least:Math.max(rest,need),card:want,cardRest:card,cardMost};
+  }
   /* How far behind the others' boards the wood begins (crankmagic-stage-land.js, layout's `far`), and the room its crowns need to be off the screen. */
   const WOOD=Object.freeze([46,70]);
   /* Where the land's haze begins and is whole, in resting camera distances (crankmagic-stage-land.js sets the engine's fog by the same two). */
   const LAND_HAZE=Object.freeze([1.09,1.62]);
-  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, area = 100, landTop = 0} = {}) {
+  function geometry(width, height, {tilt = 40, zoom = 100, seats = 3, rotation = 0, pan = null, look = null, reach = 0, rearMin = 0, land = null, area = 100, landTop = 0, boards = 100, foes = 100, rearLabel = 0, rearCard = 0, frontMin = 0} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), angle=clamp(tilt,0,TILT_LIMIT)*Math.PI/180;
     const yaw=clamp(rotation,-180,180)*Math.PI/180, c=Math.cos(yaw), q=Math.sin(yaw);
     const sin=Math.sin(angle), cos=Math.cos(angle);
@@ -169,10 +196,12 @@
       return {matrix:[u[0]-o[0],u[1]-o[1],0,u[2]-o[2],v[0]-o[0],v[1]-o[1],0,v[2]-o[2],0,0,1,0,o[0],o[1],0,o[2]],depth:o[2]};
     }
     const quad=[...project(0,0),...project(w,0),...project(w,planeHeight),...project(0,planeHeight)], [ox,oy]=quad;
-    const share=LAND.rear+(LAND.rearLeast-LAND.rear)*wide,stream=LAND.stream+(LAND.streamLeast-LAND.stream)*wide,streamWidth=LAND.streamWidth+(LAND.streamThin-LAND.streamWidth)*wide,drawn=1+(LAND.rearDrawn-1)*wide;
+    const share=LAND.rear+(LAND.rearLeast-LAND.rear)*wide,streamFull=LAND.stream+(LAND.streamLeast-LAND.stream)*wide,streamBroad=LAND.streamWidth+(LAND.streamThin-LAND.streamWidth)*wide,drawn=1+(LAND.rearDrawn-1)*wide;
     /* Under 100 the boards are narrower by `inset` a side, in the middle of the plane. */
     const margin=22,gap=20,count = clamp(seats,1,3),rearY=18,inset=play<100?(1-play/100)*(cx-margin):0;
-    const rearH=Math.min(Math.max(span*share,(Number(rearMin)||0)*drawn),Math.max(span*share,planeHeight-90-stream));
+    const rearRest=Math.min(Math.max(span*share,(Number(rearMin)||0)*drawn),Math.max(span*share,planeHeight-90-streamFull));
+    const slack=streamFull-LAND.streamLeast+BANK[0]-BANK[1],give=clamp(((Number(frontMin)||0)-(planeHeight-(rearY+rearRest+BANK[0]+streamFull)-18))/slack,0,1);
+    const stream=streamFull-(streamFull-LAND.streamLeast)*give,streamWidth=streamBroad-(streamBroad-LAND.streamThin)*give,bank=BANK[0]-(BANK[0]-BANK[1])*give;
     /* WHAT LIES OVER THE TOP CORNERS IS OVER NO BOARD (ROB-700). The turn box and the Actions drawer's tab lie at the
        top left of the stage (carried in over it by the drawer when it is open), the Stack drawer's tab at the top
        right, and the other players' boards now rise to the top. `land.clear` is how far in from the stage's left they
@@ -180,9 +209,10 @@
        enough in that the resting camera draws its outer edges inside those lower corners. That corner is the one
        that counts: a board's edge leans outward toward the viewer. A box that ends above the boards' far edge moves
        nothing; at most 35% of the plane's width is given up at either side. */
-    let rearX=margin+inset,rearEnd=w-margin-inset;
     const K=land&&land.clear,KR=land&&land.clearRight;
-    if((K||KR)&&Math.abs(q)<1e-9&&cos>1e-6){
+    const rowEnds=rearH=>{
+      let rearX=margin+inset,rearEnd=w-margin-inset;
+      if(!(K||KR)||Math.abs(q)>=1e-9||cos<=1e-6)return [rearX,rearEnd];
       const depth=y=>{const u=screenY-y,den=rs*distance*cos-u*sin;return den>1e-6?distance*u/den:Infinity;};
       const zFar=cy-rearY,zNear=cy-rearY-rearH;
       /* the plane's x that the resting camera draws at stage x, at the depth of a box's bottom (no nearer than the row's near edge) */
@@ -190,11 +220,20 @@
       const left=K?planeX(Number(K.x)||0,K.y):null,right=KR?planeX(w-(Number(KR.x)||0),KR.y):null;
       if(left!==null)rearX=clamp(left,rearX,w*.35);
       if(right!==null)rearEnd=clamp(right,w*.65,rearEnd);
-    }
-    const rearW=(rearEnd-rearX-gap*(count-1))/count;
+      return [rearX,rearEnd];
+    };
+    const boardW=([x,end])=>(end-x-gap*(count-1))/count;
+    /* How tall the boards are, and how large the cards on them, of what they may be (OTHERS). A board's own layout is 1/drawn of the plane's. A taller row stands
+       farther in from the corners: a card is held to the width of the tallest, so neither size moves the other's most. */
+    const frontRest=planeHeight-(rearY+rearRest+bank+stream)-18,rearMost=rearRest+Math.max(0,Math.min(frontRest*(1-OTHERS.keep),frontRest-(Number(frontMin)||0))),plate=Number(rearLabel)||0,restH=rearRest/drawn;
+    const widest=(boardW(rowEnds(rearMost))/drawn-64)/(OTHERS.across+1.56);
+    const others=othersAt({rest:restH,most:rearMost/drawn,card:Math.max(18,Number(rearCard)||0,Math.min((restH-28)/4.8,plate?(restH-plate-REAR_ROWS[0])/REAR_ROWS[1]:Infinity)),
+      pad:plate+REAR_ROWS[0],per:REAR_ROWS[1]+LARGER_PER,wide:widest,boards,foes});
+    const rearH=others.height>restH?others.height*drawn:rearRest,[rearX,rearEnd]=rowEnds(rearH),rearW=boardW([rearX,rearEnd]);
     const rear=Array.from({length:seats},(_,i)=>shrunk(surface({x:rearX+i*(rearW+gap),y:rearY,width:rearW,height:rearH}),drawn));
-    const frontY=rearY+rearH+22+stream,front=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:planeHeight-frontY-18});
-    const streamY=rearY+rearH+11+stream/2;
+    const frontY=rearY+rearH+bank+stream,frontH=planeHeight-frontY-18,frontAt=surface({x:margin+inset,y:frontY,width:w-margin*2-inset*2,height:frontH});
+    const short=frontH>0&&Number(frontMin)>frontH?Math.max(FRONT_LEAST,frontH/frontMin):1,front=short<1?shrunk(frontAt,short):frontAt;
+    const streamY=rearY+rearH+(bank+stream)/2;
     /* A STILL OF THE LAND (ROB-682), where `land.still` gives a picture's rectangle (crankmagic-stage.js, LAND_STILLS):
        the picture is set by the plane's width and the stream's place, at one scale both ways, so the water runs down
        the gap between the boards in every window and at every length of your side, and a tree is as round as it was
@@ -216,7 +255,7 @@
     /* Where the resting camera draws the middle of the stream, down the middle of the view: a zoom or a pan never moves it. */
     const streamZ=cy-streamY, streamScreen=screenY-rs*distance*streamZ*cos/(distance+streamZ*sin);
     const hazeAt=D=>{const H=eye[1];if(!(H>0)||D<=H)return -1e6;const far=Math.sqrt(D*D-H*H),p=toScreen([eye[0]+st*far,0,eye[2]+ct*far]);return p[2]>1e-6?p[1]/p[2]:-1e6;};
-    return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,reachUnit,sx,sy,ox,oy,angle,yaw,distance,dolly:distance/d0,focal,screenY,pan:at,
+    return {width:w,height:h,planeHeight,base,cy,reach:reachPx,reachMost,reachUnit,others,sx,sy,ox,oy,angle,yaw,distance,dolly:distance/d0,focal,screenY,pan:at,
       camera:{eye,yaw:turn,pitch,right,up,ahead},project,unproject,stand,lay:surface,quad,rear,front,
       land:{streamY,streamWidth,cards:1+(LAND.cardsDrawn-1)*wide,streamScreen,area:play,open,fog,
         ...(P?{still:surface({x:cx+(P.x-P.across/2)*k,y:streamY+(P.y-P.streamY)*k,width:P.width*k,height:P.height*k}),haze:[hazeAt(fog[1]),hazeAt(fog[0])]}:null)}};
@@ -242,15 +281,28 @@
      sight, and the view can be moved until the mat's farthest edge is at the middle.
      MAX: the mat is the room, whole, and follows it. The board asks the browser for the full screen with it. */
   const GRID_MARGIN=10, GRID_GAP=12, MAT_MIN=Object.freeze([420,300]), MAT_MOST=2, FLAT_ZOOM=Object.freeze([10,200]);
-  function flatGeometry(width, height, {zoom = 100, pan = null, seats = 4, reserve = 0, top = 0, padL = 0, capB = 0, labelH = 0, rect = null, max = false} = {}) {
+  function flatGeometry(width, height, {zoom = 100, pan = null, seats = 4, reserve = 0, top = 0, padL = 0, capB = 0, labelH = 0, rect = null, max = false, boards = 100, foes = 100, cardRow = 1.55, clearL = 0, clearR = 0} = {}) {
     const w=Math.max(1,width), h=Math.max(1,height), n=clamp(seats,1,4), z=clamp(zoom,FLAT_ZOOM[0],FLAT_ZOOM[1])/100;
     const others=Math.max(0,n-1), between=others?GRID_GAP:0, roomH=Math.max(60,h-top-reserve-GRID_MARGIN*2);
-    const rhStrip=others?Math.round(clamp(roomH*.15,64,120)):0, stripH=others?labelH+rhStrip:0, stripY=top+GRID_MARGIN;
-    const room={x:GRID_MARGIN,y:stripY+stripH+between,width:Math.max(60,w-GRID_MARGIN*2),height:Math.max(60,roomH-stripH-between)};
-    const fw=Math.max(60,Math.floor(Math.min(room.width,room.height*16/9))), fh=Math.round(fw*9/16);
+    const rhRest=others?Math.round(clamp(roomH*.15,64,120)):0, stripY=top+GRID_MARGIN;
+    /* the others: in the middle of the stage, or beside the turn box where the row starts above the box's foot */
+    const left=Math.max(GRID_MARGIN,stripY<capB?padL:0), span=Math.max(60,w-GRID_MARGIN-left), widest=others?Math.floor((span-GRID_GAP*(others-1))/others):0;
+    /* THE OTHERS, LARGER (OTHERS): what they take comes out of the room, and your mat keeps its share of it. `scale` is the room's height over what it is at 100:
+       a mat's `rect` is kept as it is at 100, and its top and height are drawn at `scale`, so a mat inside the room stays inside it and is itself again at 100. */
+    const restH=Math.max(60,roomH-(others?labelH+rhRest:0)-between), per=Math.max(2*cardRow+.176,3.2);
+    /* A wide row reaches over your own mat's name, which stands above the mat: the gap grows with the row until the name has its line (`named` px more). */
+    const named=Math.max(0,labelH+2-between);
+    /* Made larger, the row keeps clear of the turn box and of an open drawer, where they are now (`clearL`, `clearR`: how far in from the stage's sides they reach). */
+    const leftL=Math.max(left,clearL), rightL=Math.max(GRID_MARGIN,clearR), restW=Math.min(widest,Math.floor(rhRest*16/9)), widestL=others?Math.max(restW,Math.floor((w-rightL-leftL-GRID_GAP*(others-1))/others)):0;
+    const rowW=h=>Math.min(widestL,Math.floor(h*16/9)), row=others?othersAt({rest:rhRest,most:Math.floor(rhRest+Math.max(0,restH*(1-OTHERS.keep)-named)),
+      card:Math.max(12,(Math.round(restW*9/16)-16)/per),pad:16,per,wide:(widestL-52)/(OTHERS.across+2),boards,foes}):null;
+    const grown=!!row&&larger(row), rhStrip=grown?Math.round(row.height):rhRest, stripH=others?labelH+rhStrip+Math.min(named,rhStrip-rhRest):0;
+    const room={x:GRID_MARGIN,y:stripY+stripH+between,width:Math.max(60,w-GRID_MARGIN*2),height:Math.max(60,roomH-stripH-between)}, scale=room.height/restH;
+    const fw=Math.max(60,Math.floor(Math.min(room.width,restH*16/9))), fh=Math.round(fw*9/16*scale);
     const fitted={x:Math.round(room.x+(room.width-fw)/2),y:Math.round(room.y+Math.max(0,(room.height-fh)/2)),width:fw,height:fh};
     const least=[Math.min(MAT_MIN[0],room.width),Math.min(MAT_MIN[1],room.height)], most=[Math.round(room.width*MAT_MOST),Math.round(room.height*MAT_MOST)];
     const num=(v,d)=>(Number.isFinite(Number(v))?Number(v):d);
+    if(rect&&scale!==1)rect={...rect,y:num(rect.y,0)*scale,h:num(rect.h,0)>0?rect.h*scale:NaN};
     const big=max?{x:room.x,y:room.y,width:Math.floor(room.width),height:Math.floor(room.height)}
       :rect?{x:Math.round(w/2+num(rect.x,-fw/2)),y:Math.round(room.y+Math.max(0,num(rect.y,0))),width:Math.max(1,Math.round(num(rect.w,fw))),height:Math.max(1,Math.round(num(rect.h,fh)))}
       :fitted;
@@ -263,14 +315,13 @@
         quad:[ox,oy,ox+r.width*z,oy,ox+r.width*z,oy+r.height*z,ox,oy+r.height*z]};
     }
     const unproject=(px,py)=>{const x=(px-cx)/z+cx+at.x,y=(py-cy)/z+cy+at.y;return {x,y,world:[x-w/2,0,-(y-h/2)]};};
-    /* the others: in the middle of the stage, or beside the turn box where the row starts above the box's foot */
-    const left=Math.max(GRID_MARGIN,stripY<capB?padL:0), span=Math.max(60,w-GRID_MARGIN-left);
-    const rw=others?Math.floor(Math.min((span-GRID_GAP*(others-1))/others,rhStrip*16/9)):0, rh=Math.round(rw*9/16), usedW=rw*others+GRID_GAP*Math.max(0,others-1);
-    const x0=Math.round(Math.max(left,Math.min((w-usedW)/2,w-GRID_MARGIN-usedW)));
+    /* 16:9 while the row has the width for it; a larger board goes on growing down where it has not, and is as wide as its larger cards need. */
+    const rw=!others?0:grown?Math.min(widestL,Math.max(rowW(rhStrip),row.card>row.cardRest?Math.ceil(row.card*(OTHERS.across+2)+52):0)):restW, rh=grown?rhStrip:Math.round(rw*9/16), usedW=rw*others+GRID_GAP*Math.max(0,others-1);
+    const x0=Math.round(Math.max(grown?leftL:left,Math.min((w-usedW)/2,w-(grown?rightL:GRID_MARGIN)-usedW)));
     const rear=Array.from({length:others},(_,i)=>surface({x:x0+i*(rw+GRID_GAP),y:stripY+labelH,width:rw,height:rh}));
     return {flat:true,focus:true,width:w,height:h,planeHeight:h,base:h,cy:h/2,reach:0,reachMost:0,sx:z,sy:z,angle:0,yaw:0,distance:1,focal:1,screenY:cy,pan:at,panMost:[Math.max(w/2,cx-big.x,big.x+big.width-cx),Math.max(h*.44,cy-big.y,big.y+big.height-cy)],center:[cx,cy],
       camera:{eye:[0,1,0],yaw:0,pitch:Math.PI/2,right:[1,0,0],up:[0,0,1],ahead:[0,-1,0]},project:view,unproject,quad:[...view(0,0),...view(w,0),...view(w,h),...view(0,h)],
-      labelH,rear,front:surface(big),room,fitted,least,most,max:!!max,shaped:!!(max||rect),fit:Math.round(Math.min(big.width,big.height*16/9,!max&&rect&&num(rect.c,0)>0?num(rect.c,0):Infinity)),board:{width:big.width,height:big.height,strip:stripH}};
+      labelH,rear,others:row,scale,front:surface(big),room,fitted,least,most,max:!!max,shaped:!!(max||rect),fit:Math.round(Math.min(big.width,big.height*16/9,!max&&rect&&num(rect.c,0)>0?num(rect.c,0):Infinity)),board:{width:big.width,height:big.height,strip:stripH}};
   }
   /* THE FLOOR (Rob, 2026-10-27: "I want true 0 degree angle to the slope of the floor that it sits on"). Tilt 0 lies the
      boards at LAND_FLOOR degrees above the line of sight; the camera tilt that does so is 90 less this. It was a room's
@@ -509,11 +560,10 @@
   /* The DOM surfaces and the Babylon camera, from one geometry: at every layout, and at every frame of a camera motion. */
   function place(s) {
     if(s.opts.flat)return placeFlat(s);
-    for(const el of s.host.querySelectorAll('.cm-stage-slot,.cm-stage-rear')){el.removeAttribute('data-tiny');el.removeAttribute('data-tight');}   /* the flat views' marks do not follow a board into 3D */
+    for(const el of s.host.querySelectorAll('.cm-stage-slot,.cm-stage-rear')){el.removeAttribute('data-tiny');el.removeAttribute('data-counts');el.removeAttribute('data-tight');}   /* the flat views' marks do not follow a board into 3D */
     const g=geo(s,{look:s.pose,seats:Math.max(0,(s.opts.mats||[]).length-1)});
     s.view=g;
-    const plate=landOf(s.opts)?Number(s.opts.rearLabel)||0:0;
-    for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i])el.style.setProperty('--rear-card',`${Math.max(18,Math.min((g.rear[i].height-28)/4.8,plate?(g.rear[i].height-plate-REAR_ROWS[0])/REAR_ROWS[1]:Infinity))}px`);}
+    for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()) {position(el,g.rear[i]);if(g.rear[i]){el.style.setProperty('--rear-card',`${g.others.card}px`);el.toggleAttribute('data-larger',larger(g.others));}}
     position(s.host.querySelector('.cm-stage-front'),g.front);
     s.host.style.setProperty('--stage-card',`${Math.floor(clamp((g.front.height-64)/5.5,24,112)*1.3*(g.land?.cards??1)*(1+.8*(clamp(s.opts.cards??100,70,200)-100)/100))}px`);
     seat(s);
@@ -533,14 +583,14 @@
   function placeFlat(s) {
     root.CrankHolo?.clear();   /* standees are the 3D view's alone (ROB-369) */
     const o=s.opts, cards=1+.8*(clamp(o.cards??100,70,200)-100)/100, seatsN=(o.mats||[]).length;
-    const g=flatGeometry(s.box.width,s.box.height,{zoom:o.zoom,pan:o.pan,seats:seatsN,reserve:o.reserve||0,top:o.top||0,padL:o.padL||0,capB:o.capB||0,labelH:o.labelH||0,rect:o.rect||null,max:!!o.max});
-    s.view=g;
-    const hudScale=parseFloat(getComputedStyle(s.host).getPropertyValue('--hud-scale'))||1;   /* the text size the person chose: a badge needs room for it */
     /* A battlefield card is cut under its type line (ROB-674, --card-keep in crankmagic-stage.css): a row of them turned 30 degrees stands this many card widths tall, 1.27 cut and 1.72 whole. */
     const cardRow=.5+.866*1.4*(parseFloat(getComputedStyle(s.host).getPropertyValue('--card-keep'))||1);
+    const g=flatGeometry(s.box.width,s.box.height,{zoom:o.zoom,pan:o.pan,seats:seatsN,reserve:o.reserve||0,top:o.top||0,padL:o.padL||0,capB:o.capB||0,labelH:o.labelH||0,rect:o.rect||null,max:!!o.max,clearL:o.clearL||0,clearR:o.clearR||0,boards:o.boards,foes:o.foes,cardRow});
+    s.view=g;
+    const hudScale=parseFloat(getComputedStyle(s.host).getPropertyValue('--hud-scale'))||1;   /* the text size the person chose: a badge needs room for it */
     const size=(el,r)=>{
       el.style.setProperty('--row-w',`${r.width}px`);el.style.setProperty('--mat-w',`${r.width}px`);el.style.setProperty('--mat-h',`${r.height}px`);el.style.setProperty('--board-scale',String(cards));
-      el.style.setProperty('--rear-card',`${Math.max(12,(r.height-16)/Math.max(2*cardRow+.176,3.2))}px`);   /* a rear board is a whole mat in its own 16:9: two card rows and the divider stand in it, none cut off; nor its two pairs of piles, whole cards (3.2) */
+      if(g.others)el.style.setProperty('--rear-card',`${g.others.card}px`);   /* a rear board is a whole mat in its own 16:9: two card rows and the divider stand in it, none cut off; nor its two pairs of piles, whole cards (3.2) */
       /* A board's cards are no larger than its two pairs of piles can stand in its height: a pile is a card (5:7) and its caption, and Focus keeps a band of History between the pairs. */
       const head=el.querySelector('.cm-mat-head')?.offsetHeight||0, band=el.querySelector('.cm-board-band')?64:0;
       /* ...nor larger than the field and the lands can each stand a row of in what is left (two rows of turned cards and their zones' padding, about 20px; 84px while the rows had headings, until ROB-674). */
@@ -552,7 +602,7 @@
       const smallest=Math.min(...[...el.querySelectorAll('.cm-bcard')].map(c=>c.offsetWidth)),shown=el.offsetWidth?el.getBoundingClientRect().width/el.offsetWidth:1;el.toggleAttribute('data-tiny',smallest*shown<30*hudScale);   /* as drawn: the board's matrix scales it */
     };
     {
-      for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()){if(g.rear[i]){position(el,g.rear[i]);size(el,g.rear[i]);}}
+      for(const [i,el] of [...s.host.querySelectorAll('.cm-stage-rear')].entries()){if(g.rear[i]){position(el,g.rear[i]);size(el,g.rear[i]);el.toggleAttribute('data-larger',larger(g.others));el.toggleAttribute('data-counts',g.others.card>g.others.cardRest&&g.others.card*g.sx>=COUNT_CARD*hudScale);}}
       const front=s.host.querySelector('.cm-stage-slot');
       if(front){
         position(front,g.front);size(front,g.front);
@@ -602,7 +652,7 @@
       return;
     }
     const rect=r=>[r.x,r.y,r.width,r.height].map(Math.round);
-    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:Math.round(g.cy*100)/100,streamY:g.land.streamY,streamWidth:g.land.streamWidth,open:Math.round(g.land.open/10)*10,rear:g.rear.map(r=>rect(r.plane||r)),front:rect(g.front),fog:g.land.fog.map(Math.round),quality:q};
+    const spec={id:land.land,width:g.width,length:g.planeHeight,most:g.base+g.reachMost,cy:Math.round(g.cy*100)/100,streamY:g.land.streamY,streamWidth:g.land.streamWidth,open:Math.round(g.land.open/10)*10,rear:g.rear.map(r=>rect(r.plane||r)),front:rect(g.front.plane||g.front),fog:g.land.fog.map(Math.round),quality:q};
     const key=s.landWant=JSON.stringify(spec);
     if(!s.land||(s.landKey!==key&&s.landRested&&!s.opts.live)){
       const at=landClock(s);
@@ -849,7 +899,7 @@
     if(s.canvas){s.canvas.removeEventListener('webglcontextlost',s.lost);s.canvas.remove();}
     s.scene?.dispose();s.engine?.dispose();
   }
-  root.CrankStage=Object.freeze({geometry,sideMargins,SIDE_KEEP,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
+  root.CrankStage=Object.freeze({geometry,sideMargins,SIDE_KEEP,flatGeometry,MAT_MIN,MAT_MOST,FLAT_ZOOM,AREA,OTHERS,REAR_ROWS,floorTilt,TILT_LIMIT,carousel,appearances,mount,layout,unmount,diagnostics,geometryNow:()=>current&&!current.opts.flat?current.view||null:null,look,steer,unlook,headPose,pick,
     landAvailable,landDraw:id=>landDraw(appearances.backgrounds.find(x=>x.id===(id??DEFAULT_BACKGROUND))),backgroundOf,DEFAULT_BACKGROUND,landFrame,landMeasure,LAND_DRAW_KEY,
     landMotion,setLandMotion,landMotionKept,previewLandMotion,LAND_MOTION_KEY,
     resolution,previewResolution,setResolution,RESOLUTION:Object.freeze({key:RES_KEY,min:RES_MIN,max:RES_MAX,default:RES_DEFAULT})});
