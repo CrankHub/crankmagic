@@ -2787,30 +2787,44 @@ globalThis.CrankBoard = Object.seal({
      (.cm-bcard-name is 12% of the card), its largest no taller than 60% of the table's height. A fan too wide for the
      window closes up, each card still showing 40% of its width (its name), rather than running off the screen. The cards
      stand on the tray's foot, so the tray grows upward with them. */
+  /* In 3D, what the drawers take of the hand's width while the chat is open: it lies over the board, so a card under it could not be reached. */
+  function handClear(host) {
+    const chat = phone() ? null : host.querySelector(":scope > .cm-stage-side.is-open.is-chat"); if (!chat) return null;
+    return {left: host.querySelector(":scope > .cm-stage-rail.is-open")?.offsetWidth || 0, right: chat.offsetWidth};
+  }
   function fitFan(host) {
     const tray = host.querySelector(".cm-stage-hand"), fan = tray?.querySelector(".cm-stage-fan");
     if (!tray || !fan) return;
     /* Put away, the hand is its tab alone. */
-    if (tray.classList.contains("is-hidden")) {tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
+    if (tray.classList.contains("is-hidden")) {tray.style.left = tray.style.right = ""; tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
     /* Focus keeps its boards above the hand, so its hand is the smaller (the Hand cards slider makes it larger). */
-    const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), wide = tray.clientWidth - (flatHand ? gutter.left + gutter.right : 0);
+    const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), over = flatHand ? null : handClear(host), whole = (over ? host.clientWidth : tray.clientWidth) - (flatHand ? gutter.left + gutter.right : 0), between = over ? whole - over.left - over.right : whole;
     const room = host.clientHeight - (host.querySelector(".cm-stage-top")?.offsetHeight || 58), count = Math.max(1, Number(fan.style.getPropertyValue("--fan-count")) || 1);
-    const rest = Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2;
-    const tallest = (room * .6 - 24) * 5 / 7, widest = (wide / 2 - 60) / (spread * .4 + .77);
+    const restAt = (wide) => Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2, tallest = (room * .6 - 24) * 5 / 7;
     /* THE HAND SHOWS WHAT FITS (Rob, 2026-10-26: "Increase cards in hand dynamically based on zoom ... I should be able
        to see at least 9"): at the hand's own card size, as many cards as the tray holds with a little more overlap than
        seven take, never fewer than the seven it always showed. The window, the browser's zoom and Hand cards all change it; a change draws
        the hand again once. */
-    const natural = Math.max(84, Math.min(rest * k, tallest)), fits = Math.max(7, Math.floor(2 * (wide / 2 - 60 - natural * .77) / (natural * .62)) + 1);
+    const natural = Math.max(84, Math.min(restAt(between) * k, tallest)), fits = Math.max(7, Math.floor(2 * (between / 2 - 60 - natural * .77) / (natural * .62)) + 1);
     /* Drawn again only when that changes what is shown: a hand longer than the fewer of the two. */
     if (fits !== handFit) {const n = players()[view.seat]?.zones.Hand.count || 0, was = handFit; handFit = fits; if (n > Math.min(was, fits)) requestAnimationFrame(() => {if (view) draw();});}
-    const hc = Math.round(Math.max(84, Math.min(rest * k, tallest, widest)));
-    const step = spread ? Math.min(hc * .76, (wide / 2 - 60 - hc * .77) / spread) : hc * .76;
+    const sized = (wide) => {
+      const hc = Math.round(Math.max(84, Math.min(restAt(wide) * k, tallest, (wide / 2 - 60) / (spread * .4 + .77)))), step = spread ? Math.min(hc * .76, (wide / 2 - 60 - hc * .77) / spread) : hc * .76;
+      return {hc, step, half: spread * step + hc * .77};
+    };
+    /* Beside the open chat the hand moves only as far as its cards need, and is made smaller only where they do not fit between the drawers: what it does not have to cover stays free to place a card on. */
+    let {hc, step, half} = sized(whole);
+    if (over) {
+      const edge = fan.parentElement.querySelector(".cm-stage-hand-arrow") ? 60 : 8;
+      if (2 * (half + edge) > between) ({hc, step, half} = sized(between));
+      const low = over.left + half + edge, high = whole - over.right - half - edge, middle = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, whole / 2));
+      tray.style.left = `${Math.max(0, 2 * middle - whole)}px`; tray.style.right = `${Math.max(0, whole - 2 * middle)}px`;
+    } else {tray.style.left = ""; tray.style.right = "";}
     tray.dataset.base = String(Math.round(base));   /* the boards are laid out above the hand's own height, so a larger Hand cards setting never shrinks them */
     tray.style.height = `${Math.round(Math.max(base, hc * 1.4 + 24))}px`;
     tray.style.setProperty("--hc", `${hc}px`);
     fan.style.setProperty("--fan-step", `${step.toFixed(1)}px`);
-    fan.style.setProperty("--fan-half", `${(spread * step + hc * .77).toFixed(1)}px`);
+    fan.style.setProperty("--fan-half", `${half.toFixed(1)}px`);
   }
   function pickPanel() {
     const id = hover ?? selected, pick = id === null ? null : findCard(id);

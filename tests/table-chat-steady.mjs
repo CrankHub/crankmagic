@@ -111,6 +111,11 @@ try {
       await show(maya, long); const seen = new Set(await reach(maya));
       if (seen.size < 8) {await press(maya, "#cm-board .cm-stage-hand-arrow[data-by='1']"); await maya.page.waitForTimeout(300); for (const n of await reach(maya)) seen.add(n);}
       eq([...seen].sort(), [0, 1, 2, 3, 4, 5, 6, 7], `3D ${w}x${h}: and every card of a hand of eight`);
+      /* A hand the chat does not reach stays where it was: moved over, it would cover places a card can be put. */
+      const few = view(maya), three = few.view.state.players[few.view.seat].zones.Hand; three.cards = three.cards.slice(0, 3); three.count = 3; await show(maya, few);
+      const beside = () => maya.page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-stage-fan-slot")].map((el) => Math.round(el.getBoundingClientRect().left)));
+      const open = await beside(); eq((await reach(maya)).length, 3, `3D ${w}x${h}: and of a hand of three`);
+      await press(maya, "#cm-chat-panel header button"); await maya.page.waitForTimeout(400); eq(open, await beside(), `3D ${w}x${h}: which has not moved for the chat`); await openChat(maya);
       await show(maya, real);
     }
     if (part("send")) await sendByPointer(maya, `${v} ${w}x${h}`);
