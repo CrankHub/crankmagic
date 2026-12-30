@@ -26,6 +26,7 @@
  *                                            three, one page of that game's whole history (ROB-661)
  *   GET  /api/tables/:id?watch=1             the table as a spectator sees it (a public table, or the admin)
  *   GET  /api/tables/:id/connect?watch=1     WebSocket as a spectator: the public view alone, nothing it sends is played
+ *   GET  /api/tables/:id/connect?lobby=1     WebSocket for the lobby's chat alone, before a game is on: no view, no action
  *
  * A table's invitation link is `https://<site>/api/join/<id>/<code>` (cloud/worker.mjs): behind Access on every site,
  * it survives Access's sign-in, which keeps a path and drops a fragment, and comes back to the app at
@@ -135,9 +136,9 @@ export function tables(request, env, who, {newId = newTableId, invitations = nul
       if (request.headers.get("upgrade") !== "websocket") return reply(426, {error: "Connect with a WebSocket."});
       const headers = new Headers(request.headers);
       headers.set("x-crankmagic-email", who.email);
-      const watch = url.searchParams.get("watch") === "1";
+      const as = ["watch", "lobby"].find((k) => url.searchParams.get(k) === "1");
       await named(headers);
-      return env.TABLES.get(env.TABLES.idFromName(given)).fetch(new Request(`https://table.internal/connect${watch ? "?watch=1" : ""}`, {method: "GET", headers}));
+      return env.TABLES.get(env.TABLES.idFromName(given)).fetch(new Request(`https://table.internal/connect${as ? `?${as}=1` : ""}`, {method: "GET", headers}));
     }
     if (action === "log") {
       if (request.method !== "GET") return reply(405, {error: "Read the log with a GET."});
