@@ -1870,6 +1870,18 @@ html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
 #matrix-v2 .cm-board[data-shell=shared]:not([data-phone])>.cm-stage-chat::before{right:max(0px - 1px,0px - var(--play-inspector,0px) - var(--stage-side-offset,0px))}   /* its rim stops at the edge too, as the Stack tab's does */
 #matrix-v2 .cm-board[data-phone] .cm-stage-chat{left:50%;right:auto;transform:translateX(-50%)}
 #matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal}
+/* A line on its way says so once that takes a moment; one the table refused can be sent again. */
+.cm-chat-line.is-sending>span{opacity:.75}
+.cm-chat-state{color:var(--color-muted);font-size:12px;font-style:normal}
+.cm-chat-line.is-sending .cm-chat-state{animation:cm-chat-late .01s .6s both}
+@keyframes cm-chat-late{from{opacity:0}to{opacity:1}}
+#matrix-v2 .cm-chat-again{padding:4px 8px;border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised);color:var(--color-ink);font:700 12px/1.3 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-chat-form .v-button[aria-disabled=true]{opacity:.55;cursor:default}
+/* Beside a question with no room for the messages: the row a line is written in, and the way out. */
+#matrix-v2 .cm-chat-panel[data-slim]{flex-direction:row;align-items:center;padding:4px 8px;border-radius:0}
+#matrix-v2 .cm-chat-panel[data-slim]>:not(.cm-chat-form,header),#matrix-v2 .cm-chat-panel[data-slim]>header>h2{display:none}
+#matrix-v2 .cm-chat-panel[data-slim]>.cm-chat-form{flex:1;min-width:0}
+#matrix-v2 .cm-chat-panel[data-slim]>header{order:1}
 .cm-stage-watching{gap:8px}
 .cm-stage-watching small{color:var(--color-muted);font-size:11px}
 

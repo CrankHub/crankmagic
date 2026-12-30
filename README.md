@@ -961,7 +961,7 @@ stale, EDHREC moved — is `node tools/refresh.mjs`: the generators the registry
 order `docs/crankmagic-refresh.md` requires, then the `?v=` cascade for the files that
 changed, then the proof (every producer's `--check`, the asset manifest, the suite count,
 `runtests.sh`); `--plan` prints the steps, `--check` runs only the proofs, and the Claude skill
-`.claude/skills/crankmagic-refresh` is the judgment around it. There are 859 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
+`.claude/skills/crankmagic-refresh` is the judgment around it. There are 860 Node suites here, plus 36 CrankMagic Online suites in `game/tests/`; `runtests.sh` runs all of them:
 
 - `architecture-page` — `tests/architecture-page.mjs`
 - `asset-versions` — `tests/asset-versions.mjs`
@@ -1282,6 +1282,7 @@ changed, then the proof (every producer's `--check`, the asset manifest, the sui
 - `lag-probe` — `tests/lag-probe.mjs` (ROB-619: `tools/lag-probe.mjs` against a local table in Chromium; every action's receipt, the room's time, the board's draw and its paint, pings, and a Chrome trace per view; eight breaks)
 - `table-chat-room` — `tests/table-chat-room.mjs` (the lobby's own chat connection and who is typing: only to people who may read the table, once a second, kept nowhere, no seat dropped by it)
 - `table-chat-live` — `tests/table-chat-live.mjs` (two connected people chatting in the lobby and at the table, computer and phone, with real presses: typing dots, unread, the caret kept, no key reaching the game)
+- `table-chat-steady` — `tests/table-chat-steady.mjs` (the chat under a game: a press on Send keeps the caret, a slow line is seen and never lost or joined to the next, every card in reach beside the open chat in 3D, no question's button or menu covered)
 - `lounge-chat` — `tests/lounge-chat.mjs` (chat in the lobby and the game: rate limit, push to every connection, the last 50 in the view)
 - `lounge-ui` — `tests/lounge-ui.mjs` (the Pre-lobby, the New game pop-up and the Lobby with its tour, in Chromium against a stood-in server: each control asks the server what docs/ui-lane/lounge-contract.md says)
 - `lounge-board` — `tests/lounge-board.mjs` (the board for a watcher: Watching, no actions or hand, no hidden card in a frame; the table's chat in the Chat module, Chat a default module, its unread count)
