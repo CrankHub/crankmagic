@@ -2553,6 +2553,19 @@ globalThis.CrankBoard = Object.seal({
     }
     panel.style.clipPath = holes.length ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${holes.map((h) => `M${h.l} ${h.t}H${h.r}V${h.b}H${h.l}Z`).join("")}")` : "";
   }
+  /* The wheel over such a menu. The browser aims a press through the hole in the panel, but not a scroll: it takes a cut that is not one plain rectangle for the
+     whole panel, and nothing moves. Where the two meet the menu is scrolled here; beside the chat, and by a finger, the browser does it. */
+  document.addEventListener("wheel", (event) => {
+    const panel = C.chat?.panel, menu = panel && !panel.hidden && panel.style.clipPath && event.target.closest?.(OVER_CHAT);
+    if (!menu || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+    const p = panel.getBoundingClientRect(); if (event.clientX < p.left || event.clientX > p.right || event.clientY < p.top || event.clientY > p.bottom) return;
+    event.preventDefault();
+    for (let el = event.target; el; el = el === menu ? null : el.parentElement) {
+      if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+      const was = el.scrollTop; el.scrollTop += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1);
+      if (el.scrollTop !== was) return;   /* at its end: what holds it goes on */
+    }
+  }, {passive: false});
   function placeChat() {
     const host = document.getElementById("cm-board"), panel = C.chat.panel, tab = host?.querySelector(".cm-stage-chat"), stack = host?.querySelector(".cm-stage-right");
     if (tab && stack && !phone()) {tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`; tab.style.right = getComputedStyle(stack).right;}
