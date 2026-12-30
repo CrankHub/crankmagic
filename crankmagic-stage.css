@@ -1927,6 +1927,11 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-land-count{background:#091b1dd9;border-radius:3px;padding:0 3px}
 /* In Focus the quick tab hangs under its card (Rob: "under each of the user's mat cards"), over the table, never over the card it belongs to. */
 #matrix-v2 .cm-board .cm-stage-slot .cm-card-slot>.cm-undo-drawer{bottom:auto;top:100%}
+/* Under a pile's card too (ROB-780): the pile lets the tab out while it is pointed at, not only with the focus, and the tab stays while the pointer goes down to it over the
+   pile's foot, which is the count and the list's button and not the card. Nothing beside the pile is over it: not the history, nor the mat's own edge, which waits. */
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit] .cm-board-pile:has(>.cm-card-slot>.cm-undo-drawer):hover{overflow:visible;z-index:12}
+#matrix-v2 .cm-board .cm-stage-slot .cm-board-pile:hover>.cm-card-slot>.cm-undo-drawer{opacity:1;clip-path:inset(0);pointer-events:auto}
+#matrix-v2 .cm-board .cm-stage-region:has(.cm-stage-slot .cm-board-pile:is(:hover,:focus-within)>.cm-card-slot>.cm-undo-drawer)>.cm-mat-handle{pointer-events:none}
 /* A pile's count is said once, on its caption: the card's own count (a library's back) stands down, so two numbers never lie one over the other. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-board-pile .cm-bcard-count{display:none}
 /* A thumbnail has no room for the land stack's words: read, not seen. */
