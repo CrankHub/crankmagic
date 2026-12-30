@@ -619,7 +619,7 @@ try {
           if (!el || el === document.body) return {at: "none"};
           if (!el.dataset.a11yStop) el.dataset.a11yStop = String(Math.random()).slice(2);
           const seat = el.closest(".cm-lobby-seat"), st = getComputedStyle(el);
-          return {id: el.dataset.a11yStop, at: seat ? `seat ${Number(seat.dataset.seat) + 1}` : el.closest(".cm-table-center") ? "rules" : el.closest(".cm-page-head, .cm-pl-head") ? "head" : el.closest(".cm-sidebar") ? "rail" : el.closest("#cm-main") ? "page" : "outside",
+          return {id: el.dataset.a11yStop, at: seat ? `seat ${Number(seat.dataset.seat) + 1}` : el.closest(".cm-table-center") ? "rules" : el.closest("[data-chat], .cm-chat-tab") ? "chat" : el.closest(".cm-page-head, .cm-pl-head") ? "head" : el.closest(".cm-sidebar") ? "rail" : el.closest("#cm-main") ? "page" : "outside",
             ring: st.outlineStyle !== "none" && parseFloat(st.outlineWidth) >= 2, what: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)};
         });
         out.push(s);
@@ -629,7 +629,7 @@ try {
     })();
     const order = stops.map((s) => s.at).filter((r) => r !== "none" && r !== "outside" && r !== "rail").filter((r, i, a) => r !== a[i - 1]);
     const seats = order.filter((r) => r.startsWith("seat")), ascending = seats.every((r, i) => i === 0 || Number(r.slice(5)) > Number(seats[i - 1].slice(5)));
-    ok(order[0] === "head" && order.at(-1) === "rules" && seats.length >= 3 && ascending && order.length === seats.length + 2,
+    ok(order[0] === "head" && order.at(-2) === "rules" && order.at(-1) === "chat" && seats.length >= 3 && ascending && order.length === seats.length + 3,
       `the lobby's Tab order is its reading order: the page's head, the seats in their order, each once, then the table's rules and Start (${order.join(" → ")})`);
     const controls = await rob.page.evaluate(() => [...document.querySelectorAll("#cm-main :is(button, a[href], input, select)")].filter((el) => !el.disabled && el.getBoundingClientRect().width > 0).map((el) => el.dataset.a11yStop || "unreached"));
     ok(controls.every((id) => stops.some((s) => s.id === id)), `and Tab reaches every control in the lobby (${controls.filter((id) => !stops.some((s) => s.id === id)).length} of ${controls.length} not reached)`);

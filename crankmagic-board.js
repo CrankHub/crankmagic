@@ -715,7 +715,7 @@ globalThis.CrankBoard = Object.seal({
      answers in a sentence or three. `shown` is the cards an answer's Show me lights on the board for a few seconds. */
   let coachShown = new Set(), coachShownTimer = null;
 
-  let spectating = false, chatLog = [], chatDraft = "", chatSending = false, chatUnread = 0, chatStick = true;
+  let spectating = false, chatOpen = false, chatUnread = 0, chatStick = true;
   let tableId = null, table = null, view = null, socket = null, status = "idle", retry = 0, retryTimer = null;
   let focus = null, picked = [], amounts = [], sending = false, confirmEnd = false, closedByUs = false;
   const away = new Map();   /* seat number -> until, from the table and from the room's "away" frames */
@@ -976,7 +976,7 @@ globalThis.CrankBoard = Object.seal({
   const hud = () => !phone();
   const stageEnabled = () => mode === "full" && !phone();
   const moduleSide = id => !phone() ? ["left","right"].find(side => paneModules(side).includes(id)) : undefined;
-  const openModuleDrawer = id => {const side=moduleSide(id); if(side === "left") stageRail=true; if(side === "right") stageSide=true;};
+  const openModuleDrawer = id => {const side=moduleSide(id); if(side === "left") stageRail=true; if(side === "right") {stageSide=true;chatOpen=false;}};
   const handStarts = new Map();
   /* How many hand cards the fan shows before it pages (fitFan measures it; 7 at the least, as it always was). */
   let handFit = 7;
@@ -1082,7 +1082,7 @@ globalThis.CrankBoard = Object.seal({
     let frame;
     try {frame = JSON.parse(data);} catch {return;}
     if (frame.type === "view") adopt(frame.view);
-    else if (frame.type === "chat") heardChat(frame.message);
+    else if (frame.type === "chat" || frame.type === "typing") chatHeard(frame);
     else if (frame.type === "history") heardHistory(frame);
     else if (frame.type === "quit") {C.notice(frame.by ? `${frame.by} ended the game.` : "The game was ended.", false);}
     else if (frame.type === "checked" || (frame.type === "refused" && frame.of === "check")) checkedBlocks(frame);
@@ -2228,14 +2228,14 @@ globalThis.CrankBoard = Object.seal({
       ${conn}${alsoButton()}${decisionPopup() || stageRail && !actionsShut ? "" : opens(ib("▸", "board-actions-open", "Open decision drawer", {}, {cls:"compact"}), false)}${cameraMenu()}${stageProfile(me)}${blocking() ? "" : combatStrip()}</header>`;
   }
   function boardDrawers() {
-    const pending = view.decision && view.decision.kind !== 'draw' ? 1 : 0, count = view.state.stack.length;
+    const pending = view.decision && view.decision.kind !== 'draw' ? 1 : 0;
     return `<aside class="cm-stage-rail cm-drawer${stageRail ? ' is-open' : ''}" id="cm-actions-drawer" aria-label="Left drawer" ${stageRail ? '' : 'inert'}>${stageModules('left')}${boardsPane()}</aside>
       ${stageRail && !phone() ? `<span class="cm-board-panegrip">${grip('pane', 'Actions and boards width: drag, or use the arrow keys', paneWidth(), PANE, 'vertical')}</span>` : ''}
       <button type="button" class="cm-stage-handle cm-stage-left cm-drawer-tab${pending ? ' has-decision' : ''}" data-action="board-stage-rail"${decisionPopup() ? ' style="visibility:hidden" disabled' : ''} aria-expanded="${stageRail}" aria-controls="cm-actions-drawer" aria-label="${stageRail ? 'Collapse' : 'Expand'} Actions${pending ? ', a decision is waiting' : ''}"><span class="cm-tab-label">Actions</span>${pending ? '<i class="cm-tab-count" aria-hidden="true">1</i>' : ''}</button>
-      <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}" id="cm-stack-drawer" aria-label="The game" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
+      <aside class="cm-full-side cm-stage-side cm-drawer${stageSide ? ' is-open' : ''}${chatOpen ? ' is-chat' : ''}" id="cm-stack-drawer" aria-label="The game" ${stageSide ? '' : 'inert'} style="--split:${Math.round(splitOf('side') * 100)}%">
       ${stageSide && !phone() ? `<span class="cm-board-panelgrip">${grip('panelw', 'The drawer width: drag, or use the arrow keys', panelWidth(), PANELW, 'vertical')}</span>` : ''}
-      <header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close game panel')}</header>${stageModules('right')}</aside>
-      <button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${stageSide}" aria-controls="cm-stack-drawer" aria-label="${stageSide ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${chatUnread && !stageSide ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${chatUnread && !stageSide ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>${!phone()&&historyOpen?historyMenu():''}`;
+      ${chatOpen ? '</aside>' : `<header><b>Stack & history</b>${paneEditing ? b('Choose modules…', 'board-modules-choose', {}, false, {cls:'compact'}) : ''}${ib('⚙', 'board-modules-edit', 'Arrange modules', {}, {pressed:paneEditing})}${ib('✕', 'board-stage-side', 'Close game panel')}</header>${stageModules('right')}</aside>`}
+      ${stackTab()}${chatTab()}${!phone()&&historyOpen?historyMenu():''}`;
   }
   /* A GROUP OF ROWS UNDER A SMALL HEADING, in Table ▾ and Camera ▾ alike: one level deep, nothing opens sideways (ROB-724, D5). */
   const menuPart = (title, rows) => `<div class="cm-menu-part" role="group" aria-label="${title}"><p aria-hidden="true">${title}</p>${rows}</div>`;
@@ -2392,50 +2392,92 @@ globalThis.CrankBoard = Object.seal({
       <div class="cm-mana-colors" role="group" aria-label="Available by color">${MANA_SIX.map(cell).join("")}</div>
       ${known ? "" : `<p class="cm-muted">From your basic lands only: this game does not say what your other cards tap for.</p>`}</section>`;
   }
-  /* THE TABLE'S CHAT (Rob, 2026-10-28; docs/ui-lane/lounge-contract.md §5): what the table said, newest at the bottom, and a line to
-     say something. The server keeps it with the game's log; a reconnect reads the last 50 from the table. A spectator's lines
-     carry "Watching: <name>". Text only; voice is a later piece. */
-  function heardChat(message) {
-    if (!message || typeof message.text !== "string") return;
-    if (chatLog.some((m) => m.id === message.id)) return;
-    chatLog = [...chatLog, message].slice(-200);
-    /* What the others say while the drawer is shut is counted on its tab. */
-    const mine = message.seatId !== null && message.seatId === table?.yourSeat;
-    if (!mine && !stageSide) chatUnread += 1;
-    if (document.getElementById("cm-board")) {draw(); if (!mine) say(`${message.name || "A player"} says: ${message.text}`);}   /* said by the board's one polite region, not a live region of the chat's own */
+  /* THE TABLE'S CHAT (Rob, 2026-10-28 and 2026-12-29; docs/ui-lane/lounge-contract.md §5) is crankmagic-chat.js's: what was said, the
+     line being written, who is typing. The board gives it two places. Its own tab, under Stack, opens it at the drawer's
+     place, the whole drawer long: the drawer is drawn empty there (`is-chat`), so the table makes the same room for it, and
+     the panel, which no redraw touches, is laid over it (placeChat). And the Chat module, among the drawer's others. */
+  function chatHeard(frame) {
+    if (frame.type === "chat" && frame.message && !C.chat.isMine(frame.message)) {
+      /* What the others say while the drawer is shut is counted on its tab. */
+      if (!stageSide) chatUnread += 1;
+      if (document.getElementById("cm-board") && typeof frame.message.text === "string") say(`${frame.message.name || "A player"} says: ${frame.message.text}`);   /* said by the board's one polite region, not a live region of the chat's own */
+    }
+    C.chat.heard(frame);
   }
-  const chatToBottom = () => {const list = document.querySelector(".cm-chat-list"); if (list && chatStick) list.scrollTop = list.scrollHeight;};
-  document.addEventListener("scroll", (event) => {const t = event.target; if (t?.classList?.contains("cm-chat-list")) chatStick = t.scrollHeight - t.scrollTop - t.clientHeight < 40;}, true);
-  const chatSaid = (m) => `<li class="cm-chat-line${m.seatId !== null && m.seatId === table?.yourSeat ? " is-mine" : ""}"><b>${e(m.name || "A player")}</b> <span>${e(m.text)}</span></li>`;
-  function chatBody() {
-    const may = !(view?.spectator === true && table?.youAreAdmin !== true), can = may && status === "open" && !chatSending;
-    return `<section class="cm-chat" aria-label="Game chat"><ol class="cm-chat-list" aria-label="Messages">${chatLog.length ? chatLog.map(chatSaid).join("") : `<li class="cm-chat-empty cm-muted">No messages yet.</li>`}</ol>
-      <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone" placeholder="${may ? "Message everyone" : "Only the players chat"}" value="${e(chatDraft)}"${may ? "" : " disabled"}><button type="submit" class="v-button compact"${can ? "" : " disabled"}>Send</button></form></section>`;
+  const chatToBottom = () => {const list = document.querySelector("#cm-board .cm-chat-list"); if (list && chatStick) list.scrollTop = list.scrollHeight; chatSeen();};
+  document.addEventListener("scroll", (event) => {const t = event.target; if (t?.matches?.("#cm-board .cm-chat-list")) chatStick = t.scrollHeight - t.scrollTop - t.clientHeight < 40; if (t?.closest?.("#cm-board .cm-drawer")) chatSeen();}, true);
+  /* The module counts as read only when its newest line is in sight: it may lie below the drawer's fold. */
+  function chatSeen() {
+    const line = document.querySelector("#cm-board .cm-drawer.is-open .cm-chat-line:last-child"), drawer = line?.closest(".cm-drawer");
+    if (!line || !chatStick || !C.chat.unread()) return;
+    const l = line.getBoundingClientRect(), d = drawer.getBoundingClientRect();
+    if (l.height && l.top >= d.top && l.bottom <= Math.min(d.bottom, innerHeight)) C.chat.markRead();
   }
-  document.addEventListener("input", (event) => {if (event.target?.matches?.(".cm-chat-input")) chatDraft = event.target.value;});
-  document.addEventListener("submit", async (event) => {
-    if (!event.target.matches || !event.target.matches("[data-chat-form]")) return;
-    event.preventDefault();
-    const text = chatDraft.trim();
-    if (!text || chatSending || !tableId) return;
-    chatSending = true;
-    try {
-      const T = tableApi();
-      const answer = await T.api("POST", `${T.tableUrl(tableId)}/chat`, {text});
-      chatDraft = "";
-      if (answer && answer.message) heardChat(answer.message);
-    } catch (error) {C.notice(error.message || "The chat did not take that.", true);}
-    chatSending = false;
-    if (document.getElementById("cm-board")) draw();
-    document.querySelector(".cm-chat-input")?.focus({preventScroll: true});
-  });
+  /* A tab brought up to date as it stands, never replaced: the keyboard may be on it. */
+  function freshen(el, html) {
+    const made = document.createElement("template"); made.innerHTML = html;
+    const now = made.content.firstElementChild;
+    for (const {name, value} of now.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+    if (el.innerHTML !== now.innerHTML) el.innerHTML = now.innerHTML;
+  }
+  /* The chat changed: the module and the tab's count are drawn again where they are, not the whole board. */
+  function chatChanged() {
+    const host = document.getElementById("cm-board"); if (!host || !view || C.chat.where !== "board") return;   /* a closed board stays on the page until the lobby is drawn over it */
+    for (const was of host.querySelectorAll(".cm-module-body .cm-chat")) {
+      const box = was.querySelector(".cm-chat-input"), caret = box === document.activeElement ? [box.selectionStart, box.selectionEnd] : null;
+      was.outerHTML = C.chat.module();
+      if (caret) {const now = host.querySelector(".cm-module-body .cm-chat-input"); now?.focus({preventScroll: true}); now?.setSelectionRange(...caret);}
+    }
+    const tabs = host.querySelector(".cm-stage-chat"); if (tabs) {freshen(tabs, chatTab()); placeChat();}
+    const stack = host.querySelector(".cm-stage-right"); if (stack) freshen(stack, stackTab());
+    chatToBottom();
+  }
+  C.chat?.on(chatChanged);
+  if (C.chat) C.chat.sayOnBoard = (words) => say(words);
+  globalThis.visualViewport?.addEventListener("resize", () => {if (chatOpen) placeChat();});
+  /** The panel stands beside the board, and says who is typing over the board's socket. */
+  function chatHere(written) {
+    if (C.chat.where === "board") return;
+    /* Someone writing in the lobby as the game took the page goes on writing: the chat stays open. */
+    if (C.chat.mount("board") && written) {chatOpen = true; stageSide = true; if (phone()) stageRail = false;}
+    C.chat.onClose = () => {actions["board-chat"](); document.querySelector("#cm-board .cm-stage-chat")?.focus({preventScroll: true});};
+    C.chat.linkBy((frame) => {if (socket?.readyState === 1) socket.send(JSON.stringify(frame));});
+  }
+  const stackTab = () => {
+    const count = view.state.stack.length, on = stageSide && !chatOpen, fresh = chatUnread && !stageSide;
+    return `<button type="button" class="cm-stage-handle cm-stage-right cm-drawer-tab" data-action="board-stage-side" aria-expanded="${on}" aria-controls="cm-stack-drawer" aria-label="${on ? 'Collapse' : 'Expand'} Stack${count ? `, ${count} on the stack` : ''}${fresh ? `, ${chatUnread} new chat message${chatUnread === 1 ? "" : "s"}` : ''}"><span class="cm-tab-label">Stack</span>${count ? `<i class="cm-tab-count" aria-hidden="true">${count}</i>` : ''}${fresh ? `<i class="cm-tab-count cm-tab-chat" aria-hidden="true" title="New chat">${chatUnread}</i>` : ''}</button>`;
+  };
+  const chatTab = () => {
+    const n = C.chat.unread();
+    return `<button type="button" class="cm-stage-handle cm-stage-chat cm-drawer-tab${n ? " has-new" : ""}" data-action="board-chat" aria-expanded="${chatOpen}" aria-controls="cm-chat-panel" aria-label="${chatOpen ? "Close" : "Open"} chat${n ? `, ${n} new message${n === 1 ? "" : "s"}` : ""}"><span class="cm-tab-label">Chat</span>${n ? `<i class="cm-tab-count cm-chat-count" aria-hidden="true">${n > 99 ? "99+" : n}</i>` : ""}</button>`;
+  };
+  /* The Chat tab under Stack's (beside it on a phone), and the panel over the drawer's empty place. A question is never covered: the panel ends
+     above or below it, and gives way altogether when that leaves too little -- unless a line is being written in it. */
+  const CHAT_LEAST = 190;
+  function placeChat() {
+    const host = document.getElementById("cm-board"), panel = C.chat.panel, tab = host?.querySelector(".cm-stage-chat"), stack = host?.querySelector(".cm-stage-right");
+    if (tab && stack && !phone()) {tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`; tab.style.right = getComputedStyle(stack).right;}
+    if (!panel || C.chat.where !== "board") return;
+    const slot = chatOpen && host?.querySelector(".cm-stage-side.is-open.is-chat");
+    if (!slot) {if (C.chat.open) C.chat.show(false); return;}
+    if (!C.chat.open) C.chat.show(true);
+    const s = slot.getBoundingClientRect(), ask = host.querySelector(".cm-required-popup:not(.is-paused)")?.getBoundingClientRect(), grip = phone() ? 0 : 12, seen = phone() && globalThis.visualViewport;
+    /* A phone's keyboard lies over the page without shortening it: the panel ends at the keyboard's top, and starts higher for it. */
+    let top = s.top, bottom = Math.min(s.bottom, innerHeight, seen ? seen.offsetTop + seen.height : Infinity), out = false;
+    if (bottom - top < CHAT_LEAST) top = Math.max(seen ? seen.offsetTop : 0, bottom - CHAT_LEAST * 1.5);
+    if (ask?.height && ask.right > s.left && ask.left < s.right && ask.bottom > top && ask.top < bottom) {
+      const under = bottom - ask.bottom - 8;
+      if (under >= CHAT_LEAST) top = ask.bottom + 8; else if (C.chat.writing()) top = Math.max(top, bottom - CHAT_LEAST); else out = true;
+    }
+    Object.assign(panel.style, {left: `${s.left + grip}px`, top: `${top}px`, width: `${s.width - grip}px`, height: `${bottom - top}px`, visibility: out ? "hidden" : "", bottom: "auto"});
+  }
   function stageModules(side="right") {
     const ids = paneModules(side).filter(id=>id!=="actions" || !decisionPopup());
     if(side === "left" && !ids.length) return "";
     const bodies = {
       coach: () => coach.open ? `<div class="cm-module-coach-host"></div>` : `<p class="cm-muted">Ask about your board, hand, or the ${W.field}.</p>${b("Open AI Coach", "board-coach", {}, false, {cls:"compact"})}`,
       recommended: () => `<p class="cm-muted">Recommendations use your AI Coach conversation and its privacy settings.</p>${b("Recommend actions", "board-recommend", {}, false, {cls:"compact"})}`,
-      chat: () => chatBody(),
+      chat: () => C.chat.module(),
       actions: () => !stageRail || actionsShut || /^mulligan:/.test(view.decision?.id || "") ? "" : actionsBody(),
       table: () => `<div class="cm-full-vitals">${players().map(p => `<div class="${view.state.turnPlayerId === p.playerId ? "is-turn" : ""}" data-seat="${p.playerId}" style="--seat:${seatColor(p.playerId)}"><span>${monarchMark(p)}${e(seatLabel(p))}${turnMark(p.playerId)}</span>${vitals(p, {big:true})}</div>`).join("")}</div>`,
       inspect: () => `<div id="cm-full-pick">${pickPanel()}</div>`,
@@ -4383,12 +4425,12 @@ globalThis.CrankBoard = Object.seal({
     else for (const el of host.querySelectorAll('[data-zone-scroll]')) zonePositions.set(`${host.dataset.view}:${el.dataset.zoneScroll}`, [el.scrollLeft,el.scrollTop]);
     if(decisionPopup()){
       if(!popupDrawers)popupDrawers={left:stageRail,right:stageSide};
-      if(moduleSide('actions')==='right')stageSide=false;else stageRail=false;
-    }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=popupDrawers.right;popupDrawers=null;}
+      if(moduleSide('actions')==='right'){if(!chatOpen)stageSide=false;}else stageRail=false;
+    }else if(popupDrawers){stageRail=popupDrawers.left;stageSide=chatOpen||popupDrawers.right;popupDrawers=null;}
     if (pileList) pileList.held = !!document.activeElement?.closest?.("#cm-pile-list");
     C.keepFocus(host, () => paint(host));
     const required=host.querySelector('.cm-required-popup:not(.is-paused)');
-        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
+        if(required && !inspection && !coach.open && !cameraOpen && !historyOpen && !tableMenuOpen && !C.accountMenuOpen?.() && !document.querySelector('#cm-dialog[open]') && !required.contains(document.activeElement) && !document.activeElement?.closest?.('[data-chat]'))required.querySelector('button:not([disabled]),input:not([disabled])')?.focus({preventScroll:true});
     for(const saved of drawerPositions)if(saved.view===host.dataset.view){const drawer=document.getElementById(saved.id);if(drawer&&host.contains(drawer))drawer.scrollTop=saved.top;}
     const nextMain=host.querySelector('.cm-board-main');if(focusPosition&&nextMain?.querySelector('.cm-board-stage>.cm-mat')?.dataset.seat===focusPosition.seat)nextMain.scrollTop=focusPosition.y;
     host.dataset.rowScrollMatch = rowKey;
@@ -4417,6 +4459,7 @@ globalThis.CrankBoard = Object.seal({
     const fan = host.querySelector(":scope > .cm-hand-show"), coachEl = document.getElementById("cm-board-coach");
     for (const el of host.children) if (el !== fan) el.inert = !!fan || (el.matches(".cm-stage-rail, .cm-stage-side") && !el.classList.contains("is-open"));
     if (coachEl) coachEl.inert = !!fan;
+    if (C.chat.panel) C.chat.panel.inert = !!fan;
     if (fan) {
       if (!fan.contains(document.activeElement)) (fan.querySelector("[data-action=board-hand-do]:not([disabled])") || fan.querySelector(".cm-hand-held .cm-bcard, .cm-hand-fan .cm-bcard") || fan.querySelector(".cm-hand-close")).focus({preventScroll: true});
     } else if (handWas) {
@@ -4555,7 +4598,7 @@ globalThis.CrankBoard = Object.seal({
       fitZoneNavigation(host);
       fitCombatStrip(host);
       fitSwapBar(host);
-      dock();
+      dock(); placeChat();
       /* THE QUESTION HELD TO THE WINDOW in Focus (ROB-26's blocking, Oct 20): it floats into a board that
          scrolls, so a long draft or an open "All block options" pushed No blocks and Confirm below the window. It is as
          tall as the window leaves below its top, and its middle scrolls (crankmagic-stage.css). Focus starts it lower
@@ -4831,11 +4874,11 @@ globalThis.CrankBoard = Object.seal({
     /** The table is playing (or just finished): draw the board in the page, and keep the socket open. `asked` is
         when the page asked for this read of the table (performance.now()). */
     show(t, asked) {
-      if (tableId !== t.tableId) {C.board.close(); tableId = t.tableId; view = null; focus = null; away.clear(); chatLog = []; chatDraft = "";}
+      if (tableId !== t.tableId) {C.board.close(); tableId = t.tableId; view = null; focus = null; away.clear(); chatOpen = false; chatUnread = 0;}
       if (spectating !== (t.spectating === true)) {spectating = t.spectating === true; if (socket) {disconnect(); view = null;}}
       /* What the table has said so far: the last 50 come with the table; the room's chat frames add to them. */
-      for (const m of t.chat || []) if (!chatLog.some((x) => x.id === m.id)) chatLog.push(m);
-      chatLog.sort((a, b) => a.id - b.id);
+      const written = C.chat.writing();
+      C.chat.table(t);
       attached = true;
       /* The table's list of who is away is the truth; the room's "away" frames only say it sooner. What it says
          of each seat (away, its mat) is redrawn when it changes. */
@@ -4851,9 +4894,11 @@ globalThis.CrankBoard = Object.seal({
       if (!document.getElementById("cm-board")) {
         records = null; saidKey = null;
         C.main.innerHTML = `<div class="cm-board" id="cm-board" data-view="${mode}"></div><div class="cm-board-callouts" id="cm-board-callouts" aria-hidden="true"></div><div class="cm-board-plays" id="cm-board-plays" aria-hidden="true"></div><aside class="cm-board-coach" id="cm-board-coach" aria-label="CrankMagic Coach" hidden></aside><p class="cm-sr-only" id="cm-board-said" role="status" aria-live="polite" aria-atomic="true"></p>`;
+        chatHere(written);
         draw();
         watch();
       } else {
+        chatHere(written);
         /* THE PAGE UNDER AN OPEN BOARD IS RENDERED AGAIN (ROB-700). Choosing a theme, say, renders the page: the table page is left (detach, which takes the
            stage and the watch of the board's size away) and shown again at once, its board still standing. With nothing new to draw the board stayed as it
            stood, without its stage: no landscape under it, its mats drawn over nothing, the action pop-up back at the top of the stage over the other
@@ -4880,6 +4925,7 @@ globalThis.CrankBoard = Object.seal({
       confirmEnd = false; historyOpen = false; stepsOpen = false; alsoOpen = false; showing = null; held = null;
       coach.open = false; coach.asked += 1; coach.typing = false;
       calloutQueue = []; clearTimeout(calloutTimer); calloutTimer = null;
+      C.chat.away();
       gameChip();
     },
     /** A game of yours that is on: {tableId, turn}, or null. Play opens it. */
@@ -5484,7 +5530,8 @@ globalThis.CrankBoard = Object.seal({
       if(!globalThis.CrankMotion?.reduced()) document.querySelector(".cm-stage-fan-cards")?.animate([{transform:`translateX(${direction*28}px)`,opacity:.75},{transform:"translateX(0)",opacity:1}],{duration:180,easing:"ease-out"});
     }
   }
-  actions["board-stage-side"] = () => {stageSide = !stageSide; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
+  actions["board-stage-side"] = () => {stageSide = chatOpen || !stageSide; chatOpen = false; if (stageSide) chatUnread = 0; if (phone() && stageSide) stageRail = false; draw();};
+  actions["board-chat"] = () => {chatOpen = !chatOpen; stageSide = chatOpen; if (popupDrawers) popupDrawers.right = false; if (chatOpen) {chatUnread = 0; if (phone()) stageRail = false;} draw(); if (chatOpen) C.chat.show(true, {focus: true});};
   let modulePress = null;
   document.addEventListener('pointerdown', event => {
     const header = event.target.closest?.('.cm-stage-module>header');
@@ -5966,7 +6013,7 @@ globalThis.CrankBoard = Object.seal({
     ids.splice(ids.indexOf(target.dataset.module) + Number(after), 0, id);
     savePaneModules(ids,side);
   });
-  actions["board-stage-rail"] = () => {stageRail = !stageRail; keep(RAIL_KEY, stageRail ? "open" : "shut"); if (phone() && stageRail) stageSide = false; draw();};
+  actions["board-stage-rail"] = () => {stageRail = !stageRail; keep(RAIL_KEY, stageRail ? "open" : "shut"); if (phone() && stageRail) {stageSide = false; chatOpen = false;} draw();};
   actions["board-camera"] = () => {cameraOpen = !cameraOpen; tableMenuOpen = false; draw();};
   /* CAMERA ▾ CLOSES ON A PRESS ANYWHERE OUTSIDE IT (Rob, 2026-10-25), as Profile and History do. Taken out where it is,
      not by a redraw, so the press still reaches what it was on; caught on the way down, so a card's own handler that
@@ -7066,13 +7113,13 @@ globalThis.CrankBoard = Object.seal({
     const fromMenu=!!el?.closest?.('#cm-table-menu');if(fromMenu)tableMenuOpen=false;
     coach.open=!coach.open;historyOpen=false;
     const request=coachFocusRequest=coach.open?{key:coachKey(),matchId:view?.matchId,armed:false,from:null}:null;
-    if(coach.open){if(!moduleSide("coach"))inspection=null;panelOpen=false;openModuleDrawer("coach");if(phone()){stageSide=true;stageRail=false;}}
+    if(coach.open){if(!moduleSide("coach"))inspection=null;panelOpen=false;openModuleDrawer("coach");if(phone()){stageSide=true;chatOpen=false;stageRail=false;}}
     draw();drawCoach();if(fromMenu)document.querySelector('#cm-board [data-action=board-table-menu]')?.focus({preventScroll:true});
     if(request){request.from=C.focusKey(document.activeElement);request.armed=true;focusRequestedCoach(document.getElementById('cm-board-coach'));}
   };
   document.addEventListener('pointerdown',event=>{if(coachFocusRequest?.armed&&!event.target.closest?.('#cm-board-coach'))coachFocusRequest=null;},true);
   document.addEventListener('keydown',event=>{if(coachFocusRequest?.armed&&!['Shift','Control','Alt','Meta'].includes(event.key))coachFocusRequest=null;},true);
-  actions["board-recommend"] = () => {coach.open=true;if (!moduleSide("coach")) inspection = null;openModuleDrawer("coach");if(phone()){stageSide=true;stageRail=false;}draw();drawCoach();ask_("What are my best actions right now?");};
+  actions["board-recommend"] = () => {coach.open=true;if (!moduleSide("coach")) inspection = null;openModuleDrawer("coach");if(phone()){stageSide=true;chatOpen=false;stageRail=false;}draw();drawCoach();ask_("What are my best actions right now?");};
   actions["board-coach-ask"] = (el) => ask_(el.dataset.q);
   /* Show me: the cards an answer names, lit on the board for four seconds. Why?: each play's reason, one sentence. */
   actions["board-coach-show"] = (el) => {
