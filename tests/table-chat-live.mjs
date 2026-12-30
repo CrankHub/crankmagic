@@ -26,6 +26,27 @@ const press = async (x, selector) => {
 const covers = (x) => x.page.evaluate(() => {const r = (q) => {const el = document.querySelector(q); return el && getComputedStyle(el).visibility !== "hidden" && !el.hidden ? el.getBoundingClientRect() : null;};
   const c = r("#cm-chat-panel"), a = r("#cm-board .cm-required-popup"); return !!(c?.width && a?.width && c.left < a.right && c.right > a.left && c.top < a.bottom && c.bottom > a.top);});
 
+/* The Chat tab, measured as tests/board-r5-visual.mjs measures Actions and Stack: its word and its count inside it, apart from each other; and its
+   words clear, as tests/board-tab-words-clear.mjs asks: with the word's own ink gone, one flat color is left where it stood. */
+const colorsAt = async (x, clip) => x.page.evaluate(async (b64) => {
+  const bits = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], {type: "image/png"})), c = new OffscreenCanvas(bits.width, bits.height).getContext("2d"); c.drawImage(bits, 0, 0);
+  const d = c.getImageData(0, 0, bits.width, bits.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 4) seen.add(d.slice(i, i + 3).join()); return seen.size;
+}, (await x.page.screenshot({clip})).toString("base64"));
+const tabClear = async (x, at, unread) => {
+  await x.page.mouse.move(700, 5);
+  const m = await x.page.evaluate(() => {const q = (s) => document.querySelector(`#cm-board ${s}`), R = (el) => {if (!el) return null; const r = el.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom};};
+    return {tab: R(q(".cm-stage-chat")), label: R(q(".cm-stage-chat .cm-tab-label")), count: R(q(".cm-stage-chat .cm-tab-count, .cm-stage-chat .cm-chat-count")), stack: R(q(".cm-stage-right")), word: q(".cm-stage-chat .cm-tab-label").innerText, n: q(".cm-stage-chat .cm-tab-count, .cm-stage-chat .cm-chat-count")?.textContent ?? null};});
+  const inside = (a) => a.l >= m.tab.l - 1 && a.r <= m.tab.r + 1 && a.t >= m.tab.t - 1 && a.b <= m.tab.b + 1, apart = (a, b) => a.r <= b.l + .5 || b.r <= a.l + .5 || a.b <= b.t + .5 || b.b <= a.t + .5;
+  eq([m.word, m.n], ["Chat", unread], `${at}: the tab says Chat, and its count`);
+  ok(inside(m.label) && m.tab.r - m.tab.l <= 44, `${at}: the word is inside a narrow tab (${JSON.stringify(m)})`);
+  if (unread) ok(inside(m.count) && apart(m.label, m.count), `${at}: the count is inside it, clear of the word (${JSON.stringify(m)})`);
+  ok(apart(m.tab, m.stack), `${at}: the tab is clear of Stack's (${JSON.stringify(m)})`);
+  const clip = {x: Math.ceil(m.label.l), y: Math.ceil(m.label.t), width: Math.floor(m.label.r - m.label.l) - 1, height: Math.floor(m.label.b - m.label.t) - 1};
+  ok(clip.width > 8 && clip.height > 8 && await colorsAt(x, clip) > 1, `${at}: the picture of Chat holds the word`);
+  const ink = (c) => x.page.evaluate((c) => {document.querySelector("#cm-board .cm-stage-chat .cm-tab-label").style.color = c;}, c);
+  await ink("transparent"); eq(await colorsAt(x, clip), 1, `${at}: nothing but Chat is drawn where Chat stands`); await ink("");
+};
+
 async function inLobby() {
   const id = await p.lobby(MAYA, guests);
   const [maya, sam] = await Promise.all([p.person(MAYA), p.person(SAM, {width: 390, height: 844, touch: true})]);
@@ -122,14 +143,15 @@ async function atTable() {
   await maya.page.waitForFunction(() => /2 new messages$/.test(document.querySelector(".cm-stage-chat")?.getAttribute("aria-label")), null, {timeout: 9000});
   await maya.page.reload(); await maya.page.locator("#cm-board .cm-stage-chat").waitFor({timeout: 60000});
   eq(await maya.page.locator(".cm-stage-chat").getAttribute("aria-label"), "Open chat, 2 new messages", "a reload keeps what was unread, and only that");
+  for (const [width, height] of [[1280, 800], [1440, 900]]) {await maya.page.setViewportSize({width, height}); await maya.page.waitForTimeout(400); await tabClear(maya, `${width}x${height}, chat shut, unread`, "2");}
   /* Both views, both computer sizes. */
   for (const [view, width, height] of [["focus", 1440, 900], ["full", 1440, 900], ["full", 1366, 640]]) {
     await maya.page.setViewportSize({width, height}); await maya.page.evaluate((v) => globalThis.__cm.actions["board-view"]({dataset: {view: v}}), view);
     await maya.page.waitForFunction((v) => document.getElementById("cm-board").dataset.view === v, view); await maya.page.waitForTimeout(400);
-    await press(maya, "#cm-board .cm-stage-chat"); await press(maya, "#cm-chat-panel [data-part=input]");
+    await press(maya, "#cm-board .cm-stage-chat"); await press(maya, "#cm-chat-panel [data-part=input]"); await tabClear(maya, `${view} at ${width}x${height}, chat open`, null);
     eq(await covers(maya), false, `${view} at ${width}x${height}: the chat opens clear of the question`);
     await press(maya, "#cm-board .cm-stage-right"); ok(await maya.page.locator("#cm-chat-panel").isHidden() && await maya.page.locator(".cm-stage-side.is-open .cm-module-stack, .cm-stage-side.is-open .cm-stage-module").first().isVisible(), `${view} at ${width}x${height}: Stack's tab takes the drawer back`);
-    await press(maya, "#cm-board .cm-stage-right");
+    await press(maya, "#cm-board .cm-stage-right"); await tabClear(maya, `${view} at ${width}x${height}, chat shut`, null);
   }
   eq([maya.errors.filter((x) => !/localStorage/.test(x)), sam.errors.filter((x) => !/localStorage/.test(x))], [[], []], "no page error");
 }

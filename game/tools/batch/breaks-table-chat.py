@@ -61,4 +61,10 @@ BREAKS = [
      "tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`;", ''),
     ("every key pressed in the lobby taken for the chat's", CHAT,
      'event.target.closest?.("[data-chat]");', 'event.target.closest?.("#cm-main");'),
+    ("the Chat tab's count drawn over its word", STYLE,
+     '#matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal}',
+     '#matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal;position:absolute;top:12px;left:6px}'),
+    ("something drawn behind the Chat tab's word", STYLE,
+     '#matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal}',
+     '#matrix-v2 .cm-board .cm-stage-chat .cm-tab-label{background:linear-gradient(#123456,#fedcba)}'),
 ]
