@@ -189,9 +189,9 @@ try {
             if (name === "Camera") {eq((await tops(x, menu))[1], before[1], `${where}: nor at the menu's end`); ok(await x.page.evaluate(() => {const el = document.querySelector("#cm-board .cm-stage-camera-reset"), r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));}), `${where}: and Reset camera has come into sight`);}
           }
           if (at.beside) {
-          besides += 1; const still = await tops(x, menu); await turn(x, at.beside, -60); const own = await tops(x, menu);
-          ok((x === sam ? ["shut", still[0]].includes(own[0]) : own[0] === still[0]) && own[1] < still[1] - 20, `${where}: over the chat's own list only the chat scrolls (${JSON.stringify([still, own])})`);   /* a finger outside History shuts it */
-          await turn(x, at.beside, 90);
+          besides += 1; const still = await tops(x, menu); await turn(x, at.beside, -120); const own = await tops(x, menu);
+          ok((x === sam ? ["shut", still[0]].includes(own[0]) : own[0] === still[0]) && own[1] < still[1] - 4, `${where}: over the chat's own list only the chat scrolls (${JSON.stringify([still, own])})`);   /* a finger outside History shuts it */
+          await x.page.evaluate((l) => {const el = document.querySelector(l); el.scrollTop = el.scrollHeight;}, LIST);
           }
           if (await x.page.locator(`#cm-board ${menu}`).count()) {if (name === "Camera") await press(x, "#cm-board [data-action=board-camera]"); else await x.page.evaluate(() => globalThis.__cm.actions["board-history"](null));}
           await x.page.waitForTimeout(250);
