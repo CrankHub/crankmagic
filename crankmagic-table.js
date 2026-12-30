@@ -62,7 +62,7 @@
       <h3>The panels inside</h3>
       <p>Each drawer is built of panels you can keep or put away: <strong>History</strong> (newest first; a long line wraps), <strong>On the Stack</strong>, <strong>Card Preview</strong>, <strong>Mana Pool</strong>, <strong>Resources</strong>, <strong>Vitals</strong>, <strong>Recommended Actions</strong>, <strong>AI Coach</strong>, <strong>Counter-Intel</strong> and <strong>Chat</strong>. Choose which show, and where, with <strong>Side drawer modules</strong> in Settings ⚙ › Gameplay, or the gear in the right drawer's header.</p>
       <h3>Chat and the log</h3>
-      <p>Messages you send in <strong>Chat</strong> reach everyone in the game, and the chat is kept with the game's log.</p></div>`},
+      <p>The <strong>Chat</strong> tab, under Stack, opens the table's chat: the same one as in the lobby. What you send reaches everyone at the table, people watching included, and is kept with the game's log. The number on the tab counts what you have not read.</p></div>`},
     {id: "keys", label: "Keys", body: `<div class="cm-help"><ul class="cm-help-keys">
       <li><kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move through the board in the order it is laid out: the strip, the seats, the boards, what the game asks you, then your hand. <kbd>Enter</kbd> or <kbd>Space</kbd> presses what has the focus.</li>
       <li><kbd>Space</kbd>, with nothing focused, fans your hand, and in the fanned hand puts it away. While it is fanned, <kbd>1</kbd>–<kbd>9</kbd> holds that card up, and <kbd>Enter</kbd> selects the held card's action for review (or presses the button that has the focus).</li>
@@ -71,7 +71,7 @@
       <li>The wheel over your hand: ± its cards (<kbd>Shift</kbd> + wheel scrolls a hand too wide). In ${W.realm}, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + drag the land ↕: your side longer or shorter, your mat with it, down to the screen's foot; <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + double-click: back. <em>Hand cards</em> and <em>My side</em> in Camera ▾ are the same two sizes.</li>
       <li>On a card, <kbd>Shift</kbd>+<kbd>F10</kbd> or the <kbd>Menu</kbd> key opens what it can do now; <kbd>↑</kbd> and <kbd>↓</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move through it, and <kbd>Escape</kbd> closes it, back to the card. <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> or <kbd>→</kbd> moves the card within its row.</li>
       <li>On a divider (the bar between the rows, the one atop your hand, the side column's), <kbd>↑</kbd> and <kbd>↓</kbd> move it. On the seat pane's edge, and on the bar between two boards side by side, <kbd>←</kbd> and <kbd>→</kbd> move it.</li>
-      <li>In the Coach and in Chat, <kbd>Enter</kbd> sends, and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.</li>
+      <li>In the Coach and in Chat, <kbd>Enter</kbd> sends. In the Coach, <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. While you write in Chat, no key reaches the game; <kbd>Escape</kbd> closes it.</li>
     </ul></div>`},
   ]};
   const cloudPlay = () => document.querySelector('meta[name="crankmagic-play"]')?.content === "cloud"
@@ -459,9 +459,10 @@
     else if (seatKept() === t.tableId) keepSeat(null);
     /* While the game is on, the page is the board's (crankmagic-board.js); it keeps its own socket. */
     if (C.board && C.board.wants(t)) return C.board.show(t, asked);
+    C.chat.table(t); C.chat.lobby(t.tableId);
     /* The table is read every two seconds; a read that changed nothing leaves the page as it is (Rob, 2026-09-29:
        every redraw restarted the seats' seas, and it loses whatever the reader was pointing at). */
-    const key = JSON.stringify([t, lobbyUi]);
+    const key = JSON.stringify([{...t, chat: undefined}, lobbyUi]);   /* the chat draws itself (crankmagic-chat.js) */
     if (key === drawnKey && C.main.querySelector(".cm-cloud-table")) return;
     /* What is being typed in an AI seat's editor is not redrawn under the typist: the next read draws it. */
     if (C.main.querySelector(".cm-lb-edit") && document.activeElement?.closest?.(".cm-lb-edit") && lobbyUi.edit !== null && drawnKey) return;
@@ -475,7 +476,7 @@
     }).join("");
     /* Drawn anew, the lobby keeps the focus on the control the keyboard was on (the accessibility pass). */
     C.keepFocus(C.main, () => {
-      C.main.innerHTML = `<div class="cm-pl cm-lb"><header class="cm-pl-head"><h1 class="cm-pl-title">Play</h1>
+      const html = `<div class="cm-pl cm-lb"><header class="cm-pl-head"><h1 class="cm-pl-title">Play</h1>
         <button type="button" class="cm-pl-ibtn" data-action="page-help" data-help="table" aria-label="About this page" title="About this page">?</button>
         <button type="button" class="cm-pl-ibtn" data-action="send-feedback" aria-label="Send feedback" title="Send feedback">${PL_MAIL}</button>
         <button type="button" class="cm-pl-btn" data-action="lobby-tour"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14V2.5"></path><path d="M3.5 3h8l-1.6 2.75L11.5 8.5h-8"></path></svg>Lobby tour</button>
@@ -484,6 +485,10 @@
         <p class="cm-lb-sub">${t.youAreHost ? "Your game." : t.spectating ? "You are watching this lobby; the game opens here when it starts." : "You were invited to this game."} Four seats at most; it starts when everyone is ready.</p>
         ${t.phase === "rematch" ? gamePanel(t) : ""}
         <div class="cm-lb-frame"><div class="cm-cloud-table cm-lb-grid" data-phase="${e(t.phase)}">${seats}${centerPanel(t)}</div></div></div>`;
+      /* Only the lobby is drawn anew: the chat beside it stays as it is, with what is being written in it. */
+      const was = C.main.querySelector(":scope>.cm-lb");
+      if (was) was.outerHTML = html; else C.main.innerHTML = html;
+      C.chat.mount("lobby");
     });
     art.startSeas();
     C.lounge?.tourRefresh?.();
@@ -544,7 +549,7 @@
       loop();
     })();
     /* Leaving the page is not leaving the game: the board keeps its socket, and the seat is never marked away. */
-    return () => {stop = true; clearTimeout(timer); clearInterval(clock); C.lounge?.tourClose?.(); if (C.board) C.board.detach();};
+    return () => {stop = true; clearTimeout(timer); clearInterval(clock); C.lounge?.tourClose?.(); C.chat.away(); if (C.board) C.board.detach();};
   };
   function showError(error, id) {
     const signIn = error.signedOut ? b("Sign in", "account-sign-in", {}, true) : "";

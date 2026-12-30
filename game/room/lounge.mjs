@@ -20,6 +20,8 @@ export const LEVELS_NOW = Object.freeze(ROSTER_LEVELS.filter((l) => l.available 
 export const CHAT_KEEP = 500, CHAT_VIEW = 50, CHAT_MAX = 300;
 /* Chat is limited to a few messages a second: this many within this window, per person. */
 export const CHAT_BURST = 4, CHAT_WINDOW = 2000;
+/* "Sam is typing" is passed on at most once in this long per person, however often their page says it (contract §5). */
+export const TYPING_GAP = 1000;
 const REQUESTS_OPEN = 10, REQUESTS_KEPT = 40, LOBBY_LOG = 100;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}$/;
 const clean = (v, n = 60) => String(v ?? "").trim().slice(0, n);
@@ -93,6 +95,7 @@ export function summaryOf(rec, {room = null, now}) {
 export function loungeOn(h) {
   const {fail} = h;
   let chatCache = null;
+  const typists = new Map();   /* who is typing now -> when that was last passed on; never kept */
   const recents = new Map();   /* an address -> the times of its latest messages, for the chat's rate limit */
 
   const over = () => {if (h.rec().quit) fail(409, "This table has ended.");};
@@ -106,6 +109,8 @@ export function loungeOn(h) {
   const mutate = (fn) => {const rec = h.rec(), t = structuredClone(rec.lifecycle); fn(t); t.revision += 1; rec.lifecycle = t;};
   const needOrganizer = (who) => {if (!h.isHost(who.email)) fail(403, "Only the host can do that.");};
   const seated = (who) => h.seatOf(who.email);
+  /* The name a line of chat is said under: the seat's, or "Watching: <name>" for someone with no seat. */
+  const nameIn = (who, mine) => mine !== null ? h.rec().lifecycle.seats[mine].name : `Watching: ${clean(who.name) || "the owner"}`;
 
   const chatLoad = async () => {
     if (chatCache === null) chatCache = JSON.parse((await h.storage.get("chat")) || "null") || {next: 1, messages: []};
@@ -407,6 +412,19 @@ export function loungeOn(h) {
       const page = await (await h.roomOf(id)).historyBefore({before, limit});
       return {log: page.lines.map(({turn, seq, text, mark}) => ({at: null, turn, seq, text, kind: mark || "game"})), chat, match: id, matches, before: page.before, first: page.first};
     },
+    /** Whether this person may read the table's chat now: asked again at every line, so someone removed from a private table hears no more. */
+    async mayHear(who) {await h.load(); return !h.rec().quit && this.mayWatch(who);},
+    /** Someone is typing, or has stopped (contract §5): {seatId, name, on} for the others, or null when there is nothing new to
+        pass on -- not a person who may write here, already said a moment ago, or never said to be typing. Nothing is kept. */
+    async typing(who, on, now) {
+      await h.load();
+      const rec = h.rec(), mine = Number.isInteger(who.seatId) ? who.seatId : seated(who);
+      if (rec.quit || (!who.admin && mine === null && !h.isHost(who.email))) return null;
+      const key = mine !== null ? `s${mine}` : who.email, last = typists.get(key);
+      if (on !== true) {if (!last?.on) return null; typists.set(key, {...last, on: false});}
+      else {if (last && now - last.at < TYPING_GAP) return null; typists.set(key, {on: true, at: now});}
+      return {seatId: mine, name: nameIn(who, mine), on: on === true};
+    },
     /** One message to the table: a seated person, or the admin watching. */
     async chat(who, text, now) {
       await h.load(); over();
@@ -418,9 +436,9 @@ export function loungeOn(h) {
       const times = (recents.get(who.email) || []).filter((at) => now - at < CHAT_WINDOW);
       if (times.length >= CHAT_BURST) fail(429, "That is a lot of messages at once. Wait a moment, then send it again.");
       recents.set(who.email, [...times, now]);
-      const rec = h.rec(), mine = seated(who), store = await chatLoad();
-      const name = mine !== null ? rec.lifecycle.seats[mine].name : `Watching: ${clean(who.name) || "the owner"}`;
-      const message = {id: store.next, seatId: mine, name, text: said, at: now};
+      const mine = seated(who), store = await chatLoad();
+      typists.delete(mine !== null ? `s${mine}` : who.email);   /* sent: no longer typing */
+      const message = {id: store.next, seatId: mine, name: nameIn(who, mine), text: said, at: now};
       store.next += 1;
       store.messages = [...store.messages, message].slice(-CHAT_KEEP);
       await h.storage.put("chat", JSON.stringify(store));
