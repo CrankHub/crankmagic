@@ -82,6 +82,13 @@ try {
   p.w.clock.t += 60000; await watchFocus(maya); await press(maya, "#cm-chat-panel .cm-chat-again"); await reads(maya, "too soon");
   eq([await out(), await at(maya), await strayed(maya)], [[], [true, "next"], []], "sent again by a press, the caret still in the box");
   await maya.page.keyboard.press("Control+A"); await maya.page.keyboard.press("Backspace");
+  /* The answer first and the table's own word of it never: only the answer says which of two like lines it was. */
+  p.w.clock.t += 60000; const real = (await p.api("POST", `/api/tables/${id}/chat`, MAYA, {text: "twins next"})).json.message, posted = [];
+  await maya.page.route("**/api/tables/*/chat", async (r) => {posted.push(JSON.parse(r.request().postData()).text); await new Promise((go) => setTimeout(go, 300)); await r.fulfill({json: {message: {...real, id: real.id + posted.length / 10, text: posted.at(-1)}}});});
+  for (let i = 0; i < 2; i += 1) {await maya.page.keyboard.type("twin"); await maya.page.keyboard.press("Enter");}
+  await maya.page.waitForFunction(() => !document.querySelector("#cm-chat-panel :is(.is-sending,.is-failed)"), null, {timeout: 5000}); await maya.page.waitForTimeout(500);
+  eq([posted, await maya.page.evaluate(() => [...document.querySelectorAll("#cm-chat-panel .cm-chat-line>span")].filter((s) => s.textContent === "twin").length)], [["twin", "twin"], 2], "the same words said twice are two lines, both sent");
+  await maya.page.unroute("**/api/tables/*/chat");
 
   }
 
@@ -133,6 +140,11 @@ try {
         if (m.meets) ok(await maya.page.evaluate(([x, y]) => !document.querySelector("#cm-board :is(.cm-drop,#cm-board-history)") && !!document.elementFromPoint(x, y)?.closest("#cm-chat-panel"), m.at), `${where}: shut again, the chat is whole`);
       }
     }
+    /* Shut by a press elsewhere, the menu is taken out and nothing else is drawn: the chat is whole all the same. */
+    await setView(maya, "focus", 390, 844); await openChat(maya); await press(maya, "#cm-board [data-action=board-table-menu]"); await maya.page.locator("#cm-table-menu").waitFor(); await maya.page.waitForTimeout(200);
+    const m = await free("#cm-table-menu"); ok(m.meets && m.under === 0, `the menu lies over the chat (${JSON.stringify(m)})`);
+    await press(maya, BOX); await maya.page.waitForTimeout(250);
+    ok(await maya.page.evaluate(([x, y]) => !document.querySelector("#cm-table-menu") && !!document.elementFromPoint(x, y)?.closest("#cm-chat-panel"), m.at), "a press in the chat shuts the menu, and leaves no hole where it was");
     turned += 1; await show(maya, view(maya));
   }
 

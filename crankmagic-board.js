@@ -1682,7 +1682,7 @@ globalThis.CrankBoard = Object.seal({
     /* NO NATIVE `title` ON A CARD (ROB-202, Luke's playtest): the browser draws it at the pointer, over the card's type line and
        rules text, and the page cannot move it. What it said is kept: "targeted by" is in the label above, and how to reorder is
        the card's aria-description. The hover pops the card up large, away from the pointer. */
-    const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; Shift + Alt + arrow keys work with a keyboard"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
+    const html = `<button type="button" class="${cls}" data-action="${action}" data-card="${c.cardId}" data-card-revision="${view.revision}" data-card-choice="${e(view.decision?.id || '')}" data-card-match="${e(view.matchId)}"${arrange ? ` data-arrange-card="true" aria-description="Drag to move or reorder it; with a keyboard, M picks it up to move, and Shift + Alt + arrow keys reorder it"` : where === "hand" || where === "fan" ? ` data-hand-card="true" aria-description="Drag to play it or to reorder your hand; Shift + Alt + Left or Right reorders with a keyboard"` : ""} aria-label="${e(label)}">
       ${c.name ? `<span class="cm-bcard-name">${e(c.name)}</span>` : ""}${creature ? `<span class="cm-bcard-pt">${c.power}/${c.toughness}${c.assigns === undefined ? "" : ` <i class="cm-assigns" aria-hidden="true">⚔${c.assigns}</i>`}</span>` : ""}${tax !== null ? `<span class="cm-bcard-tax" title="Commander tax: {${tax}} more to cast it from the command zone">+${tax}</span>` : ""}
       ${c.name ? `<img src="${e(pictureOf(c.name, c))}"${c.appearance ? ` data-look-fallback="${e(pictureOf(c.name))}"` : ""} alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">` : ""}${controlled ? `<span class="cm-control-label">Owner: ${e(nameOf(c.owner))}</span>` : ""}${marks ? `<span class="cm-bcard-marks">${marks}</span>` : ""}</button>`;
     return cardUndo(c,html,where);
@@ -1983,11 +1983,12 @@ globalThis.CrankBoard = Object.seal({
      battlefield stays there: [id, x, y], the card's middle as a share of the battlefield, so it holds at every card size and in
      every view. Kept for this game on this device, as the rows are; the last one moved lies on top. A phone's battlefield is a
      scrolling column with no room to place cards in, so it draws them in their rows. */
+  let carry=null;   /* the placed card the keyboard is moving */
   const cardSpots=new Map(), spotKey=()=>rowKey().replace('cm-card-rows','cm-card-spots'), canPlace=()=>!phone();
   function spots() {
     const key=spotKey();let list=cardSpots.get(key);
     if(!list){
-      try{const parsed=JSON.parse(stored(key) || '[]');list=Array.isArray(parsed)?parsed.filter(p=>Array.isArray(p) && p.length===3 && Number.isFinite(p[1]) && Number.isFinite(p[2])).map(([id,x,y])=>[String(id),x,y]):[];}catch{list=[];}
+      try{const parsed=JSON.parse(stored(key) || '[]');list=Array.isArray(parsed)?parsed.filter(p=>Array.isArray(p) && (p.length===3 || p.length===4) && Number.isFinite(p[1]) && Number.isFinite(p[2])).map(([id,x,y,snap])=>[String(id),x,y,...(snap?[1]:[])]):[];}catch{list=[];}
       cardSpots.set(key,list);
     }
     return list;
@@ -1997,28 +1998,89 @@ globalThis.CrankBoard = Object.seal({
     cardSpots.set(spotKey(),kept);keep(spotKey(),JSON.stringify(kept));
   }
   const share=n=>Math.round(Math.max(0,Math.min(1,n))*1e4)/1e4;
-  function placeCard(id,x,y) {saveSpots([...spots().filter(p=>p[0]!==String(id)),[String(id),share(x),share(y)]]);draw();}
-  function unplace(id) {if(spots().some(p=>p[0]===String(id)))saveSpots(spots().filter(p=>p[0]!==String(id)));}
-  /* The placed cards, over the battlefield's own cell and never scrolled with its rows, and the one control that puts them all back. */
-  function placedLayer(cards,seat) {
-    const at=new Map(spots().map(p=>[p[0],p])),list=cards.filter(c=>at.has(String(c.cardId))).sort((a,b)=>spots().indexOf(at.get(String(a.cardId)))-spots().indexOf(at.get(String(b.cardId))));
-    if(!list.length)return '';
-    return `<div class="cm-board-placed" data-card-section="${seat}:placed" role="group" aria-label="Cards you placed, ${list.length}">${list.map(c=>{const [,x,y]=at.get(String(c.cardId));return `<span class="cm-placed" style="--fx:${x};--fy:${y}">${withRiders(c,card(c,{arrange:true}))}</span>`;}).join('')}<button type="button" class="cm-placed-reset" data-action="board-line-up" aria-label="Line up: put the cards you placed back in rows" title="Line up">⟲</button></div>`;
+  /* SNAP TO GRID (ROB-770; Rob, 2026-12-28: "I'd like to have the option in Camera to Snap to Grid On/Off, to enable free form placement and movement or a
+     controlled placement"). On: a card let go settles in the nearest free cell of a grid laid as the rows are, and keeps to a cell at every size ([id, x, y, 1]).
+     Off: it stays exactly where it is let go, over another card too. The switch rules the next card moved; it moves none itself. */
+  const SNAP_KEY="cm-board-snap-v1", snapping=()=>stored(SNAP_KEY)!=="off";
+  const cardIs=(id,type)=>!!battlefieldCards().find(c=>String(c.cardId)===String(id))?.types.includes(type);
+  /* `ids`: one card, or every land of a stack, which stands as one. A land that left the stack since it was placed still has the stack's place: it is let go. */
+  function placeCards(ids,x,y,snap=false) {
+    const moved=new Set(ids.map(String)),was=new Set(spots().filter(p=>moved.has(p[0])).map(p=>`${p[1]}:${p[2]}`)),land=cardIs(ids[0],"Land");
+    saveSpots([...spots().filter(p=>!moved.has(p[0]) && !(land && was.has(`${p[1]}:${p[2]}`) && cardIs(p[0],"Land"))),...ids.map(id=>[String(id),share(x),share(y),...(snap?[1]:[])])]);draw();
   }
-  /* A card of a row is not left lying under a placed one: where the row has cells to spare, its cards step past the covered ones. */
+  function unplace(...ids) {const gone=new Set(ids.map(String));if(spots().some(p=>gone.has(p[0])))saveSpots(spots().filter(p=>!gone.has(p[0])));}
+  /* A card that left the battlefield is a new card when it comes back, and goes where a new card goes. A land that joined a placed stack stands with it, whichever of them leaves first. */
+  function keepSpots() {
+    if(view.spectator===true || !spots().length)return;
+    const here=new Set(battlefieldCards().map(c=>String(c.cardId))),known=new Set(spots().map(p=>p[0])),joined=[];
+    for(const {cards,at} of placedLands(controlledCards(view.seat).filter(c=>c.types.includes("Land"))))for(const c of cards)if(!known.has(String(c.cardId)))joined.push([at[0],[String(c.cardId),...at.slice(1)]]);
+    if(!joined.length && spots().every(p=>here.has(p[0])))return;
+    saveSpots(spots().flatMap(p=>[...joined.filter(([by])=>by===p[0]).map(([,spot])=>spot),p]));
+  }
+  /* The stacks of your lands that stand where you put them. A stack that splits (one land gets a counter, or an Aura) keeps its place with the larger part; the other goes back to the row. */
+  function placedLands(lands) {
+    const at=new Map(spots().map((p,i)=>[p[0],{p,i}])),taken=new Set();if(!at.size)return [];
+    return landGroups(arrangedCards(lands,`${view.seat}:lands`)).map(cards=>({cards,last:cards.map(c=>at.get(String(c.cardId))).filter(Boolean).sort((a,b)=>b.i-a.i)[0]})).filter(g=>g.last)
+      .sort((a,b)=>b.cards.length-a.cards.length).filter(({cards,last:{p}})=>{const key=`${cards[0].name}:${p[1]}:${p[2]}`;return !taken.has(key) && taken.add(key);})
+      .sort((a,b)=>a.last.i-b.last.i).map(({cards,last})=>({cards,at:last.p}));
+  }
+  /* The placed cards, over their zone's own cell and never scrolled with its rows, and the one control that puts them all back. */
+  function placedLayer(list,seat,{lands=false,control=true}={}) {
+    if(!list.length)return '';
+    return `<div class="cm-board-placed${lands?' is-lands':''}" data-card-section="${seat}:placed${lands?'-lands':''}" role="group" aria-label="${lands?'Lands':'Cards'} you placed, ${list.length}">${list.map(({html,at:[id,x,y,snap]})=>`<span class="cm-placed${carry?.id===id?' is-carried':''}"${snap?' data-snap':''} style="--fx:${x};--fy:${y}">${html}</span>`).join('')}${control?`<button type="button" class="cm-placed-reset" data-action="board-line-up" aria-label="Line up: every card of yours back in its row" title="Line up">⟲</button>`:''}</div>`;
+  }
+  const overlapArea=(a,b)=>Math.max(0,Math.min(a.l+a.w,b.l+b.w)-Math.max(a.l,b.l))*Math.max(0,Math.min(a.t+a.h,b.t+b.h)-Math.max(a.t,b.t));
+  /* A zone of your mat in the mat's own pixels, and the cells a card `w` by `h` takes in it: the rows' own columns, a row's height apart. */
+  function placeZone(grid,lands,w,h) {
+    const zone=grid.querySelector(lands?':scope>.cm-board-lands':':scope>.cm-board-field');if(!zone || !zone.offsetWidth || !w || !h)return null;
+    const W=zone.offsetWidth,H=parseFloat(grid.style.getPropertyValue(lands?'--lands-px':'--field-px')) || zone.offsetHeight,gap=Math.max(0,w*spacing()/100);
+    const row=lands?zone.querySelector('[data-card-section]'):null,x0=zone.clientLeft+(row?row.offsetLeft+4:8),y0=zone.clientTop+(lands?5:8),dx=Math.ceil(w)+gap,dy=Math.ceil(h)+gap;
+    const columns=Math.max(1,Math.floor((W-x0-w)/dx)+1),rows=Math.max(1,Math.floor((H-y0-h)/dy+.08)+1),cells=[];   /* a last row a hair too tall for the zone stands against its foot */
+    for(let r=0;r<rows;r++)for(let c=0;c<columns;c++)cells.push({c,r,l:x0+c*dx,t:Math.min(y0+r*dy,Math.max(0,H-h)),w,h});
+    return {l:zone.offsetLeft,t:zone.offsetTop,W,H,columns,rows,cells};
+  }
+  const nearest=(cells,x,y)=>cells.reduce((best,cell)=>{const far=Math.hypot(cell.l+cell.w/2-x,cell.t+cell.h/2-y);return !best || far<best.far-.01?{cell,far}:best;},null)?.cell ?? null;
+  const freeOf=(boxes,least=.1)=>cell=>boxes.every(b=>overlapArea(cell,b)<=cell.w*cell.h*least);
+  const boxIn=(grid,el)=>{let l=0,t=0,at=el;while(at && at!==grid){l+=at.offsetLeft-(at===el?0:at.scrollLeft);t+=at.offsetTop-(at===el?0:at.scrollTop);at=at.offsetParent;}return {l,t,w:el.offsetWidth,h:el.offsetHeight};};
+  /* Each placed card where it stands at this size: a free one with its middle at its share of the zone, a snapped one in the nearest cell no snapped card before it has; always whole inside the zone. */
+  function settlePlaced(layer) {
+    const grid=layer.parentElement,lands=layer.classList.contains('is-lands'),zoneBc=lands?grid.querySelector(':scope>.cm-board-lands')?.style.getPropertyValue('--bc'):'';
+    if(zoneBc)layer.style.setProperty('--bc',zoneBc);else layer.style.removeProperty('--bc');
+    const all=[...layer.querySelectorAll(':scope>.cm-placed')].map(el=>{const face=el.querySelector('.cm-bcard');return {el,snap:el.hasAttribute('data-snap'),x:Number(el.style.getPropertyValue('--fx')),y:Number(el.style.getPropertyValue('--fy')),w:face.offsetWidth,h:face.offsetHeight,W:el.offsetWidth,H:el.offsetHeight};});
+    const first=all[0],zone=first && placeZone(grid,lands,first.w,first.h),boxes=[];if(!zone)return [];
+    for(const p of all) {
+      const x=p.x*zone.W,y=p.y*zone.H,cell=p.snap?nearest(zone.cells.filter(freeOf(boxes.filter(b=>b.snap))),x,y) || nearest(zone.cells,x,y):{l:x-p.w/2,t:y-p.h/2};
+      /* what is attached to it rises behind it: the card itself is at the foot of its group */
+      const l=Math.max(0,Math.min(zone.W-p.W,cell.l)),t=Math.max(0,Math.min(zone.H-p.H,cell.t+p.h-p.H));
+      p.el.style.left=`${l}px`;p.el.style.top=`${t}px`;boxes.push({l,t,w:p.W,h:p.H,snap:p.snap});
+    }
+    clearTidy(layer,zone,boxes);
+    return boxes.map(b=>({...b,l:b.l+zone.l,t:b.t+zone.t}));
+  }
+  /* The Line up control keeps the zone's lower right corner, or the first other corner with no placed card in it: on a small mat it is larger than a card, and one under it could not be taken again. */
+  function clearTidy(layer,zone,boxes) {
+    const tidy=layer.querySelector(':scope>.cm-placed-reset');if(!tidy)return;
+    const w=tidy.offsetWidth,h=tidy.offsetHeight,left=zone.W-w-4,top=zone.H-h-4,covers=at=>boxes.reduce((sum,b)=>sum+overlapArea({...at,w,h},b),0);
+    const at=[{l:left,t:top},{l:left,t:4},{l:4,t:top},{l:4,t:4}].map(c=>({c,n:covers(c)})).reduce((a,b)=>b.n<a.n?b:a).c;
+    Object.assign(tidy.style,at.l===left && at.t===top?{left:'',top:'',right:'',bottom:''}:{left:`${at.l}px`,top:`${at.t}px`,right:'auto',bottom:'auto'});
+  }
+  /* A card of a row is not left lying under a placed one: its cards step past the covered cells, onto a further row where this one has none to spare. */
   function clearOfPlaced(host) {
     for(const kid of host.querySelectorAll('[data-stepped]')){kid.style.removeProperty('grid-column-start');kid.style.removeProperty('grid-row-start');delete kid.dataset.stepped;}
     for(const layer of host.querySelectorAll('.cm-board-placed')){
-      const field=layer.parentElement.querySelector(':scope>.cm-board-field');if(!field)continue;
-      const placed=[...layer.querySelectorAll('.cm-placed')].map(el=>({l:layer.offsetLeft+el.offsetLeft,t:layer.offsetTop+el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}));
+      const lands=layer.classList.contains('is-lands'),field=layer.parentElement.querySelector(lands?':scope>.cm-board-lands':':scope>.cm-board-field');if(!field)continue;
+      const placed=settlePlaced(layer);
       for(const section of field.querySelectorAll('[data-card-section]')){
         const kids=[...section.children],css=getComputedStyle(section),tracks=css.gridTemplateColumns.split(' ').map(parseFloat).filter(Number.isFinite),columns=tracks.length;
         if(!kids.length || !columns)continue;
         const w=kids[0].offsetWidth,h=kids[0].offsetHeight,left=field.offsetLeft+section.offsetLeft+(parseFloat(css.paddingLeft)||0),top=field.offsetTop+section.offsetTop+(parseFloat(css.paddingTop)||0)-field.scrollTop;
-        const across=tracks[0]+(parseFloat(css.columnGap)||0),down=(parseFloat(css.gridAutoRows)||h)+(parseFloat(css.rowGap)||0),cells=columns*Math.ceil(kids.length/columns);
-        const covered=i=>{const x=left+i%columns*across,y=top+Math.floor(i/columns)*down;return placed.some(p=>Math.max(0,Math.min(x+w,p.l+p.w)-Math.max(x,p.l))*Math.max(0,Math.min(y+h,p.t+p.h)-Math.max(y,p.t))>w*h*.4);};
-        const free=[...Array(cells).keys()].filter(i=>!covered(i));
-        if(free.length===cells || free.length<kids.length)continue;
+        const across=tracks[0]+(parseFloat(css.columnGap)||0),down=(parseFloat(css.gridAutoRows)||h)+(parseFloat(css.rowGap)||0);
+        const covered=i=>{const cell={l:left+i%columns*across,t:top+Math.floor(i/columns)*down,w,h};return placed.some(p=>overlapArea(cell,p)>w*h*(p.snap?.1:.4));};
+        /* The lands do not grow past their zone: with every cell of it taken, the rest stand where they would. */
+        const most=lands?columns*Math.max(Math.ceil(kids.length/columns),Math.floor((field.offsetHeight-8)/down)):Infinity,free=[];
+        for(let i=0;i<most && free.length<kids.length;i++)if(!covered(i))free.push(i);
+        for(let i=0;free.length<kids.length;i++)if(!free.includes(i))free.push(i);
+        if(free.every((at,i)=>at===i))continue;
         kids.forEach((kid,i)=>{kid.style.gridColumnStart=String(free[i]%columns+1);kid.style.gridRowStart=String(Math.floor(free[i]/columns)+1);kid.dataset.stepped='';});
       }
     }
@@ -2037,11 +2099,19 @@ globalThis.CrankBoard = Object.seal({
     const near=groups.map(g=>{const r=g.getBoundingClientRect();return [Math.abs(y-(r.top+r.bottom)/2),g];}).sort((a,b)=>a[0]-b[0])[0][1];
     return {name:`${seat}:${near.dataset.cardGroup}`,el:near.querySelector('[data-card-section]')};
   }
-  function moveToRow(id,row,targetId,after) {
-    unplace(id);
-    const moves=rowMoves();moves[id]=row.name.split(':')[1];keep(rowKey(),JSON.stringify(moves));
+  function moveToRow(id,row,targetId,after,ids=[id]) {
+    unplace(...ids);
+    if(BATTLE_ROW.test(row.name)){const moves=rowMoves();moves[id]=row.name.split(':')[1];keep(rowKey(),JSON.stringify(moves));}
     const key=cardOrderKey(row.name),order=(row.el?[...row.el.querySelectorAll('[data-arrange-card]')].map(el=>el.dataset.card):[]).filter(x=>x!==id),at=targetId?order.indexOf(targetId):-1;
     order.splice(at<0?order.length:at+(after?1:0),0,id);cardOrders.set(key,order);keep(key,JSON.stringify(order));
+    draw();
+  }
+  /* TIDY: every card of yours back where the board lays it by itself: no place, no row and no order of the player's own. */
+  const ownRows=()=>["creatures","others","lands"].map(row=>`${view.seat}:${row}`);
+  const arranged=()=>spots().length>0 || Object.keys(rowMoves()).length>0 || ownRows().some(row=>{arrangedCards([],row);return cardOrders.get(cardOrderKey(row)).length>0;});
+  function lineUp() {
+    saveSpots([]);cardRows.set(rowKey(),{});keep(rowKey(),"{}");
+    for(const row of ownRows()){const key=cardOrderKey(row);cardOrders.set(key,[]);keep(key,"[]");}
     draw();
   }
   function arrangedCards(cards,section) {
@@ -2083,6 +2153,8 @@ globalThis.CrankBoard = Object.seal({
     const leadsBattlefield = c => c.types.includes("Creature") || c.types.includes("Planeswalker");
     const moves = you ? rowMoves() : {}, inCreatures = c => (moves[String(c.cardId)] ?? (leadsBattlefield(c) ? "creatures" : "others")) === "creatures";
     const placed = you && canPlace() && size !== "phone" ? new Set(spots().map(p => p[0])) : new Set(), stands = c => !c.types.includes("Land") && placed.has(String(c.cardId));
+    const landsPlaced = you && canPlace() && size !== "phone" ? placedLands(lands) : [], landsStand = new Set(landsPlaced.flatMap((g) => g.cards.map((c) => c.cardId)));
+    const fieldPlaced = spots().flatMap((at) => {const c = placed.has(at[0]) && field.find((c) => String(c.cardId) === at[0]); return c && stands(c) ? [{html: withRiders(c, card(c, {arrange: true})), at}] : [];});
     const creatures = field.filter((c) => !c.types.includes("Land") && !stands(c) && inCreatures(c));
     const other = field.filter((c) => !c.types.includes("Land") && !stands(c) && !inCreatures(c));
     const group = (label, cards) => {
@@ -2098,10 +2170,10 @@ globalThis.CrankBoard = Object.seal({
     const active = view.state.turnPlayerId === i;
     const header = head === "none" ? "" : `<header class="cm-mat-head cm-seatboard-head">${seatHeader(p,{resources:size==='focus'})}</header>`;
     const body = `<div class="cm-mat-grid cm-seatboard-body"><i class="cm-zone-origin" data-zone-probe="o" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="x" aria-hidden="true"></i><i class="cm-zone-origin" data-zone-probe="y" aria-hidden="true"></i>
-        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(field.filter(stands),i)}
+        <div class="cm-mat-zone cm-board-field" data-zone="battlefield" role="group" aria-label="Battlefield" data-zone-name="Battlefield">${group("Creatures", creatures)}${group("Artifacts & enchantments", other)}${!field.length && !ghosts.length ? (p.health.status === "lost" || departed(i) ? `<p class="cm-board-empty">Out of the game.</p>` : `<p class="cm-board-empty cm-sr-only">No permanents yet.</p>`) : ""}</div>${placedLayer(fieldPlaced, i)}
         <span class="cm-zone-divider" data-wf="W17">${grip('zones','Battlefield and lands divider: drag, arrows, or double click to reset',Math.round(zoneShare(i)*100),[20,Math.round(ZONE_MOST*100)],'horizontal',` data-zone-seat="${i}"`)}</span>
         ${size === "focus" ? `<span class="cm-side-divider">${grip('matside', 'Piles and History width: drag, arrows, or double click to reset', 0, [0, 50], 'vertical')}</span>` : ""}
-        <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands,`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>
+        <div class="cm-mat-zone cm-board-lands" data-zone="lands" role="group" aria-label="Lands, ${lands.length}" data-zone-name="Lands, ${lands.length}">${cardSection(lands.filter((c) => !landsStand.has(c.cardId)),`${i}:lands`,ghosts.filter(c => c.types.includes("Land")))}</div>${placedLayer(landsPlaced.map(({cards, at}) => ({html: landStack(cards), at})), i, {lands: true, control: !fieldPlaced.length})}
         ${you && size!=='focus' ? `<span class="cm-board-chip">${mana} mana open · land drop ${p.landsPlayed ? "used" : "1 left"}</span>` : ""}
         ${pile("Command", z.Command, z.Command.cards[0])}${pile("Exile", z.Exile, z.Exile.cards.at(-1), {list: i})}
         ${size === "focus" ? historyBand('mat') : ""}
@@ -2265,7 +2337,7 @@ globalThis.CrankBoard = Object.seal({
       ${menuPart("View", `${phone() ? "" : switcher()}<div class="cm-camera-seats"><span>View seats</span>${ib("◀", "board-rotate", "Previous seat", {by: "-1"})}${ib("▶", "board-rotate", "Next seat", {by: "1"})}</div>`)}
       ${menuPart("Camera", `${stageEnabled() ? cameraRow("◢", "Tilt", Math.round(camera.tilt), {min: 0, max: TILT_MAX, data: 'data-stage-camera="tilt"', name: `${W.Field} tilt`, unit: "°"}) : ""}${cameraRow("⌕", "Zoom", Math.round(zoom), {min: zoomLeast(), max: CAMERA_MAX, data: 'data-stage-camera="zoom"', name: `${W.Field} zoom`})}`)}
       ${menuPart("Sizes", `${cameraRow("▭", "Board cards", camera.cards, {min: 70, max: CAMERA_MAX, data: 'data-stage-camera="cards"'})}${parts.others}${parts.hand}${hudSlider()}`)}
-      ${menuPart("Layout", `${parts.layout}${cameraRow("⋯", "Spacing", spacing(), {min: -70, max: 20, data: "data-board-spacing", name: "Card spacing"})}`)}
+      ${menuPart("Layout", `${parts.layout}${cameraRow("⋯", "Spacing", spacing(), {min: -70, max: 20, data: "data-board-spacing", name: "Card spacing"})}${phone() || view.spectator === true ? "" : `<div class="cm-camera-row cm-camera-snap"><span class="cm-menu-glyph" aria-hidden="true">⌗</span><span id="cm-camera-snap">Snap to grid</span><button type="button" role="switch" class="cm-set-switch" data-action="board-snap" aria-checked="${snapping()}" aria-labelledby="cm-camera-snap" title="On: a card you move settles in the nearest free place. Off: it stays exactly where you let go."><i></i></button><output>${snapping() ? "On" : "Off"}</output></div>${dropRow("⟲", "Tidy my cards", "board-line-up", {}, {disabled: !arranged()})}`}`)}
       <div class="cm-camera-foot"><span>Live · this device</span><button type="button" class="cm-stage-camera-reset" data-action="board-camera-reset" title="Every Camera setting back to its default">Reset camera</button></div></div>` : ""}</div>`;
   }
   /* ✋ the hand's cards (the wheel over the hand moves it too); in 3D ↕ the length of your
@@ -2464,11 +2536,11 @@ globalThis.CrankBoard = Object.seal({
      over the board's own menus: their shape is cut out of it instead, where they are seen and pressed, and the rest of it stays. A menu shut is a
      size of nothing, which the one watcher hears; one put on the board itself, the other. */
   const OVER_CHAT = ".cm-drop, #cm-board-history, #cm-card-menu, #cm-pile-list, #cm-board-peek";
-  const overWatch = globalThis.ResizeObserver ? new ResizeObserver(() => underMenus()) : null, boardWatch = new MutationObserver(() => underMenus());
+  const overWatch = globalThis.ResizeObserver ? new ResizeObserver(() => underMenus()) : null, boardWatch = globalThis.MutationObserver ? new MutationObserver(() => underMenus()) : null;
   let overSeen = [], boardSeen = null;
   function underMenus() {
     const host = document.getElementById("cm-board"), panel = C.chat?.panel; if (!host || !panel || C.chat.where !== "board") return;
-    if (host !== boardSeen) {boardWatch.disconnect(); boardSeen = host; boardWatch.observe(host, {childList: true});}
+    if (host !== boardSeen) {boardWatch?.disconnect(); boardSeen = host; boardWatch?.observe(host, {childList: true});}
     const menus = panel.hidden ? [] : [...host.querySelectorAll(OVER_CHAT)], p = panel.getBoundingClientRect(), holes = [];
     if (overWatch && (menus.length !== overSeen.length || menus.some((m, i) => m !== overSeen[i]))) {overWatch.disconnect(); overSeen = menus; for (const m of menus) overWatch.observe(m);}
     for (const m of menus) {
@@ -4511,6 +4583,7 @@ globalThis.CrankBoard = Object.seal({
     if(liveCoach && host.contains(liveCoach)) host.after(liveCoach);
     if (!view) {host.innerHTML = `<p class="cm-board-loading">${status === "reconnecting" ? "Reconnecting to the game…" : "Opening the board…"}</p>`; return;}
     host.classList.add('cm-study');
+    keepSpots();
     applyHud(host);
     applyHistoryText(host);
     host.toggleAttribute("data-combat", !blocking() && combatAttacks().length > 0);
@@ -5792,8 +5865,8 @@ globalThis.CrankBoard = Object.seal({
     if (optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return {ok: true, place: cardPlace(c)};
     return {ok: false, why: c.why || "Nothing to do with it now."};
   }
-  const handMatUnder = (x, y) => {
-    const mat = document.elementFromPoint(x, y)?.closest?.("#cm-board .cm-mat[data-seat]");
+  const handMatUnder = (x, y, hit = document.elementFromPoint(x, y)) => {
+    const mat = hit?.closest?.("#cm-board .cm-mat[data-seat]");
     return mat ? {mat, own: Number(mat.dataset.seat) === view?.seat} : null;
   };
   /* What the card can target now: "object:12" or "player:1" -> the offers that name it. */
@@ -5824,21 +5897,40 @@ globalThis.CrankBoard = Object.seal({
     return el && el.closest("#cm-board") ? el : null;
   };
   const membersOf = el => el.dataset.landMembers ? el.dataset.landMembers.split(",").map(Number) : [Number(el.dataset.card)];
-  /* Beside a card of your battlefield rows, within a little more than half a card: that card, and which side of it. */
-  function besideCard(mat, id, x, y) {
-    let best = null;
-    for (const el of mat.querySelectorAll(".cm-board-field [data-arrange-card]")) {
-      if (el.dataset.card === String(id)) continue;
-      const r = el.getBoundingClientRect();
-      if (y < r.top - r.height * .1 || y > r.bottom + r.height * .1) continue;
-      const gap = Math.max(r.left - x, x - r.right, 0);
-      if (gap <= r.width * .6 && (!best || gap < best.gap)) best = {el, gap, after: x > r.left + r.width / 2};
+  /* Where a card of yours held at (x, y) would stand: the middle as shares of its zone, and the box to draw. Null outside its zone (a land's is the lands', any
+     other card's the battlefield: the divider between them holds). Snapped, the nearest cell with no card in it, else the nearest with none placed in it. */
+  function spotAt(d, grid, x, y) {
+    const lands = /:(placed-)?lands$/.test(d.section), el = draggedEl(d), p = matPoint(grid, x, y), zone = el && placeZone(grid, lands, el.offsetWidth, el.offsetHeight);
+    if (!p || !zone || p.x < zone.l || p.y < zone.t || p.x > zone.l + zone.W || p.y > zone.t + zone.H) return null;
+    return {lands, ids: membersOf(el), ...spotIn(zone, el, grid, lands, p.x - zone.l, p.y - zone.t, d)};
+  }
+  /* Whether a cell's middle is where a pointer reaches the mat: a mark is laid at each middle and read back, whatever the table's tilt. */
+  function inSight(grid, zone) {
+    const marks = document.createElement("div"); marks.className = "cm-spot-marks"; marks.setAttribute("aria-hidden", "true");
+    marks.innerHTML = zone.cells.map((c) => `<i style="left:${zone.l + c.l + c.w / 2}px;top:${zone.t + c.t + c.h / 2}px"></i>`).join(""); grid.append(marks);
+    const at = [...marks.children].map((i) => i.getBoundingClientRect()); marks.remove();
+    const seen = new Set(zone.cells.filter((c, i) => grid.contains(document.elementFromPoint(at[i].x, at[i].y))));
+    return (c) => seen.has(c);
+  }
+  function spotIn(zone, el, grid, lands, x, y, memo = {}) {
+    const w = el.offsetWidth, h = el.offsetHeight, box = {l: Math.max(0, Math.min(zone.W - w, x - w / 2)), t: Math.max(0, Math.min(zone.H - h, y - h / 2)), w, h};
+    if (!snapping()) return {x: x / zone.W, y: y / zone.H, box, snap: false};
+    /* Measured once, and again when the board was drawn anew, or its size or the camera changed under the card: a fight that begins while it is held does both. */
+    const g = mode === "full" ? globalThis.CrankStage?.geometryNow?.() : null, laid = JSON.stringify([zone.W, zone.H, w, h, innerWidth, innerHeight, g && [g.angle, g.sx, g.pan, g.height]]);
+    if (memo.near?.el !== el || memo.near.laid !== laid) {
+      const own = el.closest(".cm-placed") || el, others = (part) => [...grid.querySelectorAll(`:scope>${part}`)].filter((o) => !o.contains(own) && !own.contains(o)).map((o) => {const b = boxIn(grid, o); return {...b, l: b.l - zone.l, t: b.t - zone.t};});
+      const placed = others(`.cm-board-placed${lands ? ".is-lands" : ":not(.is-lands)"}>.cm-placed`), rows = others(`${lands ? ".cm-board-lands" : ".cm-board-field"} [data-card-section]>*`);
+      const open = zone.cells.filter(freeOf(placed));
+      /* A place whose middle is under the hand, or off the window, is taken only where there is no other. */
+      const seen = inSight(grid, zone), clear = open.filter(freeOf(rows)), some = (...lists) => lists.find((list) => list.length) || zone.cells;
+      memo.near = {el, laid, open: some(clear.filter(seen), open.filter(seen), clear, open)};
     }
-    return best;
+    const cell = nearest(memo.near.open, x, y);
+    return {x: (cell.l + w / 2) / zone.W, y: (cell.t + h / 2) / zone.H, box: cell, snap: true};
   }
   /* WHAT LETTING GO HERE DOES. `kind` says it; `tag` is what the held card wears; `say` is a refusal worth a notice on release. */
   function dropAt(x, y) {
-    const d = handDrag, id = d.id, c = findCard(id), hit = document.elementFromPoint(x, y), over = handMatUnder(x, y);
+    const d = handDrag, id = d.id, c = findCard(id), hit = document.elementFromPoint(x, y), over = handMatUnder(x, y, hit);
     const off = (tag = "✗") => ({kind: "off", landing: "off", tag}), refused = why => ({kind: "refused", landing: "refused", tag: `✗ ${why}`, say: why});
     const stay = {kind: "stay", landing: "stay", tag: ""};
     if (!c || !view) return off();
@@ -5846,7 +5938,7 @@ globalThis.CrankBoard = Object.seal({
     const seatEl = hit?.closest?.("#cm-board :is(.cm-mat,.cm-stage-slot,.cm-flat-rear)[data-seat]"), seat = seatEl ? Number(seatEl.dataset.seat) : null;
     const box = target?.getBoundingClientRect(), side = box ? (x - box.left) / box.width : 0;
     const aimed = () => {
-      const aims = dropAims(id), key = target && !onSelf ? ids.map(i => `object:${i}`).find(k => aims.has(k)) : null;
+      const aims = heldAims(d), key = target && !onSelf ? ids.map(i => `object:${i}`).find(k => aims.has(k)) : null;
       const at = key ? aims.get(key) : !target && seat !== null && seat !== view.seat ? aims.get(`player:${seat}`) : null;
       if (!at) return null;
       const name = key ? findCard(at.to[1])?.name || "that card" : nameOf(seat), verb = d.from !== "field" ? "Cast" : isEquipment(c) ? "Equip" : "Use";
@@ -5884,10 +5976,11 @@ globalThis.CrankBoard = Object.seal({
       if (o) return picked.includes(o.index) ? {...stay, tag: "✓"} : {kind: "block", landing: "block", tag: `⛨ ${findCard(o.attackerId)?.name || "attacker"}`, index: o.index, el: target};
       if (over?.own && !target && pairs.some(o => picked.includes(o.index))) return {kind: "unblock", landing: "home", tag: "✗ Not blocking", mat: over.mat, indices: pairs.map(o => o.index).filter(i => picked.includes(i))};
     }
-    if (onSelf) return stay;
+    /* Let go over its own place: a card of a row has not moved, snapped; a placed one, or a free one, moves by as little as it was taken. */
+    if (onSelf && !(mine && d.section && canPlace() && (!snapping() || d.section.includes(":placed")))) return stay;
     /* The middle of a card is what the drop is for; its sides are a place beside it. */
-    const middle = target && side > .2 && side < .8;
-    if (mine && (middle || !target)) {
+    const middle = target && !onSelf && side > .2 && side < .8;
+    if (mine && (middle || !target || onSelf)) {
       const aim = aimed(); if (aim) return aim;
       const under = middle ? findCard(ids[0]) : null;
       if (under && isEquipment(c) && !(under.attachments || []).includes(id) && !under.types.includes("Land") && target.closest(".cm-mat")) return refused(equipWhy(c, under));
@@ -5895,39 +5988,65 @@ globalThis.CrankBoard = Object.seal({
     if (!d.section) return off(mine && isEquipment(c) ? "→ A creature" : "✗");
     const place = (row, to, after) => ({kind: "row", landing: "row", tag: "⇆", row, target: to?.dataset.card, after, el: to});
     const section = hit?.closest?.("[data-card-section]");
-    /* A land, and any card on another player's mat, keeps to its own row. */
-    if (!mine || !BATTLE_ROW.test(d.section) && !d.section.endsWith(":placed")) return section?.dataset.cardSection === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
-    if (!over?.own || !(section && !section.dataset.cardSection.endsWith(":lands") || hit.closest(".cm-board-field"))) return off("→ Battlefield");
-    if (!canPlace()) {const row = rowUnder(hit, y, view.seat); return row ? place(row, target, side > .5) : off();}
-    const beside = target && BATTLE_ROW.test(section?.dataset.cardSection) ? {el: target, after: side > .5} : target ? null : besideCard(over.mat, id, x, y);
-    if (beside) {const row = beside.el.closest("[data-card-section]"); return place({name: row.dataset.cardSection, el: row}, beside.el, beside.after);}
-    const grid = over.mat.querySelector(".cm-mat-grid"), field = grid.querySelector(".cm-board-field"), p = matPoint(grid, x, y);
-    if (!p || !field.offsetWidth || !field.offsetHeight) return off();
-    return {kind: "spot", landing: "spot", tag: "⤓", x: share((p.x - field.offsetLeft) / field.offsetWidth), y: share((p.y - field.offsetTop) / field.offsetHeight), grid};
+    const rowName = section?.dataset.cardSection || "", land = /:(placed-)?lands$/.test(d.section), ownRow = land ? rowName.endsWith(":lands") : BATTLE_ROW.test(rowName);
+    /* A card on another player's mat keeps to its own row. */
+    if (!mine) return rowName === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
+    if (!canPlace()) {
+      if (land) return rowName === d.section ? place({name: d.section, el: section}, target, side > .5) : off();
+      if (!over?.own || !(section && !rowName.endsWith(":lands") || hit.closest(".cm-board-field"))) return off("→ Battlefield");
+      const row = rowUnder(hit, y, view.seat); return row ? place(row, target, side > .5) : off();
+    }
+    const grid = over?.own ? over.mat.querySelector(".cm-mat-grid") : null, spot = grid && spotAt(d, grid, x, y);
+    if (!spot) return off(land ? "→ Lands" : "→ Battlefield");
+    /* Snapped, over a card of a row it joins that row there. Free, it stands where it is, over that card. */
+    if (target && ownRow && snapping()) return place({name: rowName, el: section}, target, side > .5);
+    return {kind: "spot", landing: "spot", tag: spot.ids.length > 1 ? `⤓ ×${spot.ids.length}` : "⤓", grid, ...spot};
   }
   /* Bare table or mat under the pointer, not the hand's own tray. */
   const handBare = hit => !!hit?.closest?.(".cm-mat") && !hit.closest(".cm-stage-hand");
   const HAND_MARKS = ["is-hand-drop-ok", "is-hand-drop-no", "is-hand-drop-row", "is-hand-lifted", "is-drop-target", "is-drop-on", "is-drop-before", "is-drop-after"];
   const clearHandMarks = () => {document.querySelectorAll(HAND_MARKS.map(m => `.${m}`).join(",")).forEach(el => el.classList.remove(...HAND_MARKS)); document.querySelectorAll(".cm-spot-here").forEach(el => el.remove());};
+  /* What the held card can target, read once for a view: a board of thirty cards is not searched again at every move of the pointer. */
+  function heldAims(d) {
+    if (d.aimed?.view !== view || d.aimed.sending !== sending || d.aimed.el !== d.el) d.aimed = {view, sending, el: d.el, aims: dropAims(d.id)};
+    return d.aimed.aims;
+  }
   function handDragPaint(x, y) {
     const d = handDrag; if (!d?.ghost) return;
     d.x = x; d.y = y;
     d.ghost.style.transform = `translate(${Math.round(x - d.w / 2)}px,${Math.round(y - d.h * .4)}px)`;
-    clearHandMarks(); draggedEl(d)?.classList.add("is-hand-lifted");
-    /* Everything it can target now, lit while it is held. */
-    const aims = dropAims(d.id);
-    if (aims.size) for (const el of document.querySelectorAll("#cm-board .cm-mat .cm-bcard[data-card]")) if (membersOf(el).some(i => i !== d.id && aims.has(`object:${i}`))) el.classList.add("is-drop-target");
-    const at = dropAt(x, y), tag = d.ghost.querySelector(".cm-hand-ghost-tag"), no = at.kind === "refused";
+    /* The marks of a drag are set once, and again only when the board was drawn anew under it. */
+    if (!d.marked || !d.el.isConnected) {
+      d.el = draggedEl(d) || d.el; d.marked = []; d.near = null; clearHandMarks(); d.el.classList.add("is-hand-lifted");
+      /* Everything it can target now, lit while it is held. */
+      const aims = heldAims(d);
+      if (aims.size) for (const el of document.querySelectorAll("#cm-board .cm-mat .cm-bcard[data-card]")) if (membersOf(el).some(i => i !== d.id && aims.has(`object:${i}`))) el.classList.add("is-drop-target");
+    }
+    const at = dropAt(x, y), tag = d.ghost.querySelector(".cm-hand-ghost-tag"), no = at.kind === "refused", marks = [], mark = (el, name) => {if (el) marks.push([el, name]);};
     d.ghost.classList.toggle("is-refused", no); d.ghost.dataset.landing = at.landing;
-    tag.textContent = at.tag; tag.hidden = !at.tag;
-    if (no) handMatUnder(x, y)?.own && handMatUnder(x, y).mat.classList.add("is-hand-drop-no");
-    else if (at.kind === "play" || at.kind === "home" || at.kind === "unblock") at.mat.classList.add("is-hand-drop-ok");
+    if (tag.textContent !== at.tag) tag.textContent = at.tag;
+    tag.hidden = !at.tag;
+    if (no) {const mat = handMatUnder(x, y); if (mat?.own) mark(mat.mat, "is-hand-drop-no");}
+    else if (at.kind === "play" || at.kind === "home" || at.kind === "unblock") mark(at.mat, "is-hand-drop-ok");
     if (at.kind === "play") {
       const own = at.mat.dataset.seat, row = at.landing === "lands" ? at.mat.querySelector(`[data-card-section="${own}:lands"]`) : at.landing === "battlefield" ? at.mat.querySelector(".cm-board-field") : null;
-      row?.classList.add("is-hand-drop-row");
-    } else if (at.kind === "hand" || at.kind === "row") at.el?.classList.add(at.after ? "is-drop-after" : "is-drop-before");
-    else if (["aim", "attack", "block"].includes(at.kind)) at.el?.classList.add("is-drop-on");
-    else if (at.kind === "spot") at.grid.insertAdjacentHTML("beforeend", `<i class="cm-spot-here" aria-hidden="true" style="--fx:${at.x};--fy:${at.y}"></i>`);
+      mark(row, "is-hand-drop-row");
+    } else if (at.kind === "hand" || at.kind === "row") mark(at.el, at.after ? "is-drop-after" : "is-drop-before");
+    else if (["aim", "attack", "block"].includes(at.kind)) mark(at.el, "is-drop-on");
+    if (marks.length !== d.marked.length || marks.some(([el, name], i) => d.marked[i][0] !== el || d.marked[i][1] !== name)) {
+      for (const [el, name] of d.marked) el.classList.remove(name);
+      for (const [el, name] of marks) el.classList.add(name);
+      d.marked = marks;
+    }
+    paintSpot(at.kind === "spot" ? at : null);
+  }
+  /* The place a held card would take, drawn where it would stand. */
+  function paintSpot(at) {
+    let here = document.querySelector(".cm-spot-here");
+    if (!at) {here?.remove(); return;}
+    if (here?.parentElement !== at.grid) {here?.remove(); here = Object.assign(document.createElement("i"), {className: "cm-spot-here"}); here.setAttribute("aria-hidden", "true"); at.grid.append(here);}
+    here.classList.toggle("is-lands", at.lands);
+    Object.assign(here.style, {left: `${at.box.l}px`, top: `${at.box.t}px`, width: `${at.box.w}px`, height: `${at.box.h}px`});
   }
   function handDragLift(x, y) {
     const d = handDrag, c = d && findCard(d.id); if (!c || d.lifted) return;
@@ -5952,6 +6071,7 @@ globalThis.CrankBoard = Object.seal({
   }
   function handDragMove(event) {
     const d = handDrag; if (!d || event.pointerId !== d.pointerId) return;
+    if (!d.touch && event.buttons === 0) return handDragEnd();   /* let go where the page could not hear it: the card goes back */
     if (d.lifted) return handDragPaint(event.clientX, event.clientY);
     const far = Math.hypot(event.clientX - d.x, event.clientY - d.y);
     if (d.touch) {if (far > 10) handDragEnd(); return;}           /* a finger that moved before the hold is a swipe */
@@ -5971,10 +6091,10 @@ globalThis.CrankBoard = Object.seal({
     if (at.kind === "home") return attackBack(id);
     if (at.kind === "block") return draftBlock(at.index);
     if (at.kind === "unblock") {for (const i of at.indices) draftBlock(i); return;}
-    if (at.kind === "spot") return placeCard(key, at.x, at.y);
+    if (at.kind === "spot") return placeCards(at.ids, at.x, at.y, at.snap);
     if (at.kind === "row") {
       if (at.row.el && at.row.name === d.section) return reorderCard(at.row.el, key, at.target, at.after);
-      moveToRow(key, at.row, at.target, at.after);
+      moveToRow(key, at.row, at.target, at.after, membersOf(draggedEl(d) || d.el));
     }
   }
   function handDragCancel(event) {if (handDrag && event.pointerId === handDrag.pointerId) handDragEnd();}
@@ -6001,7 +6121,54 @@ globalThis.CrankBoard = Object.seal({
     if (event.key !== "Escape" || !handDrag?.lifted) return;
     event.preventDefault(); event.stopImmediatePropagation(); handDragEnd();
   }, true);
-  actions["board-line-up"] = () => {saveSpots([]); draw();};
+  addEventListener("blur", () => {if (handDrag?.lifted) handDragEnd();});
+  actions["board-line-up"] = () => lineUp();
+  actions["board-snap"] = () => {keep(SNAP_KEY, snapping() ? "off" : "on"); draw();};
+  /* A placed card moved a step by the keyboard: snapped, to the next cell that way with no card placed in it; free, a little. */
+  function stepPlaced(el, step) {
+    const lands = !!el.closest(".cm-board-placed.is-lands"), own = el.closest(".cm-placed"), grid = el.closest(".cm-mat-grid"), ids = membersOf(el), id = String(ids[0]);
+    if (snapping()) {
+      const zone = placeZone(grid, lands, el.offsetWidth, el.offsetHeight), others = [...own.parentElement.querySelectorAll(":scope>.cm-placed")].filter(o => o !== own).map(o => ({l: o.offsetLeft, t: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight}));
+      const at = nearest(zone.cells, own.offsetLeft + el.offsetWidth / 2, own.offsetTop + own.offsetHeight - el.offsetHeight / 2), clear = freeOf(others);
+      const to = zone.cells.filter(cell => (step[0] ? cell.r === at.r && (cell.c - at.c) * step[0] > 0 : cell.c === at.c && (cell.r - at.r) * step[1] > 0) && clear(cell)).sort((a, b) => Math.abs(a.c - at.c) + Math.abs(a.r - at.r) - Math.abs(b.c - at.c) - Math.abs(b.r - at.r))[0];
+      if (to) placeCards(ids, (to.l + to.w / 2) / zone.W, (to.t + to.h / 2) / zone.H, true);
+    } else {
+      const [, x, y] = spots().find(p => p[0] === id) || [id, .5, .5];
+      placeCards(ids, x + step[0] * .04, y + step[1] * .08);
+    }
+  }
+  /* M PICKS UP THE CARD WITH THE FOCUS (ROB-770): it stands on its own where it is, the arrows move it, Enter leaves it there and Escape puts it back as it was. */
+  const carriedEl = () => carry && [...document.querySelectorAll("#cm-board .cm-placed .cm-bcard[data-card]")].find(el => membersOf(el).some(id => String(id) === carry.id));
+  const letCarryGo = () => {carry = null; document.querySelectorAll("#cm-board .is-carried").forEach(el => el.classList.remove("is-carried"));};
+  function endCarry(back) {
+    const was = carry; if (!was) return;
+    carry = null; if (back) saveSpots(was.was);
+    draw(); [...document.querySelectorAll(FIELD_CARD)].find(el => membersOf(el).some(id => String(id) === was.id))?.focus({preventScroll: true});
+    say(back ? `${was.name} is back where it was.` : `${was.name} stays there.`);
+  }
+  addEventListener("keydown", event => {
+    if (!view || event.ctrlKey || event.metaKey || event.altKey) return;
+    const active = document.activeElement, step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+    const letterM = event.key === "M" || event.key.toUpperCase() === "M";   /* M as Help writes it, with or without Shift */
+    if (carry) {
+      const el = carriedEl();
+      if (!el || active !== el && active !== document.body) return letCarryGo();   /* the focus went elsewhere: it stays where it is */
+      if (!step && !letterM && !["Enter", " ", "Escape"].includes(event.key)) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (!step) return endCarry(event.key === "Escape");
+      stepPlaced(el, step); carriedEl()?.focus({preventScroll: true}); return;
+    }
+    if (!letterM || !canPlace() || view.spectator === true || !active?.matches?.(FIELD_CARD) || !active.hasAttribute("data-arrange-card")) return;
+    const c = findCard(Number(active.dataset.card)), grid = active.closest(".cm-mat.is-you .cm-mat-grid"); if (!c || !grid || c.controller !== view.seat) return;
+    event.preventDefault(); event.stopImmediatePropagation(); peek(null);
+    const lands = c.types.includes("Land"), zone = placeZone(grid, lands, active.offsetWidth, active.offsetHeight), box = boxIn(grid, active), ids = membersOf(active);
+    carry = {id: String(ids[0]), name: c.name || "The card", was: spots().map(p => [...p])};
+    if (active.closest(".cm-board-placed")) draw();
+    else {const at = spotIn(zone, active, grid, lands, box.l - zone.l + box.w / 2, box.t - zone.t + box.h / 2); placeCards(ids, at.x, at.y, at.snap);}
+    carriedEl()?.focus({preventScroll: true});
+    say(`Moving ${carry.name}. Arrow keys move it, Enter leaves it there, Escape puts it back.`);
+  }, true);
+  addEventListener("pointerdown", () => {if (carry) letCarryGo();}, true);
   /* THE KEYBOARD'S WAY (Shift + Alt: Alt + Left alone is the browser's Back; Rob, 2026-10-27): along a row or the hand; up and down
      between the battlefield's rows; a card that stands on its own moves a step any way. */
   document.addEventListener("keydown", event => {
@@ -6016,11 +6183,7 @@ globalThis.CrankBoard = Object.seal({
       return;
     }
     const section = el.closest("[data-card-section]"), name = section.dataset.cardSection, [seat, area] = name.split(":");
-    if (area === "placed") {
-      event.preventDefault();
-      const [, x, y] = spots().find(p => p[0] === id) || [id, .5, .5];
-      placeCard(id, x + step[0] * .04, y + step[1] * .08); refocus(FIELD_CARD); return;
-    }
+    if (area.startsWith("placed")) {event.preventDefault(); stepPlaced(el, step); refocus(FIELD_CARD); return;}
     if (step[1]) {
       const other = step[1] < 0 ? "creatures" : "others";
       if (!BATTLE_ROW.test(name) || area === other || !isYou(Number(seat))) return;
@@ -6283,7 +6446,7 @@ globalThis.CrankBoard = Object.seal({
      table's length, the card spacing and HUD text all go back to their defaults, and this device forgets them. The view (Focus, 3D)
      and the appearance are choices, not camera settings, and stay. */
   actions["board-camera-reset"] = () => {
-    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", ...Object.values(OTHERS_KEYS), REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
+    for (const k of [TILT_KEY, "cm-board-tilt-v4", "cm-board-tilt-v2", "cm-board-zoom-v2", "cm-stage-card-size-v2", ...Object.values(OTHERS_KEYS), REACH_KEY, AREA_KEY, SCALE_KEY.board, SCALE_KEY.hand, HUD_KEY, "cm-board-spacing", MAT_RECT_KEY, MAT_SIDE_KEY, SNAP_KEY]) {try {localStorage.removeItem(k);} catch {/* nothing kept */}}
     matRect = null; matSide = null; if (maxCamera) maxCamera = {zoom: 100, pan: {x: 0, y: 0}};
     reachSet = false; Object.assign(camera, {tilt: TILT_DEFAULT, zoom: 100, cards: 100, pan: {x: 0, y: 0}, boards: 100, foes: 100, reach: reachDefault(), area: areaRange()[1]}); hudPreview = null; handLive = null; spacingPreview = null;
     const host = document.getElementById("cm-board"); applyScales(host); applyHud(host); applySpacing(host); draw();

@@ -638,6 +638,9 @@
     /* Over a still the canvas is drawn once at each size, empty: after that the camera moves page elements only. */
     const blank=pic?`${s.canvas.width}x${s.canvas.height}`:null,drawn=blank!==null&&s.blank===blank;s.blank=blank;
     pace(s);if(!s.looping&&!drawn){s.land?.time(landClock(s));s.scene.render();}
+    /* Ready is said once what the stage draws stands: the still, or the engine's land. The land's builder may still be on its way (ground);
+       its arrival paints again, and if it cannot load the still does (landBroken), so ready is said either way. */
+    if(land&&!pic&&!s.land)return;
     s.host.dataset.renderer='webgl';s.host.dataset.engine='babylon';s.opts.onReady?.();
   }
   /* THE LAND UNDER THE BOARDS (ROB-681). The land is built for a whole layout -- the plane's width and length, where the stream runs, where the boards lie --
