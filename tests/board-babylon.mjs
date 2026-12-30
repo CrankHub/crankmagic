@@ -120,6 +120,33 @@ try{
   await failed.goto(`${base}/index.html#table?id=tablepreview01`);await failed.locator('[data-renderer=fallback]').waitFor();
   ok(await failed.locator('.cm-stage-front .cm-bcard').count()>0,'blocked renderer download preserves cards');
   ok((await failed.locator('.cm-stage-error').innerText()).includes('decisions are still available'),'graphics error explains continued gameplay');
+  /* READY MEANS THE LANDSCAPE STANDS. Its builder is a script of its own, fetched once the stage is up, and it can come late or not
+     at all. The request is held here until the stage has painted without it, so the order is certain, whatever the machine. What
+     the stage could draw is read in the same moment it first says it is ready. */
+  const landPage=async(held)=>{
+    const p=await browser.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>errors.push(e.message));
+    await p.addInitScript(()=>{localStorage.setItem('cm-stage-land-draw','engine');
+      new MutationObserver(()=>{const el=document.querySelector('[data-engine=babylon]');if(!el||globalThis.__atReady)return;
+        globalThis.__atReady={land:!!CrankStage.diagnostics().land,still:el.hasAttribute('data-land-still')};}).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['data-engine']});});
+    let asked;const request=new Promise(r=>{asked=r;});
+    await p.route('**/crankmagic-stage-land.js*',async route=>{asked();await held;await (held.fails?route.abort():route.continue());});
+    await p.goto(`${base}/index.html#table?id=tablepreview01`);await request;
+    await p.waitForFunction(()=>globalThis.CrankStage?.diagnostics().frame>0,null,{timeout:30000});
+    return p;
+  };
+  const gate=fails=>{let open;const held=new Promise(r=>{open=r;});held.fails=fails;return {held,open};};
+  for(const fails of [false,true]){
+    const {held,open}=gate(fails),late=await landPage(held),what=fails?'a landscape script that never loads':'a slow landscape script';
+    const before=await late.evaluate(()=>{const el=document.querySelector('.cm-stage-region');return {engine:el.dataset.engine??null,renderer:el.dataset.renderer??null,land:CrankStage.diagnostics().land,cards:document.querySelectorAll('.cm-stage-front .cm-bcard, .cm-stage-fan-slot .cm-bcard').length,error:document.querySelector('.cm-stage-error').textContent};});
+    ok(before.engine===null&&before.renderer===null&&before.land===null,`${what}: the stage does not say it is ready before its landscape stands: ${JSON.stringify(before)}`);
+    ok(before.cards>0&&before.error==='',`${what}: meanwhile the cards are there and no failure is reported: ${JSON.stringify(before)}`);
+    open();
+    await late.locator('[data-engine=babylon][data-renderer=webgl]').waitFor();
+    const at=await late.evaluate(()=>globalThis.__atReady);
+    ok(fails?at.still&&!at.land:at.land&&!at.still,`${what}: ready, the stage shows ${fails?'the still':'the landscape'}: ${JSON.stringify(at)}`);
+    ok(await late.locator('.cm-stage-error').textContent()==='',`${what}: no failure is reported once it is ready`);
+    await late.close();
+  }
   ok(errors.length===0,`no uncaught runtime errors: ${errors.join('; ')}`);
   console.log(`board-babylon: ${checks} checks passed`);
 }finally{server.kill();await close();}
