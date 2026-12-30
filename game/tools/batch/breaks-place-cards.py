@@ -3,9 +3,10 @@
 reload, with a way back. tests/board-place-cards.mjs catches each of these.
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree. Every
-break but the last seven is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
+break but the last nine is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
 need PLACE_PART=touch, and "a snapped card settling under the hand" PLACE_PART=sizes.
-The four after it need PLACE_PART=fight (the first and the last) or PLACE_PART=pile. With no PLACE_PART all of it runs.
+The four after it need PLACE_PART=fight (the first and the last) or PLACE_PART=pile, and
+the last two PLACE_PART=chat. With no PLACE_PART all of it runs.
 
     GEOMETRY_REQUIRED=1 PLACE_PART=focus python3 -u game/tools/batch/breaks.py game/tools/batch/breaks-place-cards.py
 """
@@ -84,4 +85,10 @@ BREAKS = [
     ('the place a held card would take drawn at the size of a board that is not in a fight', BOARD,
      "width: `${at.box.w}px`, height:",
      "width: `${at.box.w * (globalThis.CrankStage?.geometryNow?.()?.front?.drawn || 1)}px`, height:"),
+    ('a card let go over the open chat taking the nearest place on the mat', BOARD,
+     'const grid = over?.own ? over.mat.querySelector(".cm-mat-grid") : null, spot = grid && spotAt(d, grid, x, y);',
+     'const grid = document.querySelector("#cm-board .cm-mat.is-you .cm-mat-grid"), g = grid.getBoundingClientRect(), spot = spotAt(d, grid, Math.min(x, g.left + g.width * .5), y);'),
+    ('the arrows typed in the chat moving the card the keyboard was moving', BOARD,
+     'if (!el || active !== el && active !== document.body) return letCarryGo();',
+     'if (!el) return letCarryGo();'),
 ]

@@ -22,8 +22,11 @@
         the window; a fight that begins while a card is held changes the size of the place with the board; and after the fight each keeps its place.
     13. Beside a pile: a card let go on a pile goes back, and opens no list; a card placed against one leaves the pile's double click, its count's and
         its list's button to the pile, and keeps its own.
+    14. With the chat open, and with both drawers open: a card is placed as ever; let go over the chat it goes back; a press begun in the chat takes no
+        card; what is typed there moves none; and a line arriving, or the chat opened, while a card is held does not lose it.
+    15. A pile whose quick Cast shows: a card let go on it, or on the mat's edge under it, goes back, casts nothing and leaves the mat's size.
 
-   GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch|fight|pile runs one part. UAT_SHOTS=<folder> keeps pictures. */
+   GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch|fight|pile|chat runs one part. UAT_SHOTS=<folder> keeps pictures. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
@@ -111,6 +114,7 @@ async function board(mode, {width = 1440, height = 900, keep = {}, touch = false
   const ask = (fn, ...args) => page.evaluate(([fn, args]) => globalThis.__p[fn](...args), [fn, args]);
   const b = {
     context, page, errors, sent, settle, ask, card: (id) => ask("card", id),
+    frame: async (f) => {socket.send(JSON.stringify(f));},
     push: async (v) => {now = v; socket.send(JSON.stringify({type: "view", view: v}));},
     send: async (v) => {await b.push(v); await page.waitForTimeout(60); await settle();},
     reload: async () => {await page.reload(); await ready();},
@@ -416,6 +420,61 @@ async function piled(mode, width, height) {
   eq([b.errors, b.sent.filter((f) => !["check", "hello", "ping"].includes(f.type))], [[], []], `${at}: no page error, and nothing sent to the game`); await b.context.close();
 }
 
+/* 14 and 15. */
+async function chatted(mode, width, height) {
+  const at = `${mode === "full" ? "Realm" : "Playmat"} ${width}x${height} with the chat open`, b = await board(mode, {width, height}), {page, card, spot} = b, INPUT = "#cm-chat-panel .cm-chat-input";
+  const press = async (action) => {const p = await page.locator(`#cm-board [data-action="${action}"].cm-drawer-tab`).first().evaluate((el) => {const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return {x, y, hit: el.contains(document.elementFromPoint(x, y))};}); ok(p.hit, `${at}: ${action} is on top where it is pressed`); await page.mouse.click(p.x, p.y); await page.waitForTimeout(200); await b.settle();};
+  const line = (id) => b.frame({type: "chat", message: {id, seatId: 1, name: "Maya", text: `Line ${id}`, at: Date.now()}});
+  const middle = (sel) => page.locator(sel).first().evaluate((el) => {const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];});
+  await press("board-chat"); await page.locator("#cm-chat-panel").waitFor(); await b.away();
+  for (const drawers of ["the chat", "both drawers"]) {
+    if (drawers !== "the chat") {await press("board-stage-rail"); await b.away();}
+    for (const snap of [true, false]) {
+      await press("board-chat"); await b.snap(snap); await press("board-chat"); await page.locator("#cm-chat-panel").waitFor(); await b.away(); const said = `${at}, ${drawers}, snap ${snap ? "On" : "Off"}`;
+      for (const [id, lands, fx, fy] of [[EYE, false, .3, .3], [ISLANDS[0], true, .3, .6]]) {
+        const [x, y] = await spot(lands, fx, fy), held = await b.drag(id, x, y); await b.away(); const c = await card(id);
+        eq([held.landing, c.placed, c.inside, c.top], ["spot", true, true, true], `${said}: card ${id} stands where a mouse can press it (${JSON.stringify([[x, y], held, c])})`); near(c, held.place, 1.5, `${said}: in the place drawn`);
+        const panel = await middle("#cm-chat-panel .cm-chat-list"), over = await b.drag(id, ...panel); await b.away();
+        eq([over.landing, over.place, await page.locator("#cm-chat-panel").isVisible()], ["off", null, true], `${said}: let go over the chat it would stand nowhere, and the chat stays`); near(await card(id), c, .6, `${said}: and it goes back`);
+      }
+    }
+  }
+  /* begun in the chat */
+  const before = await ask(b, "layout"), panel = await middle("#cm-chat-panel .cm-chat-list"), [x, y] = await spot(false, .3, .3);
+  await page.mouse.move(...panel); await page.mouse.down(); await page.mouse.move(x, y, {steps: 5}); eq((await b.ask("held")).held, false, `${at}: a press begun in the chat takes no card`); await b.up(); await b.away(); eq(await ask(b, "layout"), before, `${at}: and moves none`);
+  /* typed */
+  await page.locator(INPUT).click(); await page.keyboard.type("Mmm"); await page.keyboard.press("ArrowLeft"); await b.settle();
+  eq([await page.locator(INPUT).inputValue(), await ask(b, "layout"), await page.locator("#cm-board .is-carried").count()], ["Mmm", before, 0], `${at}: M and the arrows typed in the chat are the chat's`);
+  await page.evaluate((id) => document.querySelector(`#cm-board .cm-mat.is-you .cm-bcard[data-card="${id}"]`).focus(), PROFT); await page.keyboard.press("m"); await page.keyboard.press("ArrowRight"); await b.settle(); const carried = await card(PROFT);
+  await page.locator(INPUT).focus(); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("m"); await b.settle(); near(await card(PROFT), carried, .6, `${at}: a card the keyboard was moving stays where it is when the chat is written in`);
+  await press("board-stage-rail"); await b.away(); ok((await card(CHALICE)).top, `${at}: the left drawer shut, the next card is in reach`);
+  /* a line arrives while a card is held */
+  const to = await spot(false, .24, .35); await b.hold(CHALICE, ...to); await line(901); await line(902); await page.waitForTimeout(100); await page.mouse.move(to[0] + 1, to[1]); let held = await b.ask("held"); await b.up(); await b.away();
+  eq(held.landing, "spot", `${at}: a line that arrives does not lose the held card`); near(await card(CHALICE), held.place, 1.5, `${at}: which settles in the place drawn`);
+  ok((await page.locator("#cm-chat-panel .cm-chat-list").innerText()).includes("Line 902"), `${at}: and the line is there`);
+  /* the board changes its room under a held card: the chat shut, then opened */
+  for (const shown of [false, true]) {
+    const p = await spot(false, .24, .35); await b.hold(CHALICE, ...p); await page.evaluate(() => document.querySelector("#cm-board .cm-stage-chat").click()); await page.waitForTimeout(150); await b.settle();
+    const q = await spot(false, .26, .4); await page.mouse.move(...q, {steps: 3}); held = await b.ask("held"); await b.up(); await b.away(); const c = await card(CHALICE);
+    eq([held.landing, c.placed, c.inside, c.top, await page.locator("#cm-chat-panel").isVisible()], ["spot", true, true, true, shown], `${at}: the chat ${shown ? "opened" : "shut"} under a held card`); near(c, held.place, 1.5, `${at}: which settles in the place drawn`);
+  }
+  await b.shot(`chat-${width}`); eq([b.errors, b.sent.filter((f) => !["check", "hello", "ping", "typing"].includes(f.type))], [[], []], `${at}: no page error, and nothing sent to the game`); await b.context.close();
+}
+const ask = (b, what) => b.ask(what);
+async function casting(mode) {
+  const at = `${mode === "full" ? "Realm" : "Playmat"}, a pile with its Cast showing`, b = await board(mode), {page, card} = b, PILE = "#cm-board .cm-mat.is-you .cm-board-pile[data-zone=graveyard]";
+  await b.send(game((v) => {const c = v.state.players.find((p) => p.playerId === ME).zones.Graveyard.cards.at(-1); v.waitingOn = [ME]; v.decision = {id: `priority:${v.revision}`, title: "Your priority", kind: "priority", mode: "one", min: 1, max: 1, options: [{index: 0, label: "Pass", act: "pass"}, {index: 1, label: `Cast ${c.name}`, act: "cast", cardId: c.cardId}]};}));
+  const box = (sel) => page.locator(sel).first().evaluate((el) => {const r = el.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2, t: r.y, b: r.bottom};});
+  const pile = await box(`${PILE} .cm-bcard[data-card]`), quick = `${PILE} .cm-quick-do`; ok(await page.locator(quick).count(), `${at}: it has one`);
+  await page.mouse.move(pile.x, pile.y, {steps: 4}); await page.waitForTimeout(300); const cast = await box(quick), size = await box("#cm-board .cm-mat.is-you"); await b.away();
+  for (const [what, to] of [["the pile", pile], ["its Cast", cast], ["the mat's edge under it", {x: pile.x, y: size.b - 1}]]) for (const id of [EYE, ISLANDS[0]]) {
+    const home = await card(id), held = await b.drag(id, to.x, to.y); await page.waitForTimeout(200); await b.away();
+    eq([held.landing, held.place, await page.locator("#cm-pile-list, #cm-card-menu, .cm-required-popup .v-button.primary").count()], ["off", null, 0], `${at}: card ${id} let go on ${what} stands nowhere and opens nothing`);
+    near(await card(id), home, .6, `${at}: and goes back`); eq(await box("#cm-board .cm-mat.is-you"), size, `${at}: the mat is as large as it was`);
+  }
+  eq([b.errors, b.sent.filter((f) => !["check", "hello", "ping"].includes(f.type))], [[], []], `${at}: no page error, and nothing cast`); await b.shot("cast"); await b.context.close();
+}
+
 const part = (name) => !process.env.PLACE_PART || process.env.PLACE_PART === name;
 const jobs = [];
 if (part("full")) jobs.push(() => walk("full"));
@@ -423,6 +482,7 @@ if (part("focus")) jobs.push(() => walk("focus"));
 if (part("touch")) jobs.push(touched);
 if (part("fight")) for (const [foes, wider] of [[500, false], [100, true]]) jobs.push(() => fought(foes, wider));
 if (part("pile")) for (const mode of ["full", "focus"]) for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => piled(mode, w, h));
+if (part("chat")) {for (const mode of ["full", "focus"]) {for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => chatted(mode, w, h)); jobs.push(() => casting(mode));}}
 if (part("sizes")) for (const [w, h] of [[1440, 900], [1280, 720], [1366, 640]]) for (const area of [100, 200]) for (const mode of ["full", "focus"]) jobs.push(() => sized(mode, w, h, area));
 try {await Promise.all(Array.from({length: 4}, async () => {while (jobs.length) await jobs.shift()();}));}
 finally {await close();}

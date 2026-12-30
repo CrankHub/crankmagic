@@ -1814,17 +1814,68 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 .cm-chat-list{list-style:none;margin:0;padding:0;max-height:min(40vh,320px);min-height:96px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .cm-chat-line b{color:var(--color-ink);font-weight:700;margin-right:4px}
 .cm-chat-line span{color:var(--color-ink)}
-.cm-chat-line.is-mine b{color:var(--v-accent,var(--color-aether))}
+.cm-chat-line.is-mine b{color:var(--color-muted)}
 .cm-chat-empty{margin:auto 0}
 .cm-chat-form{display:flex;gap:6px}
 .cm-chat-input{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--color-field-line,var(--color-line-strong));border-radius:var(--radius-control);background:var(--color-bg);color:var(--color-ink);font:inherit;font-size:13px}
 .cm-chat-input:disabled{opacity:.6}
+.cm-chat-line time{color:var(--color-muted);font-size:11px}
+.cm-chat-line.is-first:not(:first-child){margin-top:6px}
+.cm-chat-line span{white-space:pre-wrap}
+.cm-chat-error{margin:0;color:var(--color-ink);font-size:13px;font-weight:700;border-left:3px solid var(--color-danger,currentColor);padding-left:8px}
+/* WHO IS TYPING (Rob, 2026-12-29): the name, the words, and three dots that dim out and fill again one after another. The line keeps its
+   height when nobody is, so the messages never jump. */
+.cm-chat-typing{display:flex;align-items:center;gap:6px;min-height:18px;margin:0;font-size:13px;line-height:18px;color:var(--color-muted)}
+.cm-chat-typing>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-chat-dots{display:inline-flex;gap:4px;flex:none}
+.cm-chat-dots i{width:6px;height:6px;border-radius:50%;background:var(--color-ink);animation:cm-chat-dot 1.2s ease-in-out var(--dots-at,0ms) infinite}
+.cm-chat-dots i:nth-child(2){animation-delay:calc(var(--dots-at,0ms) + .2s)}
+.cm-chat-dots i:nth-child(3){animation-delay:calc(var(--dots-at,0ms) + .4s)}
+@keyframes cm-chat-dot{0%,70%,100%{opacity:.2}30%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.cm-chat-dots i{animation:none;opacity:.7}}
+html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
+/* The one panel the lobby and the board show (crankmagic-chat.js). */
+#matrix-v2 .cm-chat-panel{position:fixed;z-index:40;box-sizing:border-box;padding:12px;background:var(--color-panel);color:var(--color-ink);border-left:1px solid var(--color-line-strong)}
+#matrix-v2 .cm-chat-panel[hidden],#matrix-v2 .cm-chat-tab[hidden]{display:none}
+#matrix-v2 .cm-chat-panel>header{display:flex;align-items:center;justify-content:space-between;flex:none}
+#matrix-v2 .cm-chat-panel h2{margin:0;font:700 17px/1.4 var(--font-body);letter-spacing:0;text-transform:none;color:var(--color-ink)}
+#matrix-v2 .cm-chat-close{width:36px;height:36px;padding:0;border:1px solid var(--color-line-strong);border-radius:var(--radius-control);background:var(--color-raised);color:var(--color-ink);font-size:16px;cursor:pointer}
+.cm-chat-scroll{position:relative;flex:1 1 auto;min-height:0;display:flex}
+#matrix-v2 .cm-chat-panel .cm-chat-list{flex:1;max-height:none;min-height:0;font-size:15px;line-height:1.4;overscroll-behavior:contain}
+#matrix-v2 .cm-chat-panel :is(.cm-chat-typing,.cm-chat-form,.cm-chat-error){flex:none}
+#matrix-v2 .cm-chat-panel .cm-chat-line time{font-size:12px}
+#matrix-v2 .cm-chat-panel .cm-chat-line.is-first>span{display:block}
+#matrix-v2 .cm-chat-panel .cm-chat-input{height:40px;margin:0;font-size:16px}   /* under 16px an iPhone zooms the page into the box */
+#matrix-v2 .cm-chat-panel .cm-chat-form .v-button{height:40px;min-height:40px}
+#matrix-v2 .cm-chat-panel :is(.cm-chat-list,button,input):focus-visible{outline:2px solid var(--color-focus,var(--color-ink));outline-offset:-2px}
+#matrix-v2 .cm-chat-newer{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:6px 12px;border:1px solid var(--color-line-strong);border-radius:999px;background:var(--color-raised);color:var(--color-ink);font:700 13px/1 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-chat-newer[hidden]{display:none}
+.cm-chat-left{margin:0;font-size:12px;color:var(--color-muted);text-align:right}
+/* In the lobby: a column down the right side, with the page moved over for it; narrower, over the page; on a phone, a sheet at its foot.
+   Shut, it is a tab on the edge, as the game's own drawers have. */
+#matrix-v2 .cm-chat-panel[data-where=lobby]{top:0;right:0;bottom:0;width:320px}
+#matrix-v2 .cm-chat-tab{position:fixed;right:0;top:140px;z-index:39;display:flex;align-items:center;gap:6px;writing-mode:vertical-rl;padding:14px 6px;border:1px solid var(--color-line-strong);border-right:0;border-radius:10px 0 0 10px;background:var(--color-raised);color:var(--color-ink);font:700 14px/1 var(--font-body);cursor:pointer}
+#matrix-v2 .cm-chat-tab:is(:hover,:focus-visible){background:var(--color-line)}
+#matrix-v2 .cm-chat-count{writing-mode:horizontal-tb;min-width:20px;padding:4px 5px;box-sizing:border-box;border-radius:999px;background:var(--color-money,#2f8f6b);color:#fff;font:700 12px/1 var(--font-body);text-align:center}
+@media(min-width:1360px){#matrix-v2 #cm-main[data-chat-beside=open]{padding-right:344px}}
+@media(max-width:900px){
+  #matrix-v2 .cm-chat-panel[data-where=lobby]{top:auto;left:0;width:auto;height:min(60dvh,460px);bottom:var(--keyboard,0px);border-left:0;border-top:1px solid var(--color-line-strong);border-radius:14px 14px 0 0}
+  #matrix-v2 .cm-chat-tab{top:auto;bottom:0;right:16px;writing-mode:horizontal-tb;padding:14px 18px;border-right:1px solid var(--color-line-strong);border-bottom:0;border-radius:10px 10px 0 0}
+}
+/* At the table: a tab under Stack's (beside it on a phone), and the panel over the drawer's place, which is drawn empty for it. */
+#matrix-v2 .cm-chat-panel[data-where=board]{border-left:0;z-index:56}   /* over the board (50), under its plays and callouts (57, 58) and the Coach (75) */
+#matrix-v2 .cm-board[data-phone]~.cm-chat-panel{z-index:61;border-top:1px solid var(--color-line-strong);border-radius:14px 14px 0 0}   /* a phone's board is 60 */
+#matrix-v2 .cm-board .cm-stage-side.is-chat{overflow:hidden}
+#matrix-v2 .cm-board:not([data-phone]) .cm-stage-chat::before,#matrix-v2 .cm-board:not([data-phone]) .cm-stage-chat::after{clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - var(--tab-cut)))}
+#matrix-v2 .cm-board[data-shell=shared]:not([data-phone])>.cm-stage-chat::before{right:max(0px - 1px,0px - var(--play-inspector,0px) - var(--stage-side-offset,0px))}   /* its rim stops at the edge too, as the Stack tab's does */
+#matrix-v2 .cm-board[data-phone] .cm-stage-chat{left:50%;right:auto;transform:translateX(-50%)}
+#matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal}
 .cm-stage-watching{gap:8px}
 .cm-stage-watching small{color:var(--color-muted);font-size:11px}
 
 /* The lobby, as Rob asked (2026-10-28): an AI seat's editor is in front of the table's rules, not behind them; a focus ring in two tones
    stands out on any sea, mat or panel; the Pre-lobby's links read on the dark themes. */
-#matrix-v2 .cm-lb-grid .cm-seat-q:has(.cm-lb-edit){z-index:8}
+#matrix-v2 .cm-lb-grid .cm-seat-q:has(.cm-lb-edit){z-index:8;overflow:visible}   /* a seat narrower than its editor (the chat open beside the lobby) lets it out */
 #matrix-v2 .cm-lb .cm-lb-grid :is(button,a,input,select):focus-visible{outline:2px solid #11161f;outline-offset:2px;box-shadow:0 0 0 2px #ffffff}
 #matrix-v2 .cm-lb .cm-lb-leave{color:var(--color-ink);text-decoration:underline;text-underline-offset:3px}
 
@@ -1936,6 +1987,11 @@ html:has(>body>#matrix-v2>.cm-layout>#cm-main>#cm-board){overflow:hidden}
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-land-count{background:#091b1dd9;border-radius:3px;padding:0 3px}
 /* In Focus the quick tab hangs under its card (Rob: "under each of the user's mat cards"), over the table, never over the card it belongs to. */
 #matrix-v2 .cm-board .cm-stage-slot .cm-card-slot>.cm-undo-drawer{bottom:auto;top:100%}
+/* Under a pile's card too (ROB-780): the pile lets the tab out while it is pointed at, not only with the focus, and the tab stays while the pointer goes down to it over the
+   pile's foot, which is the count and the list's button and not the card. Nothing beside the pile is over it: not the history, nor the mat's own edge, which waits. */
+#matrix-v2 .cm-board .cm-stage-slot .cm-mat[data-fit] .cm-board-pile:has(>.cm-card-slot>.cm-undo-drawer):hover{overflow:visible;z-index:12}
+#matrix-v2 .cm-board .cm-stage-slot .cm-board-pile:hover>.cm-card-slot>.cm-undo-drawer{opacity:1;clip-path:inset(0);pointer-events:auto}
+#matrix-v2 .cm-board .cm-stage-region:has(.cm-stage-slot .cm-board-pile:is(:hover,:focus-within)>.cm-card-slot>.cm-undo-drawer)>.cm-mat-handle{pointer-events:none}
 /* A pile's count is said once, on its caption: the card's own count (a library's back) stands down, so two numbers never lie one over the other. */
 #matrix-v2 .cm-board :is(.cm-stage-slot,.cm-flat-rear) .cm-board-pile .cm-bcard-count{display:none}
 /* A thumbnail has no room for the land stack's words: read, not seen. */

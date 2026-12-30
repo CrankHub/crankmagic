@@ -49,7 +49,7 @@ try{
  for(const [width,height,phone] of [[320,568,true],[390,844,true],[844,390,true],[1280,800,false]]){
   const {page,context,errors}=await sit(width,height),at=`${width}x${height}`;
   eq(await page.locator('.cm-board').getAttribute('data-phone')!==null,phone,`${at}: ${phone?'a phone':'not a phone'}`);
-  const open=()=>page.evaluate(()=>[...document.querySelectorAll('.cm-drawer-tab')].map(el=>el.getAttribute('aria-expanded')==='true'));
+  const open=()=>page.evaluate(()=>[...document.querySelectorAll('.cm-drawer-tab:not(.cm-stage-chat)')].map(el=>el.getAttribute('aria-expanded')==='true'));
   const set=async want=>{for(let i=0;i<2;i++)if((await open())[i]!==want[i]){await page.locator(`[data-action=${TABS[i][1]}].cm-drawer-tab`).click();await page.waitForTimeout(150);}eq(await open(),want,`${at}: the drawers are as asked`);};
   await set([false,false]);await clear(page,`${at} shut`);
   await set([true,false]);await clear(page,`${at} Actions open`);
