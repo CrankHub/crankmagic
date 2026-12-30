@@ -33,6 +33,8 @@ export async function people({name}) {
         close(code) {if (this.closed) return; this.closed = true; mine.open = false; ws.close({code: code === 1000 ? 1000 : 1008, reason: "closed by the table"});}};
       const gone = async () => {if (server.closed) return; server.closed = true; mine.open = false; if (server.tags) await w.objects.get(id).webSocketClose(server, 1001);};
       /* The line dropped, as a train's tunnel drops it: the page hears a close it did not ask for. */
+      /* A frame of the test's own, as the table would send it. */
+      mine.push = (frame) => {ws.send(JSON.stringify(frame));};
       mine.drop = () => serial(async () => {await gone(); ws.close({code: 1011, reason: "dropped"});});
       serial(async () => {
         const table = w.env.TABLES.get(id), pair = table.socketPair;

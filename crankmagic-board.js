@@ -2451,9 +2451,12 @@ globalThis.CrankBoard = Object.seal({
     const n = C.chat.unread();
     return `<button type="button" class="cm-stage-handle cm-stage-chat cm-drawer-tab${n ? " has-new" : ""}" data-action="board-chat" aria-expanded="${chatOpen}" aria-controls="cm-chat-panel" aria-label="${chatOpen ? "Close" : "Open"} chat${n ? `, ${n} new message${n === 1 ? "" : "s"}` : ""}"><span class="cm-tab-label">Chat</span>${n ? `<i class="cm-tab-count cm-chat-count" aria-hidden="true">${n > 99 ? "99+" : n}</i>` : ""}</button>`;
   };
-  /* The Chat tab under Stack's (beside it on a phone), and the panel over the drawer's empty place. A question is never covered: the panel ends
-     above or below it, and gives way altogether when that leaves too little -- unless a line is being written in it. */
-  const CHAT_LEAST = 190;
+  /* The Chat tab under Stack's (beside it on a phone), and the panel over the drawer's empty place. A question is never covered: the panel stands
+     below it, beside it or above it, and where none of those has room only the row a line is written in is left, at the window's foot (`slim`), so
+     the line and its caret stay. */
+  const CHAT_LEAST = 190, CHAT_NARROW = 180, CHAT_SLIM = 48;
+  let chatSize = "", askSeen = null;   /* the question measured, watched for a change of its size */
+  const askWatch = globalThis.ResizeObserver ? new ResizeObserver(() => {if (chatOpen) placeChat();}) : null;
   function placeChat() {
     const host = document.getElementById("cm-board"), panel = C.chat.panel, tab = host?.querySelector(".cm-stage-chat"), stack = host?.querySelector(".cm-stage-right");
     if (tab && stack && !phone()) {tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`; tab.style.right = getComputedStyle(stack).right;}
@@ -2461,15 +2464,23 @@ globalThis.CrankBoard = Object.seal({
     const slot = chatOpen && host?.querySelector(".cm-stage-side.is-open.is-chat");
     if (!slot) {if (C.chat.open) C.chat.show(false); return;}
     if (!C.chat.open) C.chat.show(true);
-    const s = slot.getBoundingClientRect(), ask = host.querySelector(".cm-required-popup:not(.is-paused)")?.getBoundingClientRect(), grip = phone() ? 0 : 12, seen = phone() && globalThis.visualViewport;
+    const s = slot.getBoundingClientRect(), question = host.querySelector(".cm-required-popup:not(.is-paused)"), ask = question?.getBoundingClientRect(), grip = phone() ? 0 : 12, seen = phone() && globalThis.visualViewport;
     /* A phone's keyboard lies over the page without shortening it: the panel ends at the keyboard's top, and starts higher for it. */
-    let top = s.top, bottom = Math.min(s.bottom, innerHeight, seen ? seen.offsetTop + seen.height : Infinity), out = false;
+    let top = s.top, bottom = Math.min(s.bottom, innerHeight, seen ? seen.offsetTop + seen.height : Infinity), left = s.left + grip, slim = false;
+    if (askWatch && question !== askSeen) {askWatch.disconnect(); askSeen = question; if (question) askWatch.observe(question);}
     if (bottom - top < CHAT_LEAST) top = Math.max(seen ? seen.offsetTop : 0, bottom - CHAT_LEAST * 1.5);
     if (ask?.height && ask.right > s.left && ask.left < s.right && ask.bottom > top && ask.top < bottom) {
-      const under = bottom - ask.bottom - 8;
-      if (under >= CHAT_LEAST) top = ask.bottom + 8; else if (C.chat.writing()) top = Math.max(top, bottom - CHAT_LEAST); else out = true;
+      const under = bottom - ask.bottom - 8, over = ask.top - 8 - top;
+      if (under >= CHAT_LEAST) top = ask.bottom + 8;
+      else if (s.right - ask.right - 8 >= CHAT_NARROW) left = ask.right + 8;
+      else if (over >= CHAT_LEAST) bottom = ask.top - 8;
+      else {slim = true; if (bottom - ask.bottom < CHAT_SLIM && ask.top > bottom - ask.bottom) bottom = ask.top; top = bottom - CHAT_SLIM;}
     }
-    Object.assign(panel.style, {left: `${s.left + grip}px`, top: `${top}px`, width: `${s.width - grip}px`, height: `${bottom - top}px`, visibility: out ? "hidden" : "", bottom: "auto"});
+    Object.assign(panel.style, {left: `${left}px`, top: `${top}px`, width: `${s.right - left}px`, height: `${bottom - top}px`, bottom: "auto"});
+    if (slim) panel.dataset.slim = "1"; else delete panel.dataset.slim;
+    /* Another height, or the messages back: the newest stay in sight. Last, and once: settling draws the tab, which comes here again. */
+    const size = `${slim}|${Math.round(bottom - top)}`;
+    if (size !== chatSize) {chatSize = size; C.chat.settle();}
   }
   function stageModules(side="right") {
     const ids = paneModules(side).filter(id=>id!=="actions" || !decisionPopup());
