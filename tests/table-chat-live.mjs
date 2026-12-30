@@ -14,7 +14,7 @@ const p = await people({name: "table-chat-live"}), only = process.argv[2];
 const guests = [{name: "Sam", email: SAM}];
 const box = (x) => x.page.locator("#cm-chat-panel [data-part=input]"), list = (x) => x.page.locator("#cm-chat-panel [data-part=list]"), typing = (x) => x.page.locator("#cm-chat-panel [data-part=typing]");
 const reads = (x, text) => x.page.waitForFunction((t) => document.querySelector("#cm-chat-panel [data-part=list]")?.textContent.includes(t), text, {timeout: 10000});
-const typingSays = (x, words) => x.page.waitForFunction((t) => (document.querySelector("#cm-chat-panel [data-part=typing]")?.textContent ?? "") === t, words, {timeout: 9000});
+const typingSays = (x, words, timeout = 9000) => x.page.waitForFunction((t) => (document.querySelector("#cm-chat-panel [data-part=typing]")?.textContent ?? "") === t, words, {timeout});
 const now = (x) => x.page.evaluate(() => {const el = document.activeElement; return {box: el?.matches?.("#cm-chat-panel [data-part=input]") === true, value: el?.value, caret: el?.selectionStart};});
 /* A press where the thing is, never one that scrolls it into reach first: the middle of it must be it. */
 const press = async (x, selector) => {
@@ -53,7 +53,7 @@ async function inLobby() {
   eq(await typing(sam).textContent(), "", "the one typing is not told so");
   await sam.page.keyboard.press("Enter"); await reads(maya, "on my way"); await typingSays(maya, "");
   p.w.clock.t += 5000; await sam.page.keyboard.type("x"); await typingSays(maya, "Sam is typing");
-  await sam.page.keyboard.press("Backspace"); await typingSays(maya, "");
+  await sam.page.keyboard.press("Backspace"); await typingSays(maya, "", 3500);   /* at once, not when a pause (4 s) or silence (6 s) would end it */
   ok(true, "typing ends when the line is sent, and when it is emptied");
   /* The lobby drawn again under a half-written line: the same box, the same caret. */
   await press(maya, "#cm-chat-panel [data-part=input]"); await maya.page.keyboard.type("half a thought"); for (let i = 0; i < 7; i += 1) await maya.page.keyboard.press("ArrowLeft");
@@ -105,6 +105,7 @@ async function atTable() {
   eq(await maya.page.evaluate(() => document.activeElement.dataset.part), "send", "Tab goes to Send, not into the question");
   await maya.page.keyboard.press("Shift+Tab");
   p.w.clock.t += 4000; await p.serial(() => p.w.objects.get(id).broadcast(p.w.objects.get(id).wake("test"))); await p.say(id, SAM, "you too"); await reads(maya, "you too");
+  eq(await maya.page.locator(".cm-stage-chat").getAttribute("aria-label"), "Close chat", "a line read as it comes is not counted as new");
   eq([(await now(maya)).box, await asked()], [true, before], "the board drawn again and a line arriving leave the caret in the box and the question open");
   await maya.page.keyboard.press("Enter"); await reads(maya, "good luck 1 2 3  all");
   eq([await asked(), maya.sockets().at(-1).sent.slice(sentBefore).filter((f) => !/"typing"/.test(f))], [before, []], "Enter sends the line, and nothing is sent to the game");

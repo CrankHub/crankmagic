@@ -65,6 +65,7 @@ await w.objects.get(play.id).broadcast(w.objects.get(play.id).wake("test"));
 eq(lobby.of("view").length, 0, "a lobby line still open is sent no view of the game");
 lobby.s.closed = true; await w.objects.get(play.id).webSocketClose(lobby.s, 1001);
 eq((await w.call("GET", T(play.id), {as: MAYA})).json.table.away, [], "and its closing marks nobody as dropped");
+eq([seat.of("away").length, samSeat.of("away").length], [0, 0], "and tells nobody that someone left");
 w.clock.t += 5000; await types(play.id, samSeat, true);
 eq(seat.of("typing").map((f) => f.name), ["Sam"], "at the table, typing goes over the seat's own connection");
 const watching = await connect(play.id, ROB, "?watch=1");
