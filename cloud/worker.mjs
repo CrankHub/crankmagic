@@ -245,8 +245,9 @@ async function adminRead(path, url, env, now) {
    (newTableId), whose match is dealt from it: a suite that needs one game every run names it (ROB-538). */
 export async function handle(request, env, deps = {}) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  const ms = () => deps.now ?? Date.now();
+  const ms = () => deps.now ?? Date.now(), step = deps.step || (() => {});
   if (await overLimit(env.LIMIT_IP, request.headers.get("cf-connecting-ip"))) return tooMany("this network");
+  step("route");
   /* IMPORT BY LINK needs no account: a first visit can start from a deck it already has. It is still the app's
      alone -- a custom header a page elsewhere cannot send without a preflight this Worker never answers, and the
      Origin, when there is one, this site -- and it writes nothing, so it is answered before anyone is asked who
@@ -262,18 +263,23 @@ export async function handle(request, env, deps = {}) {
   if (path.startsWith("/api/ai/")) return aiDoor(request, env, deps, url, ms);
   if (path === "/api/admin/feedback" || path.startsWith("/api/admin/feedback/")) return feedbackAdmin(request, env, deps, url, ms);
   let who;
+  step("signin");
   try {who = await verifyAccess(request, env, {fetchImpl: deps.fetchImpl, now: ms()});}
   catch (error) {
     if (error instanceof Unauthorized) return reply(401, {error: "Sign in to use your cloud library.", why: error.message});
     throw error;
   }
+  step("limits");
   if (await overLimit(env.LIMIT_PERSON, who.email)) return tooMany("your account");
+  step("route");
   const loginEmail = who.email;
   // Invitation administration is human-only, before identity/library queries. Its owner remains INVITE_ADMIN_ID.
   if (path === '/api/social/admin' && (who.service || !who.email || who.email.startsWith('service:')))
     return reply(403, {error: 'Only the CrankMagic administrator can open Admin.'});
   if (env.SHARING_ENABLED === 'on') {
+    step("identity");
     const canonical = await sharedIdentity(env.DB, loginEmail);
+    step("route");
     if (!canonical) return reply(401, {error: 'Your email address changed. Sign out and sign in with your verified new address.'});
     who = {...who, email: canonical};
   }
@@ -288,7 +294,7 @@ export async function handle(request, env, deps = {}) {
     const origin = request.headers.get("origin");
     if (method !== "GET" && !fromTheApp(request, url, "play")) return reply(403, {error: "That request did not come from CrankMagic."});
     if (request.headers.get("upgrade") === "websocket" && origin !== url.origin) return reply(403, {error: "That request did not come from CrankMagic."});
-    return tables(request, env, who, {fetchImpl: deps.fetchImpl, ...(deps.newTableId ? {newId: deps.newTableId} : {}), invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
+    return tables(request, env, who, {fetchImpl: deps.fetchImpl, step, ...(deps.newTableId ? {newId: deps.newTableId} : {}), invitations: gameInvitations(env, who, {now: () => new Date(ms()).toISOString(), fetchImpl: deps.fetchImpl ?? fetch, origin: url.origin})});
   }
   /* FEEDBACK (the feedback loop, PR 1; cloud/feedback.mjs): any signed-in person, from the app's own sheet. The reporter
      is who Access named, never a name in the report; a screenshot is not kept until R2 is on. */
@@ -310,7 +316,9 @@ export async function handle(request, env, deps = {}) {
   if (path === "/api/admin/ai-model" || path === "/api/admin/ai-model/undo") return adminModel(request, env, who, deps, ms);
 
   const library = createLibrary(env.DB, {now: () => new Date(ms()).toISOString(), ...(deps.newId ? {newId: deps.newId} : {})});
+  step("library");
   const person = await library.user(who.email);
+  step("route");
   try {
     /* THE ACCESS GROUPS' ROSTER (adminGroups above) is the owner's and is read and set here, before Admin's own read-only pages. */
     if (path === "/api/admin/groups") return adminGroups(request, env, who, ms, deps.fetchImpl || fetch);
@@ -341,7 +349,12 @@ export async function handle(request, env, deps = {}) {
     if (joined) return new Response(null, {status: 302, headers: {location: joined, "cache-control": "no-store", "referrer-policy": "no-referrer"}});
     /* WHO IS ASKING, AND THEIR GROUP (cloud/access.mjs): owner, insider or general. The browser hides what a group may not
        press; every route still asks for itself. `admin` is the Admin window's own gate (r4). */
-    if (method === "GET" && path === "/api/me") return reply(200, {email: loginEmail, since: person.createdAt, group: await groupOf(who.email, env, env.DB, {fetchImpl: deps.fetchImpl}), head: await library.head(person.id), admin:administrator(who,person,env)});
+    if (method === "GET" && path === "/api/me") {
+      step("group");
+      const group = await groupOf(who.email, env, env.DB, {fetchImpl: deps.fetchImpl});
+      step("library");
+      return reply(200, {email: loginEmail, since: person.createdAt, group, head: await library.head(person.id), admin:administrator(who,person,env)});
+    }
     /* AN AI ON CLAUDE (AI-2): New table offers one only where the table's object would seat it (cloud/game-room.mjs
        `pilotOpen`): the switch on, the door's key, caps and model set, and this person on the allowlist. */
     if (method === "GET" && path === "/api/ai-seat") {
@@ -463,15 +476,21 @@ const AI_ROUTES = {"/api/ai/explain": "Explain", "/api/ai/coach": "The Coach", "
 async function aiDoor(request, env, deps, url, ms) {
   if (!env.AI_ACCESS_AUD) return reply(503, {error: "AI features are not switched on here yet."});
   let who;
+  const step = deps.step || (() => {});
+  step("signin");
   const audience = everyone(env) ? [env.AI_ACCESS_AUD, env.ACCESS_AUD] : env.AI_ACCESS_AUD;
   try {who = await verifyAccess(request, env, {fetchImpl: deps.fetchImpl, now: ms(), audience});}
   catch (error) {
     if (error instanceof Unauthorized) return reply(401, {error: "Sign in to CrankMagic's AI features to use them.", why: error.message});
     throw error;
   }
+  step("limits");
   if (await overLimit(env.LIMIT_PERSON, who.email)) return tooMany("your account");
+  step("route");
   if (env.SHARING_ENABLED === 'on') {
+    step("identity");
     const canonical = await sharedIdentity(env.DB, who.email);
+    step("route");
     if (!canonical) return reply(401, {error: 'Sign in with your verified new email address.'});
     who = {...who, email: canonical};
   }
@@ -538,6 +557,22 @@ export function opsLine(request, status, error = null) {
     ...(error ? {error: error.name || typeof error, at: String(error.stack || "").split("\n").slice(1, 4).map((l) => l.trim()).join(" | ")} : {})};
 }
 
+/* A SLOW ANSWER NAMES THE STEP THAT WAITED (ROB-785): on December 30, 2026 requests waited 15 to 40 seconds and then
+   succeeded, which left no line to trace them by. `step(name)` closes the step before it, so each line carries the time every
+   step took: limits (the rate limits), signin (Access's signing keys), identity, library and name (the database), group
+   (Access's groups), table (the table's object), route (the rest). One line is written while the request still waits, since
+   a person may close the page first and the platform then drops the request, and one when it ends. */
+const SLOW_MS = 5000;
+function slowWatch(request, log, slowMs) {
+  const started = Date.now(), steps = {};
+  let name = "limits", since = started;
+  const step = (next) => {const at = Date.now(); steps[name] = (steps[name] || 0) + at - since; name = next; since = at;};
+  const line = (status, more = {}) => log.log({ops: "slow", status, method: request.method,
+    route: new URL(request.url).pathname.split("/").slice(0, 3).join("/"), ms: Date.now() - started, ...more, steps: {...steps}});
+  const timer = setTimeout(() => {step(name); line(0, {waiting: name});}, slowMs);
+  return {step, end(status) {clearTimeout(timer); step(name); if (Date.now() - started >= slowMs) line(status);}};
+}
+
 /** The Worker's answer to one request, with its monitoring line. */
 export async function serve(request, env, options = {}, log = console) {
   /* A card's picture (ROB-670, cloud/pictures.mjs): asked of Scryfall here and kept in Cloudflare's cache, so a player whose own
@@ -548,7 +583,8 @@ export async function serve(request, env, options = {}, log = console) {
      so a mistyped address is an honest 404, not a request to sign in. */
   if (!new URL(request.url).pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", {status: 404});
   let response, failure = null;
-  try {response = await handle(request, env, options);}
+  const watch = slowWatch(request, log, options.slowMs ?? SLOW_MS);
+  try {response = await handle(request, env, {...options, step: watch.step});}
   catch (error) {
     failure = error;
     /* Whose problem it was, in the words of what the person was using (ROB-575): a table's call that threw -- its object reset
@@ -557,6 +593,7 @@ export async function serve(request, env, options = {}, log = console) {
     response = reply(500, {error: table ? "The game table had a problem, and nothing was changed. Try again in a moment."
       : "The cloud library had a problem, and nothing was changed. Try again in a moment."});
   }
+  watch.end(response.status);
   const line = opsLine(request, response.status, failure);
   if (line) log[line.status >= 500 ? "error" : "log"](line);
   return response;

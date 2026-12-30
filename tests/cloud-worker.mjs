@@ -379,6 +379,41 @@ eq(me.headers.get("x-content-type-options") + " " + me.headers.get("cache-contro
   eq(opsLine(new Request("https://crankmagic.test/api/library"), 404), null, "nor is any other answer under 500");
 }
 
+/* A SLOW ANSWER NAMES THE STEP THAT WAITED: a request that waits and then succeeds left no line, so a 30-second stall could
+   not be traced afterward. One line while it still waits (the person may close the page first), one when it ends, each with
+   the time every step took -- and still never the person, the table or the invitation. */
+{
+  const {serve} = await import("../cloud/worker.mjs");
+  const {forgetKeys} = await import("../cloud/access.mjs");
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const timed = async (path, on, {fetch = fetchImpl, slowMs = 40} = {}) => {
+    const lines = [], log = {log: (x) => lines.push(["log", x]), error: (x) => lines.push(["error", x])};
+    const request = new Request(`https://crankmagic.test${path}`, {headers: {"cf-access-jwt-assertion": await token({email: "slow@example.com"})}});
+    const response = await serve(request, on, {fetchImpl: fetch, now: clock, slowMs}, log);
+    return {status: response.status, lines: lines.map(([level, l]) => ({level, ...l}))};
+  };
+  const longest = (steps) => Object.entries(steps).sort((a, b) => b[1] - a[1])[0][0];
+
+  eq((await timed("/api/me", env, {slowMs: 5000})).lines, [], "a quick answer leaves no line");
+
+  const slowDb = {...env, DB: {prepare: (sql) => {const real = env.DB.prepare(sql); return {bind: (...a) => {const b = real.bind(...a);
+    return {run: async () => {await wait(120); return b.run();}, first: () => b.first(), all: () => b.all()};}};}}};
+  const db = await timed("/api/me", slowDb);
+  eq([db.status, db.lines.map((l) => [l.level, l.ops, l.status, l.route])], [200, [["log", "slow", 0, "/api/me"], ["log", "slow", 200, "/api/me"]]],
+    "a slow answer that succeeds: a line while it waits (status 0, no answer yet) and one when it ends");
+  eq([db.lines[0].waiting, longest(db.lines[1].steps)], ["library", "library"], "both name the database as the step that waited");
+  ok(db.lines[1].ms >= 100 && db.lines[1].steps.signin < 100, "with the whole time, and sign-in's own beside it");
+
+  forgetKeys();
+  const keys = await timed("/api/me", env, {fetch: async (...a) => {await wait(120); return fetchImpl(...a);}});
+  eq([keys.status, keys.lines[0].waiting, longest(keys.lines[1].steps)], [200, "signin", "signin"], "slow signing keys are named as sign-in, not the database");
+
+  const TABLES = {idFromName: (n) => n, get: () => ({fetch: async () => {await wait(120); return new Response("{}");}})};
+  const table = await timed("/api/tables/abcdefgh1234", {...env, TABLES});
+  eq([table.status, table.lines[0].waiting, longest(table.lines[1].steps), table.lines[1].route], [200, "table", "table", "/api/tables"], "a slow table is named as the table");
+  ok(!/slow@example|abcdefgh1234/.test(JSON.stringify([db.lines, keys.lines, table.lines])), "and no line names the person or the table");
+}
+
 env.DB.raw.exec(readFileSync(new URL('../cloud/migrations/0003_sharing.sql',import.meta.url),'utf8'));
 env.SHARING_ENABLED='on';
 eq((await call('GET','/api/social/me',{jwt:null})).status,401,'sharing requires authentication');
