@@ -35,6 +35,12 @@ BREAKS = [
      'panel.style.clipPath = holes.length ?', 'panel.style.clipPath = false ?'),
     ('the hole left in the chat when a menu shuts', BOARD,
      'new ResizeObserver(() => underMenus())', 'new ResizeObserver(() => {})'),
+    ('the wheel lost on a menu over the chat', BOARD,
+     'if (el.scrollTop !== was) return;', 'el.scrollTop = was; return;'),
+    ('the wheel over a menu turning the chat', BOARD,
+     "event.preventDefault();\n    for (let el = event.target; el; el = el === menu ? null : el.parentElement) {", "for (let el = panel.querySelector('[data-part=list]'); el; el = null) {"),
+    ('a long History under the drawer the chat stands in, on a phone', STYLE,
+     '.cm-board[data-phone] #cm-board-history{z-index:32}', '.cm-board[data-phone] #cm-board-history{z-index:10}'),
     ('the messages left at the oldest when the panel changes its height', BOARD,
      'chatSize = size; C.chat.settle();', 'chatSize = size;'),
 ]

@@ -5,8 +5,9 @@
  *   hand   in 3D with the chat open every card of your hand can be pressed.
  *   asked  a line half written while a large question comes: none of its buttons is covered, and the line and its caret stay.
  *   menus  Camera, Battlefield and History opened over the chat are whole: every control in them can be pressed, and the chat is whole again after.
+ *   wheel  a real mouse wheel, and on a touch screen a finger, scrolls Camera and a long History where they lie over the chat, and the chat's own list beside them.
  *   slow   a line on its way is seen, and says "Sending"; the next one waits its turn, is not lost and not joined to it; a refused one can be sent again.
- * Run: node tests/table-chat-steady.mjs [send|slow|hand|menus|asked] (all when unsaid) */
+ * Run: node tests/table-chat-steady.mjs [send|slow|hand|menus|wheel|asked] (all when unsaid) */
 import {people} from "./helpers/table-people.mjs";
 import {MAYA, SAM, ok, eq, count} from "./helpers/lounge-harness.mjs";
 
@@ -155,6 +156,50 @@ try {
     await press(maya, BOX); await maya.page.waitForTimeout(250);
     ok(await maya.page.evaluate(([x, y]) => !document.querySelector("#cm-table-menu") && !!document.elementFromPoint(x, y)?.closest("#cm-chat-panel"), m.at), "a press in the chat shuts the menu, and leaves no hole where it was");
     turned += 1; await show(maya, view(maya));
+  }
+
+  /* WHEEL: a long History and Camera over the open chat, whose own list is long as well. */
+  if (part("wheel")) {
+    const LIST = "#cm-chat-panel [data-part=list]", tops = (x, menu) => x.page.evaluate(([q, l]) => {const all = [...document.querySelectorAll(`#cm-board ${q}, #cm-board ${q} *`)]; return [all.length ? Math.round(Math.max(...all.map((el) => el.scrollTop))) : "shut", Math.round(document.querySelector(l).scrollTop)];}, [menu, LIST]);
+    /* Where the menu and the chat's list meet, a place of the list with no menu on it, and what is on top at each. */
+    const places = (x, menu) => x.page.evaluate(([q, l]) => {const m = document.querySelector(`#cm-board ${q}`), b = m.getBoundingClientRect(), c = document.querySelector(l).getBoundingClientRect(), beside = [];
+      for (let y = c.top + 6; y < c.bottom - 6; y += 8) for (let px = c.left + 6; px < c.right - 6; px += 8) if (document.elementFromPoint(px, y)?.closest(l)) beside.push([px, y]);
+      const over = [(Math.max(b.left, c.left) + Math.min(b.right, c.right)) / 2, (Math.max(b.top, c.top) + Math.min(b.bottom, c.bottom)) / 2];
+      let bare = 0; for (let y = b.top + 4; y < b.bottom - 4; y += 10) if (!m.contains(document.elementFromPoint((b.left + b.right) / 2, y))) bare += 1;
+      return {over, beside: beside[Math.floor(beside.length / 2)], meets: b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top, bare};}, [menu, LIST]);
+    const roll = async (x, at, dy) => {await x.page.mouse.move(...at); await x.page.mouse.wheel(0, dy); await x.page.waitForTimeout(350);};
+    const swipe = async (x, [px, py], dy) => {const cdp = x.cdp ??= await x.page.context().newCDPSession(x.page), send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints});
+      await send("touchStart", [{x: px, y: py}]); for (let n = 1; n <= 10; n += 1) {await send("touchMove", [{x: px, y: py - dy * n / 10}]); await x.page.waitForTimeout(16);} await send("touchEnd", []); await x.page.waitForTimeout(500);};
+    for (const [x, turn, sizes] of [[maya, roll, [["full", 1440, 900], ["focus", 1366, 640], ["full", 1366, 640]]], [sam, swipe, [["focus", 390, 844]]]]) {
+      const long = view(x); long.view.decision = null; long.view.waitingOn = null; const like = long.view.history.at(-1);
+      long.view.history = [...long.view.history, ...Array.from({length: 90}, (_, i) => ({...like, seq: like.seq + 1 + i, text: `Line ${i} of a long game`}))]; await show(x, long);
+      let besides = 0; const last = Date.now(); for (let i = 0; i < 40; i += 1) x.sockets().at(-1).push({type: "chat", message: {id: 50000 + i, seatId: 1, name: "Sam", text: `long ago ${i}`, at: last}});
+      for (const [v, w, h] of sizes) {
+        await setView(x, v, w, h); await openChat(x);
+        for (const [name, menu] of [["History", "#cm-board-history"], ["Camera", ".cm-stage-camera .cm-drop"]]) {
+          if (name === "Camera") await press(x, "#cm-board [data-action=board-camera]"); else {await press(x, "#cm-board [data-action=board-table-menu]"); await press(x, "#cm-table-menu [data-action=board-history]");}
+          await x.page.locator(`#cm-board ${menu}`).waitFor({timeout: 5000}); await x.page.waitForTimeout(250);
+          const where = `${name}, ${v} ${w}x${h}`, at = await places(x, menu), before = await tops(x, menu), room = await x.page.evaluate((q) => Math.max(...[...document.querySelectorAll(`#cm-board ${q}, #cm-board ${q} *`)].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).map((el) => el.scrollHeight - el.clientHeight)), menu);
+          eq([at.meets, at.bare], [true, 0], `${where}: it lies over the chat, and nothing over it`);
+          if (name === "History" || h === 640) {
+            ok(room > 40, `${where}: it is longer than its place (${room})`);
+            await turn(x, at.over, 90); const down = await tops(x, menu);
+            ok(before[0] === 0 && down[0] > 30 && down[1] === before[1], `${where}: turned over the chat it scrolls, and the chat does not (${JSON.stringify([before, down])})`);
+            for (let i = 0; i < (name === "Camera" ? 4 : 0); i += 1) await turn(x, at.over, 90);
+            if (name === "Camera") {eq((await tops(x, menu))[1], before[1], `${where}: nor at the menu's end`); ok(await x.page.evaluate(() => {const el = document.querySelector("#cm-board .cm-stage-camera-reset"), r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));}), `${where}: and Reset camera has come into sight`);}
+          }
+          if (at.beside) {
+          besides += 1; const still = await tops(x, menu); await turn(x, at.beside, -60); const own = await tops(x, menu);
+          ok((x === sam ? ["shut", still[0]].includes(own[0]) : own[0] === still[0]) && own[1] < still[1] - 20, `${where}: over the chat's own list only the chat scrolls (${JSON.stringify([still, own])})`);   /* a finger outside History shuts it */
+          await turn(x, at.beside, 90);
+          }
+          if (await x.page.locator(`#cm-board ${menu}`).count()) {if (name === "Camera") await press(x, "#cm-board [data-action=board-camera]"); else await x.page.evaluate(() => globalThis.__cm.actions["board-history"](null));}
+          await x.page.waitForTimeout(250);
+        }
+      }
+      ok(besides > 0, `the chat's own list was turned beside a menu (${besides})`);
+      turned += 1; await show(x, view(x));
+    }
   }
 
   /* ASKED: a large question comes while a line is half written. */
