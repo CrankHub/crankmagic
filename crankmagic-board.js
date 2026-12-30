@@ -2432,8 +2432,8 @@ globalThis.CrankBoard = Object.seal({
     const stack = host.querySelector(".cm-stage-right"); if (stack) freshen(stack, stackTab());
     chatToBottom();
   }
-  C.chat.on(chatChanged);
-  C.chat.sayOnBoard = (words) => say(words);
+  C.chat?.on(chatChanged);
+  if (C.chat) C.chat.sayOnBoard = (words) => say(words);
   globalThis.visualViewport?.addEventListener("resize", () => {if (chatOpen) placeChat();});
   /** The panel stands beside the board, and says who is typing over the board's socket. */
   function chatHere(written) {

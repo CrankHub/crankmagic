@@ -51,8 +51,8 @@ export const tableCards = (name) => tableDefinition(name) ?? basicCards(name);
    directory has no definition. No other table seats one (game/room/table.mjs, `candidates`). */
 export const tableCandidates = (name) => candidateDefinition(name);
 
-/* WHO A SOCKET WITH NO SEAT BELONGS TO (the lobby's chat, a spectator), kept in its tags: they outlive the object's sleep, stay
-   inside it, and are never sent to anyone. A tag is 256 characters at most, so a longer address is left out, and hears nothing. */
+/* WHO A SOCKET WITH NO SEAT BELONGS TO: the lobby's chat keeps it in its tags, a spectator (tagged "watch" alone) in its attachment. Both
+   outlive the object's sleep, stay inside it, and are never sent to anyone. A tag is 256 characters at most, so a longer address is left out, and hears nothing. */
 const LOBBY_SOCKETS = 4;   /* one person's lobby sockets at a table: a fifth closes the oldest */
 const personTags = (who) => [`mail:${who.email}`, `name:${who.name}`, ...(who.admin ? ["owner"] : [])].filter((tag) => tag.length <= 256);
 const personOf = (tags) => {
@@ -495,7 +495,8 @@ export class GameTable extends GameRoom {
           const watched = await t.watchRoom(who);
           this.room = watched;
           const pair = this.socketPair();
-          this.ctx.acceptWebSocket(pair[1], ["watch", ...personTags(who)]);
+          this.ctx.acceptWebSocket(pair[1], ["watch"]);
+          pair[1].serializeAttachment?.({email: who.email, name: who.name, admin: who.admin === true});
           pair[1].send(JSON.stringify({type: "view", view: watched.watch()}));
           return this.upgraded(pair[0]);
         }
@@ -532,7 +533,9 @@ export class GameTable extends GameRoom {
   /** `{type:"typing", on}` from any socket: a seat's is that seat's, another's is the person it was opened for. */
   async heardTyping(socket, on) {
     const tags = this.ctx.getTags(socket), seat = /^s([0-3])$/.exec(tags[0]);
-    const said = await this.table.lounge.typing(seat ? {seatId: Number(seat[1])} : personOf(tags), on, this.now());
+    const who = seat ? {seatId: Number(seat[1])} : tags[0] === "watch" ? socket.deserializeAttachment?.() : personOf(tags);
+    if (!who) return;
+    const said = await this.table.lounge.typing(who, on, this.now());
     if (said) await this.toChat({type: "typing", ...said}, socket);
   }
 

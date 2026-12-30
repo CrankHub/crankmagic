@@ -229,6 +229,15 @@
       if (focus) (may && !matchMedia("(pointer:coarse)").matches ? input() : part("list")).focus({preventScroll: true});}
     told();
   }
+  /* In full screen the lobby is the whole screen: the chat waits behind its tab, unless a line is being written, and stands beside the lobby again
+     in a window. Opened there, it stays until it is shut. */
+  const screenFull = matchMedia("(display-mode: fullscreen)");
+  let putAway = false;
+  screenFull.addEventListener?.("change", () => {
+    if (where !== "lobby") return;
+    if (screenFull.matches) {putAway = open && !writing(); if (putAway) show(false);}
+    else if (putAway) {putAway = false; if (!open) show(true);}
+  });
   /** The panel put in the page beside the lobby or the board; what was half written and the focus stay with it. */
   function mount(place) {
     build();
@@ -238,7 +247,7 @@
     if (place === "lobby") {
       if (panel.parentElement !== C.main) {C.main.append(tab, panel); C.main.insertAdjacentHTML("beforeend", `<p class="cm-sr-only" id="cm-chat-said" role="status" aria-live="polite"></p>`);}
       panel.style.cssText = "";
-      if (moved) show(innerWidth >= WIDE && kept(OPEN_KEY) !== "shut");
+      if (moved) show(innerWidth >= WIDE && kept(OPEN_KEY) !== "shut" && !screenFull.matches);
     } else {
       tab.remove(); document.getElementById("cm-chat-said")?.remove(); delete C.main.dataset.chatBeside;
       if (panel.parentElement !== C.main) C.main.append(panel);

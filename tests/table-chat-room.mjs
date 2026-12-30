@@ -12,7 +12,7 @@ const w = await world({db: true});
 const T = (id, tail = "") => `/api/tables/${id}${tail}`;
 const headers = {upgrade: "websocket", origin: "https://crankmagic.test"};
 const connect = async (id, as, how = "?lobby=1") => {
-  const table = w.env.TABLES.get(id), s = socket(), pair = table.socketPair;
+  const table = w.env.TABLES.get(id), s = Object.assign(socket(), {serializeAttachment(v) {this.kept = structuredClone(v);}, deserializeAttachment() {return this.kept ?? null;}}), pair = table.socketPair;
   table.socketPair = () => [{client: true}, s];
   const r = await w.call("GET", T(id, `/connect${how}`), {as, headers});
   table.socketPair = pair;
