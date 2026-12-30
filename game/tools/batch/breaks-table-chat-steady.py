@@ -27,6 +27,10 @@ BREAKS = [
      'else if (s.right - ask.right - 8 >= CHAT_NARROW) left = ask.right + 8;', 'else if (s.right - ask.right - 8 >= CHAT_NARROW) top = bottom - CHAT_LEAST;'),
     ('the chat over a question that fills the window', BOARD,
      'top = bottom - CHAT_SLIM;}', 'top = bottom - CHAT_LEAST;}'),
+    ('the chat over the menus opened over it', BOARD,
+     'panel.style.clipPath = holes.length ?', 'panel.style.clipPath = false ?'),
+    ('the hole left in the chat when a menu shuts', BOARD,
+     'new ResizeObserver(() => underMenus())', 'new ResizeObserver(() => {})'),
     ('the messages left at the oldest when the panel changes its height', BOARD,
      'chatSize = size; C.chat.settle();', 'chatSize = size;'),
 ]

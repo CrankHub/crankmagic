@@ -2414,7 +2414,10 @@ globalThis.CrankBoard = Object.seal({
     if (l.height && l.top >= d.top && l.bottom <= Math.min(d.bottom, innerHeight)) C.chat.markRead();
   }
   /* A tab brought up to date as it stands, never replaced: the keyboard may be on it. */
+  const drawnAs = new WeakMap();   /* a tab -> what it was last drawn from: the same again leaves it alone */
   function freshen(el, html) {
+    if (drawnAs.get(el) === html) return;
+    drawnAs.set(el, html);
     const made = document.createElement("template"); made.innerHTML = html;
     const now = made.content.firstElementChild;
     for (const {name, value} of now.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
@@ -2457,9 +2460,31 @@ globalThis.CrankBoard = Object.seal({
   const CHAT_LEAST = 190, CHAT_NARROW = 180, CHAT_SLIM = 48;
   let chatSize = "", askSeen = null;   /* the question measured, watched for a change of its size */
   const askWatch = globalThis.ResizeObserver ? new ResizeObserver(() => {if (chatOpen) placeChat();}) : null;
+  /* WHAT OPENS OVER THE CHAT (2026-12-30: Camera's switches could not be pressed under it). The panel stands beside the board on the page, so it would lie
+     over the board's own menus: their shape is cut out of it instead, where they are seen and pressed, and the rest of it stays. A menu shut is a
+     size of nothing, which the one watcher hears; one put on the board itself, the other. */
+  const OVER_CHAT = ".cm-drop, #cm-board-history, #cm-card-menu, #cm-pile-list, #cm-board-peek";
+  const overWatch = globalThis.ResizeObserver ? new ResizeObserver(() => underMenus()) : null, boardWatch = new MutationObserver(() => underMenus());
+  let overSeen = [], boardSeen = null;
+  function underMenus() {
+    const host = document.getElementById("cm-board"), panel = C.chat?.panel; if (!host || !panel || C.chat.where !== "board") return;
+    if (host !== boardSeen) {boardWatch.disconnect(); boardSeen = host; boardWatch.observe(host, {childList: true});}
+    const menus = panel.hidden ? [] : [...host.querySelectorAll(OVER_CHAT)], p = panel.getBoundingClientRect(), holes = [];
+    if (overWatch && (menus.length !== overSeen.length || menus.some((m, i) => m !== overSeen[i]))) {overWatch.disconnect(); overSeen = menus; for (const m of menus) overWatch.observe(m);}
+    for (const m of menus) {
+      const r = m.getBoundingClientRect(); let h = {l: Math.max(0, r.left - p.left), t: Math.max(0, r.top - p.top), r: Math.min(p.width, r.right - p.left), b: Math.min(p.height, r.bottom - p.top)};
+      if (h.r <= h.l || h.b <= h.t) continue;
+      /* Two that lie over each other are one hole: cut twice, the place they share would be filled again. */
+      for (let i = holes.length; i--;) {const o = holes[i]; if (o.l < h.r && o.r > h.l && o.t < h.b && o.b > h.t) {holes.splice(i, 1); h = {l: Math.min(o.l, h.l), t: Math.min(o.t, h.t), r: Math.max(o.r, h.r), b: Math.max(o.b, h.b)}; i = holes.length;}}
+      holes.push(h);
+    }
+    panel.style.clipPath = holes.length ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${holes.map((h) => `M${h.l} ${h.t}H${h.r}V${h.b}H${h.l}Z`).join("")}")` : "";
+  }
   function placeChat() {
     const host = document.getElementById("cm-board"), panel = C.chat.panel, tab = host?.querySelector(".cm-stage-chat"), stack = host?.querySelector(".cm-stage-right");
     if (tab && stack && !phone()) {tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`; tab.style.right = getComputedStyle(stack).right;}
+    if (tab && !drawnAs.has(tab)) drawnAs.set(tab, chatTab());
+    if (stack && !drawnAs.has(stack)) drawnAs.set(stack, stackTab());
     if (!panel || C.chat.where !== "board") return;
     const slot = chatOpen && host?.querySelector(".cm-stage-side.is-open.is-chat");
     if (!slot) {if (C.chat.open) C.chat.show(false); return;}
@@ -2478,6 +2503,7 @@ globalThis.CrankBoard = Object.seal({
     }
     Object.assign(panel.style, {left: `${left}px`, top: `${top}px`, width: `${s.right - left}px`, height: `${bottom - top}px`, bottom: "auto"});
     if (slim) panel.dataset.slim = "1"; else delete panel.dataset.slim;
+    underMenus();
     /* Another height, or the messages back: the newest stay in sight. Last, and once: settling draws the tab, which comes here again. */
     const size = `${slim}|${Math.round(bottom - top)}`;
     if (size !== chatSize) {chatSize = size; C.chat.settle();}

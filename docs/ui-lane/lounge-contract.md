@@ -137,6 +137,7 @@ actions (any action frame answers `{type: "refused"}` and is not applied). Spect
 * **On the page** (`crankmagic-chat.js`): one panel for the lobby and the board, never drawn again by either. No key pressed in it
   reaches the game, no redraw or question takes its caret, a press on Send included, and it never lies over an open question: it stands below it, beside it or above it, and where
   none has room only the row a line is written in is left. In 3D your hand is laid out beside the open chat.
+  The board's own menus (Camera, Battlefield, History, a card's) open over it: their shape is cut out of the panel while they are open.
 * **A line on its way** (2026-12-30) stands at the list's end, "Sending…" after 0.6 seconds, until the table has it. Lines go one after
   another, in order. A refused one comes back to the box, or, with another line begun there, stays in the list with "Send again".
 

@@ -4,8 +4,9 @@
  *          is the next line, and no key of it is the game's. On a touch screen a keyboard that was shut stays shut.
  *   hand   in 3D with the chat open every card of your hand can be pressed.
  *   asked  a line half written while a large question comes: none of its buttons is covered, and the line and its caret stay.
+ *   menus  Camera, Battlefield and History opened over the chat are whole: every control in them can be pressed, and the chat is whole again after.
  *   slow   a line on its way is seen, and says "Sending"; the next one waits its turn, is not lost and not joined to it; a refused one can be sent again.
- * Run: node tests/table-chat-steady.mjs [send|slow|hand|asked] (all when unsaid) */
+ * Run: node tests/table-chat-steady.mjs [send|slow|hand|menus|asked] (all when unsaid) */
 import {people} from "./helpers/table-people.mjs";
 import {MAYA, SAM, ok, eq, count} from "./helpers/lounge-harness.mjs";
 
@@ -96,6 +97,7 @@ try {
   await maya.page.locator("#cm-board .cm-required-popup button").first().waitFor({timeout: 30000});
   for (const [v, w, h] of [["focus", 1440, 900], ["full", 1440, 900], ["full", 1366, 640], ["focus", 390, 844]]) {
     await setView(maya, v, w, h); await openChat(maya);
+    if (v === "focus" && w > 1000 && part("hand")) eq(await reach(maya), [0, 1, 2, 3, 4, 5, 6], `Focus ${w}x${h}: the chat open, every card of the opening hand can be pressed`);
     if (v === "full" && part("hand")) {
       eq(await reach(maya), [0, 1, 2, 3, 4, 5, 6], `3D ${w}x${h}: the chat open, every card of the opening hand can be pressed`);
       const real = view(maya), long = view(maya), hand = long.view.state.players[long.view.seat].zones.Hand; hand.cards.push({...hand.cards[0], cardId: 99001}); hand.count = hand.cards.length;
@@ -105,6 +107,29 @@ try {
       await show(maya, real);
     }
     if (part("send")) await sendByPointer(maya, `${v} ${w}x${h}`);
+  }
+
+  /* MENUS over the open chat. No question is up, so nothing else is in their way. */
+  if (part("menus")) {
+    const calm = view(maya); calm.view.decision = null; calm.view.waitingOn = null; await show(maya, calm);
+    const free = (sel) => maya.page.evaluate((q) => {const m = document.querySelector(q), b = m?.getBoundingClientRect(), c = document.getElementById("cm-chat-panel").getBoundingClientRect(); if (!b?.width) return null;
+      const all = [...m.querySelectorAll("button,input,select,h3,li,span,b")].map((x) => x.getBoundingClientRect()).filter((r) => r.width && r.top >= b.top && r.bottom <= b.bottom), over = (x, y) => !!document.elementFromPoint(x, y)?.closest("#cm-chat-panel");
+      const l = Math.max(b.left, c.left) + 3, r = Math.min(b.right, c.right) - 3, t = Math.max(b.top, c.top) + 3, d = Math.min(b.bottom, c.bottom) - 3;
+      return {n: all.length, meets: r > l && d > t, at: [(l + r) / 2, (t + d) / 2], under: all.filter((k) => over(k.left + 2, k.top + k.height / 2) || over(k.left + k.width / 2, k.top + k.height / 2) || over(k.right - 2, k.top + k.height / 2)).length + [[l, t], [r, t], [l, d], [r, d]].filter(([x, y]) => r > l && d > t && over(x, y)).length};}, sel);
+    for (const [v, w, h] of [["focus", 1440, 900], ["full", 1440, 900], ["full", 1366, 640], ["focus", 390, 844]]) {
+      await setView(maya, v, w, h); await openChat(maya);
+      for (const [name, button, menu] of [["Camera", "[data-action=board-camera]", ".cm-stage-camera .cm-drop"], ["Battlefield", "[data-action=board-table-menu]", "#cm-table-menu"], ["History", null, "#cm-board-history"]]) {
+        if (button) await press(maya, `#cm-board ${button}`); else {await press(maya, "#cm-board [data-action=board-table-menu]"); await press(maya, "#cm-table-menu [data-action=board-history]");}
+        await maya.page.locator(`#cm-board ${menu}`).waitFor({timeout: 5000}); await maya.page.waitForTimeout(200);
+        const m = await free(`#cm-board ${menu}`), where = `${name}, ${v} ${w}x${h}`;
+        ok(m.n > 1 && m.under === 0, `${where}: the chat lies over nothing in it (${JSON.stringify(m)})`);
+        if (w > 1000 && name !== "Battlefield") ok(m.meets, `${where}: and the two do meet there`);
+        if (name === "Camera") {await maya.page.evaluate(() => {const m = document.querySelector("#cm-board .cm-stage-camera .cm-drop"); m.scrollTop = m.scrollHeight;}); await press(maya, "#cm-board .cm-stage-camera-reset"); await press(maya, `#cm-board ${button}`);} else if (button) await press(maya, `#cm-board ${button}`); else await maya.page.evaluate(() => globalThis.__cm.actions["board-history"](null));
+        await maya.page.waitForTimeout(250);
+        if (m.meets) ok(await maya.page.evaluate(([x, y]) => !document.querySelector("#cm-board :is(.cm-drop,#cm-board-history)") && !!document.elementFromPoint(x, y)?.closest("#cm-chat-panel"), m.at), `${where}: shut again, the chat is whole`);
+      }
+    }
+    turned += 1; await show(maya, view(maya));
   }
 
   /* ASKED: a large question comes while a line is half written. */
