@@ -43,6 +43,12 @@
   /* In front of the reader, at its newest line, a message is read as it comes. */
   const seen = () => {if (open && atEnd && !panel?.hidden && panel?.style.visibility !== "hidden") markRead();};
 
+  /* Said to a screen reader by the one polite region of the page the chat is on: the lobby's, or the board's own. */
+  function aloud(words) {
+    if (where === "board") {C.chat.sayOnBoard?.(words); return;}
+    const said = document.getElementById("cm-chat-said"); if (said) said.textContent = words;
+  }
+
   /* ---- what was said ---- */
   function add(messages) {
     const fresh = messages.filter((m) => m && typeof m.text === "string" && !log.some((x) => x.id === m.id));
@@ -91,7 +97,7 @@
     if (!others.length) return;
     if (!atEnd) newBelow = true;
     /* The board says it in its own polite region; the lobby has this one. Never a second voice. */
-    if (where === "lobby") {const said = document.getElementById("cm-chat-said"); if (said) said.textContent = others.map((m) => `${m.name || "A player"} says: ${m.text}`).join(" ");}
+    if (where === "lobby") aloud(others.map((m) => `${m.name || "A player"} says: ${m.text}`).join(" "));
   }
 
   /* ---- who is typing ---- */
@@ -133,7 +139,7 @@
       const T = C.tableApi, answer = await T.api("POST", `${T.tableUrl(id)}/chat`, {text});
       if (tableId === id && answer?.message) {atEnd = true; add([answer.message]);}
     } catch (problem) {
-      if (tableId === id) {error = `Not sent. ${problem.message || "Try again."}`; if (!draft) write(text);}
+      if (tableId === id) {error = `Not sent. ${problem.message || "Try again."}`; if (!draft) write(text); aloud(error);}
     }
     sending -= 1;
     paint(); if (tableId === id && !error) markRead(); told();
@@ -165,7 +171,7 @@
     panel.className = "cm-chat-panel cm-chat"; panel.id = "cm-chat-panel"; panel.dataset.chat = ""; panel.setAttribute("aria-label", "Chat"); panel.hidden = true;
     panel.innerHTML = `<header><h2>Chat</h2><button type="button" class="cm-chat-close" data-chat-act="close" aria-label="Close chat" title="Close chat">✕</button></header>
       <div class="cm-chat-scroll"><ol class="cm-chat-list" data-part="list" aria-label="Messages" tabindex="0"></ol><button type="button" class="cm-chat-newer" data-part="newer" data-chat-act="newer" hidden>↓ New messages</button></div>
-      <p class="cm-chat-typing" data-part="typing"></p><p class="cm-chat-error" data-part="error" role="alert" hidden></p>
+      <p class="cm-chat-typing" data-part="typing"></p><p class="cm-chat-error" data-part="error" hidden></p>
       <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" data-part="input" type="text" maxlength="${MAX}" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone" aria-describedby="cm-chat-left"><button type="submit" class="v-button primary compact" data-part="send">Send</button></form>
       <p class="cm-chat-left" id="cm-chat-left" data-part="left" hidden></p>`;
     tab = document.createElement("button");
@@ -217,7 +223,7 @@
   /** Shown or put away. `focus`: a person asked for it, so the caret goes in the box (not on a touch screen, where that throws up the keyboard). */
   function show(on, {focus = false} = {}) {
     build(); open = on; panel.hidden = !on;
-    if (where === "lobby") {tab.hidden = on; C.main.dataset.chat = on ? "open" : "shut";}
+    if (where === "lobby") {tab.hidden = on; C.main.dataset.chatBeside = on ? "open" : "shut";}
     paint();
     if (on) {const list = part("list"); atEnd = true; list.scrollTop = list.scrollHeight; markRead();
       if (focus) (may && !matchMedia("(pointer:coarse)").matches ? input() : part("list")).focus({preventScroll: true});}
@@ -234,7 +240,7 @@
       panel.style.cssText = "";
       if (moved) show(innerWidth >= WIDE && kept(OPEN_KEY) !== "shut");
     } else {
-      tab.remove(); document.getElementById("cm-chat-said")?.remove(); delete C.main.dataset.chat;
+      tab.remove(); document.getElementById("cm-chat-said")?.remove(); delete C.main.dataset.chatBeside;
       if (panel.parentElement !== C.main) C.main.append(panel);
     }
     if (back && document.activeElement !== box) {if (moved && place === "board") {panel.hidden = false; open = true;} if (!panel.hidden) {box.focus({preventScroll: true}); box.setSelectionRange(...back);}}
@@ -312,8 +318,8 @@
     get panel() {return panel;}, get open() {return open;}, get where() {return where;},
     isMine,
     /** The page is left: the panel goes with it; what was said and half written waits for the table to come back. */
-    away() {leaveLobby(); stopTyping(); where = null; open = false; if (panel) panel.hidden = true; delete C.main.dataset.chat;},
-    onClose: null,
+    away() {if (panel) panel.inert = false; leaveLobby(); stopTyping(); where = null; open = false; if (panel) panel.hidden = true; delete C.main.dataset.chatBeside;},
+    onClose: null, sayOnBoard: null,
   };
 });
 })();

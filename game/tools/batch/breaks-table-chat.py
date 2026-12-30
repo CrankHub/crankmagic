@@ -58,4 +58,6 @@ BREAKS = [
      '.cm-chat-panel[data-where=board]{border-left:0;z-index:56}', '.cm-chat-panel[data-where=board]{border-left:0}'),
     ('the Chat tab lying over the Stack tab', BOARD,
      "tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`;", ''),
+    ("every key pressed in the lobby taken for the chat's", CHAT,
+     'event.target.closest?.("[data-chat]");', 'event.target.closest?.("#cm-main");'),
 ]

@@ -1838,6 +1838,7 @@ html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
 #matrix-v2 .cm-chat-panel .cm-chat-line.is-first>span{display:block}
 #matrix-v2 .cm-chat-panel .cm-chat-input{height:40px;margin:0;font-size:16px}   /* under 16px an iPhone zooms the page into the box */
 #matrix-v2 .cm-chat-panel .cm-chat-form .v-button{height:40px;min-height:40px}
+#matrix-v2 .cm-chat-panel :is(.cm-chat-list,button,input):focus-visible{outline:2px solid var(--color-focus,var(--color-ink));outline-offset:-2px}
 #matrix-v2 .cm-chat-newer{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:6px 12px;border:1px solid var(--color-line-strong);border-radius:999px;background:var(--color-raised);color:var(--color-ink);font:700 13px/1 var(--font-body);cursor:pointer}
 #matrix-v2 .cm-chat-newer[hidden]{display:none}
 .cm-chat-left{margin:0;font-size:12px;color:var(--color-muted);text-align:right}
@@ -1847,7 +1848,7 @@ html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
 #matrix-v2 .cm-chat-tab{position:fixed;right:0;top:140px;z-index:39;display:flex;align-items:center;gap:6px;writing-mode:vertical-rl;padding:14px 6px;border:1px solid var(--color-line-strong);border-right:0;border-radius:10px 0 0 10px;background:var(--color-raised);color:var(--color-ink);font:700 14px/1 var(--font-body);cursor:pointer}
 #matrix-v2 .cm-chat-tab:is(:hover,:focus-visible){background:var(--color-line)}
 #matrix-v2 .cm-chat-count{writing-mode:horizontal-tb;min-width:20px;padding:4px 5px;box-sizing:border-box;border-radius:999px;background:var(--color-money,#2f8f6b);color:#fff;font:700 12px/1 var(--font-body);text-align:center}
-@media(min-width:1360px){#matrix-v2 #cm-main[data-chat=open]{padding-right:344px}}
+@media(min-width:1360px){#matrix-v2 #cm-main[data-chat-beside=open]{padding-right:344px}}
 @media(max-width:900px){
   #matrix-v2 .cm-chat-panel[data-where=lobby]{top:auto;left:0;width:auto;height:min(60dvh,460px);bottom:var(--keyboard,0px);border-left:0;border-top:1px solid var(--color-line-strong);border-radius:14px 14px 0 0}
   #matrix-v2 .cm-chat-tab{top:auto;bottom:0;right:16px;writing-mode:horizontal-tb;padding:14px 18px;border-right:1px solid var(--color-line-strong);border-bottom:0;border-radius:10px 10px 0 0}
@@ -1857,6 +1858,7 @@ html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
 #matrix-v2 .cm-board[data-phone]~.cm-chat-panel{z-index:61;border-top:1px solid var(--color-line-strong);border-radius:14px 14px 0 0}   /* a phone's board is 60 */
 #matrix-v2 .cm-board .cm-stage-side.is-chat{overflow:hidden}
 #matrix-v2 .cm-board:not([data-phone]) .cm-stage-chat::before,#matrix-v2 .cm-board:not([data-phone]) .cm-stage-chat::after{clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - var(--tab-cut)))}
+#matrix-v2 .cm-board[data-shell=shared]:not([data-phone])>.cm-stage-chat::before{right:max(0px - 1px,0px - var(--play-inspector,0px) - var(--stage-side-offset,0px))}   /* its rim stops at the edge too, as the Stack tab's does */
 #matrix-v2 .cm-board[data-phone] .cm-stage-chat{left:50%;right:auto;transform:translateX(-50%)}
 #matrix-v2 .cm-board .cm-drawer-tab .cm-chat-count{font-style:normal}
 .cm-stage-watching{gap:8px}
@@ -1864,7 +1866,7 @@ html[data-motion=reduce] .cm-chat-dots i{animation:none;opacity:.7}
 
 /* The lobby, as Rob asked (2026-10-28): an AI seat's editor is in front of the table's rules, not behind them; a focus ring in two tones
    stands out on any sea, mat or panel; the Pre-lobby's links read on the dark themes. */
-#matrix-v2 .cm-lb-grid .cm-seat-q:has(.cm-lb-edit){z-index:8}
+#matrix-v2 .cm-lb-grid .cm-seat-q:has(.cm-lb-edit){z-index:8;overflow:visible}   /* a seat narrower than its editor (the chat open beside the lobby) lets it out */
 #matrix-v2 .cm-lb .cm-lb-grid :is(button,a,input,select):focus-visible{outline:2px solid #11161f;outline-offset:2px;box-shadow:0 0 0 2px #ffffff}
 #matrix-v2 .cm-lb .cm-lb-leave{color:var(--color-ink);text-decoration:underline;text-underline-offset:3px}
 

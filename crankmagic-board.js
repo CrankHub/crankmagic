@@ -2413,19 +2413,27 @@ globalThis.CrankBoard = Object.seal({
     const l = line.getBoundingClientRect(), d = drawer.getBoundingClientRect();
     if (l.height && l.top >= d.top && l.bottom <= Math.min(d.bottom, innerHeight)) C.chat.markRead();
   }
+  /* A tab brought up to date as it stands, never replaced: the keyboard may be on it. */
+  function freshen(el, html) {
+    const made = document.createElement("template"); made.innerHTML = html;
+    const now = made.content.firstElementChild;
+    for (const {name, value} of now.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+    if (el.innerHTML !== now.innerHTML) el.innerHTML = now.innerHTML;
+  }
   /* The chat changed: the module and the tab's count are drawn again where they are, not the whole board. */
   function chatChanged() {
-    const host = document.getElementById("cm-board"); if (!host || C.chat.where !== "board") return;
+    const host = document.getElementById("cm-board"); if (!host || !view || C.chat.where !== "board") return;   /* a closed board stays on the page until the lobby is drawn over it */
     for (const was of host.querySelectorAll(".cm-module-body .cm-chat")) {
       const box = was.querySelector(".cm-chat-input"), caret = box === document.activeElement ? [box.selectionStart, box.selectionEnd] : null;
       was.outerHTML = C.chat.module();
       if (caret) {const now = host.querySelector(".cm-module-body .cm-chat-input"); now?.focus({preventScroll: true}); now?.setSelectionRange(...caret);}
     }
-    const tabs = host.querySelector(".cm-stage-chat"); if (tabs) {tabs.outerHTML = chatTab(); placeChat();}
-    const stack = host.querySelector(".cm-stage-right"); if (stack) stack.outerHTML = stackTab();
+    const tabs = host.querySelector(".cm-stage-chat"); if (tabs) {freshen(tabs, chatTab()); placeChat();}
+    const stack = host.querySelector(".cm-stage-right"); if (stack) freshen(stack, stackTab());
     chatToBottom();
   }
   C.chat.on(chatChanged);
+  C.chat.sayOnBoard = (words) => say(words);
   globalThis.visualViewport?.addEventListener("resize", () => {if (chatOpen) placeChat();});
   /** The panel stands beside the board, and says who is typing over the board's socket. */
   function chatHere(written) {
@@ -4451,6 +4459,7 @@ globalThis.CrankBoard = Object.seal({
     const fan = host.querySelector(":scope > .cm-hand-show"), coachEl = document.getElementById("cm-board-coach");
     for (const el of host.children) if (el !== fan) el.inert = !!fan || (el.matches(".cm-stage-rail, .cm-stage-side") && !el.classList.contains("is-open"));
     if (coachEl) coachEl.inert = !!fan;
+    if (C.chat.panel) C.chat.panel.inert = !!fan;
     if (fan) {
       if (!fan.contains(document.activeElement)) (fan.querySelector("[data-action=board-hand-do]:not([disabled])") || fan.querySelector(".cm-hand-held .cm-bcard, .cm-hand-fan .cm-bcard") || fan.querySelector(".cm-hand-close")).focus({preventScroll: true});
     } else if (handWas) {

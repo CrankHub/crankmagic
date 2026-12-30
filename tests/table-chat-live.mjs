@@ -61,6 +61,11 @@ async function inLobby() {
   await p.api("POST", `/api/tables/${id}/mat`, SAM, {mat: "felt"}); await p.api("POST", `/api/tables/${id}/rules`, MAYA, {startingLife: 30});
   await maya.page.waitForFunction(() => !document.querySelector(".cm-lb").dataset.old, null, {timeout: 9000});
   eq([await now(maya), await maya.page.evaluate(() => document.activeElement.dataset.same)], [{box: true, value: "half a thought", caret: 7}, "1"], "the lobby redrawn leaves the line, the caret and the box alone");
+  /* A key pressed elsewhere in the lobby is not the chat's: it reaches the page, and Escape there does not shut the chat. */
+  const elsewhere = await maya.page.evaluate(() => {window.__keys = []; document.addEventListener("keydown", (e) => window.__keys.push(e.key)); document.querySelector(".cm-lb-leave").focus(); return !document.activeElement.closest("#cm-chat-panel");});
+  await maya.page.keyboard.press("Escape");
+  eq([elsewhere, await maya.page.evaluate(() => window.__keys), await maya.page.locator("#cm-chat-panel").isVisible()], [true, ["Escape"], true], "a key pressed in the lobby outside the chat is the lobby's");
+  await press(maya, "#cm-chat-panel [data-part=input]"); await maya.page.keyboard.press("Home"); for (let i = 0; i < 7; i += 1) await maya.page.keyboard.press("ArrowRight");
   /* Shut: a count on the tab. */
   await press(maya, "#cm-chat-panel [data-chat-act=close]");
   await p.say(id, SAM, "still there?");
