@@ -43,6 +43,9 @@ async function sendByPointer(x, where, {box = BOX, send = SEND, list = "#cm-chat
 /* Each card of the hand has a place where a press reaches it; a longer hand is turned to with its arrows. */
 const reach = (x) => x.page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-stage-fan-slot")].filter((slot) => {
   const r = slot.getBoundingClientRect(); for (let i = 1; i < 20; i += 1) for (const f of [.2, .5, .8]) {const hit = document.elementFromPoint(r.left + r.width * i / 20, r.top + r.height * f); if (hit && slot.contains(hit)) return true;} return false;}).map((slot) => Number(slot.dataset.handIndex)));
+/* And its middle is in the open: a sliver beside a drawer is not a card that can be read. */
+const covered = (x) => x.page.evaluate(() => [...document.querySelectorAll("#cm-board .cm-stage-fan-slot")].filter((slot) => {
+  const r = slot.getBoundingClientRect(); return !slot.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));}).map((slot) => Number(slot.dataset.handIndex)));
 const view = (x) => structuredClone(x.sockets().at(-1).frames.filter((f) => f.type === "view").at(-1));
 let turned = 100000;   /* each frame of the test's own is later than any before it */
 const show = async (x, v) => {v.view.revision = turned += 1; x.sockets().at(-1).push(v); await x.page.waitForTimeout(500);};
@@ -133,6 +136,7 @@ try {
       if (v === "full") {
         if (!await maya.page.locator("#cm-actions-drawer.is-open").count()) await press(maya, "#cm-board .cm-stage-left"); await maya.page.waitForTimeout(400);
         eq(await reach(maya), [0, 1, 2, 3, 4, 5, 6], `3D ${w}x${h}: with Actions open on the other side too, every card can be pressed`);
+        eq(await covered(maya), [], `3D ${w}x${h}: and no drawer lies over the middle of one`);
       }
       for (const [name, button, menu] of [["Camera", "[data-action=board-camera]", ".cm-stage-camera .cm-drop"], ["Battlefield", "[data-action=board-table-menu]", "#cm-table-menu"], ["History", null, "#cm-board-history"]]) {
         if (button) await press(maya, `#cm-board ${button}`); else {await press(maya, "#cm-board [data-action=board-table-menu]"); await press(maya, "#cm-table-menu [data-action=board-history]");}
