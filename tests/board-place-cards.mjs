@@ -28,6 +28,7 @@
     16. A drag begun on the tab that covers a small card (Tap; Undo on a stack of lands) lifts the card and never presses the tab, let go elsewhere or back on it; a press there that does not move presses it once.
     17. The arrows (after M, and with Shift + Alt) leave a card where a mouse reaches it, past the hand and never under it, snapped and free.
     18. With six cards in the hand the Line up button stands where a mouse reaches it, and a press on it puts the rows back.
+    19. All of it with eight cards in the hand, moved aside in 3D for the open chat.
 
    GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch|fight|pile|chat|reach runs one part. UAT_SHOTS=<folder> keeps pictures. */
 import assert from "node:assert/strict";
@@ -505,11 +506,11 @@ async function tabbed(mode) {
   }
   eq(b.errors, [], `${at}: no page error`); await b.context.close();
 }
+/* Of nine points of a card of yours, those a mouse reaches it at, as shares from its middle. */
+const reached = (b, id) => b.page.evaluate((id) => {const el = [...document.querySelectorAll("#cm-board .cm-mat.is-you .cm-bcard[data-arrange-card]")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))), r = el.getBoundingClientRect(); return [0, -.25, .25].flatMap((x) => [0, -.25, .25].map((y) => [x, y])).filter(([x, y]) => document.elementFromPoint(r.x + r.width * (.5 + x), r.y + r.height * (.5 + y))?.closest(".cm-bcard") === el);}, id);
 async function keyed(cards) {
   const at = `Realm 1440x900 with ${cards} in the hand, moved by the keyboard`, b = await board("full"), {page, card} = b; await b.send(game(inHand(cards)));
   const own = (id) => page.evaluate((id) => {const el = [...document.querySelectorAll("#cm-board .cm-mat.is-you .cm-bcard[data-arrange-card]")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))); el.focus({preventScroll: true}); return document.activeElement === el;}, id);
-  /* Of nine points of the card, how many a mouse reaches it at. */
-  const reach = (id) => page.evaluate((id) => {const el = [...document.querySelectorAll("#cm-board .cm-mat.is-you .cm-placed .cm-bcard")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))), r = el.getBoundingClientRect(); return [.25, .5, .75].flatMap((x) => [.25, .5, .75].map((y) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest(".cm-bcard") === el)).filter(Boolean).length;}, id);
   for (const snap of [true, false]) {
     await b.snap(snap);
     for (const [id, keys] of [[ISLANDS[0], ["ArrowRight", "ArrowDown", "ArrowLeft"]], [EYE, ["ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft"]]]) for (const alt of [false, true]) {
@@ -518,7 +519,7 @@ async function keyed(cards) {
       const lost = [], seen = new Set();
       for (const key of keys) for (let k = 0; k < 9; k += 1) {
         if (alt) await own(id); await page.keyboard.press(alt ? `Shift+Alt+${key}` : key); await b.settle(); const c = await card(id); seen.add(`${Math.round(c.x)},${Math.round(c.y)}`);
-        if (!c.inside || await reach(id) < 3) lost.push([key, k + 1, Math.round(c.x), Math.round(c.y)]);
+        if (!c.inside || (await reached(b, id)).length < 3) lost.push([key, k + 1, Math.round(c.x), Math.round(c.y)]);
       }
       if (!alt) await page.keyboard.press("Enter"); eq(lost, [], `${said}: never where a mouse cannot reach it`); ok(seen.size > 1, `${said}: and it moves (${seen.size} places)`);
     }
@@ -536,6 +537,34 @@ async function lined(mode, width, height) {
   eq(b.errors, [], `${at}: no page error`); await b.context.close();
 }
 
+/* In 3D the hand moves aside for the open chat: a hand of eight, cards dragged and carried beside it, and the way back. */
+async function handful(width, height) {
+  const at = `Realm ${width}x${height}, eight cards in the hand and the chat open`, b = await board("full", {width, height}), {page, card} = b, RESET = "#cm-board .cm-mat.is-you .cm-placed-reset", HANDS = "#cm-board .cm-stage-fan .cm-bcard[data-card]";
+  await b.send(game(inHand(8))); await page.locator('#cm-board [data-action="board-chat"].cm-drawer-tab').first().click(); await page.locator("#cm-chat-panel").waitFor(); await b.away(); await b.settle();
+  const clear = () => page.locator(HANDS).evaluateAll((els) => els.map((el) => {const r = el.getBoundingClientRect(); for (let y = .15; y < .9; y += .1) for (let x = .1; x < .95; x += .1) {const at = [r.x + r.width * x, r.y + r.height * y]; if (document.elementFromPoint(...at)?.closest(".cm-bcard") === el) return at;} return null;}));
+  const order = () => page.locator(HANDS).evaluateAll((els) => els.map((el) => el.dataset.card)), was = await order(), hand = await clear();
+  ok(hand.length > 6 && hand.every(Boolean), `${at}: each of the ${hand.length} cards shown can be taken`);
+  await page.mouse.move(...hand[0]); await page.waitForTimeout(250); await page.mouse.down(); await page.mouse.move(hand[0][0] + 12, hand[0][1], {steps: 3}); await page.mouse.move(...hand[4], {steps: 6});
+  eq([(await b.ask("held")).held, (await b.ask("held")).landing], [true, "hand"], `${at}: a card of the hand is dragged along it`); await b.up(); await b.away(); const now = await order();
+  ok(now.join() !== was.join() && now[0] !== was[0] && [...now].sort().join() === [...was].sort().join(), `${at}: and takes its place there (${was} to ${now})`);
+  for (const snap of [true, false]) {
+    await page.locator('#cm-board [data-action="board-chat"].cm-drawer-tab').first().click(); await b.snap(snap); await page.locator('#cm-board [data-action="board-chat"].cm-drawer-tab').first().click(); await page.locator("#cm-chat-panel").waitFor(); await b.away(); await b.settle();
+    /* At 640 a hand of eight covers the whole row of lands: it is folded away to reach them. */
+    for (const [id, lands] of [[PROFT, false], ...(height > 800 ? [[idOf("Access"), true]] : [])]) {
+      const said = `${at}, snap ${snap ? "On" : "Off"}, card ${id}`, [by] = await reached(b, id); ok(by, `${said}: a mouse can take it`);
+      const held = await b.drag(id, ...await bare(b, lands), by); await b.away(); const c = await card(id);
+      eq([held.landing, c.placed, c.inside, (await reached(b, id)).length > 2], ["spot", true, true, true], `${said}: it stands where a mouse reaches it`); near(c, held.place, 1.5, `${said}: in the place drawn`);
+      await page.evaluate((id) => [...document.querySelectorAll("#cm-board .cm-placed .cm-bcard")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))).focus({preventScroll: true}), id); await page.keyboard.press("m"); const lost = [];
+      for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft"]) for (let k = 0; k < 8; k += 1) {await page.keyboard.press(key); await b.settle(); if ((await reached(b, id)).length < 3) lost.push([key, k + 1]);}
+      await page.keyboard.press("Enter"); eq(lost, [], `${said}: nor do the arrows leave it out of reach`); await b.away();
+      const tidy = await page.locator(RESET).evaluateAll((els) => els.map((el) => {const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return {x, y, hit: el.contains(document.elementFromPoint(x, y))};}));
+      ok(tidy.length && tidy.every((t) => t.hit), `${said}: Line up is where a mouse reaches it (${JSON.stringify(tidy)})`); await b.shot(`eight-${width}-${snap}-${id}`);
+      await page.mouse.click(tidy[0].x, tidy[0].y); await b.settle(); eq(await page.locator("#cm-board .cm-placed").count(), 0, `${said}: and a press puts the rows back`); await b.away();
+    }
+  }
+  eq(b.errors, [], `${at}: no page error`); await b.context.close();
+}
+
 const part = (name) => !process.env.PLACE_PART || process.env.PLACE_PART === name;
 const jobs = [];
 if (part("full")) jobs.push(() => walk("full"));
@@ -544,7 +573,7 @@ if (part("touch")) jobs.push(touched);
 if (part("fight")) for (const [foes, wider] of [[500, false], [100, true]]) jobs.push(() => fought(foes, wider));
 if (part("pile")) for (const mode of ["full", "focus"]) for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => piled(mode, w, h));
 if (part("chat")) {for (const mode of ["full", "focus"]) {for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => chatted(mode, w, h)); jobs.push(() => casting(mode));}}
-if (part("reach")) {for (const mode of ["full", "focus"]) {jobs.push(() => tabbed(mode)); for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => lined(mode, w, h));} for (const n of [2, 6]) jobs.push(() => keyed(n));}
+if (part("reach")) {for (const mode of ["full", "focus"]) {jobs.push(() => tabbed(mode)); for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => lined(mode, w, h));} for (const n of [2, 6]) jobs.push(() => keyed(n)); for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => handful(w, h));}
 if (part("sizes")) for (const [w, h] of [[1440, 900], [1280, 720], [1366, 640]]) for (const area of [100, 200]) for (const mode of ["full", "focus"]) jobs.push(() => sized(mode, w, h, area));
 try {await Promise.all(Array.from({length: 4}, async () => {while (jobs.length) await jobs.shift()();}));}
 finally {await close();}
