@@ -3,10 +3,10 @@
 reload, with a way back. tests/board-place-cards.mjs catches each of these.
 
 A browser suite: run with GEOMETRY_REQUIRED=1, from the repository root, with nothing else editing the worktree. Every
-break but the last nine is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
+break but the last twelve is caught by its Playmat walk alone (PLACE_PART=focus). "a finger held" and "a phone offered"
 need PLACE_PART=touch, and "a snapped card settling under the hand" PLACE_PART=sizes.
 The four after it need PLACE_PART=fight (the first and the last) or PLACE_PART=pile, and
-the last two PLACE_PART=chat. With no PLACE_PART all of it runs.
+the two after those PLACE_PART=chat, and the last three PLACE_PART=reach. With no PLACE_PART all of it runs.
 
     GEOMETRY_REQUIRED=1 PLACE_PART=focus python3 -u game/tools/batch/breaks.py game/tools/batch/breaks-place-cards.py
 """
@@ -91,4 +91,13 @@ BREAKS = [
     ('the arrows typed in the chat moving the card the keyboard was moving', BOARD,
      'if (!el || active !== el && active !== document.body) return letCarryGo();',
      'if (!el) return letCarryGo();'),
+    ('a drag begun on the tab that covers a small card lifting nothing', BOARD,
+     '|| (event.pointerType === "touch" ? null : cardUnder(event.target.closest?.(".cm-undo-drawer")))',
+     ''),
+    ('the arrows leaving a card under the hand', BOARD,
+     'const to = way.find(inSight(grid, {...zone, cells: way}));',
+     'const to = way[0];'),
+    ('the Line up control standing under the hand', BOARD,
+     'n:covers(c)+(seen(c)?0:zone.W*zone.H)',
+     'n:covers(c)'),
 ]

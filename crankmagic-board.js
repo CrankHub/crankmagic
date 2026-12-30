@@ -2057,11 +2057,12 @@ globalThis.CrankBoard = Object.seal({
     clearTidy(layer,zone,boxes);
     return boxes.map(b=>({...b,l:b.l+zone.l,t:b.t+zone.t}));
   }
-  /* The Line up control keeps the zone's lower right corner, or the first other corner with no placed card in it: on a small mat it is larger than a card, and one under it could not be taken again. */
+  /* The Line up control keeps the zone's lower right corner, or the first other corner a pointer reaches, not under the hand, with no placed card in it: on a small mat it is larger than a card, and one under it could not be taken again. */
   function clearTidy(layer,zone,boxes) {
     const tidy=layer.querySelector(':scope>.cm-placed-reset');if(!tidy)return;
     const w=tidy.offsetWidth,h=tidy.offsetHeight,left=zone.W-w-4,top=zone.H-h-4,covers=at=>boxes.reduce((sum,b)=>sum+overlapArea({...at,w,h},b),0);
-    const at=[{l:left,t:top},{l:left,t:4},{l:4,t:top},{l:4,t:4}].map(c=>({c,n:covers(c)})).reduce((a,b)=>b.n<a.n?b:a).c;
+    const cells=[{l:left,t:top},{l:left,t:4},{l:4,t:top},{l:4,t:4}].map(c=>({...c,w,h})),seen=inSight(layer.parentElement,{...zone,cells});
+    const at=cells.map(c=>({c,n:covers(c)+(seen(c)?0:zone.W*zone.H)})).reduce((a,b)=>b.n<a.n?b:a).c;
     Object.assign(tidy.style,at.l===left && at.t===top?{left:'',top:'',right:'',bottom:''}:{left:`${at.l}px`,top:`${at.t}px`,right:'auto',bottom:'auto'});
   }
   /* A card of a row is not left lying under a placed one: its cards step past the covered cells, onto a further row where this one has none to spare. */
@@ -2486,7 +2487,10 @@ globalThis.CrankBoard = Object.seal({
     if (l.height && l.top >= d.top && l.bottom <= Math.min(d.bottom, innerHeight)) C.chat.markRead();
   }
   /* A tab brought up to date as it stands, never replaced: the keyboard may be on it. */
+  const drawnAs = new WeakMap();   /* a tab -> what it was last drawn from: the same again leaves it alone */
   function freshen(el, html) {
+    if (drawnAs.get(el) === html) return;
+    drawnAs.set(el, html);
     const made = document.createElement("template"); made.innerHTML = html;
     const now = made.content.firstElementChild;
     for (const {name, value} of now.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
@@ -2523,25 +2527,59 @@ globalThis.CrankBoard = Object.seal({
     const n = C.chat.unread();
     return `<button type="button" class="cm-stage-handle cm-stage-chat cm-drawer-tab${n ? " has-new" : ""}" data-action="board-chat" aria-expanded="${chatOpen}" aria-controls="cm-chat-panel" aria-label="${chatOpen ? "Close" : "Open"} chat${n ? `, ${n} new message${n === 1 ? "" : "s"}` : ""}"><span class="cm-tab-label">Chat</span>${n ? `<i class="cm-tab-count cm-chat-count" aria-hidden="true">${n > 99 ? "99+" : n}</i>` : ""}</button>`;
   };
-  /* The Chat tab under Stack's (beside it on a phone), and the panel over the drawer's empty place. A question is never covered: the panel ends
-     above or below it, and gives way altogether when that leaves too little -- unless a line is being written in it. */
-  const CHAT_LEAST = 190;
+  /* The Chat tab under Stack's (beside it on a phone), and the panel over the drawer's empty place. A question is never covered: the panel stands
+     below it, beside it or above it, and where none of those has room only the row a line is written in is left, at the window's foot (`slim`), so
+     the line and its caret stay. */
+  const CHAT_LEAST = 190, CHAT_NARROW = 180, CHAT_SLIM = 48;
+  let chatSize = "", askSeen = null;   /* the question measured, watched for a change of its size */
+  const askWatch = globalThis.ResizeObserver ? new ResizeObserver(() => {if (chatOpen) placeChat();}) : null;
+  /* WHAT OPENS OVER THE CHAT (2026-12-30: Camera's switches could not be pressed under it). The panel stands beside the board on the page, so it would lie
+     over the board's own menus: their shape is cut out of it instead, where they are seen and pressed, and the rest of it stays. A menu shut is a
+     size of nothing, which the one watcher hears; one put on the board itself, the other. */
+  const OVER_CHAT = ".cm-drop, #cm-board-history, #cm-card-menu, #cm-pile-list, #cm-board-peek";
+  const overWatch = globalThis.ResizeObserver ? new ResizeObserver(() => underMenus()) : null, boardWatch = globalThis.MutationObserver ? new MutationObserver(() => underMenus()) : null;
+  let overSeen = [], boardSeen = null;
+  function underMenus() {
+    const host = document.getElementById("cm-board"), panel = C.chat?.panel; if (!host || !panel || C.chat.where !== "board") return;
+    if (host !== boardSeen) {boardWatch?.disconnect(); boardSeen = host; boardWatch?.observe(host, {childList: true});}
+    const menus = panel.hidden ? [] : [...host.querySelectorAll(OVER_CHAT)], p = panel.getBoundingClientRect(), holes = [];
+    if (overWatch && (menus.length !== overSeen.length || menus.some((m, i) => m !== overSeen[i]))) {overWatch.disconnect(); overSeen = menus; for (const m of menus) overWatch.observe(m);}
+    for (const m of menus) {
+      const r = m.getBoundingClientRect(); let h = {l: Math.max(0, r.left - p.left), t: Math.max(0, r.top - p.top), r: Math.min(p.width, r.right - p.left), b: Math.min(p.height, r.bottom - p.top)};
+      if (h.r <= h.l || h.b <= h.t) continue;
+      /* Two that lie over each other are one hole: cut twice, the place they share would be filled again. */
+      for (let i = holes.length; i--;) {const o = holes[i]; if (o.l < h.r && o.r > h.l && o.t < h.b && o.b > h.t) {holes.splice(i, 1); h = {l: Math.min(o.l, h.l), t: Math.min(o.t, h.t), r: Math.max(o.r, h.r), b: Math.max(o.b, h.b)}; i = holes.length;}}
+      holes.push(h);
+    }
+    panel.style.clipPath = holes.length ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${holes.map((h) => `M${h.l} ${h.t}H${h.r}V${h.b}H${h.l}Z`).join("")}")` : "";
+  }
   function placeChat() {
     const host = document.getElementById("cm-board"), panel = C.chat.panel, tab = host?.querySelector(".cm-stage-chat"), stack = host?.querySelector(".cm-stage-right");
     if (tab && stack && !phone()) {tab.style.top = `${stack.offsetTop + stack.offsetHeight + 6}px`; tab.style.right = getComputedStyle(stack).right;}
+    if (tab && !drawnAs.has(tab)) drawnAs.set(tab, chatTab());
+    if (stack && !drawnAs.has(stack)) drawnAs.set(stack, stackTab());
     if (!panel || C.chat.where !== "board") return;
     const slot = chatOpen && host?.querySelector(".cm-stage-side.is-open.is-chat");
     if (!slot) {if (C.chat.open) C.chat.show(false); return;}
     if (!C.chat.open) C.chat.show(true);
-    const s = slot.getBoundingClientRect(), ask = host.querySelector(".cm-required-popup:not(.is-paused)")?.getBoundingClientRect(), grip = phone() ? 0 : 12, seen = phone() && globalThis.visualViewport;
+    const s = slot.getBoundingClientRect(), question = host.querySelector(".cm-required-popup:not(.is-paused)"), ask = question?.getBoundingClientRect(), grip = phone() ? 0 : 12, seen = phone() && globalThis.visualViewport;
     /* A phone's keyboard lies over the page without shortening it: the panel ends at the keyboard's top, and starts higher for it. */
-    let top = s.top, bottom = Math.min(s.bottom, innerHeight, seen ? seen.offsetTop + seen.height : Infinity), out = false;
+    let top = s.top, bottom = Math.min(s.bottom, innerHeight, seen ? seen.offsetTop + seen.height : Infinity), left = s.left + grip, slim = false;
+    if (askWatch && question !== askSeen) {askWatch.disconnect(); askSeen = question; if (question) askWatch.observe(question);}
     if (bottom - top < CHAT_LEAST) top = Math.max(seen ? seen.offsetTop : 0, bottom - CHAT_LEAST * 1.5);
     if (ask?.height && ask.right > s.left && ask.left < s.right && ask.bottom > top && ask.top < bottom) {
-      const under = bottom - ask.bottom - 8;
-      if (under >= CHAT_LEAST) top = ask.bottom + 8; else if (C.chat.writing()) top = Math.max(top, bottom - CHAT_LEAST); else out = true;
+      const under = bottom - ask.bottom - 8, over = ask.top - 8 - top;
+      if (under >= CHAT_LEAST) top = ask.bottom + 8;
+      else if (s.right - ask.right - 8 >= CHAT_NARROW) left = ask.right + 8;
+      else if (over >= CHAT_LEAST) bottom = ask.top - 8;
+      else {slim = true; if (bottom - ask.bottom < CHAT_SLIM && ask.top > bottom - ask.bottom) bottom = ask.top; top = bottom - CHAT_SLIM;}
     }
-    Object.assign(panel.style, {left: `${s.left + grip}px`, top: `${top}px`, width: `${s.width - grip}px`, height: `${bottom - top}px`, visibility: out ? "hidden" : "", bottom: "auto"});
+    Object.assign(panel.style, {left: `${left}px`, top: `${top}px`, width: `${s.right - left}px`, height: `${bottom - top}px`, bottom: "auto"});
+    if (slim) panel.dataset.slim = "1"; else delete panel.dataset.slim;
+    underMenus();
+    /* Another height, or the messages back: the newest stay in sight. Last, and once: settling draws the tab, which comes here again. */
+    const size = `${slim}|${Math.round(bottom - top)}`;
+    if (size !== chatSize) {chatSize = size; C.chat.settle();}
   }
   function stageModules(side="right") {
     const ids = paneModules(side).filter(id=>id!=="actions" || !decisionPopup());
@@ -2750,30 +2788,44 @@ globalThis.CrankBoard = Object.seal({
      (.cm-bcard-name is 12% of the card), its largest no taller than 60% of the table's height. A fan too wide for the
      window closes up, each card still showing 40% of its width (its name), rather than running off the screen. The cards
      stand on the tray's foot, so the tray grows upward with them. */
+  /* In 3D, what the drawers take of the hand's width while the chat is open: it lies over the board, so a card under it could not be reached. */
+  function handClear(host) {
+    const chat = phone() ? null : host.querySelector(":scope > .cm-stage-side.is-open.is-chat"); if (!chat) return null;
+    return {left: host.querySelector(":scope > .cm-stage-rail.is-open")?.offsetWidth || 0, right: chat.offsetWidth};
+  }
   function fitFan(host) {
     const tray = host.querySelector(".cm-stage-hand"), fan = tray?.querySelector(".cm-stage-fan");
     if (!tray || !fan) return;
     /* Put away, the hand is its tab alone. */
-    if (tray.classList.contains("is-hidden")) {tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
+    if (tray.classList.contains("is-hidden")) {tray.style.left = tray.style.right = ""; tray.style.height = `${Math.ceil(tray.querySelector(".cm-stage-hand-label")?.offsetHeight || 32)}px`; return;}
     /* Focus keeps its boards above the hand, so its hand is the smaller (the Hand cards slider makes it larger). */
-    const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), wide = tray.clientWidth - (flatHand ? gutter.left + gutter.right : 0);
+    const flatHand = !stageEnabled(), k = scaleOf("hand") / 100, base = flatHand ? Math.max(170, Math.min(250, innerHeight * .25)) : Math.max(220, Math.min(330, innerHeight * .34)), over = flatHand ? null : handClear(host), whole = (over ? host.clientWidth : tray.clientWidth) - (flatHand ? gutter.left + gutter.right : 0), between = over ? whole - over.left - over.right : whole;
     const room = host.clientHeight - (host.querySelector(".cm-stage-top")?.offsetHeight || 58), count = Math.max(1, Number(fan.style.getPropertyValue("--fan-count")) || 1);
-    const rest = Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2;
-    const tallest = (room * .6 - 24) * 5 / 7, widest = (wide / 2 - 60) / (spread * .4 + .77);
+    const restAt = (wide) => Math.min(190, (base - 24) * 5 / 7, (wide - 110) / 6.1), spread = (count - 1) / 2, tallest = (room * .6 - 24) * 5 / 7;
     /* THE HAND SHOWS WHAT FITS (Rob, 2026-10-26: "Increase cards in hand dynamically based on zoom ... I should be able
        to see at least 9"): at the hand's own card size, as many cards as the tray holds with a little more overlap than
        seven take, never fewer than the seven it always showed. The window, the browser's zoom and Hand cards all change it; a change draws
        the hand again once. */
-    const natural = Math.max(84, Math.min(rest * k, tallest)), fits = Math.max(7, Math.floor(2 * (wide / 2 - 60 - natural * .77) / (natural * .62)) + 1);
+    const natural = Math.max(84, Math.min(restAt(between) * k, tallest)), fits = Math.max(7, Math.floor(2 * (between / 2 - 60 - natural * .77) / (natural * .62)) + 1);
     /* Drawn again only when that changes what is shown: a hand longer than the fewer of the two. */
     if (fits !== handFit) {const n = players()[view.seat]?.zones.Hand.count || 0, was = handFit; handFit = fits; if (n > Math.min(was, fits)) requestAnimationFrame(() => {if (view) draw();});}
-    const hc = Math.round(Math.max(84, Math.min(rest * k, tallest, widest)));
-    const step = spread ? Math.min(hc * .76, (wide / 2 - 60 - hc * .77) / spread) : hc * .76;
+    const sized = (wide) => {
+      const hc = Math.round(Math.max(84, Math.min(restAt(wide) * k, tallest, (wide / 2 - 60) / (spread * .4 + .77)))), step = spread ? Math.min(hc * .76, (wide / 2 - 60 - hc * .77) / spread) : hc * .76;
+      return {hc, step, half: spread * step + hc * .77};
+    };
+    /* Beside the open chat the hand moves only as far as its cards need, and is made smaller only where they do not fit between the drawers: what it does not have to cover stays free to place a card on. */
+    let {hc, step, half} = sized(whole);
+    if (over) {
+      const edge = fan.parentElement.querySelector(".cm-stage-hand-arrow") ? 60 : 8;
+      if (2 * (half + edge) > between) ({hc, step, half} = sized(between));
+      const low = over.left + half + edge, high = whole - over.right - half - edge, middle = low > high ? (low + high) / 2 : Math.max(low, Math.min(high, whole / 2));
+      tray.style.left = `${Math.max(0, 2 * middle - whole)}px`; tray.style.right = `${Math.max(0, whole - 2 * middle)}px`;
+    } else {tray.style.left = ""; tray.style.right = "";}
     tray.dataset.base = String(Math.round(base));   /* the boards are laid out above the hand's own height, so a larger Hand cards setting never shrinks them */
     tray.style.height = `${Math.round(Math.max(base, hc * 1.4 + 24))}px`;
     tray.style.setProperty("--hc", `${hc}px`);
     fan.style.setProperty("--fan-step", `${step.toFixed(1)}px`);
-    fan.style.setProperty("--fan-half", `${(spread * step + hc * .77).toFixed(1)}px`);
+    fan.style.setProperty("--fan-half", `${half.toFixed(1)}px`);
   }
   function pickPanel() {
     const id = hover ?? selected, pick = id === null ? null : findCard(id);
@@ -6065,7 +6117,8 @@ globalThis.CrankBoard = Object.seal({
     handClickGuard = false;
     /* Ctrl, Alt and Cmd with a drag stretch the table and size its cards. */
     if (handDrag || event.button !== 0 || !view || event.isPrimary === false || event.ctrlKey || event.altKey || event.metaKey) return;
-    const at = event.target.closest?.(".cm-bcard[data-card]"); if (!at) return;
+    /* The quick tab of a small card covers its middle: a mouse that moves off a press there takes the card. A finger held on it presses it, as ever. */
+    const at = event.target.closest?.(".cm-bcard[data-card]") || (event.pointerType === "touch" ? null : cardUnder(event.target.closest?.(".cm-undo-drawer"))); if (!at) return;
     const from = at.matches(HAND_CARD) ? "hand" : at.matches(FIELD_CARD) ? "field" : at.matches(PILE_CARD) ? "pile" : null, id = Number(at.dataset.card);
     if (!from || from === "pile" && at.closest("[data-zone]")?.dataset.zone !== "command" && !optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return;
     /* An attached card is dragged to move it to another; a card that is no longer attached has a place of its own. */
@@ -6087,18 +6140,22 @@ globalThis.CrankBoard = Object.seal({
   addEventListener("blur", () => {if (handDrag?.lifted) handDragEnd();});
   actions["board-line-up"] = () => lineUp();
   actions["board-snap"] = () => {keep(SNAP_KEY, snapping() ? "off" : "on"); draw();};
-  /* A placed card moved a step by the keyboard: snapped, to the next cell that way with no card placed in it; free, a little. */
+  /* A placed card moved a step by the keyboard: snapped, to the next cell that way with no card placed in it; free, a little. Either way only where a
+     pointer reaches it: past the hand, never under it, and not at all where there is no such place that way. */
   function stepPlaced(el, step) {
-    const lands = !!el.closest(".cm-board-placed.is-lands"), own = el.closest(".cm-placed"), grid = el.closest(".cm-mat-grid"), ids = membersOf(el), id = String(ids[0]);
-    if (snapping()) {
-      const zone = placeZone(grid, lands, el.offsetWidth, el.offsetHeight), others = [...own.parentElement.querySelectorAll(":scope>.cm-placed")].filter(o => o !== own).map(o => ({l: o.offsetLeft, t: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight}));
-      const at = nearest(zone.cells, own.offsetLeft + el.offsetWidth / 2, own.offsetTop + own.offsetHeight - el.offsetHeight / 2), clear = freeOf(others);
-      const to = zone.cells.filter(cell => (step[0] ? cell.r === at.r && (cell.c - at.c) * step[0] > 0 : cell.c === at.c && (cell.r - at.r) * step[1] > 0) && clear(cell)).sort((a, b) => Math.abs(a.c - at.c) + Math.abs(a.r - at.r) - Math.abs(b.c - at.c) - Math.abs(b.r - at.r))[0];
-      if (to) placeCards(ids, (to.l + to.w / 2) / zone.W, (to.t + to.h / 2) / zone.H, true);
+    const lands = !!el.closest(".cm-board-placed.is-lands"), own = el.closest(".cm-placed"), grid = el.closest(".cm-mat-grid"), ids = membersOf(el);
+    const w = el.offsetWidth, h = el.offsetHeight, zone = placeZone(grid, lands, w, h), snap = snapping(), stands = {l: own.offsetLeft, t: own.offsetTop + own.offsetHeight - h};
+    let way;
+    if (snap) {
+      const others = [...own.parentElement.querySelectorAll(":scope>.cm-placed")].filter(o => o !== own).map(o => ({l: o.offsetLeft, t: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight}));
+      const at = nearest(zone.cells, stands.l + w / 2, stands.t + h / 2), far = cell => Math.abs(cell.c - at.c) + Math.abs(cell.r - at.r);
+      way = zone.cells.filter(cell => step[0] ? cell.r === at.r && (cell.c - at.c) * step[0] > 0 : cell.c === at.c && (cell.r - at.r) * step[1] > 0).filter(freeOf(others)).sort((a, b) => far(a) - far(b));
     } else {
-      const [, x, y] = spots().find(p => p[0] === id) || [id, .5, .5];
-      placeCards(ids, x + step[0] * .04, y + step[1] * .08);
+      const inside = (n, most) => Math.max(0, Math.min(most, n));
+      way = Array.from({length: 25}, (_, i) => ({l: inside(stands.l + step[0] * .04 * zone.W * (i + 1), zone.W - w), t: inside(stands.t + step[1] * .08 * zone.H * (i + 1), zone.H - h), w, h}));
     }
+    const to = way.find(inSight(grid, {...zone, cells: way}));
+    if (to) placeCards(ids, (to.l + w / 2) / zone.W, (to.t + h / 2) / zone.H, snap);
   }
   /* M PICKS UP THE CARD WITH THE FOCUS (ROB-770): it stands on its own where it is, the arrows move it, Enter leaves it there and Escape puts it back as it was. */
   const carriedEl = () => carry && [...document.querySelectorAll("#cm-board .cm-placed .cm-bcard[data-card]")].find(el => membersOf(el).some(id => String(id) === carry.id));

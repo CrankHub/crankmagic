@@ -24,8 +24,9 @@
   const kept = (key) => {try {return localStorage.getItem(key);} catch {return null;}};
   const keep = (key, value) => {try {localStorage.setItem(key, value);} catch {/* this visit only */}};
 
-  let tableId = null, mine = null, may = false, log = [], draft = "", sending = 0, error = "", read = 0;
+  let tableId = null, mine = null, may = false, log = [], draft = "", error = "", read = 0;
   let where = null, open = false, atEnd = true, newBelow = false, link = null;
+  let outbox = [], posting = null, lines = 0;   /* your lines not yet the table's: {key, text, state: "sending" | "failed"} */
   const typing = new Map();   /* who (a seat, or a watcher's name) -> {name, until} */
   const listeners = new Set();
   const told = () => {for (const fn of listeners) fn();};
@@ -34,7 +35,7 @@
   const last = () => log.length ? log[log.length - 1].id : 0;
   const unread = () => log.filter((m) => m.id > read && !isMine(m)).length;
   function markRead() {
-    if (document.visibilityState === "hidden" || read >= last()) return;
+    if (document.visibilityState === "hidden" || read >= last() || panel?.dataset.slim) return;   /* slim, the panel shows no messages */
     read = last(); newBelow = false;
     keep(READ_KEY, JSON.stringify({table: tableId, read}));
     paint(); told();
@@ -54,7 +55,11 @@
     const fresh = messages.filter((m) => m && typeof m.text === "string" && !log.some((x) => x.id === m.id));
     if (!fresh.length) return [];
     log = [...log, ...fresh].sort((a, b) => a.id - b.id).slice(-KEEP);
-    for (const m of fresh) typing.delete(m.seatId ?? m.name);   /* it is said: no longer being typed */
+    for (const m of fresh) {
+      typing.delete(m.seatId ?? m.name);   /* it is said: no longer being typed */
+      const mineNow = isMine(m) ? outbox.find((l) => l.state === "sending" && l.text === m.text) : null;
+      if (mineNow) {outbox = outbox.filter((l) => l !== mineNow); posting = null; queueMicrotask(post);}   /* yours came round before its answer */
+    }
     return fresh;
   }
   /** The table as it was just read: its chat, your seat, and whether you may write here. */
@@ -71,7 +76,7 @@
     paint(); seen(); told();
   }
   function reset() {
-    tableId = null; mine = null; may = false; log = []; draft = ""; error = ""; read = 0; typing.clear(); atEnd = true; newBelow = false; stopTyping(false);
+    tableId = null; mine = null; may = false; log = []; draft = ""; outbox = []; posting = null; error = ""; read = 0; typing.clear(); atEnd = true; newBelow = false; stopTyping(false);
     const box = input(); if (box) box.value = "";
   }
   /** A frame of the chat, from the board's socket or the lobby's. */
@@ -130,19 +135,34 @@
     if (box && box.value !== value) box.value = value;
     paintFoot();
   }
-  async function send() {
-    const text = draft.trim(), id = tableId;
-    if (!text || !may || !id || sending) return;
-    /* The line leaves the box at once, so the next one can be written while it goes; a refusal gives it back. */
-    sending += 1; error = ""; stopTyping(false); write("");
+  /* A line leaves the box at once, so the next one can be written while it goes. It stands at the list's end, "Sending..." when that takes a while,
+     until the table has it; lines go one after another, in the order written. A refused one comes back to the box, or, with another line begun
+     there, stays in the list to be sent again. */
+  function send() {
+    const text = draft.trim();
+    if (!text || !may || !tableId) return;
+    outbox.push({key: ++lines, text, state: "sending"});
+    error = ""; stopTyping(false); atEnd = true; write(""); paint(); told(); post();
+  }
+  async function post() {
+    const line = posting ? null : outbox.find((l) => l.state === "sending");
+    if (!line) return;
+    const id = tableId, run = posting = {};
     try {
-      const T = C.tableApi, answer = await T.api("POST", `${T.tableUrl(id)}/chat`, {text});
-      if (tableId === id && answer?.message) {atEnd = true; add([answer.message]);}
+      const T = C.tableApi, answer = await T.api("POST", `${T.tableUrl(id)}/chat`, {text: line.text});
+      if (tableId === id) {if (answer?.message) add([answer.message]); outbox = outbox.filter((l) => l !== line);}   /* in this order: the same words waiting behind it are another line */
     } catch (problem) {
-      if (tableId === id) {error = `Not sent. ${problem.message || "Try again."}`; if (!draft) write(text); aloud(error);}
+      if (tableId === id && outbox.includes(line)) {   /* gone from the list: the table told everyone of it, and only the answer was lost */
+        error = `Not sent. ${problem.message || "Try again."}`; line.state = "failed";
+        const {text} = line;
+        if (!draft) write(text);
+        if (draft === text) outbox = outbox.filter((l) => l !== line);
+        aloud(error);
+      }
     }
-    sending -= 1;
-    paint(); if (tableId === id && !error) markRead(); told();
+    if (posting === run) posting = null;
+    if (tableId !== id) return;
+    paint(); if (!error) markRead(); told(); post();
   }
 
   /* ---- drawing ---- */
@@ -151,15 +171,17 @@
   const starts = (m, i) => {const p = log[i - 1]; return !p || p.seatId !== m.seatId || p.name !== m.name || m.at - p.at > GROUP_MS;};
   const lineClass = (m, i) => `cm-chat-line${isMine(m) ? " is-mine" : ""}${starts(m, i) ? " is-first" : ""}`;
   const placeholder = () => may ? "Message everyone" : "Only the players chat";
+  const outClass = (n) => `cm-chat-line is-mine is-${outbox[n].state}${n || (log.length && isMine(log[log.length - 1])) ? "" : " is-first"}`;
+  const outState = (l) => l.state === "sending" ? `<em class="cm-chat-state">Sending…</em>` : `<em class="cm-chat-state">Not sent</em> <button type="button" class="cm-chat-again" data-chat-act="again" data-line="${l.key}">Send again</button>`;
   /** The chat as the drawer's module draws it, inside the board and drawn again with it. */
   function module() {
     const words = typingWords();
-    return `<section class="cm-chat" data-chat aria-label="Game chat"><ol class="cm-chat-list" aria-label="Messages">${log.length
-      ? log.map((m, i) => `<li class="${lineClass(m, i)}">${starts(m, i) ? `<b>${e(m.name || "A player")}</b> <time>${e(clock(m.at))}</time> ` : ""}<span>${e(m.text)}</span></li>`).join("")
+    return `<section class="cm-chat" data-chat aria-label="Game chat"><ol class="cm-chat-list" aria-label="Messages">${log.length || outbox.length
+      ? log.map((m, i) => `<li class="${lineClass(m, i)}">${starts(m, i) ? `<b>${e(m.name || "A player")}</b> <time>${e(clock(m.at))}</time> ` : ""}<span>${e(m.text)}</span></li>`).join("") + outbox.map((l, n) => `<li class="${outClass(n)}"><span>${e(l.text)}</span> ${outState(l)}</li>`).join("")
       : `<li class="cm-chat-empty cm-muted">No messages yet.</li>`}</ol>
       <p class="cm-chat-typing" style="--dots-at:-${Math.round(performance.now() % 1200)}ms">${words ? `<span>${e(words)}</span>${DOTS}` : ""}</p>
       ${error ? `<p class="cm-chat-error">${e(error)}</p>` : ""}
-      <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" type="text" maxlength="${MAX}" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone" placeholder="${placeholder()}" value="${e(draft)}"${may ? "" : " disabled"}><button type="submit" class="v-button compact"${may && !sending ? "" : " disabled"}>Send</button></form></section>`;
+      <form class="cm-chat-form" data-chat-form><input class="cm-chat-input" type="text" maxlength="${MAX}" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone" placeholder="${placeholder()}" value="${e(draft)}"${may ? "" : " disabled"}><button type="submit" class="v-button compact"${may ? "" : " disabled"}>Send</button></form></section>`;
   }
 
   let panel = null, tab = null, drawn = "";
@@ -193,22 +215,26 @@
     if (!panel) return;
     const box = input(), left = MAX - draft.length;
     box.disabled = !may; box.placeholder = placeholder();
-    part("send").disabled = !may || !!sending || !draft.trim();
+    /* Never shut under the press that sent the line: a button that shuts drops the focus to the page, and the next key is the game's. */
+    part("send").disabled = !may; part("send").setAttribute("aria-disabled", String(!draft.trim()));
     part("left").hidden = left > LEFT_FROM; part("left").textContent = left > LEFT_FROM ? "" : `${left} left`;
     if (part("error").textContent !== error) part("error").textContent = error;
     part("error").hidden = !error;
   }
   function paint() {
     if (!panel) return;
-    const list = part("list"), key = JSON.stringify([mine, log.map((m) => m.id)]);
+    const list = part("list"), key = JSON.stringify([mine, log.map((m) => m.id), outbox.map((l) => [l.key, l.state])]);
     if (key !== drawn) {
       drawn = key;
-      list.replaceChildren(...(log.length ? log.map((m, i) => {
+      list.replaceChildren(...(log.length || outbox.length ? log.map((m, i) => {
         const li = document.createElement("li"); li.className = lineClass(m, i);
         const text = document.createElement("span"); text.textContent = m.text;
         if (starts(m, i)) {const b = document.createElement("b"), at = document.createElement("time"); b.textContent = m.name || "A player"; at.textContent = clock(m.at); li.append(b, " ", at, " ");}
         li.append(text); return li;
-      }) : [Object.assign(document.createElement("li"), {className: "cm-chat-empty cm-muted", textContent: "No messages yet. Say hello."})]));
+      }).concat(outbox.map((l, n) => {
+        const li = document.createElement("li"), text = document.createElement("span"); li.className = outClass(n); text.textContent = l.text;
+        li.append(text, " "); li.insertAdjacentHTML("beforeend", outState(l)); return li;
+      })) : [Object.assign(document.createElement("li"), {className: "cm-chat-empty cm-muted", textContent: "No messages yet. Say hello."})]));
     }
     paintTyping(); paintFoot();
     if (!panel.hidden && atEnd) list.scrollTop = list.scrollHeight;
@@ -246,7 +272,7 @@
     where = place; panel.dataset.where = place;
     if (place === "lobby") {
       if (panel.parentElement !== C.main) {C.main.append(tab, panel); C.main.insertAdjacentHTML("beforeend", `<p class="cm-sr-only" id="cm-chat-said" role="status" aria-live="polite"></p>`);}
-      panel.style.cssText = "";
+      panel.style.cssText = ""; delete panel.dataset.slim;
       if (moved) show(innerWidth >= WIDE && kept(OPEN_KEY) !== "shut" && !screenFull.matches);
     } else {
       tab.remove(); document.getElementById("cm-chat-said")?.remove(); delete C.main.dataset.chatBeside;
@@ -288,10 +314,25 @@
   }
 
   /* ---- hands on it ---- */
+  /** The focus back in the box after a press beside it, before anything is drawn. On a touch screen a keyboard that was shut stays shut: the
+      messages take it there. */
+  function backToBox(from) {
+    const box = from.closest("[data-chat]")?.querySelector(".cm-chat-input");
+    if (!box || box.disabled || document.activeElement === box) return;
+    (matchMedia("(pointer:coarse)").matches && panel?.contains(box) ? part("list") : box).focus({preventScroll: true});
+  }
+  /* A press on Send, or beside it in its row, never takes the caret out of the box. */
+  document.addEventListener("mousedown", (event) => {
+    if (event.target.closest?.(".cm-chat-form, .cm-chat-again, .cm-chat-newer") && !event.target.closest(".cm-chat-input")) event.preventDefault();
+  });
   document.addEventListener("click", (event) => {
     const act = event.target.closest?.("[data-chat-act]")?.dataset.chatAct;
     if (!act) return;
-    if (act === "newer") {atEnd = true; newBelow = false; paint(); markRead(); return;}
+    if (act === "again") {
+      const line = outbox.find((l) => l.key === Number(event.target.closest("[data-line]").dataset.line));
+      backToBox(event.target); if (line) {line.state = "sending"; error = "";} paint(); told(); post(); return;
+    }
+    if (act === "newer") {backToBox(event.target); atEnd = true; newBelow = false; paint(); markRead(); return;}
     if (act === "close" && C.chat.onClose && where === "board") {C.chat.onClose(); return;}
     keep(OPEN_KEY, act === "open" ? "open" : "shut");
     show(act === "open", {focus: true});
@@ -300,7 +341,7 @@
   document.addEventListener("input", (event) => {if (event.target?.matches?.(".cm-chat-input")) {error = ""; write(event.target.value); nowTyping();}});
   document.addEventListener("submit", (event) => {
     if (!event.target.matches?.("[data-chat-form]")) return;
-    event.preventDefault(); send();
+    event.preventDefault(); backToBox(event.target); send();
   });
   /* First, on the window, before the board's own listeners: a key pressed in the chat is the chat's. What the key does by itself
      (the letter, Enter sending, Tab to the next control) still happens. Escape puts the panel away; in the drawer it leaves the box. */
@@ -320,7 +361,9 @@
   });
 
   C.chat = {
-    table, heard, module, mount, show, reset, lobby, leaveLobby, markRead, unread, writing,
+    table, heard, module,
+    /** The panel shows its messages again (it was slim beside a question): at the newest, and read. */
+    settle() {paint(); seen();}, mount, show, reset, lobby, leaveLobby, markRead, unread, writing,
     on: (fn) => listeners.add(fn),
     /** How a typing frame is sent: the board's socket, while the board is up. */
     linkBy(fn) {leaveLobby(); link = fn;},
