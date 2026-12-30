@@ -317,15 +317,15 @@ async function sized(mode, width, height, area) {
 
 /* 11. */
 async function touched() {
-  const finger = async (b, id, to, wait) => {
+  const finger = async (b, id, to, hold) => {
     const cdp = await b.context.newCDPSession(b.page), c = await b.card(id), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x, y}]});
-    await send("touchStart", c.x, c.y); await b.page.waitForTimeout(wait); for (let i = 1; i <= 5; i += 1) await send("touchMove", c.x + (to[0] - c.x) * i / 5, c.y + (to[1] - c.y) * i / 5);
+    await send("touchStart", c.x, c.y); if (hold) await b.page.locator(".cm-hand-ghost").waitFor({timeout: 10000}).catch(() => {/* never lifted: the check below says so */}); for (let i = 1; i <= 5; i += 1) await send("touchMove", c.x + (to[0] - c.x) * i / 5, c.y + (to[1] - c.y) * i / 5);
     const held = await b.ask("held"); await send("touchEnd"); await b.settle(); return held;
   };
   const tablet = await board("focus", {width: 1024, height: 768, touch: true});
-  let to = await tablet.spot(false, .8, .3), held = await finger(tablet, PROFT, to, 380);
+  let to = await tablet.spot(false, .8, .3), held = await finger(tablet, PROFT, to, true);
   eq([held.landing, (await tablet.card(PROFT)).section], ["spot", "placed"], "tablet: a finger held on a card, then moved, places it");
-  held = await finger(tablet, EYE, to, 0); eq([held.held, (await tablet.card(EYE)).placed], [false, false], "tablet: a swipe moves no card"); await tablet.context.close();
+  held = await finger(tablet, EYE, to, false); eq([held.held, (await tablet.card(EYE)).placed], [false, false], "tablet: a swipe moves no card"); await tablet.context.close();
   const phone = await board("focus", {width: 390, height: 844, touch: true, keep: {}});
   eq(await phone.page.locator("#cm-board .cm-placed").count(), 0, "phone: its rows hold no placed card");
   await phone.page.locator("#cm-board [data-action=board-camera], #cm-board .cm-stage-camera>button").first().click(); await phone.page.locator("#cm-board .cm-drop").first().waitFor();
