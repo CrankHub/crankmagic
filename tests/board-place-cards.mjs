@@ -25,8 +25,11 @@
     14. With the chat open, and with both drawers open: a card is placed as ever; let go over the chat it goes back; a press begun in the chat takes no
         card; what is typed there moves none; and a line arriving, or the chat opened, while a card is held does not lose it.
     15. A pile whose quick Cast shows: a card let go on it, or on the mat's edge under it, goes back, casts nothing and leaves the mat's size.
+    16. A drag begun on the tab that covers a small card (Tap; Undo on a stack of lands) lifts the card and never presses the tab, let go elsewhere or back on it; a press there that does not move presses it once.
+    17. The arrows (after M, and with Shift + Alt) leave a card where a mouse reaches it, past the hand and never under it, snapped and free.
+    18. With six cards in the hand the Line up button stands where a mouse reaches it, and a press on it puts the rows back.
 
-   GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch|fight|pile|chat runs one part. UAT_SHOTS=<folder> keeps pictures. */
+   GEOMETRY_REQUIRED=1 refuses a missing browser. PLACE_PART=focus|full|sizes|touch|fight|pile|chat|reach runs one part. UAT_SHOTS=<folder> keeps pictures. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import path from "node:path";
@@ -475,6 +478,64 @@ async function casting(mode) {
   eq([b.errors, b.sent.filter((f) => !["check", "hello", "ping"].includes(f.type))], [[], []], `${at}: no page error, and nothing cast`); await b.shot("cast"); await b.context.close();
 }
 
+/* 16 to 18: found in real games on staging, 2026-12-30. */
+const inHand = (n) => (v) => {const hand = v.state.players.find((p) => p.playerId === ME).zones.Hand; while (hand.cards.length < n) hand.cards.push({...structuredClone(hand.cards[0]), cardId: 9100 + hand.cards.length}); hand.cards.length = n; hand.count = n;};
+/* A point of a zone with no card under it, that a mouse reaches. */
+const bare = async (b, lands) => {const z = await b.ask("zone", lands), at = await b.page.evaluate(([z, own]) => {
+  for (const fy of [.35, .2, .5, .65, .8]) for (let fx = .3; fx < 1.28; fx += .05) {const x = z.l + z.w * (fx % 1), y = z.t + z.h * fy, hit = document.elementFromPoint(x, y); if (hit?.closest(".cm-mat.is-you .cm-board-" + own) && ![[0, 0], [30, 0], [-30, 0], [0, 20], [0, -20]].some(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest(".cm-bcard, button"))) return [x, y];}
+  return null;}, [z, lands ? "lands" : "field"]); ok(at, "a bare place is found"); return at;};
+async function tabbed(mode) {
+  const at = `${mode === "full" ? "Realm" : "Playmat"} 1366x640, dragged by the tab under a card`, b = await board(mode, {width: 1366, height: 640}), {page, card} = b, LAND = idOf("Command"), STACK = ISLANDS[0];
+  const asked = () => game((v) => {v.waitingOn = [ME]; v.decision = {id: `priority:${v.revision}`, title: "Your priority", kind: "priority", mode: "one", min: 1, max: 1, options: [{index: 0, label: "Pass", act: "pass"}, ...[CHALICE, LAND, STACK].map((cardId, i) => ({index: i + 1, label: cardId === STACK ? "Undo the land" : "Tap for mana", act: cardId === STACK ? "undo-land" : "activate-mana", cardId}))]};});
+  const acts = () => b.sent.filter((f) => f.type === "act"), point = async (id) => {await b.away(); const c = await card(id); await page.mouse.move(c.x - c.w * .3, c.y - c.h * .3); await page.mouse.move(c.x, c.y, {steps: 3}); await page.waitForTimeout(350); 
+    const tab = await page.evaluate((id) => {const card = [...document.querySelectorAll("#cm-board .cm-mat.is-you .cm-bcard[data-arrange-card]")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))), el = (card.closest(".cm-land-stack")?.closest(".cm-card-slot") || card.closest(".cm-land-stack, .cm-card-slot")).querySelector(".cm-quick-do, button.cm-undo-drawer"), r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return {x, y, on: document.elementFromPoint(x, y)?.closest("button") === el ? el.textContent : null};}, id);
+    await page.mouse.move(tab.x, tab.y); return {c: tab, on: tab.on};};
+  await b.send(asked());
+  for (const [id, lands, word] of [[CHALICE, false, "Tap"], [LAND, true, "Tap"], [STACK, true, "↶ Undo"]]) {
+    const said = `${at}, card ${id}`; let {c, on} = await point(id); eq(on, word, `${said}: the tab is there`);
+    await page.mouse.down(); await page.mouse.move(c.x + 9, c.y - 5, {steps: 3}); eq((await b.ask("held")).held, true, `${said}: a drag begun on it lifts the card`);
+    await page.mouse.move(c.x + 40, c.y - 20, {steps: 3}); await page.mouse.move(c.x, c.y, {steps: 3}); await b.up(); await page.waitForTimeout(150); eq(acts(), [], `${said}: let go back on it taps nothing`);
+    ({c, on} = await point(id)); eq(on, word, `${said}: and it is there again`); const to = await bare(b, lands), held = await b.drag(id, ...to); await b.away(); const now = await card(id);
+    eq([held.landing, now.placed, acts().length], ["spot", true, 0], `${said}: dragged by it, the card is placed and nothing taps`); near(now, held.place, 1.5, `${said}: in the place drawn`);
+  }
+  for (const [n, id, word] of [[1, CHALICE, "Tap"], [2, LAND, "Tap"], [3, STACK, "↶ Undo"]]) {
+    await b.send(asked()); const {c, on} = await point(id); eq(on, word, `${at}: card ${id}, placed, has it`);
+    await page.mouse.down(); await page.mouse.move(c.x + 2, c.y + 1); await page.mouse.up(); await page.waitForTimeout(150);
+    eq([acts().length, (await b.ask("held")).held], [n, false], `${at}: a press on it that does not move presses it for card ${id}, once`);
+  }
+  eq(b.errors, [], `${at}: no page error`); await b.context.close();
+}
+async function keyed(cards) {
+  const at = `Realm 1440x900 with ${cards} in the hand, moved by the keyboard`, b = await board("full"), {page, card} = b; await b.send(game(inHand(cards)));
+  const own = (id) => page.evaluate((id) => {const el = [...document.querySelectorAll("#cm-board .cm-mat.is-you .cm-bcard[data-arrange-card]")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))); el.focus({preventScroll: true}); return document.activeElement === el;}, id);
+  /* Of nine points of the card, how many a mouse reaches it at. */
+  const reach = (id) => page.evaluate((id) => {const el = [...document.querySelectorAll("#cm-board .cm-mat.is-you .cm-placed .cm-bcard")].find((x) => (x.dataset.landMembers || x.dataset.card).split(",").includes(String(id))), r = el.getBoundingClientRect(); return [.25, .5, .75].flatMap((x) => [.25, .5, .75].map((y) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)?.closest(".cm-bcard") === el)).filter(Boolean).length;}, id);
+  for (const snap of [true, false]) {
+    await b.snap(snap);
+    for (const [id, keys] of [[ISLANDS[0], ["ArrowRight", "ArrowDown", "ArrowLeft"]], [EYE, ["ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft"]]]) for (const alt of [false, true]) {
+      const said = `${at}, snap ${snap ? "On" : "Off"}, card ${id}, ${alt ? "Shift + Alt" : "M"}`; ok(await own(id), `${said}: it has the focus`);
+      if (!alt) await page.keyboard.press("m"); await b.settle(); eq((await card(id)).placed, true, `${said}: it stands on its own`);
+      const lost = [], seen = new Set();
+      for (const key of keys) for (let k = 0; k < 9; k += 1) {
+        if (alt) await own(id); await page.keyboard.press(alt ? `Shift+Alt+${key}` : key); await b.settle(); const c = await card(id); seen.add(`${Math.round(c.x)},${Math.round(c.y)}`);
+        if (!c.inside || await reach(id) < 3) lost.push([key, k + 1, Math.round(c.x), Math.round(c.y)]);
+      }
+      if (!alt) await page.keyboard.press("Enter"); eq(lost, [], `${said}: never where a mouse cannot reach it`); ok(seen.size > 1, `${said}: and it moves (${seen.size} places)`);
+    }
+  }
+  eq(b.errors, [], `${at}: no page error`); await b.shot(`keys-${cards}`); await b.context.close();
+}
+async function lined(mode, width, height) {
+  const at = `${mode === "full" ? "Realm" : "Playmat"} ${width}x${height} with six cards in the hand`, b = await board(mode, {width, height}), {page, card} = b, RESET = "#cm-board .cm-mat.is-you .cm-placed-reset"; await b.send(game(inHand(6)));
+  for (const [id, lands] of [[EYE, false], [ISLANDS[0], true]]) {
+    await b.drag(id, ...await bare(b, lands), lands ? [-.35, 0] : [0, 0]); await b.away(); eq((await card(id)).placed, true, `${at}: card ${id} is placed`);
+    const all = await page.locator(RESET).evaluateAll((els) => els.map((el) => {const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return {x, y, hit: el.contains(document.elementFromPoint(x, y))};}));
+    ok(all.length && all.every((r) => r.hit), `${at}: Line up is where a mouse reaches it (${JSON.stringify(all)})`);
+    await b.shot(`lineup-${width}-${lands ? "lands" : "cards"}`); await page.mouse.click(all[0].x, all[0].y); await b.settle(); eq(await page.locator("#cm-board .cm-placed").count(), 0, `${at}: and a press puts the rows back`);
+  }
+  eq(b.errors, [], `${at}: no page error`); await b.context.close();
+}
+
 const part = (name) => !process.env.PLACE_PART || process.env.PLACE_PART === name;
 const jobs = [];
 if (part("full")) jobs.push(() => walk("full"));
@@ -483,6 +544,7 @@ if (part("touch")) jobs.push(touched);
 if (part("fight")) for (const [foes, wider] of [[500, false], [100, true]]) jobs.push(() => fought(foes, wider));
 if (part("pile")) for (const mode of ["full", "focus"]) for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => piled(mode, w, h));
 if (part("chat")) {for (const mode of ["full", "focus"]) {for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => chatted(mode, w, h)); jobs.push(() => casting(mode));}}
+if (part("reach")) {for (const mode of ["full", "focus"]) {jobs.push(() => tabbed(mode)); for (const [w, h] of [[1440, 900], [1366, 640]]) jobs.push(() => lined(mode, w, h));} for (const n of [2, 6]) jobs.push(() => keyed(n));}
 if (part("sizes")) for (const [w, h] of [[1440, 900], [1280, 720], [1366, 640]]) for (const area of [100, 200]) for (const mode of ["full", "focus"]) jobs.push(() => sized(mode, w, h, area));
 try {await Promise.all(Array.from({length: 4}, async () => {while (jobs.length) await jobs.shift()();}));}
 finally {await close();}

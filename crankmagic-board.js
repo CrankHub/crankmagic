@@ -2057,11 +2057,12 @@ globalThis.CrankBoard = Object.seal({
     clearTidy(layer,zone,boxes);
     return boxes.map(b=>({...b,l:b.l+zone.l,t:b.t+zone.t}));
   }
-  /* The Line up control keeps the zone's lower right corner, or the first other corner with no placed card in it: on a small mat it is larger than a card, and one under it could not be taken again. */
+  /* The Line up control keeps the zone's lower right corner, or the first other corner a pointer reaches, not under the hand, with no placed card in it: on a small mat it is larger than a card, and one under it could not be taken again. */
   function clearTidy(layer,zone,boxes) {
     const tidy=layer.querySelector(':scope>.cm-placed-reset');if(!tidy)return;
     const w=tidy.offsetWidth,h=tidy.offsetHeight,left=zone.W-w-4,top=zone.H-h-4,covers=at=>boxes.reduce((sum,b)=>sum+overlapArea({...at,w,h},b),0);
-    const at=[{l:left,t:top},{l:left,t:4},{l:4,t:top},{l:4,t:4}].map(c=>({c,n:covers(c)})).reduce((a,b)=>b.n<a.n?b:a).c;
+    const cells=[{l:left,t:top},{l:left,t:4},{l:4,t:top},{l:4,t:4}].map(c=>({...c,w,h})),seen=inSight(layer.parentElement,{...zone,cells});
+    const at=cells.map(c=>({c,n:covers(c)+(seen(c)?0:zone.W*zone.H)})).reduce((a,b)=>b.n<a.n?b:a).c;
     Object.assign(tidy.style,at.l===left && at.t===top?{left:'',top:'',right:'',bottom:''}:{left:`${at.l}px`,top:`${at.t}px`,right:'auto',bottom:'auto'});
   }
   /* A card of a row is not left lying under a placed one: its cards step past the covered cells, onto a further row where this one has none to spare. */
@@ -6065,7 +6066,8 @@ globalThis.CrankBoard = Object.seal({
     handClickGuard = false;
     /* Ctrl, Alt and Cmd with a drag stretch the table and size its cards. */
     if (handDrag || event.button !== 0 || !view || event.isPrimary === false || event.ctrlKey || event.altKey || event.metaKey) return;
-    const at = event.target.closest?.(".cm-bcard[data-card]"); if (!at) return;
+    /* The quick tab of a small card covers its middle: a mouse that moves off a press there takes the card. A finger held on it presses it, as ever. */
+    const at = event.target.closest?.(".cm-bcard[data-card]") || (event.pointerType === "touch" ? null : cardUnder(event.target.closest?.(".cm-undo-drawer"))); if (!at) return;
     const from = at.matches(HAND_CARD) ? "hand" : at.matches(FIELD_CARD) ? "field" : at.matches(PILE_CARD) ? "pile" : null, id = Number(at.dataset.card);
     if (!from || from === "pile" && at.closest("[data-zone]")?.dataset.zone !== "command" && !optionsFor(id).some(o => ["play-land", "cast"].includes(o.act))) return;
     /* An attached card is dragged to move it to another; a card that is no longer attached has a place of its own. */
@@ -6087,18 +6089,22 @@ globalThis.CrankBoard = Object.seal({
   addEventListener("blur", () => {if (handDrag?.lifted) handDragEnd();});
   actions["board-line-up"] = () => lineUp();
   actions["board-snap"] = () => {keep(SNAP_KEY, snapping() ? "off" : "on"); draw();};
-  /* A placed card moved a step by the keyboard: snapped, to the next cell that way with no card placed in it; free, a little. */
+  /* A placed card moved a step by the keyboard: snapped, to the next cell that way with no card placed in it; free, a little. Either way only where a
+     pointer reaches it: past the hand, never under it, and not at all where there is no such place that way. */
   function stepPlaced(el, step) {
-    const lands = !!el.closest(".cm-board-placed.is-lands"), own = el.closest(".cm-placed"), grid = el.closest(".cm-mat-grid"), ids = membersOf(el), id = String(ids[0]);
-    if (snapping()) {
-      const zone = placeZone(grid, lands, el.offsetWidth, el.offsetHeight), others = [...own.parentElement.querySelectorAll(":scope>.cm-placed")].filter(o => o !== own).map(o => ({l: o.offsetLeft, t: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight}));
-      const at = nearest(zone.cells, own.offsetLeft + el.offsetWidth / 2, own.offsetTop + own.offsetHeight - el.offsetHeight / 2), clear = freeOf(others);
-      const to = zone.cells.filter(cell => (step[0] ? cell.r === at.r && (cell.c - at.c) * step[0] > 0 : cell.c === at.c && (cell.r - at.r) * step[1] > 0) && clear(cell)).sort((a, b) => Math.abs(a.c - at.c) + Math.abs(a.r - at.r) - Math.abs(b.c - at.c) - Math.abs(b.r - at.r))[0];
-      if (to) placeCards(ids, (to.l + to.w / 2) / zone.W, (to.t + to.h / 2) / zone.H, true);
+    const lands = !!el.closest(".cm-board-placed.is-lands"), own = el.closest(".cm-placed"), grid = el.closest(".cm-mat-grid"), ids = membersOf(el);
+    const w = el.offsetWidth, h = el.offsetHeight, zone = placeZone(grid, lands, w, h), snap = snapping(), stands = {l: own.offsetLeft, t: own.offsetTop + own.offsetHeight - h};
+    let way;
+    if (snap) {
+      const others = [...own.parentElement.querySelectorAll(":scope>.cm-placed")].filter(o => o !== own).map(o => ({l: o.offsetLeft, t: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight}));
+      const at = nearest(zone.cells, stands.l + w / 2, stands.t + h / 2), far = cell => Math.abs(cell.c - at.c) + Math.abs(cell.r - at.r);
+      way = zone.cells.filter(cell => step[0] ? cell.r === at.r && (cell.c - at.c) * step[0] > 0 : cell.c === at.c && (cell.r - at.r) * step[1] > 0).filter(freeOf(others)).sort((a, b) => far(a) - far(b));
     } else {
-      const [, x, y] = spots().find(p => p[0] === id) || [id, .5, .5];
-      placeCards(ids, x + step[0] * .04, y + step[1] * .08);
+      const inside = (n, most) => Math.max(0, Math.min(most, n));
+      way = Array.from({length: 25}, (_, i) => ({l: inside(stands.l + step[0] * .04 * zone.W * (i + 1), zone.W - w), t: inside(stands.t + step[1] * .08 * zone.H * (i + 1), zone.H - h), w, h}));
     }
+    const to = way.find(inSight(grid, {...zone, cells: way}));
+    if (to) placeCards(ids, (to.l + w / 2) / zone.W, (to.t + h / 2) / zone.H, snap);
   }
   /* M PICKS UP THE CARD WITH THE FOCUS (ROB-770): it stands on its own where it is, the arrows move it, Enter leaves it there and Escape puts it back as it was. */
   const carriedEl = () => carry && [...document.querySelectorAll("#cm-board .cm-placed .cm-bcard[data-card]")].find(el => membersOf(el).some(id => String(id) === carry.id));
