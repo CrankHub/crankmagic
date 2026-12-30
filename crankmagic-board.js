@@ -5308,6 +5308,8 @@ globalThis.CrankBoard = Object.seal({
     if(cardDoubleHandled){cardDoubleHandled=false;return;}
     if(event.defaultPrevented || event.ctrlKey || event.metaKey || event.target.closest?.('.cm-bcard,button,a,input,select,textarea,[role=separator],#cm-card-menu'))return;
     const mat=event.target.closest?.('#cm-board .cm-mat[data-seat],#cm-board .cm-stage-slot[data-seat],#cm-board .cm-flat-rear[data-seat]');if(!mat || !view)return;
+    /* On a pile's count, as on its card (ROB-780): its list, not that player's board brought to the front. */
+    const heap=event.target.closest(LISTED_PILES);if(heap?.querySelector('.cm-bcard[data-card]'))return openPileList(Number(heap.closest('.cm-mat').dataset.seat),pileZone(heap.dataset.zone));
     const seat=Number(mat.dataset.seat);focus=seat;
     if(isYou(seat) && mode==='focus')focus=view.seat;
     draw();
