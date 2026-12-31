@@ -17,11 +17,29 @@ of who is asking. `tools/release-pages.mjs` refuses a release that would keep it
 |---|---|---|
 | `5xx` | Any answer of 500 or more. **500** is an error the Worker did not expect. **502/504** is the AI provider or a model's answer failing. **503** is a feature switched off. | error |
 | `sync-conflict` | `PUT /api/library` refused with 409, because the library moved on another device | log |
+| `slow` | An answer that took 5 seconds or more, whatever it was. `status` 0 is written while the request still waits. | log |
 
 Each line has `ops`, `status`, `method` and `route`. The route is the resource only: `/api/tables`, never a table's id
 or an invitation's code. An unexpected error adds its `error` name and `at`, the first three stack frames. The
 error's message is never logged, because it can carry what was sent. No line names the person. `tests/cloud-worker.mjs`
 proves each of these through the Worker's whole path.
+
+**Reading a `slow` line** (ROB-785). `ms` is the whole time, `steps` is the milliseconds each step took, and on the first
+line `waiting` names the step still open. A `slow` line with status 0 and no second one after it is a request the person
+gave up on.
+
+| Step | What it waits for |
+|---|---|
+| `limits` | The rate limits |
+| `signin` | Access's signing keys, read again every 10 minutes |
+| `identity`, `library`, `name`, `demand` | The account database (D1) |
+| `group` | Access's groups |
+| `table` | The table's object, or the lounge's |
+| `route` | Everything else the route does, its own database reads among them |
+
+An AI route (`/api/ai`) can be slow because the model is; its time is under `route`. If several routes are slow at the
+same moment, the step they share is the cause. If the page stalls and there's no `slow` line, the request never
+reached the Worker: look at Access, the network or the computer.
 
 Workers Logs keeps lines for 3 days on Workers Free, and 7 on Workers Paid.
 
