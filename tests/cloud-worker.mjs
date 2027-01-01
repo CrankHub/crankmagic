@@ -428,6 +428,71 @@ eq(me.headers.get("x-content-type-options") + " " + me.headers.get("cache-contro
   ok(!/slow@example|abcdefgh1234/.test(JSON.stringify([db.lines, keys.lines, table.lines])), "and no line names the person or the table");
 }
 
+/* A SLOW OR FAILING KEY ADDRESS (ROB-786): once the ten minutes were up, every request fetched Access's keys for itself and
+   waited as long as that took. The fetch has a time limit now, and the last keys serve until they are 20 minutes old. The
+   stand-in below obeys the limit as fetch does; the limits themselves run at a fiftieth of their length. */
+{
+  const MIN = 60_000, began = clock, realTimeout = AbortSignal.timeout, realWarn = console.warn;
+  const limits = [], warned = [];
+  AbortSignal.timeout = (ms) => {limits.push(ms); return realTimeout.call(AbortSignal, ms / 50);};
+  console.warn = (line) => warned.push(String(line));
+  let address = "up", fetches = 0;
+  const keysFrom = async (url, {signal} = {}) => {
+    fetches++;
+    if (address === "down") return new Response("no", {status: 503});
+    if (address === "unreachable") throw new TypeError("fetch failed");
+    if (address === "slow") await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 1500);
+      signal?.addEventListener("abort", () => {clearTimeout(timer); reject(signal.reason);});
+    });
+    return fetchImpl(url);
+  };
+  const ask = async (key = signing) => (await handle(new Request("https://crankmagic.test/api/me", {headers: {"cf-access-jwt-assertion": await token({}, {key})}}), env, {fetchImpl: keysFrom, now: clock})).status;
+  const at = (minutes) => {clock = began + minutes * MIN; fetches = 0; limits.length = 0;};
+  const start = async (how) => {forgetKeys(); address = "up"; at(0); eq(await ask(), 200, `the keys load (then: ${how})`); address = how;};
+  try {
+    await start("slow");
+    at(9.9);
+    eq([await ask(), fetches], [200, 0], "within ten minutes nothing is fetched");
+    at(10);
+    eq([await Promise.all([ask(), ask(), ask(), ask()]), fetches, limits], [[200, 200, 200, 200], 1, [1000]],
+      "a slow address when the keys expire: four requests at once are all answered on the last keys, one of them having tried for a second");
+    ok(warned.length === 1 && /could not be refreshed/.test(warned[0]), "and the Worker's log says so");
+    at(10.4);
+    eq([await ask(), fetches], [200, 0], "for half a minute no one tries again");
+    at(10.6);
+    eq([await ask(), fetches], [200, 1], "and then one request does");
+    address = "up"; at(11.2);
+    eq([await ask(), fetches], [200, 1], "once the address answers, the keys are fresh again");
+    at(21.1);
+    eq([await ask(), fetches], [200, 0], "for another ten minutes");
+
+    for (const how of ["slow", "down", "unreachable"]) {
+      await start(how);
+      at(19.9);
+      eq(await ask(), 200, `${how}: the last keys are used until they are 20 minutes old`);
+      at(20);
+      eq(await ask().then((status) => status === 401 ? "refused" : status, () => "refused"), "refused", `${how}: and not after that, when no one is let in`);
+      eq([fetches, limits], [1, [5000]], `${how}: having waited five seconds at most`);
+      forgetKeys(); at(20);
+      eq(await ask().then((status) => status === 401 ? "refused" : status, () => "refused"), "refused", `${how}: nor with no keys at all`);
+    }
+
+    published = [signing.jwk];
+    await start("up");
+    published = [rotated.jwk]; at(5);
+    eq([await ask(rotated), fetches], [200, 1], "a rotated key inside the ten minutes: fetched once and accepted");
+    eq([await ask(signing), fetches], [401, 2], "and the key it replaced is refused from then on, after one look");
+    published = [signing.jwk];
+    await start("slow");
+    at(10); await ask(); published = [signing.jwk, rotated.jwk]; address = "up"; at(10.1);
+    eq([await ask(rotated), fetches], [200, 1], "a rotated key while the last keys are standing in: still fetched once and accepted");
+  } finally {
+    AbortSignal.timeout = realTimeout; console.warn = realWarn;
+    clock = began; published = [signing.jwk, rotated.jwk]; forgetKeys();
+  }
+}
+
 env.DB.raw.exec(readFileSync(new URL('../cloud/migrations/0003_sharing.sql',import.meta.url),'utf8'));
 env.SHARING_ENABLED='on';
 eq((await call('GET','/api/social/me',{jwt:null})).status,401,'sharing requires authentication');

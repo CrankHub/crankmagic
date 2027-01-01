@@ -24,30 +24,47 @@ export class Unauthorized extends Error {
 }
 
 /* The team's signing keys, cached for ten minutes and refetched once when a token names a key the
-   cache has not seen -- which is what a key rotation looks like from here. */
-let cache = {url: "", at: 0, keys: new Map()};
-export const forgetKeys = () => {cache = {url: "", at: 0, keys: new Map()};};
-/* `published` is ACCESS_JWKS: the keys given directly, for the local end-to-end run only
-   (tests/uat/cloud-e2e.mjs passes it to `wrangler dev`). tools/release-pages.mjs refuses any release
-   whose configuration sets it, so a deployed Worker only ever trusts the keys its Access team publishes. */
-async function keys(team, {fetchImpl = fetch, now = Date.now(), refresh = false, published = ""}) {
-  const url = `https://${team}/cdn-cgi/access/certs`;
-  if (!published && !refresh && cache.url === url && now - cache.at < 600_000) return cache.keys;
-  let listed;
-  if (published) listed = JSON.parse(published).keys;
-  else {
-    const response = await fetchImpl(url);
-    if (!response.ok) throw new Unauthorized(`the Access signing keys did not load (${response.status})`);
-    listed = (await response.json()).keys;
-  }
+   cache has not seen -- which is what a key rotation looks like from here.
+   A KEY ADDRESS THAT IS SLOW OR DOWN HOLDS NO ONE FOR LONG (ROB-786). Every fetch has a time limit. Keys past their ten
+   minutes are still used while a refresh is slow or failing, until they are KEEP_MS old and never longer: that is how long
+   a key Access has withdrawn could go on being accepted here. One request in RETRY_MS tries the refresh and the rest use
+   the keys in hand: they read a time, never that request's promise, which Workers forbids. With no keys young enough, or
+   a key id they do not hold, a fetch that fails refuses the request. */
+const FRESH_MS = 600_000, KEEP_MS = 1_200_000, RETRY_MS = 30_000;
+const REFRESH_WAIT_MS = 1000, LOAD_WAIT_MS = 5000;   /* with older keys to fall back on, and without */
+const noKeys = () => ({url: "", at: 0, retryAt: 0, keys: new Map()});
+let cache = noKeys();
+export const forgetKeys = () => {cache = noKeys();};
+async function imported(listed) {
   const found = new Map();
   for (const jwk of listed || []) {
     if (jwk.kty !== "RSA" || !jwk.kid) continue;
     found.set(jwk.kid, await crypto.subtle.importKey("jwk", {kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true},
       {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"}, false, ["verify"]));
   }
-  if (!published) cache = {url, at: now, keys: found};
   return found;
+}
+async function load(url, fetchImpl, now, waitMs) {
+  const response = await fetchImpl(url, {signal: AbortSignal.timeout(waitMs)});
+  if (!response.ok) throw new Unauthorized(`the Access signing keys did not load (${response.status})`);
+  const found = await imported((await response.json()).keys);
+  cache = {url, at: now, retryAt: 0, keys: found};
+  return found;
+}
+/* `published` is ACCESS_JWKS: the keys given directly, for the local end-to-end run only
+   (tests/uat/cloud-e2e.mjs passes it to `wrangler dev`). tools/release-pages.mjs refuses any release
+   whose configuration sets it, so a deployed Worker only ever trusts the keys its Access team publishes. */
+async function keys(team, {fetchImpl = fetch, now = Date.now(), refresh = false, published = ""}) {
+  if (published) return imported(JSON.parse(published).keys);
+  const url = `https://${team}/cdn-cgi/access/certs`, held = cache, age = now - held.at;
+  if (refresh || held.url !== url || age >= KEEP_MS) return load(url, fetchImpl, now, LOAD_WAIT_MS);
+  if (age < FRESH_MS || now < held.retryAt) return held.keys;
+  held.retryAt = now + RETRY_MS;
+  try {return await load(url, fetchImpl, now, REFRESH_WAIT_MS);}
+  catch (error) {
+    console.warn(`access: the signing keys could not be refreshed, so the last ones are used until they are ${KEEP_MS / 60_000} minutes old: ${error.message}`);
+    return held.keys;
+  }
 }
 
 /**
