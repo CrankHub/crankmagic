@@ -56,7 +56,7 @@ const reply = (status, value) => new Response(JSON.stringify(value), {status, he
 const newTableId = () => crypto.randomUUID().replace(/-/g, "");
 
 /** @returns {?Promise<Response>} null when the path is not Play's */
-export function tables(request, env, who, {newId = newTableId, invitations = null, fetchImpl} = {}) {
+export function tables(request, env, who, {newId = newTableId, invitations = null, fetchImpl, step = () => {}} = {}) {
   const url = new URL(request.url);
   const match = /^\/api\/tables(?:\/([^/]+)(?:\/([a-z-]+))?)?$/.exec(url.pathname);
   if (!match) return null;
@@ -67,9 +67,11 @@ export function tables(request, env, who, {newId = newTableId, invitations = nul
       const headers = new Headers(init.headers || {});
       headers.set("x-crankmagic-email", who.email);
       const stub = env.TABLES.get(env.TABLES.idFromName(tableId));
+      step("table");
       return stub.fetch(new Request(`https://table.internal${path}`, {method: init.method || "GET", headers, ...(init.body !== undefined ? {body: init.body} : {})}));
     };
     const named = async (headers = new Headers()) => {
+      step("name");
       const name = env.DB ? await nameOf(env.DB, who.email) : "";
       headers.delete("x-crankmagic-name");
       if (name) headers.set("x-crankmagic-name", name);
@@ -84,6 +86,7 @@ export function tables(request, env, who, {newId = newTableId, invitations = nul
       try {value = await response.clone().json();} catch {return response;}
       const named = Array.isArray(value && value.unknown) ? value.unknown : Array.isArray(value && value.unsupported) ? value.unsupported : [];
       if (!named.length) return response;
+      step("demand");
       const listed = await recordDemand(env.DB, asks(named));
       return listed.length ? reply(response.status, {...value, listed}) : response;
     };
@@ -109,6 +112,7 @@ export function tables(request, env, who, {newId = newTableId, invitations = nul
     if ((given === "live" || given === "mine") && !action) {
       if (request.method !== "GET") return reply(405, {error: `Read ${given} with a GET.`});
       const headers = {};
+      step("group");
       if (given === "live" && (await groupOf(who.email, env, null, {fetchImpl})) === "owner") headers["x-crankmagic-admin"] = "1";
       return forward(REGISTRY, `/lounge/${given}`, {headers});
     }
@@ -138,6 +142,7 @@ export function tables(request, env, who, {newId = newTableId, invitations = nul
       headers.set("x-crankmagic-email", who.email);
       const as = ["watch", "lobby"].find((k) => url.searchParams.get(k) === "1");
       await named(headers);
+      step("table");
       return env.TABLES.get(env.TABLES.idFromName(given)).fetch(new Request(`https://table.internal/connect${as ? `?${as}=1` : ""}`, {method: "GET", headers}));
     }
     if (action === "log") {

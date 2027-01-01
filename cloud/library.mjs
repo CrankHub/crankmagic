@@ -39,9 +39,13 @@ export function checkUpload(input, {requireParent = true} = {}) {
 }
 
 export function createLibrary(db, {now = () => new Date().toISOString(), newId = () => crypto.randomUUID()} = {}) {
-  /* Seen-at moves at most hourly: every request passes through here, and D1's free plan counts writes. */
+  /* Seen-at moves at most hourly, and the row is read before anything is written: every request passes through here, and D1
+     holds every later answer until a write is safe. The upsert alone wrote each time, whatever its WHERE said: users.id is
+     AUTOINCREMENT, so SQLite moved its counter even when the row stayed as it was (ROB-785). */
   async function user(email) {
     const at = now(), hourAgo = new Date(Date.parse(at) - 3_600_000).toISOString();
+    const known = await db.prepare("SELECT id, email, created_at AS createdAt, seen_at AS seenAt FROM users WHERE email = ?1").bind(email).first();
+    if (known && known.seenAt >= hourAgo) return {id: known.id, email: known.email, createdAt: known.createdAt};
     await db.prepare("INSERT INTO users (email, created_at, seen_at) VALUES (?1, ?2, ?2) ON CONFLICT(email) DO UPDATE SET seen_at = excluded.seen_at WHERE users.seen_at < ?3").bind(email, at, hourAgo).run();
     return db.prepare("SELECT id, email, created_at AS createdAt FROM users WHERE email = ?1").bind(email).first();
   }
